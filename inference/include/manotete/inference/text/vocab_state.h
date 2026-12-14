@@ -2,8 +2,12 @@
 #define MANOTETE_INFERENCE_TEXT_VOCAB_STATE_H
 
 #include <cstdint>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
+
+#include "manotete/inference/text/text_window.h"
 
 namespace manotete::inference::model {
 class gguf;
@@ -47,17 +51,13 @@ struct vocab_state {
     std::vector<std::uint32_t> special_ids;
 };
 
-std::uint64_t vocab_hash_bytes(const char *data, std::uint64_t length);
+/** FNV-1a over a byte block: the tables hash raw token bytes with embedded
+    separators, not text, so the length travels in the span. */
+std::uint64_t vocab_hash_bytes(std::span<const char> bytes);
 
 void vocab_load(vocab_state &state, const model::gguf &gguf);
 
-/** Packed so a word's byte offset and byte length cannot be exchanged. */
-struct text_window {
-    std::uint64_t offset;
-    std::uint64_t length;
-};
-
-void vocab_encode_word(const vocab_state &state, const char *text,
+void vocab_encode_word(const vocab_state &state, std::string_view text,
                        const text_window &word,
                        std::vector<std::uint32_t> &out);
 

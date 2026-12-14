@@ -5,6 +5,7 @@
 #include <fstream>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <system_error>
 
 namespace manotete::engine::platform {
@@ -13,7 +14,7 @@ namespace {
 
 /** Reads one `VmRSS`/`VmHWM` field from /proc/self/status, which reports
     kibibytes; the field name distinguishes the two readings. */
-std::optional<std::size_t> status_bytes(const char *field) {
+std::optional<std::size_t> status_bytes(std::string_view field) {
     std::ifstream status("/proc/self/status");
 
     if (!status) {

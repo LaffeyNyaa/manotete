@@ -100,7 +100,7 @@ void add_scene_from_menu(core::state &game, data::map &target,
                              .position =
                                  {
                                      editor.context_world_x,
-                                     editor.floor_y,
+                                     editor.floor_y.value_or(0.0f),
                                      editor.context_world_z,
                                  },
                              .yaw = 0.0f,
@@ -120,10 +120,14 @@ void add_scene_from_menu(core::state &game, data::map &target,
 
 /** Hands the scene deletion over to the shared confirmation dialog. */
 void open_scene_delete(core::state &game, core::map_editor_state &editor) {
+    if (!editor.context_scene_index) {
+        return;
+    }
+
     game.delete_confirm_open = true;
     game.delete_type = core::delete_kind::Scene;
 
-    game.delete_index = static_cast<std::size_t>(editor.context_scene_index);
+    game.delete_index = static_cast<std::size_t>(*editor.context_scene_index);
 
     editor.context_menu_open = false;
 }
@@ -175,8 +179,8 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
     int selected = 0;
 
     for (std::size_t index = 0; index < floors.size(); ++index) {
-        if (editor.has_floor &&
-            std::fabs(floors.at(index) - editor.floor_y) < 0.01f) {
+        if (editor.floor_y &&
+            std::fabs(floors.at(index) - *editor.floor_y) < 0.01f) {
             selected = static_cast<int>(index);
         }
     }
@@ -225,7 +229,6 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
 
     if (picked >= 0 && static_cast<std::size_t>(picked) < floors.size()) {
         editor.floor_y = floors.at(static_cast<std::size_t>(picked));
-        editor.has_floor = true;
     }
 }
 
@@ -267,7 +270,7 @@ void draw_context_menu(core::state &game, frame_state &frame,
         return;
     }
 
-    const bool has_delete = editor.context_scene_index >= 0;
+    const bool has_delete = editor.context_scene_index.has_value();
 
     const float menu_height =
         menu_body + menu_item_height +

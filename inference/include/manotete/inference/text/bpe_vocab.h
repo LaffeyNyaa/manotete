@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "manotete/inference/model/gguf.h"
+#include "manotete/inference/text/text_window.h"
 
 namespace manotete::inference::text {
 /** The token vocabulary and merge table of a byte level BPE tokenizer. */
@@ -38,8 +39,7 @@ class bpe_vocab {
     [[nodiscard]] const std::vector<std::uint32_t> &specials() const;
 
     /** Encodes one word and appends its token ids to out, never clearing it. */
-    void encode_word(const char *text, std::uint64_t offset,
-                     std::uint64_t length,
+    void encode_word(std::string_view text, const text_window &word,
                      std::vector<std::uint32_t> &out) const;
 
     /**

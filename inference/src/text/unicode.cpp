@@ -1,17 +1,20 @@
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "manotete/inference/text/tokenizer_state.h"
 
 namespace manotete::inference::text {
-bool unicode_cpt_from_utf8(const char *text, std::uint64_t length,
-                           std::uint64_t *offset, std::uint32_t *out) {
+bool unicode_cpt_from_utf8(std::string_view text, std::uint64_t *offset,
+                           std::uint32_t *out) {
+    const std::uint64_t length = text.size();
+
     if (*offset >= length) {
         *out = 0xFFFDu;
         return false;
     }
 
-    const std::span<const char> cells{text, static_cast<std::size_t>(length)};
+    const std::span<const char> cells{text};
 
     const auto at = [&](std::uint64_t index) {
         return static_cast<std::uint8_t>(

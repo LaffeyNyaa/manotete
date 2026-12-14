@@ -125,11 +125,11 @@ void presence_notice(room &target, const net::message_player &info,
     push_notice(target, engine::i18n::format(key, name.c_str()));
 }
 
-void speech_notice(room &target, const std::string &name,
-                   const std::string &text) {
-    push_notice(target,
-                engine::i18n::format(engine::i18n::key::playNoticeSpeech,
-                                     name.c_str(), text.c_str()));
+void speech_notice(room &target, std::string_view name, std::string_view text) {
+    const std::string message =
+        engine::i18n::format(engine::i18n::key::playNoticeSpeech, name, text);
+
+    push_notice(target, message);
 }
 
 void emit_room_notices(room &target, const room_member_lists &members,

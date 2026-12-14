@@ -5,6 +5,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "manotete/inference/api.h"
@@ -45,18 +46,20 @@ manotete_inference *manotete_inference_create_translation(
             return nullptr;
         }
 
+        // The C string is null-checked above, so the view is safe to build.
+        const std::string_view path{model_path};
+
         auto inference = std::make_unique<manotete_inference>();
 
         manotete::inference::log_record(manotete_log_level::Info,
                                         manotete_log_stage::TranslationLoading,
-                                        model_path);
+                                        path);
 
         auto model =
-            std::make_unique<manotete::inference::translate::translator>(
-                model_path);
+            std::make_unique<manotete::inference::translate::translator>(path);
 
         auto vocab =
-            std::make_unique<manotete::inference::text::tokenizer>(model_path);
+            std::make_unique<manotete::inference::text::tokenizer>(path);
 
         manotete::inference::check_cancelled();
 
@@ -126,20 +129,22 @@ bool manotete_inference_load_translation(manotete_inference *inference,
             return false;
         }
 
+        // The C string is null-checked above, so the view is safe to build.
+        const std::string_view path{model_path};
+
         if (inference->translation != nullptr) {
             return true;
         }
 
         manotete::inference::log_record(manotete_log_level::Info,
                                         manotete_log_stage::TranslationLoading,
-                                        model_path);
+                                        path);
 
         auto model =
-            std::make_unique<manotete::inference::translate::translator>(
-                model_path);
+            std::make_unique<manotete::inference::translate::translator>(path);
 
         auto vocab =
-            std::make_unique<manotete::inference::text::tokenizer>(model_path);
+            std::make_unique<manotete::inference::text::tokenizer>(path);
 
         manotete::inference::check_cancelled();
 

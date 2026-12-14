@@ -2,7 +2,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "manotete/engine/core/anim.h"
@@ -37,7 +39,7 @@ constexpr float script_actor_snap_opacity = 0.05f;
 
 /** Resolves the image into `image`, asking the GPU for its size only when the
     texture changed; reports whether the image can be drawn. */
-bool resolve_stage_image(core::state &game, const std::string &path,
+bool resolve_stage_image(core::state &game, std::string_view path,
                          stage_image &image) {
     if (path.empty() || game.assets == nullptr || game.gpu == nullptr) {
         image = {};
@@ -75,9 +77,9 @@ void draw_background(core::state &game, frame_state &frame, play_state &state,
                      const play::room &room, int scene) {
     frame.draw->fill(frame.viewport, play_stage_fill);
 
-    const char *path = room.scene_image(scene);
+    const std::string_view path = room.scene_image(scene);
 
-    if (path == nullptr) {
+    if (path.empty()) {
         state.background = {};
         return;
     }
@@ -120,7 +122,7 @@ void draw_player(core::state &game, frame_state &frame, play_state &state,
         images.at(0));
 
     const bool has_previous =
-        player.previous_valid && player.expression_fade < 1.0f;
+        player.previous_expression.has_value() && player.expression_fade < 1.0f;
 
     const float current_opacity =
         (has_previous ? player.alpha * player.expression_fade : player.alpha) *
@@ -130,9 +132,10 @@ void draw_player(core::state &game, frame_state &frame, play_state &state,
         current_ready && current_opacity > sprite_minimum_opacity;
 
     if (has_previous) {
+        const std::uint32_t earlier = player.previous_expression.value();
+
         const bool previous_ready = resolve_stage_image(
-            game, play::expression_path(player, player.previous_expression),
-            images.at(1));
+            game, play::expression_path(player, earlier), images.at(1));
 
         const float previous_opacity =
             (show_current ? player.alpha
@@ -216,7 +219,6 @@ void stage_script_actors(core::state &game, play_state &state,
             if (!actor.sprite.empty() && actor.image.texture != texture_none) {
                 actor.previous = actor.image;
                 actor.previous_humanoid = actor.humanoid;
-                actor.previous_valid = true;
                 actor.expression_fade = 0.0f;
             }
 
@@ -253,7 +255,7 @@ void stage_script_actors(core::state &game, play_state &state,
 void advance_script_actors(play_state &state, float dt) {
     for (play_script_actor &actor : state.script_actors) {
         if (actor.sprite.empty() && actor.alpha <= 0.0f &&
-            !actor.previous_valid) {
+            !actor.previous.has_value()) {
             continue;
         }
 
@@ -272,14 +274,13 @@ void advance_script_actors(play_state &state, float dt) {
                             .omega = play::stage_motion::sprite_slide_omega,
                         });
 
-        if (actor.previous_valid) {
+        if (actor.previous.has_value()) {
             actor.expression_fade +=
                 dt * play::stage_motion::sprite_expression_fade_rate;
 
             if (actor.expression_fade >= 1.0f) {
                 actor.expression_fade = 1.0f;
-                actor.previous_valid = false;
-                actor.previous = {};
+                actor.previous.reset();
             }
         }
 
@@ -299,7 +300,7 @@ void draw_script_actors(frame_state &frame, play_state &state) {
                                    actor.image.height > 0.0f;
 
         const bool has_previous =
-            actor.previous_valid && actor.expression_fade < 1.0f;
+            actor.previous.has_value() && actor.expression_fade < 1.0f;
 
         const float current_opacity =
             (has_previous ? actor.alpha * actor.expression_fade : actor.alpha);
@@ -308,16 +309,18 @@ void draw_script_actors(frame_state &frame, play_state &state) {
             current_ready && current_opacity > sprite_minimum_opacity;
 
         if (has_previous) {
-            const bool previous_ready =
-                actor.previous.texture != texture_none &&
-                actor.previous.width > 0.0f && actor.previous.height > 0.0f;
+            const stage_image &previous = actor.previous.value();
+
+            const bool previous_ready = previous.texture != texture_none &&
+                                        previous.width > 0.0f &&
+                                        previous.height > 0.0f;
 
             const float previous_opacity =
                 actor.alpha *
                 (show_current ? 1.0f - actor.expression_fade : 1.0f);
 
             if (previous_ready && previous_opacity > sprite_minimum_opacity) {
-                draw_sprite(frame, actor.previous,
+                draw_sprite(frame, previous,
                             {.center_x = actor.x, .opacity = previous_opacity},
                             actor.previous_humanoid);
             }

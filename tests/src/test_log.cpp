@@ -17,9 +17,9 @@ constexpr std::size_t head_length = 26;
 } // namespace
 
 TEST_CASE("log lines carry a timestamp and their level tag", "[log]") {
-    REQUIRE(std::string_view(log_level_name(log_level::Info)) == "INFO");
-    REQUIRE(std::string_view(log_level_name(log_level::Warning)) == "WARN");
-    REQUIRE(std::string_view(log_level_name(log_level::Error)) == "ERROR");
+    REQUIRE(log_level_name(log_level::Info) == "INFO");
+    REQUIRE(log_level_name(log_level::Warning) == "WARN");
+    REQUIRE(log_level_name(log_level::Error) == "ERROR");
 
     SECTION("a single line starts with the date, the time and its tag") {
         for (const auto level :
@@ -32,7 +32,7 @@ TEST_CASE("log lines carry a timestamp and their level tag", "[log]") {
             REQUIRE(line.at(11) == ' ');
             REQUIRE(line.at(24) == ']');
 
-            const std::string_view tag(log_level_name(level));
+            const std::string_view tag = log_level_name(level);
 
             REQUIRE(line.compare(head_length, tag.size() + 2,
                                  "[" + std::string(tag) + "]") == 0);
@@ -48,8 +48,7 @@ TEST_CASE("log lines carry a timestamp and their level tag", "[log]") {
         REQUIRE(lines.size() == 2);
 
         const std::size_t head_size =
-            head_length +
-            std::string_view(log_level_name(log_level::Error)).size() + 3;
+            head_length + log_level_name(log_level::Error).size() + 3;
 
         REQUIRE(lines.front().substr(0, head_size) ==
                 lines.back().substr(0, head_size));

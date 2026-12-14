@@ -185,16 +185,12 @@ void SDLCALL sdl_log_output(void *userdata, int category,
 
     const std::string tagged = std::format("[SDL:{}] {}", category, message);
 
-    log_write(level, tagged.c_str());
+    log_write(level, tagged);
 }
 
 class log_state {
   public:
-    void write(log_level level, const char *text) {
-        if (text == nullptr) {
-            return;
-        }
-
+    void write(log_level level, std::string_view text) {
         try {
             const std::scoped_lock lock(mutex_);
 
@@ -204,7 +200,7 @@ class log_state {
             }
 
             const std::vector<std::string> lines =
-                log_format_lines(level, std::string_view(text));
+                log_format_lines(level, text);
 
             print_console(level, lines);
 
@@ -310,7 +306,7 @@ log_state &state() {
 }
 } // namespace
 
-const char *log_level_name(log_level level) {
+std::string_view log_level_name(log_level level) {
     switch (level) {
     case log_level::Info:
         return "INFO";
@@ -356,13 +352,13 @@ std::vector<std::string> log_format_lines(log_level level,
     return lines;
 }
 
-void log_write(log_level level, const char *text) {
+void log_write(log_level level, std::string_view text) {
     state().write(level, text);
 }
 
 void log_message(log_level level, std::string_view key) {
     const std::string text(i18n::tr(key));
-    log_write(level, text.c_str());
+    log_write(level, text);
 }
 
 void log_close() { state().close(); }

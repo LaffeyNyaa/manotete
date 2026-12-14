@@ -207,7 +207,7 @@ data::gender_kind peer_gender(const server_state *state,
 
 /** The gender the library copy of a reserved unique role carries. */
 data::gender_kind role_gender(const server_state *state,
-                              const std::string &character_id) {
+                              std::string_view character_id) {
     if (state == nullptr) {
         return data::gender_kind::Other;
     }
@@ -281,7 +281,7 @@ bool bot_speech_synthesized(const server_state &state, const server_bot &bot) {
 }
 
 void bot_hear_chat(server_state &state, const chat_source &source,
-                   const std::string &speaker_name, const std::string &text,
+                   std::string_view speaker_name, std::string_view text,
                    std::uint32_t utterance) {
     const data::map *map_data = server_map(state);
 
@@ -553,9 +553,9 @@ void bot_set_expression(server_state &state, server_bot &bot,
     broadcast_room(state);
 }
 
-void bot_hear_broadcast(server_state &state, const std::string &text) {
-    const std::string heard = engine::i18n::format(
-        engine::i18n::key::botsBroadcastHeard, text.c_str());
+void bot_hear_broadcast(server_state &state, std::string_view text) {
+    const std::string heard =
+        engine::i18n::format(engine::i18n::key::botsBroadcastHeard, text);
 
     /** A broadcast opens the same cooldown in every scene as soon as it is
         handled, so an answer scheduled inside that window would be dropped as
@@ -611,7 +611,7 @@ void bot_hear_script_line(server_state &state, std::string_view name,
 }
 
 void bot_observe_move(server_state &state, std::uint32_t mover_id,
-                      const std::string &mover_name, std::int32_t from_scene,
+                      std::string_view mover_name, std::int32_t from_scene,
                       std::int32_t to_scene) {
     const data::map *map_data = server_map(state);
 
@@ -623,9 +623,8 @@ void bot_observe_move(server_state &state, std::uint32_t mover_id,
     const std::string destination =
         map_data->scenes.at(static_cast<std::size_t>(to_scene)).name;
 
-    const std::string observed =
-        engine::i18n::format(engine::i18n::key::botsObservedMoved,
-                             mover_name.c_str(), destination.c_str());
+    const std::string observed = engine::i18n::format(
+        engine::i18n::key::botsObservedMoved, mover_name, destination);
 
     for (server_bot &bot : state.bots) {
         if (!bot_in_room(bot.status) || bot.player_id == mover_id) {
@@ -641,10 +640,10 @@ void bot_observe_move(server_state &state, std::uint32_t mover_id,
     }
 }
 
-void bot_observe_join(server_state &state, const std::string &name,
+void bot_observe_join(server_state &state, std::string_view name,
                       std::uint32_t exclude_id) {
-    const std::string observed = engine::i18n::format(
-        engine::i18n::key::botsObservedJoined, name.c_str());
+    const std::string observed =
+        engine::i18n::format(engine::i18n::key::botsObservedJoined, name);
 
     for (server_bot &bot : state.bots) {
         if (bot_in_room(bot.status) && bot.player_id != exclude_id) {
@@ -654,10 +653,10 @@ void bot_observe_join(server_state &state, const std::string &name,
     }
 }
 
-void bot_observe_leave(server_state &state, const std::string &name,
+void bot_observe_leave(server_state &state, std::string_view name,
                        std::uint32_t exclude_id) {
     const std::string observed =
-        engine::i18n::format(engine::i18n::key::botsObservedLeft, name.c_str());
+        engine::i18n::format(engine::i18n::key::botsObservedLeft, name);
 
     for (server_bot &bot : state.bots) {
         if (bot_in_room(bot.status) && bot.player_id != exclude_id) {

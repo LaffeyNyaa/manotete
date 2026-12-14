@@ -22,10 +22,8 @@
 
 namespace manotete::game::ui {
 void set_presets_message(core::state &game, std::string_view key) {
-    const std::string message{engine::i18n::tr(key)};
-
-    editor::set_message(game.character_editor.presets_message.data(),
-                        message.c_str());
+    const std::string_view message = engine::i18n::tr(key);
+    editor::set_message(game.character_editor.presets_message.data(), message);
 }
 
 namespace {

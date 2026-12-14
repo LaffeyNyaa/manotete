@@ -101,8 +101,10 @@ TEST_CASE("packages round trip, check their kind and refuse a conflict",
 
         store target(target_temp.path());
         REQUIRE(import_character(target, path, false, imported).ok);
-        const std::size_t index = target.character_reload(imported);
-        REQUIRE(index != SIZE_MAX);
+
+        const std::size_t index =
+            target.character_reload(imported).value_or(SIZE_MAX);
+
         const auto &loaded = target.characters().at(index);
         REQUIRE(loaded.voice == "characters/Alice/voice.mp3");
 

@@ -19,6 +19,7 @@
 - Follow `C++20` and use modern C++ syntax wherever possible, but not modules.
 - Never write `inline` on a function and never write a `constexpr` function; `inline constexpr` on a constant is the only allowed `inline`. Declare a compile-time constant as `constexpr` rather than `const`, and keep `const` only where the initialiser is not a constant expression. A header defines its compile-time constants as `inline constexpr`, a source file keeps its own in an anonymous namespace, and a constant shared by several translation units stays `extern const` in the header with a `constexpr` definition in its source file. A header otherwise keeps only declarations.
 - A compile-time string constant is a `constexpr std::string_view`, never a `const char *`; an interface that only carries text takes and returns `std::string_view`, and a C API that needs a C string gets `.data()` at the call site.
+- Pass a borrowed byte buffer as `core::byte_span` or `const_byte_span`; a value that owns its bytes — a digest, a colour, a network field — stays a `std::array`, and an absent value is `std::optional`, never a magic sentinel index.
 - snake_case for classes, structs, enum classes, functions and variables.
 - snake_case also for variables qualified with const.
 - PascalCase for enumerators.

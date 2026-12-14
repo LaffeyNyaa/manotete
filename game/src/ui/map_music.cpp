@@ -153,9 +153,9 @@ void delete_music_track(core::state &game, std::size_t index) {
 
     if (editor_state.music_preview_index == index) {
         stop_music_preview(game);
-    } else if (editor_state.music_preview_index != SIZE_MAX &&
-               editor_state.music_preview_index > index) {
-        --editor_state.music_preview_index;
+    } else if (editor_state.music_preview_index.has_value() &&
+               editor_state.music_preview_index.value() > index) {
+        --editor_state.music_preview_index.value();
     }
 
     map_data->music_remove(index);
@@ -181,7 +181,7 @@ void toggle_music_global(core::state &game, std::size_t index) {
 
 void sync_preview(core::state &game) {
     if (game.audio != nullptr && game.audio->music_failed() &&
-        game.map_editor.music_preview_index != SIZE_MAX) {
+        game.map_editor.music_preview_index.has_value()) {
         stop_music_preview(game);
     }
 }
@@ -297,11 +297,11 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
 } // namespace
 
 void stop_music_preview(core::state &game) {
-    if (game.map_editor.music_preview_index == SIZE_MAX) {
+    if (!game.map_editor.music_preview_index.has_value()) {
         return;
     }
 
-    game.map_editor.music_preview_index = SIZE_MAX;
+    game.map_editor.music_preview_index = std::nullopt;
 
     if (game.audio != nullptr) {
         play::release_music(*game.audio, &music_preview_owner);

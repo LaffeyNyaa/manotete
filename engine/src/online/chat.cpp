@@ -6,6 +6,7 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <ranges>
 #include <stdexcept>
 #include <string>
@@ -50,21 +51,30 @@ std::runtime_error refusal_error(long status, const std::string &excerpt) {
                               excerpt_suffix(excerpt));
 }
 
-bool read_u32(const nlohmann::json &object, const char *key,
-              std::uint32_t &out) {
-    if (!object.contains(key) || !object.at(key).is_number()) {
-        return false;
+std::optional<std::uint32_t> read_u32(const nlohmann::json &object,
+                                      std::string_view key) {
+    /* nlohmann's key lookups take std::string, not a view. */
+    const std::string name{key};
+
+    if (!object.contains(name) || !object.at(name).is_number()) {
+        return std::nullopt;
     }
 
-    const double raw = object.at(key).get<double>();
+    const double raw = object.at(name).get<double>();
 
     if (raw < 0.0 || raw > 4294967295.0) {
-        return false;
+        return std::nullopt;
     }
 
-    out = static_cast<std::uint32_t>(raw);
+    return static_cast<std::uint32_t>(raw);
+}
 
-    return true;
+/** Keeps the earlier count when a later partial usage record omits a field. */
+void assign_count(std::uint32_t &target,
+                  const std::optional<std::uint32_t> value) {
+    if (value.has_value()) {
+        target = *value;
+    }
 }
 
 std::string error_message_of(const nlohmann::json &error) {
@@ -235,20 +245,26 @@ void chat_stream::apply_choice(const nlohmann::json &choice,
 }
 
 void chat_stream::apply_usage(const nlohmann::json &usage) {
-    read_u32(usage, "prompt_tokens", result.usage.prompt_tokens);
-    read_u32(usage, "completion_tokens", result.usage.completion_tokens);
-    read_u32(usage, "total_tokens", result.usage.total_tokens);
+    assign_count(result.usage.prompt_tokens, read_u32(usage, "prompt_tokens"));
+
+    assign_count(result.usage.completion_tokens,
+                 read_u32(usage, "completion_tokens"));
+
+    assign_count(result.usage.total_tokens, read_u32(usage, "total_tokens"));
+
+    std::optional<std::uint32_t> cached = std::nullopt;
 
     if (usage.contains("prompt_tokens_details") &&
-        usage.at("prompt_tokens_details").is_object() &&
-        read_u32(usage.at("prompt_tokens_details"), "cached_tokens",
-                 result.usage.cached_tokens)) {
-        result.usage.has_cached_tokens = true;
+        usage.at("prompt_tokens_details").is_object()) {
+        cached = read_u32(usage.at("prompt_tokens_details"), "cached_tokens");
     }
 
-    if (!result.usage.has_cached_tokens &&
-        read_u32(usage, "prompt_cache_hit_tokens",
-                 result.usage.cached_tokens)) {
+    if (!cached.has_value() && !result.usage.has_cached_tokens) {
+        cached = read_u32(usage, "prompt_cache_hit_tokens");
+    }
+
+    if (cached.has_value()) {
+        result.usage.cached_tokens = *cached;
         result.usage.has_cached_tokens = true;
     }
 }

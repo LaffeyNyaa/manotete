@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -33,14 +34,17 @@ struct stage_image {
 struct play_script_actor {
     std::string sprite;
     stage_image image;
-    stage_image previous;
+
+    /** The image a changing expression dissolves out of; empty once the
+        cross-fade finished, so no stale texture can be drawn. */
+    std::optional<stage_image> previous;
+
     float expression_fade = 1.0f;
     float x = 0.5f;
     float target_x = 0.5f;
     float x_velocity = 0.0f;
     float alpha = 0.0f;
     float target_alpha = 0.0f;
-    bool previous_valid = false;
     bool humanoid = true;
     bool previous_humanoid = true;
 };
@@ -103,16 +107,21 @@ struct menu_option_row {
     float text_width = 0.0f;
 };
 
-/** A top-screen notice; `y` survives between frames so the stack glides into
-    its new places when an older notice leaves instead of snapping there. */
+/** A top-screen notice; its row survives between frames so the stack glides
+    into its new places when an older notice leaves instead of snapping to
+    them. */
 struct play_notice {
     enum class phase : std::uint8_t { FadeIn, Hold, FadeOut, Done };
 
     std::string text;
     float alpha = 0.0f;
     float hold = 0.0f;
-    float y = 0.0f;
-    bool y_known = false;
+
+    /** Where the stack last placed the notice; empty until it is laid out for
+        the first time, so a newcomer takes its slot instead of sliding down
+        from the top of the screen. */
+    std::optional<float> y;
+
     phase current_phase = phase::FadeIn;
 };
 

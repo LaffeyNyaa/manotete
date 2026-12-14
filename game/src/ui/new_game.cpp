@@ -7,13 +7,13 @@
 #include <string_view>
 #include <vector>
 
+#include "manotete/engine/core/utf8.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/net/lobby.h"
 #include "manotete/game/net/protocol.h"
-#include "manotete/game/play/rules.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/new_game_metrics.h"
 #include "manotete/game/ui/new_game_online.h"
@@ -92,18 +92,18 @@ void sync_form(core::state &game, new_game_state &state) {
 }
 
 void store_form(core::state &game, new_game_state &state) {
-    play::utf8_prefix(state.room_text.c_str(),
-                      std::numeric_limits<std::size_t>::max(),
-                      game.lobby.room_name.data(), game.lobby.room_name.size());
+    engine::core::utf8_prefix(
+        state.room_text, std::numeric_limits<std::size_t>::max(),
+        game.lobby.room_name.data(), game.lobby.room_name.size());
 
-    game.lobby.capacity = std::clamp(SDL_atoi(state.capacity_text.c_str()), 1,
+    game.lobby.capacity = std::clamp(SDL_atoi(state.capacity_text.data()), 1,
                                      static_cast<int>(net::max_players));
 
-    play::utf8_prefix(
-        state.password_text.c_str(), std::numeric_limits<std::size_t>::max(),
+    engine::core::utf8_prefix(
+        state.password_text, std::numeric_limits<std::size_t>::max(),
         game.lobby.admin_password.data(), game.lobby.admin_password.size());
 
-    game.lobby.port = std::clamp(SDL_atoi(state.port_text.c_str()), 1, 65535);
+    game.lobby.port = std::clamp(SDL_atoi(state.port_text.data()), 1, 65535);
 }
 
 void draw_text_row(frame_state &frame, const rect &area, float top,

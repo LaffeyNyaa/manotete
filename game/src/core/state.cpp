@@ -62,10 +62,11 @@ std::string absolute_path(state &game, const std::string &relative) {
     return game.data->path(relative);
 }
 
-int remembered_floor_index(const std::vector<float> &floors,
-                           std::optional<float> remembered) {
+std::optional<std::size_t>
+remembered_floor_index(const std::vector<float> &floors,
+                       std::optional<float> remembered) {
     if (floors.empty()) {
-        return -1;
+        return {};
     }
 
     if (remembered.has_value()) {
@@ -77,11 +78,11 @@ int remembered_floor_index(const std::vector<float> &floors,
                 std::lround(floors.at(index) / data::floor_height));
 
             if (stored == level) {
-                return static_cast<int>(index);
+                return index;
             }
         }
     }
 
-    return 0;
+    return std::size_t{0};
 }
 } // namespace manotete::game::core

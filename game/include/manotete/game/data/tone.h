@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string_view>
 
 namespace manotete::game::data {
 /** Expressive tone a speaker asks from an online speech model; a model that
@@ -29,7 +30,7 @@ inline constexpr std::array<tts_tone, 7> tts_tone_values{
 };
 
 /** Returns the localized display label of an expressive tone. */
-const char *tts_tone_label(tts_tone tone);
+std::string_view tts_tone_label(tts_tone tone);
 } // namespace manotete::game::data
 
 #endif // MANOTETE_GAME_DATA_TONE_H

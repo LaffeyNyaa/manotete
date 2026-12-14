@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -70,9 +71,9 @@ struct script_document {
 
     void scene_move(std::size_t from, std::size_t to);
 
-    /** Adds a line to a scene; returns its index, or -1 for an invalid scene.
-     */
-    int line_add(std::size_t scene_index, std::string text);
+    /** Adds a line to a scene; returns its index, or empty for an invalid
+        scene. */
+    std::optional<int> line_add(std::size_t scene_index, std::string text);
 
     void line_remove(const line_ref &line);
 

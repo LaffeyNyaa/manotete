@@ -11,7 +11,10 @@ namespace manotete::inference::text {
 /** GPT-2 byte level BPE tokenizer bound to one GGUF vocabulary. */
 class tokenizer {
   public:
-    explicit tokenizer(const std::string &path);
+    /** The path is handed to the container's C open call, so the view must be
+        NUL-terminated: only views of whole strings or literals are usable. */
+    explicit tokenizer(std::string_view path);
+
     ~tokenizer();
 
     tokenizer(const tokenizer &) = delete;

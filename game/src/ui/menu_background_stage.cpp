@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <optional>
+#include <string_view>
 #include <utility>
 
 #include "manotete/engine/gpu/renderer.h"
@@ -28,7 +30,7 @@ constexpr color sprite_tint{.r = 255, .g = 255, .b = 255, .a = 255};
 
 /** Resolves the image into `image`, asking the GPU for its size only when the
     texture changed; reports whether the image can be drawn. */
-bool resolve_image(core::state &game, const std::string &path,
+bool resolve_image(core::state &game, std::string_view path,
                    stage_image &image) {
     if (path.empty() || game.assets == nullptr || game.gpu == nullptr) {
         image = {};
@@ -65,9 +67,9 @@ bool resolve_image(core::state &game, const std::string &path,
 void draw_background(core::state &game, engine::ui::frame_state &frame,
                      const play::room &room, int scene,
                      menu_stage_images &images) {
-    const char *path = room.scene_image(scene);
+    const std::string_view path = room.scene_image(scene);
 
-    if (*path == '\0') {
+    if (path.empty()) {
         images.background = {};
         images.background_path.clear();
         frame.draw->fill(frame.viewport, play_stage_fill);
@@ -120,8 +122,8 @@ void draw_sprites(core::state &game, engine::ui::frame_state &frame,
             play::expression_path(member, play::current_expression(member)),
             slots.at(0));
 
-        const bool has_previous =
-            member.previous_valid && member.expression_fade < 1.0f;
+        const bool has_previous = member.previous_expression.has_value() &&
+                                  member.expression_fade < 1.0f;
 
         const float current_opacity =
             (has_previous ? member.alpha * member.expression_fade
@@ -131,9 +133,10 @@ void draw_sprites(core::state &game, engine::ui::frame_state &frame,
             current_ready && current_opacity > sprite_minimum_opacity;
 
         if (has_previous) {
+            const std::uint32_t earlier = member.previous_expression.value();
+
             const bool previous_ready = resolve_image(
-                game, play::expression_path(member, member.previous_expression),
-                slots.at(1));
+                game, play::expression_path(member, earlier), slots.at(1));
 
             // The previous frame is the same character's earlier expression, so
             // it is held fully opaque underneath while the new one fades in;

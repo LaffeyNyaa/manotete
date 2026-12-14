@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <ranges>
 #include <string>
+#include <string_view>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/core/state.h"
@@ -56,8 +58,7 @@ data::script_line *selected_line(core::state &game) {
     return &scene->lines.at(game.script_view->line_index);
 }
 
-const data::character *character_by_id(core::state &game,
-                                       const std::string &id) {
+const data::character *character_by_id(core::state &game, std::string_view id) {
     const auto found = std::ranges::find_if(
         game.data->characters(),
         [&id](const data::character &entry) { return entry.id == id; });
@@ -247,13 +248,14 @@ void run_line_op(core::state &game, edit_op op) {
             text = scene->lines.at(at).text;
         }
 
-        const int added = script->line_add(state.scene_index, text);
+        const std::optional<int> added =
+            script->line_add(state.scene_index, text);
 
-        if (added < 0) {
+        if (!added.has_value()) {
             return;
         }
 
-        const auto from = static_cast<std::size_t>(added);
+        const auto from = static_cast<std::size_t>(*added);
 
         if (op == edit_op::Duplicate && at < count) {
             scene->lines.at(from) = scene->lines.at(at);

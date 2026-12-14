@@ -1,8 +1,10 @@
 #include "manotete/game/ui/script_edit_stage_draw.h"
 
 #include <algorithm>
+#include <optional>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -46,12 +48,12 @@ const data::expression *find_expression(const data::character &character,
                                          : &character.expressions.front();
 }
 
-texture_id resolve(core::state &game, const std::string &path) {
+texture_id resolve(core::state &game, std::string_view path) {
     if (path.empty()) {
         return texture_none;
     }
 
-    return editor::resolve_texture(game, path.c_str());
+    return editor::resolve_texture(game, path);
 }
 
 struct stage_target {
@@ -168,7 +170,6 @@ void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
             item.target_x = target.center;
             item.x_velocity = 0.0f;
             item.expression_fade = 1.0f;
-            item.previous_valid = false;
 
             actors.push_back(std::move(item));
 
@@ -180,7 +181,6 @@ void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
             found->previous_width = found->width;
             found->previous_height = found->height;
             found->previous_humanoid = found->humanoid;
-            found->previous_valid = true;
 
             found->previous_same_character =
                 found->character_id == target.character_id;
@@ -237,13 +237,13 @@ void advance_stage_actors(std::vector<script_stage_actor> &actors, float dt) {
                             .omega = play::stage_motion::sprite_slide_omega,
                         });
 
-        if (actor.previous_valid) {
+        if (actor.previous_texture.has_value()) {
             actor.expression_fade +=
                 dt * play::stage_motion::sprite_expression_fade_rate;
 
             if (actor.expression_fade >= 1.0f) {
                 actor.expression_fade = 1.0f;
-                actor.previous_valid = false;
+                actor.previous_texture.reset();
             }
         }
     }
@@ -342,7 +342,7 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
                                    actor.width > 0 && actor.height > 0;
 
         const bool has_previous =
-            actor.previous_valid && actor.expression_fade < 1.0f;
+            actor.previous_texture.has_value() && actor.expression_fade < 1.0f;
 
         const float current_opacity =
             (has_previous ? actor.alpha * actor.expression_fade : actor.alpha) *
@@ -353,9 +353,11 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
             current_opacity > play::stage_motion::sprite_minimum_opacity;
 
         if (has_previous) {
-            const bool previous_ready =
-                actor.previous_texture != texture_none &&
-                actor.previous_width > 0 && actor.previous_height > 0;
+            const texture_id previous = actor.previous_texture.value();
+
+            const bool previous_ready = previous != texture_none &&
+                                        actor.previous_width > 0 &&
+                                        actor.previous_height > 0;
 
             const float previous_opacity =
                 actor.alpha *
@@ -367,7 +369,7 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
             if (previous_ready &&
                 previous_opacity > play::stage_motion::sprite_minimum_opacity) {
                 draw_stage_sprite(
-                    frame, actor.previous_texture,
+                    frame, previous,
                     {
                         .center_x = actor.x,
                         .aspect = sprite_aspect(actor.previous_width,

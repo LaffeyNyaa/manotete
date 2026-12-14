@@ -32,13 +32,12 @@ void append_unknown_byte_escape(const token_data &token,
 
 /** Re-emits a normal token, escaping every code point that is not one byte. */
 void append_normal_token(const token_data &token, std::string &out) {
+    const std::string_view text = token.text;
     std::uint64_t pos = 0;
-    const std::uint64_t length = token.text.size();
-    const char *text = token.text.data();
 
-    while (pos < length) {
+    while (pos < text.size()) {
         std::uint32_t cpt = 0xFFFDu;
-        unicode_cpt_from_utf8(text, length, &pos, &cpt);
+        unicode_cpt_from_utf8(text, &pos, &cpt);
         std::uint8_t byte = 0;
 
         if (unicode_cpt_to_byte(cpt, &byte)) {

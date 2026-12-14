@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -39,11 +40,18 @@ bool illegal_file_name_character(unsigned char value) {
     }
 }
 
-std::string sanitize_component(const std::string &value, const char *fallback) {
-    std::string result;
-    result.reserve(value.size());
+/** A proposed path component and the stand-in when it sanitizes away; bundled
+    so a swapped pair cannot compile. */
+struct component_text {
+    std::string_view value;
+    std::string_view fallback;
+};
 
-    std::ranges::transform(value, std::back_inserter(result),
+std::string sanitize_component(const component_text &text) {
+    std::string result;
+    result.reserve(text.value.size());
+
+    std::ranges::transform(text.value, std::back_inserter(result),
                            [](char character) {
                                return illegal_file_name_character(
                                           static_cast<unsigned char>(character))
@@ -54,7 +62,7 @@ std::string sanitize_component(const std::string &value, const char *fallback) {
     const std::string_view trimmed = engine::core::trim_ascii(result);
 
     if (trimmed.empty()) {
-        return fallback;
+        return std::string(text.fallback);
     }
 
     return std::string(trimmed);
@@ -82,10 +90,13 @@ std::string recordings_root(const std::string &user_dir) {
     return engine::platform::file::join(user_dir, recordings_directory_name);
 }
 
-std::string recording_name(const std::string &room_label,
-                           const std::string &map_label, std::int64_t unix_ms) {
-    const std::string room = sanitize_component(room_label, "room");
-    const std::string map = sanitize_component(map_label, "map");
+std::string recording_name(const recording_labels &labels,
+                           std::int64_t unix_ms) {
+    const std::string room =
+        sanitize_component({.value = labels.room, .fallback = "room"});
+
+    const std::string map =
+        sanitize_component({.value = labels.map, .fallback = "map"});
 
     std::int64_t seconds = unix_ms / 1000;
     std::int64_t millis = unix_ms % 1000;

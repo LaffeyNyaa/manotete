@@ -185,12 +185,12 @@ void set_stage_status(job_manager &state, ui::script_state &view, phase value,
     state.status_line = line;
     state.status_total = total;
 
-    const std::string phase{engine::i18n::tr(phase_key(value))};
+    const std::string_view phase = engine::i18n::tr(phase_key(value));
 
-    view.voice_status = engine::i18n::format(
-        engine::i18n::key::scriptVoiceStepProgress, phase.c_str(),
-        static_cast<unsigned long long>(line),
-        static_cast<unsigned long long>(total));
+    view.voice_status =
+        engine::i18n::format(engine::i18n::key::scriptVoiceStepProgress, phase,
+                             static_cast<unsigned long long>(line),
+                             static_cast<unsigned long long>(total));
 }
 
 /** Polls the voice pool before finished results are read, because the pool is

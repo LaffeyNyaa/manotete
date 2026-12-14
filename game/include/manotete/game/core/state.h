@@ -206,8 +206,10 @@ struct character_editor_state {
 /** The map being edited, its canvas view and the input state. */
 struct map_editor_state {
     std::size_t map_index = 0;
-    float floor_y = 0.0f;
-    bool has_floor = false;
+
+    /** Storey the canvas displays; empty before a floor is picked. */
+    std::optional<float> floor_y;
+
     float zoom = 1.0f;
     float zoom_shown = 1.0f;
     float zoom_anchor_x = 0.0f;
@@ -223,13 +225,13 @@ struct map_editor_state {
     float context_world_x = 0.0f;
     float context_world_z = 0.0f;
 
-    /** Scene the context menu opened on; -1 when it opened on empty canvas. */
-    int context_scene_index = -1;
+    /** The scene the context menu opened on; empty for an empty canvas. */
+    std::optional<int> context_scene_index;
 
     bool music_modal_open = false;
 
-    /** Track currently previewed from the music modal; SIZE_MAX when idle. */
-    std::size_t music_preview_index = SIZE_MAX;
+    /** The track previewed from the music modal; empty when nothing plays. */
+    std::optional<std::size_t> music_preview_index;
 
     std::size_t scene_index = 0;
     bool adjacent_add_open = false;
@@ -248,9 +250,11 @@ struct script_editor_state {
 };
 
 /** Index of the storey the map editor opens on: `remembered` when the map still
-    has that storey, otherwise the first one; -1 when the map has no storey. */
-int remembered_floor_index(const std::vector<float> &floors,
-                           std::optional<float> remembered);
+    has that storey, otherwise the first one; empty when the map has no
+    storey. */
+std::optional<std::size_t>
+remembered_floor_index(const std::vector<float> &floors,
+                       std::optional<float> remembered);
 
 /** One character the host makes playable in its own room. */
 struct host_role {
@@ -481,10 +485,10 @@ void apply_display_mode(state &game, int display_mode);
 std::string absolute_path(state &game, const std::string &relative);
 
 void open_dialog(state &game, dialog_kind kind, std::string_view filter_key,
-                 const char *pattern);
+                 std::string_view pattern);
 
 void open_save_dialog(state &game, dialog_kind kind,
-                      std::string_view filter_key, const char *pattern,
+                      std::string_view filter_key, std::string_view pattern,
                       const std::string &suggested_name = {});
 
 /** Builds a safe package file name from an entity name and id. */

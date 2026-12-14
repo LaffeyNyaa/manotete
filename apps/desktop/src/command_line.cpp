@@ -33,7 +33,7 @@ std::optional<std::string_view> option_value(std::span<char *> argv,
 }
 
 /** A mistyped run also names the arguments that would have worked. */
-void report_unknown(const char *argument) {
+void report_unknown(std::string_view argument) {
     manotete::engine::core::log_error(
         manotete::engine::i18n::key::cliUnknownArgument, argument);
 
@@ -41,18 +41,25 @@ void report_unknown(const char *argument) {
         manotete::engine::i18n::key::cliSupportedArguments);
 }
 
+/** The flag and its value of one headless mode; bundled so a call can never
+    swap the two adjacent texts. */
+struct mode_option {
+    std::string_view flag;
+    std::string_view value;
+};
+
 /** One launch never mixes the two headless runs. */
-bool choose_mode(command_line &parsed, launch_mode mode, const char *option,
-                 std::string_view value) {
+bool choose_mode(command_line &parsed, launch_mode mode,
+                 const mode_option &option) {
     if (parsed.mode != launch_mode::Windowed) {
         manotete::engine::core::log_error(
-            manotete::engine::i18n::key::cliConflictArgument, option);
+            manotete::engine::i18n::key::cliConflictArgument, option.flag);
 
         return false;
     }
 
     parsed.mode = mode;
-    parsed.argument.assign(value);
+    parsed.argument.assign(option.value);
     return true;
 }
 } // namespace
@@ -85,7 +92,7 @@ std::optional<command_line> parse_command_line(std::span<char *> argv) {
             const launch_mode mode =
                 text == "--import" ? launch_mode::Import : launch_mode::Map;
 
-            if (!choose_mode(parsed, mode, argument, *value)) {
+            if (!choose_mode(parsed, mode, {.flag = text, .value = *value})) {
                 return std::nullopt;
             }
 
@@ -93,7 +100,7 @@ std::optional<command_line> parse_command_line(std::span<char *> argv) {
             continue;
         }
 
-        report_unknown(argument);
+        report_unknown(text);
         return std::nullopt;
     }
 

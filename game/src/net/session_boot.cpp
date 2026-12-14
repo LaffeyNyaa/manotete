@@ -86,9 +86,9 @@ std::vector<std::string> snapshot_boot_paths(const session &session_data) {
     return paths;
 }
 
-void submit_boot_hash(session &session_data, const std::string &path) {
+void submit_boot_hash(session &session_data, std::string_view path) {
     auto slot = std::make_shared<boot_hash_slot>();
-    slot->path = path;
+    slot->path.assign(path);
     session *owner = &session_data;
 
     const bool submitted = session_data.hashes->submit([owner, slot] {
@@ -108,7 +108,7 @@ void submit_boot_hash(session &session_data, const std::string &path) {
 
     if (submitted) {
         ++session_data.boot_hash_total;
-        session_data.boot_hash_paths.push_back(path);
+        session_data.boot_hash_paths.emplace_back(path);
     }
 }
 
@@ -148,7 +148,7 @@ void start_voice(session &session_data) {
     serves them itself; the file stays owned so this machine keeps reading that
     original instead of a cached copy of it. */
 bool publish_room_file(session &session_data, resource_kind kind,
-                       const std::string &rel) {
+                       std::string_view rel) {
     return ::manotete::game::net::publish_local_file(
         session_data, *session_data.server_state, kind, rel, true);
 }

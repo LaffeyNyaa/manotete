@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <stdexcept>
@@ -41,9 +42,9 @@ struct text_rasterizer::impl {
 
     std::vector<slot> slots;
     std::vector<const font_blob *> opened;
-    int body = -1;
-    int title = -1;
-    int fallback = -1;
+    std::optional<std::size_t> body;
+    std::optional<std::size_t> title;
+    std::optional<std::size_t> fallback;
 
     impl() = default;
 
@@ -64,15 +65,17 @@ struct text_rasterizer::impl {
     impl(impl &&) = delete;
     impl &operator=(impl &&) = delete;
 
-    int open(const std::shared_ptr<const font_blob> &blob) {
+    std::optional<std::size_t>
+    open(const std::shared_ptr<const font_blob> &blob) {
         if (blob == nullptr || library == nullptr) {
-            return -1;
+            return {};
         }
 
         const auto found = std::ranges::find(opened, blob.get());
 
         if (found != opened.end()) {
-            return static_cast<int>(std::distance(opened.begin(), found));
+            return static_cast<std::size_t>(
+                std::distance(opened.begin(), found));
         }
 
         // Reserved before the face exists: an allocation failure after
@@ -87,7 +90,7 @@ struct text_rasterizer::impl {
             static_cast<FT_Long>(blob->bytes.size()), 0, &face);
 
         if (error != 0) {
-            return -1;
+            return {};
         }
 
         FT_Set_Pixel_Sizes(face, 0, static_cast<FT_UInt>(bake_pixels_per_em));
@@ -105,38 +108,49 @@ struct text_rasterizer::impl {
 
         slots.push_back(entry);
         opened.push_back(blob.get());
-        return static_cast<int>(slots.size()) - 1;
+        return slots.size() - 1;
     }
 
-    [[nodiscard]] int slot_for(font_face face) const {
-        const int selected = face == font_face::Title ? title : body;
-        return selected >= 0 ? selected : body;
+    [[nodiscard]] std::optional<std::size_t> slot_for(font_face face) const {
+        if (face == font_face::Title && title.has_value()) {
+            return title;
+        }
+
+        return body;
     }
+
+    /** A resolved bake target: the face to draw from and the glyph index
+        inside it. */
+    struct face_glyph {
+        FT_Face face = nullptr;
+        FT_UInt index = 0;
+    };
 
     /** Picks the face that shows `codepoint`, preferring the fallback face for
         a glyph the requested one lacks. */
-    bool resolve(font_face face, std::uint32_t codepoint, FT_Face &out_face,
-                 FT_UInt &out_index) const {
-        const int selected = slot_for(face);
+    [[nodiscard]] std::optional<face_glyph>
+    resolve(font_face face, std::uint32_t codepoint) const {
+        const std::optional<std::size_t> selected = slot_for(face);
 
-        if (selected < 0) {
-            return false;
+        if (!selected.has_value()) {
+            return {};
         }
 
-        out_face = slots.at(static_cast<std::size_t>(selected)).face;
-        out_index = FT_Get_Char_Index(out_face, codepoint);
+        face_glyph picked;
+        picked.face = slots.at(*selected).face;
+        picked.index = FT_Get_Char_Index(picked.face, codepoint);
 
-        if (out_index == 0 && fallback >= 0 && fallback != selected) {
-            const FT_UInt found = FT_Get_Char_Index(
-                slots.at(static_cast<std::size_t>(fallback)).face, codepoint);
+        if (picked.index == 0 && fallback.has_value() && fallback != selected) {
+            const FT_UInt found =
+                FT_Get_Char_Index(slots.at(*fallback).face, codepoint);
 
             if (found != 0) {
-                out_face = slots.at(static_cast<std::size_t>(fallback)).face;
-                out_index = found;
+                picked.face = slots.at(*fallback).face;
+                picked.index = found;
             }
         }
 
-        return true;
+        return picked;
     }
 };
 
@@ -155,7 +169,7 @@ text_rasterizer::text_rasterizer(std::shared_ptr<const font_set> fonts)
     impl_->title = impl_->open(impl_->fonts->title);
     impl_->fallback = impl_->open(impl_->fonts->fallback);
 
-    if (impl_->body < 0) {
+    if (!impl_->body.has_value()) {
         throw std::runtime_error("no usable system font was found");
     }
 }
@@ -169,19 +183,13 @@ text_rasterizer &
 text_rasterizer::operator=(text_rasterizer &&rasterizer) noexcept = default;
 
 float text_rasterizer::ascent_em(font_face face) const {
-    const int selected = impl_->slot_for(face);
-
-    return selected >= 0
-               ? impl_->slots.at(static_cast<std::size_t>(selected)).ascent
-               : 0.0f;
+    const std::optional<std::size_t> selected = impl_->slot_for(face);
+    return selected.has_value() ? impl_->slots.at(*selected).ascent : 0.0f;
 }
 
 float text_rasterizer::descent_em(font_face face) const {
-    const int selected = impl_->slot_for(face);
-
-    return selected >= 0
-               ? impl_->slots.at(static_cast<std::size_t>(selected)).descent
-               : 0.0f;
+    const std::optional<std::size_t> selected = impl_->slot_for(face);
+    return selected.has_value() ? impl_->slots.at(*selected).descent : 0.0f;
 }
 
 font_face text_rasterizer::canonical_face(font_face face) const {
@@ -189,7 +197,8 @@ font_face text_rasterizer::canonical_face(font_face face) const {
         return font_face::Body;
     }
 
-    const bool shared = impl_->title < 0 || impl_->title == impl_->body;
+    const bool shared =
+        !impl_->title.has_value() || impl_->title == impl_->body;
 
     return shared ? font_face::Body : font_face::Title;
 }
@@ -202,12 +211,15 @@ bool text_rasterizer::bake(font_face face, std::uint32_t codepoint,
     out.face = face;
     out.codepoint = codepoint;
 
-    FT_Face selected = nullptr;
-    FT_UInt index = 0;
+    const std::optional<impl::face_glyph> resolved =
+        state.resolve(face, codepoint);
 
-    if (!state.resolve(face, codepoint, selected, index)) {
+    if (!resolved.has_value()) {
         return false;
     }
+
+    FT_Face selected = resolved->face;
+    const FT_UInt index = resolved->index;
 
     if (index == 0) {
         if (codepoint == missing_codepoint) {
@@ -298,14 +310,14 @@ bool text_rasterizer::bake(font_face face, std::uint32_t codepoint,
 }
 
 float text_rasterizer::advance_em(font_face face, std::uint32_t codepoint) {
-    FT_Face selected = nullptr;
-    FT_UInt index = 0;
+    const std::optional<impl::face_glyph> resolved =
+        impl_->resolve(face, codepoint);
 
-    if (!impl_->resolve(face, codepoint, selected, index)) {
+    if (!resolved.has_value()) {
         return 0.5f;
     }
 
-    if (index == 0) {
+    if (resolved->index == 0) {
         if (codepoint == missing_codepoint) {
             return 0.5f;
         }
@@ -313,11 +325,12 @@ float text_rasterizer::advance_em(font_face face, std::uint32_t codepoint) {
         return advance_em(face, missing_codepoint);
     }
 
-    if (FT_Load_Glyph(selected, index, FT_LOAD_NO_HINTING) != 0) {
+    if (FT_Load_Glyph(resolved->face, resolved->index, FT_LOAD_NO_HINTING) !=
+        0) {
         return 0.5f;
     }
 
-    return static_cast<float>(selected->glyph->advance.x) / 64.0f /
+    return static_cast<float>(resolved->face->glyph->advance.x) / 64.0f /
            static_cast<float>(bake_pixels_per_em);
 }
 } // namespace manotete::engine::ui

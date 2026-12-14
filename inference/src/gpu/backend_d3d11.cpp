@@ -327,36 +327,39 @@ void buffer_destroy(backend_state *state, buffer *record) {
     record->backend = nullptr;
 }
 
-bool buffer_upload(backend_state *state, const buffer *record, const void *data,
-                   std::size_t bytes, std::size_t offset) {
+bool buffer_upload(backend_state *state, const buffer *record,
+                   std::span<const std::byte> data, std::size_t offset) {
     auto *d3d = static_cast<d3d11 *>(state->platform);
     const auto *buffer = static_cast<const d3d11_buffer *>(record->backend);
 
     if (!device_alive(d3d) || buffer == nullptr || buffer->buffer == nullptr ||
-        data == nullptr || bytes == 0) {
+        data.empty()) {
         return false;
     }
 
     D3D11_BUFFER_DESC current;
     buffer->buffer->GetDesc(&current);
 
-    if (offset > current.ByteWidth || bytes > current.ByteWidth - offset) {
+    if (offset > current.ByteWidth ||
+        data.size() > current.ByteWidth - offset) {
         return false;
     }
 
-    if (offset == 0 && bytes == record->bytes) {
-        d3d->context->UpdateSubresource(buffer->buffer, 0, nullptr, data, 0, 0);
+    if (offset == 0 && data.size() == record->bytes) {
+        d3d->context->UpdateSubresource(buffer->buffer, 0, nullptr, data.data(),
+                                        0, 0);
+
         return device_alive(d3d);
     }
 
     D3D11_BOX box;
     box.left = static_cast<UINT>(offset);
-    box.right = static_cast<UINT>(offset + bytes);
+    box.right = static_cast<UINT>(offset + data.size());
     box.top = 0;
     box.bottom = 1;
     box.front = 0;
     box.back = 1;
-    d3d->context->UpdateSubresource(buffer->buffer, 0, &box, data, 0, 0);
+    d3d->context->UpdateSubresource(buffer->buffer, 0, &box, data.data(), 0, 0);
 
     return device_alive(d3d);
 }
@@ -391,30 +394,31 @@ bool ensure_staging(d3d11 *d3d, std::size_t bytes) {
     return true;
 }
 
-bool buffer_download(backend_state *state, const buffer *record, void *data,
-                     std::size_t bytes, std::size_t offset) {
+bool buffer_download(backend_state *state, const buffer *record,
+                     std::span<std::byte> data, std::size_t offset) {
     auto *d3d = static_cast<d3d11 *>(state->platform);
     const auto *buffer = static_cast<const d3d11_buffer *>(record->backend);
 
     if (!device_alive(d3d) || buffer == nullptr || buffer->buffer == nullptr ||
-        data == nullptr || bytes == 0) {
+        data.empty()) {
         return false;
     }
 
     D3D11_BUFFER_DESC current;
     buffer->buffer->GetDesc(&current);
 
-    if (offset > current.ByteWidth || bytes > current.ByteWidth - offset) {
+    if (offset > current.ByteWidth ||
+        data.size() > current.ByteWidth - offset) {
         return false;
     }
 
-    if (!ensure_staging(d3d, bytes)) {
+    if (!ensure_staging(d3d, data.size())) {
         return false;
     }
 
     D3D11_BOX copy_box;
     copy_box.left = static_cast<UINT>(offset);
-    copy_box.right = static_cast<UINT>(offset + bytes);
+    copy_box.right = static_cast<UINT>(offset + data.size());
     copy_box.top = 0;
     copy_box.bottom = 1;
     copy_box.front = 0;
@@ -434,7 +438,7 @@ bool buffer_download(backend_state *state, const buffer *record, void *data,
         return false;
     }
 
-    std::memcpy(data, mapped.pData, bytes);
+    std::memcpy(data.data(), mapped.pData, data.size());
     d3d->context->Unmap(d3d->staging, 0);
 
     return true;

@@ -7,6 +7,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include <SDL3/SDL.h>
@@ -116,12 +117,12 @@ void report_session_closed(core::state &game, net::session &session) {
         return;
     }
 
-    const char *failure = session.error_text();
+    const std::string_view failure = session.error_text();
 
     const std::string title =
         std::string(engine::i18n::tr(engine::i18n::key::netDisconnected));
 
-    std::string message = failure != nullptr ? failure : "";
+    std::string message{failure};
 
     if (message.empty()) {
         message = std::string(

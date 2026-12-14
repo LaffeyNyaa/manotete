@@ -79,17 +79,21 @@ std::string cache_concat(std::string_view first, std::string_view second) {
 
 #ifdef _WIN32
 
-std::wstring cache_utf16(const std::string &text) {
+std::wstring cache_utf16(std::string_view text) {
+    // The Win32 conversion consumer is treated as C-string, so materialize a
+    // terminated copy of the view.
+    const std::string utf8{text};
+    const int size = static_cast<int>(utf8.size());
+
     const int length =
-        MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0);
+        MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), size, nullptr, 0);
 
     if (length <= 0) {
         return {};
     }
 
     std::wstring wide(static_cast<std::size_t>(length), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, wide.data(), length);
-    wide.resize(static_cast<std::size_t>(length) - 1u);
+    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), size, wide.data(), length);
     return wide;
 }
 
@@ -124,7 +128,7 @@ std::string cache_directory() {
     return cache_concat(base, tail);
 }
 
-bool cache_make_directory(const std::string &path) {
+bool cache_make_directory(std::string_view path) {
     if (path.empty()) {
         return false;
     }
@@ -147,7 +151,7 @@ bool cache_make_directory(const std::string &path) {
     CreateDirectoryW(wide.c_str(), nullptr);
     return true;
 #else
-    std::string copy = path;
+    std::string copy{path};
 
     for (std::size_t index = 1; index < copy.size(); ++index) {
         if (copy[index] != '/') {
@@ -164,7 +168,7 @@ bool cache_make_directory(const std::string &path) {
 #endif
 }
 
-bool cache_read(const std::string &path, std::vector<std::uint8_t> &out_data) {
+bool cache_read(std::string_view path, std::vector<std::uint8_t> &out_data) {
     out_data.clear();
 
 #ifdef _WIN32
@@ -202,7 +206,7 @@ bool cache_read(const std::string &path, std::vector<std::uint8_t> &out_data) {
 
     return true;
 #else
-    FILE *file = std::fopen(path.c_str(), "rb");
+    FILE *file = std::fopen(path.data(), "rb");
 
     if (file == nullptr) {
         return false;
@@ -235,7 +239,7 @@ bool cache_read(const std::string &path, std::vector<std::uint8_t> &out_data) {
 #endif
 }
 
-bool cache_write(const std::string &path, const void *data, std::size_t size) {
+bool cache_write(std::string_view path, const void *data, std::size_t size) {
     if (data == nullptr && size != 0) {
         return false;
     }
@@ -267,7 +271,7 @@ bool cache_write(const std::string &path, const void *data, std::size_t size) {
     CloseHandle(file);
     return ok;
 #else
-    FILE *file = std::fopen(path.c_str(), "wb");
+    FILE *file = std::fopen(path.data(), "wb");
 
     if (file == nullptr) {
         return false;

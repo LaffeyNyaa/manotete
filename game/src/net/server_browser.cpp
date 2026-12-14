@@ -76,7 +76,7 @@ struct server_browser::impl {
     std::uint32_t next_token = 0;
 
     void retire(probe_record &record);
-    bool start(probe_record &record, const std::string &address);
+    bool start(probe_record &record, std::string_view address);
     static void mark_offline(probe_record &record);
     static void poll(probe_record &record, std::uint64_t now);
 
@@ -103,7 +103,7 @@ void server_browser::impl::retire(probe_record &record) {
 }
 
 bool server_browser::impl::start(probe_record &record,
-                                 const std::string &address) {
+                                 std::string_view address) {
     std::array<char, server_address_capacity> host{};
     std::uint16_t port = 0;
 

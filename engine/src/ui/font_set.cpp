@@ -18,9 +18,9 @@ namespace {
     at all, so that failure is an error rather than a degradation. */
 void report_unreadable(const std::string &path, bool required) {
     if (required) {
-        core::log_error(i18n::key::logFontUnreadable, path.c_str());
+        core::log_error(i18n::key::logFontUnreadable, path);
     } else {
-        core::log_warning(i18n::key::logFontUnreadable, path.c_str());
+        core::log_warning(i18n::key::logFontUnreadable, path);
     }
 }
 

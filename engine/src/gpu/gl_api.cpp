@@ -1,5 +1,6 @@
 #include "manotete/engine/gpu/gl_api.h"
 
+#include <array>
 #include <cstring>
 
 #include <SDL3/SDL.h>
@@ -9,31 +10,42 @@
 
 namespace manotete::engine::gpu::gl {
 namespace {
-std::uint32_t shader_create(const functions &api, std::uint32_t type,
-                            const char *source, const char *label) {
-    const std::uint32_t shader = api.create_shader(type);
+/** One shader stage to compile: its GL stage type, its source and the label
+    failures carry; bundled so a swapped pair of stages cannot compile. */
+struct shader_stage {
+    std::uint32_t type;
+    std::string_view source;
+    std::string_view label;
+};
+
+std::uint32_t shader_create(const functions &api, const shader_stage &stage) {
+    const std::uint32_t shader = api.create_shader(stage.type);
 
     if (shader == 0) {
-        core::log_error(i18n::key::logGlShaderCreateFailed, label, type,
-                        api.get_error());
+        core::log_error(i18n::key::logGlShaderCreateFailed, stage.label,
+                        stage.type, api.get_error());
 
         return 0;
     }
 
-    api.shader_source(shader, 1, &source, nullptr);
+    const char *const text = stage.source.data();
+    const int length = static_cast<int>(stage.source.size());
+
+    api.shader_source(shader, 1, &text, &length);
     api.compile_shader(shader);
 
     int status = 0;
     api.get_shader_iv(shader, gl::compile_status, &status);
 
     if (status == 0) {
-        char log[1024]{};
-        int length = 0;
+        std::array<char, 1024> log{};
+        int info_length = 0;
 
-        api.get_shader_info_log(shader, static_cast<int>(sizeof(log)), &length,
-                                log);
+        api.get_shader_info_log(shader, static_cast<int>(log.size()),
+                                &info_length, log.data());
 
-        core::log_error(i18n::key::logGlShaderCompileFailed, label, log);
+        core::log_error(i18n::key::logGlShaderCompileFailed, stage.label,
+                        log.data());
 
         api.delete_shader(shader);
         return 0;
@@ -112,21 +124,20 @@ bool load(functions &api) {
     return loaded;
 }
 
-std::uint32_t program_create(const functions &api, const char *vertex_source,
-                             const char *fragment_source) {
-    if (vertex_source == nullptr || fragment_source == nullptr) {
-        return 0;
-    }
-
-    const std::uint32_t vertex =
-        shader_create(api, gl::vertex_shader, vertex_source, "vertex");
+std::uint32_t program_create(const functions &api,
+                             const shader_sources &sources) {
+    const std::uint32_t vertex = shader_create(api, {.type = gl::vertex_shader,
+                                                     .source = sources.vertex,
+                                                     .label = "vertex"});
 
     if (vertex == 0) {
         return 0;
     }
 
     const std::uint32_t fragment =
-        shader_create(api, gl::fragment_shader, fragment_source, "fragment");
+        shader_create(api, {.type = gl::fragment_shader,
+                            .source = sources.fragment,
+                            .label = "fragment"});
 
     if (fragment == 0) {
         api.delete_shader(vertex);
@@ -152,13 +163,13 @@ std::uint32_t program_create(const functions &api, const char *vertex_source,
     api.delete_shader(fragment);
 
     if (status == 0) {
-        char log[1024]{};
-        int length = 0;
+        std::array<char, 1024> log{};
+        int info_length = 0;
 
-        api.get_program_info_log(program, static_cast<int>(sizeof(log)),
-                                 &length, log);
+        api.get_program_info_log(program, static_cast<int>(log.size()),
+                                 &info_length, log.data());
 
-        core::log_error(i18n::key::logGlProgramLinkFailed, log);
+        core::log_error(i18n::key::logGlProgramLinkFailed, log.data());
 
         api.delete_program(program);
         return 0;

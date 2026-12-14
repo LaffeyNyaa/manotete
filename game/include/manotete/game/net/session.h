@@ -6,12 +6,14 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/network/host.h"
 #include "manotete/game/assets/voice.h"
 #include "manotete/game/core/state.h"
@@ -210,12 +212,12 @@ struct session : public play::room, public play::driver {
 
     bool request_observer();
 
-    void send_chat(const std::string &text, data::tts_tone tone);
+    void send_chat(std::string_view text, data::tts_tone tone);
     void send_move(int scene);
     void send_teleport(std::uint32_t target);
     void send_stand(std::uint32_t target);
     void send_expression(std::uint32_t index);
-    void send_admin_login(const std::string &password);
+    void send_admin_login(std::string_view password);
     void send_kick(std::uint32_t target);
 
     [[nodiscard]] bool can_speak() const override;
@@ -257,7 +259,7 @@ struct session : public play::room, public play::driver {
     void submit_script_stop() override;
 
     /** The error that closed the session, already localized. */
-    [[nodiscard]] const char *error_text() const;
+    [[nodiscard]] std::string_view error_text() const;
 
     core::state *game = nullptr;
 
@@ -569,9 +571,9 @@ void refresh_role_previews(session &session);
 
 void pump_offers(session &session);
 
-owned_resource *owned_add(session &session, const std::uint8_t *hash,
-                          const char *rel, const char *path, resource_kind kind,
-                          std::uint32_t owner);
+owned_resource *owned_add(session &session, engine::core::const_byte_span hash,
+                          std::string_view rel, std::string_view path,
+                          resource_kind kind, std::uint32_t owner);
 
 /** Points every unresolved catalog entry at a manual import whose content
     matches, once the library index is complete. */
@@ -582,10 +584,10 @@ void resolve_library_entries(session &session);
 void pump_upload_request(session &session);
 
 const owned_resource *owned_find_hash(const session &session,
-                                      const std::uint8_t *hash);
+                                      engine::core::const_byte_span hash);
 
 const owned_resource *owned_find_rel(const session &session,
-                                     const std::string &rel);
+                                     std::string_view rel);
 
 void release_character(session &session, session_player &player);
 
@@ -593,7 +595,7 @@ void release_character(session &session, session_player &player);
     not hold the file yet. The view borrows from the session, so it stays
     valid only as long as the session does. */
 std::string_view resource_path(const session &session, std::uint32_t owner,
-                               const std::string &rel);
+                               std::string_view rel);
 
 void map_clear(session_map &map);
 
@@ -613,7 +615,8 @@ void request_downloads(session &session, bool preview_only);
 bool download_active(const session &session);
 
 /** The first entry whose chunks are arriving, or -1. */
-int active_download_index(const session &session);
+/** The first entry whose chunks are arriving; empty when none is. */
+std::optional<int> active_download_index(const session &session);
 
 void report_catalog_state(session &session);
 

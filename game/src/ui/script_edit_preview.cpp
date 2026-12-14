@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <numeric>
+#include <optional>
+#include <string_view>
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
@@ -59,16 +61,17 @@ void finish_preview_content(core::state &game, script_state &state) {
     state.preview_scene_only = false;
     state.preview_timer = 0.0f;
     state.preview_end = 0;
-    state.preview_shown_valid = false;
+    state.preview_shown_scene = std::nullopt;
+    state.preview_shown_line = std::nullopt;
     state.stage_fade = stage_fade{};
     state.stage_background.clear();
     state.stage_initialized = false;
     state.chrome_visible = true;
-    state.played_token = SIZE_MAX;
+    state.played_token = std::nullopt;
     state.preview_music_path.clear();
 
     state.preview_typer = typewriter{};
-    state.preview_typer_line = SIZE_MAX;
+    state.preview_typer_line = std::nullopt;
     state.preview_assets.clear();
 
     if (game.audio != nullptr && !state.export_mode) {
@@ -135,9 +138,8 @@ void begin_script_preview(core::state &game, bool scene_only) {
     state.preview_end = end;
     state.preview_timer = 0.0f;
     state.black = preview_black{};
-    state.preview_shown_valid = false;
-    state.preview_shown_scene = SIZE_MAX;
-    state.preview_shown_line = SIZE_MAX;
+    state.preview_shown_scene = std::nullopt;
+    state.preview_shown_line = std::nullopt;
     state.stage_fade = stage_fade{};
     state.stage_background.clear();
     state.stage_initialized = false;
@@ -145,7 +147,7 @@ void begin_script_preview(core::state &game, bool scene_only) {
     state.voice_pending = false;
     state.voice_finished = false;
     state.voice_remaining = 0.0f;
-    state.played_token = SIZE_MAX;
+    state.played_token = std::nullopt;
     state.preview_active = true;
     state.preview_scene_only = scene_only;
     state.chrome_visible = false;
@@ -156,7 +158,7 @@ void begin_script_preview(core::state &game, bool scene_only) {
     }
 
     state.preview_typer = typewriter{};
-    state.preview_typer_line = SIZE_MAX;
+    state.preview_typer_line = std::nullopt;
 
     if (scene_only) {
         state.preview_assets =
@@ -208,7 +210,7 @@ void advance_script_preview(core::state &game) {
 
     ++state.preview_line;
     state.preview_timer = 0.0f;
-    state.played_token = SIZE_MAX;
+    state.played_token = std::nullopt;
     state.voice_mode = voice_preview_mode::None;
     state.voice_pending = false;
     state.voice_finished = false;
@@ -294,12 +296,12 @@ void update_preview_black(core::state &game, script_state &state, float delta) {
 }
 
 void start_stage_fade(script_state &state, const stage_fade_from &from,
-                      const std::string &background) {
+                      std::string_view background) {
     state.stage_fade.phase = stage_fade_phase::In;
     state.stage_fade.frames = 0;
     state.stage_fade.alpha = 0.0f;
     state.stage_fade.scene = from.scene;
     state.stage_fade.line = from.line;
-    state.stage_fade.background = background;
+    state.stage_fade.background.assign(background);
 }
 } // namespace manotete::game::ui::script_edit

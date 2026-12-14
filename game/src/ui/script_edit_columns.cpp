@@ -4,6 +4,7 @@
 #include <iterator>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -112,9 +113,9 @@ int music_selected(core::state &game, const data::script_line *line) {
         return 0;
     }
 
-    const std::size_t index = map->music_index(line->music_id);
+    const std::optional<std::size_t> index = map->music_index(line->music_id);
 
-    return index == SIZE_MAX ? 0 : static_cast<int>(index) + 1;
+    return index.has_value() ? static_cast<int>(*index) + 1 : 0;
 }
 
 /** The scene labels of the script's bound map, shared with the popup and

@@ -2,7 +2,7 @@
 #define MANOTETE_GAME_UI_SCRIPT_EDIT_PREVIEW_H
 
 #include <cstddef>
-#include <string>
+#include <string_view>
 
 namespace manotete::game::core {
 struct state;
@@ -56,7 +56,7 @@ struct stage_fade_from {
 
 /** Cross-fades the stage to the next scene while keeping the old frame. */
 void start_stage_fade(script_state &state, const stage_fade_from &from,
-                      const std::string &background);
+                      std::string_view background);
 } // namespace script_edit
 } // namespace manotete::game::ui
 

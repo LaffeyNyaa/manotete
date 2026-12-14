@@ -4,7 +4,9 @@
 #include <cstdint>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <ranges>
+#include <span>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -92,7 +94,7 @@ text_glyph &store_glyph(text_engine_state &state, const baked_glyph &baked) {
     }
 
     state.atlas.upload(slot, baked.texel_width, baked.texel_height,
-                       baked.texels.data());
+                       std::span<const std::uint8_t>{baked.texels});
 
     const auto size = static_cast<float>(text_atlas::page_size);
 
@@ -177,10 +179,15 @@ void drain_glyphs(text_engine_state &state, std::uint64_t budget_microseconds) {
 
     while (true) {
         std::size_t packed = 0;
-        baked_glyph baked;
 
-        while (packed < pack_batch_size && state.prebaker.take(baked)) {
-            store_glyph(state, baked);
+        while (packed < pack_batch_size) {
+            std::optional<baked_glyph> taken = state.prebaker.take();
+
+            if (!taken.has_value()) {
+                break;
+            }
+
+            store_glyph(state, *taken);
 
             if (state.prebake_done < state.prebake_total) {
                 ++state.prebake_done;

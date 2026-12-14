@@ -27,7 +27,7 @@ bool blank(char value) {
 }
 
 const data::character *find_character(const data::store &data,
-                                      const std::string &id) {
+                                      std::string_view id) {
     const auto found = std::ranges::find_if(
         data.characters(),
         [&id](const data::character &character) { return character.id == id; });
@@ -45,14 +45,12 @@ std::string speaker_of(const data::script_line &line) {
 } // namespace
 
 std::size_t current_script(const core::state &game) {
-    std::size_t index = game.script_editor.script_index;
-
     if (game.script_view != nullptr &&
-        game.script_view->synced_script != SIZE_MAX) {
-        index = game.script_view->synced_script;
+        game.script_view->synced_script.has_value()) {
+        return *game.script_view->synced_script;
     }
 
-    return index;
+    return game.script_editor.script_index;
 }
 
 const data::script_document *active_script(const core::state &game) {

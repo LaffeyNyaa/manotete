@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -233,15 +234,20 @@ std::string generate(translator &model, text::tokenizer &tok,
         }
 
         chain.apply(logits);
-        const std::int32_t token = chain.token();
-        chain.accept(token);
+        const std::optional<std::int32_t> token = chain.token();
 
-        if (eos_id >= 0 && static_cast<std::int64_t>(token) == eos_id) {
+        if (!token) {
             break;
         }
 
-        sequence.push_back(static_cast<std::uint32_t>(token));
-        model.step(static_cast<std::uint32_t>(token));
+        chain.accept(*token);
+
+        if (eos_id >= 0 && static_cast<std::int64_t>(*token) == eos_id) {
+            break;
+        }
+
+        sequence.push_back(static_cast<std::uint32_t>(*token));
+        model.step(static_cast<std::uint32_t>(*token));
     }
 
     std::string result = strip_markers(tok.decode(sequence, false));

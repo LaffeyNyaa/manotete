@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 #include <EGL/egl.h>
 
@@ -149,10 +150,10 @@ bool gl_buffer_create(backend_state *state, buffer *record);
 void gl_buffer_destroy(backend_state *state, buffer *record);
 
 bool gl_buffer_upload(backend_state *state, const buffer *record,
-                      const void *data, std::size_t bytes, std::size_t offset);
+                      std::span<const std::byte> data, std::size_t offset);
 
-bool gl_buffer_download(backend_state *state, const buffer *record, void *data,
-                        std::size_t bytes, std::size_t offset);
+bool gl_buffer_download(backend_state *state, const buffer *record,
+                        std::span<std::byte> data, std::size_t offset);
 
 bool gl_kernel_compile(backend_state *state, const void *code, std::size_t size,
                        void **out_kernel);

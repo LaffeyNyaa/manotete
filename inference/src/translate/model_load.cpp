@@ -4,6 +4,7 @@
 #include <format>
 #include <new>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -72,7 +73,7 @@ void model_release(model_state &state) {
     state.logits = {};
 }
 
-void model_load(model_state &state, const std::string &path) {
+void model_load(model_state &state, std::string_view path) {
     const std::size_t arena_bytes =
         static_cast<std::size_t>(48u) * 1024u * 1024u;
 
@@ -227,7 +228,8 @@ void model_load(model_state &state, const std::string &path) {
 
         state.logits.resize(static_cast<std::size_t>(state.vocab_size));
 
-        state.arena = ops::arena(state.arena_buffer.data(), arena_bytes);
+        state.arena =
+            ops::arena(std::as_writable_bytes(std::span{state.arena_buffer}));
     } catch (...) {
         model_release(state);
         throw;

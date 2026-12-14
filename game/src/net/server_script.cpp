@@ -9,6 +9,7 @@
 #include <mutex>
 #include <numeric>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -69,14 +70,14 @@ const data::map *library_map(const server_state &state,
     lines share so a sprite transfers once. */
 void append_file(std::vector<script_publish_file> &files,
                  std::unordered_set<std::string> &seen, resource_kind kind,
-                 const std::string &rel) {
-    if (rel.empty() || !seen.insert(rel).second) {
+                 std::string_view rel) {
+    if (rel.empty() || !seen.insert(std::string(rel)).second) {
         return;
     }
 
     script_publish_file file;
     file.kind = kind;
-    file.rel = rel;
+    file.rel.assign(rel);
     files.push_back(std::move(file));
 }
 
@@ -317,9 +318,10 @@ void collect_script_publishes(server_state &state) {
         try {
             for (const script_publish_file &file : batch.files) {
                 const bool registered =
-                    file.ok && register_local_offer(
-                                   *state.owner, state, file.kind, file.rel,
-                                   file.path, file.size, file.digest, true);
+                    file.ok &&
+                    register_local_offer(
+                        *state.owner, state, file.kind, file.rel, file.path,
+                        file.size, std::as_bytes(std::span(file.digest)), true);
 
                 if (!registered) {
                     published = false;

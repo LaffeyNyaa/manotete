@@ -108,7 +108,11 @@ struct ggml_type_info {
  */
 class gguf {
   public:
-    explicit gguf(const std::string &path);
+    /** The path goes straight into the platform's open call, so the view must
+        be NUL-terminated: only views of whole strings or literals are
+        usable, never slices. */
+    explicit gguf(std::string_view path);
+
     ~gguf();
 
     gguf(const gguf &) = delete;

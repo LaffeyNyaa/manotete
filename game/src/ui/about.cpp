@@ -244,7 +244,7 @@ void reset_text_scroll(frame_state &frame, about_state &state) {
 }
 
 void draw_version(frame_state &frame, const rect &box,
-                  const std::string &version) {
+                  std::string_view version) {
     const text_style style = engine::ui::make_text_style(
         version_font, theme::secondary, text_align::Left, box.h);
 

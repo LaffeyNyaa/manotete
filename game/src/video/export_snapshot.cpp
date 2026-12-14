@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <numeric>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -69,9 +70,12 @@ void snapshot_plan(export_job_state &state, core::state &game) {
             }
 
             if (map_scene_valid) {
-                const std::size_t music = map->music_index(line.music_id);
+                const std::optional<std::size_t> index =
+                    map->music_index(line.music_id);
 
-                if (music != SIZE_MAX) {
+                if (index) {
+                    const std::size_t music = *index;
+
                     if (!music_resolved.at(music)) {
                         music_resolved.at(music) = true;
 

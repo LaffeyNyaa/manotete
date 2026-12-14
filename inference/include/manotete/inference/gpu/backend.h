@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 #include "manotete/inference/gpu/device.h"
 #include "manotete/inference/gpu/shader.h"
@@ -43,11 +44,10 @@ struct backend {
     void (*buffer_destroy)(backend_state *state, buffer *record);
 
     bool (*buffer_upload)(backend_state *state, const buffer *buffer,
-                          const void *data, std::size_t bytes,
-                          std::size_t offset);
+                          std::span<const std::byte> data, std::size_t offset);
 
     bool (*buffer_download)(backend_state *state, const buffer *buffer,
-                            void *data, std::size_t bytes, std::size_t offset);
+                            std::span<std::byte> data, std::size_t offset);
 
     bool (*kernel_compile)(backend_state *state, const void *code,
                            std::size_t size, void **out_kernel);

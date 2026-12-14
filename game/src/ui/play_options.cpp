@@ -106,10 +106,9 @@ void build_stand_rows(const play::room &room,
         return;
     }
 
-    std::uint32_t self_key = 0;
+    const std::uint32_t self_key = play::room::group_key(*self);
 
-    const bool alone = !play::room::group_key(*self, &self_key) ||
-                       room.group_size(self_key) <= 1;
+    const bool alone = room.group_size(self_key) <= 1;
 
     rows.push_back({
         .label =
@@ -126,9 +125,9 @@ void build_stand_rows(const play::room &room,
             continue;
         }
 
-        std::uint32_t key = 0;
+        const std::uint32_t key = play::room::group_key(player);
 
-        if (!play::room::group_key(player, &key) || room.group_size(key) >= 3) {
+        if (room.group_size(key) >= 3) {
             continue;
         }
 

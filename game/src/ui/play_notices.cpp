@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <vector>
@@ -152,19 +153,20 @@ void layout_notice(frame_state &frame, play_notice &notice, float &next_y) {
 
     const float box_height = text_height + (notice_padding_y * 2.0f);
 
-    if (!notice.y_known) {
-        notice.y = next_y;
-        notice.y_known = true;
-    } else {
-        notice.y =
-            engine::core::ease(notice.y, next_y, frame.dt, notice_y_rate);
+    float row_y = next_y;
+
+    if (notice.y.has_value()) {
+        row_y = engine::core::ease(notice.y.value(), next_y, frame.dt,
+                                   notice_y_rate);
     }
+
+    notice.y = row_y;
 
     next_y += box_height + notice_gap;
 
     const rect box{
         .x = (static_cast<float>(frame.dp_width) - box_width) * 0.5f,
-        .y = notice.y,
+        .y = row_y,
         .w = box_width,
         .h = box_height,
     };

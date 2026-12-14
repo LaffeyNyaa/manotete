@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <format>
 #include <string>
+#include <string_view>
 
 #include <dirent.h>
 #endif
@@ -55,7 +56,7 @@ bool configure_gl_attributes() {
 #endif
 
 #if !defined(_WIN32) && !defined(__ANDROID__)
-unsigned int drm_vendor(const char *name) {
+unsigned int drm_vendor(std::string_view name) {
     const std::string path =
         std::format("/sys/class/drm/{}/device/vendor", name);
 
@@ -95,12 +96,11 @@ void prefer_discrete_gpu() {
             continue;
         }
 
-        const char *cursor = entry->d_name + 4;
+        const std::string_view cursor{entry->d_name + 4};
 
-        const bool plain = std::all_of(
-            cursor, cursor + std::strlen(cursor), [](char character) {
-                return character >= '0' && character <= '9';
-            });
+        const bool plain = std::ranges::all_of(cursor, [](char character) {
+            return character >= '0' && character <= '9';
+        });
 
         if (!plain) {
             continue;

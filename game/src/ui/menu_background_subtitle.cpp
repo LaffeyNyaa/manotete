@@ -41,13 +41,12 @@ constexpr float text_shadow_offset = 1.0f;
 /** Formats the localized speaker and line; a line with no speaker, such as a
     broadcast, shows as bare text instead of an empty name before the
     separator. */
-std::string format_subtitle(const std::string &name, const std::string &text) {
+std::string format_subtitle(std::string_view name, std::string_view text) {
     if (name.empty()) {
-        return text;
+        return std::string{text};
     }
 
-    return engine::i18n::format(key::menuBackgroundSubtitle, name.c_str(),
-                                text.c_str());
+    return engine::i18n::format(key::menuBackgroundSubtitle, name, text);
 }
 
 /** Paints the black offset copy that shadows the line drawn after it, so the

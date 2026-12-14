@@ -88,7 +88,7 @@ void voice_stream_store(server_state &state,
 
 namespace server_detail {
 std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
-                         std::int32_t scene, const std::string &text,
+                         std::int32_t scene, std::string_view text,
                          const session_character &character_data,
                          data::tts_tone tone) {
     std::string_view language = text::guess_language(text);
@@ -114,7 +114,7 @@ std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
     return session_data.voice->enqueue({
         .speaker = speaker,
         .scene = scene,
-        .text = text,
+        .text = std::string(text),
         .speaker_path = character_data.voice,
         .language = std::string{language},
 
@@ -127,7 +127,7 @@ std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
 }
 
 void start_preset_voice(server_state &state, const voice_stream_id &line,
-                        const std::string &path) {
+                        std::string_view path) {
     auto voice = std::make_shared<preset_voice>();
     voice->speaker = line.speaker;
     voice->scene = line.scene;

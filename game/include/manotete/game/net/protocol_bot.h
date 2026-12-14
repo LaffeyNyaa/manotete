@@ -50,12 +50,12 @@ inline constexpr std::size_t bot_entry_capacity = 1024;
     the last model call reported and `cache_permille` the share of the prompt
     the provider served from its cache, in thousandths. */
 struct message_bot_state {
-    std::uint32_t player_id;
-    std::uint32_t context_tokens;
-    std::uint16_t cache_permille;
-    std::uint8_t status;
-    std::array<std::uint8_t, 1> padding;
-    std::array<char, name_capacity> character_name;
+    std::uint32_t player_id = 0;
+    std::uint32_t context_tokens = 0;
+    std::uint16_t cache_permille = 0;
+    std::uint8_t status = 0;
+    std::array<std::uint8_t, 1> padding{};
+    std::array<char, name_capacity> character_name{};
 };
 
 static_assert(sizeof(message_bot_state) == 76);
@@ -64,12 +64,12 @@ static_assert(sizeof(message_bot_state) == 76);
     or in answer to a history request. `ordinal` orders the lines of one bot's
     whole conversation, so older pages arrive below the newest ones. */
 struct message_bot_entry {
-    std::uint32_t player_id;
-    std::uint32_t ordinal;
-    std::uint8_t kind;
-    std::array<std::uint8_t, 3> padding;
-    std::array<char, name_capacity> speaker;
-    std::array<char, bot_entry_capacity> text;
+    std::uint32_t player_id = 0;
+    std::uint32_t ordinal = 0;
+    std::uint8_t kind = 0;
+    std::array<std::uint8_t, 3> padding{};
+    std::array<char, name_capacity> speaker{};
+    std::array<char, bot_entry_capacity> text{};
 };
 
 static_assert(sizeof(message_bot_entry) == 1100);
@@ -77,10 +77,10 @@ static_assert(sizeof(message_bot_entry) == 1100);
 /** Asks the room for the current computer players, or, with a nonzero id, for
     `count` conversation lines older than `before_ordinal` of that one bot. */
 struct message_bot_request {
-    std::uint32_t player_id;
-    std::uint32_t before_ordinal;
-    std::uint16_t count;
-    std::uint16_t padding;
+    std::uint32_t player_id = 0;
+    std::uint32_t before_ordinal = 0;
+    std::uint16_t count = 0;
+    std::uint16_t padding = 0;
 };
 
 static_assert(sizeof(message_bot_request) == 12);
@@ -88,9 +88,9 @@ static_assert(sizeof(message_bot_request) == 12);
 /** The whole computer player list at once; an admin window rebuilds its rows
     from one snapshot instead of diffing singles. */
 struct message_bot_list {
-    std::uint32_t count;
-    std::uint32_t padding;
-    std::array<message_bot_state, max_players> bots;
+    std::uint32_t count = 0;
+    std::uint32_t padding = 0;
+    std::array<message_bot_state, max_players> bots{};
 };
 
 static_assert(sizeof(message_bot_list) == 2440);
@@ -98,9 +98,9 @@ static_assert(sizeof(message_bot_list) == 2440);
 /** Whether adding one computer player succeeded, and why not when it did not;
     sent only to the admin that asked for the addition. */
 struct message_bot_result {
-    std::uint8_t ok;
-    std::uint8_t reason;
-    std::array<std::uint8_t, 2> padding;
+    std::uint8_t ok = 0;
+    std::uint8_t reason = 0;
+    std::array<std::uint8_t, 2> padding{};
 };
 
 static_assert(sizeof(message_bot_result) == 4);

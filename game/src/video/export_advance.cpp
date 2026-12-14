@@ -2,9 +2,8 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cstddef>
-#include <cstdint>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "manotete/engine/gpu/renderer.h"
@@ -94,7 +93,7 @@ export_phase advance_preparing(export_job_state &state, core::state &game) {
     state.preview->preview_voice_frames = 0;
     state.preview->preview_delay_frames = 0;
     state.preview->preview_timer = 0.0f;
-    state.preview->played_token = SIZE_MAX;
+    state.preview->played_token = std::nullopt;
 
     state.frame_count = state.audio.timeline.frame_count;
     state.frame_rate = state.chosen.frame_rate;

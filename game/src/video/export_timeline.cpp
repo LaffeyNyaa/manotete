@@ -2,8 +2,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
-#include <utility>
+#include <optional>
 #include <vector>
 
 #include "manotete/engine/core/utf8.h"
@@ -11,8 +10,6 @@
 
 namespace manotete::game::video {
 namespace {
-constexpr std::size_t no_index = std::numeric_limits<std::size_t>::max();
-
 enum class fade_state : std::uint8_t {
     None,
     In,
@@ -50,8 +47,8 @@ struct timeline_walk {
     int delay_frames = 0;
 
     std::size_t line_index = 0;
-    std::size_t typer_line = no_index;
-    std::size_t shown_scene = no_index;
+    std::optional<std::size_t> typer_line = std::nullopt;
+    std::optional<int> shown_scene = std::nullopt;
 
     fade_state fade = fade_state::None;
     int line_fade_frames = 0;
@@ -61,7 +58,6 @@ struct timeline_walk {
     int voice_frames = 0;
     int frame = 0;
 
-    bool shown_valid = false;
     bool played = false;
     bool typer_complete = false;
     bool voice_mode = false;
@@ -74,7 +70,7 @@ struct timeline_walk {
 
             const int scene = plan->lines.at(line_index).script_scene;
 
-            if (typer_line != line_index) {
+            if (!typer_line || *typer_line != line_index) {
                 reset_line();
             }
 
@@ -144,14 +140,13 @@ struct timeline_walk {
         voice_frames = 0;
         typer_complete = false;
 
-        typer_frames_needed = typing_frames(
-            engine::core::utf8_count(line.text.c_str()), frame_rate);
+        typer_frames_needed =
+            typing_frames(engine::core::utf8_count(line.text), frame_rate);
     }
 
     /** Scene fade bookkeeping; true when the fade still hides the line. */
     bool step_fade(int scene) {
-        if (fade == fade_state::None && shown_valid &&
-            std::cmp_not_equal(scene, shown_scene)) {
+        if (fade == fade_state::None && shown_scene && scene != *shown_scene) {
             fade = fade_state::In;
             line_fade_frames = 0;
         }
@@ -175,7 +170,6 @@ struct timeline_walk {
         }
 
         if (was_fading_in && fade == fade_state::Out) {
-            shown_valid = true;
             shown_scene = scene;
         }
 
@@ -183,7 +177,6 @@ struct timeline_walk {
             return true;
         }
 
-        shown_valid = true;
         shown_scene = scene;
         return false;
     }

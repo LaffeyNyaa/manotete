@@ -2,6 +2,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -36,14 +37,15 @@ void settle(net::resource_store &store) {
     REQUIRE_FALSE(store.checking());
 }
 
-bool deliver(net::resource_store &store, int idx, const std::string &payload) {
+bool deliver(net::resource_store &store, const int index,
+             const std::string &payload) {
     bool done = false;
     const auto sz = static_cast<std::uint32_t>(payload.size());
     const std::vector<std::uint8_t> bytes(payload.begin(), payload.end());
 
     return store.receive_chunk(
-               idx, {.chunk_index = 0, .chunk_count = 1, .total_size = sz}, 0,
-               bytes.data(), sz, &done) &&
+               index, {.chunk_index = 0, .chunk_count = 1, .total_size = sz}, 0,
+               std::as_bytes(std::span(bytes)), &done) &&
            done;
 }
 } // namespace
@@ -56,13 +58,17 @@ TEST_CASE("resource accounting, cache trust and index lookups",
     std::array<std::uint8_t, net::hash_size> thumbnail = {1};
     const std::string thumb = "maps/map_001/thumbnail.webp";
 
-    REQUIRE(store.add(thumbnail.data(), 4096,
-                      static_cast<net::resource_kind>(1), 0, thumb) >= 0);
+    const std::optional<int> base =
+        store.add(std::as_bytes(std::span(thumbnail)), 4096,
+                  static_cast<net::resource_kind>(1), 0, thumb);
 
-    REQUIRE(store.add(thumbnail.data(), 8192,
-                      static_cast<net::resource_kind>(2), 0,
-                      "maps/map_001/scene.webp") >= 0);
+    REQUIRE(base.has_value());
 
+    const std::optional<int> scene = store.add(
+        std::as_bytes(std::span(thumbnail)), 8192,
+        static_cast<net::resource_kind>(2), 0, "maps/map_001/scene.webp");
+
+    REQUIRE(scene.has_value());
     REQUIRE_FALSE(store.at(0)->fetchable);
 
     const std::vector<std::uint8_t> payload(net::chunk_size + 512, 'p');
@@ -71,23 +77,24 @@ TEST_CASE("resource accounting, cache trust and index lookups",
     const auto first = static_cast<std::uint32_t>(net::chunk_size);
     const std::span<const std::uint8_t> cells{payload};
 
-    const int idx = store.add(
-        digest.data(), sz, static_cast<net::resource_kind>(1), 0, "voice.mp3");
+    const int idx = store
+                        .add(std::as_bytes(std::span(digest)), sz,
+                             static_cast<net::resource_kind>(1), 0, "voice.mp3")
+                        .value_or(-1);
 
     bool done = false;
 
-    REQUIRE(
-        store.receive_chunk(idx, {0, 2, sz}, 0, cells.data(), first, &done));
+    REQUIRE(store.receive_chunk(idx, {0, 2, sz}, 0,
+                                std::as_bytes(cells.first(first)), &done));
 
     store.reset_download(idx);
     REQUIRE(store.received_bytes() == 0u);
 
-    REQUIRE(
-        store.receive_chunk(idx, {0, 2, sz}, 0, cells.data(), first, &done));
+    REQUIRE(store.receive_chunk(idx, {0, 2, sz}, 0,
+                                std::as_bytes(cells.first(first)), &done));
 
     REQUIRE(store.receive_chunk(idx, {1, 2, sz}, first,
-                                cells.subspan(first).data(), sz - first,
-                                &done));
+                                std::as_bytes(cells.subspan(first)), &done));
 
     REQUIRE(done);
 
@@ -101,28 +108,40 @@ TEST_CASE("resource accounting, cache trust and index lookups",
     net::resource_store writer(temp.path(), &pool);
 
     REQUIRE(deliver(writer,
-                    writer.add(old.data(), old_len,
-                               static_cast<net::resource_kind>(1), 0, rel),
+                    writer
+                        .add(std::as_bytes(std::span(old)), old_len,
+                             static_cast<net::resource_kind>(1), 0, rel)
+                        .value_or(-1),
                     before));
 
     net::resource_store reloaded(temp.path(), &pool);
 
-    const int cached = reloaded.add(old.data(), old_len,
-                                    static_cast<net::resource_kind>(1), 0, rel);
+    const std::size_t cached = static_cast<std::size_t>(
+        reloaded
+            .add(std::as_bytes(std::span(old)), old_len,
+                 static_cast<net::resource_kind>(1), 0, rel)
+            .value_or(-1));
 
     settle(reloaded);
-    REQUIRE(reloaded.at(static_cast<std::size_t>(cached))->available);
+    REQUIRE(reloaded.at(cached)->available);
 
-    const int changed = reloaded.add(
-        fresh.data(), new_len, static_cast<net::resource_kind>(1), 0, rel);
+    const std::size_t changed = static_cast<std::size_t>(
+        reloaded
+            .add(std::as_bytes(std::span(fresh)), new_len,
+                 static_cast<net::resource_kind>(1), 0, rel)
+            .value_or(-1));
 
     settle(reloaded);
-    REQUIRE_FALSE(reloaded.at(static_cast<std::size_t>(changed))->available);
-    REQUIRE_FALSE(deliver(reloaded, changed, before));
-    REQUIRE(deliver(reloaded, changed, after));
+    REQUIRE_FALSE(reloaded.at(changed)->available);
 
-    REQUIRE(reloaded.cache_file(fresh.data(), "characters/a/voice.mp3") ==
-            reloaded.cache_file(fresh.data(), "characters/b/voice.mp3"));
+    REQUIRE_FALSE(deliver(reloaded, static_cast<int>(changed), before));
+
+    REQUIRE(deliver(reloaded, static_cast<int>(changed), after));
+
+    REQUIRE(reloaded.cache_file(std::as_bytes(std::span(fresh)),
+                                "characters/a/voice.mp3") ==
+            reloaded.cache_file(std::as_bytes(std::span(fresh)),
+                                "characters/b/voice.mp3"));
 
     const std::string stored = "stored character";
     const std::string sprite = temp.path() + "/characters/hiro/sprite.png";

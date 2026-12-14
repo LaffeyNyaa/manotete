@@ -42,7 +42,7 @@ bool session::can_speak() const {
     return cooldown_remaining(static_cast<std::uint64_t>(SDL_GetTicks())) == 0;
 }
 
-void session::send_chat(const std::string &text, data::tts_tone tone) {
+void session::send_chat(std::string_view text, data::tts_tone tone) {
     if (text.empty()) {
         return;
     }
@@ -83,7 +83,7 @@ void session::send_expression(std::uint32_t index) {
                 sizeof(expression_data));
 }
 
-void session::send_admin_login(const std::string &password) {
+void session::send_admin_login(std::string_view password) {
     message_admin_login login{};
     wire_copy(login.password, password);
     client_send(*this, msg::AdminLogin, &login, sizeof(login));
@@ -98,7 +98,7 @@ void session::send_kick(std::uint32_t target) {
 bool session::observer_mode() const { return observer; }
 
 void session::submit_chat(std::string_view text, data::tts_tone tone) {
-    send_chat(std::string(text), tone);
+    send_chat(text, tone);
 }
 
 void session::submit_preset(std::size_t index) {
@@ -134,7 +134,7 @@ void session::submit_teleport(std::uint32_t target) { send_teleport(target); }
 bool session::admin_available() const { return true; }
 
 void session::submit_admin_login(std::string_view password) {
-    send_admin_login(std::string(password));
+    send_admin_login(password);
 }
 
 void session::submit_kick(std::uint32_t target) { send_kick(target); }

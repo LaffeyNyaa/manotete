@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <span>
 
 #include <SDL3/SDL.h>
 
@@ -166,11 +168,13 @@ void advance_loading(session &session_data, std::uint64_t now) {
     request_downloads(session_data, false);
     report_catalog_state(session_data);
 
+    const engine::core::const_byte_span thumbnail =
+        std::as_bytes(std::span(session_data.thumbnail_hash));
+
     if (session_data.has_thumbnail_hash && !session_data.thumbnail_warned &&
         session_data.catalog_complete &&
         now - session_data.connect_started > thumbnail_grace_ms &&
-        session_data.resources->find_hash(session_data.thumbnail_hash.data()) <
-            0) {
+        !session_data.resources->find_hash(thumbnail).has_value()) {
         session_data.thumbnail_warned = true;
         engine::core::log_warning(engine::i18n::key::logThumbnailMissing);
     }

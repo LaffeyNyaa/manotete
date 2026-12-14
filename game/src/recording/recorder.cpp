@@ -101,9 +101,13 @@ struct recorder::impl {
         const std::int64_t wall_ms = wall_clock_ms();
         const std::string root = recordings_root(game.data->user_dir());
 
-        const std::string name = unique_recording_name(
-            root, recording_name(session_data.room_name, session_data.map_name,
-                                 wall_ms));
+        const std::string name =
+            unique_recording_name(root, recording_name(
+                                            {
+                                                .room = session_data.room_name,
+                                                .map = session_data.map_name,
+                                            },
+                                            wall_ms));
 
         recording_directory = file::join(root, name);
         events_path = file::join(recording_directory, events_name);

@@ -149,17 +149,17 @@ bool text_atlas::reserve(int width, int height, atlas_slot &slot) {
 }
 
 void text_atlas::upload(const atlas_slot &slot, int width, int height,
-                        const std::uint8_t *texels) {
+                        std::span<const std::uint8_t> texels) {
     if (slot.page < 0 ||
         std::cmp_greater_equal(slot.page, impl_->pages.size()) ||
-        texels == nullptr) {
+        texels.empty()) {
         return;
     }
 
     impl_->gpu->texture_update_r8(
         impl_->pages.at(static_cast<std::size_t>(slot.page)).texture, slot.x,
         slot.y, static_cast<std::uint32_t>(width),
-        static_cast<std::uint32_t>(height), texels);
+        static_cast<std::uint32_t>(height), texels.data());
 }
 
 gpu::texture_id text_atlas::texture(int page) const {

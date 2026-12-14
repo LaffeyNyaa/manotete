@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 #include "manotete/inference/translate/gpu_pipeline.h"
 
@@ -22,8 +23,8 @@ std::size_t kv_cache_bytes(const model_view &model);
 
 /** Creates a buffer and uploads its contents, dropping the buffer again when
     the upload throws. */
-gpu::buffer_id push_buffer(gpu::device &device, const void *data,
-                           std::size_t bytes, gpu::buffer_kind kind);
+gpu::buffer_id push_buffer(gpu::device &device, std::span<const std::byte> data,
+                           gpu::buffer_kind kind);
 
 /** Uploads one transformer block and records the formats it was given. */
 void upload_block(gpu_state &state, const model_view &model,

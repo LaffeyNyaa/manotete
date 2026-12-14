@@ -1,7 +1,8 @@
-﻿#include <algorithm>
+#include <algorithm>
 #include <cstdint>
 #include <exception>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -122,7 +123,7 @@ package_result write_package(const std::string &output_path,
 
 package_result export_entity(const store &data, const std::string &root,
                              const std::string &entity_file,
-                             const char *kind_text, const std::string &id,
+                             std::string_view kind_text, const std::string &id,
                              const std::string &name,
                              const std::vector<std::string> &extra_assets,
                              const std::string &output_path) {
@@ -137,9 +138,10 @@ package_result export_entity(const store &data, const std::string &root,
         add_asset(asset_paths, relative);
     }
 
-    return write_package(output_path,
-                         {.kind_text = kind_text, .id = id, .name = name},
-                         asset_paths, data);
+    return write_package(
+        output_path,
+        {.kind_text = std::string(kind_text), .id = id, .name = name},
+        asset_paths, data);
 }
 } // namespace
 

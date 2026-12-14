@@ -42,10 +42,10 @@ static_assert(sizeof(message_player) == 224);
     game version travels with the protocol number so a build can reject a peer
     whose protocol happens to match but whose build does not. */
 struct message_hello {
-    std::uint32_t version;
-    std::array<char, name_capacity> nickname;
-    std::array<char, game_version_capacity> game_version;
-    std::array<std::uint8_t, 4> padding;
+    std::uint32_t version = 0;
+    std::array<char, name_capacity> nickname{};
+    std::array<char, game_version_capacity> game_version{};
+    std::array<std::uint8_t, 4> padding{};
 };
 
 static_assert(sizeof(message_hello) == 104);
@@ -57,10 +57,10 @@ bool game_version_matches(const message_hello &hello,
 
 /** The role a client claims, sent with `msg::Enter`. */
 struct message_claim {
-    std::array<char, id_capacity> character_id;
-    std::array<char, name_capacity> character_name;
-    std::array<std::uint8_t, 3> color;
-    std::array<std::uint8_t, 1> padding;
+    std::array<char, id_capacity> character_id{};
+    std::array<char, name_capacity> character_name{};
+    std::array<std::uint8_t, 3> color{};
+    std::array<std::uint8_t, 1> padding{};
 };
 
 static_assert(sizeof(message_claim) == 132);
@@ -71,26 +71,26 @@ static_assert(sizeof(message_claim) == 132);
     `bots_enabled` reports that the room was created with computer players
     allowed, so an admin may open their window and add them. */
 struct message_welcome {
-    std::uint32_t player_id;
-    std::uint32_t capacity;
-    std::uint8_t voice_synthesis;
-    std::uint8_t voice_translation;
-    std::uint8_t has_thumbnail;
-    std::uint8_t host_characters;
-    std::array<std::uint8_t, hash_size> thumbnail;
-    std::array<char, name_capacity> room_name;
-    std::array<char, id_capacity> map_id;
-    std::array<char, name_capacity> map_name;
-    std::uint8_t voice_online;
-    std::uint8_t mt_online;
-    std::uint8_t bots_enabled;
-    std::array<std::uint8_t, 1> padding;
+    std::uint32_t player_id = 0;
+    std::uint32_t capacity = 0;
+    std::uint8_t voice_synthesis = 0;
+    std::uint8_t voice_translation = 0;
+    std::uint8_t has_thumbnail = 0;
+    std::uint8_t host_characters = 0;
+    std::array<std::uint8_t, hash_size> thumbnail{};
+    std::array<char, name_capacity> room_name{};
+    std::array<char, id_capacity> map_id{};
+    std::array<char, name_capacity> map_name{};
+    std::uint8_t voice_online = 0;
+    std::uint8_t mt_online = 0;
+    std::uint8_t bots_enabled = 0;
+    std::array<std::uint8_t, 1> padding{};
 };
 
 static_assert(sizeof(message_welcome) == 240);
 
 struct message_reject {
-    std::array<char, reason_capacity> reason;
+    std::array<char, reason_capacity> reason{};
 };
 
 static_assert(sizeof(message_reject) == 128);
@@ -120,8 +120,8 @@ struct message_room_state {
 static_assert(sizeof(message_room_state) == 7380);
 
 struct message_enter_accepted {
-    std::int32_t scene;
-    std::uint32_t player_id;
+    std::int32_t scene = 0;
+    std::uint32_t player_id = 0;
 };
 
 static_assert(sizeof(message_enter_accepted) == 8);
@@ -129,10 +129,10 @@ static_assert(sizeof(message_enter_accepted) == 8);
 /** The explicit reason one client still waits for entry, plus the player whose
     progress blocks it and how many resources that player still misses. */
 struct message_wait_status {
-    std::uint32_t reason;
-    std::uint32_t player;
-    std::uint32_t missing;
-    std::array<std::uint8_t, 4> padding;
+    std::uint32_t reason = 0;
+    std::uint32_t player = 0;
+    std::uint32_t missing = 0;
+    std::array<std::uint8_t, 4> padding{};
 };
 
 static_assert(sizeof(message_wait_status) == 16);
@@ -140,52 +140,52 @@ static_assert(sizeof(message_wait_status) == 16);
 /** Authoritative global playlist ordinal published by the host. The reserved
     word keeps the message fixed length for future flags. */
 struct message_global_music {
-    std::uint32_t index;
-    std::uint32_t reserved;
+    std::uint32_t index = 0;
+    std::uint32_t reserved = 0;
 };
 
 static_assert(sizeof(message_global_music) == 8);
 
 struct message_move {
-    std::int32_t scene;
+    std::int32_t scene = 0;
 };
 
 static_assert(sizeof(message_move) == 4);
 
 /** An observer asks to be moved to the scene of one room presence. */
 struct message_teleport {
-    std::uint32_t target;
+    std::uint32_t target = 0;
 };
 
 static_assert(sizeof(message_teleport) == 4);
 
 struct message_stand {
-    std::uint32_t target;
+    std::uint32_t target = 0;
 };
 
 static_assert(sizeof(message_stand) == 4);
 
 struct message_expression {
-    std::uint32_t index;
+    std::uint32_t index = 0;
 };
 
 static_assert(sizeof(message_expression) == 4);
 
 struct message_admin_login {
-    std::array<char, password_capacity> password;
+    std::array<char, password_capacity> password{};
 };
 
 static_assert(sizeof(message_admin_login) == 64);
 
 struct message_admin_result {
-    std::uint8_t ok;
-    std::array<std::uint8_t, 3> padding;
+    std::uint8_t ok = 0;
+    std::array<std::uint8_t, 3> padding{};
 };
 
 static_assert(sizeof(message_admin_result) == 4);
 
 struct message_kick {
-    std::uint32_t target;
+    std::uint32_t target = 0;
 };
 
 static_assert(sizeof(message_kick) == 4);
@@ -193,14 +193,14 @@ static_assert(sizeof(message_kick) == 4);
 /** A kick reports no reason to the client yet; `reason` stays on the wire as
     reserved so the message layout needs no protocol bump. */
 struct message_kicked {
-    std::uint8_t reason;
-    std::array<std::uint8_t, 3> padding;
+    std::uint8_t reason = 0;
+    std::array<std::uint8_t, 3> padding{};
 };
 
 static_assert(sizeof(message_kicked) == 4);
 
 struct message_ping {
-    std::uint32_t token;
+    std::uint32_t token = 0;
 };
 
 static_assert(sizeof(message_ping) == 4);
@@ -231,29 +231,29 @@ static_assert(sizeof(message_query_reply) == 112);
 /** One playable role of the room. `preview` is the hash of the character's
     first sprite, so a card can show it before the character is claimed. */
 struct message_role_entry {
-    std::array<char, id_capacity> character_id;
-    std::array<char, name_capacity> character_name;
-    std::array<std::uint8_t, 3> color;
-    std::uint8_t unique;
-    std::uint8_t taken;
-    std::uint8_t has_preview;
-    std::array<std::uint8_t, 1> padding;
-    std::array<std::uint8_t, hash_size> preview;
+    std::array<char, id_capacity> character_id{};
+    std::array<char, name_capacity> character_name{};
+    std::array<std::uint8_t, 3> color{};
+    std::uint8_t unique = 0;
+    std::uint8_t taken = 0;
+    std::uint8_t has_preview = 0;
+    std::array<std::uint8_t, 1> padding{};
+    std::array<std::uint8_t, hash_size> preview{};
 };
 
 static_assert(sizeof(message_role_entry) == 167);
 
 struct message_roles {
-    std::uint32_t count;
-    std::uint32_t padding;
-    std::array<message_role_entry, max_roles> roles;
+    std::uint32_t count = 0;
+    std::uint32_t padding = 0;
+    std::array<message_role_entry, max_roles> roles{};
 };
 
 static_assert(sizeof(message_roles) == 5352);
 
 /** A claim the room refused, so the player has to choose another role. */
 struct message_role_denied {
-    std::array<char, id_capacity> character_id;
+    std::array<char, id_capacity> character_id{};
 };
 
 static_assert(sizeof(message_role_denied) == 64);
@@ -262,7 +262,7 @@ static_assert(sizeof(message_role_denied) == 64);
     client can name the reason instead of only reporting a lost connection.
     `reason` holds a localization key, the way `message_reject` does. */
 struct message_room_closed {
-    std::array<char, reason_capacity> reason;
+    std::array<char, reason_capacity> reason{};
 };
 
 static_assert(sizeof(message_room_closed) == 128);

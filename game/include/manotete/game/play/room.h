@@ -4,7 +4,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "manotete/game/data/model.h"
@@ -87,8 +89,7 @@ struct player {
     float target_x = 0.0f;
     float x_velocity = 0.0f;
     float expression_fade = 0.0f;
-    std::uint32_t previous_expression = 0;
-    bool previous_valid = false;
+    std::optional<std::uint32_t> previous_expression;
 };
 
 /** An already-localized notice for the top of the screen. */
@@ -292,10 +293,14 @@ struct room {
         unplayed role is not a person, so it never pads this count. */
     [[nodiscard]] std::uint32_t people_count() const;
 
-    /** Resolves a scene image, empty for an invalid scene. */
-    [[nodiscard]] const char *scene_image(int scene_index) const;
+    /** Resolves a scene image, empty for an invalid scene. The view aliases
+        the room's own map, so it ends when that map is reloaded or the room is
+        replaced. */
+    [[nodiscard]] std::string_view scene_image(int scene_index) const;
 
-    static bool group_key(const player &member, std::uint32_t *out_key);
+    /** The standing group a member belongs to: its stand leader, or the member
+        itself when it leads the group or stands alone. */
+    [[nodiscard]] static std::uint32_t group_key(const player &member);
 
     [[nodiscard]] static bool same_group(const player &first,
                                          const player &second);

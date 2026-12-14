@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "manotete/engine/core/bytes.h"
+
 namespace manotete::engine::video::video_detail {
 /** Alignment codecs commonly request for raw luma row strides and slice
  * heights. */
@@ -38,7 +40,8 @@ std::size_t yuv420_layout_bytes(const yuv420_layout &layout, bool semi_planar);
     follows `layout`: luma rows step by its stride, chroma starts at
     `stride * slice_height`, and any alignment padding stays untouched;
     `semi_planar` selects NV12 (interleaved U then V) instead of I420. */
-void convert_rgba_to_yuv420(std::uint8_t *destination, const std::uint8_t *rgba,
+void convert_rgba_to_yuv420(core::byte_span destination,
+                            core::const_byte_span rgba,
                             const yuv420_layout &layout, bool semi_planar);
 } // namespace manotete::engine::video::video_detail
 

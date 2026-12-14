@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <random>
 #include <span>
 #include <stdexcept>
@@ -343,9 +344,9 @@ void sampler::apply(const float *logits) {
     }
 }
 
-std::int32_t sampler::token() const {
+std::optional<std::int32_t> sampler::token() const {
     if (impl_->selected < 0) {
-        return -1;
+        return std::nullopt;
     }
 
     return impl_->candidates.at(impl_->selected).id;

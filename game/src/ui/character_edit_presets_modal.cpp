@@ -147,9 +147,9 @@ struct footer_place {
 };
 
 void draw_presets_footer(core::state &game, frame_state &frame,
-                         const char *message, const rect &content,
+                         std::string_view message, const rect &content,
                          const footer_place &place, float alpha, bool ready) {
-    if (*message != '\0') {
+    if (!message.empty()) {
         label(frame,
               {
                   .x = content.x,
@@ -247,9 +247,7 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
     draw_presets_body(game, frame, *entry, view, content,
                       content.y + dialog_body_gap, body_bottom, alpha, ready);
 
-    const char *message = editor.presets_message.at(0) != '\0'
-                              ? editor.presets_message.data()
-                              : "";
+    const std::string_view message{editor.presets_message.data()};
 
     draw_presets_footer(
         game, frame, message, content,

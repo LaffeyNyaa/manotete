@@ -40,10 +40,11 @@ TEST_CASE("music resolves, orders and is owned", "[music]") {
         map.musics.push_back(music);
         map.scenes.resize(2);
         map.scenes.at(0).music_id = "theme";
-        REQUIRE(play::track_for_scene(map, 0) == 0);
-        REQUIRE(play::track_for_scene(map, -1) == SIZE_MAX);
+        const auto theme = play::track_for_scene(map, 0);
+        REQUIRE((theme && *theme == 0));
+        REQUIRE(!play::track_for_scene(map, -1));
         map.musics.at(0).path.clear();
-        REQUIRE(play::track_for_scene(map, 0) == SIZE_MAX);
+        REQUIRE(!play::track_for_scene(map, 0));
     }
 
     SECTION("ownership passes to the newest claimer") {

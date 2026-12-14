@@ -38,7 +38,7 @@ bool write_bytes(const std::string &path,
 
 json script_to_json(const data::script_document &script);
 json map_to_json(const data::map *map_data);
-const data::map *find_map(const data::store &data, const std::string &id);
+const data::map *find_map(const data::store &data, std::string_view id);
 bool script_from_json(const json &root, data::script_document &out);
 } // namespace manotete::game::script
 

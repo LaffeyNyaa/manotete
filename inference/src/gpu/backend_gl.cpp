@@ -4,6 +4,7 @@
 #include <memory>
 #include <mutex>
 #include <new>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -224,16 +225,15 @@ bool init_display(gpu_gl *gl) {
     return load_procs();
 }
 
-bool has_extension(const char *name) {
+bool has_extension(std::string_view name) {
     GLint count = 0;
     gl_get_integerv(gl_num_extensions, &count);
 
     for (GLint i = 0; i < count; ++i) {
-        const GLubyte *extension =
-            gl_get_stringi(gl_extensions, static_cast<GLuint>(i));
+        const char *const extension = reinterpret_cast<const char *>(
+            gl_get_stringi(gl_extensions, static_cast<GLuint>(i)));
 
-        if (extension != nullptr &&
-            std::strcmp(reinterpret_cast<const char *>(extension), name) == 0) {
+        if (extension != nullptr && std::string_view(extension) == name) {
             return true;
         }
     }

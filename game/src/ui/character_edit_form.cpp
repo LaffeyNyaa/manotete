@@ -131,12 +131,12 @@ bool dropdown_visible(frame_state &frame, widget_id id, bool open) {
     failures: the field is already back to the stored name, so a line about the
     rejected text would point at text the player can no longer see. */
 void report_name_error(core::state &game, std::string_view reason,
-                       const std::string &name) {
+                       std::string_view name) {
     game.character_editor.message.at(0) = '\0';
 
     const std::string title(engine::i18n::tr(engine::i18n::key::characterEdit));
 
-    const std::string message = engine::i18n::format(reason, name.c_str());
+    const std::string message = engine::i18n::format(reason, name);
 
     show_error(game, title, message);
 }
@@ -151,7 +151,7 @@ void commit_character_name(core::state &game, character_state &view,
     const std::string_view typed(view.name.data());
 
     std::array<char, data::name_capacity> stored{};
-    store_text(stored.data(), stored.size(), entry.name);
+    store_text(stored, entry.name);
 
     if (typed == std::string_view(stored.data())) {
         return;
@@ -179,8 +179,8 @@ void commit_character_name(core::state &game, character_state &view,
         *game.data, game.character_editor.character_index, value);
 
     if (!failure.empty()) {
-        store_text(view.name.data(), view.name.size(), entry.name);
-        report_name_error(game, failure, std::string(value));
+        store_text(view.name, entry.name);
+        report_name_error(game, failure, value);
         return;
     }
 
@@ -198,7 +198,7 @@ void commit_character_name(core::state &game, character_state &view,
     }
 
     view.synced_id = entry.id;
-    store_text(view.name.data(), view.name.size(), entry.name);
+    store_text(view.name, entry.name);
 }
 } // namespace
 
@@ -207,18 +207,15 @@ void sync_character(core::state &game, character_state &view,
     view.synced_character = game.character_editor.character_index;
     view.synced_id = entry.id;
 
-    store_text(view.name.data(), view.name.size(), entry.name);
+    store_text(view.name, entry.name);
 
     const auto [red, green, blue] = entry.color;
 
-    store_formatted(view.red.data(), view.red.size(), "{}",
-                    static_cast<unsigned>(red));
+    store_formatted(view.red, "{}", static_cast<unsigned>(red));
 
-    store_formatted(view.green.data(), view.green.size(), "{}",
-                    static_cast<unsigned>(green));
+    store_formatted(view.green, "{}", static_cast<unsigned>(green));
 
-    store_formatted(view.blue.data(), view.blue.size(), "{}",
-                    static_cast<unsigned>(blue));
+    store_formatted(view.blue, "{}", static_cast<unsigned>(blue));
 
     view.gender_index = std::clamp(static_cast<int>(entry.gender), 0,
                                    static_cast<int>(gender_keys.size()) - 1);

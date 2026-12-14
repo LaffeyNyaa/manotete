@@ -63,12 +63,12 @@ constexpr float meta_empty_gap = 8.0f;
     failures: the field is already back to the stored name, so a line about the
     rejected text would point at text the player can no longer see. */
 void report_name_error(core::state &game, std::string_view reason,
-                       const std::string &name) {
+                       std::string_view name) {
     game.map_editor.message.at(0) = '\0';
 
     const std::string title(tr(engine::i18n::key::mapEdit));
 
-    const std::string message = engine::i18n::format(reason, name.c_str());
+    const std::string message = engine::i18n::format(reason, name);
 
     show_error(game, title, message);
 }
@@ -86,7 +86,7 @@ void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
     const std::string value = data::name_trim(raw);
 
     if (value == map_data.name && value == map_data.id) {
-        store_text(view.name.data(), view.name.size(), map_data.name);
+        store_text(view.name, map_data.name);
         return;
     }
 
@@ -96,7 +96,7 @@ void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
         data::map_rename(*game.data, game.map_editor.map_index, value);
 
     if (!failure.empty()) {
-        store_text(view.name.data(), view.name.size(), map_data.name);
+        store_text(view.name, map_data.name);
         report_name_error(game, failure, value);
         return;
     }
@@ -113,7 +113,7 @@ void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
         }
     }
 
-    store_text(view.name.data(), view.name.size(), map_data.name);
+    store_text(view.name, map_data.name);
 }
 
 /** Commits the background field once it loses focus; the text is free-form, so
@@ -121,8 +121,7 @@ void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
  */
 void commit_map_background(core::state &game, map_state &view,
                            data::map &map_data) {
-    const std::string value =
-        buffer_text(view.background.data(), view.background.size());
+    const std::string value = buffer_text(view.background);
 
     view.background_edited = false;
 
@@ -367,8 +366,7 @@ void draw_background_block(core::state &game, frame_state &frame,
                            const rect &area, float top, float background_top,
                            float box_height) {
     if (view.background_sync != map_data.background) {
-        store_text(view.background.data(), view.background.size(),
-                   map_data.background);
+        store_text(view.background, map_data.background);
 
         view.background_sync = map_data.background;
         view.background_edited = false;
@@ -399,9 +397,7 @@ void draw_background_block(core::state &game, frame_state &frame,
                               view.background.size() - 1);
 
     if (background_result.changed) {
-        store_text(view.background.data(), view.background.size(),
-                   background_value);
-
+        store_text(view.background, background_value);
         view.background_edited = true;
     }
 

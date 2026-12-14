@@ -62,18 +62,20 @@ void submit_address(core::state &game, join_state &view) {
         break;
 
     case net::server_edit::Invalid:
-        view.add_error =
-            engine::i18n::tr(engine::i18n::key::serverAddressInvalid);
+        view.add_error.assign(
+            engine::i18n::tr(engine::i18n::key::serverAddressInvalid));
 
         break;
 
     case net::server_edit::Duplicate:
-        view.add_error = engine::i18n::tr(engine::i18n::key::serverDuplicate);
+        view.add_error.assign(
+            engine::i18n::tr(engine::i18n::key::serverDuplicate));
+
         break;
 
     case net::server_edit::Full:
-        view.add_error =
-            engine::i18n::tr(engine::i18n::key::serverLimitReached);
+        view.add_error.assign(
+            engine::i18n::tr(engine::i18n::key::serverLimitReached));
 
         break;
     }

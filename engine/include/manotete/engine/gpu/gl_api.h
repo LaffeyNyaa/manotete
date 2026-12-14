@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace manotete::engine::gpu::gl {
 /** Constants and entry points of the OpenGL backend, shared by desktop GL and
@@ -164,11 +165,18 @@ struct functions {
     missing. */
 bool load(functions &api);
 
+/** The two shader sources a program is built from, bundled so a swapped vertex
+    and fragment pair can never compile into a silently broken program. */
+struct shader_sources {
+    std::string_view vertex;
+    std::string_view fragment;
+};
+
 /** Compiles and links the given sources into a program; attribute locations
     and uniform block bindings come from the generated GLSL source. Returns 0
     on failure. */
-std::uint32_t program_create(const functions &api, const char *vertex_source,
-                             const char *fragment_source);
+std::uint32_t program_create(const functions &api,
+                             const shader_sources &sources);
 } // namespace manotete::engine::gpu::gl
 
 #endif // MANOTETE_ENGINE_GPU_GL_API_H

@@ -5,6 +5,7 @@
 #include <exception>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -28,7 +29,7 @@ namespace {
 constexpr std::uint64_t need_warn_interval_ms = 5000;
 } // namespace
 
-void warn_read_failed(server_state &state, const std::string &path) {
+void warn_read_failed(server_state &state, std::string_view path) {
     const std::uint64_t now = SDL_GetTicks();
 
     if (now - state.read_warn_ticks < need_warn_interval_ms) {
@@ -37,8 +38,7 @@ void warn_read_failed(server_state &state, const std::string &path) {
 
     state.read_warn_ticks = now;
 
-    engine::core::log_warning(engine::i18n::key::logResourceReadFailed,
-                              path.c_str());
+    engine::core::log_warning(engine::i18n::key::logResourceReadFailed, path);
 }
 
 namespace {
@@ -51,7 +51,8 @@ void republish_resource(server_state &state, const resource_read &job) {
     std::size_t updated = 0;
 
     for (server_catalog_entry &entry : state.catalog) {
-        if (!hash_equals(entry.hash.data(), job.hash.data())) {
+        if (!hash_equals(std::as_bytes(std::span(entry.hash)),
+                         std::as_bytes(std::span(job.hash)))) {
             continue;
         }
 
@@ -60,7 +61,7 @@ void republish_resource(server_state &state, const resource_read &job) {
         ++updated;
 
         const server_resource *resource =
-            state.resource_find(entry.hash.data());
+            state.resource_find(std::as_bytes(std::span(entry.hash)));
 
         message_catalog_entry message{};
         std::memcpy(message.hash.data(), entry.hash.data(), hash_size);
@@ -88,21 +89,25 @@ void republish_resource(server_state &state, const resource_read &job) {
         longer address. */
     for (server_peer &peer : state.peers) {
         std::erase_if(peer.transfers, [&job](const server_transfer &transfer) {
-            return hash_equals(transfer.hash.data(), job.hash.data());
+            return hash_equals(std::as_bytes(std::span(transfer.hash)),
+                               std::as_bytes(std::span(job.hash)));
         });
 
         if (peer.uploading &&
-            hash_equals(peer.uploading_hash.data(), job.hash.data())) {
+            hash_equals(std::as_bytes(std::span(peer.uploading_hash)),
+                        std::as_bytes(std::span(job.hash)))) {
             peer.uploading = false;
             peer.uploading_hash.fill(0);
         }
 
-        if (hash_equals(peer.pending_hash.data(), job.hash.data())) {
+        if (hash_equals(std::as_bytes(std::span(peer.pending_hash)),
+                        std::as_bytes(std::span(job.hash)))) {
             peer.pending_hash.fill(0);
         }
     }
 
-    if (server_resource *stale = state.resource_find(job.hash.data());
+    if (server_resource *stale =
+            state.resource_find(std::as_bytes(std::span(job.hash)));
         stale != nullptr) {
         stale->available = false;
         stale->path.clear();
@@ -110,8 +115,8 @@ void republish_resource(server_state &state, const resource_read &job) {
         stale->announced = false;
     }
 
-    if (server_resource *fresh =
-            state.resource_ensure(job.actual.data(), size, job.rel);
+    if (server_resource *fresh = state.resource_ensure(
+            std::as_bytes(std::span(job.actual)), size, job.rel);
         fresh != nullptr) {
         fresh->available = true;
         fresh->path = job.path;
@@ -126,10 +131,10 @@ void republish_resource(server_state &state, const resource_read &job) {
     need may retry. */
 bool submit_resource_read(server_state &state, server_peer &peer,
                           const server_resource &resource,
-                          const std::array<std::uint8_t, hash_size> &hash) {
+                          engine::core::const_byte_span hash) {
     auto job = std::make_shared<resource_read>();
     job->peer = peer.id;
-    job->hash = hash;
+    hash_store(hash, job->hash);
     job->rel = resource.rel;
     job->path = resource.path;
 
@@ -156,7 +161,8 @@ bool submit_resource_read(server_state &state, server_peer &peer,
                     std::memcpy(job->actual.data(), digest.data(), hash_size);
 
                     job->matched =
-                        hash_equals(job->actual.data(), job->hash.data());
+                        hash_equals(std::as_bytes(std::span(job->actual)),
+                                    std::as_bytes(std::span(job->hash)));
                 }
             } catch (const std::exception &) {
                 job->size = 0;
@@ -180,7 +186,7 @@ bool submit_resource_read(server_state &state, server_peer &peer,
         return false;
     }
 
-    peer.pending_hash = hash;
+    hash_store(hash, peer.pending_hash);
     state.reads_running.push_back(std::move(job));
 
     return true;
@@ -209,7 +215,8 @@ void queue_read_transfer(server_peer &peer, const resource_read &job) {
 
     const bool duplicate = std::ranges::any_of(
         peer.transfers, [&job](const server_transfer &transfer) {
-            return hash_equals(transfer.hash.data(), job.hash.data());
+            return hash_equals(std::as_bytes(std::span(transfer.hash)),
+                               std::as_bytes(std::span(job.hash)));
         });
 
     if (duplicate) {
@@ -232,7 +239,8 @@ void server_state::handle_resource_need(server_peer &peer,
         return;
     }
 
-    server_resource *resource = resource_find(need.hash.data());
+    server_resource *resource =
+        resource_find(std::as_bytes(std::span(need.hash)));
 
     if (resource == nullptr) {
         return;
@@ -240,7 +248,8 @@ void server_state::handle_resource_need(server_peer &peer,
 
     const bool already_queued = std::ranges::any_of(
         peer.transfers, [&need](const server_transfer &transfer) {
-            return hash_equals(transfer.hash.data(), need.hash.data());
+            return hash_equals(std::as_bytes(std::span(transfer.hash)),
+                               std::as_bytes(std::span(need.hash)));
         });
 
     if (already_queued) {
@@ -255,7 +264,7 @@ void server_state::handle_resource_need(server_peer &peer,
 
     /** The client repeats its need every frame until the first chunk arrives,
         so the transfer just queued must not be queued again meanwhile. */
-    if (transfer_recent(peer, need.hash.data(), now)) {
+    if (transfer_recent(peer, std::as_bytes(std::span(need.hash)), now)) {
         return;
     }
 
@@ -297,7 +306,8 @@ void server_state::handle_resource_need(server_peer &peer,
         return;
     }
 
-    submit_resource_read(*this, peer, *resource, hash);
+    submit_resource_read(*this, peer, *resource,
+                         std::as_bytes(std::span(hash)));
 }
 
 void server_state::collect_reads() {
@@ -323,7 +333,8 @@ void server_state::collect_reads() {
         /** The read is over, so the marker no longer means the peer waits for
             anything; leaving it set would pin the resource in the prune. */
         if (peer != nullptr &&
-            hash_equals(peer->pending_hash.data(), job->hash.data())) {
+            hash_equals(std::as_bytes(std::span(peer->pending_hash)),
+                        std::as_bytes(std::span(job->hash)))) {
             peer->pending_hash.fill(0);
         }
 
@@ -344,7 +355,8 @@ void server_state::collect_reads() {
             continue;
         }
 
-        server_resource *resource = resource_find(job->hash.data());
+        server_resource *resource =
+            resource_find(std::as_bytes(std::span(job->hash)));
 
         if (resource == nullptr || !resource->available) {
             continue;

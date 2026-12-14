@@ -14,9 +14,10 @@
 
 namespace manotete::game::ui {
 namespace {
-std::size_t buffer_length(std::string_view buffer) {
-    const std::size_t terminator = buffer.find('\0');
-    return terminator == std::string_view::npos ? buffer.size() : terminator;
+std::size_t buffer_length(std::span<const char> buffer) {
+    const std::string_view text{buffer.data(), buffer.size()};
+    const std::size_t terminator = text.find('\0');
+    return terminator == std::string_view::npos ? text.size() : terminator;
 }
 
 constexpr float back_minimum_width = 146.0f;
@@ -230,38 +231,37 @@ void draw_image(frame_state &frame, const image &asset, const rect &box,
     frame.draw->image(asset.texture, box, style, asset.aspect());
 }
 
-std::string buffer_text(const char *data, std::size_t capacity) {
-    if (data == nullptr || capacity == 0) {
+std::string buffer_text(std::span<const char> buffer) {
+    if (buffer.empty()) {
         return {};
     }
 
-    return {data, buffer_length({data, capacity})};
+    return {buffer.data(), buffer_length(buffer)};
 }
 
 std::string &field_text(std::unordered_map<widget_id, std::string> &texts,
-                        widget_id id, const char *data, std::size_t capacity) {
+                        widget_id id, std::span<const char> buffer) {
     std::string &text = texts[id];
 
-    if (data != nullptr && capacity > 0) {
-        text.assign(data, buffer_length({data, capacity}));
-    } else {
+    if (buffer.empty()) {
         text.clear();
+    } else {
+        text.assign(buffer.data(), buffer_length(buffer));
     }
 
     return text;
 }
 
-void store_text(char *data, std::size_t capacity, std::string_view value) {
-    if (data == nullptr || capacity == 0) {
+void store_text(std::span<char> buffer, std::string_view value) {
+    if (buffer.empty()) {
         return;
     }
 
     /** A field buffer that cut a multi-byte sequence in half hands the layout a
         dangling lead byte to measure and bake, so a truncation keeps only the
         code points that fit whole. */
-    const std::size_t length = text::utf8_prefix_length(value, capacity - 1);
-
-    const std::span<char> buffer{data, capacity};
+    const std::size_t length =
+        text::utf8_prefix_length(value, buffer.size() - 1);
 
     std::copy_n(value.begin(), length, buffer.begin());
     buffer.subspan(length, 1).front() = '\0';

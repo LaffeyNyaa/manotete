@@ -479,7 +479,8 @@ class gl_backend final : public backend {
     }
 
     bool compile_programs() {
-        program_ = gl::program_create(gl_, shaders::ui_vert, shaders::ui_frag);
+        program_ = gl::program_create(
+            gl_, {.vertex = shaders::ui_vert, .fragment = shaders::ui_frag});
 
         if (program_ == 0) {
             core::log_error(i18n::key::logGlUiProgramFailed);

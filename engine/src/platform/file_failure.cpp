@@ -44,23 +44,19 @@ void failure_queue::report(file_operation operation, const std::string &path,
 
     switch (operation) {
     case file_operation::Write:
-        core::log_error(i18n::key::logFileWriteFailed, path.c_str(),
-                        detail.c_str());
+        core::log_error(i18n::key::logFileWriteFailed, path, detail);
 
         break;
     case file_operation::Remove:
-        core::log_error(i18n::key::logFileRemoveFailed, path.c_str(),
-                        detail.c_str());
+        core::log_error(i18n::key::logFileRemoveFailed, path, detail);
 
         break;
     case file_operation::MakeDir:
-        core::log_error(i18n::key::logFileMkdirFailed, path.c_str(),
-                        detail.c_str());
+        core::log_error(i18n::key::logFileMkdirFailed, path, detail);
 
         break;
     case file_operation::Copy:
-        core::log_error(i18n::key::logFileCopyFailed, path.c_str(),
-                        detail.c_str());
+        core::log_error(i18n::key::logFileCopyFailed, path, detail);
 
         break;
     }

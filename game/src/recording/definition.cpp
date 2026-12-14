@@ -31,7 +31,7 @@ namespace fs = std::filesystem;
 using json = nlohmann::ordered_json;
 namespace fields = json_fields;
 
-bool read_float_array(const json &object, const char *key,
+bool read_float_array(const json &object, std::string_view key,
                       std::array<float, 3> &out) {
     const auto value = object.find(key);
 
@@ -54,7 +54,7 @@ bool read_float_array(const json &object, const char *key,
     return true;
 }
 
-bool read_int_array(const json &object, const char *key,
+bool read_int_array(const json &object, std::string_view key,
                     std::vector<int> &out) {
     const auto value = object.find(key);
 

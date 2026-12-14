@@ -59,8 +59,10 @@ struct gguf_state {
 };
 
 /** Parses the whole container into `state`, which only the thrower's own
-    destructor may touch again when this reports failure. */
-void gguf_open(gguf_state &state, const std::string &path);
+    destructor may touch again when this reports failure. `path` reaches the
+    C open call byte for byte, so it must be NUL-terminated: whole strings or
+    literals, never slices. */
+void gguf_open(gguf_state &state, std::string_view path);
 
 const gguf_value *gguf_find_value(const gguf_state &state,
                                   std::string_view key);

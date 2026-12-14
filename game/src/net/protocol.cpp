@@ -84,7 +84,7 @@ std::uint32_t chunk_count_of(std::uint64_t total_size) {
 }
 
 resource_part_span frame_resource_part(std::uint8_t *buffer,
-                                       const std::uint8_t *hash,
+                                       engine::core::const_byte_span hash,
                                        const resource_chunk_header &part) {
     const std::uint32_t offset =
         part.chunk_index * static_cast<std::uint32_t>(chunk_size);
@@ -96,7 +96,7 @@ resource_part_span frame_resource_part(std::uint8_t *buffer,
         std::bit_cast<std::uintptr_t>(buffer));
 
     std::memset(header, 0, sizeof(*header));
-    std::memcpy(header->hash.data(), hash, hash_size);
+    std::memcpy(header->hash.data(), hash.data(), hash_size);
     header->chunk_index = part.chunk_index;
     header->chunk_count = part.chunk_count;
     header->total_size = part.total_size;
@@ -167,5 +167,10 @@ void wire_copy(char *field, std::size_t capacity, std::string_view text) {
     }
 
     out.subspan(length, 1).front() = '\0';
+}
+
+void hash_store(engine::core::const_byte_span hash,
+                std::array<std::uint8_t, hash_size> &out) {
+    std::memcpy(out.data(), hash.data(), std::min(hash.size(), out.size()));
 }
 } // namespace manotete::game::net

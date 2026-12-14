@@ -1,9 +1,10 @@
-﻿#include "manotete/engine/online/tokenhub.h"
+#include "manotete/engine/online/tokenhub.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <stdexcept>
@@ -64,7 +65,7 @@ bool service_error(const nlohmann::json &body) {
     return body.contains("error") && !body.at("error").is_null();
 }
 
-bool read_content(const nlohmann::json &body, std::string &out_text) {
+std::optional<std::string> read_content(const nlohmann::json &body) {
     const nlohmann::json *choices = nullptr;
 
     if (body.contains("choices") && body.at("choices").is_array()) {
@@ -73,8 +74,13 @@ bool read_content(const nlohmann::json &body, std::string &out_text) {
         const nlohmann::json &output = body.at("output");
 
         if (output.contains("text") && output.at("text").is_string()) {
-            out_text = output.at("text").get<std::string>();
-            return !out_text.empty();
+            std::string text = output.at("text").get<std::string>();
+
+            if (text.empty()) {
+                return std::nullopt;
+            }
+
+            return text;
         }
 
         if (output.contains("choices") && output.at("choices").is_array()) {
@@ -83,7 +89,7 @@ bool read_content(const nlohmann::json &body, std::string &out_text) {
     }
 
     if (choices == nullptr || choices->empty()) {
-        return false;
+        return std::nullopt;
     }
 
     const nlohmann::json &choice = (*choices).at(0);
@@ -91,21 +97,26 @@ bool read_content(const nlohmann::json &body, std::string &out_text) {
     if (choice.contains("finish_reason") &&
         choice.at("finish_reason").is_string() &&
         choice.at("finish_reason").get<std::string>() == "sensitive") {
-        return false;
+        return std::nullopt;
     }
 
     if (!choice.contains("message") || !choice.at("message").is_object()) {
-        return false;
+        return std::nullopt;
     }
 
     const nlohmann::json &reply = choice.at("message");
 
     if (!reply.contains("content") || !reply.at("content").is_string()) {
-        return false;
+        return std::nullopt;
     }
 
-    out_text = reply.at("content").get<std::string>();
-    return !out_text.empty();
+    std::string content = reply.at("content").get<std::string>();
+
+    if (content.empty()) {
+        return std::nullopt;
+    }
+
+    return content;
 }
 } // namespace
 
@@ -156,7 +167,14 @@ bool tokenhub_client::translate(const translation_call &call,
             return false;
         }
 
-        return read_content(exchange.body, out_text);
+        const std::optional<std::string> content = read_content(exchange.body);
+
+        if (!content.has_value()) {
+            return false;
+        }
+
+        out_text = *content;
+        return true;
     } catch (const std::exception &error) {
         request_detail::log_unexpected(error);
         return false;

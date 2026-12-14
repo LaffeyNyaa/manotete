@@ -63,15 +63,14 @@ std::string_view log_stage_key(manotete_log_stage stage) {
 
 void forward_log(manotete_log_level level, manotete_log_stage stage,
                  std::int64_t first, std::int64_t second, std::int64_t third,
-                 const char *text) {
+                 std::string_view text) {
     const core::log_level severity = to_core_level(level);
     const std::string_view key = log_stage_key(stage);
-    const char *const message = text != nullptr ? text : "";
 
     switch (stage) {
     case manotete_log_stage::GgufParsed:
     case manotete_log_stage::TranslationLoading:
-        core::log_message(severity, key, message);
+        core::log_message(severity, key, text);
         break;
 
     case manotete_log_stage::TranslationGpuAttached:

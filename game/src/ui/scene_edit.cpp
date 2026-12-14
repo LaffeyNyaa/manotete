@@ -91,24 +91,21 @@ scene_layout measure_layout(const frame_state &frame) {
 void sync_fields(scene_state &view, const data::scene &item) {
     // The buffer may be shorter than a stored name, so never split a code
     // point.
-    engine::core::utf8_prefix(item.name.c_str(), data::name_capacity,
-                              view.name.data(), view.name.size());
+    engine::core::utf8_prefix(item.name, data::name_capacity, view.name.data(),
+                              view.name.size());
 
-    store_formatted(view.x.data(), view.x.size(), "{:.2f}",
-                    static_cast<double>(item.position.at(0)));
+    store_formatted(view.x, "{:.2f}", static_cast<double>(item.position.at(0)));
 
-    store_formatted(view.y.data(), view.y.size(), "{:.2f}",
-                    static_cast<double>(item.position.at(1)));
+    store_formatted(view.y, "{:.2f}", static_cast<double>(item.position.at(1)));
 
-    store_formatted(view.z.data(), view.z.size(), "{:.2f}",
-                    static_cast<double>(item.position.at(2)));
+    store_formatted(view.z, "{:.2f}", static_cast<double>(item.position.at(2)));
 
-    store_formatted(view.yaw.data(), view.yaw.size(), "{:.1f}",
+    store_formatted(view.yaw, "{:.1f}",
                     static_cast<double>(item.yaw * 180.0f / pi));
 }
 
 void apply_position(core::state &game, data::map &map_data, data::scene &item,
-                    std::size_t axis, const char *text) {
+                    std::size_t axis, std::string_view text) {
     const std::optional<float> value = editor::parse_finite_float(text);
 
     if (!value.has_value() ||
@@ -118,11 +115,11 @@ void apply_position(core::state &game, data::map &map_data, data::scene &item,
 
     item.position.at(axis) = *value;
     std::ignore = game.data->map_save(map_data);
-    game.map_editor.has_floor = false;
+    game.map_editor.floor_y = {};
 }
 
 void apply_yaw(core::state &game, data::map &map_data, data::scene &item,
-               const char *text) {
+               std::string_view text) {
     const std::optional<float> degrees = editor::parse_finite_float(text);
 
     if (!degrees.has_value() ||
@@ -171,24 +168,26 @@ cached_music_labels(scene_state &view, const data::map &map_data) {
 }
 
 int music_selected(const data::map &map_data, const data::scene &item) {
-    const std::size_t index = map_data.music_index(item.music_id);
+    const std::optional<std::size_t> index =
+        map_data.music_index(item.music_id);
 
-    if (index == SIZE_MAX) {
+    if (!index.has_value()) {
         return 0;
     }
 
-    return static_cast<int>(index) + 1;
+    return static_cast<int>(*index) + 1;
 }
 
 std::string_view music_label(const data::map &map_data,
                              const data::scene &item) {
-    const std::size_t index = map_data.music_index(item.music_id);
+    const std::optional<std::size_t> index =
+        map_data.music_index(item.music_id);
 
-    if (index == SIZE_MAX) {
+    if (!index.has_value()) {
         return tr(engine::i18n::key::musicGlobal);
     }
 
-    return map_data.musics.at(index).name;
+    return map_data.musics.at(*index).name;
 }
 
 std::string music_id(const data::map &map_data, int picked) {
@@ -219,7 +218,7 @@ void draw_preview(core::state &game, frame_state &frame, scene_state &view,
     }
 
     const engine::gpu::texture_id texture =
-        editor::resolve_texture(game, item.image.c_str());
+        editor::resolve_texture(game, item.image);
 
     if (texture == engine::gpu::texture_none) {
         return;
@@ -525,8 +524,7 @@ void draw_scene_edit(core::state &game) {
                    game.field_texts, view.name);
 
     if (name_result.changed) {
-        const std::string name =
-            buffer_text(view.name.data(), view.name.size());
+        const std::string name = buffer_text(view.name);
 
         if (name != item->name) {
             item->name = name;

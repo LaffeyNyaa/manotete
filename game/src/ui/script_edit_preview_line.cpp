@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "manotete/game/core/state.h"
@@ -27,11 +28,12 @@ void play_line_music(core::state &game, script_state &state,
     float gain = 1.0f;
 
     if (map != nullptr && line != nullptr) {
-        const std::size_t music = map->music_index(line->music_id);
+        const std::optional<std::size_t> music =
+            map->music_index(line->music_id);
 
-        if (music != SIZE_MAX) {
-            wanted = game.data->path(map->musics.at(music).rel);
-            gain = map->musics.at(music).gain;
+        if (music.has_value()) {
+            wanted = game.data->path(map->musics.at(*music).rel);
+            gain = map->musics.at(*music).gain;
         }
     }
 

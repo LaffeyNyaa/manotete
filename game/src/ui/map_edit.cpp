@@ -113,7 +113,7 @@ void sync_editor_state(core::state &game, core::map_editor_state &editor,
         view.floor_open = false;
         view.spawn_open = false;
 
-        if (editor.music_preview_index != SIZE_MAX) {
+        if (editor.music_preview_index.has_value()) {
             stop_music_preview(game);
         }
 
@@ -122,11 +122,11 @@ void sync_editor_state(core::state &game, core::map_editor_state &editor,
 
     sync_meta(game, view, editor, map_data);
 
-    if (editor.has_floor) {
-        editor.floor_memory[map_data.id] = editor.floor_y;
+    if (editor.floor_y) {
+        editor.floor_memory[map_data.id] = *editor.floor_y;
     }
 
-    if (!editor.music_modal_open && editor.music_preview_index != SIZE_MAX) {
+    if (!editor.music_modal_open && editor.music_preview_index.has_value()) {
         stop_music_preview(game);
     }
 }
@@ -356,8 +356,10 @@ void open_scene_menu(frame_state &frame, const map_state &view,
     editor.context_menu_x = frame.mouse.x - layout.canvas_inner.x;
     editor.context_menu_y = frame.mouse.y - layout.canvas_inner.y;
 
+    const int picked = scene_at(view.places, layout_mouse.x, layout_mouse.y);
+
     editor.context_scene_index =
-        scene_at(view.places, layout_mouse.x, layout_mouse.y);
+        picked >= 0 ? std::optional<int>{picked} : std::nullopt;
 
     editor.context_world_x = (editor.context_menu_x - editor.pan_x) / unit;
 

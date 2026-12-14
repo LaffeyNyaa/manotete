@@ -5,6 +5,7 @@
 #include <exception>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -48,10 +49,9 @@ void show_package_message(core::state &game, std::string message,
 
 void show_export_result(core::state &game, std::string message) {
     if (game.current_screen == screen::MapEdit) {
-        editor::set_message(game.map_editor.message.data(), message.c_str());
+        editor::set_message(game.map_editor.message.data(), message);
     } else if (game.current_screen == screen::CharacterEdit) {
-        editor::set_message(game.character_editor.message.data(),
-                            message.c_str());
+        editor::set_message(game.character_editor.message.data(), message);
     }
 
     show_package_message(game, std::move(message),
@@ -265,17 +265,17 @@ void poll_import_stage(core::state &game, core::package_import_job &job,
         return;
     }
 
-    const std::size_t index =
+    const std::optional<std::size_t> index =
         is_map ? game.data->map_reload(job.imported_id)
                : game.data->character_reload(job.imported_id);
 
-    if (index == SIZE_MAX) {
+    if (!index) {
         show_package_message(game,
                              std::string(engine::i18n::tr(
                                  engine::i18n::key::packageErrorImport)),
                              core::package_modal::Import);
     } else {
-        invalidate_package_assets(game, is_map, index);
+        invalidate_package_assets(game, is_map, *index);
         ++game.package_revision;
 
         show_package_message(

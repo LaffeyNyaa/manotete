@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -17,6 +18,7 @@
 #include <webp/decode.h>
 #include <webp/encode.h>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
@@ -35,36 +37,44 @@ struct stbi_buffer_free {
     void operator()(stbi_uc *pixels) const { stbi_image_free(pixels); }
 };
 
-bool is_webp(const std::uint8_t *data, std::size_t size) {
-    if (size < 12) {
+bool is_webp(const core::const_byte_span bytes) {
+    if (bytes.size() < 12) {
         return false;
     }
-
-    const std::span<const std::uint8_t> bytes{data, size};
 
     return std::memcmp(bytes.data(), "RIFF", 4) == 0 &&
            std::memcmp(bytes.subspan(8).data(), "WEBP", 4) == 0;
 }
 
-bool decode_memory(const std::uint8_t *data, std::size_t size, image &out) {
-    out.pixels.clear();
-    out.width = 0;
-    out.height = 0;
+/** Views opaque byte storage as the unsigned bytes both decoders expect. */
+[[nodiscard]] const std::uint8_t *decoder_view(core::const_byte_span bytes) {
+    // The span keeps the caller's storage opaque; only the element type
+    // changes here.
+    // NOLINTNEXTLINE(bugprone-bitwise-pointer-cast)
+    return std::bit_cast<const std::uint8_t *>(bytes.data());
+}
 
-    if (data == nullptr || size == 0u ||
-        size > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
-        return false;
+/** Decodes either supported encoder into RGBA; failure is a missing value
+    rather than a half-filled output object. */
+std::optional<image> decode_memory(const core::const_byte_span bytes) {
+    if (bytes.empty() || bytes.size() > static_cast<std::size_t>(
+                                            std::numeric_limits<int>::max())) {
+        return std::nullopt;
     }
 
-    if (is_webp(data, size)) {
+    image out;
+
+    if (is_webp(bytes)) {
         int width = 0;
         int height = 0;
 
+        const auto *const raw = decoder_view(bytes);
+
         const std::unique_ptr<std::uint8_t, webp_buffer_free> pixels(
-            WebPDecodeRGBA(data, size, &width, &height));
+            WebPDecodeRGBA(raw, bytes.size(), &width, &height));
 
         if (pixels == nullptr || width <= 0 || height <= 0) {
-            return false;
+            return std::nullopt;
         }
 
         const std::size_t count = static_cast<std::size_t>(width) *
@@ -75,19 +85,21 @@ bool decode_memory(const std::uint8_t *data, std::size_t size, image &out) {
         out.pixels.assign(view.begin(), view.end());
         out.width = width;
         out.height = height;
-        return true;
+        return out;
     }
 
     int width = 0;
     int height = 0;
     int channels = 0;
 
+    const auto *const raw = decoder_view(bytes);
+
     const std::unique_ptr<stbi_uc, stbi_buffer_free> pixels(
-        stbi_load_from_memory(data, static_cast<int>(size), &width, &height,
-                              &channels, STBI_rgb_alpha));
+        stbi_load_from_memory(raw, static_cast<int>(bytes.size()), &width,
+                              &height, &channels, STBI_rgb_alpha));
 
     if (pixels == nullptr || width <= 0 || height <= 0) {
-        return false;
+        return std::nullopt;
     }
 
     const std::size_t count =
@@ -98,7 +110,7 @@ bool decode_memory(const std::uint8_t *data, std::size_t size, image &out) {
     out.pixels.assign(view.begin(), view.end());
     out.width = width;
     out.height = height;
-    return true;
+    return out;
 }
 
 /** A pixel area's width and height; one POD because four bare ints in a row
@@ -235,31 +247,24 @@ std::optional<image> image::load(const std::string &path) {
         SDL_LoadFile(path.c_str(), &size));
 
     if (data == nullptr) {
-        core::log_warning(i18n::key::logImageFileReadFailed, path.c_str());
+        core::log_warning(i18n::key::logImageFileReadFailed, path);
         return std::nullopt;
     }
 
-    image result;
+    const std::span<const std::uint8_t> raw{
+        static_cast<const std::uint8_t *>(data.get()), size};
 
-    const bool decoded = decode_memory(
-        static_cast<const std::uint8_t *>(data.get()), size, result);
+    std::optional<image> result = decode_memory(std::as_bytes(raw));
 
-    if (!decoded) {
-        core::log_warning(i18n::key::logImageDecodeFailed, path.c_str());
-        return std::nullopt;
+    if (!result) {
+        core::log_warning(i18n::key::logImageDecodeFailed, path);
     }
 
     return result;
 }
 
 std::optional<image> image::decode(const std::uint8_t *data, std::size_t size) {
-    image result;
-
-    if (!decode_memory(data, size, result)) {
-        return std::nullopt;
-    }
-
-    return result;
+    return decode_memory(std::as_bytes(std::span{data, size}));
 }
 
 bool image::save_webp(const std::string &path, float quality) const {

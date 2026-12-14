@@ -14,9 +14,9 @@ std::size_t utf8_next(std::string_view text, std::size_t offset);
     its lead byte. */
 std::size_t utf8_previous(std::string_view text, std::size_t offset);
 
-/** The byte length of the code point at the start of a NUL-terminated text;
-    one byte when the sequence is truncated. */
-std::size_t utf8_step(const char *text);
+/** The byte length of the code point at the start of `text`; one byte when the
+    sequence is truncated or the view is empty. */
+std::size_t utf8_step(std::string_view text);
 
 /** One code point decoded from a UTF-8 text; `length` is zero at the end. */
 struct utf8_codepoint {
@@ -29,12 +29,12 @@ struct utf8_codepoint {
     every decoder in the project agrees on the replacement policy. */
 utf8_codepoint utf8_decode(std::string_view text, std::size_t offset);
 
-/** The code point count of a NUL-terminated text. */
-std::size_t utf8_count(const char *text);
+/** The code point count of `text`. */
+std::size_t utf8_count(std::string_view text);
 
-/** Copies the first `count` code points of a NUL-terminated text into `out`,
-    never splitting one and never writing past `capacity`. */
-void utf8_prefix(const char *text, std::size_t count, char *out,
+/** Copies the first `count` code points of `text` into `out`, never splitting
+    one and never writing past `capacity`. */
+void utf8_prefix(std::string_view text, std::size_t count, char *out,
                  std::size_t capacity);
 
 /** The byte offset of the `index`th code point. */

@@ -48,7 +48,7 @@ void bot_mirror_role(server_state &state, const server_bot &bot) {
 }
 
 const data::character *library_character_find(const server_state &state,
-                                              const std::string &character_id) {
+                                              std::string_view character_id) {
     return library_character(*state.owner->game, character_id);
 }
 

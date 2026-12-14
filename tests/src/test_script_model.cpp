@@ -60,8 +60,8 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
         script.map_id = bound_map.id;
         const int entry = script.scene_add("entry", hall);
 
-        data::script_line &line =
-            script.scenes.at(entry).lines.at(script.line_add(entry, "hi"));
+        data::script_line &line = script.scenes.at(entry).lines.at(
+            script.line_add(entry, "hi").value_or(0));
 
         line.music_id = "bgm";
         line.voice_ready = true;

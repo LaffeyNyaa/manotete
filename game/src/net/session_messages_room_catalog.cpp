@@ -5,6 +5,7 @@
 #include <exception>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -35,16 +36,17 @@ void resolve_catalog_entry(session &session_data,
         return;
     }
 
-    const int index = session_data.resources->add(
-        entry.hash.data(), entry.size, static_cast<resource_kind>(entry.kind),
-        entry.owner, wire_text(entry.rel));
+    const std::optional<int> index = session_data.resources->add(
+        std::as_bytes(std::span(entry.hash)), entry.size,
+        static_cast<resource_kind>(entry.kind), entry.owner,
+        wire_text(entry.rel));
 
-    if (index < 0) {
+    if (!index.has_value()) {
         return;
     }
 
     resource_entry *resource =
-        session_data.resources->at(static_cast<std::size_t>(index));
+        session_data.resources->at(static_cast<std::size_t>(*index));
 
     if (resource == nullptr) {
         return;
@@ -64,8 +66,9 @@ void resolve_catalog_entry(session &session_data,
             owned_find_rel(session_data, resource->rel);
 
         if (owned != nullptr &&
-            hash_equals(owned->hash.data(), entry.hash.data())) {
-            session_data.resources->set_path(index, owned->path);
+            hash_equals(std::as_bytes(std::span(owned->hash)),
+                        std::as_bytes(std::span(entry.hash)))) {
+            session_data.resources->set_path(*index, owned->path);
         }
     }
 
@@ -79,13 +82,14 @@ void resolve_catalog_entry(session &session_data,
         const std::string path = session_data.library->find(digest);
 
         if (!path.empty()) {
-            session_data.resources->set_path(index, path);
+            session_data.resources->set_path(*index, path);
         }
     }
 
     if (session_data.thumbnail_path.empty() &&
         session_data.has_thumbnail_hash &&
-        hash_equals(entry.hash.data(), session_data.thumbnail_hash.data()) &&
+        hash_equals(std::as_bytes(std::span(entry.hash)),
+                    std::as_bytes(std::span(session_data.thumbnail_hash))) &&
         resource->available) {
         session_data.thumbnail_path = resource->path;
     }
@@ -96,9 +100,10 @@ void resolve_catalog_entry(session &session_data,
     name, and two names with different extensions resolve to different cache
     files, so a copy can still be missing after another one finished; the
     transfer goes to the copy already receiving it, or else to the first copy
-    that is still missing. Returns -1 when every copy is present. */
-int chunk_target(const session &session_data, const std::uint8_t *hash) {
-    int missing = -1;
+    that is still missing. Returns nothing when every copy is present. */
+std::optional<int> chunk_target(const session &session_data,
+                                engine::core::const_byte_span hash) {
+    std::optional<int> missing;
 
     const std::span<const resource_entry> catalog =
         session_data.resources->entries();
@@ -106,7 +111,7 @@ int chunk_target(const session &session_data, const std::uint8_t *hash) {
     for (std::size_t index = 0; index < catalog.size(); ++index) {
         const resource_entry &entry = catalog.subspan(index, 1).front();
 
-        if (!hash_equals(entry.hash.data(), hash)) {
+        if (!hash_equals(std::as_bytes(std::span(entry.hash)), hash)) {
             continue;
         }
 
@@ -114,7 +119,7 @@ int chunk_target(const session &session_data, const std::uint8_t *hash) {
             return static_cast<int>(index);
         }
 
-        if (!entry.available && missing < 0) {
+        if (!entry.available && !missing.has_value()) {
             missing = static_cast<int>(index);
         }
     }
@@ -144,7 +149,7 @@ void apply_upload_request(session &session_data,
     }
 
     const owned_resource *owned =
-        owned_find_hash(session_data, request.hash.data());
+        owned_find_hash(session_data, std::as_bytes(std::span(request.hash)));
 
     if (owned == nullptr) {
         return;
@@ -195,11 +200,12 @@ void apply_upload_done(session &session_data, [[maybe_unused]] const void *data,
 
 void apply_resource_ready(session &session_data,
                           const message_resource_ready &ready) {
-    const int index = session_data.resources->find_hash(ready.hash.data());
+    const std::optional<int> index =
+        session_data.resources->find_hash(std::as_bytes(std::span(ready.hash)));
 
-    if (index >= 0) {
-        session_data.resources->at(static_cast<std::size_t>(index))->fetchable =
-            true;
+    if (index.has_value()) {
+        session_data.resources->at(static_cast<std::size_t>(*index))
+            ->fetchable = true;
     }
 }
 
@@ -214,14 +220,15 @@ void apply_resource_part(session &session_data,
         return;
     }
 
-    const int index = chunk_target(session_data, part.hash.data());
+    const std::optional<int> index =
+        chunk_target(session_data, std::as_bytes(std::span(part.hash)));
 
-    if (index < 0) {
+    if (!index.has_value()) {
         return;
     }
 
     resource_entry *entry =
-        session_data.resources->at(static_cast<std::size_t>(index));
+        session_data.resources->at(static_cast<std::size_t>(*index));
 
     if (entry == nullptr || entry->available) {
         return;
@@ -230,20 +237,20 @@ void apply_resource_part(session &session_data,
     bool completed = false;
 
     const bool accepted = session_data.resources->receive_chunk(
-        index,
+        *index,
         {
             .chunk_index = part.chunk_index,
             .chunk_count = part.chunk_count,
             .total_size = part.total_size,
         },
-        part.chunk_index * static_cast<std::uint32_t>(chunk_size), body,
-        static_cast<std::uint32_t>(body_size), &completed);
+        part.chunk_index * static_cast<std::uint32_t>(chunk_size),
+        std::as_bytes(std::span(body, body_size)), &completed);
 
     if (!accepted) {
         engine::core::log_warning(engine::i18n::key::logResourceChunkRejected,
                                   entry->rel.c_str());
 
-        session_data.resources->reset_download(index);
+        session_data.resources->reset_download(*index);
 
         return;
     }
@@ -255,7 +262,9 @@ void apply_resource_part(session &session_data,
 
         if (session_data.has_thumbnail_hash &&
             session_data.thumbnail_path.empty() &&
-            hash_equals(part.hash.data(), session_data.thumbnail_hash.data())) {
+            hash_equals(
+                std::as_bytes(std::span(part.hash)),
+                std::as_bytes(std::span(session_data.thumbnail_hash)))) {
             session_data.thumbnail_path = entry->path;
         }
     }

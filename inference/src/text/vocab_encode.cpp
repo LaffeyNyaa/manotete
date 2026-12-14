@@ -3,7 +3,9 @@
 #include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "manotete/inference/text/tokenizer_state.h"
@@ -27,14 +29,14 @@ struct bigram {
     std::int32_t rank;
 };
 
-std::uint32_t vocab_table_find(const vocab_state &state, const char *text,
-                               std::uint64_t length) {
+std::optional<std::uint32_t> vocab_table_find(const vocab_state &state,
+                                              std::string_view text) {
     if (state.vocab_table.empty()) {
-        return token_id_invalid;
+        return std::nullopt;
     }
 
     const std::uint64_t mask = state.vocab_table.size() - 1;
-    const std::uint64_t hash = vocab_hash_bytes(text, length);
+    const std::uint64_t hash = vocab_hash_bytes({text.data(), text.size()});
     std::uint64_t index = hash & mask;
 
     while (state.vocab_table.at(index).id != token_id_invalid) {
@@ -42,8 +44,7 @@ std::uint32_t vocab_table_find(const vocab_state &state, const char *text,
             const token_data &token =
                 state.tokens.at(state.vocab_table.at(index).id);
 
-            if (token.text.size() == length &&
-                std::memcmp(token.text.data(), text, length) == 0) {
+            if (token.text == text) {
                 return state.vocab_table.at(index).id;
             }
         }
@@ -51,17 +52,17 @@ std::uint32_t vocab_table_find(const vocab_state &state, const char *text,
         index = (index + 1) & mask;
     }
 
-    return token_id_invalid;
+    return std::nullopt;
 }
 
-std::int32_t merge_table_find(const vocab_state &state, const char *left,
-                              std::uint64_t left_length, const char *right,
-                              std::uint64_t right_length) {
+std::optional<std::int32_t> merge_table_find(const vocab_state &state,
+                                             std::string_view left,
+                                             std::string_view right) {
     if (state.merge_table.empty()) {
-        return -1;
+        return std::nullopt;
     }
 
-    const std::uint64_t total = left_length + 1 + right_length;
+    const std::uint64_t total = left.size() + 1 + right.size();
     std::array<char, 512> stack_buffer{};
     std::span<char> buffer{stack_buffer};
     std::vector<char> heap_buffer;
@@ -73,15 +74,14 @@ std::int32_t merge_table_find(const vocab_state &state, const char *left,
 
     const std::span<char> cells = buffer.subspan(0, total + 1);
 
-    std::ranges::copy(std::span<const char>{left, left_length}, cells.begin());
-    cells.subspan(left_length, 1).front() = '\0';
+    std::ranges::copy(left, cells.begin());
+    cells.subspan(left.size(), 1).front() = '\0';
 
-    std::ranges::copy(std::span<const char>{right, right_length},
-                      cells.subspan(left_length + 1, right_length).begin());
+    std::ranges::copy(right, cells.subspan(left.size() + 1).begin());
 
     cells.subspan(total, 1).front() = '\0';
     const std::uint64_t mask = state.merge_table.size() - 1;
-    const std::uint64_t hash = vocab_hash_bytes(cells.data(), total);
+    const std::uint64_t hash = vocab_hash_bytes(cells.subspan(0, total));
     std::uint64_t index = hash & mask;
 
     while (state.merge_table.at(index).text_offset != UINT32_MAX) {
@@ -97,7 +97,7 @@ std::int32_t merge_table_find(const vocab_state &state, const char *left,
         index = (index + 1) & mask;
     }
 
-    return -1;
+    return std::nullopt;
 }
 
 /** Work space for one word, kept across calls so merges stop reallocating. */
@@ -168,7 +168,7 @@ bigram heap_pop(std::vector<bigram> &heap) {
     return top;
 }
 
-void build_symbols(encode_scratch &scratch, const char *text,
+void build_symbols(encode_scratch &scratch, std::string_view text,
                    const text_window &word) {
     scratch.encoded.resize((word.length * 2) + 2);
     scratch.symbol_offsets.resize(word.length + 1);
@@ -180,8 +180,8 @@ void build_symbols(encode_scratch &scratch, const char *text,
         scratch.symbol_offsets.at(i) = encoded_length;
 
         encoded_length += unicode_cpt_to_utf8(
-            unicode_byte_to_cpt(static_cast<std::uint8_t>(*std::next(
-                text, static_cast<std::ptrdiff_t>(word.offset + i)))),
+            unicode_byte_to_cpt(
+                static_cast<std::uint8_t>(text.at(word.offset + i))),
             std::next(scratch.encoded.data(),
                       static_cast<std::ptrdiff_t>(encoded_length)));
     }
@@ -203,14 +203,16 @@ void push_merge(const vocab_state &state, encode_scratch &scratch,
     const symbol &a = scratch.symbols.at(left);
     const symbol &b = scratch.symbols.at(right);
 
-    const std::int32_t rank = merge_table_find(
-        state,
-        std::next(scratch.encoded.data(), static_cast<std::ptrdiff_t>(a.start)),
-        a.end - a.start,
-        std::next(scratch.encoded.data(), static_cast<std::ptrdiff_t>(b.start)),
-        b.end - b.start);
+    const std::optional<std::int32_t> rank =
+        merge_table_find(state,
+                         {std::next(scratch.encoded.data(),
+                                    static_cast<std::ptrdiff_t>(a.start)),
+                          a.end - a.start},
+                         {std::next(scratch.encoded.data(),
+                                    static_cast<std::ptrdiff_t>(b.start)),
+                          b.end - b.start});
 
-    if (rank < 0) {
+    if (!rank) {
         return;
     }
 
@@ -220,7 +222,7 @@ void push_merge(const vocab_state &state, encode_scratch &scratch,
                                 .start = a.start,
                                 .mid = b.start,
                                 .end = b.end,
-                                .rank = rank,
+                                .rank = *rank,
                             });
 }
 
@@ -272,33 +274,31 @@ void emit_tokens(const vocab_state &state, const encode_scratch &scratch,
             continue;
         }
 
-        const std::uint32_t token =
-            vocab_table_find(state,
-                             std::next(scratch.encoded.data(),
-                                       static_cast<std::ptrdiff_t>(sym.start)),
-                             sym.end - sym.start);
+        const std::optional<std::uint32_t> token = vocab_table_find(
+            state, {std::next(scratch.encoded.data(),
+                              static_cast<std::ptrdiff_t>(sym.start)),
+                    sym.end - sym.start});
 
-        if (token != token_id_invalid) {
-            out.push_back(token);
+        if (token) {
+            out.push_back(*token);
             continue;
         }
 
         for (std::uint64_t j = sym.start; j < sym.end; j++) {
-            const std::uint32_t byte_token =
-                vocab_table_find(state,
-                                 std::next(scratch.encoded.data(),
-                                           static_cast<std::ptrdiff_t>(j)),
-                                 1);
+            const std::optional<std::uint32_t> byte_token = vocab_table_find(
+                state, {std::next(scratch.encoded.data(),
+                                  static_cast<std::ptrdiff_t>(j)),
+                        1});
 
-            if (byte_token != token_id_invalid) {
-                out.push_back(byte_token);
+            if (byte_token) {
+                out.push_back(*byte_token);
             }
         }
     }
 }
 } // namespace
 
-void vocab_encode_word(const vocab_state &state, const char *text,
+void vocab_encode_word(const vocab_state &state, std::string_view text,
                        const text_window &word,
                        std::vector<std::uint32_t> &out) {
     thread_local encode_scratch scratch;

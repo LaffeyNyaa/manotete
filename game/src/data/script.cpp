@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <optional>
 #include <string_view>
 #include <unordered_set>
 #include <utility>
@@ -68,10 +69,11 @@ void collect_actor_assets(const script_line &line, const store &data,
 void collect_line_assets(const script_line &line, const map *bound_map,
                          const store &data, asset_collector &collector) {
     if (bound_map != nullptr && !line.music_id.empty()) {
-        const std::size_t music = bound_map->music_index(line.music_id);
+        const std::optional<std::size_t> music =
+            bound_map->music_index(line.music_id);
 
-        if (music != SIZE_MAX) {
-            collector.add(bound_map->musics.at(music).rel);
+        if (music) {
+            collector.add(bound_map->musics.at(*music).rel);
         }
     }
 
@@ -109,9 +111,10 @@ void script_document::scene_move(std::size_t from, std::size_t to) {
     scenes.insert(scenes.begin() + static_cast<long>(to), std::move(moved));
 }
 
-int script_document::line_add(std::size_t scene_index, std::string text) {
+std::optional<int> script_document::line_add(std::size_t scene_index,
+                                             std::string text) {
     if (scene_index >= scenes.size()) {
-        return -1;
+        return {};
     }
 
     script_line line;

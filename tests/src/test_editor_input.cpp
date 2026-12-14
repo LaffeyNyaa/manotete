@@ -48,8 +48,8 @@ TEST_CASE("editor text input rejects malformed values", "[editor][input]") {
 
     SECTION("a running preset voice import follows the preset name") {
         const character entry = with_presets();
-        REQUIRE(preset_index_by_name(entry, "Intro") == 0);
-        REQUIRE(preset_index_by_name(entry, "Renamed") == SIZE_MAX);
-        REQUIRE(preset_index_by_name(character{}, "Reply") == SIZE_MAX);
+        REQUIRE(preset_index_by_name(entry, "Intro").value_or(SIZE_MAX) == 0);
+        REQUIRE_FALSE(preset_index_by_name(entry, "Renamed").has_value());
+        REQUIRE_FALSE(preset_index_by_name(character{}, "Reply").has_value());
     }
 }

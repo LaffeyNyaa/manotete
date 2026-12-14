@@ -108,10 +108,14 @@ void parse_script_line(const json &line_item, script_document &script_data,
     std::string text_value;
     read_text_field(line_item, "text", text_value);
 
-    const int line_index = script_data.line_add(
+    const std::optional<int> line_index = script_data.line_add(
         static_cast<std::size_t>(scene_index), std::move(text_value));
 
-    script_line &line = entry.lines.at(static_cast<std::size_t>(line_index));
+    if (!line_index) {
+        return;
+    }
+
+    script_line &line = entry.lines.at(static_cast<std::size_t>(*line_index));
 
     read_text_field(line_item, "music_id", line.music_id);
     read_text_field(line_item, "speaker", line.speaker);

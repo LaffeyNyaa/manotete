@@ -197,7 +197,7 @@ struct card_list_spec {
     std::string_view plus_label;
     core::dialog_kind import_kind = core::dialog_kind::None;
     std::string_view import_filter;
-    const char *import_extension = nullptr;
+    std::string_view import_extension;
     widget_id import_id = 0;
     std::string_view card_family;
     widget_id scroll_id = 0;
@@ -213,23 +213,23 @@ void collect_character_cards(core::state &game, std::vector<card_view> &cards) {
 
     cards.reserve(characters.size());
 
-    std::ranges::transform(
-        characters, std::back_inserter(cards),
-        [&game](const data::character &entry) {
-            card_view card;
-            card.name = entry.name;
-            card.fit = card_fit::Contain;
+    std::ranges::transform(characters, std::back_inserter(cards),
+                           [&game](const data::character &entry) {
+                               card_view card;
+                               card.name = entry.name;
+                               card.fit = card_fit::Contain;
 
-            if (!entry.expressions.empty()) {
-                card.image = editor::resolve_texture(
-                    game, entry.expressions.front().sprite.c_str());
+                               if (!entry.expressions.empty()) {
+                                   card.image = editor::resolve_texture(
+                                       game, entry.expressions.front().sprite);
 
-                card.image_aspect = image_aspect(game, card.image);
-            }
-            card.deletable = true;
+                                   card.image_aspect =
+                                       image_aspect(game, card.image);
+                               }
+                               card.deletable = true;
 
-            return card;
-        });
+                               return card;
+                           });
 }
 
 void collect_map_cards(core::state &game, std::vector<card_view> &cards) {
@@ -243,7 +243,7 @@ void collect_map_cards(core::state &game, std::vector<card_view> &cards) {
             card.name = entry.name;
             card.fit = card_fit::Cover;
 
-            card.image = editor::resolve_texture(game, entry.thumbnail.c_str());
+            card.image = editor::resolve_texture(game, entry.thumbnail);
 
             card.image_aspect = image_aspect(game, card.image);
 

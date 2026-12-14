@@ -17,8 +17,8 @@ struct fnv_seed {
 };
 
 /** FNV-1a over a byte range; pass a previous result as `seed` to chain a hash
-    over several buffers. Kept apart from `fnv1a` so a `const char *` and a
-    running hash can never bind as pointer and size by mistake. */
+    over several buffers. Kept apart from `fnv1a` because a raw byte range is
+    not text: a pointer and a count must never bind to the view's seed slot. */
 std::uint64_t fnv1a_bytes(const void *data, std::size_t size,
                           fnv_seed seed = {});
 

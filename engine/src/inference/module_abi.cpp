@@ -24,7 +24,10 @@ void copy_term_text(std::span<char> destination, const std::string &text) {
 void log_trampoline([[maybe_unused]] void *userdata, manotete_log_level level,
                     manotete_log_stage stage, std::int64_t first,
                     std::int64_t second, std::int64_t third, const char *text) {
-    forward_log(level, stage, first, second, third, text);
+    const std::string_view message =
+        text != nullptr ? std::string_view{text} : std::string_view{};
+
+    forward_log(level, stage, first, second, third, message);
 }
 
 bool cancel_trampoline(void *userdata) {

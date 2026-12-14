@@ -114,11 +114,10 @@ void merge_bot_lines(net::session &session_data, play_state &state,
 
         /** A heard line reads as one sentence naming its speaker, so the pane
             needs no name label over the bubble. */
-        copy.text =
-            line.kind == net::bot_entry_kind::Heard
-                ? engine::i18n::format(key::botsHeardLine, line.speaker.c_str(),
-                                       line.text.c_str())
-                : line.text;
+        copy.text = line.kind == net::bot_entry_kind::Heard
+                        ? engine::i18n::format(key::botsHeardLine, line.speaker,
+                                               line.text)
+                        : line.text;
 
         if (ready && view.newest_seen > 0 && line.ordinal > view.newest_seen) {
             view.appear.try_emplace(line.ordinal, 0.0f);
@@ -388,8 +387,8 @@ void draw_bots_footer(frame_state &frame, play_state &state,
 
     const std::string percent_text = std::to_string(bot->cache_permille / 10u);
 
-    const std::string stats = engine::i18n::format(
-        key::botsStats, context_text.c_str(), percent_text.c_str());
+    const std::string stats =
+        engine::i18n::format(key::botsStats, context_text, percent_text);
 
     text_style stats_style = engine::ui::make_text_style(
         theme::small_size, theme::secondary.scaled_alpha(opacity),

@@ -83,8 +83,7 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
         text_field(frame, field_id, field, game.field_texts, state.name,
                    state.name.size() - 1, alpha);
 
-    const std::string name =
-        trim_space(buffer_text(state.name.data(), state.name.size()));
+    const std::string name = trim_space(buffer_text(state.name));
 
     const rect footer{
         .x = content.x,
@@ -154,7 +153,7 @@ void draw_delete_dialog(core::state &game, frame_state &frame,
 
     if (state.selected < entries.size()) {
         body = engine::i18n::format(key::recordingDeleteBody,
-                                    entries.at(state.selected).name.c_str());
+                                    entries.at(state.selected).name);
     }
 
     const card_dialog_action action =

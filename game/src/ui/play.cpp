@@ -4,6 +4,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/utf8.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/theme.h"
@@ -278,7 +279,7 @@ void send_play_chat(core::state &game, play_state &state) {
     play::driver *driver = core::active_play_driver(game);
 
     if (driver == nullptr || play_chat_blocked(state) || state.chat.empty() ||
-        play::utf8_count(state.chat.c_str()) > play_chat_max_characters ||
+        engine::core::utf8_count(state.chat) > play_chat_max_characters ||
         !driver->can_speak()) {
         return;
     }

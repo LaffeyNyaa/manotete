@@ -111,30 +111,29 @@ std::string message_of(const nlohmann::json &body) {
     return {};
 }
 
-bool service_failed(const nlohmann::json &body, std::string &out_message) {
+/** The service-reported failure text, absent when the body carries no error
+    marker. */
+std::optional<std::string> service_failure(const nlohmann::json &body) {
     if (body.contains("code")) {
-        out_message = message_of(body);
-        return true;
+        return message_of(body);
     }
 
     if (!body.contains("output") || !body.at("output").is_object()) {
-        return false;
+        return std::nullopt;
     }
 
     const nlohmann::json &output = body.at("output");
 
     if (output.contains("success") && output.at("success").is_boolean() &&
         !output.at("success").get<bool>()) {
-        out_message = message_of(body);
-        return true;
+        return message_of(body);
     }
 
     if (output.contains("error")) {
-        out_message = message_of(body);
-        return true;
+        return message_of(body);
     }
 
-    return false;
+    return std::nullopt;
 }
 
 bool supported_language_hint(const std::string &hint) {
@@ -143,10 +142,13 @@ bool supported_language_hint(const std::string &hint) {
                dashscope_tts_language_hints.end();
 }
 
-void assign_string_field(const nlohmann::json &object, const char *key,
+void assign_string_field(const nlohmann::json &object, std::string_view key,
                          std::string &out) {
-    if (object.contains(key) && object.at(key).is_string()) {
-        out = object.at(key).get<std::string>();
+    /* nlohmann's key lookups take std::string, not a view. */
+    const std::string name{key};
+
+    if (object.contains(name) && object.at(name).is_string()) {
+        out = object.at(name).get<std::string>();
     }
 }
 
@@ -190,11 +192,11 @@ nlohmann::json customization_post(const http_client &http,
                                  std::to_string(result.status) + ")");
     }
 
-    std::string message;
+    const std::optional<std::string> service_error = service_failure(parsed);
+    const std::string message = service_error.value_or(std::string());
 
-    const bool service_error = service_failed(parsed, message);
-
-    if (request_detail::status_failed(result.status) || service_error) {
+    if (request_detail::status_failed(result.status) ||
+        service_error.has_value()) {
         throw std::runtime_error("DashScope request failed (HTTP " +
                                  std::to_string(result.status) + ")" +
                                  (message.empty() ? "" : ": " + message));
@@ -230,9 +232,7 @@ void tts_relay::handle_event(
         return;
     }
 
-    std::string failure_message;
-
-    if (service_failed(parsed, failure_message)) {
+    if (service_failure(parsed).has_value()) {
         aborted = true;
         return;
     }
@@ -422,9 +422,7 @@ bool dashscope_client::translate(const translation_call &call,
             return false;
         }
 
-        std::string failure_message;
-
-        if (service_failed(exchange.body, failure_message)) {
+        if (service_failure(exchange.body).has_value()) {
             return false;
         }
 

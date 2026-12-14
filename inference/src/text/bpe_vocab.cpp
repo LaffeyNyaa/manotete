@@ -60,11 +60,9 @@ const std::vector<std::uint32_t> &bpe_vocab::specials() const {
     return impl_->state.special_ids;
 }
 
-void bpe_vocab::encode_word(const char *text, std::uint64_t offset,
-                            std::uint64_t length,
+void bpe_vocab::encode_word(std::string_view text, const text_window &word,
                             std::vector<std::uint32_t> &out) const {
-    vocab_encode_word(impl_->state, text,
-                      text_window{.offset = offset, .length = length}, out);
+    vocab_encode_word(impl_->state, text, word, out);
 }
 
 void bpe_vocab::append_piece(std::uint32_t id, bool special,

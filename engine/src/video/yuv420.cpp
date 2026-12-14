@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <ranges>
@@ -39,7 +40,8 @@ std::size_t yuv420_layout_bytes(const yuv420_layout &layout, bool semi_planar) {
     return end;
 }
 
-void convert_rgba_to_yuv420(std::uint8_t *destination, const std::uint8_t *rgba,
+void convert_rgba_to_yuv420(const core::byte_span destination,
+                            const core::const_byte_span rgba,
                             const yuv420_layout &layout, bool semi_planar) {
     const auto luma = [](std::uint8_t red, std::uint8_t green,
                          std::uint8_t blue) {
@@ -84,11 +86,21 @@ void convert_rgba_to_yuv420(std::uint8_t *destination, const std::uint8_t *rgba,
 
     const auto slice_height = static_cast<std::size_t>(layout.slice_height);
 
-    const std::span<const std::uint8_t> source{rgba,
+    // The per-row pixel math is typed for unsigned bytes; the interface
+    // keeps opaque byte spans.
+    // NOLINTNEXTLINE(bugprone-bitwise-pointer-cast)
+    const auto *const rgba8 = std::bit_cast<const std::uint8_t *>(rgba.data());
+
+    const std::span<const std::uint8_t> source{rgba8,
                                                frame_height * frame_width * 4};
 
+    // The encoders write raw frame bytes; the interface keeps opaque byte
+    // spans.
+    // NOLINTNEXTLINE(bugprone-bitwise-pointer-cast)
+    auto *const dst8 = std::bit_cast<std::uint8_t *>(destination.data());
+
     const std::span<std::uint8_t> target{
-        destination, yuv420_layout_bytes(layout, semi_planar)};
+        dst8, yuv420_layout_bytes(layout, semi_planar)};
 
     const auto rgb_at = [](std::span<const std::uint8_t> row,
                            std::size_t column) {

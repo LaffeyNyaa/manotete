@@ -264,7 +264,7 @@ void bot_update(server_state &state);
     deliberately runs before the finish that reaches here, so that
     self-scheduling can only shorten the fresh heartbeat. */
 void bot_hear_chat(server_state &state, const chat_source &source,
-                   const std::string &speaker_name, const std::string &text,
+                   std::string_view speaker_name, std::string_view text,
                    std::uint32_t utterance);
 
 /** Feeds one host-wide broadcast to every bot in the room the way a heard
@@ -272,7 +272,7 @@ void bot_hear_chat(server_state &state, const chat_source &source,
     no speaker and no scene, so every standing bot hears it no matter where
     it stands, and the answering bot's call is scheduled only after the
     cooldown the broadcast opened. */
-void bot_hear_broadcast(server_state &state, const std::string &text);
+void bot_hear_broadcast(server_state &state, std::string_view text);
 
 /** Keeps one script line in every standing bot's context as a heard line,
     because a playback hides the room's own dialogue but the story is still what
@@ -289,19 +289,19 @@ void bot_resume_script(server_state &state);
     the scene the mover left or entered keep the move; a join or a leave is
     room-wide knowledge, so every standing bot keeps it. */
 void bot_observe_move(server_state &state, std::uint32_t mover_id,
-                      const std::string &mover_name, std::int32_t from_scene,
+                      std::string_view mover_name, std::int32_t from_scene,
                       std::int32_t to_scene);
 
 /** Keeps one player joining the room in every standing bot's context; the
     joining bot stays out through `exclude_id`, which names nobody when a
     peer enters. */
-void bot_observe_join(server_state &state, const std::string &name,
+void bot_observe_join(server_state &state, std::string_view name,
                       std::uint32_t exclude_id = 0);
 
 /** Keeps one player leaving the room in every standing bot's context; the
     leaving bot stays out through `exclude_id`, which names nobody when a
     peer leaves. */
-void bot_observe_leave(server_state &state, const std::string &name,
+void bot_observe_leave(server_state &state, std::string_view name,
                        std::uint32_t exclude_id = 0);
 
 /** Whether a voice from `from` reaches `to`, the same positional rule the room

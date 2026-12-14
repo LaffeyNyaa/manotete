@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <exception>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -125,17 +126,18 @@ struct music_director::impl {
 
     /** Holds the scene's own track when it already matches, switches when it
         does not, and reports whether the update is decided. */
-    bool scene_track_handled(const play::map &map, std::size_t scene_index,
+    bool scene_track_handled(const play::map &map,
+                             std::optional<std::size_t> scene_index,
                              bool failed_now, bool ended,
                              engine::media::audio &audio,
                              std::uint32_t global_index) {
         const bool scene_ended = ended && !failed_now && scene_track;
 
-        if (scene_index == no_index || scene_ended) {
+        if (!scene_index || scene_ended) {
             return false;
         }
 
-        const play::music &track = map.musics.at(scene_index);
+        const play::music &track = map.musics.at(*scene_index);
 
         if (current_id == track.id) {
             if (failed_now) {
@@ -143,7 +145,7 @@ struct music_director::impl {
             }
 
             if (!ended && may_restart(audio)) {
-                start(map, scene_index, true, true, audio, global_index);
+                start(map, *scene_index, true, true, audio, global_index);
             } else {
                 hold(audio, true, true, ended, global_index);
             }
@@ -155,7 +157,7 @@ struct music_director::impl {
             return false;
         }
 
-        start(map, scene_index, true, true, audio, global_index);
+        start(map, *scene_index, true, true, audio, global_index);
         return true;
     }
 
@@ -294,7 +296,7 @@ music_update_result music_director::update(const play::map &map, int scene,
         impl_->failed_id = impl_->current_id;
     }
 
-    const std::size_t scene_index = track_for_scene(map, scene);
+    const std::optional<std::size_t> scene_index = track_for_scene(map, scene);
 
     if (impl_->scene_track_handled(map, scene_index, failed_now, ended, audio,
                                    global_index)) {
@@ -369,16 +371,16 @@ std::vector<std::size_t> global_playlist(const play::map &map) {
     return result;
 }
 
-std::size_t track_for_scene(const play::map &map, int scene) {
+std::optional<std::size_t> track_for_scene(const play::map &map, int scene) {
     if (scene < 0 || static_cast<std::size_t>(scene) >= map.scenes.size()) {
-        return no_index;
+        return std::nullopt;
     }
 
     const std::string &id =
         map.scenes.at(static_cast<std::size_t>(scene)).music_id;
 
     if (id.empty()) {
-        return no_index;
+        return std::nullopt;
     }
 
     for (std::size_t index = 0; index < map.musics.size(); ++index) {
@@ -388,6 +390,6 @@ std::size_t track_for_scene(const play::map &map, int scene) {
         }
     }
 
-    return no_index;
+    return std::nullopt;
 }
 } // namespace manotete::game::play

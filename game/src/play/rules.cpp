@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <string>
 
-#include "manotete/engine/core/utf8.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/play/driver.h"
 #include "manotete/game/play/layers.h"
@@ -71,15 +70,6 @@ std::size_t script_actor_slot(const actor_placement &placement) {
     }
 
     return position == 2 ? 1 : 0;
-}
-
-std::size_t utf8_count(const char *text) {
-    return engine::core::utf8_count(text);
-}
-
-void utf8_prefix(const char *text, std::size_t count, char *out,
-                 std::size_t capacity) {
-    engine::core::utf8_prefix(text, count, out, capacity);
 }
 
 void close_menus(ui::play_state &play) {

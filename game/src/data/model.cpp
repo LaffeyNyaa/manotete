@@ -200,30 +200,30 @@ std::optional<std::string_view> tts_name(tts_language lang) {
     return tts_names.at(index);
 }
 
-const char *tts_label(tts_language lang) {
+std::string_view tts_label(tts_language lang) {
     const auto index = static_cast<std::size_t>(lang);
 
     if (index >= std::size(tts_labels)) {
-        return "";
+        return {};
     }
 
-    return engine::i18n::tr(tts_labels.at(index)).data();
+    return engine::i18n::tr(tts_labels.at(index));
 }
 
-const char *tts_tone_label(tts_tone tone) {
+std::string_view tts_tone_label(tts_tone tone) {
     const auto index = static_cast<std::size_t>(tone);
 
     if (index >= std::size(tts_tone_labels)) {
-        return "";
+        return {};
     }
 
-    return engine::i18n::tr(tts_tone_labels.at(index)).data();
+    return engine::i18n::tr(tts_tone_labels.at(index));
 }
 
 std::string floor_label(float y) {
     const float level = y / floor_height;
     const float surface = level >= 0.0f ? level + 1.0f : -level;
-    const char *prefix = level >= 0.0f ? "" : "B";
+    const std::string_view prefix = level >= 0.0f ? "" : "B";
     const float rounded = std::round(surface);
 
     if (std::fabs(surface - rounded) < 0.05f) {
@@ -277,12 +277,14 @@ void map::music_remove(std::size_t index) {
     musics.erase(musics.begin() + static_cast<long>(index));
 }
 
-std::size_t map::music_index(const std::string &track_id) const {
+std::optional<std::size_t> map::music_index(const std::string &track_id) const {
     const auto found = std::ranges::find(musics, track_id, &music_track::id);
 
-    return found != musics.end()
-               ? static_cast<std::size_t>(found - musics.begin())
-               : SIZE_MAX;
+    if (found == musics.end()) {
+        return {};
+    }
+
+    return static_cast<std::size_t>(found - musics.begin());
 }
 
 bool map::scene_is_adjacent(std::size_t scene_index,

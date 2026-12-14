@@ -309,7 +309,7 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
 
     struct hud_action {
         action_kind kind;
-        const char *id;
+        std::string_view id;
         std::string_view key;
     };
 

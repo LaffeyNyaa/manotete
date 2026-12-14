@@ -3,6 +3,7 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -114,7 +115,8 @@ void pump_upload_request(session &session_data) {
         return;
     }
 
-    if (hash_equals(job->digest.data(), job->requested.data())) {
+    if (hash_equals(std::as_bytes(std::span(job->digest)),
+                    std::as_bytes(std::span(job->requested)))) {
         session_data.upload_data = std::move(job->data);
         session_data.upload_index = 0;
 
@@ -132,9 +134,8 @@ void pump_upload_request(session &session_data) {
     engine::core::log_warning(engine::i18n::key::logResourceChanged,
                               job->rel.c_str());
 
-    owned_add(session_data, job->digest.data(), job->rel.c_str(),
-              job->path.c_str(), static_cast<resource_kind>(job->kind),
-              job->owner);
+    owned_add(session_data, std::as_bytes(std::span(job->digest)), job->rel,
+              job->path, static_cast<resource_kind>(job->kind), job->owner);
 
     message_upload_offer offer{};
     std::memcpy(offer.hash.data(), job->digest.data(), hash_size);

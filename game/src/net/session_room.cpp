@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -24,38 +25,39 @@ namespace {
     running on every frame. */
 constexpr std::uint64_t catalog_mirror_interval_ms = 100;
 
-/** The store row this catalog row already occupies, or -1 when the store holds
-    no exact copy of it. A recorded index is trusted only while the store still
-    holds exactly this owner, name, digest, length and kind, so a row another
-    pass shifted away is added again under its own name instead of rewriting a
-    neighbour. */
-int mirrored_index(const session &session_data,
-                   const server_catalog_entry &entry,
-                   std::span<const resource_entry> mirrored) {
+/** The store row this catalog row already occupies, or nothing when the store
+    holds no exact copy of it. A recorded index is trusted only while the store
+    still holds exactly this owner, name, digest, length and kind, so a row
+    another pass shifted away is added again under its own name instead of
+    rewriting a neighbour. */
+std::optional<int> mirrored_index(const session &session_data,
+                                  const server_catalog_entry &entry,
+                                  std::span<const resource_entry> mirrored) {
     const auto owners = session_data.mirror_index.find(entry.owner);
 
     if (owners == session_data.mirror_index.end()) {
-        return -1;
+        return {};
     }
 
     const auto recorded = owners->second.find(entry.rel);
 
     if (recorded == owners->second.end()) {
-        return -1;
+        return {};
     }
 
     const std::size_t index = recorded->second;
 
     if (index >= mirrored.size()) {
-        return -1;
+        return {};
     }
 
     const resource_entry &local = mirrored.subspan(index, 1).front();
 
     if (local.owner != entry.owner || local.rel != entry.rel ||
         local.size != entry.size || local.kind != entry.kind ||
-        !hash_equals(local.hash.data(), entry.hash.data())) {
-        return -1;
+        !hash_equals(std::as_bytes(std::span(local.hash)),
+                     std::as_bytes(std::span(entry.hash)))) {
+        return {};
     }
 
     return static_cast<int>(index);
@@ -68,12 +70,12 @@ void set_error(session &session_data, std::string_view key) {
     session_data.current_stage = stage::Closed;
 }
 
-const char *session::error_text() const {
+std::string_view session::error_text() const {
     if (error.empty()) {
-        return "";
+        return {};
     }
 
-    return engine::i18n::tr(error).data();
+    return engine::i18n::tr(error);
 }
 
 void apply_global_music(session &session_data, std::uint32_t index) {
@@ -138,27 +140,27 @@ void serve_room(session &session_data) {
     for (const server_catalog_entry &entry : state->catalog) {
         /** Adding a row can extend the store, so the span is taken per row
             rather than once before the loop. */
-        int index = mirrored_index(session_data, entry,
-                                   session_data.resources->entries());
+        std::optional<int> index = mirrored_index(
+            session_data, entry, session_data.resources->entries());
 
-        if (index < 0) {
+        if (!index.has_value()) {
             index = session_data.resources->add(
-                entry.hash.data(), entry.size,
+                std::as_bytes(std::span(entry.hash)), entry.size,
                 static_cast<resource_kind>(entry.kind), entry.owner, entry.rel);
 
-            if (index < 0) {
+            if (!index.has_value()) {
                 continue;
             }
 
             session_data.mirror_index[entry.owner][entry.rel] =
-                static_cast<std::size_t>(index);
+                static_cast<std::size_t>(*index);
         }
 
         const server_resource *resource =
-            state->resource_find(entry.hash.data());
+            state->resource_find(std::as_bytes(std::span(entry.hash)));
 
         if (resource != nullptr && resource->available) {
-            session_data.resources->set_path(index, resource->path);
+            session_data.resources->set_path(*index, resource->path);
         }
     }
 }
@@ -229,15 +231,15 @@ void refresh_role_previews(session &session_data) {
             continue;
         }
 
-        const int index =
-            session_data.resources->find_hash(role.preview_hash.data());
+        const std::optional<int> index = session_data.resources->find_hash(
+            std::as_bytes(std::span(role.preview_hash)));
 
-        if (index < 0) {
+        if (!index.has_value()) {
             continue;
         }
 
         const resource_entry *entry =
-            session_data.resources->at(static_cast<std::size_t>(index));
+            session_data.resources->at(static_cast<std::size_t>(*index));
 
         if (entry != nullptr && entry->available) {
             role.preview = entry->path;

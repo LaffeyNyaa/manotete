@@ -106,8 +106,8 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
                 .sample = voice_character->voice,
                 .reference_id = voice_character->fish_audio_voice,
             })) {
-            utterance = synthesize(*state.owner, speaker_id, scene,
-                                   std::string{text}, *voice_character, tone);
+            utterance = synthesize(*state.owner, speaker_id, scene, text,
+                                   *voice_character, tone);
         }
     }
 

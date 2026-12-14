@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "manotete/inference/model/weights.h"
@@ -49,7 +50,9 @@ struct model_state {
 
 void model_release(model_state &state);
 
-void model_load(model_state &state, const std::string &path);
+/** The path reaches the C open call unchanged, so the view must be
+    NUL-terminated: only views of whole strings or literals are usable. */
+void model_load(model_state &state, std::string_view path);
 
 model_view model_device_view(model_state &state);
 

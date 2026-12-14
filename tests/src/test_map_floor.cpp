@@ -21,8 +21,8 @@ TEST_CASE("map floors remember the editor storey and empty scene by scene",
         REQUIRE(remembered_floor_index(floors, -0.4f) == 1);
         REQUIRE(remembered_floor_index(floors, 9.0f) == 0);
         REQUIRE(remembered_floor_index(floors, std::nullopt) == 0);
-        REQUIRE(remembered_floor_index({}, 0.0f) == -1);
-        REQUIRE(remembered_floor_index({}, std::nullopt) == -1);
+        REQUIRE(!remembered_floor_index({}, 0.0f));
+        REQUIRE(!remembered_floor_index({}, std::nullopt));
     }
 
     SECTION("a map can be emptied scene by scene") {

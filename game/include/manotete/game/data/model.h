@@ -188,8 +188,9 @@ struct map {
 
     void music_remove(std::size_t index);
 
-    /** Returns the index of a track id, or SIZE_MAX. */
-    [[nodiscard]] std::size_t music_index(const std::string &id) const;
+    /** Returns the index of a track id; empty when absent. */
+    [[nodiscard]] std::optional<std::size_t>
+    music_index(const std::string &id) const;
 };
 
 /** Deletes an expression and its sprite file when no longer referenced. */
@@ -206,7 +207,7 @@ std::string_view tts_code(tts_language lang);
 std::optional<std::string_view> tts_name(tts_language lang);
 
 /** Returns the localized display label of a speech synthesis language. */
-const char *tts_label(tts_language lang);
+std::string_view tts_label(tts_language lang);
 
 /** Writes the storey name for a vertical position, e.g. `1F` or `B2F`. */
 std::string floor_label(float y);
@@ -298,10 +299,10 @@ class store {
                                       std::string_view except_id = {}) const;
 
     /** Reloads one character from disk, keeping its position when present. */
-    std::size_t character_reload(const std::string &id);
+    std::optional<std::size_t> character_reload(const std::string &id);
 
     /** Reloads one map from disk, keeping its position when present. */
-    std::size_t map_reload(const std::string &id);
+    std::optional<std::size_t> map_reload(const std::string &id);
 
     /** Creates a script whose id and folder use `name`, already validated and
         unique. */

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 namespace manotete::inference::ops {
 /**
@@ -42,8 +43,9 @@ class sampler {
 
     void apply(const float *logits);
 
-    /** -1 before the first apply. */
-    [[nodiscard]] std::int32_t token() const;
+    /** nullopt before the first apply, or when the filtering stages left the
+        chain with no candidate to select. */
+    [[nodiscard]] std::optional<std::int32_t> token() const;
 
     /** Feeds a produced token back into the repetition penalty history. */
     void accept(std::int32_t token);

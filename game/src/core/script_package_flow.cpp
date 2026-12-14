@@ -30,8 +30,8 @@ std::size_t export_script_index(const core::state &game) {
     std::size_t index = game.script_editor.script_index;
 
     if (game.script_view != nullptr &&
-        game.script_view->synced_script != SIZE_MAX) {
-        index = game.script_view->synced_script;
+        game.script_view->synced_script.has_value()) {
+        index = *game.script_view->synced_script;
     }
 
     return index;

@@ -41,7 +41,7 @@ std::uint8_t clamped_byte(const json &value) {
     return static_cast<std::uint8_t>(std::clamp<std::int64_t>(number, 0, 255));
 }
 
-bool read_string(const json &object, const char *key, std::string &out) {
+bool read_string(const json &object, std::string_view key, std::string &out) {
     const auto value = object.find(key);
 
     if (value == object.end()) {
@@ -56,7 +56,7 @@ bool read_string(const json &object, const char *key, std::string &out) {
     return true;
 }
 
-bool read_integer(const json &object, const char *key, std::int64_t &out) {
+bool read_integer(const json &object, std::string_view key, std::int64_t &out) {
     const auto value = object.find(key);
 
     if (value == object.end()) {
@@ -74,7 +74,7 @@ bool read_integer(const json &object, const char *key, std::int64_t &out) {
     return true;
 }
 
-bool read_int(const json &object, const char *key, int &out) {
+bool read_int(const json &object, std::string_view key, int &out) {
     const auto value = object.find(key);
 
     if (value == object.end()) {
@@ -89,7 +89,7 @@ bool read_int(const json &object, const char *key, int &out) {
     return true;
 }
 
-bool read_number(const json &object, const char *key, float &out) {
+bool read_number(const json &object, std::string_view key, float &out) {
     const auto value = object.find(key);
 
     if (value == object.end()) {
@@ -104,7 +104,7 @@ bool read_number(const json &object, const char *key, float &out) {
     return true;
 }
 
-bool read_boolean(const json &object, const char *key, bool &out) {
+bool read_boolean(const json &object, std::string_view key, bool &out) {
     const auto value = object.find(key);
 
     if (value == object.end()) {
@@ -119,29 +119,31 @@ bool read_boolean(const json &object, const char *key, bool &out) {
     return true;
 }
 
-bool required_string(const json &object, const char *key, std::string &out) {
+bool required_string(const json &object, std::string_view key,
+                     std::string &out) {
     return object.contains(key) && read_string(object, key, out);
 }
 
-bool required_integer(const json &object, const char *key, std::int64_t &out) {
+bool required_integer(const json &object, std::string_view key,
+                      std::int64_t &out) {
     return object.contains(key) && read_integer(object, key, out);
 }
 
-bool required_boolean(const json &object, const char *key, bool &out) {
+bool required_boolean(const json &object, std::string_view key, bool &out) {
     return object.contains(key) && read_boolean(object, key, out);
 }
 
-bool has_integer(const json &object, const char *key) {
+bool has_integer(const json &object, std::string_view key) {
     const auto value = object.find(key);
     return value != object.end() && value->is_number_integer();
 }
 
-bool has_string(const json &object, const char *key) {
+bool has_string(const json &object, std::string_view key) {
     const auto value = object.find(key);
     return value != object.end() && value->is_string();
 }
 
-bool has_boolean(const json &object, const char *key) {
+bool has_boolean(const json &object, std::string_view key) {
     const auto value = object.find(key);
 
     return value != object.end() &&
@@ -161,13 +163,13 @@ std::uint64_t unsigned_value(const json &value) {
     return number < 0 ? 0 : static_cast<std::uint64_t>(number);
 }
 
-std::uint64_t unsigned_or(const json &object, const char *key,
+std::uint64_t unsigned_or(const json &object, std::string_view key,
                           std::uint64_t fallback) {
     const auto value = object.find(key);
     return value == object.end() ? fallback : unsigned_value(*value);
 }
 
-std::int64_t integer_or(const json &object, const char *key,
+std::int64_t integer_or(const json &object, std::string_view key,
                         std::int64_t fallback) {
     const auto value = object.find(key);
 
@@ -188,14 +190,14 @@ std::int64_t integer_or(const json &object, const char *key,
     return value->get<std::int64_t>();
 }
 
-std::uint32_t uint32_or(const json &object, const char *key,
+std::uint32_t uint32_or(const json &object, std::string_view key,
                         std::uint32_t fallback) {
     return static_cast<std::uint32_t>(
         std::min<std::uint64_t>(unsigned_or(object, key, fallback),
                                 std::numeric_limits<std::uint32_t>::max()));
 }
 
-std::int32_t int32_or(const json &object, const char *key,
+std::int32_t int32_or(const json &object, std::string_view key,
                       std::int32_t fallback) {
     return static_cast<std::int32_t>(
         std::clamp<std::int64_t>(integer_or(object, key, fallback),
@@ -203,7 +205,7 @@ std::int32_t int32_or(const json &object, const char *key,
                                  std::numeric_limits<std::int32_t>::max()));
 }
 
-std::uint16_t uint16_or(const json &object, const char *key,
+std::uint16_t uint16_or(const json &object, std::string_view key,
                         std::uint16_t fallback) {
     return static_cast<std::uint16_t>(
         std::min<std::uint64_t>(unsigned_or(object, key, fallback),
@@ -219,7 +221,7 @@ std::uint8_t byte_value(const json &value, std::uint8_t fallback) {
         unsigned_value(value), std::numeric_limits<std::uint8_t>::max()));
 }
 
-std::uint8_t byte_or(const json &object, const char *key,
+std::uint8_t byte_or(const json &object, std::string_view key,
                      std::uint8_t fallback) {
     const auto value = object.find(key);
     return value == object.end() ? fallback : byte_value(*value, fallback);
@@ -237,17 +239,16 @@ bool boolean_value(const json &value, bool fallback) {
     return fallback;
 }
 
-bool boolean_or(const json &object, const char *key, bool fallback) {
+bool boolean_or(const json &object, std::string_view key, bool fallback) {
     const auto value = object.find(key);
     return value == object.end() ? fallback : boolean_value(*value, fallback);
 }
 
-std::string text_or(const json &object, const char *key,
-                    std::string_view fallback) {
+std::string text_or(const json &object, std::string_view key) {
     const auto value = object.find(key);
 
     if (value == object.end() || !value->is_string()) {
-        return std::string{fallback};
+        return {};
     }
 
     return value->get<std::string>();

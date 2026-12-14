@@ -6,6 +6,8 @@
 #include <string>
 #include <string_view>
 
+#include "manotete/engine/core/utf8.h"
+
 namespace manotete::game::about {
 namespace {
 /** Printed where the device font has no glyph for a typographic symbol: the
@@ -38,62 +40,21 @@ constexpr std::array glyph_folds = std::to_array<glyph_fold>({
     {.from = U'\u2212', .to = "-"},   {.from = U'\uFEFF', .to = ""},
 });
 
-/** Decodes the code point at `offset` and returns the offset just past it, so
-    the caller always advances; a truncated sequence yields its leading byte. */
-std::size_t decode_codepoint(std::string_view text, std::size_t offset,
-                             char32_t &codepoint) {
-    const auto lead = static_cast<unsigned char>(text.at(offset));
-
-    std::size_t length = 1;
-    char32_t value = lead;
-
-    if ((lead & 0xE0u) == 0xC0u) {
-        length = 2;
-        value = lead & 0x1Fu;
-    } else if ((lead & 0xF0u) == 0xE0u) {
-        length = 3;
-        value = lead & 0x0Fu;
-    } else if ((lead & 0xF8u) == 0xF0u) {
-        length = 4;
-        value = lead & 0x07u;
-    }
-
-    if (offset + length > text.size()) {
-        codepoint = lead;
-        return offset + 1;
-    }
-
-    for (std::size_t index = 1; index < length; ++index) {
-        const auto byte = static_cast<unsigned char>(text.at(offset + index));
-
-        if ((byte & 0xC0u) != 0x80u) {
-            codepoint = lead;
-            return offset + 1;
-        }
-
-        value = (value << 6u) | (byte & 0x3Fu);
-    }
-
-    codepoint = value;
-
-    return offset + length;
-}
-
 /** A symbol with no entry falls out of the text instead of reaching the
     rasterizer: a dropped symbol always beats a page full of question marks. */
 void append_folded(std::string &out, std::string_view text) {
     std::size_t offset = 0;
 
     while (offset < text.size()) {
-        char32_t codepoint = 0;
-        const std::size_t next = decode_codepoint(text, offset, codepoint);
+        const engine::core::utf8_codepoint decoded =
+            engine::core::utf8_decode(text, offset);
 
-        if (codepoint < 0x80u) {
-            out.push_back(static_cast<char>(codepoint));
+        if (decoded.code < 0x80u) {
+            out.push_back(static_cast<char>(decoded.code));
         } else {
             const auto found = std::ranges::find_if(
-                glyph_folds, [codepoint](const glyph_fold &fold) {
-                    return fold.from == codepoint;
+                glyph_folds, [decoded](const glyph_fold &fold) {
+                    return fold.from == decoded.code;
                 });
 
             if (found != std::ranges::end(glyph_folds)) {
@@ -101,7 +62,7 @@ void append_folded(std::string &out, std::string_view text) {
             }
         }
 
-        offset = next;
+        offset += decoded.length;
     }
 }
 

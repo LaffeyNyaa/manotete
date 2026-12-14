@@ -100,11 +100,11 @@ void draw_color_channels(core::state &game, frame_state &frame,
                 editor::parse_channel_value(item.buffer->data());
 
             if (!value.has_value()) {
-                const std::string invalid{
-                    engine::i18n::tr(engine::i18n::key::characterColorInvalid)};
+                const std::string_view invalid =
+                    engine::i18n::tr(engine::i18n::key::characterColorInvalid);
 
                 editor::set_message(game.character_editor.message.data(),
-                                    invalid.c_str());
+                                    invalid);
             } else {
                 const std::string_view color_error =
                     engine::i18n::tr(engine::i18n::key::characterColorInvalid);

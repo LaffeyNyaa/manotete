@@ -236,15 +236,16 @@ void pick_up_verified_resources(server_state &state, session &session_data) {
             continue;
         }
 
-        if (!session_data.resources->cache_hit(resource.hash.data(),
-                                               resource.rel, resource.size)) {
+        if (!session_data.resources->cache_hit(
+                std::as_bytes(std::span(resource.hash)), resource.rel,
+                resource.size)) {
             continue;
         }
 
         resource.available = true;
 
-        resource.path = session_data.resources->cache_file(resource.hash.data(),
-                                                           resource.rel);
+        resource.path = session_data.resources->cache_file(
+            std::as_bytes(std::span(resource.hash)), resource.rel);
 
         state.announce_available(resource);
     }
@@ -496,8 +497,8 @@ void remove_peer(server_state &state, std::size_t index) {
     const bool was_member = peer.hello || peer.joined;
 
     if (peer.uploading) {
-        if (server_resource *resource =
-                state.resource_find(peer.uploading_hash.data());
+        if (server_resource *resource = state.resource_find(
+                std::as_bytes(std::span(peer.uploading_hash)));
             resource != nullptr) {
             state.drop_incoming(*resource);
         }

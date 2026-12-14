@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <fstream>
 #include <ios>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -276,11 +277,11 @@ bool inflate_entry(zip_reader &reader, std::uint16_t method, entry_sizes sizes,
     return ok && finished;
 }
 
-bool find_eocd(zip_reader &reader, std::uint64_t &eocd_offset) {
+std::optional<std::uint64_t> find_eocd(zip_reader &reader) {
     const std::uint64_t size = reader.size();
 
     if (size < eocd_length) {
-        return false;
+        return std::nullopt;
     }
 
     const std::uint64_t window =
@@ -290,7 +291,7 @@ bool find_eocd(zip_reader &reader, std::uint64_t &eocd_offset) {
     std::vector<std::uint8_t> tail(static_cast<std::size_t>(window));
 
     if (!reader.seek(start) || !reader.read(tail.data(), tail.size())) {
-        return false;
+        return std::nullopt;
     }
 
     const std::span<const std::uint8_t> bytes{tail};
@@ -305,12 +306,11 @@ bool find_eocd(zip_reader &reader, std::uint64_t &eocd_offset) {
         const std::uint16_t comment_length = u16_at(bytes, candidate + 20);
 
         if (start + candidate + eocd_length + comment_length == size) {
-            eocd_offset = start + candidate;
-            return true;
+            return start + candidate;
         }
     }
 
-    return false;
+    return std::nullopt;
 }
 
 /** The remaining central-directory window a single entry is parsed against:
@@ -457,15 +457,15 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
         return false;
     }
 
-    std::uint64_t eocd_offset = 0;
+    const std::optional<std::uint64_t> eocd_offset = find_eocd(reader);
 
-    if (!find_eocd(reader, eocd_offset)) {
+    if (!eocd_offset.has_value()) {
         return false;
     }
 
     std::array<std::uint8_t, eocd_length> eocd{};
 
-    if (!reader.seek(eocd_offset) || !reader.read(eocd.data(), eocd_length)) {
+    if (!reader.seek(*eocd_offset) || !reader.read(eocd.data(), eocd_length)) {
         return false;
     }
 
@@ -484,7 +484,7 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
     const std::uint64_t central_end =
         static_cast<std::uint64_t>(central_offset) + central_size;
 
-    if (entries_total > max_entries || central_end > eocd_offset) {
+    if (entries_total > max_entries || central_end > *eocd_offset) {
         return false;
     }
 

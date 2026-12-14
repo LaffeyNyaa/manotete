@@ -24,7 +24,7 @@ void bot_mirror_role(server_state &state, const server_bot &bot);
 
 /** The host library's character with the given id, or nullptr. */
 const data::character *library_character_find(const server_state &state,
-                                              const std::string &character_id);
+                                              std::string_view character_id);
 
 /** Enters a bot once the room holds its whole character; returns false while
     anything the character references is still missing. */
@@ -36,8 +36,7 @@ void bot_refresh_identity(server_bot &bot);
 /** Publishes one host-library character under the room's own ownership, for a
     bot the host added from a library it also serves. The files are read and
     hashed on a worker, then registered in batch order. */
-void bot_publish_character(server_state &state,
-                           const std::string &character_id);
+void bot_publish_character(server_state &state, std::string_view character_id);
 
 /** Registers the host-library files a worker hashed for a bot, in the order the
     batch queued them; the character.json gates the rest. */

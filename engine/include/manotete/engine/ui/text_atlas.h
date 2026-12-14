@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 
 #include "manotete/engine/gpu/renderer.h"
 
@@ -55,7 +56,7 @@ class text_atlas {
     bool reserve(int width, int height, atlas_slot &slot);
 
     void upload(const atlas_slot &slot, int width, int height,
-                const std::uint8_t *texels);
+                std::span<const std::uint8_t> texels);
 
     [[nodiscard]] gpu::texture_id texture(int page) const;
 

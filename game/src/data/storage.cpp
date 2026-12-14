@@ -20,7 +20,7 @@
 namespace manotete::game::data {
 namespace storage_detail {
 std::optional<nlohmann::ordered_json>
-read_document(const std::string &directory, const char *file_name) {
+read_document(const std::string &directory, std::string_view file_name) {
     const std::string path = engine::platform::file::join(directory, file_name);
 
     if (!engine::platform::file::exists(path)) {
@@ -484,12 +484,12 @@ void load_maps(store &data) {
     }
 }
 
-std::size_t store::character_reload(const std::string &id) {
+std::optional<std::size_t> store::character_reload(const std::string &id) {
     character parsed;
     bool repaired = false;
 
     if (!parse_character(path("characters/" + id), id, parsed, repaired)) {
-        return SIZE_MAX;
+        return {};
     }
 
     if (repaired) {
@@ -509,12 +509,12 @@ std::size_t store::character_reload(const std::string &id) {
     return items.size() - 1;
 }
 
-std::size_t store::map_reload(const std::string &id) {
+std::optional<std::size_t> store::map_reload(const std::string &id) {
     map parsed;
     bool repaired = false;
 
     if (!parse_map(path("maps/" + id), id, parsed, repaired)) {
-        return SIZE_MAX;
+        return {};
     }
 
     if (repaired) {

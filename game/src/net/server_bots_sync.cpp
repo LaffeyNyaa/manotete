@@ -7,6 +7,7 @@
 #include <iterator>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -40,7 +41,9 @@ const server_catalog_entry *catalog_find(const server_state &state,
 /** Whether the room already holds the bytes of one catalog entry. */
 bool catalog_available(const server_state &state,
                        const server_catalog_entry &entry) {
-    const server_resource *resource = state.resource_find(entry.hash.data());
+    const server_resource *resource =
+        state.resource_find(std::as_bytes(std::span(entry.hash)));
+
     return resource != nullptr && resource->available;
 }
 
@@ -192,14 +195,14 @@ namespace {
     references; an unknown id still yields the JSON path so the worker simply
     fails that root entry. */
 std::vector<bot_publish_file>
-collect_publish_files(server_state &state, const std::string &character_id) {
+collect_publish_files(server_state &state, std::string_view character_id) {
     std::vector<bot_publish_file> files;
 
-    auto append = [&state, &files](resource_kind kind, const std::string &rel) {
+    auto append = [&state, &files](resource_kind kind, std::string_view rel) {
         bot_publish_file file;
         file.kind = kind;
-        file.rel = rel;
-        file.path = state.owner->game->data->path(rel);
+        file.rel.assign(rel);
+        file.path = state.owner->game->data->path(file.rel);
         files.push_back(std::move(file));
     };
 
@@ -269,8 +272,7 @@ void hash_publish_files(std::vector<bot_publish_file> &files) {
 }
 } // namespace
 
-void bot_publish_character(server_state &state,
-                           const std::string &character_id) {
+void bot_publish_character(server_state &state, std::string_view character_id) {
     server_state *room = &state;
 
     if (!state.owner->hashes->submit(
@@ -306,8 +308,9 @@ void collect_bot_publishes(server_state &state) {
 
             const bool registered =
                 file.ok &&
-                register_local_offer(*state.owner, state, file.kind, file.rel,
-                                     file.path, file.size, file.digest, false);
+                register_local_offer(
+                    *state.owner, state, file.kind, file.rel, file.path,
+                    file.size, std::as_bytes(std::span(file.digest)), false);
 
             if (file.kind == resource_kind::CharacterJson && !registered) {
                 root_ok = false;
@@ -333,7 +336,7 @@ bool bot_enter(server_state &state, server_bot &bot) {
         parsed = &bot.parsed;
     } else {
         const server_resource *json_resource =
-            state.resource_find(json_entry->hash.data());
+            state.resource_find(std::as_bytes(std::span(json_entry->hash)));
 
         if (json_resource == nullptr) {
             return false;
@@ -360,7 +363,7 @@ bool bot_enter(server_state &state, server_bot &bot) {
     }
 
     const bool sprites_available = std::ranges::all_of(
-        parsed->sprite_rels, [&state, &bot](const std::string &sprite_rel) {
+        parsed->sprite_rels, [&state, &bot](std::string_view sprite_rel) {
             return catalog_rel_available(state, bot.resource_peer, sprite_rel);
         });
 

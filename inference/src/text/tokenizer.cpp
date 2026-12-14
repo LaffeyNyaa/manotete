@@ -1,9 +1,7 @@
 #include "manotete/inference/text/tokenizer.h"
 
 #include <cstdint>
-#include <cstring>
 #include <memory>
-#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -12,6 +10,7 @@
 
 #include "manotete/inference/model/gguf.h"
 #include "manotete/inference/text/bpe_vocab.h"
+#include "manotete/inference/text/text_window.h"
 #include "manotete/inference/text/tokenizer_state.h"
 
 namespace manotete::inference::text {
@@ -42,108 +41,99 @@ struct tokenizer::impl {
     bool add_eos_value = false;
     pre pre_tokenizer = pre::Qwen2;
 
-    void partition_specials(const char *text, bool parse_special,
+    /** The scanned text and the one special token being cut from it; bundled
+        so a swapped pair cannot compile. */
+    struct special_scan {
+        std::string_view text;
+        std::string_view special;
+    };
+
+    void partition_specials(std::string_view text, bool parse_special,
                             std::vector<fragment> &fragments) const;
+
+    /** Cuts every occurrence of the scan's special token out of the text
+        fragments, leaving token fragments untouched. */
+    [[nodiscard]] static std::vector<fragment>
+    cut_special(const special_scan &scan, std::uint32_t special_id,
+                const std::vector<fragment> &fragments);
 };
 
-namespace {
-const char *find_substring(const char *haystack, std::uint64_t haystack_length,
-                           const char *needle, std::uint64_t needle_length,
-                           std::uint64_t from, std::uint64_t *out_pos) {
-    if (needle_length == 0 || from > haystack_length ||
-        haystack_length - from < needle_length) {
-        return nullptr;
-    }
-
-    const std::span<const char> text{haystack,
-                                     static_cast<std::size_t>(haystack_length)};
-
-    const std::span<const char> pattern{
-        needle, static_cast<std::size_t>(needle_length)};
-
-    const char first = pattern.front();
-    const std::uint64_t last = haystack_length - needle_length;
-
-    for (std::uint64_t i = from; i <= last; i++) {
-        const std::span<const char> window =
-            text.subspan(static_cast<std::size_t>(i),
-                         static_cast<std::size_t>(needle_length));
-
-        if (window.front() == first &&
-            std::memcmp(window.data(), needle, needle_length) == 0) {
-            *out_pos = i;
-            return window.data();
-        }
-    }
-
-    return nullptr;
-}
-} // namespace
-
 void tokenizer::impl::partition_specials(
-    const char *text, bool parse_special,
+    std::string_view text, bool parse_special,
     std::vector<tokenizer::impl::fragment> &fragments) const {
     for (std::uint32_t special_id : vocab.specials()) {
-        const std::string_view special = vocab.text(special_id);
-
         if (!parse_special && vocab.is_control(special_id)) {
             continue;
         }
 
-        std::vector<tokenizer::impl::fragment> next;
+        fragments =
+            cut_special({.text = text, .special = vocab.text(special_id)},
+                        special_id, fragments);
+    }
+}
 
-        for (const tokenizer::impl::fragment &fragment : fragments) {
-            if (fragment.is_token) {
-                next.push_back(fragment);
-                continue;
-            }
+std::vector<tokenizer::impl::fragment> tokenizer::impl::cut_special(
+    const tokenizer::impl::special_scan &scan, std::uint32_t special_id,
+    const std::vector<tokenizer::impl::fragment> &fragments) {
+    std::vector<tokenizer::impl::fragment> next;
 
-            std::uint64_t base = fragment.offset;
-            const std::uint64_t end = fragment.offset + fragment.length;
+    for (const tokenizer::impl::fragment &fragment : fragments) {
+        if (fragment.is_token) {
+            next.push_back(fragment);
+            continue;
+        }
 
-            while (true) {
-                std::uint64_t match = 0;
+        std::uint64_t base = fragment.offset;
+        const std::uint64_t end = fragment.offset + fragment.length;
 
-                if (find_substring(text, end, special.data(), special.size(),
-                                   base, &match) == nullptr) {
-                    if (end > base) {
-                        next.push_back(tokenizer::impl::fragment{
-                            .is_token = false,
-                            .id = 0,
-                            .offset = base,
-                            .length = end - base,
-                        });
-                    }
+        while (true) {
+            const std::string_view tail = scan.text.substr(base, end - base);
 
-                    break;
-                }
+            // An empty special matched nowhere for the old scan, so it
+            // must not match every position here either.
+            const std::size_t found = scan.special.empty()
+                                          ? std::string_view::npos
+                                          : tail.find(scan.special);
 
-                if (match > base) {
+            if (found == std::string_view::npos) {
+                if (end > base) {
                     next.push_back(tokenizer::impl::fragment{
                         .is_token = false,
                         .id = 0,
                         .offset = base,
-                        .length = match - base,
+                        .length = end - base,
                     });
                 }
 
-                next.push_back(tokenizer::impl::fragment{
-                    .is_token = true,
-                    .id = special_id,
-                    .offset = 0,
-                    .length = 0,
-                });
-
-                base = match + special.size();
+                break;
             }
-        }
 
-        fragments = std::move(next);
+            const std::uint64_t match = base + found;
+
+            if (match > base) {
+                next.push_back(tokenizer::impl::fragment{
+                    .is_token = false,
+                    .id = 0,
+                    .offset = base,
+                    .length = match - base,
+                });
+            }
+
+            next.push_back(tokenizer::impl::fragment{
+                .is_token = true,
+                .id = special_id,
+                .offset = 0,
+                .length = 0,
+            });
+
+            base = match + scan.special.size();
+        }
     }
+
+    return next;
 }
 
-tokenizer::tokenizer(const std::string &path)
-    : impl_(std::make_unique<impl>()) {
+tokenizer::tokenizer(std::string_view path) : impl_(std::make_unique<impl>()) {
     model::gguf gguf(path);
 
     const auto model = gguf.get_string(kv_model);
@@ -219,25 +209,23 @@ std::vector<std::uint32_t> tokenizer::encode(std::string_view text,
         throw std::invalid_argument("tokenizer: text too long");
     }
 
-    const char *data = text.data();
-    const std::uint64_t length = text.size();
     std::vector<std::uint32_t> output;
 
     if (add_special && impl_->add_bos_value && impl_->bos_id_value >= 0) {
         output.push_back(static_cast<std::uint32_t>(impl_->bos_id_value));
     }
 
-    if (length > 0) {
+    if (!text.empty()) {
         std::vector<impl::fragment> fragments;
 
         fragments.push_back(impl::fragment{
             .is_token = false,
             .id = 0,
             .offset = 0,
-            .length = length,
+            .length = text.size(),
         });
 
-        impl_->partition_specials(data, parse_special, fragments);
+        impl_->partition_specials(text, parse_special, fragments);
 
         for (const impl::fragment &fragment : fragments) {
             if (fragment.is_token) {
@@ -245,12 +233,18 @@ std::vector<std::uint32_t> tokenizer::encode(std::string_view text,
                 continue;
             }
 
-            const std::vector<byte_span> spans = pretokenize(
-                impl_->pre_tokenizer, data, fragment.offset, fragment.length);
+            const std::vector<text_window> spans =
+                pretokenize(impl_->pre_tokenizer, text,
+                            text_window{
+                                .offset = fragment.offset,
+                                .length = fragment.length,
+                            });
 
-            for (const byte_span &span : spans) {
-                impl_->vocab.encode_word(data, span.offset, span.length,
-                                         output);
+            for (const text_window &span : spans) {
+                impl_->vocab.encode_word(
+                    text,
+                    text_window{.offset = span.offset, .length = span.length},
+                    output);
             }
         }
     }

@@ -34,7 +34,7 @@ constexpr float dialog_footer_gap = 16.0f;
 
 /** The localized message for a key; its `{}` takes `name` when present. */
 std::string localized_message(std::string_view key,
-                              const std::string &name = {}) {
+                              std::string_view name = {}) {
     if (name.empty()) {
         return std::string(engine::i18n::tr(key));
     }
@@ -50,8 +50,7 @@ void confirm_create(core::state &game, script_state &state) {
         return;
     }
 
-    const std::string name = data::name_trim(
-        buffer_text(state.create_name.data(), state.create_name.size()));
+    const std::string name = data::name_trim(buffer_text(state.create_name));
 
     if (name.empty()) {
         state.create_error = localized_message(engine::i18n::key::errNameEmpty);
@@ -98,8 +97,7 @@ void confirm_rename(core::state &game, script_state &state) {
         return;
     }
 
-    const std::string name = data::name_trim(
-        buffer_text(state.rename_name.data(), state.rename_name.size()));
+    const std::string name = data::name_trim(buffer_text(state.rename_name));
 
     const std::string_view failure =
         data::script_rename(*game.data, state.rename_index, name);
@@ -328,8 +326,7 @@ void request_rename(core::state &game, script_state &state) {
     state.rename_error.clear();
     state.rename_focus = true;
 
-    store_text(state.rename_name.data(), state.rename_name.size(),
-               scripts.at(index).name);
+    store_text(state.rename_name, scripts.at(index).name);
 
     state.rename_modal.target = 1.0f;
 }

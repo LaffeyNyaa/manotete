@@ -52,11 +52,9 @@ void open_expression_modal(core::state &game, character_state &view,
     editor.message.at(0) = '\0';
 
     if (!is_new && entry != nullptr && index < entry->expressions.size()) {
-        store_text(editor.expression_name.data(), editor.expression_name.size(),
-                   entry->expressions.at(index).name);
+        store_text(editor.expression_name, entry->expressions.at(index).name);
 
-        store_text(editor.expression_sprite.data(),
-                   editor.expression_sprite.size(),
+        store_text(editor.expression_sprite,
                    entry->expressions.at(index).sprite);
     }
 
@@ -77,19 +75,19 @@ void apply_expression_modal(core::state &game) {
     }
 
     if (editor.expression_name.at(0) == '\0') {
-        const std::string empty_text{
-            engine::i18n::tr(engine::i18n::key::errNameEmpty)};
+        const std::string_view empty_text =
+            engine::i18n::tr(engine::i18n::key::errNameEmpty);
 
-        editor::set_message(editor.message.data(), empty_text.c_str());
+        editor::set_message(editor.message.data(), empty_text);
 
         return;
     }
 
     if (editor.expression_sprite.at(0) == '\0') {
-        const std::string sprite_hint{
-            engine::i18n::tr(engine::i18n::key::hintImportSpriteFirst)};
+        const std::string_view sprite_hint =
+            engine::i18n::tr(engine::i18n::key::hintImportSpriteFirst);
 
-        editor::set_message(editor.message.data(), sprite_hint.c_str());
+        editor::set_message(editor.message.data(), sprite_hint);
 
         return;
     }
@@ -304,7 +302,7 @@ void draw_expressions(core::state &game, frame_state &frame,
                 const engine::gpu::texture_id texture =
                     item.sprite.empty()
                         ? engine::gpu::texture_none
-                        : editor::resolve_texture(game, item.sprite.c_str());
+                        : editor::resolve_texture(game, item.sprite);
 
                 const auto [width, height] =
                     texture == engine::gpu::texture_none

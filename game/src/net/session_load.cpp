@@ -3,6 +3,7 @@
 #include <format>
 #include <iterator>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -55,9 +56,10 @@ void preload_character(session &session_data, session_player &player) {
 }
 } // namespace
 
-owned_resource *owned_add(session &session_data, const std::uint8_t *hash,
-                          const char *rel, const char *path, resource_kind kind,
-                          std::uint32_t owner) {
+owned_resource *owned_add(session &session_data,
+                          engine::core::const_byte_span hash,
+                          std::string_view rel, std::string_view path,
+                          resource_kind kind, std::uint32_t owner) {
     for (owned_resource &owned : session_data.owned) {
         if (owned.rel != rel) {
             continue;
@@ -66,9 +68,9 @@ owned_resource *owned_add(session &session_data, const std::uint8_t *hash,
         /** A file offered again after its contents changed has to be served
             under its new digest, or the upload request that arrives for the
             new hash finds nothing here and the room waits forever. */
-        if (!hash_equals(owned.hash.data(), hash)) {
-            std::memcpy(owned.hash.data(), hash, hash_size);
-            owned.path = path;
+        if (!hash_equals(std::as_bytes(std::span(owned.hash)), hash)) {
+            hash_store(hash, owned.hash);
+            owned.path.assign(path);
         }
 
         owned.kind = static_cast<std::uint8_t>(kind);
@@ -78,9 +80,9 @@ owned_resource *owned_add(session &session_data, const std::uint8_t *hash,
     }
 
     owned_resource owned;
-    std::memcpy(owned.hash.data(), hash, hash_size);
-    owned.rel = rel;
-    owned.path = path;
+    hash_store(hash, owned.hash);
+    owned.rel.assign(rel);
+    owned.path.assign(path);
     owned.kind = static_cast<std::uint8_t>(kind);
     owned.owner = owner;
     session_data.owned.push_back(std::move(owned));
@@ -88,17 +90,17 @@ owned_resource *owned_add(session &session_data, const std::uint8_t *hash,
 }
 
 const owned_resource *owned_find_hash(const session &session_data,
-                                      const std::uint8_t *hash) {
+                                      engine::core::const_byte_span hash) {
     const auto found = std::ranges::find_if(
         session_data.owned, [hash](const owned_resource &owned) {
-            return hash_equals(owned.hash.data(), hash);
+            return hash_equals(std::as_bytes(std::span(owned.hash)), hash);
         });
 
     return found != session_data.owned.end() ? &*found : nullptr;
 }
 
 const owned_resource *owned_find_rel(const session &session_data,
-                                     const std::string &rel) {
+                                     std::string_view rel) {
     const auto found = std::ranges::find_if(
         session_data.owned,
         [&rel](const owned_resource &owned) { return owned.rel == rel; });

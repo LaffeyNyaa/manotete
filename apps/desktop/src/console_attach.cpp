@@ -4,6 +4,7 @@
 #include <bit>
 #include <cstdint>
 #include <cstdio>
+#include <string_view>
 
 #define WIN32_LEAN_AND_MEAN
 #include <SDL3/SDL.h>
@@ -15,6 +16,21 @@ namespace {
 /* A closing terminal only waits this long for the process to end, so the
    shutdown has to fit inside it. */
 constexpr DWORD shutdown_grace_milliseconds = 1500;
+
+/* A dead CRT stream revives only when reopened by console device name; the
+   names and modes are fixed and literal, so their views stay NUL-terminated. */
+constexpr std::string_view console_input_device = "CONIN$";
+constexpr std::string_view console_output_device = "CONOUT$";
+constexpr std::string_view null_device = "NUL";
+constexpr std::string_view read_mode = "r";
+constexpr std::string_view write_mode = "w";
+
+/** One stream's reopen pair; bundled so a call can never swap the device and
+    the mode. */
+struct reopen_target {
+    std::string_view device;
+    std::string_view mode;
+};
 
 /** The shutdown handshake between a closing terminal and the game loop. A
     terminal only waits a bounded grace for the process to end, and the two
@@ -125,11 +141,13 @@ FILE *stream_of(DWORD index) {
 
 /** Reopening by device name is the only way to revive a CRT stream that a
     windowed build started on a dead descriptor; SDL's handle follows it. */
-void bind_to_console(DWORD index, const char *device, const char *mode) {
+void bind_to_console(DWORD index, const reopen_target &target) {
     FILE *stream = stream_of(index);
     FILE *reopened = nullptr;
 
-    if (freopen_s(&reopened, device, mode, stream) != 0) {
+    // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
+    if (freopen_s(&reopened, target.device.data(), target.mode.data(),
+                  stream) != 0) {
         return;
     }
 
@@ -149,9 +167,12 @@ void bind_to_console(DWORD index, const char *device, const char *mode) {
 }
 
 /** NUL makes stdio discard instead of failing every log line. */
-void discard_stream(DWORD index, const char *mode) {
+void discard_stream(DWORD index, std::string_view mode) {
     FILE *reopened = nullptr;
-    (void)freopen_s(&reopened, "NUL", mode, stream_of(index));
+
+    // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
+    (void)freopen_s(&reopened, null_device.data(), mode.data(),
+                    stream_of(index));
 }
 
 void bind_stream(DWORD index, bool has_console) {
@@ -161,18 +182,20 @@ void bind_stream(DWORD index, bool has_console) {
 
     if (index == STD_INPUT_HANDLE) {
         if (has_console) {
-            bind_to_console(index, "CONIN$", "r");
+            bind_to_console(
+                index, {.device = console_input_device, .mode = read_mode});
         } else {
-            discard_stream(index, "r");
+            discard_stream(index, read_mode);
         }
 
         return;
     }
 
     if (has_console) {
-        bind_to_console(index, "CONOUT$", "w");
+        bind_to_console(index,
+                        {.device = console_output_device, .mode = write_mode});
     } else {
-        discard_stream(index, "w");
+        discard_stream(index, write_mode);
     }
 }
 } // namespace

@@ -24,7 +24,7 @@ struct translator::impl {
     model_state model;
 };
 
-translator::translator(const std::string &path)
+translator::translator(std::string_view path)
     : impl_(std::make_unique<impl>()) {
     model_load(impl_->model, path);
 }

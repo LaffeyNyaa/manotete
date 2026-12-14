@@ -3,6 +3,7 @@
 #include <cstring>
 #include <memory>
 #include <new>
+#include <span>
 
 #include "manotete/inference/gpu/backend_gl_state.h"
 
@@ -59,30 +60,30 @@ void gl_buffer_destroy(backend_state *state, buffer *record) {
 }
 
 bool gl_buffer_upload(backend_state *state, const buffer *record,
-                      const void *data, std::size_t bytes, std::size_t offset) {
+                      std::span<const std::byte> data, std::size_t offset) {
     auto *gl = static_cast<gpu_gl *>(state->platform);
     const auto *buffer = static_cast<const gl_buffer *>(record->backend);
 
-    if (!gl_ensure_current(gl) || buffer == nullptr || data == nullptr) {
+    if (!gl_ensure_current(gl) || buffer == nullptr || data.empty()) {
         return false;
     }
 
     gl_bind_buffer(gl_shader_storage_buffer, buffer->name);
 
     gl_buffer_sub_data(gl_shader_storage_buffer, static_cast<GLintptr>(offset),
-                       static_cast<GLsizeiptr>(bytes), data);
+                       static_cast<GLsizeiptr>(data.size()), data.data());
 
     gl_bind_buffer(gl_shader_storage_buffer, 0);
 
     return gl_get_error() == gl_no_error;
 }
 
-bool gl_buffer_download(backend_state *state, const buffer *record, void *data,
-                        std::size_t bytes, std::size_t offset) {
+bool gl_buffer_download(backend_state *state, const buffer *record,
+                        std::span<std::byte> data, std::size_t offset) {
     auto *gl = static_cast<gpu_gl *>(state->platform);
     const auto *buffer = static_cast<const gl_buffer *>(record->backend);
 
-    if (!gl_ensure_current(gl) || buffer == nullptr || data == nullptr) {
+    if (!gl_ensure_current(gl) || buffer == nullptr || data.empty()) {
         return false;
     }
 
@@ -92,7 +93,7 @@ bool gl_buffer_download(backend_state *state, const buffer *record, void *data,
     const GLsizeiptr length =
         static_cast<GLsizeiptr>(offset -
                                 static_cast<std::size_t>(aligned_start)) +
-        static_cast<GLsizeiptr>(bytes);
+        static_cast<GLsizeiptr>(data.size());
 
     gl_bind_buffer(gl_shader_storage_buffer, buffer->name);
     gl_memory_barrier(gl_buffer_update_barrier_bit);
@@ -105,10 +106,10 @@ bool gl_buffer_download(backend_state *state, const buffer *record, void *data,
         return false;
     }
 
-    std::memcpy(data,
+    std::memcpy(data.data(),
                 static_cast<const unsigned char *>(mapped) +
                     (offset - static_cast<std::size_t>(aligned_start)),
-                bytes);
+                data.size());
 
     const GLboolean unmapped = gl_unmap_buffer(gl_shader_storage_buffer);
 

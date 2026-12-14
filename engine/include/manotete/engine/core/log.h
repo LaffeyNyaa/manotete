@@ -18,7 +18,7 @@ enum class log_level : std::uint8_t {
 };
 
 /** The bracketed tag a level gets in the console and in the log file. */
-const char *log_level_name(log_level level);
+std::string_view log_level_name(log_level level);
 
 /** Composes `[YYYY-MM-DD HH:MM:SS.mmm] [TAG] text` records out of a level and
     its text; text spanning several lines yields one record per line. */
@@ -27,7 +27,7 @@ std::vector<std::string> log_format_lines(log_level level,
 
 /** Writes `text` to the console and the current log file, tagging every line
     with its timestamp and level. */
-void log_write(log_level level, const char *text);
+void log_write(log_level level, std::string_view text);
 
 /** Flushes and closes the log file; later writes stay console-only. */
 void log_close();
@@ -43,10 +43,9 @@ void log_message(log_level level, std::string_view key, const Args &...args) {
     const std::string text(i18n::tr(key));
 
     try {
-        log_write(level,
-                  std::vformat(text, std::make_format_args(args...)).c_str());
+        log_write(level, std::vformat(text, std::make_format_args(args...)));
     } catch (const std::exception &) {
-        log_write(level, text.c_str());
+        log_write(level, text);
     }
 }
 

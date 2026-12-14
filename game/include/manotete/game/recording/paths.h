@@ -52,10 +52,17 @@ inline constexpr std::string_view done_name = "done";
 /** The recordings root below the user data directory. */
 std::string recordings_root(const std::string &user_dir);
 
+/** The room and map labels a recording's on-disk name is built from; bundled
+    so a swapped pair cannot compile. */
+struct recording_labels {
+    std::string_view room;
+    std::string_view map;
+};
+
 /** Builds the on-disk name of a recording: room, map and millisecond wall
     clock. Illegal file-name characters are replaced. */
-std::string recording_name(const std::string &room_label,
-                           const std::string &map_label, std::int64_t unix_ms);
+std::string recording_name(const recording_labels &labels,
+                           std::int64_t unix_ms);
 
 /** Makes `name` unique among the directories under `root`, appending a
     counter when needed. */

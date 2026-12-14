@@ -63,10 +63,10 @@ class device {
     void destroy_owned(buffer_owner owner);
 
     /** Copies host bytes into the buffer; offset must be a multiple of four. */
-    void buffer_upload(buffer_id id, const void *data, std::size_t bytes,
+    void buffer_upload(buffer_id id, std::span<const std::byte> data,
                        std::size_t offset);
 
-    void buffer_download(buffer_id id, void *data, std::size_t bytes,
+    void buffer_download(buffer_id id, std::span<std::byte> data,
                          std::size_t offset);
 
     buffer_id arena_alloc(std::size_t bytes, buffer_owner owner);

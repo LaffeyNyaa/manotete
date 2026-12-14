@@ -52,16 +52,18 @@ data::scene *current_scene(core::state &game) {
 }
 
 engine::gpu::texture_id resolve_texture(core::state &game,
-                                        const char *relative) {
-    if (relative == nullptr || *relative == '\0') {
+                                        std::string_view relative) {
+    if (relative.empty()) {
         return engine::gpu::texture_none;
     }
 
-    const std::string absolute = core::absolute_path(game, relative);
+    const std::string absolute =
+        core::absolute_path(game, std::string(relative));
+
     return game.assets->texture(absolute);
 }
 
-void set_message(char *message, const char *text) {
+void set_message(char *message, std::string_view text) {
     if (message == nullptr) {
         return;
     }
@@ -116,14 +118,16 @@ std::optional<int> parse_channel_value(std::string_view text) {
     return value;
 }
 
-std::size_t preset_index_by_name(const data::character &character,
-                                 std::string_view name) {
+std::optional<std::size_t>
+preset_index_by_name(const data::character &character, std::string_view name) {
     const auto found =
         std::ranges::find(character.presets, name, &data::preset::name);
 
-    return found != character.presets.end()
-               ? static_cast<std::size_t>(found - character.presets.begin())
-               : SIZE_MAX;
+    if (found == character.presets.end()) {
+        return std::nullopt;
+    }
+
+    return static_cast<std::size_t>(found - character.presets.begin());
 }
 
 namespace {
@@ -238,7 +242,7 @@ void execute_delete(core::state &game) {
             game.map_editor.scene_index = 0;
         }
 
-        game.map_editor.context_scene_index = -1;
+        game.map_editor.context_scene_index = {};
         break;
     }
     case core::delete_kind::None:
@@ -266,10 +270,9 @@ std::string unique_file(const std::string &directory,
     return {};
 }
 
-std::string relative_path(const char *category, const char *id,
-                          const char *absolute) {
-    return std::format("{}/{}/{}", category, id,
-                       base_name(std::string_view{absolute}));
+std::string relative_path(std::string_view category, std::string_view id,
+                          std::string_view absolute) {
+    return std::format("{}/{}/{}", category, id, base_name(absolute));
 }
 
 void enter_character_list(core::state &game) {

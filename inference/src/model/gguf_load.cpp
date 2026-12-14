@@ -37,13 +37,16 @@ std::uint64_t file_length(std::FILE *handle) {
 }
 } // namespace
 
-void gguf_open(gguf_state &state, const std::string &path) {
+void gguf_open(gguf_state &state, std::string_view path) {
+    // fopen wants a terminated C string; the view alone promises none.
+    const std::string file_path{path};
+
     // The handle goes straight into the owning unique_ptr.
     // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
-    state.file.reset(fopen(path.c_str(), "rb"));
+    state.file.reset(fopen(file_path.c_str(), "rb"));
 
     if (state.file == nullptr) {
-        throw std::runtime_error("gguf: cannot open file " + path);
+        throw std::runtime_error("gguf: cannot open file " + file_path);
     }
 
     state.file_size = file_length(state.file.get());

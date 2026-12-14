@@ -20,14 +20,16 @@ std::string cache_directory();
     read, so a caller may hand in a view over a literal. */
 std::string cache_join(std::string_view directory, std::string_view name);
 
-/** Creates the directory and its parents; false when that fails. */
-bool cache_make_directory(const std::string &path);
+/** Creates the directory and its parents; false when that fails. The path
+    views below must be NUL-terminated, so pass a view over a string or a
+    literal: the POSIX branch hands the bytes straight to the C file calls. */
+bool cache_make_directory(std::string_view path);
 
 /** Reads the whole file; false when it is missing or unreadable. */
-bool cache_read(const std::string &path, std::vector<std::uint8_t> &out_data);
+bool cache_read(std::string_view path, std::vector<std::uint8_t> &out_data);
 
 /** Writes the whole file, replacing it; false on any failure. */
-bool cache_write(const std::string &path, const void *data, std::size_t size);
+bool cache_write(std::string_view path, const void *data, std::size_t size);
 } // namespace manotete::inference::gpu
 
 #endif // MANOTETE_INFERENCE_GPU_CACHE_H

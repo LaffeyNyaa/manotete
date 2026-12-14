@@ -221,7 +221,7 @@ void playback::impl::adopt_room(replay_derive_result &result,
         member.x = member.target_x;
         member.x_velocity = 0.0f;
         member.expression_fade = 1.0f;
-        member.previous_valid = false;
+        member.previous_expression.reset();
     }
 
     if (initial) {

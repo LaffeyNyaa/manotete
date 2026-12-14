@@ -107,7 +107,7 @@ std::string sanitize_name(std::string_view name) {
 std::string export_root(core::state &game) {
     const char *videos = SDL_GetUserFolder(SDL_FOLDER_VIDEOS);
 
-    if (videos != nullptr && *videos != '\0') {
+    if (videos != nullptr && !std::string_view{videos}.empty()) {
         return videos;
     }
 
@@ -222,7 +222,7 @@ void start_export(core::state &game, video_export_session &session) {
         session.progress.target = 0.0f;
 
         engine::core::log_error(key::logUnexpectedError, error.what());
-        engine::core::log_error(key::logVideoExportFailed, chosen.path.c_str());
+        engine::core::log_error(key::logVideoExportFailed, chosen.path);
 
         show_error(game, std::string(engine::i18n::tr(key::videoExportFailed)),
                    std::string(engine::i18n::tr(key::videoExportFailed)));
@@ -429,8 +429,8 @@ void draw_overwrite_prompt(core::state &game, video_export_session &session,
                                     session.overwrite.settled() &&
                                     session.settings.settled();
 
-    const std::string body = engine::i18n::format(key::videoExportOverwriteBody,
-                                                  session.path.c_str());
+    const std::string body =
+        engine::i18n::format(key::videoExportOverwriteBody, session.path);
 
     const card_dialog_action choice = draw_package_modal(
         frame, session.overwrite.current, prompt_interactive,

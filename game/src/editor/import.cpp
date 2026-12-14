@@ -1,6 +1,7 @@
 #include <atomic>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -33,9 +34,9 @@ void show_import_error(core::state &game, std::string_view reason) {
     ui::show_error(game, title, message);
 }
 
-std::string import_target(const std::string &directory, const char *name,
+std::string import_target(const std::string &directory, std::string_view name,
                           const file_name_parts &parts) {
-    if (name != nullptr) {
+    if (!name.empty()) {
         return engine::platform::file::join(directory, name);
     }
 
@@ -49,8 +50,8 @@ struct import_owner {
     data::map *map_data = nullptr;
     data::script_document *script_data = nullptr;
     std::string *relative = nullptr;
-    const char *category = nullptr;
-    const char *id = nullptr;
+    std::string_view category;
+    std::string_view id;
     bool save_character = false;
     bool save_map = false;
     bool save_script = false;
@@ -76,7 +77,7 @@ bool owner_for_sprite(core::state &game, import_job &job, import_owner &owner,
 
     owner.relative = nullptr;
     owner.category = "characters";
-    owner.id = owner.character_data->id.c_str();
+    owner.id = owner.character_data->id;
     return true;
 }
 
@@ -95,7 +96,7 @@ bool owner_for_voice(core::state &game, import_job &job, import_owner &owner,
 
     owner.relative = &owner.character_data->voice;
     owner.category = "characters";
-    owner.id = owner.character_data->id.c_str();
+    owner.id = owner.character_data->id;
     owner.save_character = true;
     return true;
 }
@@ -107,18 +108,18 @@ bool owner_for_preset_voice(core::state &game, import_job &job,
                             const core::character_editor_state &editor) {
     owner.character_data = current_character(game);
 
-    const std::size_t target =
+    const std::optional<std::size_t> target =
         owner.character_data == nullptr
-            ? SIZE_MAX
+            ? std::nullopt
             : preset_index_by_name(*owner.character_data, job.preset_name);
 
     if (job.owner_index != editor.character_index ||
-        !editor.presets_modal_open || target == SIZE_MAX) {
+        !editor.presets_modal_open || !target.has_value()) {
         engine::platform::file::remove(job.target);
         return false;
     }
 
-    job.slot_index = target;
+    job.slot_index = *target;
     owner.preset_voice = true;
     return true;
 }
@@ -140,7 +141,7 @@ bool owner_for_thumbnail(core::state &game, import_job &job,
 
     owner.relative = &game.data->maps().at(job.owner_index).thumbnail;
     owner.category = "maps";
-    owner.id = game.data->maps().at(job.owner_index).id.c_str();
+    owner.id = game.data->maps().at(job.owner_index).id;
     owner.save_map = true;
     owner.forget = true;
     return true;
@@ -164,7 +165,7 @@ bool owner_for_scene_image(core::state &game, import_job &job,
 
     owner.relative = &owner.map_data->scenes.at(job.slot_index).image;
     owner.category = "maps";
-    owner.id = owner.map_data->id.c_str();
+    owner.id = owner.map_data->id;
     owner.save_map = true;
     return true;
 }
@@ -278,11 +279,10 @@ void apply_import_result(core::state &game, import_job &job,
         line.voice_ready = true;
         line.spoken_text.clear();
     } else if (owner.relative != nullptr) {
-        *owner.relative =
-            relative_path(owner.category, owner.id, job.target.c_str());
+        *owner.relative = relative_path(owner.category, owner.id, job.target);
     } else {
         const std::string text =
-            relative_path(owner.category, owner.id, job.target.c_str());
+            relative_path(owner.category, owner.id, job.target);
 
         SDL_strlcpy(game.character_editor.expression_sprite.data(),
                     text.c_str(),
@@ -329,18 +329,20 @@ void apply_import(core::state &game, import_job &job) {
 }
 
 /** Where a picked file lands: the directory, the fixed name or generated stem
-    the kind calls for, and the prefix a random name starts with. */
+    the kind calls for, and the prefix a random name starts with. `name` may
+    view `generated_name`; the spec lives only through target resolution, so
+    the view never outlives the string it points into. */
 struct import_target_spec {
     std::string directory;
     std::string generated_name;
-    const char *name = nullptr;
-    const char *prefix = nullptr;
+    std::string_view name;
+    std::string_view prefix;
 };
 
 /** Resolves the destination of a picked file, refusing a kind this window does
     not import from a file dialog. */
 bool resolve_import_target(core::state &game, import_job &job,
-                           core::dialog_kind kind, const char *path,
+                           core::dialog_kind kind, std::string_view path,
                            import_target_spec &spec) {
     core::character_editor_state &editor = game.character_editor;
     core::map_editor_state &map_editor = game.map_editor;
@@ -378,8 +380,8 @@ bool resolve_import_target(core::state &game, import_job &job,
         data::character *character_data = current_character(game);
 
         if (character_data == nullptr || !editor.presets_modal_open ||
-            preset_index_by_name(*character_data, editor.preset_voice_target) ==
-                SIZE_MAX) {
+            !preset_index_by_name(*character_data,
+                                  editor.preset_voice_target)) {
             return false;
         }
 
@@ -416,7 +418,7 @@ bool resolve_import_target(core::state &game, import_job &job,
 
         engine::platform::file::make_dir(spec.directory);
         spec.generated_name = data::script_voice_name(scene_index, line_index);
-        spec.name = spec.generated_name.c_str();
+        spec.name = spec.generated_name;
         job.script_index = script_index;
         job.owner_index = scene_index;
         job.slot_index = line_index;
@@ -466,9 +468,9 @@ bool resolve_import_target(core::state &game, import_job &job,
 
         engine::platform::file::make_dir(spec.directory);
         spec.generated_name = random_music_id() + ".ogg";
-        spec.name = spec.generated_name.c_str();
+        spec.name = spec.generated_name;
         job.owner_index = map_editor.map_index;
-        job.label = engine::platform::file::stem(path);
+        job.label = engine::platform::file::stem(std::string(path));
         return true;
     }
     case core::dialog_kind::ScriptImport:
@@ -488,14 +490,15 @@ bool resolve_import_target(core::state &game, import_job &job,
 }
 } // namespace
 
-void start_import(core::state &game, core::dialog_kind kind, const char *path) {
-    if (path == nullptr || game.import_job != nullptr) {
+void start_import(core::state &game, core::dialog_kind kind,
+                  std::string_view path) {
+    if (path.empty() || game.import_job != nullptr) {
         return;
     }
 
     auto job = std::make_unique<import_job>();
     job->kind = kind;
-    job->source = path;
+    job->source = std::string(path);
 
     import_target_spec spec;
 
@@ -503,7 +506,7 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path) {
         return;
     }
 
-    const char *extension =
+    const std::string_view extension =
         kind == core::dialog_kind::CharacterPresetVoice ? "mp3" : "webp";
 
     std::string target =

@@ -2,7 +2,10 @@
 #define MANOTETE_INFERENCE_TEXT_TOKENIZER_STATE_H
 
 #include <cstdint>
+#include <string_view>
 #include <vector>
+
+#include "manotete/inference/text/text_window.h"
 
 namespace manotete::inference::text {
 inline constexpr std::uint32_t unicode_flag_undefined = 0x0001u;
@@ -20,20 +23,17 @@ enum class pre : std::uint8_t { Qwen2 = 0, HunyuanDense = 1 };
 std::uint16_t unicode_cpt_flags(std::uint32_t cpt);
 std::uint32_t unicode_tolower(std::uint32_t cpt);
 
-bool unicode_cpt_from_utf8(const char *text, std::uint64_t length,
-                           std::uint64_t *offset, std::uint32_t *out);
+/** Decodes the unit at *offset inside the bounded window; the view carries
+    the end, so a truncated tail can never be read past. */
+bool unicode_cpt_from_utf8(std::string_view text, std::uint64_t *offset,
+                           std::uint32_t *out);
 
 std::uint64_t unicode_cpt_to_utf8(std::uint32_t cpt, char *out);
 bool unicode_cpt_to_byte(std::uint32_t cpt, std::uint8_t *out);
 std::uint32_t unicode_byte_to_cpt(std::uint8_t byte);
 
-struct byte_span {
-    std::uint64_t offset;
-    std::uint64_t length;
-};
-
-std::vector<byte_span> pretokenize(pre mode, const char *text,
-                                   std::uint64_t offset, std::uint64_t length);
+std::vector<text_window> pretokenize(pre mode, std::string_view text,
+                                     const text_window &word);
 } // namespace manotete::inference::text
 
 #endif // MANOTETE_INFERENCE_TEXT_TOKENIZER_STATE_H

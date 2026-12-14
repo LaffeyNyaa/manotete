@@ -130,21 +130,21 @@ struct resource_store::impl {
         store stays its only owner. */
     std::vector<resource_entry> entries;
 
-    std::string cache_path(const std::uint8_t *hash,
-                           std::string_view rel) const {
+    [[nodiscard]] std::string cache_path(engine::core::const_byte_span hash,
+                                         std::string_view rel) const {
         if (!is_safe_rel(rel)) {
             return {};
         }
 
         engine::core::sha256_digest sha;
-        std::copy_n(hash, hash_size, sha.begin());
+        hash_store(hash, sha);
 
         return std::format("{}/{}{}", cache_dir, engine::core::sha256_hex(sha),
                            extension_of(rel));
     }
 };
 
-resource_store::resource_store(const std::string &user_dir,
+resource_store::resource_store(std::string_view user_dir,
                                engine::core::task_pool *workers)
     : impl_(std::make_unique<impl>()) {
     impl_->cache_dir = engine::platform::file::join(
@@ -155,12 +155,14 @@ resource_store::resource_store(const std::string &user_dir,
 
 resource_store::~resource_store() = default;
 
-bool hash_equals(const std::uint8_t *left, const std::uint8_t *right) {
-    return left != nullptr && right != nullptr &&
-           SDL_memcmp(left, right, hash_size) == 0;
+bool hash_equals(const engine::core::const_byte_span left,
+                 const engine::core::const_byte_span right) {
+    return left.size() == hash_size && right.size() == hash_size &&
+           SDL_memcmp(left.data(), right.data(), hash_size) == 0;
 }
 
-int resource_store::find(std::uint32_t owner, std::string_view rel) const {
+std::optional<int> resource_store::find(std::uint32_t owner,
+                                        std::string_view rel) const {
     for (std::size_t index = 0; index < impl_->entries.size(); ++index) {
         const resource_entry &entry = impl_->entries.at(index);
 
@@ -169,17 +171,19 @@ int resource_store::find(std::uint32_t owner, std::string_view rel) const {
         }
     }
 
-    return -1;
+    return {};
 }
 
-int resource_store::find_hash(const std::uint8_t *hash) const {
+std::optional<int>
+resource_store::find_hash(const engine::core::const_byte_span hash) const {
     for (std::size_t index = 0; index < impl_->entries.size(); ++index) {
-        if (hash_equals(impl_->entries.at(index).hash.data(), hash)) {
+        if (hash_equals(std::as_bytes(std::span(impl_->entries.at(index).hash)),
+                        hash)) {
             return static_cast<int>(index);
         }
     }
 
-    return -1;
+    return {};
 }
 
 const resource_entry *resource_store::find_rel(std::uint32_t owner,
@@ -193,27 +197,28 @@ const resource_entry *resource_store::find_rel(std::uint32_t owner,
     return nullptr;
 }
 
-int resource_store::add(const std::uint8_t *hash, std::uint32_t size,
-                        resource_kind kind, std::uint32_t owner,
-                        std::string_view rel) {
-    if (hash == nullptr || !is_safe_rel(rel) ||
+std::optional<int> resource_store::add(const engine::core::const_byte_span hash,
+                                       std::uint32_t size, resource_kind kind,
+                                       std::uint32_t owner,
+                                       std::string_view rel) {
+    if (hash.size() != hash_size || !is_safe_rel(rel) ||
         static_cast<std::uint64_t>(size) > max_resource_bytes) {
-        return -1;
+        return {};
     }
 
     const auto wire_kind = static_cast<std::uint8_t>(kind);
-    const int existing = find(owner, rel);
+    const std::optional<int> existing = find(owner, rel);
 
-    if (existing >= 0) {
+    if (existing.has_value()) {
         resource_entry &entry =
-            impl_->entries.at(static_cast<std::size_t>(existing));
+            impl_->entries.at(static_cast<std::size_t>(*existing));
 
         if (entry.size == size && entry.kind == wire_kind &&
-            hash_equals(entry.hash.data(), hash)) {
+            hash_equals(std::as_bytes(std::span(entry.hash)), hash)) {
             return existing;
         }
 
-        std::copy_n(hash, hash_size, entry.hash.begin());
+        hash_store(hash, entry.hash);
         entry.size = size;
         entry.kind = wire_kind;
         entry.available = false;
@@ -233,7 +238,7 @@ int resource_store::add(const std::uint8_t *hash, std::uint32_t size,
     }
 
     resource_entry entry;
-    std::copy_n(hash, hash_size, entry.hash.begin());
+    hash_store(hash, entry.hash);
     entry.size = size;
     entry.owner = owner;
     entry.kind = wire_kind;
@@ -260,13 +265,13 @@ std::span<const resource_entry> resource_store::entries() const {
     return impl_->entries;
 }
 
-std::string resource_store::cache_file(const std::uint8_t *hash,
+std::string resource_store::cache_file(const engine::core::const_byte_span hash,
                                        std::string_view rel) const {
     return impl_->cache_path(hash, rel);
 }
 
-bool resource_store::cache_hit(const std::uint8_t *hash, std::string_view rel,
-                               std::uint32_t size) {
+bool resource_store::cache_hit(const engine::core::const_byte_span hash,
+                               std::string_view rel, std::uint32_t size) {
     const std::string path = impl_->cache_path(hash, rel);
 
     if (path.empty()) {
@@ -291,7 +296,7 @@ bool resource_store::cache_hit(const std::uint8_t *hash, std::string_view rel,
     }
 
     engine::core::sha256_digest digest;
-    std::copy_n(hash, hash_size, digest.begin());
+    hash_store(hash, digest);
 
     auto sink = api.sink;
 
@@ -375,7 +380,8 @@ void resource_store::pump() {
             continue;
         }
 
-        const std::string path = api.cache_path(entry.hash.data(), entry.rel);
+        const std::string path =
+            api.cache_path(std::as_bytes(std::span(entry.hash)), entry.rel);
 
         if (path.empty()) {
             continue;
@@ -395,8 +401,8 @@ void resource_store::pump() {
 
 bool resource_store::checking() const { return !impl_->pending.empty(); }
 
-bool resource_store::cache_check_pending(const std::uint8_t *hash,
-                                         std::string_view rel) const {
+bool resource_store::cache_check_pending(
+    const engine::core::const_byte_span hash, std::string_view rel) const {
     const std::string path = impl_->cache_path(hash, rel);
     return !path.empty() && impl_->pending.contains(path);
 }
@@ -426,7 +432,7 @@ void resource_store::reset_download(int index) {
     entry.incoming_bytes = 0;
 }
 
-void resource_store::note_verified(const std::uint8_t *hash,
+void resource_store::note_verified(const engine::core::const_byte_span hash,
                                    std::string_view rel, std::uint32_t size) {
     const std::string path = impl_->cache_path(hash, rel);
 
@@ -444,7 +450,8 @@ void resource_store::note_verified(const std::uint8_t *hash,
 }
 
 std::string
-resource_store::store_verified(const std::uint8_t *hash, std::string_view rel,
+resource_store::store_verified(const engine::core::const_byte_span hash,
+                               std::string_view rel,
                                const std::vector<std::uint8_t> &bytes) {
     std::string path = impl_->cache_path(hash, rel);
 
@@ -455,7 +462,7 @@ resource_store::store_verified(const std::uint8_t *hash, std::string_view rel,
     const engine::core::sha256_digest digest =
         engine::core::sha256(bytes.data(), bytes.size());
 
-    if (!hash_equals(hash, digest.data())) {
+    if (!hash_equals(hash, std::as_bytes(std::span(digest)))) {
         return {};
     }
 
@@ -474,14 +481,14 @@ resource_store::store_verified(const std::uint8_t *hash, std::string_view rel,
     return path;
 }
 
-void resource_store::set_path(int index, const std::string &path) {
+void resource_store::set_path(int index, std::string_view path) {
     resource_entry *entry = at(static_cast<std::size_t>(index));
 
     if (entry == nullptr || path.empty()) {
         return;
     }
 
-    entry->path = path;
+    entry->path.assign(path);
     entry->available = true;
 }
 
@@ -501,9 +508,12 @@ void resource_store::refresh() {
             continue;
         }
 
-        if (cache_hit(entry.hash.data(), entry.rel, entry.size)) {
+        if (cache_hit(std::as_bytes(std::span(entry.hash)), entry.rel,
+                      entry.size)) {
             entry.available = true;
-            entry.path = impl_->cache_path(entry.hash.data(), entry.rel);
+
+            entry.path = impl_->cache_path(std::as_bytes(std::span(entry.hash)),
+                                           entry.rel);
         }
     }
 }
@@ -567,7 +577,7 @@ bool resource_store::begin_download(int index, std::uint32_t chunk_count,
 bool resource_store::receive_chunk(int index,
                                    const resource_chunk_header &chunk,
                                    std::uint32_t offset,
-                                   const std::uint8_t *data, std::uint32_t size,
+                                   engine::core::const_byte_span data,
                                    bool *out_completed) {
     if (out_completed != nullptr) {
         *out_completed = false;
@@ -579,7 +589,7 @@ bool resource_store::receive_chunk(int index,
 
     resource_entry *entry = at(static_cast<std::size_t>(index));
 
-    if (entry == nullptr || entry->available || data == nullptr || size == 0) {
+    if (entry == nullptr || entry->available || data.empty()) {
         return false;
     }
 
@@ -594,7 +604,7 @@ bool resource_store::receive_chunk(int index,
     const std::uint64_t begin =
         static_cast<std::uint64_t>(chunk.chunk_index) * chunk_size;
 
-    const std::uint64_t end = begin + size;
+    const std::uint64_t end = begin + data.size();
 
     if (entry == nullptr || chunk.chunk_index >= chunk.chunk_count ||
         chunk.chunk_count != entry->incoming_chunk_count ||
@@ -603,19 +613,20 @@ bool resource_store::receive_chunk(int index,
         return false;
     }
 
-    SDL_memcpy(
-        std::span<std::uint8_t>{entry->incoming}.subspan(begin, size).data(),
-        data, size);
+    SDL_memcpy(std::span<std::uint8_t>{entry->incoming}
+                   .subspan(begin, data.size())
+                   .data(),
+               data.data(), data.size());
 
     ++entry->incoming_chunks;
-    entry->incoming_bytes += size;
+    entry->incoming_bytes += static_cast<std::uint32_t>(data.size());
 
     if (entry->incoming_chunks < entry->incoming_chunk_count) {
         return true;
     }
 
-    const std::string cache_path =
-        store_verified(entry->hash.data(), entry->rel, entry->incoming);
+    const std::string cache_path = store_verified(
+        std::as_bytes(std::span(entry->hash)), entry->rel, entry->incoming);
 
     entry->incoming.clear();
     entry->incoming.shrink_to_fit();

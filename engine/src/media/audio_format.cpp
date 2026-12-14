@@ -9,26 +9,24 @@
 #include <string_view>
 #include <vector>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::engine::media {
 namespace {
 constexpr std::size_t sniff_bytes = 16;
 
-bool starts_with(const std::vector<std::uint8_t> &bytes, std::size_t offset,
+bool starts_with(const core::const_byte_span bytes, std::size_t offset,
                  std::string_view text) {
     if (bytes.size() < offset + text.size()) {
         return false;
     }
 
-    const std::span<const std::uint8_t> source{bytes};
-
-    const std::span<const std::uint8_t> window =
-        source.subspan(offset, text.size());
+    const core::const_byte_span window = bytes.subspan(offset, text.size());
 
     return std::ranges::equal(
-        text, window, [](char expected, std::uint8_t actual) {
-            return actual == static_cast<std::uint8_t>(expected);
+        text, window, [](char expected, std::byte actual) {
+            return actual == static_cast<std::byte>(expected);
         });
 }
 
@@ -60,15 +58,17 @@ audio_format detect_audio_format(const std::string &path) {
         return extension_format(path);
     }
 
-    if (starts_with(prefix, 0u, "RIFF") && starts_with(prefix, 8u, "WAVE")) {
+    const core::const_byte_span head = std::as_bytes(std::span{prefix});
+
+    if (starts_with(head, 0u, "RIFF") && starts_with(head, 8u, "WAVE")) {
         return audio_format::Wav;
     }
 
-    if (starts_with(prefix, 0u, "OggS")) {
+    if (starts_with(head, 0u, "OggS")) {
         return audio_format::Ogg;
     }
 
-    if (starts_with(prefix, 0u, "ID3") ||
+    if (starts_with(head, 0u, "ID3") ||
         (prefix.size() >= 2u && prefix.at(0) == 0xFFu &&
          (prefix.at(1) & 0xE0u) == 0xE0u)) {
         return audio_format::Mp3;

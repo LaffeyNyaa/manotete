@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -19,8 +20,6 @@
 
 namespace manotete::game::net {
 namespace {
-constexpr std::size_t no_index = SIZE_MAX;
-
 /** What a probe holds until the worker answers; afterwards the slot holds the
     track length in milliseconds, or zero when the file could not be read. */
 constexpr std::uint64_t probe_open = std::numeric_limits<std::uint64_t>::max();
@@ -42,9 +41,8 @@ void discard_probe(server_state &state) {
     probe.length_ms.reset();
 }
 
-void report_probe_failure(const std::string &path) {
-    engine::core::log_warning(engine::i18n::key::logUnexpectedError,
-                              path.c_str());
+void report_probe_failure(std::string_view path) {
+    engine::core::log_warning(engine::i18n::key::logUnexpectedError, path);
 }
 
 /** Whether the track at `index` can actually be played: a playlist entry whose
@@ -55,22 +53,24 @@ bool track_available(const play::map &map_data, std::size_t index) {
            engine::platform::file::exists(map_data.musics.at(index).path);
 }
 
-std::size_t first_available(const std::vector<std::size_t> &playlist,
-                            const play::map &map_data) {
+std::optional<std::size_t>
+first_available(const std::vector<std::size_t> &playlist,
+                const play::map &map_data) {
     for (std::size_t ordinal = 0; ordinal < playlist.size(); ++ordinal) {
         if (track_available(map_data, playlist.at(ordinal))) {
             return ordinal;
         }
     }
 
-    return no_index;
+    return {};
 }
 
 /** The next playable track after `after`, wrapping to the start of the playlist
     once; clients resolve the same ordinals out of their own copy of the map, so
     nothing but the ordinal travels. */
-std::size_t next_available(const std::vector<std::size_t> &playlist,
-                           const play::map &map_data, std::size_t after) {
+std::optional<std::size_t>
+next_available(const std::vector<std::size_t> &playlist,
+               const play::map &map_data, std::size_t after) {
     for (std::size_t step = 1; step <= playlist.size(); ++step) {
         const std::size_t ordinal = (after + step) % playlist.size();
 
@@ -79,7 +79,7 @@ std::size_t next_available(const std::vector<std::size_t> &playlist,
         }
     }
 
-    return no_index;
+    return {};
 }
 
 /** Measures the track at `map_index` on the hashing pool. The clock stays
@@ -150,7 +150,8 @@ void start_room_music(server_state &state) {
     const std::vector<std::size_t> playlist =
         play::global_playlist(session_data.map);
 
-    const std::size_t ordinal = first_available(playlist, session_data.map);
+    const std::optional<std::size_t> ordinal =
+        first_available(playlist, session_data.map);
 
     state.music_length_ms = 0;
     state.music_started_ticks = 0;
@@ -158,14 +159,14 @@ void start_room_music(server_state &state) {
 
     discard_probe(state);
 
-    if (ordinal == no_index) {
+    if (!ordinal.has_value()) {
         state.music_index = no_music_index;
         return;
     }
 
-    state.music_index = static_cast<std::uint32_t>(ordinal);
+    state.music_index = static_cast<std::uint32_t>(*ordinal);
     broadcast_global_music(session_data, state.music_index);
-    request_probe(state, playlist.at(ordinal));
+    request_probe(state, playlist.at(*ordinal));
 }
 
 void advance_room_music(server_state &state) {
@@ -225,22 +226,22 @@ void advance_room_music(server_state &state) {
         return;
     }
 
-    const std::size_t ordinal =
+    const std::optional<std::size_t> ordinal =
         next_available(playlist, session_data.map, state.music_index);
 
-    if (ordinal == no_index) {
+    if (!ordinal.has_value()) {
         state.music_length_ms = 0;
         state.music_clock_running = false;
         return;
     }
 
-    state.music_index = static_cast<std::uint32_t>(ordinal);
+    state.music_index = static_cast<std::uint32_t>(*ordinal);
     broadcast_global_music(session_data, state.music_index);
 
     engine::core::log_info(engine::i18n::key::logGlobalMusicAdvanced,
                            static_cast<unsigned long long>(state.music_index));
 
-    request_probe(state, playlist.at(ordinal));
+    request_probe(state, playlist.at(*ordinal));
 }
 
 void stop_room_music(server_state &state) {

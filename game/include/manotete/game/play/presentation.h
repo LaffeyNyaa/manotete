@@ -31,9 +31,10 @@ bool audible(const room &target, std::int32_t source_scene,
 void presence_notice(room &target, const net::message_player &info,
                      std::string_view key, bool character);
 
-/** Queues the name-and-text notice of an utterance heard from another scene. */
-void speech_notice(room &target, const std::string &name,
-                   const std::string &text);
+/** Queues the name-and-text notice of an utterance heard from another scene.
+    Both views are read only while the notice text is formatted, so the caller's
+    own strings outlive the call. */
+void speech_notice(room &target, std::string_view name, std::string_view text);
 
 /** The two member lists a room snapshot differs across: who stood in the room
     before, and who stands in it now. A struct so a caller cannot feed the new

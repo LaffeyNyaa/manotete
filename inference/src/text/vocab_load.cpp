@@ -1,8 +1,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
-#include <iterator>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -52,22 +50,22 @@ std::uint32_t token_type_to_attr(std::int32_t type) {
 
 /** Packed so a token's byte length can never be traded for its id. */
 struct token_entry {
-    const char *text;
-    std::uint32_t length;
+    std::string_view text;
     std::uint32_t id;
 };
 
 /** Packed so either half of a merge rule can never trade bytes with a rank. */
 struct merge_pair {
-    const char *left;
-    std::uint64_t left_length;
-    const char *right;
-    std::uint64_t right_length;
+    std::string_view left;
+    std::string_view right;
 };
 
 void vocab_table_insert(vocab_state &state, const token_entry &entry) {
     const std::uint64_t mask = state.vocab_table.size() - 1;
-    const std::uint64_t hash = vocab_hash_bytes(entry.text, entry.length);
+
+    const std::uint64_t hash =
+        vocab_hash_bytes({entry.text.data(), entry.text.size()});
+
     std::uint64_t index = hash & mask;
 
     while (state.vocab_table.at(index).id != token_id_invalid) {
@@ -75,8 +73,7 @@ void vocab_table_insert(vocab_state &state, const token_entry &entry) {
             const token_data &token =
                 state.tokens.at(state.vocab_table.at(index).id);
 
-            if (token.text.size() == entry.length &&
-                std::memcmp(token.text.data(), entry.text, entry.length) == 0) {
+            if (token.text == entry.text) {
                 state.vocab_table.at(index).id = entry.id;
                 return;
             }
@@ -92,15 +89,13 @@ void vocab_table_insert(vocab_state &state, const token_entry &entry) {
 std::uint32_t merge_arena_append(vocab_state &state, const merge_pair &pair) {
     const auto offset = static_cast<std::uint32_t>(state.merge_arena.size());
 
-    state.merge_arena.insert(
-        state.merge_arena.end(), pair.left,
-        std::next(pair.left, static_cast<std::ptrdiff_t>(pair.left_length)));
+    state.merge_arena.insert(state.merge_arena.end(), pair.left.begin(),
+                             pair.left.end());
 
     state.merge_arena.push_back('\0');
 
-    state.merge_arena.insert(
-        state.merge_arena.end(), pair.right,
-        std::next(pair.right, static_cast<std::ptrdiff_t>(pair.right_length)));
+    state.merge_arena.insert(state.merge_arena.end(), pair.right.begin(),
+                             pair.right.end());
 
     state.merge_arena.push_back('\0');
     return offset;
@@ -110,12 +105,11 @@ void merge_table_insert(vocab_state &state, const merge_pair &pair,
                         std::int32_t rank) {
     const std::uint32_t offset = merge_arena_append(state, pair);
 
-    const std::uint64_t total = pair.left_length + 1 + pair.right_length;
+    const std::uint64_t total = pair.left.size() + 1 + pair.right.size();
     const std::uint64_t mask = state.merge_table.size() - 1;
 
     const std::uint64_t hash = vocab_hash_bytes(
-        std::span<const char>{state.merge_arena}.subspan(offset, total).data(),
-        total);
+        std::span<const char>{state.merge_arena}.subspan(offset, total));
 
     std::uint64_t index = hash & mask;
 
@@ -129,11 +123,10 @@ void merge_table_insert(vocab_state &state, const merge_pair &pair,
 }
 } // namespace
 
-std::uint64_t vocab_hash_bytes(const char *data, std::uint64_t length) {
+std::uint64_t vocab_hash_bytes(std::span<const char> bytes) {
     std::uint64_t hash = 14695981039346656037ull;
-    const std::span<const char> cells{data, static_cast<std::size_t>(length)};
 
-    for (const char byte : cells) {
+    for (const char byte : bytes) {
         hash ^= static_cast<std::uint8_t>(byte);
         hash *= 1099511628211ull;
     }
@@ -196,12 +189,10 @@ void vocab_load(vocab_state &state, const model::gguf &gguf) {
                                (*token_types).at(static_cast<std::size_t>(i)))
                          : token_attr_normal;
 
-        vocab_table_insert(
-            state, token_entry{
-                       .text = token.text.data(),
-                       .length = static_cast<std::uint32_t>(token.text.size()),
-                       .id = static_cast<std::uint32_t>(i),
-                   });
+        vocab_table_insert(state, token_entry{
+                                      .text = std::string_view(token.text),
+                                      .id = static_cast<std::uint32_t>(i),
+                                  });
     }
 
     state.merge_table.resize(table_capacity_for(merges->size()));
@@ -219,18 +210,12 @@ void vocab_load(vocab_state &state, const model::gguf &gguf) {
             continue;
         }
 
-        const char *const head = merge.data();
-
-        merge_table_insert(
-            state,
-            merge_pair{
-                .left = head,
-                .left_length = separator,
-                .right =
-                    std::next(head, static_cast<std::ptrdiff_t>(separator + 1)),
-                .right_length = merge.size() - separator - 1,
-            },
-            static_cast<std::int32_t>(i));
+        merge_table_insert(state,
+                           merge_pair{
+                               .left = merge.substr(0, separator),
+                               .right = merge.substr(separator + 1),
+                           },
+                           static_cast<std::int32_t>(i));
     }
 
     for (std::uint32_t i = 0; i < state.vocab_size; i++) {

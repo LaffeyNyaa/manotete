@@ -15,7 +15,8 @@ namespace {
     the peer must be left alone this frame, false once the claim is cleared. */
 bool upload_still_running(server_state &state, server_peer &peer,
                           std::uint64_t now) {
-    server_resource *resource = state.resource_find(peer.uploading_hash.data());
+    server_resource *resource =
+        state.resource_find(std::as_bytes(std::span(peer.uploading_hash)));
 
     /** A provider that re-offered its file after the contents changed
         no longer has a catalog entry under the old digest, so the ask
@@ -24,7 +25,8 @@ bool upload_still_running(server_state &state, server_peer &peer,
         again under the new digest. */
     const bool referenced = std::ranges::any_of(
         state.catalog, [&peer](const server_catalog_entry &entry) {
-            return hash_equals(entry.hash.data(), peer.uploading_hash.data());
+            return hash_equals(std::as_bytes(std::span(entry.hash)),
+                               std::as_bytes(std::span(peer.uploading_hash)));
         });
 
     if (resource == nullptr || resource->available || !referenced) {
@@ -61,7 +63,8 @@ bool request_peer_upload(server_state &state, server_peer &peer,
             continue;
         }
 
-        server_resource *resource = state.resource_find(entry.hash.data());
+        server_resource *resource =
+            state.resource_find(std::as_bytes(std::span(entry.hash)));
 
         if (resource == nullptr || resource->available) {
             continue;
@@ -137,7 +140,8 @@ void server_state::handle_upload_part(server_peer &peer,
                                       const message_resource_part &part,
                                       std::size_t size) {
     if (!peer.uploading ||
-        !hash_equals(peer.uploading_hash.data(), part.hash.data()) ||
+        !hash_equals(std::as_bytes(std::span(peer.uploading_hash)),
+                     std::as_bytes(std::span(part.hash))) ||
         part.chunk_count == 0 || part.total_size == 0) {
         return;
     }
@@ -155,7 +159,8 @@ void server_state::handle_upload_part(server_peer &peer,
         return;
     }
 
-    server_resource *resource = resource_find(part.hash.data());
+    server_resource *resource =
+        resource_find(std::as_bytes(std::span(part.hash)));
 
     if (resource == nullptr || resource->available) {
         return;
@@ -166,7 +171,8 @@ void server_state::handle_upload_part(server_peer &peer,
     const server_catalog_entry *entry = nullptr;
 
     for (const server_catalog_entry &candidate : catalog) {
-        if (hash_equals(candidate.hash.data(), part.hash.data())) {
+        if (hash_equals(std::as_bytes(std::span(candidate.hash)),
+                        std::as_bytes(std::span(part.hash)))) {
             entry = &candidate;
             break;
         }
@@ -233,7 +239,8 @@ void server_state::handle_upload_part(server_peer &peer,
 
 void server_state::handle_upload_done(server_peer &peer) {
     if (peer.uploading) {
-        server_resource *resource = resource_find(peer.uploading_hash.data());
+        server_resource *resource =
+            resource_find(std::as_bytes(std::span(peer.uploading_hash)));
 
         /** A provider acknowledges a file right after its last chunk, so this
             notice can arrive once the room already asked for the next file.

@@ -205,17 +205,17 @@ string(APPEND definitions
 string(
     APPEND
     content
-    "struct language_entry {\n    const char *code;\n    const char *name_key;\n    const char *const *texts;\n};\n\n"
+    "struct language_entry {\n    std::string_view code;\n    std::string_view name_key;\n    const std::string_view *texts;\n};\n\n"
 )
 
 foreach(language_index ${ordered_indexes})
     list(GET language_symbols ${language_index} language_symbol)
 
     string(APPEND content
-           "extern const char *const ${language_symbol}_texts[];\n")
+           "extern const std::string_view ${language_symbol}_texts[];\n")
 
     string(APPEND definitions
-           "const char *const ${language_symbol}_texts[] = {\n")
+           "const std::string_view ${language_symbol}_texts[] = {\n")
 
     string(APPEND definitions "${${language_symbol}_texts},\n};\n\n")
 endforeach()

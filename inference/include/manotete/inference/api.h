@@ -13,7 +13,9 @@
 
 struct manotete_inference;
 
-/** A phrase and the wording the game prefers instead of it. */
+/** A phrase and the wording the game prefers instead of it. Both arrays are
+    NUL-terminated C strings: the layout is pinned for the C ABI, so a reader
+    must take their length from the terminator and not from a stored count. */
 struct manotete_inference_term {
     std::array<char, 256> source;
     std::array<char, 256> target;

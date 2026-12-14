@@ -45,10 +45,10 @@ data::scene *current_scene(core::state &game);
 
 /** Resolves a relative asset path to a loaded texture. */
 engine::gpu::texture_id resolve_texture(core::state &game,
-                                        const char *relative);
+                                        std::string_view relative);
 
 /** Stores an editor status message into a fixed buffer. */
-void set_message(char *message, const char *text);
+void set_message(char *message, std::string_view text);
 
 /** Parses a whole decimal number with no trailing text, rejecting values that
     overflow or are not finite, so a scene coordinate never saves `inf`. */
@@ -58,17 +58,18 @@ std::optional<float> parse_finite_float(std::string_view text);
     stores; anything else is rejected instead of silently becoming zero. */
 std::optional<int> parse_channel_value(std::string_view text);
 
-/** The first preset whose name matches exactly, or `SIZE_MAX` when the preset
-    was renamed or removed while its voice import was running. */
-std::size_t preset_index_by_name(const data::character &character,
-                                 std::string_view name);
+/** The first preset whose name matches exactly; empty when the preset was
+    renamed or removed while its voice import was running. */
+std::optional<std::size_t>
+preset_index_by_name(const data::character &character, std::string_view name);
 
 /** The two fixed parts of a generated asset name,
-   `<prefix>_<number>.<extension>`. Bundled because two adjacent C strings
-   transpose into a file name nobody can predict from the call site. */
+   `<prefix>_<number>.<extension>`. Bundled because two adjacent text
+   arguments transpose into a file name nobody can predict from the call
+   site. */
 struct file_name_parts {
-    const char *prefix = nullptr;
-    const char *extension = nullptr;
+    std::string_view prefix;
+    std::string_view extension;
 };
 
 /** Finds an unused file path in `directory` with the given prefix and
@@ -77,8 +78,8 @@ std::string unique_file(const std::string &directory,
                         const file_name_parts &parts);
 
 /** Builds the relative asset path for an imported file. */
-std::string relative_path(const char *category, const char *id,
-                          const char *absolute);
+std::string relative_path(std::string_view category, std::string_view id,
+                          std::string_view absolute);
 
 void forget_texture(core::state &game, const std::string &relative);
 
@@ -124,7 +125,8 @@ struct import_job {
 };
 
 /** Queues a picked file for conversion on a worker thread. */
-void start_import(core::state &game, core::dialog_kind kind, const char *path);
+void start_import(core::state &game, core::dialog_kind kind,
+                  std::string_view path);
 
 /** Collects a finished conversion and applies it to the edited data. */
 void poll_import(core::state &game);

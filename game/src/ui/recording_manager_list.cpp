@@ -170,7 +170,7 @@ void draw_actions(core::state &game, frame_state &frame,
 
         switch (index) {
         case 0:
-            store_text(state.name.data(), state.name.size(),
+            store_text(state.name,
                        game.recordings->entries().at(state.selected).name);
 
             state.name_focus = true;

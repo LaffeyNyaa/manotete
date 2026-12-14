@@ -17,13 +17,13 @@ std::size_t kv_cache_bytes(const model_view &model) {
            model.context_size * sizeof(float);
 }
 
-gpu::buffer_id push_buffer(gpu::device &device, const void *data,
-                           std::size_t bytes, gpu::buffer_kind kind) {
+gpu::buffer_id push_buffer(gpu::device &device, std::span<const std::byte> data,
+                           gpu::buffer_kind kind) {
     const gpu::buffer_id id =
-        device.create_buffer(bytes, kind, gpu::buffer_owner::Translation);
+        device.create_buffer(data.size(), kind, gpu::buffer_owner::Translation);
 
     try {
-        device.buffer_upload(id, data, bytes, 0);
+        device.buffer_upload(id, data, 0);
     } catch (...) {
         device.destroy_buffer(id);
         throw;
@@ -52,55 +52,71 @@ void upload_block(gpu_state &state, const model_view &model,
         throw std::runtime_error("unsupported layer norm weight format");
     }
 
-    gpu_layer.attn_norm = push_buffer(device, layer.attn_norm.data,
-                                      static_cast<std::size_t>(in_dim) * 4u,
-                                      gpu::buffer_kind::Storage);
+    gpu_layer.attn_norm = push_buffer(
+        device,
+        std::span{static_cast<const std::byte *>(layer.attn_norm.data),
+                  static_cast<std::size_t>(in_dim) * 4u},
+        gpu::buffer_kind::Storage);
 
-    gpu_layer.attn_q_norm =
-        push_buffer(device, layer.attn_q_norm.data(),
-                    static_cast<std::size_t>(model.head_dim) * 4u,
-                    gpu::buffer_kind::Storage);
+    gpu_layer.attn_q_norm = push_buffer(
+        device,
+        std::as_bytes(std::span{layer.attn_q_norm.data(),
+                                static_cast<std::size_t>(model.head_dim)}),
+        gpu::buffer_kind::Storage);
 
-    gpu_layer.attn_k_norm =
-        push_buffer(device, layer.attn_k_norm.data(),
-                    static_cast<std::size_t>(model.head_dim) * 4u,
-                    gpu::buffer_kind::Storage);
+    gpu_layer.attn_k_norm = push_buffer(
+        device,
+        std::as_bytes(std::span{layer.attn_k_norm.data(),
+                                static_cast<std::size_t>(model.head_dim)}),
+        gpu::buffer_kind::Storage);
 
-    gpu_layer.ffn_norm = push_buffer(device, layer.ffn_norm.data,
-                                     static_cast<std::size_t>(in_dim) * 4u,
-                                     gpu::buffer_kind::Storage);
+    gpu_layer.ffn_norm = push_buffer(
+        device,
+        std::span{static_cast<const std::byte *>(layer.ffn_norm.data),
+                  static_cast<std::size_t>(in_dim) * 4u},
+        gpu::buffer_kind::Storage);
 
-    gpu_layer.attn_q = push_buffer(device, layer.attn_q.data,
-                                   weight_bytes(layer.attn_q, in_dim, q_rows),
-                                   gpu::buffer_kind::Weight);
-
-    gpu_layer.attn_k = push_buffer(device, layer.attn_k.data,
-                                   weight_bytes(layer.attn_k, in_dim, kv_rows),
-                                   gpu::buffer_kind::Weight);
-
-    gpu_layer.attn_v = push_buffer(device, layer.attn_v.data,
-                                   weight_bytes(layer.attn_v, in_dim, kv_rows),
-                                   gpu::buffer_kind::Weight);
-
-    gpu_layer.attn_output =
-        push_buffer(device, layer.attn_output.data,
-                    weight_bytes(layer.attn_output, in_dim, in_dim),
+    gpu_layer.attn_q =
+        push_buffer(device,
+                    std::span{static_cast<const std::byte *>(layer.attn_q.data),
+                              weight_bytes(layer.attn_q, in_dim, q_rows)},
                     gpu::buffer_kind::Weight);
 
-    gpu_layer.ffn_gate =
-        push_buffer(device, layer.ffn_gate.data,
-                    weight_bytes(layer.ffn_gate, in_dim, model.n_ff),
+    gpu_layer.attn_k =
+        push_buffer(device,
+                    std::span{static_cast<const std::byte *>(layer.attn_k.data),
+                              weight_bytes(layer.attn_k, in_dim, kv_rows)},
                     gpu::buffer_kind::Weight);
+
+    gpu_layer.attn_v =
+        push_buffer(device,
+                    std::span{static_cast<const std::byte *>(layer.attn_v.data),
+                              weight_bytes(layer.attn_v, in_dim, kv_rows)},
+                    gpu::buffer_kind::Weight);
+
+    gpu_layer.attn_output = push_buffer(
+        device,
+        std::span{static_cast<const std::byte *>(layer.attn_output.data),
+                  weight_bytes(layer.attn_output, in_dim, in_dim)},
+        gpu::buffer_kind::Weight);
+
+    gpu_layer.ffn_gate = push_buffer(
+        device,
+        std::span{static_cast<const std::byte *>(layer.ffn_gate.data),
+                  weight_bytes(layer.ffn_gate, in_dim, model.n_ff)},
+        gpu::buffer_kind::Weight);
 
     gpu_layer.ffn_up =
-        push_buffer(device, layer.ffn_up.data,
-                    weight_bytes(layer.ffn_up, in_dim, model.n_ff),
+        push_buffer(device,
+                    std::span{static_cast<const std::byte *>(layer.ffn_up.data),
+                              weight_bytes(layer.ffn_up, in_dim, model.n_ff)},
                     gpu::buffer_kind::Weight);
 
-    gpu_layer.ffn_down =
-        push_buffer(device, layer.ffn_down.data,
-                    weight_bytes(layer.ffn_down, model.n_ff, in_dim),
-                    gpu::buffer_kind::Weight);
+    gpu_layer.ffn_down = push_buffer(
+        device,
+        std::span{static_cast<const std::byte *>(layer.ffn_down.data),
+                  weight_bytes(layer.ffn_down, model.n_ff, in_dim)},
+        gpu::buffer_kind::Weight);
 
     gpu_layer.cache = device.create_buffer(kv_bytes, gpu::buffer_kind::Storage,
                                            gpu::buffer_owner::Translation);
@@ -204,24 +220,29 @@ std::uint32_t gpu_attach(gpu_state &state, gpu::device &device,
                             layer_state{});
 
         state.token_embd = push_buffer(
-            device, model.token_embd.data,
-            weight_bytes(model.token_embd, model.n_embd, model.vocab_size),
+            device,
+            std::span{
+                static_cast<const std::byte *>(model.token_embd.data),
+                weight_bytes(model.token_embd, model.n_embd, model.vocab_size)},
             gpu::buffer_kind::Weight);
 
         if (model.output.data != nullptr) {
             state.output = push_buffer(
-                device, model.output.data,
-                weight_bytes(model.output, model.n_embd, model.vocab_size),
+                device,
+                std::span{
+                    static_cast<const std::byte *>(model.output.data),
+                    weight_bytes(model.output, model.n_embd, model.vocab_size)},
                 gpu::buffer_kind::Weight);
         } else {
             state.output = state.token_embd;
         }
 
         if (model.output_norm != nullptr) {
-            state.output_norm =
-                push_buffer(device, model.output_norm,
-                            static_cast<std::size_t>(model.n_embd) * 4u,
-                            gpu::buffer_kind::Storage);
+            state.output_norm = push_buffer(
+                device,
+                std::as_bytes(std::span{
+                    model.output_norm, static_cast<std::size_t>(model.n_embd)}),
+                gpu::buffer_kind::Storage);
         }
 
         for (std::uint32_t i = 0; i < resident_layers; ++i) {

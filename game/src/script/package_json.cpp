@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include <nlohmann/json.hpp>
@@ -12,7 +14,8 @@
 
 namespace manotete::game::script {
 namespace {
-void read_optional_string(const json &root, const char *key, std::string &out) {
+void read_optional_string(const json &root, std::string_view key,
+                          std::string &out) {
     const auto found = root.find(key);
 
     if (found != root.end() && found->is_string()) {
@@ -123,11 +126,15 @@ void read_line(const json &line_item, data::script_document &result,
         text_value = text_field->get<std::string>();
     }
 
-    const int line_index = result.line_add(
+    const std::optional<int> line_index = result.line_add(
         static_cast<std::size_t>(scene_index), std::move(text_value));
 
+    if (!line_index) {
+        return;
+    }
+
     data::script_line &line =
-        entry.lines.at(static_cast<std::size_t>(line_index));
+        entry.lines.at(static_cast<std::size_t>(*line_index));
 
     read_line_fields(line_item, line);
     read_line_actors(line_item, line);
@@ -269,7 +276,7 @@ json map_to_json(const data::map *map_data) {
     return root;
 }
 
-const data::map *find_map(const data::store &data, const std::string &id) {
+const data::map *find_map(const data::store &data, std::string_view id) {
     const auto found = std::ranges::find(data.maps(), id, &data::map::id);
     return found != data.maps().end() ? &*found : nullptr;
 }

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -84,8 +85,10 @@ struct script_stage_actor {
     std::size_t slot = 0;
 
     engine::gpu::texture_id texture = engine::gpu::texture_none;
-    engine::gpu::texture_id previous_texture = engine::gpu::texture_none;
-    bool previous_valid = false;
+
+    /** The texture a changed expression dissolves out of; empty once the fade
+        finished, because the handle itself keeps the last value it held. */
+    std::optional<engine::gpu::texture_id> previous_texture;
 
     /** Whether the previous texture is an expression of the same character,
         which is held fully opaque under the incoming image instead of fading
@@ -178,7 +181,11 @@ struct script_actor_options {
 };
 
 struct script_state {
-    std::size_t synced_script = SIZE_MAX;
+    /** The script this view last synced with. Flows that act on a script from
+        outside the editor follow the visible one instead of an index that moved
+        underneath them; empty before the editor has drawn once. */
+    std::optional<std::size_t> synced_script;
+
     std::size_t scene_index = 0;
     std::size_t line_index = 0;
     std::size_t rename_index = 0;
@@ -189,13 +196,18 @@ struct script_state {
     std::size_t preview_end = 0;
 
     const std::vector<double> *export_voice_durations = nullptr;
-    std::size_t preview_typer_line = SIZE_MAX;
 
-    /** The line and background currently committed to the stage, so a scene
-        change can keep drawing the outgoing stage until it is black. */
-    std::size_t preview_shown_scene = SIZE_MAX;
+    /** The line the preview typewriter last started; empty once the preview is
+        reset, so the same line types in again after a stop. */
+    std::optional<std::size_t> preview_typer_line;
 
-    std::size_t preview_shown_line = SIZE_MAX;
+    /** The line and background currently committed to the previewed stage, so a
+        scene change can keep drawing the outgoing stage until it is black.
+        Empty until a preview has committed one. */
+    std::optional<std::size_t> preview_shown_scene;
+
+    std::optional<std::size_t> preview_shown_line;
+
     std::size_t stage_scene = SIZE_MAX;
     std::size_t stage_line = SIZE_MAX;
 
@@ -213,7 +225,10 @@ struct script_state {
     std::uint64_t tone_options_key = 0;
     std::size_t text_scene = SIZE_MAX;
     std::size_t text_line = SIZE_MAX;
-    std::size_t played_token = SIZE_MAX;
+
+    /** The preview line whose playback was last started; empty once a stop or a
+        line change asks for a fresh start, so the same line can play again. */
+    std::optional<std::size_t> played_token;
 
     /** The typewriter of the previewed line and the line it belongs to, so a
         new line restarts the reveal. */
@@ -328,7 +343,6 @@ struct script_state {
         silent and every line runs for its prepared timeline duration. */
     bool export_mode = false;
 
-    bool preview_shown_valid = false;
     bool stage_initialized = false;
     bool voice_pending = false;
     bool voice_finished = false;

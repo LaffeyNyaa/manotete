@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/ui/frame.h"
@@ -116,7 +117,7 @@ const std::string *target_image(const data::map *map,
 /** Starts the cross-fade when the scene or background shown has changed. */
 void begin_stage_fade_if_changed(script_state &state, bool preview,
                                  const stage_target &target,
-                                 const std::string &background) {
+                                 std::string_view background) {
     if (state.stage_fade.phase != stage_fade_phase::None) {
         return;
     }
@@ -124,8 +125,8 @@ void begin_stage_fade_if_changed(script_state &state, bool preview,
     bool changed = false;
 
     if (preview) {
-        changed = state.preview_shown_valid &&
-                  target.scene != state.preview_shown_scene;
+        changed = state.preview_shown_scene.has_value() &&
+                  target.scene != state.preview_shown_scene.value();
     } else {
         changed =
             state.stage_initialized && (target.scene != state.stage_scene ||
@@ -136,11 +137,12 @@ void begin_stage_fade_if_changed(script_state &state, bool preview,
         return;
     }
 
-    if (preview) {
+    if (preview && state.preview_shown_scene.has_value() &&
+        state.preview_shown_line.has_value()) {
         start_stage_fade(state,
                          {
-                             .scene = state.preview_shown_scene,
-                             .line = state.preview_shown_line,
+                             .scene = state.preview_shown_scene.value(),
+                             .line = state.preview_shown_line.value(),
                          },
                          state.stage_background);
     } else {
@@ -217,17 +219,16 @@ void advance_stage_fade(script_state &state, float dt) {
 /** Makes the current target the scene and line the stage shows. */
 void commit_shown_stage(script_state &state, bool preview,
                         const stage_target &target,
-                        const std::string &background) {
+                        std::string_view background) {
     if (preview) {
         state.preview_shown_scene = target.scene;
         state.preview_shown_line = target.line_index;
-        state.preview_shown_valid = true;
     } else {
         state.stage_scene = target.scene;
         state.stage_line = target.line_index;
     }
 
-    state.stage_background = background;
+    state.stage_background.assign(background);
     state.stage_initialized = true;
 }
 
@@ -261,10 +262,10 @@ void advance_preview_typing(script_state &state, const stage_target &target) {
 
     ++state.preview_typer_frames;
 
-    const int characters = target.line == nullptr
-                               ? 0
-                               : static_cast<int>(engine::core::utf8_count(
-                                     target.line->text.c_str()));
+    const int characters =
+        target.line == nullptr
+            ? 0
+            : static_cast<int>(engine::core::utf8_count(target.line->text));
 
     const int typing_frames =
         std::max(1, static_cast<int>(std::ceil(static_cast<double>(characters) *
@@ -366,9 +367,8 @@ void draw_script_edit_stage(core::state &game) {
         state.preview_voice_frames = 0;
 
         state.preview_typer.reset(
-            target.line != nullptr
-                ? engine::core::utf8_count(target.line->text.c_str())
-                : 0);
+            target.line != nullptr ? engine::core::utf8_count(target.line->text)
+                                   : 0);
     }
 
     begin_stage_fade_if_changed(state, preview, target, target_background);

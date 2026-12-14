@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -40,7 +42,8 @@ bool is_preview_resource(const session &session_data,
     return std::ranges::any_of(
         session_data.role_catalog, [&entry](const playable_role &role) {
             return role.has_preview_hash &&
-                   hash_equals(entry.hash.data(), role.preview_hash.data());
+                   hash_equals(std::as_bytes(std::span(entry.hash)),
+                               std::as_bytes(std::span(role.preview_hash)));
         });
 }
 } // namespace
@@ -60,7 +63,7 @@ bool download_active(const session &session_data) {
     return false;
 }
 
-int active_download_index(const session &session_data) {
+std::optional<int> active_download_index(const session &session_data) {
     for (std::size_t index = 0;
          index < session_data.resources->entries().size(); ++index) {
         if (session_data.resources->downloading(static_cast<int>(index))) {
@@ -68,18 +71,19 @@ int active_download_index(const session &session_data) {
         }
     }
 
-    return -1;
+    return {};
 }
 
 namespace {
 /** Whether this content already waits for an answer, so the start pass never
     asks for it twice. */
-bool need_pending(const session &session_data, const std::uint8_t *hash) {
-    return std::ranges::any_of(session_data.pending_downloads,
-                               [hash](const pending_download &pending) {
-                                   return hash_equals(pending.hash.data(),
-                                                      hash);
-                               });
+bool need_pending(const session &session_data,
+                  engine::core::const_byte_span hash) {
+    return std::ranges::any_of(
+        session_data.pending_downloads,
+        [hash](const pending_download &pending) {
+            return hash_equals(std::as_bytes(std::span(pending.hash)), hash);
+        });
 }
 
 /** Drops needs that can no longer be answered: the resource left the catalog,
@@ -88,16 +92,20 @@ void prune_pending_downloads(session &session_data) {
     std::vector<pending_download> &pending = session_data.pending_downloads;
 
     for (std::size_t index = 0; index < pending.size();) {
-        const int entry_index =
-            session_data.resources->find_hash(pending.at(index).hash.data());
+        const std::optional<int> entry_index =
+            session_data.resources->find_hash(
+                std::as_bytes(std::span(pending.at(index).hash)));
 
         const resource_entry *entry =
-            entry_index >= 0 ? session_data.resources->at(
-                                   static_cast<std::size_t>(entry_index))
-                             : nullptr;
+            entry_index.has_value()
+                ? session_data.resources->at(
+                      static_cast<std::size_t>(*entry_index))
+                : nullptr;
 
-        const bool answered = entry == nullptr || entry->available ||
-                              session_data.resources->downloading(entry_index);
+        const bool answered =
+            entry == nullptr || entry->available ||
+            (entry_index.has_value() &&
+             session_data.resources->downloading(*entry_index));
 
         if (answered) {
             pending.erase(pending.begin() + static_cast<long>(index));
@@ -129,15 +137,16 @@ void retry_pending_downloads(session &session_data, std::uint64_t now) {
 
         pending.stall_warned = true;
 
-        const int entry_index =
-            session_data.resources->find_hash(pending.hash.data());
+        const std::optional<int> entry_index =
+            session_data.resources->find_hash(
+                std::as_bytes(std::span(pending.hash)));
 
-        if (entry_index < 0) {
+        if (!entry_index.has_value()) {
             continue;
         }
 
         const resource_entry *entry =
-            session_data.resources->at(static_cast<std::size_t>(entry_index));
+            session_data.resources->at(static_cast<std::size_t>(*entry_index));
 
         if (entry != nullptr) {
             engine::core::log_warning(engine::i18n::key::logDownloadTimeout,
@@ -174,12 +183,12 @@ void resolve_library_entries(session &session_data) {
 
     if (session_data.thumbnail_path.empty() &&
         session_data.has_thumbnail_hash) {
-        const int index = session_data.resources->find_hash(
-            session_data.thumbnail_hash.data());
+        const std::optional<int> index = session_data.resources->find_hash(
+            std::as_bytes(std::span(session_data.thumbnail_hash)));
 
-        if (index >= 0) {
+        if (index.has_value()) {
             const resource_entry *entry =
-                session_data.resources->at(static_cast<std::size_t>(index));
+                session_data.resources->at(static_cast<std::size_t>(*index));
 
             if (entry != nullptr && entry->available) {
                 session_data.thumbnail_path = entry->path;
@@ -226,14 +235,14 @@ void request_downloads(session &session_data, bool preview_only) {
             continue;
         }
 
-        if (need_pending(session_data, entry.hash.data())) {
+        if (need_pending(session_data, std::as_bytes(std::span(entry.hash)))) {
             continue;
         }
 
         /** A running cache check may prove this file is already present, so
             wait for its verdict instead of downloading a second copy. */
-        if (session_data.resources->cache_check_pending(entry.hash.data(),
-                                                        entry.rel)) {
+        if (session_data.resources->cache_check_pending(
+                std::as_bytes(std::span(entry.hash)), entry.rel)) {
             continue;
         }
 

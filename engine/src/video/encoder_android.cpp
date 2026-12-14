@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <span>
 #include <string>
 #include <thread>
 
@@ -58,7 +59,7 @@ class android_encoder final : public platform_encoder {
     bool fail(encoder_error failure);
     bool configure_video();
     bool configure_audio();
-    bool queue_video_frame(const std::uint8_t *rgba, std::int64_t time);
+    bool queue_video_frame(const core::const_byte_span rgba, std::int64_t time);
     bool queue_eos(bool video);
     bool drain(bool video);
 
@@ -130,7 +131,11 @@ bool android_encoder::write_video(const std::uint8_t *rgba) {
 
     const std::int64_t time = frame_index_ * time_base / frame_rate_;
 
-    if (!queue_video_frame(rgba, time)) {
+    const std::span<const std::uint8_t> frame{
+        rgba, static_cast<std::size_t>(width_) *
+                  static_cast<std::size_t>(height_) * 4u};
+
+    if (!queue_video_frame(std::as_bytes(frame), time)) {
         return false;
     }
 
@@ -392,7 +397,7 @@ bool android_encoder::configure_audio() {
     return true;
 }
 
-bool android_encoder::queue_video_frame(const std::uint8_t *rgba,
+bool android_encoder::queue_video_frame(const core::const_byte_span rgba,
                                         std::int64_t time) {
     const auto deadline = std::chrono::steady_clock::now() +
                           std::chrono::milliseconds(input_deadline_ms);
@@ -424,7 +429,10 @@ bool android_encoder::queue_video_frame(const std::uint8_t *rgba,
                 return fail(encoder_error::VideoFailed);
             }
 
-            convert_rgba_to_yuv420(buffer, rgba, layout, semi_planar_);
+            const core::byte_span target =
+                std::as_writable_bytes(std::span{buffer, needed});
+
+            convert_rgba_to_yuv420(target, rgba, layout, semi_planar_);
 
             if (AMediaCodec_queueInputBuffer(
                     video_codec_, static_cast<std::size_t>(index), 0, needed,

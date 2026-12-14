@@ -13,10 +13,10 @@ namespace manotete::game::net {
     to the file its content cache already holds, so staging a line never needs
     the script or its bound map on the client. */
 struct message_script_actor {
-    std::array<char, rel_capacity> sprite;
-    std::uint32_t position;
-    std::uint8_t humanoid;
-    std::array<std::uint8_t, 3> padding;
+    std::array<char, rel_capacity> sprite{};
+    std::uint32_t position = 0;
+    std::uint8_t humanoid = 0;
+    std::array<std::uint8_t, 3> padding{};
 };
 
 static_assert(sizeof(message_script_actor) == 520);
@@ -25,10 +25,10 @@ static_assert(sizeof(message_script_actor) == 520);
     state to a late joiner so it hides its controls and joins the story at
     once. `name` is the playing script's display name. */
 struct message_script_state {
-    std::uint8_t active;
-    std::array<std::uint8_t, 3> padding;
-    std::uint32_t total_lines;
-    std::array<char, name_capacity> name;
+    std::uint8_t active = 0;
+    std::array<std::uint8_t, 3> padding{};
+    std::uint32_t total_lines = 0;
+    std::array<char, name_capacity> name{};
 };
 
 static_assert(sizeof(message_script_state) == 72);
@@ -40,21 +40,21 @@ static_assert(sizeof(message_script_state) == 72);
     placed by the voice chunks, which every listener re-scenes to its own
     position, and its music switches ride the GlobalMusic broadcast. */
 struct message_script_line {
-    std::uint32_t line;
-    std::uint32_t total_lines;
-    std::uint32_t utterance;
-    std::uint32_t music;
-    std::uint32_t actor_count;
-    std::int32_t scene;
-    std::uint8_t voiced;
-    std::uint8_t preset_voiced;
-    std::array<std::uint8_t, 2> padding;
-    std::array<char, rel_capacity> background;
-    std::array<char, chat_capacity> text;
-    std::array<char, name_capacity> name;
-    std::array<std::uint8_t, 3> color;
-    std::array<std::uint8_t, 1> padding2;
-    std::array<message_script_actor, max_script_actors> actors;
+    std::uint32_t line = 0;
+    std::uint32_t total_lines = 0;
+    std::uint32_t utterance = 0;
+    std::uint32_t music = 0;
+    std::uint32_t actor_count = 0;
+    std::int32_t scene = 0;
+    std::uint8_t voiced = 0;
+    std::uint8_t preset_voiced = 0;
+    std::array<std::uint8_t, 2> padding{};
+    std::array<char, rel_capacity> background{};
+    std::array<char, chat_capacity> text{};
+    std::array<char, name_capacity> name{};
+    std::array<std::uint8_t, 3> color{};
+    std::array<std::uint8_t, 1> padding2{};
+    std::array<message_script_actor, max_script_actors> actors{};
 };
 
 static_assert(sizeof(message_script_line) == 2680);

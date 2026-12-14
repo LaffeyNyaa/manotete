@@ -223,8 +223,8 @@ void open_delete_dialog(core::state &game, join_state &view) {
 
     view.delete_index = view.selected;
 
-    view.delete_text = engine::i18n::format(
-        engine::i18n::key::dialogDeleteServer, label.c_str());
+    view.delete_text =
+        engine::i18n::format(engine::i18n::key::dialogDeleteServer, label);
 
     view.delete_modal.target = 1.0f;
 }
@@ -244,8 +244,7 @@ void join_selected(core::state &game, join_state &view) {
         return;
     }
 
-    store_text(game.lobby.join_address.data(), game.lobby.join_address.size(),
-               entry.address);
+    store_text(game.lobby.join_address, entry.address);
 
     if (!net::start_join(game)) {
         net::refresh_saved_servers(game);

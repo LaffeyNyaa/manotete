@@ -30,9 +30,7 @@ bool member_of_shown(const room &target, const player &member) {
         return false;
     }
 
-    std::uint32_t key = 0;
-
-    return room::group_key(member, &key) && key == group.anchor;
+    return room::group_key(member) == group.anchor;
 }
 
 /** Carries the animation and character state of an already-known member over
@@ -53,12 +51,10 @@ void copy_player_runtime(player &member,
         member.x_velocity = old.x_velocity;
         member.expression_fade = old.expression_fade;
         member.previous_expression = old.previous_expression;
-        member.previous_valid = old.previous_valid;
 
         if (old.info.expression != member.info.expression &&
             member.character.loaded && !member.character.expressions.empty()) {
             member.previous_expression = old.info.expression;
-            member.previous_valid = true;
             member.expression_fade = 0.0f;
         }
 
@@ -132,43 +128,31 @@ std::uint32_t room::people_count() const {
     return static_cast<std::uint32_t>(count);
 }
 
-const char *room::scene_image(int scene_index) const {
+std::string_view room::scene_image(int scene_index) const {
     if (scene_index < 0 ||
         static_cast<std::size_t>(scene_index) >= map.scenes.size()) {
-        return "";
+        return {};
     }
 
-    return map.scenes.at(static_cast<std::size_t>(scene_index)).image.c_str();
+    return map.scenes.at(static_cast<std::size_t>(scene_index)).image;
 }
 
-bool room::group_key(const player &member, std::uint32_t *out_key) {
-    if (out_key == nullptr) {
-        return false;
+std::uint32_t room::group_key(const player &member) {
+    if (member.info.stand != 0 && member.info.stand != member.info.id) {
+        return member.info.stand;
     }
 
-    *out_key = member.info.stand != 0 && member.info.stand != member.info.id
-                   ? member.info.stand
-                   : member.info.id;
-
-    return true;
+    return member.info.id;
 }
 
 bool room::same_group(const player &first, const player &second) {
-    std::uint32_t first_key = 0;
-    std::uint32_t second_key = 0;
-
-    if (!group_key(first, &first_key) || !group_key(second, &second_key)) {
-        return false;
-    }
-
-    return first_key == second_key;
+    return group_key(first) == group_key(second);
 }
 
 std::size_t room::group_size(std::uint32_t key) const {
     return static_cast<std::size_t>(
         std::ranges::count_if(players, [key](const player &member) {
-            std::uint32_t member_key = 0;
-            return group_key(member, &member_key) && member_key == key;
+            return group_key(member) == key;
         }));
 }
 
@@ -352,16 +336,12 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
     }
 
     if (!distant && listener_scene >= 0) {
-        std::uint32_t key = 0;
-
-        if (room::group_key(*source, &key)) {
-            target.shown = {
-                .active = true,
-                .anchor = key,
-                .scene = source->info.scene,
-                .self_scene = listener_scene,
-            };
-        }
+        target.shown = {
+            .active = true,
+            .anchor = room::group_key(*source),
+            .scene = source->info.scene,
+            .self_scene = listener_scene,
+        };
     }
 }
 
@@ -435,13 +415,13 @@ void update_animations(room &target, float delta) {
             member.x, member.x_velocity, member.target_x,
             {.delta_time = delta, .omega = stage_motion::sprite_slide_omega});
 
-        if (member.previous_valid) {
+        if (member.previous_expression) {
             member.expression_fade +=
                 delta * stage_motion::sprite_expression_fade_rate;
 
             if (member.expression_fade >= 1.0f) {
                 member.expression_fade = 1.0f;
-                member.previous_valid = false;
+                member.previous_expression.reset();
             }
         }
     }

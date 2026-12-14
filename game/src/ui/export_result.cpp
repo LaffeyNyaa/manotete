@@ -31,10 +31,9 @@ void report_result(core::state &game) {
 
     if (job.phase() == video::export_phase::Done) {
         const std::string path = job.chosen().path;
-        engine::core::log_info(key::logVideoExportFinished, path.c_str());
+        engine::core::log_info(key::logVideoExportFinished, path);
 
-        state.message =
-            engine::i18n::format(key::videoExportDone, path.c_str());
+        state.message = engine::i18n::format(key::videoExportDone, path);
 
         state.message_modal.target = 1.0f;
         return;
@@ -64,14 +63,13 @@ void report_result(core::state &game) {
     }
 
     if (job.error() == video::export_error::AudioFailed) {
-        engine::core::log_error(key::logVideoExportAudioFailed, path.c_str());
+        engine::core::log_error(key::logVideoExportAudioFailed, path);
     } else {
-        engine::core::log_error(key::logVideoExportFailed, path.c_str());
+        engine::core::log_error(key::logVideoExportFailed, path);
     }
 
     if (!job.error_detail().empty()) {
-        engine::core::log_error(key::logUnexpectedError,
-                                job.error_detail().c_str());
+        engine::core::log_error(key::logUnexpectedError, job.error_detail());
     }
 
     show_error(game, std::string(engine::i18n::tr(key::videoExportFailed)),

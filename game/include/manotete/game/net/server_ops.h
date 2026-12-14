@@ -6,6 +6,7 @@
 #include <memory>
 #include <string_view>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/boot_digests.h"
 #include "manotete/game/net/protocol.h"
@@ -26,7 +27,8 @@ bool state_change_due(std::uint64_t &last_ticks, std::uint64_t now);
 /** Whether `sent` already records `hash` inside the need grace window, so the
     client's repeat request does not start the same file a second time. */
 bool transfer_recent_match(const server_sent_transfer &sent,
-                           const std::uint8_t *hash, std::uint64_t now);
+                           engine::core::const_byte_span hash,
+                           std::uint64_t now);
 
 std::unique_ptr<server_state> create(session &session,
                                      const boot_digests &digests);

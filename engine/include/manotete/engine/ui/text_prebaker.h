@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 #include "manotete/engine/ui/text_rasterizer.h"
 #include "manotete/engine/ui/types.h"
@@ -28,8 +29,8 @@ class text_prebaker {
         asking twice never costs a second bake. */
     void request(font_face face, std::uint32_t codepoint);
 
-    /** Collects one finished glyph; false when nothing has finished yet. */
-    bool take(baked_glyph &out);
+    /** Collects one finished glyph; empty when nothing has finished yet. */
+    std::optional<baked_glyph> take();
 
   private:
     struct impl;

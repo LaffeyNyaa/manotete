@@ -4,6 +4,7 @@
 #include <cstring>
 #include <exception>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -43,9 +44,10 @@ server_state::catalog_add(const message_upload_offer &offer) {
     return &catalog.back();
 }
 
-server_resource *server_state::resource_find(const std::uint8_t *hash) {
+server_resource *
+server_state::resource_find(engine::core::const_byte_span hash) {
     for (server_resource &resource : resources) {
-        if (hash_equals(resource.hash.data(), hash)) {
+        if (hash_equals(std::as_bytes(std::span(resource.hash)), hash)) {
             return &resource;
         }
     }
@@ -54,9 +56,9 @@ server_resource *server_state::resource_find(const std::uint8_t *hash) {
 }
 
 const server_resource *
-server_state::resource_find(const std::uint8_t *hash) const {
+server_state::resource_find(engine::core::const_byte_span hash) const {
     for (const server_resource &resource : resources) {
-        if (hash_equals(resource.hash.data(), hash)) {
+        if (hash_equals(std::as_bytes(std::span(resource.hash)), hash)) {
             return &resource;
         }
     }
@@ -64,15 +66,15 @@ server_state::resource_find(const std::uint8_t *hash) const {
     return nullptr;
 }
 
-server_resource *server_state::resource_ensure(const std::uint8_t *hash,
-                                               std::uint32_t size,
-                                               std::string_view rel) {
+server_resource *
+server_state::resource_ensure(engine::core::const_byte_span hash,
+                              std::uint32_t size, std::string_view rel) {
     if (server_resource *existing = resource_find(hash)) {
         return existing;
     }
 
     server_resource resource;
-    std::memcpy(resource.hash.data(), hash, hash_size);
+    hash_store(hash, resource.hash);
     resource.size = size;
     resource.rel = std::string(rel);
 
@@ -102,7 +104,8 @@ void server_state::announce_available(server_resource &resource) {
 
 void server_state::send_catalog(std::uint32_t peer_id) {
     for (const server_catalog_entry &entry : catalog) {
-        const server_resource *resource = resource_find(entry.hash.data());
+        const server_resource *resource =
+            resource_find(std::as_bytes(std::span(entry.hash)));
 
         message_catalog_entry message{};
         message.hash = entry.hash;
@@ -165,13 +168,15 @@ void handle_offer(server_state &state, server_peer &peer,
 
     entry->provider = peer.id;
 
-    state.resource_ensure(entry->hash.data(), entry->size, entry->rel);
+    state.resource_ensure(std::as_bytes(std::span(entry->hash)), entry->size,
+                          entry->rel);
 
     if (peer.uploads_complete) {
         peer.uploads_complete = false;
     }
 
-    const server_resource *resource = state.resource_find(entry->hash.data());
+    const server_resource *resource =
+        state.resource_find(std::as_bytes(std::span(entry->hash)));
 
     message_catalog_entry message{};
     message.hash = entry->hash;
@@ -185,12 +190,11 @@ void handle_offer(server_state &state, server_peer &peer,
 } // namespace server_detail
 
 bool register_local_offer(session &session_data, server_state &state,
-                          resource_kind kind, const std::string &rel,
-                          const std::string &path, std::uint32_t size,
-                          const std::array<std::uint8_t, hash_size> &digest,
-                          bool owned) {
+                          resource_kind kind, std::string_view rel,
+                          std::string_view path, std::uint32_t size,
+                          engine::core::const_byte_span digest, bool owned) {
     message_upload_offer offer{};
-    offer.hash = digest;
+    hash_store(digest, offer.hash);
     offer.size = size;
     offer.owner = 0;
     offer.kind = static_cast<std::uint8_t>(kind);
@@ -204,19 +208,18 @@ bool register_local_offer(session &session_data, server_state &state,
 
     entry->provider = 0;
 
-    server_resource *resource =
-        state.resource_ensure(entry->hash.data(), entry->size, entry->rel);
+    server_resource *resource = state.resource_ensure(
+        std::as_bytes(std::span(entry->hash)), entry->size, entry->rel);
 
     if (resource == nullptr) {
         return false;
     }
 
     resource->available = true;
-    resource->path = path;
+    resource->path.assign(path);
 
     if (owned) {
-        owned_add(session_data, digest.data(), rel.c_str(), path.c_str(), kind,
-                  0);
+        owned_add(session_data, digest, rel, path, kind, 0);
     }
 
     message_catalog_entry message{};
@@ -232,9 +235,12 @@ bool register_local_offer(session &session_data, server_state &state,
 }
 
 bool publish_local_file(session &session_data, server_state &state,
-                        resource_kind kind, const std::string &rel,
-                        bool owned) {
-    const std::string path = session_data.game->data->path(rel);
+                        resource_kind kind, std::string_view rel, bool owned) {
+    /** The data library still names its files by owning string, so the view is
+        materialized for that call alone. */
+    const std::string rel_name{rel};
+
+    const std::string path = session_data.game->data->path(rel_name);
     const std::optional<std::size_t> size = engine::platform::file::size(path);
 
     if (!size || *size == 0 ||
@@ -250,8 +256,8 @@ bool publish_local_file(session &session_data, server_state &state,
         return false;
     }
 
-    return register_local_offer(session_data, state, kind, rel, path,
-                                static_cast<std::uint32_t>(*size), digest,
-                                owned);
+    return register_local_offer(session_data, state, kind, rel_name, path,
+                                static_cast<std::uint32_t>(*size),
+                                std::as_bytes(std::span(digest)), owned);
 }
 } // namespace manotete::game::net

@@ -25,7 +25,7 @@ namespace manotete::game::net {
 namespace {
 void show_message(core::lobby_state &lobby, std::string_view key) {
     const std::string message(engine::i18n::tr(key));
-    editor::set_message(lobby.message.data(), message.c_str());
+    editor::set_message(lobby.message.data(), message);
 }
 
 void prepare_characters(core::state &game) {
@@ -110,7 +110,7 @@ bool start_host(core::state &game) {
         return false;
     }
 
-    if (wire_text(lobby.room_name.data(), lobby.room_name.size()).empty()) {
+    if (wire_text(lobby.room_name).empty()) {
         show_message(lobby, engine::i18n::key::errRoomNameEmpty);
         return false;
     }
@@ -125,14 +125,12 @@ bool start_host(core::state &game) {
     session_config config;
     config.host = true;
 
-    config.room_name =
-        wire_text(lobby.room_name.data(), lobby.room_name.size());
+    config.room_name = wire_text(lobby.room_name);
 
     config.capacity =
         SDL_clamp(lobby.capacity, 1, static_cast<int>(max_players));
 
-    config.admin_password =
-        wire_text(lobby.admin_password.data(), lobby.admin_password.size());
+    config.admin_password = wire_text(lobby.admin_password);
 
     config.port = static_cast<std::uint16_t>(lobby.port);
 
@@ -203,7 +201,7 @@ bool start_host(core::state &game) {
         return false;
     }
 
-    wire_copy(lobby.message.data(), lobby.message.size(), {});
+    wire_copy(lobby.message, {});
     play::reset(game);
     core::set_screen(game, core::screen::Loading);
     return true;
@@ -215,8 +213,7 @@ bool start_join(core::state &game) {
     std::array<char, server_address_capacity> host{};
     std::uint16_t port = 0;
 
-    const std::string_view address =
-        wire_text(lobby.join_address.data(), lobby.join_address.size());
+    const std::string_view address = wire_text(lobby.join_address);
 
     if (!parse_server_address(address, host.data(), host.size(), port)) {
         show_message(lobby, engine::i18n::key::netConnectServerFailed);
@@ -237,7 +234,7 @@ bool start_join(core::state &game) {
         return false;
     }
 
-    wire_copy(lobby.message.data(), lobby.message.size(), {});
+    wire_copy(lobby.message, {});
     return true;
 }
 
@@ -254,7 +251,7 @@ void lobby_enter_new(core::state &game) {
     leave_session_if_any(game);
     game.lobby.map_selected = false;
     game.lobby.map_index = 0;
-    wire_copy(game.lobby.message.data(), game.lobby.message.size(), {});
+    wire_copy(game.lobby.message, {});
     prepare_characters(game);
     core::set_screen(game, core::screen::NewGame);
 }
@@ -262,7 +259,7 @@ void lobby_enter_new(core::state &game) {
 void lobby_enter_join(core::state &game) {
     leave_session_if_any(game);
     stop_server_browser(game);
-    wire_copy(game.lobby.message.data(), game.lobby.message.size(), {});
+    wire_copy(game.lobby.message, {});
     prepare_characters(game);
     core::set_screen(game, core::screen::JoinGame);
 }

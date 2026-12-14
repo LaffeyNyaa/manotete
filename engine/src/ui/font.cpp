@@ -49,8 +49,11 @@ constexpr std::array<std::string_view, 11> title_files = {
     "DroidSansFallback.ttf",
 };
 
-const char *font_directory(std::size_t index,
-                           [[maybe_unused]] std::string &scratch) {
+/** The font folder to try at `index`; empty past the last one. The result may
+    name the caller's `scratch`, so it lives only until `scratch` next changes.
+ */
+std::string_view font_directory(std::size_t index,
+                                [[maybe_unused]] std::string &scratch) {
 #ifdef __ANDROID__
     /** The system font folders, searched in order. Views because a folder name
         is only ever read by the enumeration. */
@@ -60,11 +63,12 @@ const char *font_directory(std::size_t index,
         "/vendor/fonts",
     };
 
-    return index < std::size(directories) ? directories[index].data() : nullptr;
+    return index < std::size(directories) ? directories[index]
+                                          : std::string_view{};
 #else
 #ifdef _WIN32
     if (index != 0) {
-        return nullptr;
+        return {};
     }
 
     const std::optional<std::string> windows_dir = platform::read_env("WINDIR");
@@ -75,7 +79,7 @@ const char *font_directory(std::size_t index,
         scratch = "C:/Windows/Fonts";
     }
 
-    return scratch.c_str();
+    return scratch;
 #else
     if (index == 0) {
         return "/usr/share/fonts";
@@ -89,36 +93,36 @@ const char *font_directory(std::size_t index,
         const std::optional<std::string> home = platform::read_env("HOME");
 
         if (!home.has_value() || home->empty()) {
-            return nullptr;
+            return {};
         }
 
         scratch = *home + "/.local/share/fonts";
-        return scratch.c_str();
+        return scratch;
     }
 
-    return nullptr;
+    return {};
 #endif
 #endif
 }
 
-const char *pick_known_file(const std::span<const std::string_view> files,
-                            std::string &out) {
+/** The first known font that exists under a searched folder. */
+std::optional<std::string>
+pick_known_file(const std::span<const std::string_view> files) {
     std::string scratch;
 
     for (std::size_t index = 0;; ++index) {
-        const char *directory = font_directory(index, scratch);
+        const std::string_view directory = font_directory(index, scratch);
 
-        if (directory == nullptr) {
-            return nullptr;
+        if (directory.empty()) {
+            return std::nullopt;
         }
 
         for (const std::string_view file : files) {
-            const std::string candidate =
+            std::string candidate =
                 std::string(directory) + "/" + std::string(file);
 
             if (platform::file::exists(candidate)) {
-                out = candidate;
-                return out.c_str();
+                return candidate;
             }
         }
     }
@@ -209,40 +213,46 @@ SDL_EnumerationResult visit_fallback(void *userdata, const char *directory,
     return *search->best_score >= 7 ? SDL_ENUM_SUCCESS : SDL_ENUM_CONTINUE;
 }
 
-bool find_fallback(FT_Library library, std::string &out) {
+std::optional<std::string> find_fallback(FT_Library library) {
     std::string scratch;
+    std::string best;
     int score = 0;
 
     for (std::size_t index = 0;; ++index) {
-        const char *directory = font_directory(index, scratch);
+        const std::string_view directory = font_directory(index, scratch);
 
-        if (directory == nullptr) {
+        if (directory.empty()) {
             break;
         }
 
         fallback_search search{
             .library = library,
-            .out = &out,
+            .out = &best,
             .best_score = &score,
             .depth = 0,
         };
 
-        SDL_EnumerateDirectory(directory, visit_fallback, &search);
+        /* Every folder view spans a whole literal or the current `scratch`, so
+           its data stays NUL-terminated for the enumerator. */
+        // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
+        SDL_EnumerateDirectory(directory.data(), visit_fallback, &search);
 
         if (score >= 7) {
             break;
         }
     }
 
-    return score > 0;
+    if (score <= 0) {
+        return std::nullopt;
+    }
+
+    return best;
 }
 } // namespace
 
 std::string find_body_path() {
-    std::string path;
-
-    if (pick_known_file(body_files, path) != nullptr) {
-        return path;
+    if (const std::optional<std::string> known = pick_known_file(body_files)) {
+        return *known;
     }
 
     FT_Library library = nullptr;
@@ -251,21 +261,15 @@ std::string find_body_path() {
         return {};
     }
 
-    std::string result;
-
-    if (find_fallback(library, result)) {
-        result.swap(path);
-    }
+    std::string path = find_fallback(library).value_or(std::string());
 
     FT_Done_FreeType(library);
     return path;
 }
 
 std::string find_title_path() {
-    std::string path;
-
-    if (pick_known_file(title_files, path) != nullptr) {
-        return path;
+    if (const std::optional<std::string> known = pick_known_file(title_files)) {
+        return *known;
     }
 
     return find_body_path();
@@ -278,11 +282,7 @@ std::string find_fallback_path() {
         return {};
     }
 
-    std::string path;
-
-    if (!find_fallback(library, path)) {
-        path.clear();
-    }
+    const std::string path = find_fallback(library).value_or(std::string());
 
     FT_Done_FreeType(library);
     return path;

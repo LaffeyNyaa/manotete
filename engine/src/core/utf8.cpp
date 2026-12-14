@@ -72,9 +72,7 @@ std::size_t utf8_previous(std::string_view text, std::size_t offset) {
     return offset;
 }
 
-std::size_t utf8_step(const char *text) {
-    return step_view(std::string_view{text});
-}
+std::size_t utf8_step(std::string_view text) { return step_view(text); }
 
 utf8_codepoint utf8_decode(std::string_view text, std::size_t offset) {
     if (offset >= text.size()) {
@@ -132,13 +130,9 @@ utf8_codepoint utf8_decode(std::string_view text, std::size_t offset) {
     return {.code = code, .length = length};
 }
 
-std::size_t utf8_count(const char *text) {
-    if (text == nullptr) {
-        return 0;
-    }
-
+std::size_t utf8_count(std::string_view text) {
     std::size_t count = 0;
-    std::string_view stream{text};
+    std::string_view stream = text;
 
     while (!stream.empty()) {
         stream = stream.substr(step_view(stream));
@@ -148,7 +142,7 @@ std::size_t utf8_count(const char *text) {
     return count;
 }
 
-void utf8_prefix(const char *text, std::size_t count, char *out,
+void utf8_prefix(std::string_view text, std::size_t count, char *out,
                  std::size_t capacity) {
     if (out == nullptr || capacity == 0) {
         return;
@@ -157,13 +151,9 @@ void utf8_prefix(const char *text, std::size_t count, char *out,
     std::span<char> destination{out, capacity};
     destination.front() = '\0';
 
-    if (text == nullptr) {
-        return;
-    }
-
     std::size_t written = 0;
     std::size_t index = 0;
-    std::string_view stream{text};
+    std::string_view stream = text;
 
     while (index < count && !stream.empty()) {
         const std::size_t step = step_view(stream);
@@ -177,7 +167,7 @@ void utf8_prefix(const char *text, std::size_t count, char *out,
         ++index;
     }
 
-    const std::string_view source{text, written};
+    const std::string_view source = text.substr(0, written);
 
     std::ranges::copy(source, destination.begin());
     destination.subspan(written).front() = '\0';

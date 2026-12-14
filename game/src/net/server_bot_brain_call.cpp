@@ -624,14 +624,13 @@ void bot_finish_compression(server_state &state, server_bot &bot,
 
 /** Reports one failed call once; the next attempt waits for the heartbeat,
     so a provider outage cannot storm it with retries. */
-void bot_log_call_failure(const server_bot &bot, const std::string &error) {
+void bot_log_call_failure(const server_bot &bot, std::string_view error) {
     const std::string detail(bot_utf8_prefix(error, bot_error_log_limit));
 
     engine::core::log_write(
         engine::core::log_level::Warning,
         engine::i18n::format(engine::i18n::key::logBotsCallFailed,
-                             bot.character_name.c_str(), detail.c_str())
-            .c_str());
+                             bot.character_name.c_str(), detail.c_str()));
 }
 } // namespace
 

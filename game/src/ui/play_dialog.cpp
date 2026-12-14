@@ -7,6 +7,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/utf8.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/online/fishaudio.h"
 #include "manotete/engine/ui/scroll_metrics.h"
@@ -50,7 +51,7 @@ constexpr int chat_label_size = 18;
 
 /** The expression switch label, built into the play state buffer so the
     dialog does not allocate a string for it every frame. */
-const std::string &self_expression_label(core::state &game, play_state &state) {
+std::string_view self_expression_label(core::state &game, play_state &state) {
     std::string &label = state.expression_label;
 
     label.assign(engine::i18n::tr(engine::i18n::key::playExpressionSwitch));
@@ -127,7 +128,7 @@ bool preset_available(core::state &game, const play::room &room) {
 
 /** The tone switch label, the chosen tone's name, built into the play state
     buffer so the dialog does not allocate a string for it every frame. */
-const std::string &self_tone_label(play_state &state) {
+std::string_view self_tone_label(play_state &state) {
     std::string &label = state.tone_label;
     label.assign(data::tts_tone_label(state.tone));
     return label;
@@ -135,7 +136,7 @@ const std::string &self_tone_label(play_state &state) {
 
 /** The speak button label, including the cooldown countdown, built into the
     play state buffer so it is not formatted into a new string every frame. */
-const std::string &send_label(core::state &game, play_state &state) {
+std::string_view send_label(core::state &game, play_state &state) {
     std::string &label = state.send_label;
 
     label.assign(engine::i18n::tr(engine::i18n::key::playSpeak));
@@ -211,7 +212,7 @@ void advance_dialog_type(frame_state &frame, play_state &state,
     if (state.dialog_generation != room.dialog_generation) {
         state.dialog_generation = room.dialog_generation;
 
-        state.dialog_typer.reset(play::utf8_count(room.dialog_text.c_str()));
+        state.dialog_typer.reset(engine::core::utf8_count(room.dialog_text));
 
         frame.state(scroll_id).scroll = 0.0f;
         frame.state(scroll_id).scroll_shown = 0.0f;
@@ -245,7 +246,7 @@ struct chat_row_controls {
 chat_row layout_chat_row(core::state &game, frame_state &frame,
                          play_state &state, const rect &content, float row_top,
                          const chat_row_controls &controls) {
-    const std::string &expression_name = self_expression_label(game, state);
+    const std::string_view expression_name = self_expression_label(game, state);
 
     const float expression_text_width =
         frame.text->measure(expression_name, measure_style(chat_label_size));
@@ -254,7 +255,7 @@ chat_row layout_chat_row(core::state &game, frame_state &frame,
         expression_text_width + (engine::ui::theme::stroke * 2.0f) + 24.0f,
         expression_minimum, expression_maximum);
 
-    const std::string &speak = send_label(game, state);
+    const std::string_view speak = send_label(game, state);
 
     const float send_text_width =
         frame.text->measure(speak, measure_style(chat_label_size));
@@ -268,7 +269,7 @@ chat_row layout_chat_row(core::state &game, frame_state &frame,
     float tone_text_width = 0.0f;
 
     if (controls.tone) {
-        const std::string &tone = self_tone_label(state);
+        const std::string_view tone = self_tone_label(state);
 
         tone_text_width =
             frame.text->measure(tone, measure_style(chat_label_size));
@@ -384,11 +385,11 @@ void draw_tone_button(frame_state &frame, play_state &state,
     button_style tone_style;
     tone_style.font_size = chat_label_size;
 
-    const std::string &tone = state.tone_label;
+    const std::string_view tone = state.tone_label;
 
     const std::string_view tone_shown =
         row.tone_text <= row.tone_label
-            ? std::string_view(tone)
+            ? tone
             : elided(frame, tone, chat_label_size, row.tone_label,
                      state.elided_label);
 
@@ -402,14 +403,14 @@ void draw_tone_button(frame_state &frame, play_state &state,
 /** The expression switch opens the expression menu with an elided label. */
 void draw_expression_button(core::state &game, frame_state &frame,
                             play_state &state, const chat_row &row) {
-    const std::string &expression_name = self_expression_label(game, state);
+    const std::string_view expression_name = self_expression_label(game, state);
 
     button_style expression_style;
     expression_style.font_size = chat_label_size;
 
     const std::string_view expression_shown =
         row.expression_text <= row.expression_label
-            ? std::string_view(expression_name)
+            ? expression_name
             : elided(frame, expression_name, chat_label_size,
                      row.expression_label, state.elided_label);
 
@@ -424,19 +425,19 @@ void draw_expression_button(core::state &game, frame_state &frame,
 void draw_send_button(core::state &game, frame_state &frame,
                       const play::driver *driver, play_state &state,
                       const chat_row &row) {
-    const std::string &speak = send_label(game, state);
+    const std::string_view speak = send_label(game, state);
 
     button_style speak_style;
     speak_style.primary = true;
 
     speak_style.disabled =
         state.chat.empty() ||
-        play::utf8_count(state.chat.c_str()) > play_chat_max_characters ||
+        engine::core::utf8_count(state.chat) > play_chat_max_characters ||
         driver == nullptr || !driver->can_speak();
 
     const std::string_view speak_shown =
         row.send_text <= row.send_label
-            ? std::string_view(speak)
+            ? speak
             : elided(frame, speak, chat_label_size, row.send_label,
                      state.elided_label);
 

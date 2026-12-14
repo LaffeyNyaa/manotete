@@ -64,7 +64,7 @@ void enter_recordings(core::state &game) {
 }
 
 struct menu_entry {
-    const char *id;
+    std::string_view id;
     std::string_view key;
     void (*action)(core::state &);
 };
@@ -173,8 +173,8 @@ void draw_column(core::state &game, column_place place,
 constexpr float icon_size = 20.0f;
 constexpr float icon_gap = 8.0f;
 
-constexpr std::array repository_url =
-    std::to_array("https://github.com/LaffeyNyaa/manotete");
+constexpr std::string_view repository_url =
+    "https://github.com/LaffeyNyaa/manotete";
 
 engine::gpu::texture_id repository_icon(core::state &game) {
     if (game.github_icon != engine::gpu::texture_none || game.gpu == nullptr) {
@@ -232,6 +232,8 @@ void draw_repository_link(core::state &game, std::string_view version,
         frame.draw->image(texture, box, icon_style, 1.0f);
     }
 
+    // The constant is literal-backed, so SDL's C string stays terminated.
+    // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
     if (pressed && !SDL_OpenURL(repository_url.data())) {
         engine::core::log_warning(engine::i18n::key::logOpenUrlFailed,
                                   SDL_GetError());

@@ -164,7 +164,7 @@ class locale_state {
         std::ranges::transform(table, std::back_inserter(options_),
                                [this](const embedded::language_entry &entry) {
                                    return language_option{
-                                       .code = entry.code,
+                                       .code = std::string{entry.code},
                                        .name = std::string{tr(entry.name_key)},
                                    };
                                });
@@ -188,7 +188,7 @@ class locale_state {
     /** The active language's text for a `locate` index, bounded. */
     std::string_view current_text(std::size_t index) const {
         const std::span texts{current_language().texts, embedded::key_count};
-        return std::string_view{texts.subspan(index).front()};
+        return texts.subspan(index).front();
     }
 
     std::atomic<std::size_t> active_language_{0};
@@ -276,7 +276,7 @@ std::vector<std::uint32_t> codepoints() {
         }) |
         std::views::join;
 
-    std::ranges::for_each(texts, [&result](const char *text) {
+    std::ranges::for_each(texts, [&result](std::string_view text) {
         append_codepoints(text, result);
     });
 

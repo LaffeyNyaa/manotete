@@ -23,17 +23,16 @@ void report_overflow(std::size_t size, std::size_t used, std::size_t capacity) {
 } // namespace
 
 struct arena::impl {
-    unsigned char *data = nullptr;
+    std::byte *data = nullptr;
     std::size_t capacity = 0;
     std::size_t used = 0;
 };
 
 arena::arena() : impl_(std::make_unique<impl>()) {}
 
-arena::arena(void *buffer, std::size_t capacity)
-    : impl_(std::make_unique<impl>()) {
-    impl_->data = static_cast<unsigned char *>(buffer);
-    impl_->capacity = capacity;
+arena::arena(std::span<std::byte> buffer) : impl_(std::make_unique<impl>()) {
+    impl_->data = buffer.data();
+    impl_->capacity = buffer.size();
 }
 
 arena::~arena() = default;

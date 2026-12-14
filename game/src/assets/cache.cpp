@@ -5,6 +5,8 @@
 #include <exception>
 #include <mutex>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include <SDL3/SDL.h>
@@ -75,9 +77,8 @@ void decode_job(std::deque<asset_job_ptr> &done, std::mutex &done_mutex,
         std::optional<engine::media::image> image =
             engine::media::image::load(job->path);
 
-        job->ok = image.has_value();
-
-        if (job->ok) {
+        if (image) {
+            job->ok = true;
             job->image = std::move(*image);
             job->image.premultiply_alpha();
         }
@@ -106,19 +107,19 @@ struct cache::impl {
         the mutex and queue they push into are still alive. */
     std::unique_ptr<engine::core::task_pool> tasks;
 
-    [[nodiscard]] const asset_entry *find(const std::string &path) const {
+    [[nodiscard]] const asset_entry *find(std::string_view path) const {
         const auto found = std::ranges::find(entries, path, &asset_entry::path);
         return found != entries.end() ? &*found : nullptr;
     }
 
-    asset_entry *find(const std::string &path) {
+    asset_entry *find(std::string_view path) {
         const auto found = std::ranges::find(entries, path, &asset_entry::path);
         return found != entries.end() ? &*found : nullptr;
     }
 
-    asset_entry &insert(const std::string &path) {
+    asset_entry &insert(std::string_view path) {
         asset_entry entry;
-        entry.path = path;
+        entry.path = std::string(path);
         entry.serial = serial_counter++;
         entries.push_back(std::move(entry));
         return entries.back();
@@ -170,7 +171,7 @@ cache::cache(engine::gpu::renderer &gpu) : impl_(std::make_unique<impl>()) {
 
 cache::~cache() { clear(); }
 
-engine::gpu::texture_id cache::texture(const std::string &path) {
+engine::gpu::texture_id cache::texture(std::string_view path) {
     if (path.empty()) {
         return engine::gpu::texture_none;
     }
@@ -188,7 +189,7 @@ engine::gpu::texture_id cache::texture(const std::string &path) {
     return entry->texture;
 }
 
-void cache::prefetch(const std::string &path) { texture(path); }
+void cache::prefetch(std::string_view path) { texture(path); }
 
 void cache::pump() {
     const std::uint64_t started = SDL_GetPerformanceCounter();
@@ -267,7 +268,7 @@ std::uint32_t cache::pending() const {
     return impl_->in_flight + static_cast<std::uint32_t>(queued);
 }
 
-bool cache::loaded(const std::string &path) const {
+bool cache::loaded(std::string_view path) const {
     const auto found =
         std::ranges::find(impl_->entries, path, &asset_entry::path);
 
@@ -275,7 +276,7 @@ bool cache::loaded(const std::string &path) const {
            found->texture != engine::gpu::texture_none;
 }
 
-bool cache::settled(const std::string &path) const {
+bool cache::settled(std::string_view path) const {
     const asset_entry *entry = impl_->find(path);
 
     if (entry == nullptr) {
@@ -286,7 +287,7 @@ bool cache::settled(const std::string &path) const {
            (!entry->queued && entry->attempts >= max_attempts);
 }
 
-void cache::invalidate(const std::string &path) {
+void cache::invalidate(std::string_view path) {
     asset_entry *entry = impl_->find(path);
 
     if (entry == nullptr) {
@@ -299,7 +300,7 @@ void cache::invalidate(const std::string &path) {
     ++entry->serial;
 }
 
-void cache::drop(const std::string &path) {
+void cache::drop(std::string_view path) {
     const auto found =
         std::ranges::find(impl_->entries, path, &asset_entry::path);
 

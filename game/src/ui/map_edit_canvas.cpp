@@ -59,7 +59,7 @@ std::uint64_t meta_source_hash(core::state &game, const data::map &map_data) {
     hash = engine::core::fnv1a(map_data.thumbnail, hash);
 
     const auto texture = static_cast<std::uint32_t>(
-        editor::resolve_texture(game, map_data.thumbnail.c_str()));
+        editor::resolve_texture(game, map_data.thumbnail));
 
     hash = engine::core::fnv1a_bytes(&texture, sizeof(texture), {hash});
 
@@ -398,14 +398,14 @@ void sync_meta(core::state &game, map_state &view,
         view.synced_map = editor.map_index;
         view.meta_ready = true;
         view.meta_hash = meta_hash;
-        store_text(view.name.data(), view.name.size(), map_data.name);
+        store_text(view.name, map_data.name);
         view.spawn_open = false;
     }
 
     const std::uint64_t floor_hash = floor_source_hash(map_data);
 
     if (view.floor_hash_valid && view.floor_hash == floor_hash &&
-        (view.floors.empty() || editor.has_floor)) {
+        (view.floors.empty() || editor.floor_y.has_value())) {
         return;
     }
 
@@ -415,26 +415,25 @@ void sync_meta(core::state &game, map_state &view,
 
     std::optional<float> wanted;
 
-    if (editor.has_floor) {
+    if (editor.floor_y) {
         wanted = editor.floor_y;
     } else if (const auto stored = editor.floor_memory.find(map_data.id);
                stored != editor.floor_memory.end()) {
         wanted = stored->second;
     }
 
-    const int shown = core::remembered_floor_index(view.floors, wanted);
+    const std::optional<std::size_t> shown =
+        core::remembered_floor_index(view.floors, wanted);
 
-    if (shown < 0) {
-        editor.floor_y = 0.0f;
-        editor.has_floor = false;
+    if (!shown.has_value()) {
+        editor.floor_y = {};
         editor.floor_memory.erase(map_data.id);
         view.floor_open = false;
 
         return;
     }
 
-    editor.floor_y = view.floors.at(static_cast<std::size_t>(shown));
-    editor.has_floor = true;
+    editor.floor_y = view.floors.at(*shown);
 }
 
 void sync_canvas(frame_state &frame, map_state &view,
@@ -443,8 +442,9 @@ void sync_canvas(frame_state &frame, map_state &view,
     const float layout_unit = editor::map_scale * editor::zoom_max;
     const float card_width = editor::scene_card_width * editor::zoom_max;
     const float card_height = editor::scene_card_height * editor::zoom_max;
+    const float storey = editor.floor_y.value_or(0.0f);
 
-    mark_ghosts(map_data, editor.floor_y, view.ghosts);
+    mark_ghosts(map_data, storey, view.ghosts);
     view.places.resize(map_data.scenes.size());
 
     for (std::size_t index = 0; index < map_data.scenes.size(); ++index) {
@@ -457,12 +457,11 @@ void sync_canvas(frame_state &frame, map_state &view,
         place.height = card_height;
         place.ghost = view.ghosts.at(index);
 
-        place.visible =
-            place.ghost || same_floor(item.position.at(1), editor.floor_y);
+        place.visible = place.ghost || same_floor(item.position.at(1), storey);
     }
 
     const std::vector<link_request> links =
-        link_requests(map_data, editor.floor_y, view.places);
+        link_requests(map_data, storey, view.places);
 
     const std::vector<link_segment> segments =
         build_segments(route_links(view.places, links));

@@ -3,9 +3,9 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <format>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -60,7 +60,7 @@ struct gl_program_cache::impl {
 
     bool read_meta(std::uint64_t identity, unsigned int &format, int &length);
 
-    bool read_binary(int length, std::vector<std::uint8_t> &binary);
+    std::optional<std::vector<std::uint8_t>> read_binary(int length);
 
     std::uint32_t load(gl::functions &api);
 
@@ -68,24 +68,34 @@ struct gl_program_cache::impl {
 };
 
 std::uint64_t gl_program_cache::impl::fingerprint(gl::functions &api) const {
-    const char *version = api.get_string(gl::version);
-    const char *renderer_info = api.get_string(gl::renderer_name);
+    const char *const raw_version = api.get_string(gl::version);
 
-    version = version != nullptr ? version : "";
-    renderer_info = renderer_info != nullptr ? renderer_info : "";
+    const std::string_view version = raw_version != nullptr
+                                         ? std::string_view{raw_version}
+                                         : std::string_view{};
+
+    const char *const raw_renderer = api.get_string(gl::renderer_name);
+
+    const std::string_view renderer_info = raw_renderer != nullptr
+                                               ? std::string_view{raw_renderer}
+                                               : std::string_view{};
+
+    const std::string_view vertex_source{shaders::ui_vert};
+    const std::string_view fragment_source{shaders::ui_frag};
 
     std::uint64_t hash = core::fnv1a_bytes(shader_cache_format.data(),
                                            shader_cache_format.size());
 
-    hash = core::fnv1a_bytes(shaders::ui_vert, std::strlen(shaders::ui_vert),
+    hash =
+        core::fnv1a_bytes(vertex_source.data(), vertex_source.size(), {hash});
+
+    hash = core::fnv1a_bytes(fragment_source.data(), fragment_source.size(),
                              {hash});
 
-    hash = core::fnv1a_bytes(shaders::ui_frag, std::strlen(shaders::ui_frag),
-                             {hash});
+    hash = core::fnv1a_bytes(version.data(), version.size(), {hash});
 
-    hash = core::fnv1a_bytes(version, std::strlen(version), {hash});
-
-    hash = core::fnv1a_bytes(renderer_info, std::strlen(renderer_info), {hash});
+    hash =
+        core::fnv1a_bytes(renderer_info.data(), renderer_info.size(), {hash});
 
     return hash;
 }
@@ -121,16 +131,20 @@ bool gl_program_cache::impl::read_meta(std::uint64_t identity,
     return stored == identity && length > 0;
 }
 
-bool gl_program_cache::impl::read_binary(int length,
-                                         std::vector<std::uint8_t> &binary) {
+std::optional<std::vector<std::uint8_t>>
+gl_program_cache::impl::read_binary(int length) {
     try {
-        binary = platform::file::read(
+        std::vector<std::uint8_t> binary = platform::file::read(
             platform::file::join(directory, "program.bin"));
-    } catch (const std::runtime_error &) {
-        return false;
-    }
 
-    return binary.size() == static_cast<std::size_t>(length);
+        if (binary.size() != static_cast<std::size_t>(length)) {
+            return std::nullopt;
+        }
+
+        return binary;
+    } catch (const std::runtime_error &) {
+        return std::nullopt;
+    }
 }
 
 std::uint32_t gl_program_cache::impl::load(gl::functions &api) {
@@ -145,9 +159,9 @@ std::uint32_t gl_program_cache::impl::load(gl::functions &api) {
         return 0;
     }
 
-    std::vector<std::uint8_t> binary;
+    const std::optional<std::vector<std::uint8_t>> binary = read_binary(length);
 
-    if (!read_binary(length, binary)) {
+    if (!binary.has_value()) {
         return 0;
     }
 
@@ -157,7 +171,7 @@ std::uint32_t gl_program_cache::impl::load(gl::functions &api) {
         return 0;
     }
 
-    api.program_binary(program, format, binary.data(), length);
+    api.program_binary(program, format, binary->data(), length);
 
     int status = 0;
     api.get_program_iv(program, gl::link_status, &status);

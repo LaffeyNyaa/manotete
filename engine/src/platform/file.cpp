@@ -1,6 +1,7 @@
 #include "manotete/engine/platform/file.h"
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <iterator>
 #include <memory>
@@ -233,17 +234,17 @@ std::vector<std::uint8_t> read(const std::string &path) {
         }
 
         std::vector<std::uint8_t> result;
-        std::uint8_t buffer[64 * 1024];
+        std::array<std::uint8_t, 64 * 1024> buffer;
 
         for (;;) {
             const std::size_t count =
-                SDL_ReadIO(stream, buffer, sizeof(buffer));
+                SDL_ReadIO(stream, buffer.data(), buffer.size());
 
             if (count == 0) {
                 break;
             }
 
-            result.insert(result.end(), buffer, buffer + count);
+            result.insert(result.end(), buffer.begin(), buffer.begin() + count);
         }
 
         const bool failed = SDL_GetIOStatus(stream) == SDL_IO_STATUS_ERROR;
@@ -609,8 +610,7 @@ bool rename(const std::string &from, const std::string &to) {
         return true;
     }
 
-    core::log_warning(i18n::key::logFileRenameFailed, from.c_str(),
-                      last_error().c_str());
+    core::log_warning(i18n::key::logFileRenameFailed, from, last_error());
 
     return false;
 }

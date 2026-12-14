@@ -8,6 +8,7 @@
 #include <random>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -347,9 +348,9 @@ struct menu_background::impl {
         const play::room &state = playback->room();
         const int scene = watched_scene();
 
-        const char *image = state.scene_image(scene);
+        const std::string_view image = state.scene_image(scene);
 
-        if (image != nullptr && *image != '\0') {
+        if (!image.empty()) {
             game->assets->prefetch(image);
         }
 
@@ -379,9 +380,9 @@ struct menu_background::impl {
         const play::room &state = playback->room();
         const int scene = watched_scene();
 
-        const char *image = state.scene_image(scene);
+        const std::string_view image = state.scene_image(scene);
 
-        if (*image != '\0' && !game->assets->settled(image)) {
+        if (!image.empty() && !game->assets->settled(image)) {
             return false;
         }
 

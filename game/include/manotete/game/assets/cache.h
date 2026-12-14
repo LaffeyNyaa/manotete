@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "manotete/engine/gpu/renderer.h"
 
@@ -18,11 +19,12 @@ class cache {
     cache &operator=(cache &&) = delete;
 
     /** Unknown paths decode on a worker thread and upload on the main thread,
-        so this returns no texture until that finishes. */
-    engine::gpu::texture_id texture(const std::string &path);
+        so this returns no texture until that finishes. A new path is copied, so
+        the view never has to outlive the call. */
+    engine::gpu::texture_id texture(std::string_view path);
 
     /** Starts loading a path without waiting for the texture. */
-    void prefetch(const std::string &path);
+    void prefetch(std::string_view path);
 
     /** Uploads finished decodes within a per-frame budget. Call once per frame.
      */
@@ -31,17 +33,17 @@ class cache {
     /** Textures that are still being decoded or uploaded. */
     [[nodiscard]] std::uint32_t pending() const;
 
-    [[nodiscard]] bool loaded(const std::string &path) const;
+    [[nodiscard]] bool loaded(std::string_view path) const;
 
     /** True once the asset is uploaded or has permanently failed; false while
         it is queued, decoding or waiting for a retry. */
-    [[nodiscard]] bool settled(const std::string &path) const;
+    [[nodiscard]] bool settled(std::string_view path) const;
 
     /** Marks the asset at a path for reloading; the texture in view stays until
         the new one is ready. */
-    void invalidate(const std::string &path);
+    void invalidate(std::string_view path);
 
-    void drop(const std::string &path);
+    void drop(std::string_view path);
 
     void clear();
 

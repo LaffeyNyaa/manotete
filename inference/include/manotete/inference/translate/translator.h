@@ -37,7 +37,11 @@ struct translation_request {
     when loading fails. */
 class translator {
   public:
-    explicit translator(const std::string &path);
+    /** The path reaches the C open call through the container, so the view
+        must be NUL-terminated: only views of whole strings or literals are
+        usable. */
+    explicit translator(std::string_view path);
+
     ~translator();
 
     translator(const translator &) = delete;

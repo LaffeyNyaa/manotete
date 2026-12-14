@@ -13,6 +13,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/task.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/net/boot_digests.h"
@@ -276,13 +277,16 @@ struct server_state {
                    bool ingame_only);
 
     server_catalog_entry *catalog_add(const message_upload_offer &offer);
-    server_resource *resource_find(const std::uint8_t *hash);
+
+    [[nodiscard]] server_resource *
+    resource_find(engine::core::const_byte_span hash);
 
     /** The same lookup for readers that only inspect the room, such as the
         bot membership's catalog checks. */
-    const server_resource *resource_find(const std::uint8_t *hash) const;
+    [[nodiscard]] const server_resource *
+    resource_find(engine::core::const_byte_span hash) const;
 
-    server_resource *resource_ensure(const std::uint8_t *hash,
+    server_resource *resource_ensure(engine::core::const_byte_span hash,
                                      std::uint32_t size, std::string_view rel);
 
     void service_uploads();
@@ -309,13 +313,15 @@ struct server_state {
 
     /** Records a transfer the room just queued for a peer, so the peer's
         repeat need inside the grace window is recognized. */
-    static void remember_transfer(server_peer &peer, const std::uint8_t *hash,
+    static void remember_transfer(server_peer &peer,
+                                  engine::core::const_byte_span hash,
                                   std::uint64_t now);
 
     /** Whether the room already queued this file for the peer inside the grace
         window. */
     static bool transfer_recent(const server_peer &peer,
-                                const std::uint8_t *hash, std::uint64_t now);
+                                engine::core::const_byte_span hash,
+                                std::uint64_t now);
 
     /** Drops resources nothing references any more; a room that synced files
         whose providers left must not hold every entry forever. Called only at

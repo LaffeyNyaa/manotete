@@ -1,12 +1,15 @@
 #ifndef MANOTETE_GAME_NET_PROTOCOL_CORE_H
 #define MANOTETE_GAME_NET_PROTOCOL_CORE_H
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <limits>
 #include <span>
 #include <string_view>
+
+#include "manotete/engine/core/bytes.h"
 
 namespace manotete::game::net {
 inline constexpr std::uint32_t protocol_version = 17u;
@@ -38,8 +41,8 @@ std::uint32_t chunk_count_of(std::uint64_t total_size);
 /** One framed resource chunk: where its payload starts inside the file and how
     many bytes that payload carries. */
 struct resource_part_span {
-    std::uint32_t offset;
-    std::uint32_t bytes;
+    std::uint32_t offset = 0;
+    std::uint32_t bytes = 0;
 };
 
 /** Which chunk of a file a frame carries: its ordinal, the file's chunk count
@@ -57,7 +60,7 @@ struct resource_chunk_header {
     identical bytes on the wire; the caller writes the payload right after the
     header. */
 resource_part_span frame_resource_part(std::uint8_t *buffer,
-                                       const std::uint8_t *hash,
+                                       engine::core::const_byte_span hash,
                                        const resource_chunk_header &part);
 
 inline constexpr std::size_t max_scenes = 128;
@@ -192,6 +195,12 @@ void wire_copy(std::span<char> field, std::string_view text);
 
 /** The same write through an explicit pointer and length. */
 void wire_copy(char *field, std::size_t capacity, std::string_view text);
+
+/** Copies a borrowed digest into an owned hash field, so every resource
+    pipeline hop bridges the byte views and the uint8 wire storage through one
+    place instead of open-coding the conversion. */
+void hash_store(engine::core::const_byte_span hash,
+                std::array<std::uint8_t, hash_size> &out);
 } // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_PROTOCOL_CORE_H

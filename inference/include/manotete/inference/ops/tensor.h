@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 
 namespace manotete::inference::ops {
 enum class weight_type : std::uint8_t { F32 = 0, F16, Q4K, Q6K };
@@ -16,7 +17,7 @@ enum class weight_type : std::uint8_t { F32 = 0, F16, Q4K, Q6K };
 class arena {
   public:
     arena();
-    arena(void *buffer, std::size_t capacity);
+    explicit arena(std::span<std::byte> buffer);
     ~arena();
 
     arena(const arena &) = delete;

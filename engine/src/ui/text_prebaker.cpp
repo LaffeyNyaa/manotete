@@ -147,16 +147,16 @@ void text_prebaker::request(font_face face, std::uint32_t codepoint) {
     impl_->wake.notify_one();
 }
 
-bool text_prebaker::take(baked_glyph &out) {
+std::optional<baked_glyph> text_prebaker::take() {
     std::scoped_lock lock(impl_->mutex);
 
     if (impl_->results.empty()) {
-        return false;
+        return std::nullopt;
     }
 
-    out = std::move(impl_->results.front());
+    std::optional<baked_glyph> result{std::move(impl_->results.front())};
     impl_->results.pop_front();
 
-    return true;
+    return result;
 }
 } // namespace manotete::engine::ui

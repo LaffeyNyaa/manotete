@@ -4,6 +4,7 @@
 #include <cstring>
 #include <numeric>
 #include <optional>
+#include <span>
 #include <string>
 
 #include "manotete/engine/core/log.h"
@@ -25,7 +26,8 @@ unsigned long long megabytes_of(std::size_t bytes) {
 
 bool write_resource(server_state &state, server_resource &resource) {
     const std::string path = state.owner->resources->store_verified(
-        resource.hash.data(), resource.rel, resource.incoming);
+        std::as_bytes(std::span(resource.hash)), resource.rel,
+        resource.incoming);
 
     if (path.empty()) {
         return false;
@@ -37,8 +39,9 @@ bool write_resource(server_state &state, server_resource &resource) {
 }
 
 bool transfer_recent_match(const server_sent_transfer &sent,
-                           const std::uint8_t *hash, std::uint64_t now) {
-    return hash_equals(sent.hash.data(), hash) &&
+                           engine::core::const_byte_span hash,
+                           std::uint64_t now) {
+    return hash_equals(std::as_bytes(std::span(sent.hash)), hash) &&
            now - sent.ticks < server_need_grace_ms;
 }
 
@@ -54,12 +57,12 @@ void server_state::drop_incoming(server_resource &resource) {
 }
 
 void server_state::remember_transfer(server_peer &peer,
-                                     const std::uint8_t *hash,
+                                     engine::core::const_byte_span hash,
                                      std::uint64_t now) {
     server_sent_transfer &sent =
         peer.recent_transfers.at(peer.recent_transfer_cursor);
 
-    std::memcpy(sent.hash.data(), hash, hash_size);
+    hash_store(hash, sent.hash);
     sent.ticks = now;
 
     peer.recent_transfer_cursor = static_cast<std::uint8_t>(
@@ -67,7 +70,7 @@ void server_state::remember_transfer(server_peer &peer,
 }
 
 bool server_state::transfer_recent(const server_peer &peer,
-                                   const std::uint8_t *hash,
+                                   engine::core::const_byte_span hash,
                                    std::uint64_t now) {
     return std::ranges::any_of(
         peer.recent_transfers, [hash, now](const server_sent_transfer &sent) {
@@ -78,28 +81,29 @@ bool server_state::transfer_recent(const server_peer &peer,
 namespace {
 /** True when no catalog row, peer pending/uploading hash, in-flight transfer or
     running read still names this hash, so the resource can go. */
-bool hash_unreferenced(const server_state &state, const std::uint8_t *hash) {
+bool hash_unreferenced(const server_state &state,
+                       engine::core::const_byte_span hash) {
     for (const server_catalog_entry &entry : state.catalog) {
-        if (hash_equals(entry.hash.data(), hash)) {
+        if (hash_equals(std::as_bytes(std::span(entry.hash)), hash)) {
             return false;
         }
     }
 
     for (const server_peer &peer : state.peers) {
-        if (hash_equals(peer.pending_hash.data(), hash) ||
-            hash_equals(peer.uploading_hash.data(), hash)) {
+        if (hash_equals(std::as_bytes(std::span(peer.pending_hash)), hash) ||
+            hash_equals(std::as_bytes(std::span(peer.uploading_hash)), hash)) {
             return false;
         }
 
         for (const server_transfer &transfer : peer.transfers) {
-            if (hash_equals(transfer.hash.data(), hash)) {
+            if (hash_equals(std::as_bytes(std::span(transfer.hash)), hash)) {
                 return false;
             }
         }
     }
 
     return std::ranges::none_of(state.reads_running, [hash](const auto &job) {
-        return hash_equals(job->hash.data(), hash);
+        return hash_equals(std::as_bytes(std::span(job->hash)), hash);
     });
 }
 } // namespace
@@ -111,7 +115,8 @@ void server_state::reclaim_resources() {
         if (resource.uploading_peer != 0 || !resource.incoming.empty()) {
             return false;
         }
-        return hash_unreferenced(*this, resource.hash.data());
+        return hash_unreferenced(*this,
+                                 std::as_bytes(std::span(resource.hash)));
     });
 
     /** The erased entries leave their buffers behind unless the vector gives

@@ -55,8 +55,8 @@ class export_detail_cache {
         const std::string size = engine::i18n::format(
             key::videoExportSize, chosen.width, chosen.height);
 
-        cached_.text = engine::i18n::format(key::videoExportInfo, size.c_str(),
-                                            chosen.frame_rate);
+        cached_.text =
+            engine::i18n::format(key::videoExportInfo, size, chosen.frame_rate);
 
         return cached_.text;
     }

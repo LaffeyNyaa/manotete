@@ -36,7 +36,8 @@ constexpr std::array<std::string_view, 6> directories = {
     "characters", "maps", "cache", "cache/blobs", "cache/digests", "session",
 };
 
-std::string find_assets(const std::string &base) {
+/** The asset folder under `base`, or empty when none of the suffixes exists. */
+std::string find_assets(std::string_view base) {
     const auto found =
         std::ranges::find_if(suffixes, [&base](std::string_view suffix) {
             return directory_exists(file::join(base, suffix));
@@ -76,8 +77,11 @@ paths::paths() : impl_(std::make_unique<impl>()) {
                                  SDL_GetError());
     }
 
-    const char *base = SDL_GetBasePath();
-    impl_->assets = base != nullptr ? find_assets(base) : std::string();
+    const char *raw_base = SDL_GetBasePath();
+
+    if (raw_base != nullptr) {
+        impl_->assets = find_assets(std::string_view{raw_base});
+    }
 
     if (impl_->assets.empty()) {
         impl_->assets = "assets";
@@ -87,9 +91,9 @@ paths::paths() : impl_(std::make_unique<impl>()) {
         file::make_dir(file::join(impl_->user, directory));
     }
 
-    core::log_info(i18n::key::logUserDataDirectory, impl_->user.c_str());
+    core::log_info(i18n::key::logUserDataDirectory, impl_->user);
 
-    core::log_info(i18n::key::logAssetsDirectory, impl_->assets.c_str());
+    core::log_info(i18n::key::logAssetsDirectory, impl_->assets);
 }
 
 paths::~paths() = default;

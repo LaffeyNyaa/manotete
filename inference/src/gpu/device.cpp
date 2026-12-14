@@ -7,6 +7,7 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <stdexcept>
 #include <string_view>
 #include <unordered_map>
@@ -32,7 +33,7 @@ struct device::impl {
     std::vector<kernel> kernels;
     std::unordered_map<std::string_view, std::size_t> kernel_index;
     kernel_cache cache;
-    std::vector<unsigned char> scratch;
+    std::vector<std::byte> scratch;
     std::size_t allocated_bytes = 0;
     bool device_lost = false;
     bool prewarmed = false;
@@ -50,7 +51,7 @@ struct device::impl {
     buffer_id buffer_new(std::size_t bytes, buffer_kind kind, bool arena,
                          bool leased, std::uint32_t owner);
 
-    unsigned char *scratch_at(std::size_t bytes);
+    std::byte *scratch_at(std::size_t bytes);
 };
 
 void device::impl::ensure_live() const {
@@ -65,7 +66,7 @@ void device::impl::note_failure() {
     }
 }
 
-unsigned char *device::impl::scratch_at(std::size_t bytes) {
+std::byte *device::impl::scratch_at(std::size_t bytes) {
     if (scratch.size() < bytes) {
         scratch.resize(bytes);
     }
@@ -256,21 +257,20 @@ void device::destroy_buffer(buffer_id id) {
     impl_->allocated_bytes -= buffer->bytes;
 }
 
-void device::buffer_upload(buffer_id id, const void *data, std::size_t bytes,
+void device::buffer_upload(buffer_id id, std::span<const std::byte> data,
                            std::size_t offset) {
     std::scoped_lock lock(impl_->mutex);
     impl_->ensure_live();
 
     buffer *buffer = impl_->find_buffer(id);
 
-    if (buffer == nullptr || data == nullptr || bytes == 0 || offset % 4 != 0 ||
-        offset > buffer->bytes || bytes > buffer->bytes - offset) {
+    if (buffer == nullptr || data.empty() || offset % 4 != 0 ||
+        offset > buffer->bytes || data.size() > buffer->bytes - offset) {
         throw std::invalid_argument("invalid buffer upload");
     }
 
-    if (bytes % 4 == 0) {
-        if (!backend_ops.buffer_upload(&impl_->state, buffer, data, bytes,
-                                       offset)) {
+    if (data.size() % 4 == 0) {
+        if (!backend_ops.buffer_upload(&impl_->state, buffer, data, offset)) {
             impl_->note_failure();
             throw std::runtime_error("device upload failed");
         }
@@ -278,40 +278,39 @@ void device::buffer_upload(buffer_id id, const void *data, std::size_t bytes,
         return;
     }
 
-    const std::size_t aligned =
-        (bytes + static_cast<std::size_t>(3)) & ~static_cast<std::size_t>(3);
+    const std::size_t aligned = (data.size() + static_cast<std::size_t>(3)) &
+                                ~static_cast<std::size_t>(3);
 
-    unsigned char *padded = impl_->scratch_at(aligned);
-    std::memcpy(padded, data, bytes);
+    std::byte *padded = impl_->scratch_at(aligned);
+    std::memcpy(padded, data.data(), data.size());
 
-    std::memset(std::next(padded, static_cast<std::ptrdiff_t>(bytes)), 0,
-                aligned - bytes);
+    std::memset(std::next(padded, static_cast<std::ptrdiff_t>(data.size())), 0,
+                aligned - data.size());
 
-    if (!backend_ops.buffer_upload(&impl_->state, buffer, padded, aligned,
-                                   offset)) {
+    if (!backend_ops.buffer_upload(&impl_->state, buffer,
+                                   std::span{padded, aligned}, offset)) {
         impl_->note_failure();
         throw std::runtime_error("device upload failed");
     }
 }
 
-void device::buffer_download(buffer_id id, void *data, std::size_t bytes,
+void device::buffer_download(buffer_id id, std::span<std::byte> data,
                              std::size_t offset) {
     std::scoped_lock lock(impl_->mutex);
     impl_->ensure_live();
 
     buffer *buffer = impl_->find_buffer(id);
 
-    if (buffer == nullptr || data == nullptr || bytes == 0 || offset % 4 != 0 ||
-        offset > buffer->bytes || bytes > buffer->bytes - offset) {
+    if (buffer == nullptr || data.empty() || offset % 4 != 0 ||
+        offset > buffer->bytes || data.size() > buffer->bytes - offset) {
         throw std::invalid_argument("invalid buffer download");
     }
 
-    const std::size_t aligned =
-        (bytes + static_cast<std::size_t>(3)) & ~static_cast<std::size_t>(3);
+    const std::size_t aligned = (data.size() + static_cast<std::size_t>(3)) &
+                                ~static_cast<std::size_t>(3);
 
-    if (aligned == bytes) {
-        if (!backend_ops.buffer_download(&impl_->state, buffer, data, bytes,
-                                         offset)) {
+    if (aligned == data.size()) {
+        if (!backend_ops.buffer_download(&impl_->state, buffer, data, offset)) {
             impl_->note_failure();
             throw std::runtime_error("device download failed");
         }
@@ -319,15 +318,15 @@ void device::buffer_download(buffer_id id, void *data, std::size_t bytes,
         return;
     }
 
-    unsigned char *staged = impl_->scratch_at(aligned);
+    std::byte *staged = impl_->scratch_at(aligned);
 
-    if (!backend_ops.buffer_download(&impl_->state, buffer, staged, aligned,
-                                     offset)) {
+    if (!backend_ops.buffer_download(&impl_->state, buffer,
+                                     std::span{staged, aligned}, offset)) {
         impl_->note_failure();
         throw std::runtime_error("device download failed");
     }
 
-    std::memcpy(data, staged, bytes);
+    std::memcpy(data.data(), staged, data.size());
 }
 
 buffer_id device::arena_alloc(std::size_t bytes, buffer_owner owner) {

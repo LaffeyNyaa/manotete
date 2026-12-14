@@ -83,7 +83,7 @@ play::character runtime_speaker(const data::store &store,
     line. */
 std::uint32_t script_music_slot(const server_state &state, bool same_map,
                                 const std::vector<std::size_t> &playlist,
-                                const std::string &music_id) {
+                                std::string_view music_id) {
     if (music_id.empty() || !same_map) {
         return no_music_index;
     }
@@ -182,14 +182,14 @@ std::string scene_background(const data::map *bound_map, int map_scene) {
 server_script_line flatten_line(const server_state &state, bool same_map,
                                 const std::vector<std::size_t> &playlist,
                                 const character_cast &cast,
-                                const std::string &background,
+                                std::string_view background,
                                 const data::script_line &line,
                                 std::vector<play::character> &speakers) {
     const data::store &store = *state.owner->game->data;
 
     server_script_line staged;
 
-    staged.background = background;
+    staged.background.assign(background);
     staged.text = line.text;
     staged.speech = line.spoken_text;
     staged.voice = line.voice_ready ? line.voice : std::string{};

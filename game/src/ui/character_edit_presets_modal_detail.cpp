@@ -136,7 +136,7 @@ preset_voice_boxes measure_preset_voice_boxes(frame_state &frame,
 }
 
 void draw_preset_voice_display(frame_state &frame, const rect &display_box,
-                               const std::string &voice, float alpha) {
+                               std::string_view voice, float alpha) {
     if (display_box.w <= 0.0f) {
         return;
     }

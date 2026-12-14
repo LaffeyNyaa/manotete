@@ -9,10 +9,17 @@
 
 namespace manotete::game::data {
 namespace {
-std::string folder_prefix(const char *category, std::string_view id) {
-    std::string prefix(category);
+/** Where an entity lives: its category folder and the id under it; bundled so
+    a swapped pair cannot compile. */
+struct category_folder {
+    std::string_view category;
+    std::string_view id;
+};
+
+std::string folder_prefix(const category_folder &folder) {
+    std::string prefix(folder.category);
     prefix += '/';
-    prefix += id;
+    prefix += folder.id;
     prefix += '/';
     return prefix;
 }
@@ -29,8 +36,12 @@ std::string mapped_id(std::string_view current,
 } // namespace
 
 void rewrite_character_paths(character &target, const id_pair &rename) {
-    const std::string from = folder_prefix("characters", rename.first);
-    const std::string to = folder_prefix("characters", rename.second);
+    const std::string from =
+        folder_prefix({.category = "characters", .id = rename.first});
+
+    const std::string to =
+        folder_prefix({.category = "characters", .id = rename.second});
+
     const path_prefix_pair prefixes{.from = from, .to = to};
 
     target.voice = rewrite_path_prefix(target.voice, prefixes);
@@ -45,8 +56,12 @@ void rewrite_character_paths(character &target, const id_pair &rename) {
 }
 
 void rewrite_map_paths(map &target, const id_pair &rename) {
-    const std::string from = folder_prefix("maps", rename.first);
-    const std::string to = folder_prefix("maps", rename.second);
+    const std::string from =
+        folder_prefix({.category = "maps", .id = rename.first});
+
+    const std::string to =
+        folder_prefix({.category = "maps", .id = rename.second});
+
     const path_prefix_pair prefixes{.from = from, .to = to};
 
     target.thumbnail = rewrite_path_prefix(target.thumbnail, prefixes);
@@ -62,8 +77,12 @@ void rewrite_map_paths(map &target, const id_pair &rename) {
 
 void rewrite_script_voice_paths(script_document &target,
                                 const id_pair &rename) {
-    const std::string from = folder_prefix("scripts", rename.first);
-    const std::string to = folder_prefix("scripts", rename.second);
+    const std::string from =
+        folder_prefix({.category = "scripts", .id = rename.first});
+
+    const std::string to =
+        folder_prefix({.category = "scripts", .id = rename.second});
+
     const path_prefix_pair prefixes{.from = from, .to = to};
 
     std::ranges::for_each(

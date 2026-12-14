@@ -1,9 +1,10 @@
-#include "manotete/game/net/bot_brain.h"
+﻿#include "manotete/game/net/bot_brain.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -18,14 +19,14 @@ namespace manotete::game::net {
 namespace {
 using nlohmann::json;
 
-/** The scene index whose folded display name matches `name`, or SIZE_MAX; an
+/** The scene index whose folded display name matches `name`, or nothing; an
     empty name never resolves, so a missing argument reads as unknown. */
-std::size_t scene_index_folded(const data::map &map_data,
-                               std::string_view name) {
+std::optional<std::size_t> scene_index_folded(const data::map &map_data,
+                                              std::string_view name) {
     const std::string folded = data::name_folded(name);
 
     if (folded.empty()) {
-        return SIZE_MAX;
+        return {};
     }
 
     for (std::size_t index = 0; index < map_data.scenes.size(); ++index) {
@@ -34,26 +35,33 @@ std::size_t scene_index_folded(const data::map &map_data,
         }
     }
 
-    return SIZE_MAX;
+    return {};
 }
+
+/** One string member read out of a tool call's JSON arguments; bundled so a
+    swapped pair cannot compile. */
+struct argument_member {
+    std::string_view arguments;
+    std::string_view key;
+};
 
 /** The string value of one JSON object member, or empty when the arguments
     are not an object holding a string there. */
-std::string string_argument(const std::string &arguments,
-                            std::string_view key) {
-    const json parsed = json::parse(arguments, nullptr, false);
+std::string string_argument(const argument_member &argument) {
+    const json parsed =
+        json::parse(std::string(argument.arguments), nullptr, false);
 
     if (parsed.is_discarded() || !parsed.is_object()) {
         return {};
     }
 
-    const auto member = parsed.find(key);
+    const auto found = parsed.find(argument.key);
 
-    if (member == parsed.end() || !member->is_string()) {
+    if (found == parsed.end() || !found->is_string()) {
         return {};
     }
 
-    return member->get<std::string>();
+    return found->get<std::string>();
 }
 
 std::string join_names(const std::vector<std::string> &names) {
@@ -383,7 +391,7 @@ bot_tools(const std::vector<std::string> &adjacent_scenes,
 
 std::string bot_tool_argument(std::string_view arguments,
                               std::string_view name) {
-    return string_argument(std::string(arguments), name);
+    return string_argument({.arguments = arguments, .key = name});
 }
 
 data::tts_tone bot_tone_from_token(std::string_view token) {
@@ -434,11 +442,13 @@ std::string path_names(const data::map &map_data,
 void apply_move_call(bot_action &action, const data::map &map_data,
                      std::int32_t scene,
                      const engine::online::chat_tool_call &call_data) {
-    const std::string requested = string_argument(call_data.arguments, "scene");
+    const std::string requested =
+        string_argument({.arguments = call_data.arguments, .key = "scene"});
 
-    const std::size_t target = scene_index_folded(map_data, requested);
+    const std::optional<std::size_t> target =
+        scene_index_folded(map_data, requested);
 
-    if (target == SIZE_MAX) {
+    if (!target.has_value()) {
         record_kind(action, "Unknown scene.",
                     bot_tool_result_kind::UnknownScene);
 
@@ -447,7 +457,7 @@ void apply_move_call(bot_action &action, const data::map &map_data,
 
     if (scene < 0 ||
         static_cast<std::size_t>(scene) >= map_data.scenes.size() ||
-        !map_data.scene_is_adjacent(static_cast<std::size_t>(scene), target)) {
+        !map_data.scene_is_adjacent(static_cast<std::size_t>(scene), *target)) {
         record_kind(action, "That scene is not adjacent to you.",
                     bot_tool_result_kind::NotAdjacent);
 
@@ -455,11 +465,11 @@ void apply_move_call(bot_action &action, const data::map &map_data,
     }
 
     action.move = true;
-    action.scene = static_cast<std::int32_t>(target);
+    action.scene = static_cast<std::int32_t>(*target);
 
     record_param(action,
-                 "You moved to " + map_data.scenes.at(target).name + ".",
-                 bot_tool_result_kind::Moved, map_data.scenes.at(target).name);
+                 "You moved to " + map_data.scenes.at(*target).name + ".",
+                 bot_tool_result_kind::Moved, map_data.scenes.at(*target).name);
 }
 
 /** `query_path_to_scene`: a scene the bot already stands in needs no trip, and
@@ -467,34 +477,37 @@ void apply_move_call(bot_action &action, const data::map &map_data,
 void apply_path_call(bot_action &action, const data::map &map_data,
                      std::int32_t scene,
                      const engine::online::chat_tool_call &call_data) {
-    const std::string requested = string_argument(call_data.arguments, "scene");
+    const std::string requested =
+        string_argument({.arguments = call_data.arguments, .key = "scene"});
 
-    const std::size_t target = scene_index_folded(map_data, requested);
+    const std::optional<std::size_t> target =
+        scene_index_folded(map_data, requested);
 
-    if (target == SIZE_MAX) {
+    if (!target.has_value()) {
         record_kind(action, "Unknown scene.",
                     bot_tool_result_kind::UnknownScene);
 
         return;
     }
 
-    if (std::cmp_equal(target, scene)) {
+    if (std::cmp_equal(*target, scene)) {
         record_param(action,
-                     "You are already in " + map_data.scenes.at(target).name +
+                     "You are already in " + map_data.scenes.at(*target).name +
                          ".",
                      bot_tool_result_kind::AlreadyThere,
-                     map_data.scenes.at(target).name);
+                     map_data.scenes.at(*target).name);
 
         return;
     }
 
     const std::vector<std::int32_t> path =
-        bot_path_to_scene(map_data, scene, static_cast<std::int32_t>(target));
+        bot_path_to_scene(map_data, scene, static_cast<std::int32_t>(*target));
 
     if (path.empty()) {
         record_param(
-            action, "No path leads to " + map_data.scenes.at(target).name + ".",
-            bot_tool_result_kind::PathNone, map_data.scenes.at(target).name);
+            action,
+            "No path leads to " + map_data.scenes.at(*target).name + ".",
+            bot_tool_result_kind::PathNone, map_data.scenes.at(*target).name);
 
         return;
     }
@@ -510,8 +523,8 @@ void apply_path_call(bot_action &action, const data::map &map_data,
 void apply_expression_call(bot_action &action,
                            const std::vector<std::string> &expressions,
                            const engine::online::chat_tool_call &call_data) {
-    const std::string requested =
-        string_argument(call_data.arguments, "expression");
+    const std::string requested = string_argument(
+        {.arguments = call_data.arguments, .key = "expression"});
 
     const auto found = std::ranges::find(expressions, requested);
 
@@ -535,7 +548,8 @@ void apply_expression_call(bot_action &action,
     token is refused while naming the tones the tool offers. */
 void apply_tone_call(bot_action &action,
                      const engine::online::chat_tool_call &call_data) {
-    const std::string requested = string_argument(call_data.arguments, "tone");
+    const std::string requested =
+        string_argument({.arguments = call_data.arguments, .key = "tone"});
 
     const tone_token_entry *entry = tone_token_find(requested);
 
@@ -573,7 +587,7 @@ void apply_preset_call(bot_action &action,
                        const std::vector<std::string> &presets,
                        const engine::online::chat_tool_call &call_data) {
     const std::string requested =
-        string_argument(call_data.arguments, "preset");
+        string_argument({.arguments = call_data.arguments, .key = "preset"});
 
     const auto found = std::ranges::find(presets, requested);
 
@@ -614,7 +628,8 @@ void apply_preset_call(bot_action &action,
  */
 void apply_memo_call(bot_action &action,
                      const engine::online::chat_tool_call &call_data) {
-    const std::string arguments = string_argument(call_data.arguments, "memo");
+    const std::string arguments =
+        string_argument({.arguments = call_data.arguments, .key = "memo"});
 
     const std::string_view note = engine::core::trim_ascii(arguments);
 

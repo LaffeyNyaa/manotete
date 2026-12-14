@@ -85,8 +85,10 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
         store target(target_temp.path());
         std::string imported_id;
         REQUIRE(import_map(target, package_path, false, imported_id).ok);
-        const auto index = target.map_reload(imported_id);
-        REQUIRE(index != SIZE_MAX);
+
+        const std::size_t index =
+            target.map_reload(imported_id).value_or(SIZE_MAX);
+
         REQUIRE(target.maps().at(index).scenes.at(0).indoor_echo);
         REQUIRE_FALSE(target.maps().at(index).scenes.at(1).indoor_echo);
     }

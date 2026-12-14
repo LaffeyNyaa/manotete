@@ -52,7 +52,7 @@ read_array(const gguf_state &state, std::string_view key, gguf_type elem_type) {
 }
 } // namespace
 
-gguf::gguf(const std::string &path) : impl_(std::make_unique<impl>()) {
+gguf::gguf(std::string_view path) : impl_(std::make_unique<impl>()) {
     gguf_open(impl_->state, path);
 }
 

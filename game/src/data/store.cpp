@@ -2,7 +2,6 @@
 #include <exception>
 #include <iterator>
 #include <memory>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -19,18 +18,23 @@
 
 namespace manotete::game::data {
 namespace {
+/** A display name claimed for an entity and the id exempt from the clash
+    check; bundled so a swapped pair cannot compile. */
+struct name_claim {
+    std::string_view name;
+    std::string_view except_id;
+};
+
 template <typename entity>
-bool name_taken(const std::vector<entity> &items, std::string_view name,
-                const std::optional<std::string_view> &except_id) {
-    const std::string candidate = name_folded(name);
-    const std::string_view skip = except_id.value_or(std::string_view{});
+bool name_taken(const std::vector<entity> &items, const name_claim &claim) {
+    const std::string candidate = name_folded(claim.name);
 
     if (candidate.empty()) {
         return false;
     }
 
     return std::ranges::any_of(items, [&](const entity &item) {
-        return (skip.empty() || item.id != skip) &&
+        return (claim.except_id.empty() || item.id != claim.except_id) &&
                name_folded(item.name) == candidate;
     });
 }
@@ -42,14 +46,14 @@ std::string free_name(const std::vector<entity> &items,
                       const std::string &base) {
     std::string candidate = base;
 
-    if (!name_taken(items, candidate, {})) {
+    if (!name_taken(items, {.name = candidate, .except_id = {}})) {
         return candidate;
     }
 
     for (std::size_t suffix = 2;; ++suffix) {
         candidate = base + ' ' + std::to_string(suffix);
 
-        if (!name_taken(items, candidate, {})) {
+        if (!name_taken(items, {.name = candidate, .except_id = {}})) {
             return candidate;
         }
     }
@@ -408,12 +412,13 @@ bool store::map_scene_remove(const map_scene_ref &ref) {
 
 bool store::character_name_taken(std::string_view name,
                                  std::string_view except_id) const {
-    return name_taken(impl_->characters, name, except_id);
+    return name_taken(impl_->characters,
+                      {.name = name, .except_id = except_id});
 }
 
 bool store::map_name_taken(std::string_view name,
                            std::string_view except_id) const {
-    return name_taken(impl_->maps, name, except_id);
+    return name_taken(impl_->maps, {.name = name, .except_id = except_id});
 }
 
 script_document &store::script_create(const std::string &name) {

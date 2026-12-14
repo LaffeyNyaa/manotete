@@ -83,9 +83,9 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
     }
 
     SECTION("names sanitize and a duplicate appends a counter") {
-        REQUIRE(
-            recording::recording_name("a<b>c:d\"e/f", "  map  ", 1700000000123)
-                .rfind("a_b_c_d_e_f-map-", 0) == 0);
+        REQUIRE(recording::recording_name(
+                    {.room = "a<b>c:d\"e/f", .map = "  map  "}, 1700000000123)
+                    .rfind("a_b_c_d_e_f-map-", 0) == 0);
 
         const tests::temp_dir names;
 

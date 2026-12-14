@@ -213,7 +213,7 @@ bool is_ascii_term(std::string_view term) {
         term, [](char ch) { return static_cast<unsigned char>(ch) >= 0x80; });
 }
 
-bool boundary_ok(const std::string &text, std::size_t position,
+bool boundary_ok(std::string_view text, std::size_t position,
                  std::size_t length) {
     if (position > 0) {
         const char before = text.at(position - 1);
@@ -236,12 +236,13 @@ bool boundary_ok(const std::string &text, std::size_t position,
     return true;
 }
 
-bool contains_term(const std::string &compact, const std::string &collapsed,
+bool contains_term(std::string_view compact, std::string_view collapsed,
                    std::string_view term) {
     if (is_ascii_term(term)) {
         std::size_t position = 0;
 
-        while ((position = compact.find(term, position)) != std::string::npos) {
+        while ((position = compact.find(term, position)) !=
+               std::string_view::npos) {
             if (boundary_ok(compact, position, term.size())) {
                 return true;
             }
@@ -252,14 +253,14 @@ bool contains_term(const std::string &compact, const std::string &collapsed,
         return false;
     }
 
-    if (compact.find(term) != std::string::npos) {
+    if (compact.find(term) != std::string_view::npos) {
         return true;
     }
 
-    return collapsed.find(term) != std::string::npos;
+    return collapsed.find(term) != std::string_view::npos;
 }
 
-bool matches_any(const std::string &compact, const std::string &collapsed,
+bool matches_any(std::string_view compact, std::string_view collapsed,
                  const auto &words) {
     return std::ranges::any_of(
         words, [&compact, &collapsed](std::string_view word) {

@@ -140,7 +140,7 @@ void reject_peer(server_state &state, server_peer &peer,
 /** Queues an accepted utterance for translation and synthesis; returns the
     utterance the queue assigned, or zero when nothing was queued. */
 std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
-                         std::int32_t scene, const std::string &text,
+                         std::int32_t scene, std::string_view text,
                          const session_character &character_data,
                          data::tts_tone tone);
 
@@ -148,7 +148,7 @@ std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
     PCM chunks in real time. The Chat broadcast already went out, so a file that
     cannot be decoded simply produces no audio. */
 void start_preset_voice(server_state &state, const voice_stream_id &line,
-                        const std::string &path);
+                        std::string_view path);
 
 /** Stops whatever preset voice one speaker still decodes or streams, because a
     new utterance replaces it the way the dialog replaces the last line. */

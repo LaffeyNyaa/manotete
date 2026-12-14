@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -106,11 +107,11 @@ bool sync_transfer_active(const session &session_data) {
 
 /** The asset label the sync line names, matching the Sync phase wording. */
 std::string_view sync_asset_label(const session &session_data) {
-    const int index = active_download_index(session_data);
+    const std::optional<int> index = active_download_index(session_data);
 
-    if (index >= 0) {
+    if (index.has_value()) {
         const resource_entry *entry =
-            session_data.resources->at(static_cast<std::size_t>(index));
+            session_data.resources->at(static_cast<std::size_t>(*index));
 
         if (entry != nullptr) {
             const bool character =

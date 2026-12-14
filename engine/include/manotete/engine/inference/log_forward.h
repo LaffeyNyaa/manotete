@@ -15,7 +15,7 @@ std::string_view log_stage_key(manotete_log_stage stage);
     line at the matching severity. */
 void forward_log(manotete_log_level level, manotete_log_stage stage,
                  std::int64_t first, std::int64_t second, std::int64_t third,
-                 const char *text);
+                 std::string_view text);
 } // namespace manotete::engine::inference
 
 #endif // MANOTETE_ENGINE_INFERENCE_LOG_FORWARD_H

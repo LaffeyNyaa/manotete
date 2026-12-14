@@ -4,11 +4,13 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/game/net/protocol.h"
 
 namespace manotete::engine::core {
@@ -40,8 +42,7 @@ class resource_store {
   public:
     /** `workers` re-hashes cache files before they may count as content; it
         must outlive the store, because a check still running reads its sink. */
-    resource_store(const std::string &user_dir,
-                   engine::core::task_pool *workers);
+    resource_store(std::string_view user_dir, engine::core::task_pool *workers);
 
     ~resource_store();
     resource_store(const resource_store &) = delete;
@@ -49,11 +50,16 @@ class resource_store {
     resource_store(resource_store &&) = delete;
     resource_store &operator=(resource_store &&) = delete;
 
-    int add(const std::uint8_t *hash, std::uint32_t size, resource_kind kind,
-            std::uint32_t owner, std::string_view rel);
+    std::optional<int> add(engine::core::const_byte_span hash,
+                           std::uint32_t size, resource_kind kind,
+                           std::uint32_t owner, std::string_view rel);
 
-    [[nodiscard]] int find(std::uint32_t owner, std::string_view rel) const;
-    int find_hash(const std::uint8_t *hash) const;
+    [[nodiscard]] std::optional<int> find(std::uint32_t owner,
+                                          std::string_view rel) const;
+
+    [[nodiscard]] std::optional<int>
+    find_hash(engine::core::const_byte_span hash) const;
+
     resource_entry *at(std::size_t index);
 
     /** The catalogued entries in the order add() produced them, which is also
@@ -64,8 +70,8 @@ class resource_store {
     [[nodiscard]] const resource_entry *find_rel(std::uint32_t owner,
                                                  std::string_view rel) const;
 
-    std::string cache_file(const std::uint8_t *hash,
-                           std::string_view rel) const;
+    [[nodiscard]] std::string cache_file(engine::core::const_byte_span hash,
+                                         std::string_view rel) const;
 
     /** Whether the cache already holds exactly this content. A file that
         merely has the announced length is not trusted: a worker re-hashes it
@@ -73,7 +79,7 @@ class resource_store {
         answers false, and pump() promotes the entry once the digest matches.
         A damaged file of the right size therefore stays a miss and is replaced
         by the download. */
-    bool cache_hit(const std::uint8_t *hash, std::string_view rel,
+    bool cache_hit(engine::core::const_byte_span hash, std::string_view rel,
                    std::uint32_t size);
 
     /** Applies the cache checks the workers finished; call once per frame
@@ -83,7 +89,7 @@ class resource_store {
     /** Records that the cache file for this content was verified elsewhere, so
         a fresh verdict replaces a damaged one and the file is not hashed a
         second time. */
-    void note_verified(const std::uint8_t *hash, std::string_view rel,
+    void note_verified(engine::core::const_byte_span hash, std::string_view rel,
                        std::uint32_t size);
 
     /** Writes bytes that were just hashed against `hash` into this content's
@@ -91,7 +97,8 @@ class resource_store {
         string when the digest does not match or the write fails. A downloaded
         file and the serving room's received upload both land here, so neither
         path can start trusting a file the other one would have rejected. */
-    std::string store_verified(const std::uint8_t *hash, std::string_view rel,
+    std::string store_verified(engine::core::const_byte_span hash,
+                               std::string_view rel,
                                const std::vector<std::uint8_t> &bytes);
 
     /** Whether a cache file is still being verified, so a miss may not be
@@ -101,8 +108,8 @@ class resource_store {
     /** Whether this resource's cache file is the one a running check covers,
         so a client can wait for the verdict instead of downloading bytes that
         are already present. */
-    bool cache_check_pending(const std::uint8_t *hash,
-                             std::string_view rel) const;
+    [[nodiscard]] bool cache_check_pending(engine::core::const_byte_span hash,
+                                           std::string_view rel) const;
 
     /** Whether chunks of this entry are being received right now. */
     [[nodiscard]] bool downloading(int index) const;
@@ -111,7 +118,7 @@ class resource_store {
         over instead of being skipped as still in progress. */
     void reset_download(int index);
 
-    void set_path(int index, const std::string &path);
+    void set_path(int index, std::string_view path);
     void remove_owner(std::uint32_t owner);
     void clear();
 
@@ -134,15 +141,16 @@ class resource_store {
                         std::uint32_t total_size);
 
     bool receive_chunk(int index, const resource_chunk_header &chunk,
-                       std::uint32_t offset, const std::uint8_t *data,
-                       std::uint32_t size, bool *out_completed);
+                       std::uint32_t offset, engine::core::const_byte_span data,
+                       bool *out_completed);
 
   private:
     struct impl;
     std::unique_ptr<impl> impl_;
 };
 
-bool hash_equals(const std::uint8_t *left, const std::uint8_t *right);
+bool hash_equals(engine::core::const_byte_span left,
+                 engine::core::const_byte_span right);
 } // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_RESOURCE_STORE_H

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "manotete/game/net/protocol.h"
@@ -71,8 +72,9 @@ void release_music(engine::media::audio &audio, const void *owner);
 /** Returns the global playlist in map order. */
 std::vector<std::size_t> global_playlist(const map &room_map);
 
-/** Resolves the track index for a scene; SIZE_MAX when none is available. */
-std::size_t track_for_scene(const map &room_map, int scene);
+/** Resolves the track the scene points at; empty when the scene has no music or
+    its index falls outside the map. */
+std::optional<std::size_t> track_for_scene(const map &room_map, int scene);
 } // namespace manotete::game::play
 
 #endif // MANOTETE_GAME_PLAY_MUSIC_H

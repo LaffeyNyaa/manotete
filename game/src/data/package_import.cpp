@@ -1,13 +1,16 @@
-﻿#include <algorithm>
+#include <algorithm>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/archive.h"
 #include "manotete/engine/platform/file.h"
@@ -28,8 +31,7 @@ void remove_silently(const std::string &path) {
     fs::remove_all(engine::platform::file::native_path(path), error);
 }
 
-bool write_bytes(const std::string &path,
-                 const std::vector<std::uint8_t> &bytes) {
+bool write_bytes(const std::string &path, engine::core::const_byte_span bytes) {
     if (!package_detail::ensure_parent(path)) {
         return false;
     }
@@ -38,7 +40,7 @@ bool write_bytes(const std::string &path,
 }
 
 /** Re-points one stored string field at the destination folder. */
-void rewrite_field(json &container, const char *key,
+void rewrite_field(json &container, std::string_view key,
                    const path_prefix_pair &prefixes) {
     const auto found = container.find(key);
 
@@ -50,8 +52,8 @@ void rewrite_field(json &container, const char *key,
 /** The array to walk and the field to re-point inside it: bundled because one
     key passed for the other would silently rewrite the wrong entries. */
 struct list_retarget {
-    const char *list_key;
-    const char *field_key;
+    std::string_view list_key;
+    std::string_view field_key;
 };
 
 /** Re-points the given field of every object in one array. */
@@ -108,11 +110,11 @@ bool rewrite_entity_document(json &document, package_kind kind,
 
 bool entity_present(const store &data, package_kind kind,
                     const std::string &id) {
-    const std::string category =
+    const std::string_view category =
         kind == package_kind::Map ? "maps" : "characters";
 
-    const std::string directory =
-        engine::platform::file::join(data.user_dir(), category + "/" + id);
+    const std::string directory = engine::platform::file::join(
+        data.user_dir(), std::string(category) + "/" + id);
 
     if (engine::platform::file::exists(directory) ||
         engine::platform::file::is_directory(directory)) {
@@ -132,8 +134,8 @@ bool entity_present(const store &data, package_kind kind,
     document inside it. Bundled because two adjacent C strings transpose into an
     import that stages the document under the other kind's folder. */
 struct entity_slot {
-    const char *category;
-    const char *entity_file;
+    std::string_view category;
+    std::string_view entity_file;
 };
 
 /** The staged asset set bundled with the roots that produced it: the three
@@ -245,7 +247,7 @@ bool write_staged(const std::string &temporary_root,
         const std::string path = engine::platform::file::join(
             temporary_root, staged_paths.at(index));
 
-        if (!write_bytes(path, written.at(index))) {
+        if (!write_bytes(path, std::as_bytes(std::span{written.at(index)}))) {
             return false;
         }
     }
@@ -324,8 +326,10 @@ package_result import_entity(const store &data, const std::string &package_path,
     const std::string to_root =
         std::string(slot.category) + "/" + info.id + "/";
 
-    const std::string entity_relative = from_root + slot.entity_file;
-    const std::string staged_entity = to_root + slot.entity_file;
+    const std::string entity_relative =
+        from_root + std::string{slot.entity_file};
+
+    const std::string staged_entity = to_root + std::string{slot.entity_file};
 
     const json &assets_json = manifest.at("assets");
 

@@ -253,10 +253,10 @@ std::string_view speaker_language(const core::state &game,
         return engine::i18n::tr(engine::i18n::key::scriptNone);
     }
 
-    const char *label = data::tts_label(character->speech_language);
+    const std::string_view label = data::tts_label(character->speech_language);
 
-    return label != nullptr ? std::string_view{label}
-                            : engine::i18n::tr(engine::i18n::key::scriptNone);
+    return label.empty() ? engine::i18n::tr(engine::i18n::key::scriptNone)
+                         : label;
 }
 
 void draw_voice_buttons(core::state &game, frame_state &frame,

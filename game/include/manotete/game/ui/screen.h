@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <format>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -128,23 +129,27 @@ image load_image(core::state &game, std::string_view relative);
 void draw_image(frame_state &frame, const image &asset, const rect &box,
                 const engine::ui::image_style &style = {});
 
-/** The first `capacity` bytes of `data` up to its null terminator. */
-std::string buffer_text(const char *data, std::size_t capacity);
+/** The text of a fixed char buffer up to its null terminator. The span is the
+    bounded read of a widget's own storage, so a caller can never pair a pointer
+    with a capacity that buffer does not have. */
+std::string buffer_text(std::span<const char> buffer);
 
 /** Writes `value` into a fixed char buffer, truncating it and keeping the null
     terminator. */
-void store_text(char *data, std::size_t capacity, std::string_view value);
+void store_text(std::span<char> buffer, std::string_view value);
 
 /** Writes `format`-formatted text into a fixed char buffer, clearing it when
     the conversion fails so a field never keeps the previous frame's value. */
 template <typename... Args>
-void store_formatted(char *data, std::size_t capacity, std::string_view format,
+void store_formatted(std::span<char> buffer, std::string_view format,
                      Args... args) {
     try {
-        store_text(data, capacity,
+        store_text(buffer,
                    std::vformat(format, std::make_format_args(args...)));
     } catch (const std::format_error &) {
-        *data = '\0';
+        if (!buffer.empty()) {
+            buffer.front() = '\0';
+        }
     }
 }
 
@@ -154,7 +159,7 @@ void store_formatted(char *data, std::size_t capacity, std::string_view format,
    next frame it draws. The map belongs to the game state, never to a static,
    because every test and screen instance shares one process. */
 std::string &field_text(std::unordered_map<widget_id, std::string> &texts,
-                        widget_id id, const char *data, std::size_t capacity);
+                        widget_id id, std::span<const char> buffer);
 
 template <std::size_t N>
 engine::ui::text_input_result
@@ -163,13 +168,13 @@ text_field(frame_state &frame, widget_id id, const rect &box,
            std::array<char, N> &buffer, std::size_t max_length = N - 1,
            float opacity = 1.0f,
            engine::ui::text_charset charset = engine::ui::text_charset::Any) {
-    std::string &value = field_text(texts, id, buffer.data(), N);
+    std::string &value = field_text(texts, id, buffer);
 
     engine::ui::text_input_result result = engine::ui::text_input(
         frame, id, box, value, max_length, false, opacity, charset);
 
     if (result.changed) {
-        store_text(buffer.data(), N, value);
+        store_text(buffer, value);
     }
 
     return result;

@@ -42,7 +42,7 @@ TEST_CASE("utf8 text advances by whole code points", "[core]") {
         REQUIRE(utf8_decode("\xF4\x90\x80\x80", 0).code == replacement);
         REQUIRE(utf8_decode("\xE4\xB8", 0).length == 1);
         REQUIRE(utf8_count("a\xC3\xA9\xE4\xB8\xAD") == 3);
-        REQUIRE(utf8_count(nullptr) == 0);
+        REQUIRE(utf8_count(std::string_view{}) == 0);
         std::array<char, 8> out{};
 
         utf8_prefix("a\xC3\xA9\xE4\xB8\xAD", 3, out.data(), 4);

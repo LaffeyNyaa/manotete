@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <span>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -41,15 +42,22 @@ TEST_CASE("the resident server bounds uploads, needs and state changes",
         server_sent_transfer sent;
         sent.hash = seeded_hash(7);
         sent.ticks = 1000;
-        REQUIRE(transfer_recent_match(sent, seeded_hash(7).data(), 1000));
 
-        REQUIRE(transfer_recent_match(sent, seeded_hash(7).data(),
+        const auto seven = seeded_hash(7);
+        const auto nine = seeded_hash(9);
+
+        REQUIRE(
+            transfer_recent_match(sent, std::as_bytes(std::span(seven)), 1000));
+
+        REQUIRE(transfer_recent_match(sent, std::as_bytes(std::span(seven)),
                                       1000 + server_need_grace_ms - 1));
 
-        REQUIRE_FALSE(transfer_recent_match(sent, seeded_hash(7).data(),
+        REQUIRE_FALSE(transfer_recent_match(sent,
+                                            std::as_bytes(std::span(seven)),
                                             1000 + server_need_grace_ms));
 
-        REQUIRE_FALSE(transfer_recent_match(sent, seeded_hash(9).data(), 1000));
+        REQUIRE_FALSE(
+            transfer_recent_match(sent, std::as_bytes(std::span(nine)), 1000));
     }
 
     SECTION("one peer publishes at most one room-state change per interval") {

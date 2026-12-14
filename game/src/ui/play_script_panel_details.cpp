@@ -52,8 +52,8 @@ std::string_view script_counts(play_state &state,
     const std::string scenes_text = std::to_string(entry.scenes);
     const std::string lines_text = std::to_string(entry.lines);
 
-    state.script_counts = engine::i18n::format(
-        key::playScriptLines, scenes_text.c_str(), lines_text.c_str());
+    state.script_counts =
+        engine::i18n::format(key::playScriptLines, scenes_text, lines_text);
 
     state.script_counts_scenes = entry.scenes;
     state.script_counts_lines = entry.lines;

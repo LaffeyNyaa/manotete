@@ -151,12 +151,11 @@ bool synthesize_online(job_manager &state, voice_job &job,
         if (!cancelled()) {
             if (reason.empty()) {
                 engine::core::log_warning(
-                    engine::i18n::key::logVoiceCloneFailed,
-                    job.voice_sample.c_str());
+                    engine::i18n::key::logVoiceCloneFailed, job.voice_sample);
             } else {
                 engine::core::log_warning(
                     engine::i18n::key::logVoiceCloneFailedReason,
-                    job.voice_sample.c_str(), reason.c_str());
+                    job.voice_sample, reason);
             }
         }
 

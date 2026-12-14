@@ -1,6 +1,6 @@
 #include "manotete/apps/startup.h"
 
-#include <string>
+#include <string_view>
 
 #include <SDL3/SDL.h>
 
@@ -29,11 +29,12 @@ void begin_startup() {
 
     manotete::engine::i18n::set_language(manotete::engine::i18n::detect());
 
-    const std::string language_code(manotete::engine::i18n::language());
+    const std::string_view language_code = manotete::engine::i18n::language();
+    const std::string_view platform{SDL_GetPlatform()};
 
     manotete::engine::core::log_info(manotete::engine::i18n::key::logStartup,
-                                     MANOTETE_PROJECT_VERSION,
-                                     SDL_GetPlatform(), language_code.c_str());
+                                     MANOTETE_PROJECT_VERSION, platform,
+                                     language_code);
 }
 
 int finish_process(int code) {

@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "manotete/inference/translate/gpu_pipeline_internal.h"
@@ -31,12 +32,14 @@ int begin(gpu_state &state, const model_view &model, pass_state &pass,
         pass.positions =
             device.arena_alloc(ids_bytes, gpu::buffer_owner::Translation);
 
-        device.buffer_upload(pass.positions, positions.data(), ids_bytes, 0);
+        device.buffer_upload(pass.positions,
+                             std::as_bytes(std::span{positions}), 0);
 
         const gpu::buffer_id tokens_buf =
             device.arena_alloc(ids_bytes, gpu::buffer_owner::Translation);
 
-        device.buffer_upload(tokens_buf, tokens, ids_bytes, 0);
+        device.buffer_upload(tokens_buf, std::as_bytes(std::span{tokens, rows}),
+                             0);
 
         pass.x.at(0) = device.arena_alloc(static_cast<std::size_t>(rows) *
                                               model.n_embd * sizeof(float),
@@ -72,10 +75,11 @@ int sync_host(gpu_state &state, const model_view &model, pass_state &pass,
     try {
         gpu::device &device = *state.device;
 
-        const std::size_t bytes =
-            static_cast<std::size_t>(rows) * model.n_embd * sizeof(float);
+        const std::size_t floats =
+            static_cast<std::size_t>(rows) * model.n_embd;
 
-        device.buffer_download(pass.x.at(pass.x_current), x, bytes, 0);
+        device.buffer_download(pass.x.at(pass.x_current),
+                               std::as_writable_bytes(std::span{x, floats}), 0);
     } catch (...) {
         return error;
     }
@@ -105,7 +109,12 @@ int layer(gpu_state &state, const model_view &model, pass_state &pass,
                     device.arena_alloc(x_bytes, gpu::buffer_owner::Translation);
             }
 
-            device.buffer_upload(pass.x.at(0), x, x_bytes, 0);
+            device.buffer_upload(
+                pass.x.at(0),
+                std::as_writable_bytes(
+                    std::span{x, static_cast<std::size_t>(rows) * n_embd}),
+                0);
+
             pass.x_on_gpu = true;
         }
 
@@ -156,9 +165,12 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
 
             device.buffer_upload(
                 pass.x.at(0),
-                std::next(x, static_cast<std::ptrdiff_t>(
-                                 static_cast<std::size_t>(last_row) * n_embd)),
-                row_bytes, static_cast<std::size_t>(src_off) * sizeof(float));
+                std::as_writable_bytes(std::span{
+                    std::next(x,
+                              static_cast<std::ptrdiff_t>(
+                                  static_cast<std::size_t>(last_row) * n_embd)),
+                    static_cast<std::size_t>(n_embd)}),
+                static_cast<std::size_t>(src_off) * sizeof(float));
 
             pass.x_current = 0u;
             pass.x_on_gpu = true;
@@ -191,8 +203,9 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
                logits);
 
         device.buffer_download(
-            logits, model.logits,
-            static_cast<std::size_t>(model.vocab_size) * sizeof(float), 0);
+            logits,
+            std::as_writable_bytes(std::span{model.logits, model.vocab_size}),
+            0);
 
         return ok;
     } catch (...) {

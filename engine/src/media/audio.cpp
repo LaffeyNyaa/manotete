@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include <SDL3/SDL.h>
@@ -83,9 +84,13 @@ audio::audio() : impl_(std::make_unique<impl>()) {
         const SDL_AudioDeviceID device =
             SDL_GetAudioStreamDevice(impl_->state.stream);
 
-        const char *name = SDL_GetAudioDeviceName(device);
+        const char *raw_name = SDL_GetAudioDeviceName(device);
 
-        core::log_info(i18n::key::logAudioDevice, name != nullptr ? name : "",
+        const std::string_view name = raw_name != nullptr
+                                          ? std::string_view{raw_name}
+                                          : std::string_view{};
+
+        core::log_info(i18n::key::logAudioDevice, name,
                        audio_detail::audio_rate, audio_detail::audio_channels);
     } else {
         core::log_warning(i18n::key::logAudioNoDevice, SDL_GetError());

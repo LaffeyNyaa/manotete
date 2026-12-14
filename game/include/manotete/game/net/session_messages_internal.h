@@ -20,7 +20,7 @@ void client_send_on(session &session_data, msg type, const void *data,
 
 /** Queues one local file for background hashing and offering; the kind travels
     as the wire ordinal it will be sent under. */
-void queue_offer(session &session_data, const std::string &rel,
+void queue_offer(session &session_data, std::string_view rel,
                  resource_kind kind, std::uint32_t owner);
 
 /** Applies one room, catalog, role or bot message the client received. */

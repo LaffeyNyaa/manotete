@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <exception>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -13,7 +14,7 @@
 
 namespace manotete::apps {
 namespace {
-bool assets_current(const std::string &base, const char *version) {
+bool assets_current(std::string_view base, std::string_view version) {
     std::string stored;
 
     try {
@@ -26,13 +27,13 @@ bool assets_current(const std::string &base, const char *version) {
     return stored == version;
 }
 
-void write_asset_marker(const std::string &base, const char *version) {
+void write_asset_marker(std::string_view base, std::string_view version) {
     manotete::engine::platform::file::write_text(
         manotete::engine::platform::file::join(base, "assets.version"),
         version);
 }
 
-bool extract_asset(const std::string &base, const std::string &name) {
+bool extract_asset(std::string_view base, std::string_view name) {
     const std::string source =
         manotete::engine::platform::file::join("assets", name);
 
@@ -58,7 +59,7 @@ bool extract_asset(const std::string &base, const std::string &name) {
 }
 } // namespace
 
-void extract_android_assets(const char *version) {
+void extract_android_assets(std::string_view version) {
     const char *raw_base = SDL_GetBasePath();
 
     if (raw_base == nullptr) {
@@ -106,8 +107,7 @@ void extract_android_assets(const char *version) {
 
         if (!name.empty() && !extract_asset(base, name)) {
             manotete::engine::core::log_error(
-                manotete::engine::i18n::key::logAssetExtractFailed,
-                name.c_str());
+                manotete::engine::i18n::key::logAssetExtractFailed, name);
 
             ok = false;
         }

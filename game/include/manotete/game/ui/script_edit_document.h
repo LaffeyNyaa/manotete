@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <string>
+#include <string_view>
 
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/script.h"
@@ -25,8 +25,7 @@ data::script_scene_entry *selected_scene(core::state &game);
 data::script_line *selected_line(core::state &game);
 
 /** The character with `id`, or null when the project has none. */
-const data::character *character_by_id(core::state &game,
-                                       const std::string &id);
+const data::character *character_by_id(core::state &game, std::string_view id);
 
 /** Writes the script back to disk and shows the saved readout. */
 void save_script(core::state &game);

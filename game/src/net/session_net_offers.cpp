@@ -3,6 +3,7 @@
 #include <exception>
 #include <format>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -146,14 +147,17 @@ void offer_map(session &session_data) {
 }
 } // namespace
 
-void queue_offer(session &session_data, const std::string &rel,
+void queue_offer(session &session_data, std::string_view rel,
                  resource_kind kind, std::uint32_t owner) {
     if (rel.empty() || session_data.self_id == 0) {
         return;
     }
 
     offer_job job;
-    job.path = absolute_path(*session_data.game, rel);
+
+    /** The core state still names files by owning string, so the view is
+        materialized for that call alone. */
+    job.path = absolute_path(*session_data.game, std::string(rel));
 
     if (job.path.empty()) {
         return;
@@ -161,13 +165,13 @@ void queue_offer(session &session_data, const std::string &rel,
 
     job.kind = kind;
     job.owner = owner;
-    job.rel = rel;
+    job.rel.assign(rel);
     session_data.offer_queue.push_back(std::move(job));
     session_data.manifest_sent = false;
 }
 
 std::string_view resource_path(const session &session_data, std::uint32_t owner,
-                               const std::string &rel) {
+                               std::string_view rel) {
     static constexpr std::string_view empty;
 
     if (rel.empty()) {
@@ -181,17 +185,17 @@ std::string_view resource_path(const session &session_data, std::uint32_t owner,
 }
 
 namespace {
-/** Pops one finished hashing job; returns false when none is ready. */
-bool pop_done_job(session &session_data, std::shared_ptr<offer_job> *out) {
+/** Pops one finished hashing job; empty when none is ready. */
+std::optional<std::shared_ptr<offer_job>> pop_done_job(session &session_data) {
     std::scoped_lock lock(session_data.offer_mutex);
 
     if (session_data.offer_done.empty()) {
-        return false;
+        return {};
     }
 
-    *out = std::move(session_data.offer_done.front());
+    auto job = std::move(session_data.offer_done.front());
     session_data.offer_done.pop_front();
-    return true;
+    return job;
 }
 
 void collect_offer(session &session_data,
@@ -208,8 +212,8 @@ void collect_offer(session &session_data,
 
     if (job->ok) {
         owned_resource *owned =
-            owned_add(session_data, job->hash.data(), job->rel.c_str(),
-                      job->path.c_str(), job->kind, job->owner);
+            owned_add(session_data, std::as_bytes(std::span(job->hash)),
+                      job->rel, job->path, job->kind, job->owner);
 
         if (owned != nullptr) {
             send_offer(session_data, *job);
@@ -226,12 +230,15 @@ void pump_offers(session &session_data) {
         return;
     }
 
-    std::shared_ptr<offer_job> job;
+    for (std::size_t index = 0; index < offers_per_frame; ++index) {
+        const std::optional<std::shared_ptr<offer_job>> job =
+            pop_done_job(session_data);
 
-    for (std::size_t index = 0;
-         index < offers_per_frame && pop_done_job(session_data, &job);
-         ++index) {
-        collect_offer(session_data, job);
+        if (!job.has_value()) {
+            break;
+        }
+
+        collect_offer(session_data, *job);
     }
 
     while (!session_data.offer_queue.empty() &&
@@ -319,7 +326,7 @@ void send_upload_chunks(session &session_data) {
         }
 
         const resource_part_span span = frame_resource_part(
-            buffer.data(), session_data.upload_hash.data(),
+            buffer.data(), std::as_bytes(std::span(session_data.upload_hash)),
             {
                 .chunk_index = session_data.upload_index,
                 .chunk_count = session_data.upload_chunk_count,

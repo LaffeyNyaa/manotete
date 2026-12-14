@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "manotete/inference/text/tokenizer_state.h"
@@ -458,23 +459,27 @@ void hy_split_pass(chunk_list &out, std::span<const std::uint32_t> cpts,
 }
 } // namespace
 
-std::vector<byte_span> pretokenize(pre mode, const char *text,
-                                   std::uint64_t offset, std::uint64_t length) {
-    std::vector<byte_span> spans;
+std::vector<text_window> pretokenize(pre mode, std::string_view text,
+                                     const text_window &word) {
+    std::vector<text_window> spans;
 
-    if (length == 0) {
+    if (word.length == 0) {
         return spans;
     }
 
-    std::vector<std::uint32_t> cpts(length);
-    std::vector<std::uint64_t> offsets(length + 1);
-    std::uint64_t count = 0;
-    std::uint64_t byte_pos = offset;
+    // One bounded window: the decoder stops where this word stops, so a
+    // multi-byte unit straddling the end is rejected, as before.
+    const std::string_view bound = text.substr(0, word.offset + word.length);
 
-    while (byte_pos < offset + length) {
+    std::vector<std::uint32_t> cpts(word.length);
+    std::vector<std::uint64_t> offsets(word.length + 1);
+    std::uint64_t count = 0;
+    std::uint64_t byte_pos = word.offset;
+
+    while (byte_pos < word.offset + word.length) {
         std::uint32_t cpt = 0xFFFDu;
         const std::uint64_t start = byte_pos;
-        unicode_cpt_from_utf8(text, offset + length, &byte_pos, &cpt);
+        unicode_cpt_from_utf8(bound, &byte_pos, &cpt);
         offsets.at(count) = start;
         cpts.at(count) = cpt;
         count++;
@@ -502,7 +507,7 @@ std::vector<byte_span> pretokenize(pre mode, const char *text,
     spans.reserve(chunks.starts.size());
 
     for (std::size_t i = 0; i < chunks.starts.size(); i++) {
-        spans.push_back(byte_span{
+        spans.push_back(text_window{
             .offset = offsets.at(chunks.starts.at(i)),
             .length =
                 offsets.at(chunks.ends.at(i)) - offsets.at(chunks.starts.at(i)),

@@ -49,13 +49,6 @@ float standing_x(const standing_layout &group);
     so a script plays with the picture it was written with. */
 std::size_t script_actor_slot(const actor_placement &placement);
 
-/** Number of UTF-8 codepoints in a null-terminated string. */
-std::size_t utf8_count(const char *text);
-
-/** Copies the first `count` UTF-8 codepoints of `text` into `out`. */
-void utf8_prefix(const char *text, std::size_t count, char *out,
-                 std::size_t capacity);
-
 void close_menus(ui::play_state &play);
 
 /** Closes all play menus and panels, reporting whether a layer was open. */
