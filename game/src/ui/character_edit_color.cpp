@@ -64,13 +64,11 @@ void draw_color_channels(core::state &game, frame_state &frame,
                 .value = &entry.color.at(0),
                 .label_key = engine::i18n::key::colorRed,
             },
-
             {
                 .buffer = &view.green,
                 .value = &entry.color.at(1),
                 .label_key = engine::i18n::key::colorGreen,
             },
-
             {
                 .buffer = &view.blue,
                 .value = &entry.color.at(2),

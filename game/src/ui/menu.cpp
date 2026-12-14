@@ -76,25 +76,21 @@ constexpr std::array<menu_entry, 5> left_rows = {
             .key = engine::i18n::key::menuNewGame,
             .action = enter_new_game,
         },
-
         {
             .id = "menu-join",
             .key = engine::i18n::key::menuJoinGame,
             .action = enter_join_game,
         },
-
         {
             .id = "menu-settings",
             .key = engine::i18n::key::menuSettings,
             .action = enter_settings,
         },
-
         {
             .id = "menu-about",
             .key = engine::i18n::key::menuAbout,
             .action = enter_about,
         },
-
         {
             .id = "menu-exit",
             .key = engine::i18n::key::menuQuit,
@@ -110,19 +106,16 @@ constexpr std::array<menu_entry, 4> right_rows = {
             .key = engine::i18n::key::menuCharacterEditor,
             .action = enter_character_editor,
         },
-
         {
             .id = "menu-maps",
             .key = engine::i18n::key::menuMapEditor,
             .action = enter_map_editor,
         },
-
         {
             .id = "menu-script",
             .key = engine::i18n::key::menuScriptEditor,
             .action = enter_script_editor,
         },
-
         {
             .id = "menu-recordings",
             .key = engine::i18n::key::menuRecordingManager,

@@ -338,109 +338,89 @@ constexpr std::array<room_route, 21> room_routes = {
             .type = msg::Welcome,
             .handler = room_trampoline<message_welcome, apply_welcome>,
         },
-
         {
             .type = msg::Reject,
             .handler = room_trampoline<message_reject, apply_reject>,
         },
-
         {
             .type = msg::RoomState,
             .handler =
                 room_trampoline<message_room_state, apply_room_state_message>,
         },
-
         {
             .type = msg::Roles,
             .handler = room_trampoline<message_roles, apply_roles_message>,
         },
-
         {
             .type = msg::RoleDenied,
             .handler = room_trampoline<message_role_denied, apply_role_denied>,
         },
-
         {
             .type = msg::RoleHistory,
             .handler = room_trampoline<message_history, apply_role_history>,
         },
-
         {
             .type = msg::EnterAccepted,
             .handler =
                 room_trampoline<message_enter_accepted, apply_enter_accepted>,
         },
-
         {
             .type = msg::WaitStatus,
             .handler = room_trampoline<message_wait_status, apply_wait_status>,
         },
-
         {
             .type = msg::AdminResult,
             .handler =
                 room_trampoline<message_admin_result, apply_admin_result>,
         },
-
         {
             .type = msg::Kicked,
             .handler = apply_kicked,
         },
-
         {
             .type = msg::Ping,
             .handler = room_trampoline<message_ping, apply_ping>,
         },
-
         {
             .type = msg::ScriptState,
             .handler = room_trampoline<message_script_state,
                                        apply_script_state_message>,
         },
-
         {
             .type = msg::ScriptLine,
             .handler =
                 room_trampoline<message_script_line, apply_script_line_message>,
         },
-
         {
             .type = msg::GlobalMusic,
             .handler = room_trampoline<message_global_music,
                                        apply_global_music_message>,
         },
-
         {
             .type = msg::ChatRejected,
             .handler = room_trampoline<message_chat_rejected,
                                        apply_chat_rejected_message>,
         },
-
         {
             .type = msg::Cooldown,
             .handler = room_trampoline<message_cooldown, apply_cooldown>,
         },
-
         {
             .type = msg::BotList,
             .handler = room_trampoline<message_bot_list, apply_bot_list>,
         },
-
         {
             .type = msg::BotState,
             .handler = room_trampoline<message_bot_state, apply_bot_state>,
         },
-
         {
             .type = msg::BotEntry,
             .handler = room_trampoline<message_bot_entry, apply_bot_entry>,
         },
-
         {
             .type = msg::BotResult,
             .handler = room_trampoline<message_bot_result, apply_bot_result>,
         },
-
         {
             .type = msg::RoomClosed,
             .handler = room_trampoline<message_room_closed, apply_room_closed>,

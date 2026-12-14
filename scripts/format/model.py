@@ -45,13 +45,31 @@ class _Unit:
 
 @dataclasses.dataclass
 class _Blocks:
-    """Which line edges open or close a block, plus the body-shape facts."""
+    """Which line edges open or close a block, plus the body-shape facts.
+
+    ``braces`` holds the spans of braced lists and ``wraps`` the lines where any
+    expression delimiter opens or closes across lines; together they tell a data
+    list's rows apart from its multi-line elements.
+    """
 
     opens: dict[int, str] = dataclasses.field(default_factory=dict)
     closes: dict[int, str] = dataclasses.field(default_factory=dict)
     continuations: set[int] = dataclasses.field(default_factory=set)
     pairs: list[tuple[int, int, bool]] = dataclasses.field(default_factory=list)
     tight: dict[int, int] = dataclasses.field(default_factory=dict)
+    braces: set[tuple[int, int]] = dataclasses.field(default_factory=set)
+    wraps: set[int] = dataclasses.field(default_factory=set)
+
+
+def _no_list_gap(
+    _state: _FileState, _blocks: _Blocks, _previous: int, _following: int
+) -> bool:
+    """Default: the format has no braced data list, so no blank is a list gap.
+
+    Python and CMake lose blanks inside their brackets in their own external
+    formatter, so a gap rule there would only fight it.
+    """
+    return False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -64,6 +82,10 @@ class _Rules:
     tail: collections.abc.Callable[[_FileState, _Blocks, int], bool]
     open_edge: collections.abc.Callable[[_FileState, _Blocks, int], bool]
     close_edge: collections.abc.Callable[[_FileState, _Blocks, int], bool]
+
+    list_gap: collections.abc.Callable[[_FileState, _Blocks, int, int], bool] = (
+        _no_list_gap
+    )
 
 
 @dataclasses.dataclass
@@ -192,6 +214,7 @@ class _Cursor:
     """Delimiter stack and pending statement starts used while scanning."""
 
     delims: list[str] = dataclasses.field(default_factory=list)
+    delim_lines: list[int] = dataclasses.field(default_factory=list)
     pending: list[int | None] = dataclasses.field(default_factory=lambda: [None])
     closed_at: dict[int, int] = dataclasses.field(default_factory=dict)
     regions: list[int] = dataclasses.field(default_factory=list)

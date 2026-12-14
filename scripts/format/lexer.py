@@ -290,6 +290,7 @@ def _plan_blank_lines(
             above is not None
             and not _locked_between(state, above, unit.head)
             and not rules.top(state, blocks, above)
+            and not rules.list_gap(state, blocks, above, unit.head)
         ):
             inserts.add(unit.head)
 
@@ -298,6 +299,7 @@ def _plan_blank_lines(
             and not _locked_between(state, unit.end, below)
             and not rules.tail(state, blocks, below)
             and not rules.top(state, blocks, unit.end)
+            and not rules.list_gap(state, blocks, unit.end, below)
         ):
             inserts.add(below)
 
@@ -358,6 +360,7 @@ def _blank_run_deletions(
             or rules.open_edge(state, blocks, previous)
             or rules.close_edge(state, blocks, following)
             or _in_tight_body(blocks, previous, following)
+            or rules.list_gap(state, blocks, previous, following)
         ):
             deletes.update(run)
 

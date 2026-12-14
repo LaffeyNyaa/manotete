@@ -28,7 +28,6 @@ row_boxes split_row(const rect &area, float top, row_share share) {
                 .w = label_width,
                 .h = engine::ui::row_height,
             },
-
         .control =
             {
                 .x = area.x + label_width,

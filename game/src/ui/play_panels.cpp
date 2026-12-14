@@ -511,14 +511,12 @@ void draw_play_panels(core::state &game, frame_state &frame,
                 .title = engine::i18n::key::playButtonHistory,
                 .body = draw_history,
             },
-
             {
                 .value = &state.characters,
                 .open = &state.characters_open,
                 .title = engine::i18n::key::playButtonCharacters,
                 .body = draw_characters,
             },
-
             {
                 .value = &state.server,
                 .open = &state.server_open,
@@ -549,37 +547,31 @@ void draw_play_panels(core::state &game, frame_state &frame,
     const std::array<modal_entry, 7> modals = {
         {
             {.value = &state.kick, .open = &kick_open, .draw = draw_kick_modal},
-
             {
                 .value = &state.broadcast,
                 .open = &broadcast_open,
                 .draw = draw_broadcast_modal,
             },
-
             {
                 .value = &state.bots,
                 .open = &bots_open,
                 .draw = draw_bots_window,
             },
-
             {
                 .value = &state.bots_add,
                 .open = &bots_add_open,
                 .draw = draw_bots_add_window,
             },
-
             {
                 .value = &state.script,
                 .open = &script_open,
                 .draw = draw_play_script_window,
             },
-
             {
                 .value = &state.script_add,
                 .open = &script_add_open,
                 .draw = draw_script_add_modal,
             },
-
             {
                 .value = &state.script_delete,
                 .open = &script_delete_open,

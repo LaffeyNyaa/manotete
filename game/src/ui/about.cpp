@@ -94,94 +94,79 @@ constexpr std::array<license_row, 18> license_rows = {
             .spdx = "AGPL-3.0-or-later",
             .file = "LICENSE.txt",
         },
-
         {
             .key = i18n::key::aboutSourceOffer,
             .spdx = "",
             .file = "SOURCE_OFFER.md",
             .markdown = true,
         },
-
         {
             .key = i18n::key::aboutSdl,
             .spdx = "Zlib AND BSD-3-Clause AND SunPro",
             .file = "sdl.txt",
         },
-
         {
             .key = i18n::key::aboutFreetype,
             .spdx = "FTL OR GPL-2.0-or-later",
             .file = "freetype.txt",
         },
-
         {.key = i18n::key::aboutZlib, .spdx = "Zlib", .file = "zlib.txt"},
         {
             .key = i18n::key::aboutWebp,
             .spdx = "BSD-3-Clause",
             .file = "libwebp.txt",
         },
-
         {
             .key = i18n::key::aboutLame,
             .spdx = "LGPL-2.0-only",
             .file = "lame.txt",
         },
-
         {
             .key = i18n::key::aboutMinimp3,
             .spdx = "CC0-1.0",
             .file = "minimp3.txt",
         },
-
         {
             .key = i18n::key::aboutVorbis,
             .spdx = "BSD-3-Clause",
             .file = "libvorbis.txt",
         },
-
         {
             .key = i18n::key::aboutOgg,
             .spdx = "BSD-3-Clause",
             .file = "libogg.txt",
         },
-
         {.key = i18n::key::aboutEnet, .spdx = "MIT", .file = "enet.txt"},
         {
             .key = i18n::key::aboutCurl,
             .spdx = "curl AND ISC",
             .file = "libcurl.txt",
         },
-
         {
             .key = i18n::key::aboutMbedtls,
             .spdx = "Apache-2.0 OR GPL-2.0-or-later",
             .file = "mbedtls.txt",
         },
-
         {
             .key = i18n::key::aboutOpenssl,
             .spdx = "Apache-2.0",
             .file = "openssl.txt",
         },
-
         {
             .key = i18n::key::aboutJson,
             .spdx = "MIT",
             .file = "nlohmann-json.txt",
         },
-
         {
             .key = i18n::key::aboutStb,
             .spdx = "MIT OR Unlicense",
             .file = "stb.txt",
         },
-
         {
             .key = i18n::key::aboutOcticons,
             .spdx = "MIT",
             .file = "octicons.txt",
         },
-
         {
             .key = i18n::key::aboutHunyuanMt,
             .spdx = "Apache-2.0",

@@ -317,23 +317,18 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
         hud_action{.kind = action_kind::Server,
                    .id = "play-server",
                    .key = engine::i18n::key::playButtonServer,},
-
         hud_action{.kind = action_kind::Characters,
                    .id = "play-characters",
                    .key = engine::i18n::key::playButtonCharacters,},
-
         hud_action{.kind = action_kind::History,
                    .id = "play-history",
                    .key = engine::i18n::key::playButtonHistory,},
-
         observer ? hud_action{.kind = action_kind::Teleport,
                               .id = "play-teleport",
                               .key = engine::i18n::key::playButtonTeleport,}
-
                  : hud_action{.kind = action_kind::Stand,
                               .id = "play-stand",
                               .key = engine::i18n::key::playButtonStanding,},
-
         hud_action{.kind = action_kind::Move,
                    .id = "play-move",
                    .key = engine::i18n::key::playButtonMove,},};

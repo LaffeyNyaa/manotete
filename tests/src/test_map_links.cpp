@@ -36,7 +36,6 @@ TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {
             .visible = true,
             .ghost = true,
         },
-
         {
             .x = 400.0f,
             .y = 100.0f,
@@ -90,7 +89,6 @@ TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {
                 .visible = true,
                 .ghost = false,
             },
-
             {
                 .x = 300.0f,
                 .y = 100.0f,
@@ -99,7 +97,6 @@ TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {
                 .visible = true,
                 .ghost = false,
             },
-
             {
                 .x = 500.0f,
                 .y = 100.0f,
@@ -108,7 +105,6 @@ TEST_CASE("map links route, rasterise and rebuild adjacency", "[map]") {
                 .visible = true,
                 .ghost = false,
             },
-
             {
                 .x = 140.0f,
                 .y = 400.0f,

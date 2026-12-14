@@ -201,6 +201,95 @@ def _cpp_close_edge(
     return format.lexer._closes_block(state.codes[index]) and control
 
 
+def _cpp_list_gap(
+    state: format.model._FileState,
+    blocks: format.model._Blocks,
+    previous: int,
+    following: int,
+) -> bool:
+    """Return True when the blank between two lines breaks up a braced data list.
+
+    A braced list is a single statement, so its only legitimate seam is the blank
+    an author put between two one-line rows: a gap at a list edge, next to a
+    multi-line element, or inside such an element splits one statement instead.
+    """
+    span = _enclosing_list(blocks, previous, following)
+
+    if span is None or _in_hosted_body(blocks, span, previous, following):
+        return False
+
+    if any(start < span[0] and span[1] < end for start, end in blocks.braces):
+        return True
+
+    return not (
+        _is_list_row(state, blocks, span, previous)
+        and _is_list_row(state, blocks, span, following)
+    )
+
+
+def _enclosing_list(
+    blocks: format.model._Blocks, previous: int, following: int
+) -> tuple[int, int] | None:
+    """Return the innermost braced list holding both sides of the blank.
+
+    Two lists can open on one line, as in `= {{`, so the tie breaks on the span
+    that closes first: that one is the deeper list.
+    """
+
+    inner = [
+        span for span in blocks.braces if span[0] <= previous and following <= span[1]
+    ]
+
+    if not inner:
+        return None
+
+    return max(inner, key=lambda span: (span[0], -span[1]))
+
+
+def _is_list_row(
+    state: format.model._FileState,
+    blocks: format.model._Blocks,
+    span: tuple[int, int],
+    index: int,
+) -> bool:
+    """Return True when ``index`` is one whole row of the list ``span``.
+
+    A line that opens or closes a delimiter reaching another line belongs to a
+    multi-line element, which the list keeps tight. A row that is only string
+    literals also masks to nothing, so the written line decides those: a comment
+    masks to nothing too and stays a non-row, since it belongs to the line under it
+    and a blank may not sit between them.
+    """
+    start, end = span
+
+    if not start < index < end or index in blocks.wraps:
+        return False
+
+    if state.codes[index].strip():
+        return True
+
+    written = state.lines[index].strip()
+
+    return bool(written) and not written.startswith(format.constants.COMMENT_START)
+
+
+def _in_hosted_body(
+    blocks: format.model._Blocks, span: tuple[int, int], previous: int, following: int
+) -> bool:
+    """Return True when the blank sits inside a body hosted by the list ``span``.
+
+    A lambda or scope block written into a data table is code, not a row: its own
+    statements keep the ordinary spacing rules, so the list must not flatten the
+    blanks between them. An enclosing function body is not such a host, because it
+    opens before the list does.
+    """
+
+    return any(
+        span[0] <= start < previous and following < end <= span[1]
+        for start, end, _function in blocks.pairs
+    )
+
+
 def _scan_cpp_units(
     state: format.model._FileState,
 ) -> tuple[list[format.model._Unit], format.model._Blocks]:
@@ -300,9 +389,10 @@ def _line_continues(code: str, cursor: format.model._Cursor) -> bool:
     if cursor.pending[-1] is None:
         return False
 
-    # Blanks between the elements of an initializer list separate table rows
-    # on purpose, so they are not statement continuations.
-    if any(d == format.constants.EXPR_BRACE for d in cursor.delims):
+    # A braced list's own blanks are row separators the author chose, not a torn
+    # statement: treating them as continuations would delete every one of them
+    # here, before _cpp_list_gap can tell the blanks that stay from the rest.
+    if any(d in format.constants.EXPR_BRACES for d in cursor.delims):
         return False
 
     if any(d != format.constants.BLOCK_BRACE for d in cursor.delims):
@@ -316,6 +406,31 @@ def _is_scope_brace(state: format.model._FileState, index: int) -> bool:
     return state.codes[index].strip() == "{"
 
 
+def _push_delim(delim: str, index: int, cursor: format.model._Cursor) -> None:
+    """Push a delimiter together with the line that opened it."""
+    cursor.delims.append(delim)
+    cursor.delim_lines.append(index)
+
+
+def _pop_delim(index: int, cursor: format.model._Cursor) -> None:
+    """Pop the innermost delimiter and record the span when it wrapped lines.
+
+    Only expression delimiters are recorded. A block body may legitimately hold
+    blanks, so its braces say nothing about how a data list is laid out.
+    """
+    delim = cursor.delims.pop()
+    opened = cursor.delim_lines.pop()
+
+    if delim == format.constants.BLOCK_BRACE or opened >= index:
+        return
+
+    cursor.blocks.wraps.add(opened)
+    cursor.blocks.wraps.add(index)
+
+    if delim == format.constants.LIST_BRACE:
+        cursor.blocks.braces.add((opened, index))
+
+
 def _scan_opener(
     state: format.model._FileState,
     char: str,
@@ -325,12 +440,12 @@ def _scan_opener(
 ) -> None:
     """Push a delimiter and, unless it opens a block, the statement it belongs to."""
     if char != "{":
-        cursor.delims.append(char)
+        _push_delim(char, index, cursor)
         _open_statement(index, cursor)
         return
 
     if _is_block_brace(state, index, position, cursor):
-        cursor.delims.append(format.constants.BLOCK_BRACE)
+        _push_delim(format.constants.BLOCK_BRACE, index, cursor)
         scope = cursor.pending[-1] is None and _is_scope_brace(state, index)
 
         if scope:
@@ -350,7 +465,13 @@ def _scan_opener(
         cursor.pending.append(None)
         return
 
-    cursor.delims.append(format.constants.EXPR_BRACE)
+    delim = (
+        format.constants.LIST_BRACE
+        if _is_list_brace(state, index, position, cursor)
+        else format.constants.EXPR_BRACE
+    )
+
+    _push_delim(delim, index, cursor)
     _open_statement(index, cursor)
 
 
@@ -366,16 +487,73 @@ def _is_block_brace(
     only does so when it follows the closing delimiter of a signature, a lambda
     capture, or a control keyword (after dropping any trailing qualifiers). Any
     other mid-line brace is a braced list inside one expression.
+
+    A line-final brace glued to what it initialises is the exception: that shape is
+    a braced value, so treating it as a body would split one data declaration into
+    several scope blocks and let the body rules space its rows like statements.
     """
     code = state.codes[index]
-    before = code[:position].rstrip()
+    raw = code[:position]
+    before = raw.rstrip()
 
     if not code.rstrip().endswith("{"):
         return bool(format.constants.BRACE_BODY_BEFORE.search(_drop_qualifiers(before)))
 
+    if _is_braced_list_lead(raw):
+        return False
+
     return all(d == format.constants.BLOCK_BRACE for d in cursor.delims) or bool(
         format.constants.LAMBDA_PATTERN.search(code)
     )
+
+
+def _is_list_brace(
+    state: format.model._FileState,
+    index: int,
+    position: int,
+    cursor: format.model._Cursor,
+) -> bool:
+    """Return True when an expression brace opens a braced data list or element.
+
+    A list lead-in names a list outright. A brace alone on its line is a row of
+    whatever encloses it: a list's nested element, or the braced argument of a call
+    split across lines. Any other lead-in is a name or a header, so a brace glued to
+    `]` or `)` opens a lambda or control body and keeps ordinary statement spacing;
+    recording only the real lists is what stops the rule from flattening a body
+    nested in a call argument, where the classifier cannot see the capture list.
+    """
+    raw = state.codes[index][:position]
+    before = raw.rstrip()
+
+    if _is_braced_list_lead(raw):
+        return True
+
+    if before:
+        return False
+
+    enclosing = cursor.delims[-1] if cursor.delims else None
+
+    return enclosing in format.constants.LIST_HOSTS
+
+
+def _is_braced_list_lead(raw: str) -> bool:
+    """Return True when the text before a line-final brace can only precede a list.
+
+    Spacing decides it: `SpaceBeforeCpp11BracedList: false` glues a braced value to
+    its lead-in, so `text_box{`, `values{` and `>{` are lists, while every body
+    header ends in the space before its brace. A spaced brace still names a list
+    when the lead-in is `=`, `,` or a return keyword, which is how clang-format
+    writes `= {` and the braced argument of `draw(a, {`.
+    """
+    before = raw.rstrip()
+
+    if not before:
+        return False
+
+    if len(before) == len(raw):
+        return before[-1] not in format.constants.BRACE_BODY_GLUED
+
+    return bool(format.constants.BRACE_LIST_BEFORE.search(before))
 
 
 def _drop_qualifiers(before: str) -> str:
@@ -408,8 +586,8 @@ def _scan_closer(
         return
 
     if char == "}":
-        if cursor.delims[-1] == format.constants.EXPR_BRACE:
-            cursor.delims.pop()
+        if cursor.delims[-1] in format.constants.EXPR_BRACES:
+            _pop_delim(index, cursor)
             return
 
         if cursor.delims[-1] != format.constants.BLOCK_BRACE:
@@ -417,7 +595,7 @@ def _scan_closer(
     elif cursor.delims[-1] != format.constants.CLOSER_PARTNERS[char]:
         return
 
-    cursor.delims.pop()
+    _pop_delim(index, cursor)
 
     if char != "}":
         return

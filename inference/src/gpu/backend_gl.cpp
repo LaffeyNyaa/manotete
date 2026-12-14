@@ -34,24 +34,18 @@ bool load_procs() {
         {"glShaderSource", reinterpret_cast<void **>(&gl_shader_source)},
         {"glCompileShader", reinterpret_cast<void **>(&gl_compile_shader)},
         {"glGetShaderiv", reinterpret_cast<void **>(&gl_get_shaderiv)},
-
         {"glGetShaderInfoLog",
          reinterpret_cast<void **>(&gl_get_shader_info_log)},
-
         {"glDeleteShader", reinterpret_cast<void **>(&gl_delete_shader)},
         {"glCreateProgram", reinterpret_cast<void **>(&gl_create_program)},
         {"glAttachShader", reinterpret_cast<void **>(&gl_attach_shader)},
         {"glLinkProgram", reinterpret_cast<void **>(&gl_link_program)},
         {"glGetProgramiv", reinterpret_cast<void **>(&gl_get_programiv)},
-
         {"glGetProgramInfoLog",
          reinterpret_cast<void **>(&gl_get_program_info_log)},
-
         {"glDeleteProgram", reinterpret_cast<void **>(&gl_delete_program)},
-
         {"glGetProgramBinary",
          reinterpret_cast<void **>(&gl_get_program_binary)},
-
         {"glProgramBinary", reinterpret_cast<void **>(&gl_program_binary)},
         {"glUseProgram", reinterpret_cast<void **>(&gl_use_program)},
         {"glGenBuffers", reinterpret_cast<void **>(&gl_gen_buffers)},
@@ -65,10 +59,8 @@ bool load_procs() {
         {"glMapBufferRange", reinterpret_cast<void **>(&gl_map_buffer_range)},
         {"glUnmapBuffer", reinterpret_cast<void **>(&gl_unmap_buffer)},
         {"glGenVertexArrays", reinterpret_cast<void **>(&gl_gen_vertex_arrays)},
-
         {"glDeleteVertexArrays",
          reinterpret_cast<void **>(&gl_delete_vertex_arrays)},
-
         {"glBindVertexArray", reinterpret_cast<void **>(&gl_bind_vertex_array)},
         {"glGetError", reinterpret_cast<void **>(&gl_get_error)},
         {"glGetIntegerv", reinterpret_cast<void **>(&gl_get_integerv)},

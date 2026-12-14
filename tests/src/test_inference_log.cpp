@@ -23,12 +23,10 @@ TEST_CASE("inference log stages resolve to localized text",
                     manotete_log_stage::TranslationRequestInvalid,
                     logInferenceTranslationRequestInvalid,
                 },
-
                 {
                     manotete_log_stage::TranslationGpuAttachFailed,
                     logInferenceTranslationGpuAttachFailed,
                 },
-
                 {
                     manotete_log_stage::GpuDeviceCreateFailed,
                     logInferenceGpuDeviceCreateFailed,

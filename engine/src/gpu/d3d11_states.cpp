@@ -50,7 +50,6 @@ const std::array<vertex, 4> warmup_vertices = {
             .radii = {0.0f, 0.0f, 0.0f, 0.0f},
             .stroke = 0.0f,
         },
-
         {
             .x = 800.0f,
             .y = 0.0f,
@@ -61,7 +60,6 @@ const std::array<vertex, 4> warmup_vertices = {
             .radii = {0.0f, 0.0f, 0.0f, 0.0f},
             .stroke = 0.0f,
         },
-
         {
             .x = 800.0f,
             .y = 600.0f,
@@ -72,7 +70,6 @@ const std::array<vertex, 4> warmup_vertices = {
             .radii = {0.0f, 0.0f, 0.0f, 0.0f},
             .stroke = 0.0f,
         },
-
         {
             .x = 0.0f,
             .y = 600.0f,
@@ -155,7 +152,6 @@ d3d11_states::impl::create_depth_state() const {
                 .StencilPassOp = D3D11_STENCIL_OP_KEEP,
                 .StencilFunc = D3D11_COMPARISON_NEVER,
             },
-
         .BackFace =
             {
                 .StencilFailOp = D3D11_STENCIL_OP_KEEP,

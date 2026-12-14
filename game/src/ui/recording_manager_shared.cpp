@@ -48,7 +48,6 @@ column_boxes column_layout(const engine::ui::frame_state &frame) {
                 .w = left_content.w,
                 .h = left_content.h - engine::ui::row_height - actions_gap,
             },
-
         .actions_top = left_content.bottom() - engine::ui::row_height,
 
         .right_panel = right_panel,

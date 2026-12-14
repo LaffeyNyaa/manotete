@@ -24,7 +24,6 @@ TEST_CASE("online config model menus list every model and round-trip",
                 .stage = fields::stage::Tts,
                 .provider = "dashscope-cn-beijing",
                 .ids = &fields::tts_model_ids,
-
                 .expected =
                     {
                         "cosyvoice-v3.5-plus",
@@ -33,14 +32,12 @@ TEST_CASE("online config model menus list every model and round-trip",
                         "qwen-audio-3.1-tts-flash",
                     },
             },
-
             {
                 .stage = fields::stage::Mt,
                 .provider = "dashscope-cn-beijing",
                 .ids = &fields::mt_model_ids,
                 .expected = {"qwen-mt-plus", "qwen-mt-flash", "qwen-mt-lite"},
             },
-
             {
                 .stage = fields::stage::Mt,
                 .provider = "tokenhub-cn-guangzhou",
@@ -71,7 +68,6 @@ TEST_CASE("online config model menus list every model and round-trip",
             expected{
                 {
                     "dashscope-cn-beijing",
-
                     {
                         "qwen3.8-flash",
                         "qwen3.8-max",
@@ -79,12 +75,10 @@ TEST_CASE("online config model menus list every model and round-trip",
                         "deepseek-v4.1-flash",
                     },
                 },
-
                 {
                     "tokenhub-cn-guangzhou",
                     {"hy4-flash", "hy4", "deepseek-v4.1-flash-1017"},
                 },
-
                 {"deepseek", {"deepseek-flash"}},
         };
 

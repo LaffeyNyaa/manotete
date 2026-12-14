@@ -103,7 +103,6 @@ void add_scene_from_menu(core::state &game, data::map &target,
                                      editor.floor_y,
                                      editor.context_world_z,
                                  },
-
                              .yaw = 0.0f,
                          });
 

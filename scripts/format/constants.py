@@ -111,8 +111,14 @@ CHAR_LITERAL_PREFIXES: str = "uUL"
 
 # A brace at a line's end at block level opens a body; a brace anywhere else
 # (inside unclosed parens or mid-line) is a braced list inside one expression.
+# A braced data list is marked apart because only its row gaps are the list
+# rule's business: a lambda or control body hiding among expression braces
+# (a call argument split over lines) must not be read as a table.
 BLOCK_BRACE: str = "{"
 EXPR_BRACE: str = "{E"
+LIST_BRACE: str = "{L"
+
+EXPR_BRACES: frozenset[str] = frozenset({EXPR_BRACE, LIST_BRACE})
 
 
 # A line ending in one of these continues its statement on the next line, so a
@@ -142,6 +148,22 @@ BRACE_QUALIFIER: re.Pattern[str] = re.compile(
 
 # What a mid-line brace must follow to open a body instead of a braced list.
 BRACE_BODY_BEFORE: re.Pattern[str] = re.compile(r"(?:\b(?:else|try|do)\b|[)\]}])$")
+
+# What a spaced line-final brace must follow to be a braced list instead of a body.
+# A braced value is normally glued to its lead-in (see BRACE_BODY_GLUED); these are
+# the spaced lead-ins clang-format still writes for a list: `= {`, `,{`, `return {`.
+BRACE_LIST_BEFORE: re.Pattern[str] = re.compile(r"(?:[=,]|\b(?:return|co_return)\b)$")
+
+# A line-final brace glued to one of these opens a body whose space was left out:
+# a lambda's `[]{` or a signature's `){`. Any other character a brace touches
+# names a braced value, because `SpaceBeforeCpp11BracedList: false` keeps `x{`,
+# `values{` and `>{` tight while every body header keeps its space, and a braced
+# argument is tight against the opening paren of the call.
+BRACE_BODY_GLUED: str = ")]"
+
+# Delimiters that host a braced value: a list holds its own elements, and an open
+# call or subscript holds the braced argument written alone on its line.
+LIST_HOSTS: frozenset[str] = frozenset({LIST_BRACE, "(", "["})
 
 
 BLANK_LINE: str = ""
@@ -222,6 +244,11 @@ DEFINITION_LEADERS: set[str] = {
 
 
 CPP_DOC_PREFIXES: tuple[str, ...] = ("///", "//!", "/**")
+
+
+# Written prefixes of a comment line. A comment belongs to the line under it, so it
+# never stands as a row of a data list even when masking leaves nothing behind.
+COMMENT_START: tuple[str, ...] = ("//", "/*", "*")
 
 
 CPP_MULTI_LINE_CONSTRUCTS: set[str] = {"block", "raw"}

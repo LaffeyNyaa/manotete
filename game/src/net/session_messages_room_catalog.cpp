@@ -271,29 +271,23 @@ constexpr std::array<room_route, 7> catalog_routes = {
             .handler =
                 room_trampoline<message_catalog_entry, apply_catalog_entry>,
         },
-
         {.type = msg::CatalogEnd, .handler = apply_catalog_end},
-
         {
             .type = msg::CatalogRemove,
             .handler =
                 room_trampoline<message_catalog_remove, apply_catalog_remove>,
         },
-
         {
             .type = msg::UploadRequest,
             .handler =
                 room_trampoline<message_upload_request, apply_upload_request>,
         },
-
         {.type = msg::UploadDone, .handler = apply_upload_done},
-
         {
             .type = msg::ResourceReady,
             .handler =
                 room_trampoline<message_resource_ready, apply_resource_ready>,
         },
-
         {
             .type = msg::ResourcePart,
             .handler =

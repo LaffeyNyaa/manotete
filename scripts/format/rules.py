@@ -11,6 +11,7 @@ CPP_RULES: format.model._Rules = format.model._Rules(
     tail=format.cpp._cpp_tail,
     open_edge=format.cpp._cpp_open_edge,
     close_edge=format.cpp._cpp_close_edge,
+    list_gap=format.cpp._cpp_list_gap,
 )
 
 

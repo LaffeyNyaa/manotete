@@ -161,7 +161,6 @@ link_route direct_route(const link_card &from, const link_card &to,
                         end,
                     },
                 },
-
             .faint = faint,
         };
     }
@@ -194,7 +193,6 @@ link_route direct_route(const link_card &from, const link_card &to,
                     end,
                 },
             },
-
         .faint = faint,
     };
 }
@@ -214,7 +212,6 @@ link_route trunk_route(const link_card &upper, const link_card &lower,
                     end,
                 },
             },
-
         .faint = faint,
     };
 }
@@ -350,7 +347,6 @@ detour_corner(const link_anchor &start, const link_anchor &corner,
                         finish,
                     },
                 },
-
                 {
                     {
                         start,
