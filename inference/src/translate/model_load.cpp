@@ -19,17 +19,18 @@ struct weight_entry {
     ops::packed_weight *weight;
 };
 
-std::uint32_t read_u32(model::gguf &ctx, const char *key) {
+std::uint32_t read_u32(model::gguf &ctx, std::string_view key) {
     const std::optional<std::uint32_t> value = ctx.get_u32(key);
 
     if (!value) {
-        throw std::runtime_error(std::string("missing metadata key ") + key);
+        throw std::runtime_error(std::string("missing metadata key ") +
+                                 std::string(key));
     }
 
     return *value;
 }
 
-std::uint32_t read_u32_or(model::gguf &ctx, const char *key,
+std::uint32_t read_u32_or(model::gguf &ctx, std::string_view key,
                           std::uint32_t fallback) {
     const std::optional<std::uint32_t> value = ctx.get_u32(key);
     return value ? *value : fallback;
@@ -198,14 +199,18 @@ void model_load(model_state &state, const std::string &path) {
                 const std::string name =
                     std::format("blk.{}.{}", i, entry.suffix);
 
-                model::weight_load(ctx, name.c_str(), *entry.weight);
+                model::weight_load(ctx, name, *entry.weight);
             }
 
-            layer.attn_q_norm = model::float_load(
-                ctx, std::format("blk.{}.attn_q_norm.weight", i).c_str());
+            const std::string q_norm_name =
+                std::format("blk.{}.attn_q_norm.weight", i);
 
-            layer.attn_k_norm = model::float_load(
-                ctx, std::format("blk.{}.attn_k_norm.weight", i).c_str());
+            const std::string k_norm_name =
+                std::format("blk.{}.attn_k_norm.weight", i);
+
+            layer.attn_q_norm = model::float_load(ctx, q_norm_name);
+
+            layer.attn_k_norm = model::float_load(ctx, k_norm_name);
         }
 
         const std::optional<std::uint64_t> ffn_index =

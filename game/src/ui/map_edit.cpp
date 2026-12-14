@@ -442,7 +442,6 @@ void draw_map_edit(core::state &game) {
     if (map_data == nullptr) {
         frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
         editor::enter_map_list(game);
-
         return;
     }
 

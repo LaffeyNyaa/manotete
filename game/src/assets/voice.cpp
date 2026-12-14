@@ -353,9 +353,7 @@ void voice::prepare(const std::string &speaker_path) {
 
 std::size_t voice::prepare_pending() const {
     voice_detail::voice_runtime &runtime = impl_->runtime;
-
     std::scoped_lock lock(runtime.mutex);
-
     return runtime.prepares.size() + (runtime.preparing ? 1u : 0u);
 }
 

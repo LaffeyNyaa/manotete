@@ -137,9 +137,7 @@ void to_pcm16(const float *samples, std::size_t count, std::int16_t *out) {
 
 std::vector<std::int16_t> to_pcm16(const clip &source) {
     std::vector<std::int16_t> result(source.samples.size());
-
     to_pcm16(source.samples.data(), source.samples.size(), result.data());
-
     return result;
 }
 } // namespace manotete::engine::media

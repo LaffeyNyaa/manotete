@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -117,7 +118,8 @@ TEST_CASE("floor_label names the storey it is given", "[data]") {
 }
 
 TEST_CASE("the language tables answer only known languages", "[data]") {
-    REQUIRE(std::string(tts_code(tts_language::Zh)) == "zh");
-    REQUIRE(std::string(tts_code(tts_language::Ja)) == "ja");
-    REQUIRE(std::string(tts_name(tts_language::Ru)) == "Russian");
+    REQUIRE(tts_code(tts_language::Zh) == std::string_view("zh"));
+    REQUIRE(tts_code(tts_language::Ja) == std::string_view("ja"));
+    REQUIRE(tts_name(tts_language::Ru) == std::string_view("Russian"));
+    REQUIRE_FALSE(tts_name(tts_language::Original).has_value());
 }

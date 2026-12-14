@@ -385,7 +385,6 @@ void handle_scene_escape(core::state &game, frame_state &frame,
     if (view.music_open || view.adjacent_open) {
         view.music_open = false;
         view.adjacent_open = false;
-
         return;
     }
 
@@ -404,7 +403,6 @@ void draw_scene_edit(core::state &game) {
     if (map_data == nullptr || item == nullptr) {
         frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
         core::set_screen(game, core::screen::MapEdit);
-
         return;
     }
 

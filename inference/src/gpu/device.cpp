@@ -77,8 +77,8 @@ std::uint64_t device::impl::fingerprint() {
     std::uint64_t value = 0xcbf29ce484222325ull;
 
     value = hash(hash_input{
-        .data = shader_cache_format,
-        .size = std::strlen(shader_cache_format),
+        .data = shader_cache_format.data(),
+        .size = shader_cache_format.size(),
         .seed = value,
     });
 

@@ -279,7 +279,6 @@ float text_engine::caret_offset(std::string_view text, const text_style &style,
 
     while (cursor < text.size() && cursor < byte_offset) {
         const utf8_codepoint decoded = utf8_decode(text, cursor);
-
         position += advance_of(state, face, decoded.code, size);
         cursor += decoded.length;
     }
@@ -336,7 +335,6 @@ void text_engine::prebake_now(std::span<const std::uint32_t> codepoints) {
 
 void text_engine::begin_prebake(std::span<const std::uint32_t> codepoints) {
     text_engine_state &state = impl_->state;
-
     state.prebake_codepoints.assign(codepoints.begin(), codepoints.end());
     queue_prebake(state);
 }
@@ -363,7 +361,6 @@ void text_engine::advance_prebake(std::uint64_t budget_microseconds) {
 
 void text_engine::begin_frame() {
     text_engine_state &state = impl_->state;
-
     rebuild_atlas(state);
     drain_glyphs(state, text_detail::glyph_pack_budget_microseconds);
 }

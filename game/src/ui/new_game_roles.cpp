@@ -568,7 +568,6 @@ void cancel_role_modal(core::state &game) {
     if (state == nullptr) {
         game.lobby.prepared_roles = game.lobby.prepared_snapshot;
         game.lobby.role_list_open = false;
-
         return;
     }
 

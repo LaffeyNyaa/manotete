@@ -94,7 +94,7 @@ package_result export_script(const data::store &data,
     std::vector<engine::platform::archive::entry> package_entries;
 
     package_entries.push_back({
-        .name = manifest_name,
+        .name = std::string(manifest_name),
         .bytes = std::vector<std::uint8_t>(manifest_text.begin(),
                                            manifest_text.end()),
     });

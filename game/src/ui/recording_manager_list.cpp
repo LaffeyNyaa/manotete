@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <ranges>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -187,17 +188,22 @@ void draw_actions(core::state &game, frame_state &frame,
                               key::recordingFilter, "manoteterecord");
 
             break;
-        case 3:
+
+        case 3: {
             state.pending_action = recording_manager_state::action::Export;
             game.recording_export_index = state.selected;
 
-            core::open_save_dialog(
-                game, core::dialog_kind::RecordingExport, key::recordingFilter,
-                "manoteterecord",
-                game.recordings->entries().at(state.selected).name +
-                    recording::package_extension);
+            std::string suggested =
+                game.recordings->entries().at(state.selected).name;
+
+            suggested += recording::package_extension;
+
+            core::open_save_dialog(game, core::dialog_kind::RecordingExport,
+                                   key::recordingFilter, "manoteterecord",
+                                   suggested);
 
             break;
+        }
         default:
             break;
         }

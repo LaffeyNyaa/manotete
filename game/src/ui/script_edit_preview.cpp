@@ -186,7 +186,6 @@ void end_script_preview(core::state &game) {
     if (state.export_mode) {
         finish_preview_content(game, state);
         state.black = preview_black{};
-
         return;
     }
 

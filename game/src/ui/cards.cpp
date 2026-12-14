@@ -118,7 +118,6 @@ void draw_image(frame_state &frame, const rect &content, const card_view &card,
     if (card.fit == card_fit::Cover) {
         style.cover = true;
         frame.draw->image(card.image, content, style, card.image_aspect);
-
         return;
     }
 

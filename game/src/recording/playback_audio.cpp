@@ -116,9 +116,7 @@ void playback_audio::resume(const play::room &room, std::uint64_t time_ms,
 
 void playback_audio::stop() {
     impl_->history->stop();
-
     playback_detail::stop_owner_voices(impl_->audio, impl_.get());
-
     impl_->timeline->stop();
 }
 

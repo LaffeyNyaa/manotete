@@ -7,6 +7,7 @@
 #include <cstring>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #ifdef _WIN32
@@ -33,7 +34,7 @@ std::uint64_t hash(const hash_input &input) {
 }
 
 namespace {
-std::string cache_concat(const std::string &first, const std::string &second) {
+std::string cache_concat(std::string_view first, std::string_view second) {
     const bool separator = !first.empty() && first.back() != '/' &&
                            first.back() != '\\' && !second.empty() &&
                            second.front() != '/';
@@ -69,17 +70,17 @@ std::wstring cache_utf16(const std::string &text) {
 #endif
 } // namespace
 
-std::string cache_join(const std::string &directory, const std::string &name) {
+std::string cache_join(std::string_view directory, std::string_view name) {
     return cache_concat(directory, name);
 }
 
 std::string cache_directory() {
 #ifdef _WIN32
     const char *base = std::getenv("APPDATA");
-    const char *tail = "/Manotete/Manotete/cache/inference-shaders";
+    std::string_view tail = "/Manotete/Manotete/cache/inference-shaders";
 #else
     const char *base = std::getenv("XDG_DATA_HOME");
-    const char *tail = "/Manotete/Manotete/cache/inference-shaders";
+    std::string_view tail = "/Manotete/Manotete/cache/inference-shaders";
 
     if (base == nullptr || *base == '\0') {
         base = std::getenv("HOME");

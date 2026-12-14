@@ -361,7 +361,6 @@ void playback::impl::sync_music(std::uint32_t index, bool forced) {
     if (game->transition_pending) {
         music_playing_last = game->audio->music_active();
         music_sync_deferred = true;
-
         return;
     }
 

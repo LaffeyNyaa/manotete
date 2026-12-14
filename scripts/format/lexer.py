@@ -323,7 +323,11 @@ def _blank_run_deletions(
     blocks: format.model._Blocks,
     rules: format.model._Rules,
 ) -> set[int]:
-    """Remove the blanks inside a statement's continuation or at a control edge."""
+    """Remove the blanks inside a statement's continuation or at a control edge.
+
+    A body marked tight loses the blanks between its steps too, because its
+    steps read as one thought.
+    """
     deletes: set[int] = set()
     index = 0
 
@@ -353,16 +357,14 @@ def _blank_run_deletions(
             previous in blocks.continuations
             or rules.open_edge(state, blocks, previous)
             or rules.close_edge(state, blocks, following)
-            or _in_two_statement_body(blocks, previous, following)
+            or _in_tight_body(blocks, previous, following)
         ):
             deletes.update(run)
 
     return deletes
 
 
-def _in_two_statement_body(
-    blocks: format.model._Blocks, previous: int, following: int
-) -> bool:
+def _in_tight_body(blocks: format.model._Blocks, previous: int, following: int) -> bool:
     """Return True when the blank sits inside a body that must stay tight."""
     return any(
         start < previous and following < end for start, end in blocks.tight.items()

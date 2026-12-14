@@ -367,9 +367,7 @@ void handle_text_area_keys(text_area_session &session) {
 
     if (!frame.text_input.empty()) {
         const std::string incoming = strip_carriage_returns(frame.text_input);
-
         frame.text_input.clear();
-
         insert_typed_text(session, incoming);
     }
 }

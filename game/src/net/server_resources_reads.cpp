@@ -115,7 +115,6 @@ void republish_resource(server_state &state, const resource_read &job) {
         fresh != nullptr) {
         fresh->available = true;
         fresh->path = job.path;
-
         state.announce_available(*fresh);
     }
 }

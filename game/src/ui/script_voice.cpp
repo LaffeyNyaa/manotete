@@ -130,7 +130,6 @@ make_job(core::state &game, const data::script_document &script,
 void finish_job(job_manager &state, const std::shared_ptr<voice_job> &job) {
     {
         const std::scoped_lock lock(state.mutex);
-
         std::erase(state.running, job);
         state.done.push_back(job);
     }

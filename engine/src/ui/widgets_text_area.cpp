@@ -384,9 +384,7 @@ void handle_text_area_scroll(text_area_session &session,
     around the area. */
 text_style text_area_visible_style(const text_area_session &session) {
     text_style visible = session.style;
-
     visible.tint = theme::body_text.scaled_alpha(session.alpha);
-
     return visible;
 }
 

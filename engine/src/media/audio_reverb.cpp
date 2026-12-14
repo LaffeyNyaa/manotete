@@ -230,7 +230,6 @@ struct voice_reverb::impl {
 
     static void clear_comb(comb_filter &comb) {
         std::ranges::fill(comb.buffer, 0.0f);
-
         comb.cursor = 0;
         comb.damped = 0.0f;
     }
@@ -272,7 +271,6 @@ float voice_reverb::send(float sample, reverb_send mode, wall_filter &filter,
 
 void voice_reverb::frame(const stereo_frame &stereo) {
     const float wet = impl_->process_wall() + impl_->process_indoor();
-
     *stereo.left += wet;
     *stereo.right += wet;
 }

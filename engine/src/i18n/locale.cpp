@@ -69,7 +69,6 @@ void append_codepoints(std::string_view text, std::vector<std::uint32_t> &out) {
 
     while (offset < text.size()) {
         const core::utf8_codepoint decoded = core::utf8_decode(text, offset);
-
         out.push_back(decoded.code);
         offset += decoded.length;
     }
@@ -78,7 +77,6 @@ void append_codepoints(std::string_view text, std::vector<std::uint32_t> &out) {
 std::vector<std::uint32_t> normalize(std::vector<std::uint32_t> values) {
     std::ranges::sort(values);
     values.erase(std::ranges::unique(values).begin(), values.end());
-
     return values;
 }
 
@@ -287,7 +285,6 @@ std::vector<std::uint32_t> codepoints() {
 
 std::vector<std::uint32_t> codepoints_of(std::string_view text) {
     std::vector<std::uint32_t> result;
-
     append_codepoints(text, result);
     return normalize(std::move(result));
 }

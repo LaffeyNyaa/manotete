@@ -365,7 +365,6 @@ void stop_voices(audio_state &state, const void *owner) {
     if (owner == nullptr) {
         state.channels.clear();
         state.reverb.reset();
-
         return;
     }
 

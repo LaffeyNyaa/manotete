@@ -4,13 +4,17 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include "manotete/inference/log.h"
 #include "manotete/inference/model/gguf_state.h"
 
 namespace manotete::inference::model {
 namespace {
-constexpr const char *alignment_key = "general.alignment";
+/** The gguf key that carries the tensor alignment; the view carries the
+    length with the key, so the lookup never measures it. */
+constexpr std::string_view alignment_key = "general.alignment";
+
 constexpr std::uint64_t default_alignment = 32;
 constexpr std::array<char, 4> magic = {'G', 'G', 'U', 'F'};
 

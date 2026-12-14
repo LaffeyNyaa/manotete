@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include "manotete/game/data/model.h"
 
@@ -55,6 +56,10 @@ package_result import_character(const store &data,
                                 const std::string &package_path, bool overwrite,
                                 std::string &imported_id);
 
-inline constexpr const char *map_package_extension = ".manotetemap";
-inline constexpr const char *character_package_extension = ".manotetecharacter";
+/** The suffix an exported package carries, so a file the user typed by hand
+    keeps the name the importer looks for. */
+inline constexpr std::string_view map_package_extension = ".manotetemap";
+
+inline constexpr std::string_view character_package_extension =
+    ".manotetecharacter";
 } // namespace manotete::game::data

@@ -118,7 +118,6 @@ TEST_CASE("approach and ease converge without overshooting", "[core]") {
 
         for (int step = 0; step < 500 && value != 1.0f; ++step) {
             const float next = ease(value, 1.0f, 0.016f, 4.0f);
-
             monotonic = monotonic && next >= value && next <= 1.0f;
             value = next;
         }

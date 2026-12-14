@@ -379,7 +379,6 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
     if (opacity <= 0.0f) {
         state.menus_kind = menu_option_kind::None;
         state.menu_rows.clear();
-
         return;
     }
 

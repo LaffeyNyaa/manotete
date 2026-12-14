@@ -212,7 +212,6 @@ void queue_prebake(text_engine_state &state) {
 
     for (std::size_t offset = 0; offset < interface_symbols.size();) {
         const utf8_codepoint decoded = utf8_decode(interface_symbols, offset);
-
         queue.push_back(decoded.code);
         offset += decoded.length;
     }

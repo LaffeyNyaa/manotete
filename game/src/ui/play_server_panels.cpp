@@ -287,7 +287,6 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
 void draw_server(core::state &game, frame_state &frame, play_state &state,
                  float opacity) {
     const rect body = overlay_body(frame);
-
     draw_server_summary(game, frame, body, opacity);
     draw_server_table(game, frame, state, body, opacity);
 }
@@ -491,7 +490,6 @@ void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
     if (submit) {
         if (play::driver *driver = core::active_play_driver(game)) {
             driver->submit_admin_login(state.admin_password);
-
             state.admin_password.clear();
             state.admin_modal_open = false;
         }
@@ -567,7 +565,6 @@ void draw_broadcast_modal(core::state &game, frame_state &frame,
     if (submit && !state.broadcast_text.empty()) {
         if (play::driver *driver = core::active_play_driver(game)) {
             driver->submit_broadcast(state.broadcast_text);
-
             state.broadcast_text.clear();
             state.broadcast_modal_open = false;
         }

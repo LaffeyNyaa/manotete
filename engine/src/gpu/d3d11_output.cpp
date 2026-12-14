@@ -39,7 +39,10 @@ using d3d11_detail::com_out;
 using d3d11_detail::iid_of;
 using d3d11_detail::release;
 
-constexpr const char *shader_cache_format = "manoteted3d11";
+/** Marks the cached shaders as belonging to this backend; a view because the
+    fingerprint hashes it without copying. */
+constexpr std::string_view shader_cache_format = "manoteted3d11";
+
 constexpr std::array<float, 4> clear_color = {0.086f, 0.071f, 0.122f, 1.0f};
 constexpr int max_capture_dimension = 8192;
 } // namespace
@@ -76,8 +79,8 @@ struct d3d11_output::impl {
 };
 
 std::uint64_t d3d11_output::impl::fingerprint() const {
-    std::uint64_t hash = core::fnv1a_bytes(shader_cache_format,
-                                           std::strlen(shader_cache_format));
+    std::uint64_t hash = core::fnv1a_bytes(shader_cache_format.data(),
+                                           shader_cache_format.size());
 
     hash = core::fnv1a_bytes(
         static_cast<const std::uint8_t *>(shaders::ui_vert_cso),
@@ -122,7 +125,6 @@ void d3d11_output::impl::snapshot_adapter() {
                                        com_out(&adapter1)))) {
         adapter->Release();
         dxgi_device->Release();
-
         return;
     }
 

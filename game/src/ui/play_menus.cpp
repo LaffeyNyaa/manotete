@@ -61,7 +61,6 @@ void draw_text_shadow(frame_state &frame, std::string_view text,
 button_style hud_button_style() {
     button_style style;
     style.font_size = hud_size;
-
     return style;
 }
 
@@ -391,7 +390,6 @@ void draw_play_menus(core::state &game, frame_state &frame, play_state &state) {
     if (core::active_play_room(game)->script.active) {
         play::close_menus(state);
         draw_play_dialog(game, frame, state);
-
         return;
     }
 

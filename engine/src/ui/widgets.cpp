@@ -67,7 +67,6 @@ float caret_opacity(frame_state &frame, widget_state &state, bool focused,
     if (selecting || restart) {
         state.caret_phase = 0.0f;
         state.caret_opacity = 1.0f;
-
         return 1.0f;
     }
 

@@ -18,8 +18,8 @@ namespace manotete::game::script {
 using json = nlohmann::ordered_json;
 
 inline constexpr int package_version = 1;
-inline constexpr const char *manifest_name = "manifest.json";
-inline constexpr const char *asset_prefix = "assets/";
+inline constexpr std::string_view manifest_name = "manifest.json";
+inline constexpr std::string_view asset_prefix = "assets/";
 
 /** One file an import replaces, kept so a later failure can restore it or
     delete a file that did not exist before. */

@@ -22,9 +22,7 @@ void append_unknown_byte_escape(const token_data &token,
 
     for (std::uint64_t i = 0; i < utf8_length; i++) {
         const auto raw = static_cast<std::uint8_t>(utf8.at(i));
-
         out.push_back(hex.at(static_cast<std::uint32_t>(raw) >> 4u));
-
         out.push_back(hex.at(raw & 0x0Fu));
     }
 

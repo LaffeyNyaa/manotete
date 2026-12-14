@@ -1,5 +1,6 @@
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/paths.h"
@@ -18,7 +19,7 @@
 
 namespace manotete::game::core {
 namespace {
-constexpr const char *settings_file_name = "settings.json";
+constexpr std::string_view settings_file_name = "settings.json";
 } // namespace
 
 state_handle open_headless_state() { return std::make_unique<state>(); }

@@ -581,8 +581,11 @@ const owned_resource *owned_find_rel(const session &session,
 
 void release_character(session &session, session_player &player);
 
-const char *resource_path(const session &session, std::uint32_t owner,
-                          const std::string &rel);
+/** The cached file path of a resource, or an empty view when the room does
+    not hold the file yet. The view borrows from the session, so it stays
+    valid only as long as the session does. */
+std::string_view resource_path(const session &session, std::uint32_t owner,
+                               const std::string &rel);
 
 void map_clear(session_map &map);
 

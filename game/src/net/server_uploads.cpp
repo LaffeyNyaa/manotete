@@ -127,7 +127,6 @@ void server_state::service_uploads() {
             provider simply has nothing to do until that transfer lands. */
         if (!waiting_on_other) {
             peer.uploads_complete = true;
-
             const std::uint32_t empty = 0;
             send(peer.id, msg::UploadDone, &empty, sizeof(empty));
         }

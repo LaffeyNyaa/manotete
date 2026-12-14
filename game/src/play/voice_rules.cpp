@@ -24,9 +24,7 @@ constexpr std::uint64_t indoor_echo_bit = 1ULL << scene_shift;
 
 std::uint64_t pack_voice_context(const voice_context &source) {
     const std::uint64_t scene = static_cast<std::uint32_t>(source.scene);
-
     const std::uint64_t indoor = source.indoor_echo ? indoor_echo_bit : 0ULL;
-
     return scene | indoor;
 }
 

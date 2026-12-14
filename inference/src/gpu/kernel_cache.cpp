@@ -15,7 +15,10 @@
 
 namespace manotete::inference::gpu {
 namespace {
-constexpr const char *meta_name = "kernels.meta";
+/** Name of the metadata file inside the cache directory; the view carries the
+    length along, so the join never measures the name again. */
+constexpr std::string_view meta_name = "kernels.meta";
+
 constexpr std::uint32_t blob_magic = 0x4d414e4fu;
 constexpr std::uint32_t blob_version = 1u;
 
@@ -93,8 +96,10 @@ void kernel_cache::store(backend_state &state, std::span<const kernel> kernels,
 
             const std::vector<unsigned char> blob(cells.begin(), cells.end());
 
-            const std::string path = cache_join(
-                impl_->directory, std::format("k_{}.bin", entry.shader->name));
+            const std::string file_name =
+                std::format("k_{}.bin", entry.shader->name);
+
+            const std::string path = cache_join(impl_->directory, file_name);
 
             const std::size_t total = sizeof(kernel_blob) + blob_size;
             std::vector<unsigned char> buffer(total);
@@ -127,8 +132,9 @@ void *kernel_cache::import(backend_state &state, std::string_view name) {
         return nullptr;
     }
 
-    const std::string path =
-        cache_join(impl_->directory, std::format("k_{}.bin", name));
+    const std::string file_name = std::format("k_{}.bin", name);
+
+    const std::string path = cache_join(impl_->directory, file_name);
 
     std::vector<std::uint8_t> data;
     void *kernel = nullptr;

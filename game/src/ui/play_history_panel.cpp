@@ -132,9 +132,7 @@ history_layout_entry measure_history_entry(const play::history_line &entry,
             });
     } else {
         history_block block;
-
         block.text = entry.text;
-
         measured.blocks.push_back(std::move(block));
     }
 
@@ -310,7 +308,6 @@ void draw_history_block(play_state &state, frame_state &frame, const rect &body,
     if (playing) {
         paint.driver->stop_history_voice();
         state.history_voice_utterance = 0;
-
         return;
     }
 

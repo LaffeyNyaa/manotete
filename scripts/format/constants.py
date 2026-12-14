@@ -227,6 +227,11 @@ CPP_DOC_PREFIXES: tuple[str, ...] = ("///", "//!", "/**")
 CPP_MULTI_LINE_CONSTRUCTS: set[str] = {"block", "raw"}
 
 
+# A body with at most this many statements keeps no blank line between them:
+# a blank inside a two- or three-step body reads as a seam that is not there.
+TIGHT_BODY_MAX_STATEMENTS: int = 3
+
+
 CMAKE_BRACKET_ARGUMENT: re.Pattern[str] = re.compile(r"\[(=*)\[")
 
 

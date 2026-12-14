@@ -253,9 +253,7 @@ void update_progress(session &session_data) {
 
         if (session_data.boot == boot_step::VoiceClone) {
             const voice_prep_state prep = voice_prep_progress(session_data);
-
             voice_progress_text(prep, title, detail.data(), detail.size());
-
             break;
         }
 
@@ -330,9 +328,7 @@ void update_progress(session &session_data) {
 
     case loading_phase::Wait: {
         target = 0.99f;
-
         wait_progress(session_data, title, detail.data(), detail.size());
-
         break;
     }
     default:

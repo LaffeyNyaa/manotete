@@ -184,7 +184,6 @@ actor_expression_options(script_state &view, const data::character *character) {
     if (lists.expressions.size() < actor_expression_cache_limit) {
         lists.expressions.reserve(actor_expression_cache_limit);
         lists.expressions.emplace_back(key, std::move(options));
-
         return lists.expressions.back().second;
     }
 

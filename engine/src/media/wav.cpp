@@ -27,7 +27,6 @@ constexpr std::array<std::uint8_t, 4> data_tag = {'d', 'a', 't', 'a'};
 std::uint16_t encode_mono16(float sample) {
     const float value = std::clamp(sample, -1.0f, 1.0f);
     const auto pcm = static_cast<std::int16_t>(value * wav_peak);
-
     return static_cast<std::uint16_t>(pcm);
 }
 } // namespace
@@ -62,7 +61,6 @@ std::vector<std::uint8_t> wav_encode_mono16(std::span<const float> samples,
 
     for (const float sample : samples) {
         const std::size_t slot = wav_header_size + (index * 2u);
-
         core::put_u16_le(header.subspan(slot, 2).data(), encode_mono16(sample));
         ++index;
     }

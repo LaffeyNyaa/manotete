@@ -15,7 +15,6 @@ namespace manotete::game::ui::script_edit {
 data::script_document *current_script(core::state &game) {
     const std::size_t index = game.script_editor.script_index;
     auto &scripts = game.data->scripts();
-
     return index < scripts.size() ? &scripts.at(index) : nullptr;
 }
 

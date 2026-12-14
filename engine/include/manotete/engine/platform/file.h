@@ -41,9 +41,10 @@ bool exists(const std::string &path);
 bool is_directory(const std::string &path);
 
 /** Sorted names inside `directory` matching `pattern` so ids keep one order on
-    every filesystem; a missing folder yields none because it starts empty. */
+    every filesystem; a missing folder yields none because it starts empty.
+    The pattern is a view because it is only read by the glob. */
 std::vector<std::string> entries(const std::string &directory,
-                                 const char *pattern = "*",
+                                 std::string_view pattern = "*",
                                  entry_filter filter = entry_filter::All);
 
 /** Android delivers picked files as content:// URIs, which no stdio path API

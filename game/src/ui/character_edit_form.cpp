@@ -180,9 +180,7 @@ void commit_character_name(core::state &game, character_state &view,
 
     if (!failure.empty()) {
         store_text(view.name.data(), view.name.size(), entry.name);
-
         report_name_error(game, failure, std::string(value));
-
         return;
     }
 

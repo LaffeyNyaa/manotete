@@ -63,7 +63,6 @@ std::size_t matmul_block_bytes(weight_type type) {
 int matmul_row_block(int in_dim) {
     int rows = std::max(matmul_block_floats / in_dim, 1);
     rows = std::min(rows, matmul_block_max_rows);
-
     return rows;
 }
 

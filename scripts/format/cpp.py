@@ -229,11 +229,13 @@ def _mark_tight_bodies(
     blocks: format.model._Blocks,
     spans: list[tuple[int, int]],
 ) -> None:
-    """Flag function and control bodies that hold exactly two one-line statements.
+    """Flag function and control bodies that hold a few one-line statements.
 
-    A body this short stays tight: a blank line between its two statements reads
-    as a needless seam, so the deletion pass drops it. Definition bodies without
-    a parameter list (namespaces, classes) keep their spacing.
+    A body this short stays tight: a blank line between its steps reads as a
+    needless seam, so the deletion pass drops it. The rule needs every step to
+    be one line, because a wrapped statement or a nested block already marks
+    the seam as real structure. Definition bodies without a parameter list
+    (namespaces, classes) keep their spacing.
     """
     owner: dict[int, int] = {}
 
@@ -255,7 +257,9 @@ def _mark_tight_bodies(
             if owner.get(line) == start and format.lexer._is_code(line, state)
         ]
 
-        if len(body) == 2 and body[0] in single and body[1] in single:
+        if 2 <= len(body) <= format.constants.TIGHT_BODY_MAX_STATEMENTS and all(
+            line in single for line in body
+        ):
             blocks.tight[start] = end
 
 

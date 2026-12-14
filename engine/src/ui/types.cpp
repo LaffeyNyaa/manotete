@@ -73,9 +73,7 @@ widget_id widget_key(std::string_view name) { return core::fnv1a(name); }
 
 widget_id widget_key(std::string_view name, std::size_t index) {
     const std::string suffix = "#" + std::to_string(index);
-
     const std::uint64_t seed = core::fnv1a(std::string_view{suffix});
-
     return core::fnv1a(name, seed);
 }
 

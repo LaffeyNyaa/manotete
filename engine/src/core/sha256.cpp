@@ -111,7 +111,6 @@ void transform(sha256_state &state, std::span<const std::uint8_t> block) {
 
 void init(sha256_state &state) {
     state.state = initial;
-
     state.bit_count = 0;
     state.buffer_size = 0;
 }
@@ -253,7 +252,6 @@ std::string sha256_hex(const sha256_digest &hash) {
 
     for (std::uint8_t byte : hash) {
         const std::uint32_t value = byte;
-
         out.push_back(digits.at(value >> 4u));
         out.push_back(digits.at(value & 0x0fu));
     }

@@ -489,7 +489,7 @@ void open_save_dialog(state &game, dialog_kind kind,
 /** Builds a safe package file name from an entity name and id. */
 std::string package_export_filename(const std::string &name,
                                     const std::string &id,
-                                    const char *extension);
+                                    std::string_view extension);
 
 /** Closes the active package dialog and cancels a pending import when needed.
  */

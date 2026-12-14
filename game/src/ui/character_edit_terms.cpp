@@ -238,7 +238,6 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
         // list opens at the first row instead of somewhere mid-list.
         if (!game.character_editor.terms_modal_open) {
             widget_state &scroll = frame.state(widget_key("terms-scroll"));
-
             scroll.scroll = 0.0f;
             scroll.scroll_shown = 0.0f;
         }

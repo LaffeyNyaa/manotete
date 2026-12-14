@@ -1,6 +1,5 @@
 #include "manotete/engine/core/digest_memo.h"
 
-#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -11,6 +10,7 @@
 #include <ranges>
 #include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -20,14 +20,17 @@
 
 namespace manotete::engine::core {
 namespace {
-constexpr std::array<char, sizeof("MANOTETEDMEM")> memo_magic = {
-    "MANOTETEDMEM",
-};
+/** The marker that opens every memo file. A view because the bytes are only
+    ever compared and copied, never owned. */
+constexpr std::string_view memo_magic = "MANOTETEDMEM";
 
 constexpr std::uint32_t memo_revision = 1;
-constexpr std::array<char, sizeof(".bin")> memo_extension = {".bin"};
 
-constexpr std::size_t magic_size = sizeof(memo_magic) - 1;
+/** The suffix of a memo file, derived from its digest. A view because it is
+    only ever appended to the digest's hex form. */
+constexpr std::string_view memo_extension = ".bin";
+
+constexpr std::size_t magic_size = memo_magic.size();
 constexpr std::size_t revision_size = sizeof(std::uint32_t);
 constexpr std::size_t width_size = sizeof(std::uint64_t);
 constexpr std::size_t digest_size = sizeof(sha256_digest);
@@ -164,9 +167,7 @@ sha256_digest digest_memo::digest(const std::string &path) {
 
     if (stamp.has_value()) {
         stamp->digest = result;
-
         const std::vector<std::uint8_t> bytes = digest_memo_encode(*stamp);
-
         platform::file::write(memo_path, bytes.data(), bytes.size());
     }
 

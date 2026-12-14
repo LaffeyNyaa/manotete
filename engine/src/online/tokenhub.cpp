@@ -19,8 +19,11 @@
 
 namespace manotete::engine::online {
 namespace {
-constexpr const char *base_url = "https://tokenhub.tencentmaas.com";
-constexpr const char *translation_path = "/v1/api/translations";
+/** The provider's base address and the path of its translation service, as
+    views because a request only ever reads the pair it picked. */
+constexpr std::string_view base_url = "https://tokenhub.tencentmaas.com";
+
+constexpr std::string_view translation_path = "/v1/api/translations";
 constexpr std::size_t reference_limit = 10;
 
 struct language_code {

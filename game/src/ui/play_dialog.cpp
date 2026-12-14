@@ -129,9 +129,7 @@ bool preset_available(core::state &game, const play::room &room) {
     buffer so the dialog does not allocate a string for it every frame. */
 const std::string &self_tone_label(play_state &state) {
     std::string &label = state.tone_label;
-
     label.assign(data::tts_tone_label(state.tone));
-
     return label;
 }
 

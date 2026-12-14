@@ -6,16 +6,18 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "manotete/inference/ops/weights.h"
 
 namespace manotete::inference::model {
-void weight_load(gguf &ctx, const char *name, ops::packed_weight &out) {
+void weight_load(gguf &ctx, std::string_view name, ops::packed_weight &out) {
     const std::optional<std::uint64_t> index = ctx.find_tensor(name);
 
     if (!index) {
-        throw std::runtime_error(std::string("missing tensor ") + name);
+        throw std::runtime_error(std::string("missing tensor ") +
+                                 std::string(name));
     }
 
     const gguf_tensor &tensor = ctx.tensor(*index);
@@ -35,7 +37,7 @@ void weight_load(gguf &ctx, const char *name, ops::packed_weight &out) {
         break;
     default:
         throw std::runtime_error(std::string("unsupported tensor type in ") +
-                                 name);
+                                 std::string(name));
     }
 
     out.data = nullptr;
@@ -65,11 +67,12 @@ void weight_destroy(ops::packed_weight &weight) {
     weight.data = nullptr;
 }
 
-std::vector<float> float_load(gguf &ctx, const char *name) {
+std::vector<float> float_load(gguf &ctx, std::string_view name) {
     const std::optional<std::uint64_t> index = ctx.find_tensor(name);
 
     if (!index) {
-        throw std::runtime_error(std::string("missing tensor ") + name);
+        throw std::runtime_error(std::string("missing tensor ") +
+                                 std::string(name));
     }
 
     return ctx.read_tensor_float(ctx.tensor(*index));

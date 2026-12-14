@@ -126,7 +126,6 @@ void draw_role_rows(frame_state &frame, play_state &state,
         if (draw_row_face(frame, row_id, row_box, choosable, false, opacity)) {
             state.bots_denial = net::bot_add_reason::None;
             state.bots_add_pending = true;
-
             driver->submit_bot_add(role);
         }
 

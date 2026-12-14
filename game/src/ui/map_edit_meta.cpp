@@ -97,9 +97,7 @@ void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
 
     if (!failure.empty()) {
         store_text(view.name.data(), view.name.size(), map_data.name);
-
         report_name_error(game, failure, value);
-
         return;
     }
 

@@ -25,7 +25,6 @@ constexpr float return_menu_confirm_speed = 5.0f;
 bool consume_enter(frame_state &frame) {
     const bool enter = frame.consume_key(SDLK_RETURN);
     const bool keypad_enter = frame.consume_key(SDLK_KP_ENTER);
-
     return enter || keypad_enter;
 }
 

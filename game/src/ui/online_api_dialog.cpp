@@ -293,7 +293,6 @@ bool online_api_dialog::dropdown_open(const online_api_state &state,
 void online_api_dialog::close_dropdowns(online_api_state &state,
                                         online_config_dialog dialog) {
     online_config_modal &modal = config_modal(state, dialog);
-
     modal.provider_open = false;
     modal.model_open = false;
 }

@@ -26,13 +26,15 @@
 
 namespace manotete::engine::online {
 namespace {
-constexpr const char *dashscope_chat_url =
+/** The provider endpoints, as views because a chat run only ever reads the
+    one it picked. */
+constexpr std::string_view dashscope_chat_url =
     "https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions";
 
-constexpr const char *tokenhub_chat_url =
+constexpr std::string_view tokenhub_chat_url =
     "https://tokenhub.tencentmaas.com/v1/chat/completions";
 
-constexpr const char *deepseek_chat_url =
+constexpr std::string_view deepseek_chat_url =
     "https://api.deepseek.com/chat/completions";
 
 constexpr std::size_t error_excerpt_limit = 512;
@@ -83,7 +85,7 @@ std::string error_message_of(const nlohmann::json &error) {
     return {};
 }
 
-std::string chat_endpoint(const std::string &provider) {
+std::string_view chat_endpoint(const std::string &provider) {
     if (provider == dashscope_provider_id) {
         return dashscope_chat_url;
     }
@@ -478,7 +480,7 @@ chat_result chat_client::complete(
     const std::vector<chat_tool> &tools, const std::function<bool()> &cancelled,
     const std::function<void(std::string_view)> &on_reasoning,
     const std::function<void(std::string_view)> &on_content) {
-    const std::string endpoint = chat_endpoint(options.provider);
+    const std::string endpoint{chat_endpoint(options.provider)};
 
     const std::string api_key =
         resolve_api_key(options.provider, options.api_key);

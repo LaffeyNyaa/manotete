@@ -26,7 +26,10 @@
 namespace manotete::engine::core {
 namespace {
 constexpr std::size_t max_log_files = 8;
-constexpr const char *log_subdirectory = "logs";
+
+/** The folder the log files live in, under the user data directory. A view
+    because it is only ever joined onto that directory. */
+constexpr std::string_view log_subdirectory = "logs";
 
 struct calendar {
     int year = 1970;

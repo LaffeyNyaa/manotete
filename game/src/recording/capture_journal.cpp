@@ -589,12 +589,10 @@ bool capture_journal::finished() const { return impl_->finished(); }
 
 bool capture_journal::wait_finished(std::chrono::milliseconds timeout) const {
     const bool waited = impl_->wait_finished(timeout);
-
     // The failing settle ran on a worker that could not allocate its log line,
     // so this last main-thread pass writes it before the recorder drops the
     // journal.
     impl_->flush_settle_warning();
-
     return waited;
 }
 } // namespace manotete::game::recording::recorder_detail

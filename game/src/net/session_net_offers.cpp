@@ -5,6 +5,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "manotete/engine/core/log.h"
@@ -165,16 +166,18 @@ void queue_offer(session &session_data, const std::string &rel,
     session_data.manifest_sent = false;
 }
 
-const char *resource_path(const session &session_data, std::uint32_t owner,
-                          const std::string &rel) {
-    static constexpr const char *empty = "";
+std::string_view resource_path(const session &session_data, std::uint32_t owner,
+                               const std::string &rel) {
+    static constexpr std::string_view empty;
 
     if (rel.empty()) {
         return empty;
     }
 
     const resource_entry *entry = session_data.resources->find_rel(owner, rel);
-    return entry != nullptr && entry->available ? entry->path.c_str() : empty;
+
+    return entry != nullptr && entry->available ? std::string_view{entry->path}
+                                                : empty;
 }
 
 namespace {

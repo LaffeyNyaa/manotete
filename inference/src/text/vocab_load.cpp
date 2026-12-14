@@ -13,10 +13,13 @@
 
 namespace manotete::inference::text {
 namespace {
-constexpr const char *kv_tokens = "tokenizer.ggml.tokens";
-constexpr const char *kv_scores = "tokenizer.ggml.scores";
-constexpr const char *kv_token_type = "tokenizer.ggml.token_type";
-constexpr const char *kv_merges = "tokenizer.ggml.merges";
+/** The gguf keys the vocabulary tables live under; a view carries the length
+    with each name, so no lookup has to measure it. */
+constexpr std::string_view kv_tokens = "tokenizer.ggml.tokens";
+
+constexpr std::string_view kv_scores = "tokenizer.ggml.scores";
+constexpr std::string_view kv_token_type = "tokenizer.ggml.token_type";
+constexpr std::string_view kv_merges = "tokenizer.ggml.merges";
 
 std::uint64_t table_capacity_for(std::uint64_t entries) {
     std::uint64_t capacity = 16;

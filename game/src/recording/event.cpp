@@ -17,12 +17,12 @@ namespace {
 using json = nlohmann::ordered_json;
 namespace fields = json_fields;
 
-constexpr const char *kind_room = "room";
-constexpr const char *kind_chat = "chat";
-constexpr const char *kind_voice = "voice";
-constexpr const char *kind_voice_status = "voiceStatus";
-constexpr const char *kind_music = "music";
-constexpr const char *kind_unknown = "unknown";
+constexpr std::string_view kind_room = "room";
+constexpr std::string_view kind_chat = "chat";
+constexpr std::string_view kind_voice = "voice";
+constexpr std::string_view kind_voice_status = "voiceStatus";
+constexpr std::string_view kind_music = "music";
+constexpr std::string_view kind_unknown = "unknown";
 
 json player_to_json(const net::message_player &player) {
     json item;

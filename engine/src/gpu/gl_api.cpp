@@ -51,7 +51,6 @@ bool load(functions &api) {
 
         if (address == nullptr) {
             core::log_error(i18n::key::logGlFunctionMissing, name);
-
             loaded = false;
             return;
         }

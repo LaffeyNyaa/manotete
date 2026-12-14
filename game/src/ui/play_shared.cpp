@@ -21,7 +21,6 @@ namespace manotete::game::ui {
 text_style measure_style(int size) {
     text_style style;
     style.size = size;
-
     return style;
 }
 

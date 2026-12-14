@@ -333,9 +333,7 @@ struct menu_background::impl {
 
     [[nodiscard]] int watched_scene() const {
         const play::room &state = playback->room();
-
         const int scene = state.current_scene();
-
         return scene >= 0 ? scene : playback->camera_scene();
     }
 

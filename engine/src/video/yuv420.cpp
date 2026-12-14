@@ -130,7 +130,6 @@ void convert_rgba_to_yuv420(std::uint8_t *destination, const std::uint8_t *rgba,
 
         for (std::uint8_t &cell : luma_row) {
             const std::array rgb = rgb_at(row_source, column);
-
             cell = luma(rgb.at(0), rgb.at(1), rgb.at(2));
             ++column;
         }

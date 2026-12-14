@@ -175,7 +175,6 @@ void release_vanished_backdrop(state &game) {
 void swap_menu_background(state &game) {
     game.menu_background = std::move(game.menu_background_next);
     game.menu_background_directory = game.menu_background->directory();
-
     game.menu_background_failed.clear();
 }
 

@@ -27,7 +27,6 @@ bool close_script_dialogs(script_state &state) {
     if (state.create_modal.target > 0.0f) {
         state.create_modal.target = 0.0f;
         state.create_map_open = false;
-
         return true;
     }
 

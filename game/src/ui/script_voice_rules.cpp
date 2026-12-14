@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -98,13 +99,14 @@ speech_plan plan_speech(const data::character &speaker, std::string_view text) {
 
     if (language > data::tts_language::Original &&
         language < data::tts_language::Count) {
-        const char *code = data::tts_code(language);
+        const std::string_view code = data::tts_code(language);
 
-        if (code != nullptr && sniffed != code) {
-            const char *name = data::tts_name(language);
+        if (!code.empty() && sniffed != code) {
+            const std::optional<std::string_view> name =
+                data::tts_name(language);
 
             plan.language = code;
-            plan.target_language = name != nullptr ? name : code;
+            plan.target_language = name ? *name : code;
 
             std::ranges::copy(
                 speaker.terms |

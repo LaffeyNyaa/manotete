@@ -379,8 +379,9 @@ void do_package_export(core::state &game, const std::string &path,
 
     const bool is_map = kind == dialog_kind::MapExport;
 
-    const char *extension = is_map ? data::map_package_extension
-                                   : data::character_package_extension;
+    const std::string_view extension = is_map
+                                           ? data::map_package_extension
+                                           : data::character_package_extension;
 
     const bool content_uri = engine::platform::file::is_content_uri(path);
     std::string target = path;
@@ -487,16 +488,18 @@ void confirm_package_overwrite(core::state &game) {
 
 std::string package_export_filename(const std::string &name,
                                     const std::string &id,
-                                    const char *extension) {
+                                    std::string_view extension) {
     std::string base = sanitize_component(name);
 
     if (base.empty()) {
         base = sanitize_component(id);
     }
 
-    return engine::platform::file::has_extension(base, extension)
-               ? base
-               : base + extension;
+    if (!engine::platform::file::has_extension(base, extension)) {
+        base += extension;
+    }
+
+    return base;
 }
 
 void start_package_import(state &game, const std::string &path,

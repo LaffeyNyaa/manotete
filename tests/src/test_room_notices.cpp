@@ -53,7 +53,6 @@ std::string only_notice(room &board, const std::vector<player> &previous,
                         const std::vector<player> &updated) {
     emit_room_notices(board, {.previous = previous, .updated = updated}, 0);
     REQUIRE(board.notices.size() == 1);
-
     return board.notices.front().text;
 }
 } // namespace

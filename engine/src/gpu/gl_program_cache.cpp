@@ -8,6 +8,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -21,7 +22,10 @@
 
 namespace manotete::engine::gpu {
 namespace {
-constexpr const char *shader_cache_format = "manoteteglsl2";
+/** Marks the cached programs as belonging to this backend; a view because the
+    fingerprint hashes it and the metadata compares against it, both without
+    copying. */
+constexpr std::string_view shader_cache_format = "manoteteglsl2";
 
 /** Reads one whitespace-separated integer from the front of `source`, advancing
     it past the consumed digits; the cache metadata is machine-written, so a
@@ -70,8 +74,8 @@ std::uint64_t gl_program_cache::impl::fingerprint(gl::functions &api) const {
     version = version != nullptr ? version : "";
     renderer_info = renderer_info != nullptr ? renderer_info : "";
 
-    std::uint64_t hash = core::fnv1a_bytes(shader_cache_format,
-                                           std::strlen(shader_cache_format));
+    std::uint64_t hash = core::fnv1a_bytes(shader_cache_format.data(),
+                                           shader_cache_format.size());
 
     hash = core::fnv1a_bytes(shaders::ui_vert, std::strlen(shaders::ui_vert),
                              {hash});
@@ -101,7 +105,7 @@ bool gl_program_cache::impl::read_meta(std::uint64_t identity,
     std::uint64_t stored = 0;
 
     std::string_view rest{meta};
-    const std::string_view marker{shader_cache_format};
+    const std::string_view marker = shader_cache_format;
 
     if (!rest.starts_with(marker)) {
         return false;

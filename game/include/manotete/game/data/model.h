@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -193,10 +194,15 @@ struct map {
 /** Deletes an expression and its sprite file when no longer referenced. */
 bool expression_delete(store &owner, character &target, std::size_t index);
 
-const char *tts_code(tts_language lang);
+/** The speech synthesis code of a language, e.g. `zh`. The original language
+    carries an empty code, because its text keeps the language it was written
+    in. */
+std::string_view tts_code(tts_language lang);
 
-/** Returns the speech synthesis language name for translation. */
-const char *tts_name(tts_language lang);
+/** Returns the speech synthesis language name for translation; nullopt when
+    the language has no name of its own, which is the case for the original
+    language, and when the language is outside the table. */
+std::optional<std::string_view> tts_name(tts_language lang);
 
 /** Returns the localized display label of a speech synthesis language. */
 const char *tts_label(tts_language lang);

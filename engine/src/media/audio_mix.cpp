@@ -65,7 +65,6 @@ void SDLCALL mix_audio(void *userdata, SDL_AudioStream *stream,
 
         {
             const state_guard guard = lock_state(*state);
-
             mix_voices(*state, buffer, chunk);
             mix_music(*state, buffer, chunk);
         }

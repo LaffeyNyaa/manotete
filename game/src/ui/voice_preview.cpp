@@ -133,9 +133,7 @@ const std::string &voice_preview::source() const { return impl_->source; }
 
 bool voice_preview::failed() {
     const bool failure = impl_->failure;
-
     impl_->failure = false;
-
     return failure;
 }
 } // namespace manotete::game::ui

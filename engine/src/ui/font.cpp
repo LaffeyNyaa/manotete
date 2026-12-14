@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdlib>
+#include <iterator>
 #include <span>
 #include <string>
 #include <string_view>
@@ -15,7 +16,9 @@
 
 namespace manotete::engine::ui {
 namespace {
-constexpr std::array<const char *, 11> body_files = {
+/** The font files tried for the body text, best first. Views because a file
+    name is only ever joined onto a directory. */
+constexpr std::array<std::string_view, 11> body_files = {
     "msyh.ttc",
     "msyhbd.ttc",
     "simhei.ttf",
@@ -29,7 +32,9 @@ constexpr std::array<const char *, 11> body_files = {
     "DroidSansFallback.ttf",
 };
 
-constexpr std::array<const char *, 11> title_files = {
+/** The font files tried for the title text, best first. Views because a file
+    name is only ever joined onto a directory. */
+constexpr std::array<std::string_view, 11> title_files = {
     "msyhbd.ttc",
     "simhei.ttf",
     "msyh.ttc",
@@ -46,15 +51,15 @@ constexpr std::array<const char *, 11> title_files = {
 const char *font_directory(std::size_t index,
                            [[maybe_unused]] std::string &scratch) {
 #ifdef __ANDROID__
-    static constexpr const char *directories[] = {
+    /** The system font folders, searched in order. Views because a folder name
+        is only ever read by the enumeration. */
+    static constexpr std::string_view directories[] = {
         "/system/fonts",
         "/product/fonts",
         "/vendor/fonts",
     };
 
-    return index < sizeof(directories) / sizeof(directories[0])
-               ? directories[index]
-               : nullptr;
+    return index < std::size(directories) ? directories[index].data() : nullptr;
 #else
 #ifdef _WIN32
     if (index != 0) {
@@ -95,7 +100,7 @@ const char *font_directory(std::size_t index,
 #endif
 }
 
-const char *pick_known_file(const std::span<const char *const> files,
+const char *pick_known_file(const std::span<const std::string_view> files,
                             std::string &out) {
     std::string scratch;
 
@@ -106,8 +111,9 @@ const char *pick_known_file(const std::span<const char *const> files,
             return nullptr;
         }
 
-        for (const char *const file : files) {
-            const std::string candidate = std::string(directory) + "/" + file;
+        for (const std::string_view file : files) {
+            const std::string candidate =
+                std::string(directory) + "/" + std::string(file);
 
             if (platform::file::exists(candidate)) {
                 out = candidate;

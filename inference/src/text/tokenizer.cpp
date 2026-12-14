@@ -16,12 +16,15 @@
 
 namespace manotete::inference::text {
 namespace {
-constexpr const char *kv_model = "tokenizer.ggml.model";
-constexpr const char *kv_pre = "tokenizer.ggml.pre";
-constexpr const char *kv_bos_id = "tokenizer.ggml.bos_token_id";
-constexpr const char *kv_eos_id = "tokenizer.ggml.eos_token_id";
-constexpr const char *kv_add_bos = "tokenizer.ggml.add_bos_token";
-constexpr const char *kv_add_eos = "tokenizer.ggml.add_eos_token";
+/** The gguf keys the tokenizer reads; a view carries the length with each
+    name, so no lookup has to measure it. */
+constexpr std::string_view kv_model = "tokenizer.ggml.model";
+
+constexpr std::string_view kv_pre = "tokenizer.ggml.pre";
+constexpr std::string_view kv_bos_id = "tokenizer.ggml.bos_token_id";
+constexpr std::string_view kv_eos_id = "tokenizer.ggml.eos_token_id";
+constexpr std::string_view kv_add_bos = "tokenizer.ggml.add_bos_token";
+constexpr std::string_view kv_add_eos = "tokenizer.ggml.add_eos_token";
 } // namespace
 
 struct tokenizer::impl {

@@ -6,9 +6,10 @@
 
 namespace manotete::game::recording {
 /** The directory under the user data directory that holds every recording. */
-inline constexpr const char *recordings_directory_name = "recordings";
+inline constexpr std::string_view recordings_directory_name = "recordings";
 
-inline constexpr const char *package_extension = ".manoteterecord";
+/** The suffix an exported recording package carries. */
+inline constexpr std::string_view package_extension = ".manoteterecord";
 
 /** Version of the on-disk recording layout; version 1 stays readable because
     its journals simply carry no music events. */
@@ -32,20 +33,20 @@ inline constexpr std::uint64_t max_total_bytes =
 inline constexpr std::uint64_t flush_interval_ms = 2000;
 
 /** File names inside one recording directory. */
-inline constexpr const char *manifest_name = "manifest.json";
+inline constexpr std::string_view manifest_name = "manifest.json";
 
-inline constexpr const char *map_name = "map.json";
+inline constexpr std::string_view map_name = "map.json";
 
-inline constexpr const char *characters_name = "characters.jsonl";
+inline constexpr std::string_view characters_name = "characters.jsonl";
 
-inline constexpr const char *events_name = "events.jsonl";
+inline constexpr std::string_view events_name = "events.jsonl";
 
-inline constexpr const char *assets_name = "assets";
+inline constexpr std::string_view assets_name = "assets";
 
-inline constexpr const char *voices_name = "voices";
+inline constexpr std::string_view voices_name = "voices";
 
 /** The marker written last; its presence means the recording was finalized. */
-inline constexpr const char *done_name = "done";
+inline constexpr std::string_view done_name = "done";
 
 /** The recordings root below the user data directory. */
 std::string recordings_root(const std::string &user_dir);

@@ -8,6 +8,7 @@
 #include <ranges>
 #include <span>
 #include <stdexcept>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -38,12 +39,17 @@ void report_failure(file_operation operation, const std::string &path,
 #ifdef SDL_PLATFORM_ANDROID
 // Android's ContentResolver only accepts modes without the stdio "b" suffix,
 // and SDL_LoadFile/SDL_SaveFile always append it.
-constexpr const char *input_mode = "r";
-constexpr const char *output_mode = "w";
+constexpr std::string_view input_mode = "r";
+constexpr std::string_view output_mode = "w";
 #else
-constexpr const char *input_mode = "rb";
-constexpr const char *output_mode = "wb";
+constexpr std::string_view input_mode = "rb";
+constexpr std::string_view output_mode = "wb";
 #endif
+
+/** Hands SDL the C string its file API asks for; the modes and the glob
+    patterns crossing this seam are literal-backed views, so their pointers
+    already end at a null terminator. */
+const char *c_string(std::string_view text) { return text.data(); }
 
 /** Writes the payload without filing a failure, because `write_atomic` reports
     the target path while `write` reports the path it was given. */
@@ -52,7 +58,9 @@ bool write_bytes(const std::string &path, const void *data, std::size_t size,
 #ifdef SDL_PLATFORM_ANDROID
     if (is_content_uri(path)) {
         SDL_ClearError();
-        SDL_IOStream *stream = SDL_IOFromFile(path.c_str(), output_mode);
+
+        SDL_IOStream *stream =
+            SDL_IOFromFile(path.c_str(), c_string(output_mode));
 
         if (stream == nullptr) {
             detail = last_error();
@@ -137,7 +145,8 @@ bool is_directory(const std::string &path) {
 }
 
 std::vector<std::string> entries(const std::string &directory,
-                                 const char *pattern, entry_filter filter) {
+                                 std::string_view pattern,
+                                 entry_filter filter) {
     int count = 0;
 
     const auto release = [](char **list) {
@@ -145,7 +154,8 @@ std::vector<std::string> entries(const std::string &directory,
     };
 
     std::unique_ptr<char *, decltype(release)> found(
-        SDL_GlobDirectory(directory.c_str(), pattern, 0, &count), release);
+        SDL_GlobDirectory(directory.c_str(), c_string(pattern), 0, &count),
+        release);
 
     if (found == nullptr) {
         return {};
@@ -213,7 +223,9 @@ std::vector<std::uint8_t> read(const std::string &path) {
 #ifdef SDL_PLATFORM_ANDROID
     if (is_content_uri(path)) {
         SDL_ClearError();
-        SDL_IOStream *stream = SDL_IOFromFile(path.c_str(), input_mode);
+
+        SDL_IOStream *stream =
+            SDL_IOFromFile(path.c_str(), c_string(input_mode));
 
         if (stream == nullptr) {
             throw std::runtime_error("failed to read " + path + ": " +
@@ -273,7 +285,7 @@ std::vector<std::uint8_t> read_prefix(const std::string &path,
 
     SDL_ClearError();
 
-    SDL_IOStream *stream = SDL_IOFromFile(path.c_str(), input_mode);
+    SDL_IOStream *stream = SDL_IOFromFile(path.c_str(), c_string(input_mode));
 
     if (stream == nullptr) {
         throw std::runtime_error("failed to read " + path + ": " +
@@ -302,7 +314,7 @@ bool read_range(const std::string &path, std::uint64_t offset, void *data,
         return false;
     }
 
-    SDL_IOStream *stream = SDL_IOFromFile(path.c_str(), input_mode);
+    SDL_IOStream *stream = SDL_IOFromFile(path.c_str(), c_string(input_mode));
 
     if (stream == nullptr) {
         return false;
@@ -330,7 +342,7 @@ stream::~stream() {
 }
 
 std::unique_ptr<stream> stream::open(const std::string &path) {
-    SDL_IOStream *handle = SDL_IOFromFile(path.c_str(), input_mode);
+    SDL_IOStream *handle = SDL_IOFromFile(path.c_str(), c_string(input_mode));
 
     if (handle == nullptr) {
         return nullptr;
@@ -486,7 +498,7 @@ bool copy(const std::string &source, const std::string &destination) {
 bool copy_stream(const std::string &source, const std::string &destination) {
     SDL_ClearError();
 
-    SDL_IOStream *input = SDL_IOFromFile(source.c_str(), input_mode);
+    SDL_IOStream *input = SDL_IOFromFile(source.c_str(), c_string(input_mode));
 
     if (input == nullptr) {
         report_failure(file_operation::Copy, source, last_error());
@@ -495,7 +507,8 @@ bool copy_stream(const std::string &source, const std::string &destination) {
 
     SDL_ClearError();
 
-    SDL_IOStream *output = SDL_IOFromFile(destination.c_str(), output_mode);
+    SDL_IOStream *output =
+        SDL_IOFromFile(destination.c_str(), c_string(output_mode));
 
     if (output == nullptr) {
         const std::string detail = last_error();

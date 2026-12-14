@@ -1,11 +1,13 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 
 #include "manotete/game/data/script.h"
 
 namespace manotete::game::script {
-inline constexpr const char *script_package_extension = ".manotetescript";
+/** The suffix an exported script package carries. */
+inline constexpr std::string_view script_package_extension = ".manotetescript";
 
 /** Result of a package operation; the error is already localized. */
 struct package_result {

@@ -433,14 +433,12 @@ moderation_result review_chat(std::string_view text) {
     if (matches_any(compact, collapsed, prohibited_words)) {
         result.blocked = true;
         result.category = moderation_category::ProhibitedWord;
-
         return result;
     }
 
     if (matches_any(compact, collapsed, advertisement_words)) {
         result.blocked = true;
         result.category = moderation_category::Advertisement;
-
         return result;
     }
 

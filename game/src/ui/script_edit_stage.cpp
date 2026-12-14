@@ -47,7 +47,6 @@ bool flat_line_location(const data::script_document &script, std::size_t index,
         if (index < count) {
             place.scene = current;
             place.line = index;
-
             return true;
         }
 

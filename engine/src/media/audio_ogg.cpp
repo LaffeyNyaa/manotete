@@ -453,7 +453,6 @@ void encode_ogg(const std::string &path, const stereo_clip &source,
 
         for (std::size_t frame = 0; frame < frames; ++frame) {
             const std::size_t base = (offset + frame) * 2u;
-
             left.subspan(frame, 1).front() = source.samples.at(base);
             right.subspan(frame, 1).front() = source.samples.at(base + 1u);
         }

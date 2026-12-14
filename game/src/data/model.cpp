@@ -5,6 +5,7 @@
 #include <cmath>
 #include <format>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,16 +17,16 @@
 
 namespace manotete::game::data {
 namespace {
-constexpr std::array<const char *, 11> tts_codes = {
+constexpr std::array<std::string_view, 11> tts_codes = {
     "", "zh", "en", "de", "it", "pt", "es", "ja", "ko", "fr", "ru",
 };
 
-constexpr std::array<const char *, 11> tts_names = {
-    nullptr,   "Chinese",  "English", "German", "Italian", "Portuguese",
-    "Spanish", "Japanese", "Korean",  "French", "Russian",
+constexpr std::array<std::optional<std::string_view>, 11> tts_names = {
+    std::nullopt, "Chinese",  "English", "German", "Italian", "Portuguese",
+    "Spanish",    "Japanese", "Korean",  "French", "Russian",
 };
 
-const std::array<std::string_view, 11> tts_labels = {
+constexpr std::array<std::string_view, 11> tts_labels = {
     engine::i18n::key::langOriginal, engine::i18n::key::langChinese,
     engine::i18n::key::langEnglish,  engine::i18n::key::langGerman,
     engine::i18n::key::langItalian,  engine::i18n::key::langPortuguese,
@@ -34,7 +35,7 @@ const std::array<std::string_view, 11> tts_labels = {
     engine::i18n::key::langRussian,
 };
 
-const std::array<std::string_view, 7> tts_tone_labels = {
+constexpr std::array<std::string_view, 7> tts_tone_labels = {
     engine::i18n::key::toneDefault, engine::i18n::key::toneHappy,
     engine::i18n::key::toneSad,     engine::i18n::key::toneAngry,
     engine::i18n::key::toneGentle,  engine::i18n::key::toneExcited,
@@ -179,21 +180,21 @@ void map::scene_remove(std::size_t index) {
     }
 }
 
-const char *tts_code(tts_language lang) {
+std::string_view tts_code(tts_language lang) {
     const auto index = static_cast<std::size_t>(lang);
 
     if (index >= tts_codes.size()) {
-        return nullptr;
+        return {};
     }
 
     return tts_codes.at(index);
 }
 
-const char *tts_name(tts_language lang) {
+std::optional<std::string_view> tts_name(tts_language lang) {
     const auto index = static_cast<std::size_t>(lang);
 
     if (index >= tts_names.size()) {
-        return nullptr;
+        return std::nullopt;
     }
 
     return tts_names.at(index);

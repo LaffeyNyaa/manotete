@@ -4,6 +4,7 @@
 #include <array>
 #include <iterator>
 #include <stdexcept>
+#include <string_view>
 
 #include <SDL3/SDL.h>
 
@@ -20,16 +21,24 @@ bool directory_exists(const std::string &path) {
            info.type == SDL_PATHTYPE_DIRECTORY;
 }
 
-std::string find_assets(const std::string &base) {
-    static constexpr std::array<const char *, 4> suffixes = {
-        "assets",
-        "../assets",
-        "../../assets",
-        "../../../assets",
-    };
+/** The asset folders relative to the executable, from the nearest one outwards.
+    Views because the search only joins them onto a base path. */
+constexpr std::array<std::string_view, 4> suffixes = {
+    "assets",
+    "../assets",
+    "../../assets",
+    "../../../assets",
+};
 
+/** The folders the game keeps under the user data directory. Views because
+    they are only joined onto the user path. */
+constexpr std::array<std::string_view, 6> directories = {
+    "characters", "maps", "cache", "cache/blobs", "cache/digests", "session",
+};
+
+std::string find_assets(const std::string &base) {
     const auto found =
-        std::ranges::find_if(suffixes, [&base](const char *suffix) {
+        std::ranges::find_if(suffixes, [&base](std::string_view suffix) {
             return directory_exists(file::join(base, suffix));
         });
 
@@ -74,12 +83,7 @@ paths::paths() : impl_(std::make_unique<impl>()) {
         impl_->assets = "assets";
     }
 
-    static constexpr std::array<const char *, 6> directories = {
-        "characters",  "maps",          "cache",
-        "cache/blobs", "cache/digests", "session",
-    };
-
-    for (const char *directory : directories) {
+    for (std::string_view directory : directories) {
         file::make_dir(file::join(impl_->user, directory));
     }
 

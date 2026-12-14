@@ -58,16 +58,20 @@ std::string resolve_api_key(const std::string &provider,
 }
 
 namespace {
-constexpr const char *base_url = "https://maas.qianwenaiapi.com";
-constexpr const char *tts_path = "/api/v1/services/audio/tts/SpeechSynthesizer";
+/** The provider's base address and the paths of its services, as views because
+    a request only ever reads the pair it picked. */
+constexpr std::string_view base_url = "https://maas.qianwenaiapi.com";
 
-constexpr const char *translation_path =
+constexpr std::string_view tts_path =
+    "/api/v1/services/audio/tts/SpeechSynthesizer";
+
+constexpr std::string_view translation_path =
     "/api/v1/services/aigc/text-generation/generation";
 
-constexpr const char *customization_path =
+constexpr std::string_view customization_path =
     "/api/v1/services/audio/tts/customization";
 
-constexpr const char *enrollment_model = "voice-enrollment";
+constexpr std::string_view enrollment_model = "voice-enrollment";
 constexpr std::uint32_t tts_sample_rate = 48000;
 // Request the loudest source level the API allows (100 vs the 50 default) so
 // the downstream loudness normaliser needs far less gain. A quiet source

@@ -6,6 +6,7 @@
 #include <functional>
 #include <span>
 #include <string>
+#include <string_view>
 
 #include "manotete/inference/api.h"
 
@@ -13,17 +14,19 @@ namespace manotete::engine::inference::detail {
 #ifdef _WIN32
 
 /** File name of the shared inference library, resolved next to the
-    executable. */
-inline constexpr const char *inference_module = "manotete_inference.dll";
+    executable. A view because the name never changes and the loader only
+    reads it. */
+inline constexpr std::string_view inference_module = "manotete_inference.dll";
 
 #else
 
-inline constexpr const char *inference_module = "libmanotete_inference.so";
+inline constexpr std::string_view inference_module = "libmanotete_inference.so";
 
 #endif
 
-/** The translation model the module opens, relative to the executable. */
-inline constexpr const char *inference_translation =
+/** The translation model the module opens, relative to the executable. A view
+    because it is only ever joined onto the executable's directory. */
+inline constexpr std::string_view inference_translation =
     "models/Hy-MT2-1.8B-Q4_K_M.gguf";
 
 /** How many layers the module offloads: every one it can fit. */
@@ -79,6 +82,7 @@ bool cancel_trampoline(void *userdata);
 void *cancel_userdata(std::function<bool()> &cancelled);
 
 /** Resolves `relative` against the executable's directory; empty when the file
-    is missing. */
-std::string locate(const char *relative);
+    is missing. The relative part is a view because every caller passes a
+    constant that outlives the call. */
+std::string locate(std::string_view relative);
 } // namespace manotete::engine::inference::detail

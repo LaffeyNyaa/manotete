@@ -97,13 +97,15 @@ std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
     if (session_data.voice_translation &&
         character_data.speech_language > data::tts_language::Original &&
         character_data.speech_language < data::tts_language::Count) {
-        const std::string_view code{
-            data::tts_code(character_data.speech_language)};
+        const std::string_view code =
+            data::tts_code(character_data.speech_language);
 
         if (language != code) {
-            language = code;
+            const std::optional<std::string_view> name =
+                data::tts_name(character_data.speech_language);
 
-            target_language = data::tts_name(character_data.speech_language);
+            language = code;
+            target_language = name ? *name : code;
             terms = match_terms(text, character_data.terms);
         }
     }

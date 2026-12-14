@@ -41,7 +41,6 @@ void close_modal(core::state &game) {
         state.video_export.frame_rate_open) {
         state.video_export.resolution_open = false;
         state.video_export.frame_rate_open = false;
-
         return;
     }
 
@@ -65,7 +64,6 @@ void draw_script_edit(core::state &game) {
     if (game.script_view == nullptr || current_script(game) == nullptr) {
         frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
         core::set_screen(game, core::screen::ScriptList);
-
         return;
     }
 
