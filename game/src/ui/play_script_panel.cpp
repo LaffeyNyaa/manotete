@@ -47,11 +47,6 @@ constexpr float script_list_share = 0.4f;
 constexpr float script_footer_gap = 16.0f;
 constexpr float script_top_gap = 14.0f;
 
-/** The width a scrolling list keeps clear of its rows for the engine's scroll
-    bar, so neither a name nor its status ever sits under the thumb. */
-constexpr float script_scrollbar_width =
-    engine::ui::widget_detail::scrollbar_width;
-
 /** How often the window reads its entry list and the playing script again: a
     script's sync state changes as peers finish downloading, and a submitted
     action refreshes at once, so one read of the driver per frame is enough to
@@ -252,11 +247,16 @@ void refresh_script_entries(play_state &state, const play::driver &driver) {
     state.script_entries_valid = true;
 }
 
-/** The scroll offset and row pitch of a virtual list, bundled because two
-    adjacent floats can be passed the wrong way round without any type error. */
+/** The scroll offset, row pitch and content height of a virtual list, bundled
+    because adjacent floats can be passed the wrong way round without any type
+    error. */
 struct scroll_geometry {
     float offset = 0.0f;
     float stride = 0.0f;
+
+    /** The rows' total height, so a row knows whether the region it sits in
+        actually scrolls and has to keep clear of the bar. */
+    float content = 0.0f;
 };
 
 /** The rows of the left list plus its empty hint, drawn at the scroll offset
@@ -264,7 +264,10 @@ struct scroll_geometry {
 void draw_script_entries(frame_state &frame, play_state &state,
                          const rect &list_rows, const scroll_geometry &geometry,
                          bool ready, float opacity) {
-    const float row_width = list_rows.w - script_scrollbar_width;
+    /** The band the bar owns comes off the rows only while the list scrolls: a
+        script library of two entries spends the whole width on their names. */
+    const float row_width = engine::ui::widget_detail::scroll_content_width(
+        list_rows, geometry.content);
 
     float y = list_rows.y - geometry.offset;
 
@@ -384,7 +387,12 @@ void draw_script_list_pane(frame_state &frame, play_state &state,
         engine::ui::scroll_area(frame, list_scroll, list_rows, list_content);
 
     draw_script_entries(frame, state, list_rows,
-                        {.offset = offset, .stride = stride}, ready, opacity);
+                        {
+                            .offset = offset,
+                            .stride = stride,
+                            .content = list_content,
+                        },
+                        ready, opacity);
 
     engine::ui::scroll_area_end(
         frame, list_scroll, list_rows,

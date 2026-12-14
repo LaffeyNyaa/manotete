@@ -17,6 +17,8 @@
 #include "manotete/game/play/layers.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/play/stage_motion.h"
+#include "manotete/game/ui/fade.h"
+#include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::net {
@@ -45,6 +47,13 @@ inline constexpr std::size_t play_chat_max_characters = 60;
 
 /** The inner padding of the computer players window panes. */
 inline constexpr float bots_text_padding = 12.0f;
+
+/** Least space a play modal keeps between its panel and every edge of the safe
+    viewport, matching the padding the pages lay out with. A phone held upright
+    is far narrower than the widths these panels were authored at, and a panel
+    that ignores the viewport puts its footer, its input or its last button off
+    screen. */
+inline constexpr float play_modal_margin = page_padding_y;
 
 /** The face of a framed pane: the inset fill and border the computer players
     window's conversation and its two lists share, so every column reads as the
@@ -117,6 +126,14 @@ text_style measure_style(int size);
     fits the button is not copied into a new string every frame. */
 std::string_view elided(frame_state &frame, std::string_view text, int size,
                         float width, std::string &out);
+
+/** Drops a closed scroll region's offset once its fade left the screen. The
+    panels clear their `open` flag before the fade runs out, so resetting on the
+    frame the flag drops would snap a list that is still visible back to its top
+    and the jump reads as a glitch; waiting for the fade to reach zero moves the
+    list while nothing of it is on screen. */
+void scroll_reset_when_hidden(frame_state &frame, const fade &value, bool open,
+                              widget_id id);
 
 /** The character name a player is listed with, or the localized `None` while
     the player has not picked a character yet. */

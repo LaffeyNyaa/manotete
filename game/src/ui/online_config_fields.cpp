@@ -16,6 +16,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
@@ -633,6 +634,11 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
         theme::small_size, theme::secondary.scaled_alpha(alpha),
         text_align::Left, voice_row_height);
 
+    // A visible bar owns the strip at the view's right edge, so rows stop
+    // short of it: a clipped Delete would sit under the thumb and press it.
+    const float row_width =
+        engine::ui::widget_detail::scroll_content_width(box, rows_height);
+
     engine::ui::button_style style;
     style.disabled = busy(value);
     style.font_size = theme::small_size;
@@ -644,9 +650,13 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
         const rect row{
             .x = box.x,
             .y = box.y - offset + (voice_row_pitch * static_cast<float>(index)),
-            .w = box.w,
+            .w = row_width,
             .h = voice_row_height,
         };
+
+        if (row.bottom() < box.y || row.y > box.bottom()) {
+            continue;
+        }
 
         if (frame.hot(row)) {
             frame.draw->fill(row, theme::control_hover.scaled_alpha(alpha));

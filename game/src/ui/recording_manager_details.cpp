@@ -9,6 +9,7 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
@@ -87,11 +88,39 @@ void draw_details(frame_state &frame, const rect &area,
                              static_cast<int>(total_seconds % 60)),
     };
 
-    for (std::size_t index = 0; index < labels.size(); ++index) {
-        const float top = area.y + (static_cast<float>(index) *
-                                    (engine::ui::row_height + row_gap));
+    const float step = engine::ui::row_height + row_gap;
 
-        const row_boxes row = split_row(area, top);
+    const auto lines =
+        static_cast<float>(labels.size() + (entry.meta.recovered ? 1 : 0));
+
+    const float content_height = (lines * step) - row_gap;
+
+    const engine::ui::widget_id scroll_id = widget_key("recording-details");
+
+    // A short landscape window cannot fit five detail rows under the
+    // thumbnail, so the row band scrolls inside the panel instead of losing
+    // its last lines below the play button.
+    const float offset =
+        engine::ui::scroll_area(frame, scroll_id, area, content_height);
+
+    const float width =
+        engine::ui::widget_detail::scroll_content_width(area, content_height);
+
+    for (std::size_t index = 0; index < labels.size(); ++index) {
+        const float top = area.y - offset + (static_cast<float>(index) * step);
+
+        if (top + engine::ui::row_height < area.y || top > area.bottom()) {
+            continue;
+        }
+
+        const rect band{
+            .x = area.x,
+            .y = top,
+            .w = width,
+            .h = engine::ui::row_height,
+        };
+
+        const row_boxes row = split_row(band, top);
 
         field_label(frame, row.label, labels.at(index), alpha);
 
@@ -105,14 +134,20 @@ void draw_details(frame_state &frame, const rect &area,
     }
 
     if (entry.meta.recovered) {
-        const float top = area.y + (static_cast<float>(labels.size()) *
-                                    (engine::ui::row_height + row_gap));
+        const float top =
+            area.y - offset + (static_cast<float>(labels.size()) * step);
 
-        label(frame,
-              {.x = area.x, .y = top, .w = area.w, .h = recovered_height},
-              engine::i18n::tr(key::recordingRecovered), 16,
-              theme::secondary.scaled_alpha(alpha));
+        if (top + recovered_height >= area.y && top <= area.bottom()) {
+            label(frame,
+                  {.x = area.x, .y = top, .w = width, .h = recovered_height},
+                  engine::i18n::tr(key::recordingRecovered), 16,
+                  theme::secondary.scaled_alpha(alpha));
+        }
     }
+
+    engine::ui::scroll_area_end(
+        frame, scroll_id, area,
+        {.content_height = content_height, .offset = offset}, alpha);
 }
 } // namespace
 
@@ -153,7 +188,8 @@ void draw_details_column(core::state &game, frame_state &frame,
         }
 
         const float available =
-            boxes.right_content.h - engine::ui::row_height - thumbnail_gap;
+            std::max(0.0f, boxes.right_content.h - engine::ui::row_height -
+                               thumbnail_gap);
 
         const float size =
             std::min({thumbnail_size, boxes.right_content.w, available});
@@ -172,7 +208,8 @@ void draw_details_column(core::state &game, frame_state &frame,
             .x = boxes.right_content.x,
             .y = thumbnail.bottom() + thumbnail_gap,
             .w = boxes.right_content.w,
-            .h = play_box.y - thumbnail_gap - thumbnail.bottom(),
+            .h =
+                std::max(0.0f, play_box.y - thumbnail_gap - thumbnail.bottom()),
         };
 
         draw_details(frame, details, entry, alpha);

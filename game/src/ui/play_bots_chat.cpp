@@ -374,6 +374,8 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
         .h = log_box.bottom() - y,
     };
 
+    const widget_id lines_id = widget_key("play-bots-lines");
+
     if (view.entries.empty()) {
         draw_conversation_hint(frame, pane, opacity);
         return;
@@ -406,9 +408,14 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
         }
     }
 
+    /** One finger drives exactly one surface: the lines pan only while no other
+        region holds the touch, and they take it themselves, so a drag started
+        here cannot also scroll a list underneath the window or move a thumb. */
     if (frame.interactive && !frame.blocked && frame.hot(lines_box) &&
-        frame.touch.panning) {
+        frame.touch.panning &&
+        !engine::ui::widget_detail::finger_taken(frame, lines_id)) {
         view.scroll_target -= frame.touch.pan_delta.y;
+        frame.touch_capture = lines_id;
         follow = false;
     }
 

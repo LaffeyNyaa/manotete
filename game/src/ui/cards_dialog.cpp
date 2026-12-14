@@ -1,8 +1,10 @@
+#include <algorithm>
 #include <cstddef>
 #include <string>
 #include <string_view>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
@@ -55,15 +57,12 @@ card_dialog_action draw_dialog(frame_state &frame, float opacity,
                                bool cancel) {
     const float height = dialog_panel_height(frame, copy.text);
 
-    const auto dp_width = static_cast<float>(frame.dp_width);
-    const auto dp_height = static_cast<float>(frame.dp_height);
-
-    const rect box{
-        .x = (dp_width - dialog_panel_width) * 0.5f,
-        .y = (dp_height - height) * 0.5f,
-        .w = dialog_panel_width,
-        .h = height,
-    };
+    const rect box =
+        engine::ui::panel_box(frame, {
+                                         .width = dialog_panel_width,
+                                         .height = height,
+                                         .margin = page_padding_y,
+                                     });
 
     const engine::ui::modal_scope guard{frame, opacity, !interactive};
 
@@ -72,21 +71,45 @@ card_dialog_action draw_dialog(frame_state &frame, float opacity,
 
     style.tint = style.tint.scaled_alpha(opacity);
 
+    const rect view{
+        .x = content.x,
+        .y = content.y,
+        .w = content.w,
+        .h = std::max(0.0f, content.h - dialog_footer_gap -
+                                engine::ui::theme::modal_footer_height),
+    };
+
+    const float measured = frame.text->measure_height(copy.text, style, view.w);
+
+    const float text_width = engine::ui::widget_detail::scroll_content_width(
+        view, dialog_text_gap + measured);
+
     const float text_height =
-        frame.text->measure_height(copy.text, style, content.w);
+        text_width < view.w
+            ? frame.text->measure_height(copy.text, style, text_width)
+            : measured;
+
+    const float content_height = dialog_text_gap + text_height;
+
+    const float offset = engine::ui::scroll_area(
+        frame, widget_key("panel-dialog-scroll"), view, content_height);
 
     frame.text->draw(*frame.draw, copy.text,
                      {
-                         .x = content.x,
-                         .y = content.y + dialog_text_gap,
-                         .w = content.w,
+                         .x = view.x,
+                         .y = view.y + dialog_text_gap - offset,
+                         .w = text_width,
                          .h = text_height,
                      },
                      style);
 
+    engine::ui::scroll_area_end(
+        frame, widget_key("panel-dialog-scroll"), view,
+        {.content_height = content_height, .offset = offset}, opacity);
+
     const rect footer{
         .x = content.x,
-        .y = content.y + dialog_text_gap + text_height + dialog_footer_gap,
+        .y = content.bottom() - engine::ui::theme::modal_footer_height,
         .w = content.w,
         .h = engine::ui::theme::modal_footer_height,
     };

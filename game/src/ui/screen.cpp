@@ -187,6 +187,18 @@ float label(frame_state &frame, const rect &box, std::string_view text,
     return frame.text->draw(*frame.draw, text, box, style);
 }
 
+float label_elided(frame_state &frame, const rect &box, std::string_view text,
+                   int size, const engine::ui::color &tint,
+                   engine::ui::text_align align) {
+    const engine::ui::text_style style =
+        engine::ui::make_text_style(size, tint, align, box.h);
+
+    std::string shown;
+    frame.text->elide(text, style, box.w, shown);
+
+    return frame.text->draw(*frame.draw, shown, box, style);
+}
+
 void field_label(frame_state &frame, const rect &box, std::string_view text,
                  float alpha, float shift) {
     label(frame, {.x = box.x, .y = box.y + shift, .w = box.w, .h = box.h}, text,

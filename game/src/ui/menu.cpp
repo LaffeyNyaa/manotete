@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -12,6 +13,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/image.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
@@ -139,24 +141,39 @@ float column_top(float bottom, std::size_t count) {
            first_row_margin;
 }
 
-/** Where a menu column starts: its left edge and first row's top edge. */
-struct column_place {
-    float x = 0.0f;
-    float top = 0.0f;
-};
-
-void draw_column(core::state &game, column_place place,
+/** The button column hangs from its bottom edge like before, but a window too
+    short for the whole stack keeps its first row at the viewport top and
+    scrolls the rest below it, instead of burying rows above the frame edge. */
+void draw_column(core::state &game, engine::ui::widget_id id,
+                 const engine::ui::rect &view,
                  std::span<const menu_entry> rows) {
     frame_state &frame = game.ui->frame();
-    float y = place.top;
+
+    const float bottom = view.bottom();
+
+    const float natural = column_top(bottom, rows.size());
+
+    const float content_height = bottom - natural;
+
+    const float top = std::max(0.0f, natural);
+
+    const float offset =
+        engine::ui::scroll_area(frame, id, view, content_height);
+
+    const float width =
+        engine::ui::widget_detail::scroll_content_width(view, content_height);
+
+    float row_offset = 0.0f;
 
     for (const menu_entry &entry : rows) {
         const rect box{
-            .x = place.x,
-            .y = y,
-            .w = column_width,
+            .x = view.x,
+            .y = top - offset + row_offset,
+            .w = width,
             .h = button_height,
         };
+
+        row_offset += button_step;
 
         engine::ui::button_style style;
         style.font_size = menu_font;
@@ -165,9 +182,11 @@ void draw_column(core::state &game, column_place place,
                                engine::i18n::tr(entry.key), style)) {
             entry.action(game);
         }
-
-        y += button_step;
     }
+
+    engine::ui::scroll_area_end(
+        frame, id, view, {.content_height = content_height, .offset = offset},
+        1.0f);
 }
 
 constexpr float icon_size = 20.0f;
@@ -261,20 +280,23 @@ void draw_menu(core::state &game) {
     // The version is fixed for the whole run, so the badge is formatted once.
     static const std::string version = std::format("V{}", game.version);
 
-    draw_column(game,
-                {
-                    .x = column_margin,
-                    .top = column_top(column_bottom, std::size(left_rows)),
-                },
-                left_rows);
+    const rect left_view{
+        .x = column_margin,
+        .y = 0.0f,
+        .w = column_width,
+        .h = std::max(0.0f, column_bottom),
+    };
 
-    draw_column(
-        game,
-        {
-            .x = width - column_margin - column_width,
-            .top = column_top(version_top - version_gap, std::size(right_rows)),
-        },
-        right_rows);
+    draw_column(game, widget_key("menu-column-left"), left_view, left_rows);
+
+    const rect right_view{
+        .x = width - column_margin - column_width,
+        .y = 0.0f,
+        .w = column_width,
+        .h = std::max(0.0f, version_top - version_gap),
+    };
+
+    draw_column(game, widget_key("menu-column-right"), right_view, right_rows);
 
     frame.text->draw(*frame.draw, version,
                      {

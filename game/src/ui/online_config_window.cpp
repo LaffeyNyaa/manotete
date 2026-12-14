@@ -12,6 +12,7 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/online_config_fields.h"
 #include "manotete/game/ui/online_dialog_shared.h"
 #include "manotete/game/ui/screen.h"
@@ -245,15 +246,12 @@ void draw_config_window(frame_state &frame, core::state &game,
         const fields::stage which = stage_of(dialog);
         const float opacity = engine::ui::modal_alpha(modal.fade);
 
-        const auto dp_width = static_cast<float>(frame.dp_width);
-        const auto dp_height = static_cast<float>(frame.dp_height);
-
-        const rect panel{
-            .x = (dp_width - fields::panel_width) * 0.5f,
-            .y = (dp_height - height) * 0.5f,
-            .w = fields::panel_width,
-            .h = height,
-        };
+        const rect panel =
+            engine::ui::panel_box(frame, {
+                                             .width = fields::panel_width,
+                                             .height = height,
+                                             .margin = modal_margin,
+                                         });
 
         const engine::ui::modal_scope guard{
             frame, opacity, !settled(modal) || state.voices.open};

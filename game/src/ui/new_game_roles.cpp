@@ -1,7 +1,6 @@
 #include "manotete/game/ui/new_game_roles.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <iterator>
 #include <optional>
@@ -11,6 +10,7 @@
 #include <vector>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
@@ -144,6 +144,7 @@ void open_role_add(new_game_state &state) {
 struct role_row_layout {
     float name_width;
     float rows_top;
+    float width;
     float opacity;
 };
 
@@ -158,7 +159,7 @@ bool draw_role_row(core::state &game, frame_state &frame, const rect &content,
         .x = content.x,
         .y = layout.rows_top + role_first_gap +
              (role_row_pitch * static_cast<float>(index)),
-        .w = content.w,
+        .w = layout.width,
         .h = role_row_height,
     };
 
@@ -212,7 +213,7 @@ bool draw_role_row(core::state &game, frame_state &frame, const rect &content,
     return engine::ui::button(
         frame, widget_key("role-drop", index),
         {
-            .x = content.right() - role_drop_width,
+            .x = row.right() - role_drop_width,
             .y = row.y + ((role_row_height - role_drop_height) * 0.5f),
             .w = role_drop_width,
             .h = role_drop_height,
@@ -299,28 +300,46 @@ void draw_role_modal(frame_state &frame, core::state &game,
 
     frame.popups.emplace_back([&frame, &game, &state, opacity, ready] {
         const std::vector<core::host_role> &roles = game.lobby.prepared_roles;
-        const float height = role_panel_height(roles.size());
 
+        if (!game.lobby.role_list_open) {
+            engine::ui::scroll_reset(frame, widget_key("role-list-scroll"));
+        }
         // The add dialog draws above this one, so the list must not take the
         // clicks meant for it.
         const engine::ui::modal_scope blocked{frame, opacity,
                                               !ready || state.role_add_open};
 
-        const auto dp_width = static_cast<float>(frame.dp_width);
-        const auto dp_height = static_cast<float>(frame.dp_height);
-
-        const rect panel{
-            .x = std::round((dp_width - role_panel_width) * 0.5f),
-            .y = std::round((dp_height - height) * 0.5f),
-            .w = role_panel_width,
-            .h = height,
-        };
+        const rect panel = engine::ui::panel_box(
+            frame, {
+                       .width = role_panel_width,
+                       .height = role_panel_height(roles.size()),
+                       .margin = page_padding_y,
+                   });
 
         const rect content = dialog_panel(
             frame, panel, i18n::tr(i18n::key::roleListTitle), opacity);
 
         const float header_top = content.y + role_first_gap;
-        const float name_width = (content.w - role_action_width) * 0.5f;
+        const float rows_top = header_top + role_header_height;
+
+        const float rows_height =
+            roles.empty() ? role_empty_height
+                          : static_cast<float>(roles.size()) * role_row_pitch;
+
+        const float footer_top = content.bottom() - theme::modal_footer_height;
+
+        const rect list_view{
+            .x = content.x,
+            .y = rows_top,
+            .w = content.w,
+            .h = std::max(0.0f, footer_top - footer_gap - rows_top),
+        };
+
+        const float list_width =
+            engine::ui::widget_detail::scroll_content_width(list_view,
+                                                            rows_height);
+
+        const float name_width = (list_width - role_action_width) * 0.5f;
 
         frame.text->draw(
             *frame.draw, i18n::tr(i18n::key::roleListCharacter),
@@ -369,16 +388,17 @@ void draw_role_modal(frame_state &frame, core::state &game,
                                i18n::tr(i18n::key::commonAdd), add_style)) {
             open_role_add(state);
         }
-        const float rows_top = header_top + role_header_height;
-
         std::size_t removed = SIZE_MAX;
+
+        const float offset = engine::ui::scroll_area(
+            frame, widget_key("role-list-scroll"), list_view, rows_height);
 
         if (roles.empty()) {
             field_label(frame,
                         {
                             .x = content.x,
-                            .y = rows_top,
-                            .w = content.w,
+                            .y = rows_top - offset,
+                            .w = list_width,
                             .h = role_empty_height,
                         },
 
@@ -387,7 +407,8 @@ void draw_role_modal(frame_state &frame, core::state &game,
             for (std::size_t index = 0; index < roles.size(); ++index) {
                 const role_row_layout layout{
                     .name_width = name_width,
-                    .rows_top = rows_top,
+                    .rows_top = rows_top - offset,
+                    .width = list_width,
                     .opacity = opacity,
                 };
 
@@ -396,13 +417,13 @@ void draw_role_modal(frame_state &frame, core::state &game,
                 }
             }
         }
-        const float rows_height =
-            roles.empty() ? role_empty_height
-                          : static_cast<float>(roles.size()) * role_row_pitch;
+        engine::ui::scroll_area_end(
+            frame, widget_key("role-list-scroll"), list_view,
+            {.content_height = rows_height, .offset = offset}, opacity);
 
         const rect footer{
             .x = content.x,
-            .y = rows_top + rows_height + footer_gap,
+            .y = footer_top,
             .w = content.w,
             .h = theme::modal_footer_height,
         };
@@ -456,15 +477,12 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
 
         const engine::ui::modal_scope blocked{frame, opacity, !ready};
 
-        const auto dp_width = static_cast<float>(frame.dp_width);
-        const auto dp_height = static_cast<float>(frame.dp_height);
-
-        const rect panel{
-            .x = (dp_width - role_add_width) * 0.5f,
-            .y = (dp_height - height) * 0.5f,
-            .w = role_add_width,
-            .h = height,
-        };
+        const rect panel =
+            engine::ui::panel_box(frame, {
+                                             .width = role_add_width,
+                                             .height = height,
+                                             .margin = page_padding_y,
+                                         });
 
         const rect content = dialog_panel(
             frame, panel, i18n::tr(i18n::key::roleListAddTitle), opacity);
@@ -506,7 +524,7 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
 
         const rect footer{
             .x = content.x,
-            .y = row_top + engine::ui::row_height + footer_gap,
+            .y = content.bottom() - theme::modal_footer_height,
             .w = content.w,
             .h = theme::modal_footer_height,
         };

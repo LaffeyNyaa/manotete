@@ -11,6 +11,15 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
+namespace {
+constexpr float status_gap = 13.0f;
+constexpr float status_line_height = 22.0f;
+} // namespace
+
+float voice_actions_height() {
+    return engine::ui::row_height + status_gap + status_line_height;
+}
+
 void draw_voice_actions(core::state &game, engine::ui::frame_state &frame,
                         script_state &state, float alpha,
                         const engine::ui::rect &content, float top,
@@ -70,12 +79,13 @@ void draw_voice_actions(core::state &game, engine::ui::frame_state &frame,
 
     const engine::ui::text_style muted_style = engine::ui::make_text_style(
         18, engine::ui::theme::secondary.scaled_alpha(alpha),
-        engine::ui::text_align::Left, 22.0f);
+        engine::ui::text_align::Left, status_line_height);
 
-    const float y = top + row_height + 13.0f;
+    const float y = top + row_height + status_gap;
 
-    frame.text->draw(*frame.draw, status,
-                     {.x = content.x, .y = y, .w = content.w, .h = 22.0f},
-                     muted_style);
+    frame.text->draw(
+        *frame.draw, status,
+        {.x = content.x, .y = y, .w = content.w, .h = status_line_height},
+        muted_style);
 }
 } // namespace manotete::game::ui::script_edit

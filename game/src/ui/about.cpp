@@ -41,11 +41,6 @@ constexpr float body_gap = 16.0f;
 constexpr float column_gap = 16.0f;
 constexpr float panel_padding = 16.0f;
 
-/** The engine draws a scroll bar inside the box a scrolling region is given,
-    so a column reserves that width plus a small gap from its padding. */
-constexpr float scrollbar_width = engine::ui::widget_detail::scrollbar_width;
-
-constexpr float scroll_gap = 8.0f;
 constexpr float row_height = 38.0f;
 constexpr float list_row_gap = 4.0f;
 constexpr float row_text_padding = 12.0f;
@@ -192,9 +187,19 @@ std::string_view license_body(std::string_view file) {
     return entry->text;
 }
 
-/** The width a column may use once its scroll bar is kept out of the way. */
-float content_width(const rect &region) {
-    return std::max(1.0f, region.w - scrollbar_width - scroll_gap);
+/** The document height measured at `width`; the pane remeasures only when the
+    width it last cached is no longer the one it must draw at. */
+float measured_document(frame_state &frame, about_state &state,
+                        std::string_view text, const text_style &style,
+                        float width) {
+    if (state.document_text_width != width) {
+        state.document_text_width = width;
+
+        state.document_text_height =
+            frame.text->measure_height(text, style, width);
+    }
+
+    return state.document_text_height;
 }
 
 /** The selected row keeps an accent face so the current document is obvious at
@@ -236,10 +241,7 @@ bool draw_row(frame_state &frame, widget_id id, const rect &box,
     in the widget state, so clearing it there is what actually moves the
     text. */
 void reset_text_scroll(frame_state &frame, about_state &state) {
-    engine::ui::widget_state &scroll = frame.state(widget_key("about-text"));
-
-    scroll.scroll = 0.0f;
-    scroll.scroll_shown = 0.0f;
+    engine::ui::scroll_reset(frame, widget_key("about-text"));
     state.text_scroll = 0.0f;
 }
 
@@ -360,8 +362,6 @@ void draw_document_header(frame_state &frame, const rect &box,
 
 void draw_document_body(frame_state &frame, const rect &box, about_state &state,
                         float alpha) {
-    const float width = content_width(box);
-
     const std::string_view text = state.document_text;
 
     text_style style = engine::ui::make_text_style(
@@ -371,14 +371,20 @@ void draw_document_body(frame_state &frame, const rect &box, about_state &state,
     style.wrap = true;
     style.line_gap = body_line_gap;
 
-    if (state.document_text_width != width) {
-        state.document_text_width = width;
+    // A column only pays for its bar once the text actually scrolls it, so a
+    // short document wraps at the full width and the width stays stable:
+    // narrowing can only grow the text, never shrink it back out of scrolling.
+    float width = std::max(1.0f, box.w);
 
-        state.document_text_height =
-            frame.text->measure_height(text, style, width);
+    float height = measured_document(frame, state, text, style, width);
+
+    if (engine::ui::widget_detail::scrolls(box, height)) {
+        const float scrolled_width =
+            std::max(1.0f, box.w - engine::ui::widget_detail::scroll_gutter);
+
+        height = measured_document(frame, state, text, style, scrolled_width);
+        width = scrolled_width;
     }
-
-    const float height = state.document_text_height;
 
     state.text_scroll =
         engine::ui::scroll_area(frame, widget_key("about-text"), box, height);
@@ -437,7 +443,24 @@ void draw_about(core::state &game) {
         state.selected = 0;
     }
 
-    const float list_width = content_width(left_inner);
+    const float pitch = row_height + list_row_gap;
+
+    const rect list_region{
+        .x = left_inner.x,
+        .y = left_inner.y,
+        .w = left_inner.w,
+        .h = std::max(0.0f, left_inner.bottom() - version_height - version_gap -
+                                left_inner.y),
+    };
+
+    const float list_height =
+        (static_cast<float>(count) * pitch) - list_row_gap;
+
+    state.list_scroll = engine::ui::scroll_area(frame, widget_key("about-list"),
+                                                list_region, list_height);
+
+    const float list_width = engine::ui::widget_detail::scroll_content_width(
+        list_region, list_height);
 
     const rect version_box{
         .x = left_inner.x,
@@ -445,21 +468,6 @@ void draw_about(core::state &game) {
         .w = list_width,
         .h = version_height,
     };
-
-    const rect list_region{
-        .x = left_inner.x,
-        .y = left_inner.y,
-        .w = left_inner.w,
-        .h = std::max(0.0f, version_box.y - version_gap - left_inner.y),
-    };
-
-    const float pitch = row_height + list_row_gap;
-
-    const float list_height =
-        (static_cast<float>(count) * pitch) - list_row_gap;
-
-    state.list_scroll = engine::ui::scroll_area(frame, widget_key("about-list"),
-                                                list_region, list_height);
 
     for (std::size_t index = 0; index < count; ++index) {
         const rect row{
@@ -483,7 +491,7 @@ void draw_about(core::state &game) {
 
     engine::ui::scroll_area_end(
         frame, widget_key("about-list"), list_region,
-        {.content_height = list_height, .offset = state.list_scroll});
+        {.content_height = list_height, .offset = state.list_scroll}, 1.0f);
 
     draw_version(frame, version_box, game.version);
 
@@ -500,7 +508,7 @@ void draw_about(core::state &game) {
     const license_row &row =
         license_rows.at(static_cast<std::size_t>(state.document));
 
-    const float document_width = content_width(right_inner);
+    const float document_width = right_inner.w;
 
     const rect title_box{
         .x = right_inner.x,

@@ -99,7 +99,7 @@
 - Touch and mouse both reach the layout through exactly one dp conversion, which also subtracts the safe-area origin; never divide an already-dp touch position by the scale again.
 - One finger drives exactly one surface: a scrollbar thumb or slider knob grabs the finger on press, the pan yields to the holder, and only pointer release ends the drag. A vertical scrollbar answers a touch through a wide hit band, not its thin painted bar.
 - The on-screen keyboard never resizes the game: the toolkit pans the whole frame up until the focused caret clears it, and shifts the pointer by the same pan, so no screen relayouts and controls stay under the finger.
-- Hit-testing follows draw order: draw interactive widgets in the order they stack, and clear `frame.interactive` for content under a modal or popup, which is drawn from `frame.popups` afterwards.
+- Hit-testing follows draw order: draw interactive widgets in the order they stack, and clear `frame.interactive` for content under a modal or popup, which is drawn from `frame.popups` afterwards. A scroll region clips its content: a control scrolled outside the visible box neither paints a hover state nor takes clicks.
 - A list that reorders while dragging draws the held item last, so it floats above the remaining rows.
 - Draw an image into a rectangle whose corners follow the surrounding card or bar radius, so no square corner shows over the filled shape.
 
@@ -120,7 +120,7 @@
 - Every language must define its own `language`-prefixed label key (`languageZh`, `languageEn`) for the language dropdown; the build enforces their presence.
 - All visible text goes through `i18n::tr(i18n::key::id)`; code never holds visible text or a literal format string.
 - Localization templates use `std::format` placeholder syntax, rendered by `i18n::format`.
-- Button width comes from measured text width plus padding, border and corner radius, never a fixed width, which clips or offsets text. Two exception groups share a width that fills their column, growing past their share only if a label would clip: the four bottom-left buttons of the recording manager and the admin panel's column buttons. A button is drawn alone in its own row and never inherits the height of a previous row.
+- Button width comes from measured text width plus padding, border and corner radius, never a fixed width, which clips or offsets text. Two exception groups share a width that fills their column, growing past their share only if a label would clip: the four bottom-left buttons of the recording manager and the admin panel's column buttons. Such a group folds onto more rows when its column can no longer hold it on one rather than clipping or spilling past the edge. A button is drawn alone in its own row and never inherits the height of a previous row.
 - Buttons, inputs and dropdowns on the same row share one height, and the toolkit centers a button's text in its box; do not give one widget on a row a different height.
 
 # Logging
@@ -175,8 +175,8 @@
 
 ## General conventions
 
-- The back button goes in the top-left, and every screen and region scrolls when content does not fit. Every Back action also responds to Escape and Android Back; the topmost layer consumes it first, and returning from gameplay to the main menu requires confirmation.
-- Dialog footers always put `Confirm`/`Delete` on the left and `Cancel` on the right; the title bar shows the localized title and the body does not repeat it. Esc closes a dialog and the title bar stays draggable, but clicking blank space outside neither closes nor hides it.
+- The back button goes in the top-left, and every screen and region scrolls when content does not fit; a scrolling region yields its scrollbar band from the content only while the content actually overflows, and spends its full width otherwise. Every Back action also responds to Escape and Android Back; the topmost layer consumes it first, and returning from gameplay to the main menu requires confirmation.
+- Dialog footers always put `Confirm`/`Delete` on the left and `Cancel` on the right; the title bar shows the localized title and the body does not repeat it. Esc closes a dialog and the title bar stays draggable, but clicking blank space outside neither closes nor hides it. Dialogs and popup panels clamp inside the safe viewport with a minimum margin on every edge; where the clamp bites, the body scrolls inside the panel and the footer stays pinned to the panel's bottom edge.
 - A dialog keeps the title and text it opened with for its whole life including the fade out; a new error waits in a bounded queue while one is visible or fading, and a screen transition drops the confirmations and finished results of the screen just left while running jobs and the shared error dialog survive.
 - While a modal or full-screen translucent panel is open, controls underneath neither respond to clicks nor keep hover highlights.
 - File imports always run on a background thread without blocking the main thread.

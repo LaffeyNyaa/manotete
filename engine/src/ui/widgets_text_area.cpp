@@ -12,6 +12,7 @@
 
 #include "manotete/engine/core/anim.h"
 #include "manotete/engine/core/utf8.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_area_mapping.h"
 #include "manotete/engine/ui/text_area_session.h"
 #include "manotete/engine/ui/text_engine.h"
@@ -327,6 +328,84 @@ void handle_text_area_pointer(text_area_session &session) {
     release_pointer_edit(frame, session.id, state);
 }
 
+/** A text area keeps its scrollbar drag on a separate widget id: the area's own
+    `dragging` means "caret selection drag", so the thumb must not share that
+   flag or dragging the bar would rewrite the selection and dragging text would
+   tug the bar. The offset it moves still lives on the area. */
+widget_id text_area_bar_id(widget_id id) { return (id * 31u) + 7u; }
+
+/** Grabs, drags and pages the vertical scrollbar an overflowing area paints.
+   The bar answers whenever the pointer sits in its band and the frame takes
+   input, independent of the caret focus that gates the wheel and the one-finger
+   pan, so an unfocused area can still be scrolled by its bar. It runs before
+   the pointer handler claims the press, which lets a thumb press stop a caret
+   from dropping.
+ */
+void handle_text_area_bar(text_area_session &session,
+                          const std::shared_ptr<const text_layout> &layout) {
+    frame_state &frame = (*session.frame);
+    widget_state &state = (*session.state);
+
+    const widget_id bar_id = text_area_bar_id(session.id);
+
+    widget_state &bar = frame.state(bar_id);
+
+    const float maximum = std::max(0.0f, layout->height - session.content.h);
+
+    if (maximum <= 0.0f) {
+        bar.dragging = false;
+        return;
+    }
+
+    const scroll_metrics metrics =
+        scroll_metrics_for(session.content, layout->height);
+
+    if (bar.dragging && !pointer_held(frame)) {
+        bar.dragging = false;
+    }
+
+    const bool bar_hot = frame.interactive && !frame.blocked &&
+                         session.enabled &&
+                         scrollbar_hit_rect(metrics, frame.touch.finger_down)
+                             .contains(frame.mouse);
+
+    if (bar_hot && frame.mouse_pressed && frame.pressed_id == 0) {
+        // The thumb owns the press under its own id, not the area's: every
+        // caret path in the pointer handler keys off the area id and the drag
+        // latch, so a distinct id lets a thumb press or a page click claim the
+        // pointer without also dragging the selection or dropping the caret
+        // onto the bar.
+        frame.pressed_id = bar_id;
+
+        // Count the thumb press as a click inside this area, so the frame-end
+        // focus sweep leaves a focused field focused: scrolling by its bar must
+        // not close the keyboard the player is typing with.
+        frame.focus_clicked = true;
+
+        const float bar_y = scroll_metrics_bar_y(metrics, state.scroll_shown);
+
+        if (frame.mouse.y >= bar_y &&
+            frame.mouse.y < bar_y + metrics.bar_height) {
+            bar.dragging = true;
+            bar.scroll_grab = frame.mouse.y - bar_y;
+        } else {
+            const bool above = frame.mouse.y < bar_y;
+            state.scroll += above ? -metrics.view.h : metrics.view.h;
+        }
+    }
+
+    if (bar.dragging) {
+        frame.touch_capture = session.id;
+
+        if (metrics.range > 0.0f) {
+            state.scroll = scroll_metrics_drag_target(
+                metrics, frame.mouse.y - bar.scroll_grab);
+
+            state.scroll_shown = state.scroll;
+        }
+    }
+}
+
 /** Owns the wheel, the one-finger pan and the eased offset of a focused area
     that overflows, keeps the caret in view only on frames it moved so wheeling
     away does not snap the content back, and claims the box for the enclosing
@@ -338,19 +417,33 @@ void handle_text_area_scroll(text_area_session &session,
 
     const float maximum = std::max(0.0f, layout->height - session.content.h);
 
-    if (session.focused && session.hot && frame.wheel != 0.0f &&
-        !frame.wheel_used && maximum > 0.0f) {
+    // While the scrollbar thumb is held, the bar itself drives the offset, so
+    // the focus-gated wheel and pan must stand down: a finger dragging the
+    // thumb also registers a one-finger pan, and letting both run would scroll
+    // twice.
+    const bool bar_dragging =
+        frame.state(text_area_bar_id(session.id)).dragging;
+
+    if (session.focused && session.hot && !bar_dragging &&
+        frame.wheel != 0.0f && !frame.wheel_used && maximum > 0.0f) {
         state.scroll -= frame.wheel * wheel_step;
         frame.wheel_used = true;
     }
 
-    if (session.focused && session.hot && frame.touch.panning &&
-        !finger_taken(frame, session.id) && maximum > 0.0f) {
+    if (session.focused && session.hot && !bar_dragging &&
+        frame.touch.panning && !finger_taken(frame, session.id) &&
+        maximum > 0.0f) {
         state.scroll -= frame.touch.pan_delta.y;
     }
 
     if (session.focused && maximum > 0.0f) {
         const rect box = session.box;
+
+        // Publish now for any region drawn after this area in the same frame,
+        // and queue the popup so an enclosing region, which drew before it,
+        // still sees the claim on the next frame; a later area overwrites an
+        // earlier one.
+        frame.text_scroll_area = box;
 
         frame.popups.emplace_back(
             [&frame, box] { frame.text_scroll_area = box; });
@@ -532,10 +625,11 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
 
     session.typed = !frame.text_input.empty();
 
+    const auto layout = text_area_layout(session);
+
+    handle_text_area_bar(session, layout);
     handle_text_area_pointer(session);
     handle_text_area_keys(session);
-
-    const auto layout = text_area_layout(session);
 
     handle_text_area_scroll(session, layout);
 
@@ -552,6 +646,25 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
     draw_text_area_overlay(session, layout, paint);
 
     frame.draw->pop_clip();
+
+    const scroll_metrics bar =
+        scroll_metrics_for(session.content, layout->height);
+
+    if (bar.maximum > 0.0f) {
+        const bool bar_hot = frame.interactive && !frame.blocked &&
+                             session.enabled &&
+                             scrollbar_hit_rect(bar, frame.touch.finger_down)
+                                 .contains(frame.mouse);
+
+        paint_scrollbar(
+            *frame.draw, bar,
+            {
+                .offset = (*session.state).scroll_shown,
+                .alpha = session.alpha,
+                .hot = bar_hot,
+                .dragging = frame.state(text_area_bar_id(id)).dragging,
+            });
+    }
 
     if (session.result.changed) {
         session.state->history_text = text;

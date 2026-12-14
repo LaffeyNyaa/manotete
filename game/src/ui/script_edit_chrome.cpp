@@ -24,12 +24,6 @@ color with_state(const color &base, const color &hover, const color &press,
     return engine::ui::mix(engine::ui::mix(base, hover, hover_amount), press,
                            press_amount);
 }
-
-void reset_dropdown_scroll(frame_state &frame, widget_id id) {
-    widget_state &state = frame.state(id);
-    state.scroll = 0.0f;
-    state.scroll_shown = 0.0f;
-}
 } // namespace
 
 bool chrome_button(frame_state &frame, widget_id id, const rect &box,
@@ -136,7 +130,7 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
     }
 
     if (!open && reveal <= 0.0f) {
-        reset_dropdown_scroll(frame, id);
+        engine::ui::scroll_reset(frame, id);
     }
 }
 } // namespace
@@ -204,6 +198,12 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
             return picked;
         },
         on_pick);
+}
+
+void close_scrolled_dropdown(const dropdown_clip &clip, bool &open) {
+    if (open && clip.view.intersect(clip.value_box).empty()) {
+        open = false;
+    }
 }
 
 float chrome_section_title(frame_state &frame, const rect &box,

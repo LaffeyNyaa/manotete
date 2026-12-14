@@ -1,6 +1,5 @@
 #include "manotete/game/ui/recording_manager_shared.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <ctime>
@@ -70,35 +69,28 @@ void clamp_selection(core::state &game, recording_manager_state &state) {
 
 void reset_scroll(engine::ui::frame_state &frame,
                   recording_manager_state &state) {
-    engine::ui::widget_state &scroll =
-        frame.state(engine::ui::widget_key("recording-list"));
-
-    scroll.scroll = 0.0f;
-    scroll.scroll_shown = 0.0f;
+    engine::ui::scroll_reset(frame, engine::ui::widget_key("recording-list"));
     state.list_scroll = 0.0f;
 }
 
 void reveal_selection(engine::ui::frame_state &frame,
                       recording_manager_state &state,
                       const engine::ui::rect &viewport, float content_height) {
-    const float maximum = std::max(0.0f, content_height - viewport.h);
     const float step = list_row_height + list_row_gap;
-    const float top = static_cast<float>(state.selected) * step;
-    const float bottom = top + list_row_height;
 
-    if (top < state.list_scroll) {
-        state.list_scroll = top;
-    } else if (bottom > state.list_scroll + viewport.h) {
-        state.list_scroll = bottom - viewport.h;
-    }
+    // The helper expects the row in drawing coordinates, i.e. with the offset
+    // this frame drew it at, so the reveal only moves a row that actually left
+    // the viewport instead of fighting the bar's own clamp.
+    const engine::ui::rect item{
+        .x = viewport.x,
+        .y = viewport.y - state.list_scroll +
+             (static_cast<float>(state.selected) * step),
+        .w = viewport.w,
+        .h = list_row_height,
+    };
 
-    state.list_scroll = std::clamp(state.list_scroll, 0.0f, maximum);
-
-    engine::ui::widget_state &scroll =
-        frame.state(engine::ui::widget_key("recording-list"));
-
-    scroll.scroll = state.list_scroll;
-    scroll.scroll_shown = state.list_scroll;
+    engine::ui::scroll_reveal(frame, engine::ui::widget_key("recording-list"),
+                              viewport, content_height, item);
 }
 
 std::string wall_clock(std::int64_t epoch_ms) {

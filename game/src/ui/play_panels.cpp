@@ -14,6 +14,7 @@
 
 #include "manotete/engine/core/hash.h"
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -53,12 +54,20 @@ constexpr float empty_line_height = 28.0f;
 constexpr float character_column_width = 160.0f;
 constexpr float character_column_margin = 12.0f;
 constexpr float character_row_margin = 16.0f;
-constexpr float character_card_width = 162.0f;
 constexpr float character_card_height = 242.0f;
 constexpr float character_fit_width = 158.0f;
 constexpr float character_fit_height = 238.0f;
 constexpr float character_bar_height = 28.0f;
 constexpr float character_nickname_height = 24.0f;
+
+/** How many cards of `character_column_width` fit across `available`, never
+    fewer than one column. */
+int character_columns(float available) {
+    const float pitch_x = character_column_width + character_column_margin;
+
+    return std::max(
+        1, static_cast<int>((available + character_column_margin) / pitch_x));
+}
 
 void draw_dim(frame_state &frame, float opacity) {
     if (opacity <= 0.0f) {
@@ -193,17 +202,27 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
         return;
     }
 
-    const float pitch_x = character_column_width + character_column_margin;
-
-    const int columns = std::max(
-        1, static_cast<int>((body.w + character_column_margin) / pitch_x));
-
-    const int row_count = (static_cast<int>(count) + columns - 1) / columns;
+    /** The grid is measured twice because the scroll bar's band and the row
+        count depend on each other: the widest fit says whether the cards
+        already overflow the panel, and only when they do the band comes off the
+        width, which can drop a column and needs one more row. */
+    const int widest = character_columns(body.w);
 
     const float pitch_y = character_card_height + character_nickname_height +
                           character_row_margin;
 
-    const float content_height = static_cast<float>(row_count) * pitch_y;
+    const int widest_rows = (static_cast<int>(count) + widest - 1) / widest;
+
+    const float widest_height = pitch_y * static_cast<float>(widest_rows);
+
+    const float grid_width =
+        engine::ui::widget_detail::scroll_content_width(body, widest_height);
+
+    const int columns = character_columns(grid_width);
+
+    const int row_count = (static_cast<int>(count) + columns - 1) / columns;
+
+    const float content_height = pitch_y * static_cast<float>(row_count);
 
     const widget_id scroll_id = widget_key("play-characters-scroll");
 
@@ -222,7 +241,10 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
 
         ++index;
 
-        const float x = body.x + (static_cast<float>(column) * pitch_x);
+        const float x =
+            body.x + (static_cast<float>(column) *
+                      (character_column_width + character_column_margin));
+
         const float y = body.y + (static_cast<float>(row) * pitch_y) - offset;
 
         if (y + character_card_height + character_nickname_height < body.y ||
@@ -236,7 +258,7 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
         const rect card{
             .x = x,
             .y = y,
-            .w = character_card_width,
+            .w = character_column_width,
             .h = character_card_height,
         };
 
@@ -440,6 +462,70 @@ void reset_login_state(play_state &state, const panel_flags &flags,
     state.login_was_open = flags.login;
 }
 
+/** One scrolling region of the play screen, the fade that carries it and the
+    flag that keeps it open. The offset lives in the engine's widget state keyed
+    by id, so a window that closed keeps the position its list was at and opens
+    again somewhere in the middle of content whose order may no longer mean
+    anything. */
+struct scroll_region {
+    const fade *value;
+    const bool *open;
+    widget_id id;
+};
+
+/** Sends every region whose layer left the screen back to its top. They are
+    listed in one place because the panels and the modals draw from different
+    passes, and a region whose owner skipped its draw pass this frame still has
+    to be cleared. */
+void reset_hidden_scrolls(frame_state &frame, play_state &state) {
+    const std::array<scroll_region, 8> regions{
+        scroll_region{
+            .value = &state.characters,
+            .open = &state.characters_open,
+            .id = widget_key("play-characters-scroll"),
+        },
+        scroll_region{
+            .value = &state.history,
+            .open = &state.history_open,
+            .id = widget_key("play-history-scroll"),
+        },
+        scroll_region{
+            .value = &state.server,
+            .open = &state.server_open,
+            .id = widget_key("play-server-scroll"),
+        },
+        scroll_region{
+            .value = &state.admin,
+            .open = &state.admin_open,
+            .id = widget_key("play-admin-scroll"),
+        },
+        scroll_region{
+            .value = &state.kick,
+            .open = &state.kick_modal_open,
+            .id = widget_key("play-kick-scroll"),
+        },
+        scroll_region{
+            .value = &state.bots,
+            .open = &state.bots_open,
+            .id = widget_key("play-bots-list-scroll"),
+        },
+        scroll_region{
+            .value = &state.bots_add,
+            .open = &state.bots_add_open,
+            .id = widget_key("play-bots-add-scroll"),
+        },
+        scroll_region{
+            .value = &state.script,
+            .open = &state.script_open,
+            .id = widget_key("play-script-scroll"),
+        },
+    };
+
+    for (const scroll_region &region : regions) {
+        scroll_reset_when_hidden(frame, *region.value, *region.open, region.id);
+    }
+}
+
 void draw_play_panels(core::state &game, frame_state &frame,
                       play_state &state) {
     if (core::active_play_room(game) == nullptr) {
@@ -449,6 +535,10 @@ void draw_play_panels(core::state &game, frame_state &frame,
     play::room &room = *core::active_play_room(game);
 
     reset_hidden_modals(room, state);
+
+    /** The cascaded closures above are visible here, so a modal the panel
+        dropped on this frame is caught as soon as its fade runs out. */
+    reset_hidden_scrolls(frame, state);
 
     const bool admin_logged = room.admin_logged;
     const bool admin_open = state.admin_open;

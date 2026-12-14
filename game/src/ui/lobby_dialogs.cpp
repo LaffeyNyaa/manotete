@@ -15,6 +15,7 @@
 #include "manotete/game/net/server_browser.h"
 #include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
@@ -91,15 +92,9 @@ void draw_server_add_dialog(core::state &game, frame_state &frame,
 
     const float height = address_dialog_height();
 
-    const auto dp_width = static_cast<float>(frame.dp_width);
-    const auto dp_height = static_cast<float>(frame.dp_height);
-
-    const rect box{
-        .x = (dp_width - dialog_width) * 0.5f,
-        .y = (dp_height - height) * 0.5f,
-        .w = dialog_width,
-        .h = height,
-    };
+    const rect box = engine::ui::panel_box(
+        frame,
+        {.width = dialog_width, .height = height, .margin = modal_margin});
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 

@@ -14,6 +14,7 @@
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
+#include "manotete/game/ui/character_edit_presets_modal_internal.h"
 #include "manotete/game/ui/character_edit_presets_shared.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
@@ -26,9 +27,12 @@ void set_presets_message(core::state &game, std::string_view key) {
     editor::set_message(game.character_editor.presets_message.data(), message);
 }
 
-namespace {
-using engine::ui::widget_state;
+void reset_preset_editors(frame_state &frame) {
+    engine::ui::text_reset(frame, engine::ui::widget_key("preset-name"));
+    engine::ui::text_reset(frame, engine::ui::widget_key("preset-speech"));
+}
 
+namespace {
 /** Whether every preset can be committed: at most `max_presets` entries, each
     with a unique trimmed name and a non-empty speech text, all within their
     byte capacities. Reports the first problem in the modal's message line. */
@@ -130,10 +134,8 @@ void open_presets_modal(core::state &game, frame_state &frame) {
         game.character_view->preset_index = 0;
     }
 
-    widget_state &scroll = frame.state(widget_key("presets-scroll"));
-
-    scroll.scroll = 0.0f;
-    scroll.scroll_shown = 0.0f;
+    engine::ui::scroll_reset(frame, widget_key("presets-scroll"));
+    reset_preset_editors(frame);
 }
 } // namespace
 

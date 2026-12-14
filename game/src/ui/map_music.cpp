@@ -13,6 +13,7 @@
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -41,6 +42,12 @@ using engine::ui::widget_key;
 using engine::ui::widget_state;
 
 constexpr float panel_width = 560.0f;
+
+/** The margin the dialog keeps from every edge of the safe viewport, so a
+    window shorter than the wanted panel clamps its list instead of pushing the
+    footer and the rows off screen. */
+constexpr float modal_margin = 12.0f;
+
 constexpr float content_title_height = 80.0f;
 constexpr float header_top = 8.0f;
 constexpr float bar_header_height = 36.0f;
@@ -212,10 +219,10 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
     const float preview_x = delete_x - column_gap - preview_width;
     const float global_x = preview_x - column_gap - global_width;
 
-    label(frame,
-          {.x = row.x, .y = row.y, .w = global_x - row.x, .h = row_height},
-          track.name, body_size,
-          engine::ui::theme::body_text.scaled_alpha(opacity));
+    elided_label(
+        frame, {.x = row.x, .y = row.y, .w = global_x - row.x, .h = row_height},
+        track.name, body_size,
+        engine::ui::theme::body_text.scaled_alpha(opacity));
 
     const rect global_box{
         .x = global_x,
@@ -320,27 +327,22 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
 
     const std::size_t count = map_data->musics.size();
 
-    const float list_height =
-        count == 0
-            ? 0.0f
-            : std::min(list_max_height, row_pitch * static_cast<float>(count));
-
-    const float rows_height =
-        count == 0 ? 0.0f : row_pitch * static_cast<float>(count);
+    const float rows_height = row_pitch * static_cast<float>(count);
 
     const float extra = count == 0 ? empty_top : 0.0f;
 
-    const float content_height = list_top + list_height + extra + footer_gap +
-                                 engine::ui::theme::modal_footer_height;
+    const float chrome =
+        list_top + extra + footer_gap + engine::ui::theme::modal_footer_height;
 
-    const float height = content_title_height + content_height;
+    const float wanted_list =
+        count == 0 ? 0.0f : std::min(list_max_height, rows_height);
 
-    const rect box{
-        .x = (static_cast<float>(frame.dp_width) - panel_width) * 0.5f,
-        .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
-        .w = panel_width,
-        .h = height,
-    };
+    const rect box = engine::ui::panel_box(
+        frame, {
+                   .width = panel_width,
+                   .height = content_title_height + chrome + wanted_list,
+                   .margin = modal_margin,
+               });
 
     const float opacity = engine::ui::modal_alpha(view.music_modal.current);
 
@@ -350,6 +352,18 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
 
     const rect content = dialog_panel(
         frame, box, engine::i18n::tr(engine::i18n::key::mapMusic), opacity);
+
+    const float list_height = std::max(0.0f, content.h - chrome);
+
+    const rect list_box{
+        .x = content.x,
+        .y = content.y + list_top,
+        .w = content.w,
+        .h = list_height,
+    };
+
+    const float rows_width =
+        engine::ui::widget_detail::scroll_content_width(list_box, rows_height);
 
     const float add_width =
         button_width(frame, engine::i18n::tr(engine::i18n::key::musicAdd));
@@ -372,7 +386,7 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
     }
 
     const float head_y = content.y + head_top;
-    const float delete_x = content.right() - delete_width;
+    const float delete_x = content.x + rows_width - delete_width;
     const float preview_x = delete_x - column_gap - preview_width;
     const float global_x = preview_x - column_gap - global_width;
 
@@ -392,35 +406,24 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
           engine::ui::theme::secondary.scaled_alpha(opacity),
           text_align::Center);
 
-    const rect list_box{
-        .x = content.x,
-        .y = content.y + list_top,
-        .w = content.w,
-        .h = list_height,
-    };
-
-    const float offset =
-        count == 0 ? 0.0f
-                   : engine::ui::scroll_area(frame, widget_key("music-scroll"),
-                                             list_box, rows_height);
+    const float offset = engine::ui::scroll_area(
+        frame, widget_key("music-scroll"), list_box, rows_height);
 
     for (std::size_t index = 0; index < count; ++index) {
         const rect row{
             .x = content.x,
             .y = list_box.y + row_inset +
                  (row_pitch * static_cast<float>(index)) - offset,
-            .w = content.w,
+            .w = rows_width,
             .h = row_height,
         };
 
         draw_row(frame, game, *map_data, index, row, opacity);
     }
 
-    if (count != 0) {
-        engine::ui::scroll_area_end(
-            frame, widget_key("music-scroll"), list_box,
-            {.content_height = rows_height, .offset = offset}, opacity);
-    }
+    engine::ui::scroll_area_end(
+        frame, widget_key("music-scroll"), list_box,
+        {.content_height = rows_height, .offset = offset}, opacity);
 
     if (count == 0) {
         label(frame,
@@ -435,7 +438,7 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
     }
 
     const float footer_y =
-        content.y + list_top + list_height + extra + footer_gap;
+        content.bottom() - engine::ui::theme::modal_footer_height;
 
     const float close_width =
         button_width(frame, engine::i18n::tr(engine::i18n::key::musicClose));

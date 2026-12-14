@@ -49,7 +49,6 @@ void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
 
     const std::string_view name = speaker != nullptr
                                       ? std::string_view{speaker->name}
-
                                       : std::string_view{};
 
     dialogue_style style;
@@ -78,6 +77,6 @@ void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
     const engine::ui::rect content = dialogue_panel(frame, box, style);
 
     dialogue_body(frame, content, content.bottom(), name, line->text, typer,
-                  style, engine::ui::widget_key("script-dialogue-scroll"));
+                  style, engine::ui::widget_key(dialogue_scroll_name));
 }
 } // namespace manotete::game::ui::script_edit

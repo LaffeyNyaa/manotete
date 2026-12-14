@@ -265,6 +265,7 @@ struct speaker_card_style {
     std::string_view remove_label;
     float remove_width;
     float alpha;
+    rect view;
 };
 
 /** One labelled dropdown row of a speaker card; the picked index is applied by
@@ -320,6 +321,9 @@ void draw_speaker_field(core::state &game, frame_state &frame,
     const std::vector<std::string> &options = *options_ptr;
 
     bool &open = state.actor_open.at(row).at(field);
+
+    close_scrolled_dropdown({.view = style.view, .value_box = box}, open);
+
     const bool was = open;
 
     const bool position_field = field == 2;
@@ -445,8 +449,9 @@ float add_actor_band_height() {
     return add_button_margin_top + add_button_height + left_padding_bottom;
 }
 
-void draw_actors(core::state &game, frame_state &frame, script_state &state,
-                 float alpha, const rect &content, float &y) {
+void draw_actors(core::state &game, frame_state &frame, const rect &view,
+                 script_state &state, float alpha, const rect &content,
+                 float &y) {
     data::script_line *line = selected_line(game);
 
     y += section_margin_top;
@@ -514,6 +519,7 @@ void draw_actors(core::state &game, frame_state &frame, script_state &state,
             button_width(frame, remove_label, {.size = 18, .padding = 10.0f}),
 
         .alpha = alpha,
+        .view = view,
     };
 
     if (actors > 0) {

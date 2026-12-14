@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <string_view>
 
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
@@ -118,17 +119,24 @@ void dialogue_body(engine::ui::frame_state &frame,
         body_style.reveal = typer->shown;
     }
 
-    const float text_width = std::max(1.0f, content.w - style.scroll_gutter);
-
-    const float text_height =
-        frame.text->measure_height(text, body_style, text_width);
-
     const engine::ui::rect body{
         .x = content.x,
         .y = text_top,
         .w = content.w,
         .h = std::max(1.0f, body_bottom - text_top),
     };
+
+    // The gutter is only taken while the text actually scrolls: a short line
+    // keeps the full box width instead of paying for a bar that never shows.
+    float text_width = std::max(1.0f, content.w);
+
+    float text_height =
+        frame.text->measure_height(text, body_style, text_width);
+
+    if (engine::ui::widget_detail::scrolls(body, text_height)) {
+        text_width = std::max(1.0f, content.w - style.scroll_gutter);
+        text_height = frame.text->measure_height(text, body_style, text_width);
+    }
 
     const float offset =
         engine::ui::scroll_area(frame, scroll_id, body, text_height);
@@ -146,6 +154,6 @@ void dialogue_body(engine::ui::frame_state &frame,
 
     engine::ui::scroll_area_end(
         frame, scroll_id, body,
-        {.content_height = text_height, .offset = offset});
+        {.content_height = text_height, .offset = offset}, opacity);
 }
 } // namespace manotete::game::ui

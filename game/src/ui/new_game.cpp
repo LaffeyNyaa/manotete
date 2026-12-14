@@ -9,6 +9,7 @@
 
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
@@ -247,10 +248,23 @@ void draw_host_form(frame_state &frame, core::state &game,
 
     const float scroll_height = form_height + (panel_padding * 2.0f);
 
+    const rect base = interior.inset(panel_padding);
+
+    // The form pays for the scroll bar's gutter only while it actually
+    // scrolls, so a tall window keeps the full input width.
+    const float usable_width = engine::ui::widget_detail::scroll_content_width(
+        interior, scroll_height);
+
+    const rect inner{
+        .x = base.x,
+        .y = base.y,
+        .w = std::max(1.0f, usable_width - (panel_padding * 2.0f)),
+        .h = base.h,
+    };
+
     const float offset = engine::ui::scroll_area(frame, widget_key("new-form"),
                                                  interior, scroll_height);
 
-    const rect inner = interior.inset(panel_padding);
     float top = inner.y + section_height + row_gap - offset;
 
     section_title(frame, inner, inner.y - offset,
@@ -394,34 +408,74 @@ void draw_host_form(frame_state &frame, core::state &game,
 
     engine::ui::scroll_area_end(
         frame, widget_key("new-form"), interior,
-        {.content_height = scroll_height, .offset = offset});
+        {.content_height = scroll_height, .offset = offset}, 1.0f);
 }
 
-void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
-                    bool assets_ready, float opacity) {
-    const rect interior = panel.inset(theme::stroke);
-    const rect inner = interior.inset(panel_padding);
-    const std::vector<data::map> &maps = game.data->maps();
+/** How the map cards tile the grid band: the column count that fits a width
+    and the resulting grid height. */
+struct map_grid {
+    std::size_t columns = 1;
+    float height = 0.0f;
+};
 
+/** What a map grid is asked to fit: how many cards and in how wide a band. */
+struct map_grid_request {
+    std::size_t count = 0;
+    float width = 0.0f;
+};
+
+map_grid layout_maps(const map_grid_request &request) {
     std::size_t columns = 1;
 
-    if (inner.w > map_card_size) {
-        columns = static_cast<std::size_t>((inner.w + map_card_gap) /
+    if (request.width > map_card_size) {
+        columns = static_cast<std::size_t>((request.width + map_card_gap) /
                                            (map_card_size + map_card_gap));
     }
 
-    columns = std::max<std::size_t>(columns, 1);
+    const std::size_t rows = (request.count + columns - 1) / columns;
 
-    const std::size_t rows = (maps.size() + columns - 1) / columns;
-
-    const float grid_height =
+    const float height =
         rows == 0
             ? 0.0f
             : (static_cast<float>(rows) * (map_card_size + map_card_gap)) -
                   map_card_gap;
 
-    const float content_height =
-        section_height + map_grid_gap + grid_height + (panel_padding * 2.0f);
+    return {.columns = columns, .height = height};
+}
+
+float maps_content_height(const map_grid &grid) {
+    return section_height + map_grid_gap + grid.height + (panel_padding * 2.0f);
+}
+
+void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
+                    bool assets_ready, float opacity) {
+    const rect interior = panel.inset(theme::stroke);
+    const rect base = interior.inset(panel_padding);
+    const std::vector<data::map> &maps = game.data->maps();
+
+    map_grid grid = layout_maps({.count = maps.size(), .width = base.w});
+
+    float content_height = maps_content_height(grid);
+
+    // Only a scrolling grid repays the bar's gutter; a grid that fits keeps
+    // the full width and its measured column count.
+    if (engine::ui::widget_detail::scrolls(interior, content_height)) {
+        const float usable_width =
+            std::max(1.0f, base.w - engine::ui::widget_detail::scroll_gutter);
+
+        grid = layout_maps({.count = maps.size(), .width = usable_width});
+        content_height = maps_content_height(grid);
+    }
+
+    const float usable_width = engine::ui::widget_detail::scroll_content_width(
+        interior, content_height);
+
+    const rect inner{
+        .x = base.x,
+        .y = base.y,
+        .w = std::max(1.0f, usable_width - (panel_padding * 2.0f)),
+        .h = base.h,
+    };
 
     const float offset = engine::ui::scroll_area(frame, widget_key("new-maps"),
                                                  interior, content_height);
@@ -442,8 +496,8 @@ void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
             i18n::tr(i18n::key::loadingTitle));
     } else {
         for (std::size_t index = 0; index < maps.size(); ++index) {
-            const std::size_t column = index % columns;
-            const std::size_t row = index / columns;
+            const std::size_t column = index % grid.columns;
+            const std::size_t row = index / grid.columns;
 
             const rect box{
                 .x = inner.x + (static_cast<float>(column) *
@@ -477,7 +531,7 @@ void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
 
     engine::ui::scroll_area_end(
         frame, widget_key("new-maps"), interior,
-        {.content_height = content_height, .offset = offset});
+        {.content_height = content_height, .offset = offset}, 1.0f);
 }
 
 void draw_start_hint(frame_state &frame, const core::lobby_state &lobby,
@@ -494,7 +548,8 @@ void draw_start_hint(frame_state &frame, const core::lobby_state &lobby,
     }
 
     if (!hint.empty()) {
-        label(frame, message_box, hint, theme::body_size, theme::secondary);
+        label_elided(frame, message_box, hint, theme::body_size,
+                     theme::secondary);
     }
 }
 
@@ -523,12 +578,12 @@ void draw_footer(frame_state &frame, core::state &game, const rect &footer,
     const rect hint_box{
         .x = footer.x,
         .y = footer.y,
-        .w = footer.w - start_width - content_gap,
+        .w = std::max(1.0f, footer.w - start_width - content_gap),
         .h = footer.h,
     };
 
     if (!message.empty()) {
-        label(frame, hint_box, message, theme::body_size, theme::error);
+        label_elided(frame, hint_box, message, theme::body_size, theme::error);
     } else {
         draw_start_hint(frame, game.lobby, map_selected, map_has_scenes,
                         hint_box);

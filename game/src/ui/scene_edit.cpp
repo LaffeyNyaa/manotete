@@ -46,13 +46,10 @@ constexpr float pi = std::numbers::pi_v<float>;
 
 constexpr float body_top_gap = 16.0f;
 constexpr float panel_padding = 16.0f;
-constexpr float scrollbar_width = engine::ui::widget_detail::scrollbar_width;
 
 constexpr float preview_width = 384.0f;
 constexpr float preview_height = 216.0f;
 constexpr float preview_radius = 10.0f;
-constexpr float preview_fit_width = 382.0f;
-constexpr float preview_fit_height = 214.0f;
 constexpr float import_height = 38.0f;
 constexpr float checkbox_size = 24.0f;
 
@@ -73,8 +70,7 @@ scene_layout measure_layout(const frame_state &frame) {
     layout.inner = layout.panel.inset(engine::ui::theme::stroke);
     layout.content_x = layout.inner.x + panel_padding;
 
-    layout.content_w =
-        layout.inner.w - (panel_padding * 2.0f) - scrollbar_width;
+    layout.content_w = layout.inner.w - (panel_padding * 2.0f);
 
     layout.content_top = layout.inner.y + panel_padding;
 
@@ -236,8 +232,14 @@ void draw_preview(core::state &game, frame_state &frame, scene_state &view,
     const auto fit_width = static_cast<float>(image_width);
     const auto fit_height = static_cast<float>(image_height);
 
-    const float scale = std::min(preview_fit_width / fit_width,
-                                 preview_fit_height / fit_height);
+    const rect fit_area = inner.inset(engine::ui::theme::stroke);
+
+    if (fit_area.empty()) {
+        return;
+    }
+
+    const float scale =
+        std::min(fit_area.w / fit_width, fit_area.h / fit_height);
 
     const float image_w = std::max(1.0f, std::round(fit_width * scale));
     const float image_h = std::max(1.0f, std::round(fit_height * scale));
@@ -338,13 +340,17 @@ void draw_echo_row(core::state &game, frame_state &frame, data::map &map_data,
 }
 } // namespace
 
-/** Reset the preview state when the editor moved to another scene. */
-void sync_scene_switch(core::state &game, scene_state &view,
+/** Reset the preview state when the editor moved to another scene, returning
+    the scroll region to its top so the next scene opens at its name field
+    rather than wherever the previous scene left the offset. */
+void sync_scene_switch(core::state &game, frame_state &frame, scene_state &view,
                        const core::map_editor_state &editor,
                        data::scene &item) {
     const bool scene_changed = view.synced_scene != editor.scene_index;
 
     if (scene_changed) {
+        engine::ui::scroll_reset(frame, widget_key("scene-scroll"));
+
         view.synced_scene = editor.scene_index;
         view.preview_ready = false;
         view.preview_fade.current = 0.0f;
@@ -414,7 +420,7 @@ void draw_scene_edit(core::state &game) {
 
     frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
 
-    sync_scene_switch(game, view, editor, *item);
+    sync_scene_switch(game, frame, view, editor, *item);
 
     view.preview_fade.target = view.preview_ready ? 1.0f : 0.0f;
     advance_fade(frame, view.preview_fade);
@@ -492,9 +498,22 @@ void draw_scene_edit(core::state &game) {
     const float adjacent_section_top =
         echo_top + engine::ui::row_height + section_gap;
 
-    const float content_height =
+    const float content_full = layout.content_w;
+
+    const float initial_height =
         adjacent_section_top +
-        adjacent_panel_height(frame, *item, layout.content_w) +
+        adjacent_panel_height(frame, *item, content_full) +
+        (panel_padding * 2.0f);
+
+    // The rows clear the scrollbar gutter only while the bar actually exists,
+    // so a list that fits keeps its full width instead of a dead right band.
+    const float gutter = engine::ui::widget_detail::scroll_gutter_for(
+        layout.scroll, initial_height);
+
+    const float content_w = content_full - gutter;
+
+    const float content_height =
+        adjacent_section_top + adjacent_panel_height(frame, *item, content_w) +
         (panel_padding * 2.0f);
 
     if (view.adjacent.dragging && view.adjacent.touch_drag) {
@@ -508,7 +527,7 @@ void draw_scene_edit(core::state &game) {
     const rect area{
         .x = layout.content_x,
         .y = 0.0f,
-        .w = layout.content_w,
+        .w = content_w,
         .h = 0.0f,
     };
 
@@ -535,11 +554,15 @@ void draw_scene_edit(core::state &game) {
     section_title(frame, area, origin + image_section_top,
                   tr(engine::i18n::key::sceneImage));
 
+    const float preview_w = std::min(preview_width, content_w);
+
+    const float preview_h = preview_w * (preview_height / preview_width);
+
     const rect preview_box{
         .x = layout.content_x,
         .y = origin + preview_top,
-        .w = preview_width + (engine::ui::theme::stroke * 2.0f),
-        .h = preview_box_height,
+        .w = preview_w + (engine::ui::theme::stroke * 2.0f),
+        .h = preview_h + (engine::ui::theme::stroke * 2.0f),
     };
 
     draw_preview(game, frame, view, preview_box, *item);
@@ -547,7 +570,7 @@ void draw_scene_edit(core::state &game) {
     const rect import_box{
         .x = layout.content_x,
         .y = origin + import_top,
-        .w = preview_width,
+        .w = preview_w,
         .h = import_height,
     };
 

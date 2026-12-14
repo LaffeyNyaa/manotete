@@ -8,6 +8,7 @@
 
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
@@ -64,7 +65,9 @@ void draw_summary(frame_state &frame, const net::session &current,
     };
 
     const engine::ui::text_style style = summary_style();
-    const float right = at.x + 1240.0f;
+
+    const float right =
+        std::min(at.x + 1240.0f, static_cast<float>(frame.dp_width));
 
     float x = at.x;
 
@@ -322,12 +325,7 @@ void draw_role_select(core::state &game) {
                        engine::ui::uniform_corners(scroll_radius),
                        theme::stroke);
 
-    const rect content{
-        .x = scroll.x + theme::stroke + scroll_padding,
-        .y = scroll.y + theme::stroke + scroll_padding,
-        .w = scroll.w - ((theme::stroke + scroll_padding) * 2.0f),
-        .h = scroll.h - ((theme::stroke + scroll_padding) * 2.0f),
-    };
+    const float frame_inset = theme::stroke + scroll_padding;
 
     const std::vector<net::playable_role> roles = net::playable_roles(game);
     const float card_outer = card_width + (theme::stroke * 2.0f);
@@ -335,7 +333,25 @@ void draw_role_select(core::state &game) {
     const float step_x = card_outer + card_margin;
     const float step_y = card_outer_height + card_margin;
 
-    int columns = std::max(static_cast<int>(content.w / step_x), 1);
+    const float full_width = scroll.w - (frame_inset * 2.0f);
+
+    const int probe_columns =
+        std::max(static_cast<int>(full_width / step_x), 1);
+
+    const int probe_rows =
+        roles.empty() ? 0
+                      : (static_cast<int>(roles.size()) + probe_columns - 1) /
+                            probe_columns;
+
+    // The scrollbar paints inside the panel, so a grid that scrolls is measured
+    // again at the gutter-free width; fewer columns only add rows, so the
+    // second pass is final.
+    const float grid_width =
+        engine::ui::widget_detail::scroll_content_width(
+            scroll, static_cast<float>(probe_rows) * step_y) -
+        (frame_inset * 2.0f);
+
+    const int columns = std::max(static_cast<int>(grid_width / step_x), 1);
 
     const int rows =
         roles.empty()
@@ -343,6 +359,13 @@ void draw_role_select(core::state &game) {
             : (static_cast<int>(roles.size()) + columns - 1) / columns;
 
     const float grid_height = static_cast<float>(rows) * step_y;
+
+    const rect content{
+        .x = scroll.x + frame_inset,
+        .y = scroll.y + frame_inset,
+        .w = grid_width,
+        .h = scroll.h - (frame_inset * 2.0f),
+    };
 
     const engine::ui::widget_id scroll_id = widget_key("role-scroll");
 
@@ -359,10 +382,6 @@ void draw_role_select(core::state &game) {
             .w = card_outer,
             .h = card_outer_height,
         };
-
-        if (card.bottom() < content.y || card.y > content.bottom()) {
-            continue;
-        }
 
         const net::playable_role &role = roles.at(index);
 

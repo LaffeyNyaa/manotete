@@ -98,7 +98,10 @@ void draw_role_rows(frame_state &frame, play_state &state,
     const float stride = engine::ui::row_height + bots_row_gap;
     const float list_content = stride * static_cast<float>(roles.size());
 
-    const float row_width = inner.w - bots_scrollbar_width;
+    /** The bar's band comes off the rows only while the list scrolls: a library
+        of two roles spends every dp on their names. */
+    const float row_width =
+        engine::ui::widget_detail::scroll_content_width(inner, list_content);
 
     const widget_id list_scroll = widget_key("play-bots-add-scroll");
 
@@ -203,14 +206,12 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
 
     const engine::ui::modal_scope guard{frame, opacity, !ready};
 
-    const rect box{
-        .x =
-            (static_cast<float>(frame.dp_width) - bots_add_window_width) * 0.5f,
-        .y = (static_cast<float>(frame.dp_height) - bots_add_window_height) *
-             0.5f,
-        .w = bots_add_window_width,
-        .h = bots_add_window_height,
-    };
+    const rect box =
+        engine::ui::panel_box(frame, {
+                                         .width = bots_add_window_width,
+                                         .height = bots_add_window_height,
+                                         .margin = play_modal_margin,
+                                     });
 
     const rect area =
         dialog_panel(frame, box, engine::i18n::tr(key::botsAddTitle), opacity);

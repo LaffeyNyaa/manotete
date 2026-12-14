@@ -55,6 +55,22 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
                      const dropdown_insets &insets = default_dropdown_insets,
                      rect *panel_area = nullptr);
 
+/** The scroll region a dropdown lives in and the control that region clips.
+    Bundled because two adjacent rects trade places silently at a call site, and
+    neither one means anything before it is compared with the other. */
+struct dropdown_clip {
+    rect view{};
+    rect value_box{};
+};
+
+/** Closes a dropdown whose control a scroll region has clipped away. A clipped
+    control already stops taking presses, but the option panel of a dropdown
+    opened while the row was visible keeps painting from the popup layer,
+    outside that clip, so it would go on floating above whatever the scroll
+    moved into the row's place; closing it lets the panel fade out the way any
+    other dropdown does. */
+void close_scrolled_dropdown(const dropdown_clip &clip, bool &open);
+
 float chrome_section_title(frame_state &frame, const rect &box,
                            std::string_view title, float alpha);
 } // namespace manotete::game::ui::script_edit

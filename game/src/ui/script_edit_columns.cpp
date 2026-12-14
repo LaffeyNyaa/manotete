@@ -35,7 +35,7 @@ using engine::ui::make_text_style;
 using engine::ui::row_height;
 using engine::ui::text_style;
 using engine::ui::widget_key;
-using engine::ui::widget_detail::scroll_gutter;
+using engine::ui::widget_detail::scroll_content_width;
 
 constexpr float prop_row_gap = 6.0f;
 constexpr float prop_rows = 3.0f;
@@ -237,14 +237,18 @@ props_row props_row_boxes(const rect &content, float y) {
 
 /** The scene music row; picking a track also plays it so the editor previews
     the scene the way the stage would. */
-void draw_music_row(core::state &game, frame_state &frame, script_state &state,
-                    const data::script_line *line, const rect &content, float y,
-                    const text_style &label_style, float alpha) {
+void draw_music_row(core::state &game, frame_state &frame, const rect &view,
+                    script_state &state, const data::script_line *line,
+                    const rect &content, float y, const text_style &label_style,
+                    float alpha) {
     const props_row row = props_row_boxes(content, y);
 
     frame.text->draw(*frame.draw,
                      engine::i18n::tr(engine::i18n::key::scriptMusicLabel),
                      row.label, label_style);
+
+    close_scrolled_dropdown({.view = view, .value_box = row.box},
+                            state.music_open);
 
     const bool was = state.music_open;
 
@@ -283,14 +287,17 @@ void draw_music_row(core::state &game, frame_state &frame, script_state &state,
 
 /** The map scene the line's scene entry points at; disabled while the bound map
     has no scenes. */
-void draw_scene_row(core::state &game, frame_state &frame, script_state &state,
-                    const rect &content, float y, const text_style &label_style,
-                    float alpha) {
+void draw_scene_row(core::state &game, frame_state &frame, const rect &view,
+                    script_state &state, const rect &content, float y,
+                    const text_style &label_style, float alpha) {
     const props_row row = props_row_boxes(content, y);
 
     frame.text->draw(*frame.draw,
                      engine::i18n::tr(engine::i18n::key::scriptSceneLabel),
                      row.label, label_style);
+
+    close_scrolled_dropdown({.view = view, .value_box = row.box},
+                            state.scene_open);
 
     const bool was = state.scene_open;
 
@@ -324,7 +331,7 @@ void draw_scene_row(core::state &game, frame_state &frame, script_state &state,
     }
 }
 
-void draw_speaker_row(core::state &game, frame_state &frame,
+void draw_speaker_row(core::state &game, frame_state &frame, const rect &view,
                       script_state &state, const data::script_line *line,
                       const rect &content, float y,
                       const text_style &label_style, float alpha) {
@@ -333,6 +340,9 @@ void draw_speaker_row(core::state &game, frame_state &frame,
     frame.text->draw(*frame.draw,
                      engine::i18n::tr(engine::i18n::key::scriptSpeakerLabel),
                      row.label, label_style);
+
+    close_scrolled_dropdown({.view = view, .value_box = row.box},
+                            state.speaker_open);
 
     const bool was = state.speaker_open;
 
@@ -402,23 +412,26 @@ void draw_dialogue_text_row(core::state &game, frame_state &frame,
     y += text_area_height + props_margin_bottom;
 }
 
-void draw_props(core::state &game, frame_state &frame, script_state &state,
-                float alpha, const rect &content, float &y) {
+void draw_props(core::state &game, frame_state &frame, const rect &view,
+                script_state &state, float alpha, const rect &content,
+                float &y) {
     data::script_line *line = selected_line(game);
 
     const text_style label_style =
         make_text_style(16, engine::ui::theme::secondary.scaled_alpha(alpha),
                         text_align::Left, row_height);
 
-    draw_music_row(game, frame, state, line, content, y, label_style, alpha);
+    draw_music_row(game, frame, view, state, line, content, y, label_style,
+                   alpha);
 
     y += row_height + prop_row_gap;
 
-    draw_scene_row(game, frame, state, content, y, label_style, alpha);
+    draw_scene_row(game, frame, view, state, content, y, label_style, alpha);
 
     y += row_height + prop_row_gap;
 
-    draw_speaker_row(game, frame, state, line, content, y, label_style, alpha);
+    draw_speaker_row(game, frame, view, state, line, content, y, label_style,
+                     alpha);
 
     y += row_height + props_margin_bottom;
 
@@ -452,25 +465,27 @@ void draw_left_column(core::state &game, frame_state &frame,
     };
 
     const float height = panel_padding_y + left_content_height(game);
-    const float gutter = height > scroll_view.h ? scroll_gutter : 0.0f;
+
+    const float inner_width =
+        scroll_content_width(scroll_view, height) - (panel_padding_x * 2.0f);
 
     const rect content{
         .x = scroll_view.x + panel_padding_x,
         .y = scroll_view.y + panel_padding_y,
-        .w = scroll_view.w - (panel_padding_x * 2.0f) - gutter,
+        .w = std::max(0.0f, inner_width),
         .h = 0.0f,
     };
 
-    const float offset = scroll_area(frame, widget_key("script-left-scroll"),
-                                     scroll_view, height);
+    const float offset =
+        scroll_area(frame, widget_key(left_scroll_name), scroll_view, height);
 
     float y = scroll_view.y + panel_padding_y - offset + props_margin_top;
 
-    draw_props(game, frame, state, alpha, content, y);
-    draw_actors(game, frame, state, alpha, content, y);
+    draw_props(game, frame, scroll_view, state, alpha, content, y);
+    draw_actors(game, frame, scroll_view, state, alpha, content, y);
 
-    scroll_area_end(frame, widget_key("script-left-scroll"), scroll_view,
-                    {.content_height = height, .offset = offset});
+    scroll_area_end(frame, widget_key(left_scroll_name), scroll_view,
+                    {.content_height = height, .offset = offset}, alpha);
 
     draw_add_actor(
         game, frame, state, alpha,

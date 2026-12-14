@@ -5,6 +5,7 @@
 #include <ranges>
 #include <string>
 
+#include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/screen.h"
@@ -75,30 +76,36 @@ rect editor_bars(const frame_state &frame) {
 }
 
 rect editor_stage(const frame_state &frame) {
+    // A viewport shorter than the bars leaves the stage nothing to draw into:
+    // a negative height would invert every rect derived from it instead of
+    // simply going away.
     return {
         .x = 0.0f,
         .y = bars_top + bars_height,
         .w = static_cast<float>(frame.dp_width),
-        .h = static_cast<float>(frame.dp_height) - bars_top - bars_height,
+        .h = std::max(0.0f, static_cast<float>(frame.dp_height) - bars_top -
+                                bars_height),
     };
 }
 
 rect editor_left_column(const frame_state &frame) {
-    const float content_width =
-        static_cast<float>(frame.dp_width) - (columns_padding_x * 2.0f);
+    // Clamped like every other editor extent: a viewport narrower than the page
+    // margins would hand the column an inverted rect instead of an empty one.
+    const float content_width = std::max(
+        0.0f, static_cast<float>(frame.dp_width) - (columns_padding_x * 2.0f));
 
     return {
         .x = columns_padding_x,
         .y = columns_top + columns_padding_y,
         .w = content_width * 0.30f,
-        .h = static_cast<float>(frame.dp_height) - columns_top -
-             (columns_padding_y * 2.0f),
+        .h = std::max(0.0f, static_cast<float>(frame.dp_height) - columns_top -
+                                (columns_padding_y * 2.0f)),
     };
 }
 
 rect editor_right_column(const frame_state &frame) {
-    const float content_width =
-        static_cast<float>(frame.dp_width) - (columns_padding_x * 2.0f);
+    const float content_width = std::max(
+        0.0f, static_cast<float>(frame.dp_width) - (columns_padding_x * 2.0f));
 
     const float width = content_width * 0.26f;
 
@@ -106,9 +113,15 @@ rect editor_right_column(const frame_state &frame) {
         .x = static_cast<float>(frame.dp_width) - columns_padding_x - width,
         .y = columns_top + columns_padding_y,
         .w = width,
-        .h = static_cast<float>(frame.dp_height) - columns_top -
-             (columns_padding_y * 2.0f),
+        .h = std::max(0.0f, static_cast<float>(frame.dp_height) - columns_top -
+                                (columns_padding_y * 2.0f)),
     };
+}
+
+void reset_column_scroll(core::state &game) {
+    frame_state &frame = game.ui->frame();
+    engine::ui::scroll_reset(frame, engine::ui::widget_key(left_scroll_name));
+    engine::ui::scroll_reset(frame, engine::ui::widget_key(right_scroll_name));
 }
 
 void draw_script_edit_panels(core::state &game) {
@@ -181,7 +194,11 @@ void draw_script_edit_panels(core::state &game) {
     if (alpha > 0.0f) {
         std::optional<input_block> guard;
 
-        if (state.preview_active || block_area.contains(frame.mouse)) {
+        // The chrome also stops taking input while it is still fading: an
+        // unfinished fade is mid-motion, and a control the pointer has not
+        // settled on must not react to a click that merely crossed it.
+        if (state.preview_active || alpha < 1.0f ||
+            block_area.contains(frame.mouse)) {
             guard.emplace(frame);
         }
 

@@ -164,15 +164,17 @@ struct frame_state {
     float wheel = 0.0f;
     bool wheel_used = false;
 
-    /** The area of an open dropdown panel, so the wheel is left to the popup.
-     */
+    /** The area an open dropdown panel takes, so the wheel is left to the
+       popup. It is written the moment the panel's rectangle is known and the
+       popup is queued, so a region drawn later in the same frame already
+       yields; several popups in one frame let the last write win. */
     rect popup_wheel_area{};
 
-    /** The box of the text area that held the focus and could scroll when the
-        previous frame's popups ran, so an enclosing scroll region leaves the
-        wheel and the touch pan to it; the region draws before the area can
-        claim its box, which is why only the previous frame's claim is visible
-        here. */
+    /** The box of the text area that holds the focus and can scroll. A region
+        drawn after it reads the same frame's claim; a region that encloses it
+        draws first and so reads the previous frame's claim, which is why the
+        value is published while the area is queued as a popup and survives the
+        frame rather than being reset before the screen runs. */
     rect text_scroll_area{};
 
     touch_gesture touch;
@@ -186,6 +188,11 @@ struct frame_state {
 
     /** A screen fade or menu keeps every control from reacting. */
     bool blocked = false;
+
+    /** How many scroll regions are open this frame. `scroll_area` raises it and
+        `scroll_area_end` only pops the clip stack while it is positive, so one
+        region that forgot its end cannot leave every later region clipped. */
+    int scroll_depth = 0;
 
     widget_id pressed_id = 0;
     widget_id focus_id = 0;
@@ -221,8 +228,18 @@ struct frame_state {
 
     widget_state &state(widget_id id) { return widgets[id]; }
 
+    /** Whether the pointer is over an interactive area. The hit is narrowed to
+        the draw list's active clip, so a control a scroll region has already
+        painted past cannot answer the pointer from where it is no longer shown;
+        with no clip in effect the whole viewport is live. Scrollbar grabs and
+        the bar's own hover bypass this and test their wide band directly, so a
+        thumb the clip trims stays catchable. */
     [[nodiscard]] bool hot(const rect &area) const {
-        return interactive && !blocked && !area.empty() && area.contains(mouse);
+        if (!interactive || blocked || area.empty() || !area.contains(mouse)) {
+            return false;
+        }
+
+        return draw == nullptr || draw->clip().contains(mouse);
     }
 
     /** Advances a hover or press animation toward its target; reports whether

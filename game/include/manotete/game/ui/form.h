@@ -61,6 +61,13 @@ void section_title(frame_state &frame, const rect &area, float top,
 /** The box an image of `aspect` fills inside `box` without being cropped. */
 rect contain_box(const rect &box, float aspect);
 
+/** Draws one single line of text vertically centered in `box`, shortened with
+    an ellipsis when it is wider than the box, so a long value yields to the
+    controls stacked at the row's right edge instead of sliding under them. */
+void elided_label(frame_state &frame, const rect &box, std::string_view text,
+                  int size, const engine::ui::color &tint,
+                  engine::ui::text_align align = engine::ui::text_align::Left);
+
 struct dropdown_state {
     bool open = false;
     int selected = 0;

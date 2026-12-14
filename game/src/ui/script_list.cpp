@@ -7,6 +7,7 @@
 #include <tuple>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
@@ -26,6 +27,7 @@ namespace manotete::game::ui {
 namespace {
 using engine::ui::corners;
 using engine::ui::text_align;
+using engine::ui::widget_detail::scroll_content_width;
 namespace theme = engine::ui::theme;
 
 constexpr float panel_gap = 16.0f;
@@ -275,6 +277,10 @@ void draw_script_list(core::state &game) {
         const float content_height =
             (static_cast<float>(scripts.size()) * step) - list_row_gap;
 
+        // The bar draws inside the region it scrolls, so a row card keeps its
+        // right edge clear of it and its own name truncates to the same width.
+        const float rows_width = scroll_content_width(content, content_height);
+
         const float offset = engine::ui::scroll_area(
             frame, widget_key("script-rows"), content, content_height);
 
@@ -283,7 +289,7 @@ void draw_script_list(core::state &game) {
                 .x = content.x,
                 .y = content.y + 1.0f - offset +
                      (static_cast<float>(index) * step),
-                .w = content.w,
+                .w = rows_width,
                 .h = row_height,
             };
 

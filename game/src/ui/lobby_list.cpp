@@ -9,6 +9,7 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -349,7 +350,7 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
     rect list_area = content;
 
     if (game.lobby.message.at(0) != '\0') {
-        label(
+        label_elided(
             frame,
             {.x = content.x, .y = content.y, .w = content.w, .h = message_line},
             game.lobby.message.data(), theme::body_size,
@@ -385,6 +386,11 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
 
         const rect viewport = list_area;
 
+        // A visible bar owns the strip at the view's right edge, so rows stop
+        // short of it instead of painting under the thumb.
+        const float row_width = engine::ui::widget_detail::scroll_content_width(
+            list_area, list_height);
+
         for (std::size_t position = 0; position < order.size(); ++position) {
             const std::size_t index = order.at(position);
 
@@ -392,7 +398,7 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
                 .x = list_area.x,
                 .y = list_area.y + 1.0f - offset +
                      (static_cast<float>(position) * step),
-                .w = list_area.w,
+                .w = row_width,
                 .h = row_height,
             };
 

@@ -77,22 +77,52 @@ constexpr float scroll_rate = 22.0f;
 
 constexpr float scroll_snap = 0.05f;
 
+/** Rows a panel must still show below before flipping above the button is worth
+    the change of side, so a panel that comfortably fits downward never jumps.
+ */
+constexpr float dropdown_flip_minimum_rows = 3.0f;
+
 rect dropdown_panel_rect(const frame_state &frame, float shown,
                          const rect &value_box, std::size_t option_count) {
-    const float top = value_box.y + 40.0f + ((1.0f - shown) * 6.0f);
+    const auto dp_height = static_cast<float>(frame.dp_height);
+
+    const float desired = std::min(
+        320.0f,
+        (static_cast<float>(option_count) * dropdown_item_height) + 2.0f);
+
+    const float slide = (1.0f - shown) * 6.0f;
 
     // The panel is anchored to the safe area rather than to the window, so a
     // phone's navigation bar never covers its last option.
-    const float available =
-        std::max(0.0f, static_cast<float>(frame.dp_height) - top - 8.0f);
+    const float below_top = value_box.y + 40.0f + slide;
 
-    const float height = std::min({
-        320.0f,
-        available,
-        (static_cast<float>(option_count) * dropdown_item_height) + 2.0f,
-    });
+    const float below_room = std::max(0.0f, dp_height - below_top - 8.0f);
 
-    return {.x = value_box.x, .y = top, .w = value_box.w, .h = height};
+    const float above_room = std::max(0.0f, value_box.y - 8.0f);
+
+    // A button near the bottom of a short screen has barely any room below, so
+    // the panel opens upward with its bottom resting on the button top, capped
+    // to whatever space that side really has. It only flips when below cannot
+    // show a few rows and above shows strictly more.
+    if (below_room < std::min(desired, dropdown_item_height *
+                                           dropdown_flip_minimum_rows) &&
+        above_room > below_room) {
+        const float height = std::min(desired, above_room);
+
+        return {
+            .x = value_box.x,
+            .y = value_box.y - height - 2.0f + slide,
+            .w = value_box.w,
+            .h = height,
+        };
+    }
+
+    return {
+        .x = value_box.x,
+        .y = below_top,
+        .w = value_box.w,
+        .h = std::min(desired, below_room),
+    };
 }
 
 struct visible_rows {
@@ -185,7 +215,8 @@ float update_scroll(frame_state &frame, widget_id id, widget_state &state,
     const float maximum = metrics.maximum;
 
     if (maximum <= 0.0f) {
-        if (scope == scroll_scope::Popup && area.contains(frame.mouse) &&
+        if (scope == scroll_scope::Popup && frame.interactive &&
+            !frame.blocked && area.contains(frame.mouse) &&
             frame.wheel != 0.0f) {
             frame.wheel_used = true;
         }
@@ -197,8 +228,12 @@ float update_scroll(frame_state &frame, widget_id id, widget_state &state,
 
     bool owns_input = false;
 
+    // A popup still obeys the frame's input gates, so a dropdown under a screen
+    // fade or behind a modal takes no wheel and no pan while it is meant to be
+    // quiet; `hot` already carries both gates for a region.
     if (scope == scroll_scope::Popup) {
-        owns_input = area.contains(frame.mouse);
+        owns_input =
+            frame.interactive && !frame.blocked && area.contains(frame.mouse);
     } else {
         owns_input = frame.hot(area) &&
                      !frame.popup_wheel_area.contains(frame.mouse) &&
@@ -220,6 +255,15 @@ float update_scroll(frame_state &frame, widget_id id, widget_state &state,
         !finger_taken(frame, id)) {
         state.scroll -= frame.touch.pan_delta.y;
         follow_pointer = true;
+
+        // A region that actually moved claims the finger for the rest of the
+        // drag, so a second surface under the same touch yields to it and one
+        // finger drives one surface. The grab stays off a popup so the panel on
+        // top keeps its own pan once a region has yielded through the stale
+        // `popup_wheel_area`; nothing here disturbs a thumb that already holds.
+        if (scope == scroll_scope::Region) {
+            frame.touch_capture = id;
+        }
     }
 
     const rect hit = scrollbar_hit_rect(metrics, frame.touch.finger_down);
@@ -297,6 +341,8 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
 
     frame.draw->push_clip(inner);
 
+    const float row_width = scroll_content_width(inner, content);
+
     const visible_rows rows = visible_row_range(
         options.size(), {.offset = offset, .height = inner.h});
 
@@ -305,7 +351,7 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
             .x = inner.x,
             .y = inner.y - offset +
                  (static_cast<float>(index) * dropdown_item_height),
-            .w = inner.w,
+            .w = row_width,
             .h = dropdown_item_height,
         };
 
@@ -347,12 +393,24 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
                        fade(hot ? theme::body_text_hover : theme::body_text));
     }
 
-    // scroll_area_end pops the clip this panel pushed before drawing the bar.
+    // The panel is not a scroll_area, so it pops the clip it pushed here and
+    // paints its bar through the shared geometry, leaving the frame's scroll
+    // depth untouched.
+    frame.draw->pop_clip();
+
     if (maximum > 0.0f) {
-        scroll_area_end(frame, id, inner,
-                        {.content_height = content, .offset = offset}, alpha);
-    } else {
-        frame.draw->pop_clip();
+        const bool bar_hot =
+            frame.interactive && !frame.blocked &&
+            scrollbar_hit_rect(metrics, frame.touch.finger_down)
+                .contains(frame.mouse);
+
+        paint_scrollbar(*frame.draw, metrics,
+                        {
+                            .offset = offset,
+                            .alpha = alpha,
+                            .hot = bar_hot,
+                            .dragging = state.dragging,
+                        });
     }
 }
 
@@ -365,6 +423,14 @@ int dropdown_panel_pick(frame_state &frame, widget_id id, const rect &value_box,
     const rect panel =
         dropdown_panel_rect(frame, 1.0f, value_box, option_count);
 
+    // The panel claims the wheel here, in the screen pass, so a region drawn
+    // after this pick yields in the same frame; `dropdown_panel` republishes it
+    // from the popup for the enclosing region that drew before it. A faded or
+    // modally covered panel claims nothing.
+    if (frame.interactive) {
+        frame.popup_wheel_area = panel;
+    }
+
     const rect inner = panel.inset(theme::stroke);
 
     const float content =
@@ -375,6 +441,8 @@ int dropdown_panel_pick(frame_state &frame, widget_id id, const rect &value_box,
     const float scroll =
         std::clamp(frame.state(id).scroll_shown, 0.0f, maximum);
 
+    const float row_width = scroll_content_width(inner, content);
+
     int picked = -1;
 
     for (std::size_t index = 0; index < option_count; ++index) {
@@ -382,7 +450,7 @@ int dropdown_panel_pick(frame_state &frame, widget_id id, const rect &value_box,
             .x = inner.x,
             .y = inner.y - scroll +
                  (static_cast<float>(index) * dropdown_item_height),
-            .w = inner.w,
+            .w = row_width,
             .h = dropdown_item_height,
         };
 
@@ -393,10 +461,10 @@ int dropdown_panel_pick(frame_state &frame, widget_id id, const rect &value_box,
         const widget_id item_id =
             (id * 31u) + static_cast<widget_id>(index) + 1u;
 
-        const bool hot = inner.contains(frame.mouse) &&
-                         item.contains(frame.mouse) &&
-                         (maximum <= 0.0f ||
-                          frame.mouse.x < inner.right() - scrollbar_width);
+        // The row already stops short of the scrollbar gutter, so a press in
+        // the bar's band is never taken as a pick of the option behind it.
+        const bool hot =
+            inner.contains(frame.mouse) && item.contains(frame.mouse);
 
         if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
             frame.pressed_id = item_id;
@@ -655,13 +723,21 @@ float scroll_area(frame_state &frame, widget_id id, const rect &box,
         update_scroll(frame, id, state, box, metrics, scroll_scope::Region);
 
     frame.draw->push_clip(box);
+    ++frame.scroll_depth;
 
     return offset;
 }
 
 void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
                      const scroll_view &view, float opacity) {
-    frame.draw->pop_clip();
+    // Pop only while a `scroll_area` is open: a region that returned early and
+    // never ran its end would otherwise unbalance the clip stack and clip every
+    // later region. `scroll_area` and `scroll_area_end` must stay in one scope
+    // with no early return between them.
+    if (frame.scroll_depth > 0) {
+        frame.draw->pop_clip();
+        --frame.scroll_depth;
+    }
 
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
 
@@ -673,31 +749,78 @@ void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
 
     widget_state &state = frame.state(id);
 
-    const rect track = metrics.track;
-
-    const rect bar{
-        .x = track.x,
-        .y = scroll_metrics_bar_y(metrics, view.offset),
-        .w = scrollbar_bar,
-        .h = std::min(metrics.bar_height, track.h),
-    };
-
     const bool hot = frame.interactive && !frame.blocked &&
                      scrollbar_hit_rect(metrics, frame.touch.finger_down)
                          .contains(frame.mouse);
 
-    color bar_color = theme::scroll_bar;
+    paint_scrollbar(*frame.draw, metrics,
+                    {
+                        .offset = view.offset,
+                        .alpha = alpha,
+                        .hot = hot,
+                        .dragging = state.dragging,
+                    });
+}
 
-    if (state.dragging) {
-        bar_color = theme::accent_press;
-    } else if (hot) {
-        bar_color = theme::accent;
+void scroll_reset(frame_state &frame, widget_id id) {
+    widget_state &state = frame.state(id);
+
+    state.scroll = 0.0f;
+    state.scroll_shown = 0.0f;
+
+    // A window can close the instant its scrollbar thumb is grabbed: dropping
+    // the drag and its grip here stops a stale thumb from following a pointer
+    // that no longer scrolls anything once the region is gone.
+    state.dragging = false;
+    state.scroll_grab = 0.0f;
+}
+
+void text_reset(frame_state &frame, widget_id id) {
+    // The single-line field and the multi-line area share these widget_state
+    // fields, so one reset serves both: `scroll_reset` clears the offset along
+    // with any drag left hanging (a selection drag on a field, a thumb grab on
+    // a region), and folding the caret back also collapses the selection.
+    scroll_reset(frame, id);
+
+    widget_state &state = frame.state(id);
+
+    state.caret = 0;
+    state.anchor = 0;
+
+    // The undo history is left standing on purpose: the text area validates it
+    // lazily and clears it the frame the screen binds a different buffer, so a
+    // rebind cannot replay the previous entry's text, and a single-line field
+    // keeps no history to begin with.
+}
+
+void scroll_reveal(frame_state &frame, widget_id id, const rect &view,
+                   float content_height, const rect &item) {
+    widget_state &state = frame.state(id);
+
+    const float maximum = std::max(0.0f, content_height - view.h);
+
+    if (maximum <= 0.0f) {
+        state.scroll = 0.0f;
+        state.scroll_shown = 0.0f;
+        return;
     }
 
-    frame.draw->fill_rounded(track, theme::scroll_track.scaled_alpha(alpha),
-                             uniform_corners(scrollbar_bar * 0.5f));
+    // `item` is handed in already drawn at this region's current offset, the
+    // same space the pointer uses, so it is short of the top when its top sits
+    // above the view and short of the bottom when its bottom runs past it. Each
+    // case moves by exactly the overlap; nothing eases, so the reveal lands in
+    // one frame and reads only this widget's own state.
+    float offset = std::clamp(state.scroll_shown, 0.0f, maximum);
 
-    frame.draw->fill_rounded(bar, bar_color.scaled_alpha(alpha),
-                             uniform_corners(scrollbar_bar * 0.5f));
+    if (item.y < view.y) {
+        offset -= view.y - item.y;
+    } else if (item.bottom() > view.bottom()) {
+        offset += item.bottom() - view.bottom();
+    }
+
+    offset = std::clamp(offset, 0.0f, maximum);
+
+    state.scroll = offset;
+    state.scroll_shown = offset;
 }
 } // namespace manotete::engine::ui

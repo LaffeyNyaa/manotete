@@ -202,8 +202,7 @@ void advance_dialog_type(frame_state &frame, play_state &state,
         if (state.dialog_generation != 0 || state.dialog_typer.length != 0) {
             state.dialog_generation = 0;
             state.dialog_typer.reset(0);
-            frame.state(scroll_id).scroll = 0.0f;
-            frame.state(scroll_id).scroll_shown = 0.0f;
+            engine::ui::scroll_reset(frame, scroll_id);
         }
 
         return;
@@ -211,11 +210,8 @@ void advance_dialog_type(frame_state &frame, play_state &state,
 
     if (state.dialog_generation != room.dialog_generation) {
         state.dialog_generation = room.dialog_generation;
-
         state.dialog_typer.reset(engine::core::utf8_count(room.dialog_text));
-
-        frame.state(scroll_id).scroll = 0.0f;
-        frame.state(scroll_id).scroll_shown = 0.0f;
+        engine::ui::scroll_reset(frame, scroll_id);
     }
 
     state.dialog_typer.advance(frame.dt);
@@ -223,11 +219,13 @@ void advance_dialog_type(frame_state &frame, play_state &state,
 
 /** Measured chat row boxes and the label widths their elision needs. */
 struct chat_row {
-    rect input;
-    rect preset;
-    rect tone;
-    rect expression;
-    rect send;
+    rect input = {};
+    rect preset = {};
+    rect tone = {};
+    rect expression = {};
+    rect send = {};
+    float preset_text = 0.0f;
+    float preset_label = 0.0f;
     float tone_text = 0.0f;
     float tone_label = 0.0f;
     float expression_text = 0.0f;
@@ -242,126 +240,289 @@ struct chat_row_controls {
     bool preset;
 };
 
-/** Measures every chat row button and lays the row out left to right. */
-chat_row layout_chat_row(core::state &game, frame_state &frame,
-                         play_state &state, const rect &content, float row_top,
-                         const chat_row_controls &controls) {
+/** A chat control's own room beyond its text: two strokes and the corner radius
+    on each side. */
+constexpr float chat_button_padding =
+    (engine::ui::theme::stroke * 2.0f) + 24.0f;
+
+/** The share of the row Send may claim on its own line: past it the field the
+    player aims at is too narrow to hit. */
+constexpr float chat_send_share = 0.42f;
+
+/** The widths the controls keep on a single line, or the flag that says they
+    need a line of their own under the input. */
+struct chat_row_widths {
+    float preset = 0.0f;
+    float tone = 0.0f;
+    float expression = 0.0f;
+    float send = 0.0f;
+    bool wrapped = false;
+};
+
+/** Every chat control's text width, the width it wants and the width it can be
+    squeezed to, so a narrow viewport trades them without measuring again. */
+struct chat_row_measure {
+    float preset = 0.0f;
+    float preset_tight = 0.0f;
+    float preset_text = 0.0f;
+
+    float tone = 0.0f;
+    float tone_tight = 0.0f;
+    float tone_text = 0.0f;
+
+    float expression = 0.0f;
+    float expression_tight = 0.0f;
+    float expression_text = 0.0f;
+
+    float send = 0.0f;
+    float send_tight = 0.0f;
+    float send_text = 0.0f;
+
+    bool has_tone = false;
+    bool has_preset = false;
+};
+
+/** Measures the chat controls once for both the layout and their elision. */
+chat_row_measure measure_chat_row(core::state &game, frame_state &frame,
+                                  play_state &state,
+                                  const chat_row_controls &controls) {
+    chat_row_measure plan{
+        .has_tone = controls.tone,
+        .has_preset = controls.preset,
+    };
+
     const std::string_view expression_name = self_expression_label(game, state);
 
-    const float expression_text_width =
+    plan.expression_text =
         frame.text->measure(expression_name, measure_style(chat_label_size));
 
-    const float expression_width = std::clamp(
-        expression_text_width + (engine::ui::theme::stroke * 2.0f) + 24.0f,
-        expression_minimum, expression_maximum);
+    plan.expression_tight = plan.expression_text + chat_button_padding;
+
+    plan.expression = std::clamp(plan.expression_tight, expression_minimum,
+                                 expression_maximum);
 
     const std::string_view speak = send_label(game, state);
 
-    const float send_text_width =
-        frame.text->measure(speak, measure_style(chat_label_size));
+    plan.send_text = frame.text->measure(speak, measure_style(chat_label_size));
 
-    const float send_width =
-        std::max(send_minimum,
-                 send_text_width + (engine::ui::theme::stroke * 2.0f) + 24.0f);
+    plan.send_tight = plan.send_text + chat_button_padding;
 
-    float tone_width = 0.0f;
-    float tone_label_width = 0.0f;
-    float tone_text_width = 0.0f;
+    plan.send = std::max(send_minimum, plan.send_tight);
 
     if (controls.tone) {
         const std::string_view tone = self_tone_label(state);
 
-        tone_text_width =
+        plan.tone_text =
             frame.text->measure(tone, measure_style(chat_label_size));
 
-        tone_width = std::clamp(tone_text_width +
-                                    (engine::ui::theme::stroke * 2.0f) + 24.0f,
-                                tone_minimum, tone_maximum);
+        plan.tone_tight = plan.tone_text + chat_button_padding;
 
-        tone_label_width =
-            tone_width - (engine::ui::theme::stroke * 2.0f) - 24.0f;
+        plan.tone = std::clamp(plan.tone_tight, tone_minimum, tone_maximum);
     }
-
-    const std::string_view preset_label =
-        engine::i18n::tr(engine::i18n::key::playPreset);
-
-    const float preset_text_width =
-        controls.preset
-            ? frame.text->measure(preset_label, measure_style(chat_label_size))
-            : 0.0f;
-
-    const float preset_width =
-        controls.preset
-            ? preset_text_width + (engine::ui::theme::stroke * 2.0f) + 24.0f
-            : 0.0f;
-
-    const float filled_gaps =
-        (controls.preset ? 1.0f : 0.0f) + (controls.tone ? 1.0f : 0.0f) + 2.0f;
-
-    const float input_width =
-        std::max(chat_minimum_width, content.w - (chat_gap * filled_gaps) -
-                                         preset_width - tone_width -
-                                         expression_width - send_width);
-
-    const rect input_box{
-        .x = content.x,
-        .y = row_top,
-        .w = input_width,
-        .h = chat_height,
-    };
-
-    float next_x = input_box.right() + chat_gap;
-
-    const rect preset_box{
-        .x = next_x,
-        .y = row_top,
-        .w = preset_width,
-        .h = chat_height,
-    };
 
     if (controls.preset) {
-        next_x = preset_box.right() + chat_gap;
+        const std::string_view preset_label =
+            engine::i18n::tr(engine::i18n::key::playPreset);
+
+        plan.preset_text =
+            frame.text->measure(preset_label, measure_style(chat_label_size));
+
+        plan.preset = plan.preset_text + chat_button_padding;
+
+        plan.preset_tight = plan.preset;
     }
 
-    const rect tone_box{
-        .x = next_x,
-        .y = row_top,
-        .w = tone_width,
-        .h = chat_height,
-    };
+    return plan;
+}
 
-    if (controls.tone) {
-        next_x = tone_box.right() + chat_gap;
+/** How many gaps sit between the input and the controls on a single line. */
+float chat_row_gaps(const chat_row_measure &plan) {
+    return (plan.has_preset ? 1.0f : 0.0f) + (plan.has_tone ? 1.0f : 0.0f) +
+           2.0f;
+}
+
+/** The dp the controls and their gaps take beside the input, either at the
+    width they want or at the width they can be squeezed to. */
+float chat_row_span(const chat_row_measure &plan, bool tight) {
+    const float controls = (tight ? plan.preset_tight : plan.preset) +
+                           (tight ? plan.tone_tight : plan.tone) +
+                           (tight ? plan.expression_tight : plan.expression) +
+                           (tight ? plan.send_tight : plan.send);
+
+    return controls + (chat_gap * chat_row_gaps(plan));
+}
+
+/** The widths the controls keep while the input still reaches its minimum: the
+    second line only arrives once even the squeezed buttons leave the field too
+    narrow to aim at. */
+chat_row_widths chat_row_widths_for(const rect &content,
+                                    const chat_row_measure &plan) {
+    const float room = content.w - chat_minimum_width;
+
+    if (room >= chat_row_span(plan, false)) {
+        return {
+            .preset = plan.preset,
+            .tone = plan.tone,
+            .expression = plan.expression,
+            .send = plan.send,
+        };
     }
 
-    const rect expression_box{
-        .x = next_x,
+    if (room >= chat_row_span(plan, true)) {
+        return {
+            .preset = plan.preset_tight,
+            .tone = plan.tone_tight,
+            .expression = plan.expression_tight,
+            .send = plan.send_tight,
+        };
+    }
+
+    return {.wrapped = true};
+}
+
+/** Lays the chat row out from the widths the viewport afforded: one line beside
+    the input, or the input with Send and the switches below them, so no control
+    is ever pushed past the panel's edge or buried under the keyboard. */
+chat_row layout_chat_row(const rect &content, float row_top,
+                         const chat_row_measure &plan,
+                         const chat_row_widths &widths) {
+    chat_row row{
+        .preset_text = plan.preset_text,
+        .tone_text = plan.tone_text,
+        .expression_text = plan.expression_text,
+        .send_text = plan.send_text,
+    };
+
+    if (widths.wrapped) {
+        const float send_width = std::max(
+            plan.send_tight, std::min(plan.send, content.w * chat_send_share));
+
+        row.send = {
+            .x = content.right() - send_width,
+            .y = row_top,
+            .w = send_width,
+            .h = chat_height,
+        };
+
+        row.input = {
+            .x = content.x,
+            .y = row_top,
+            .w = std::max(1.0f, row.send.x - chat_gap - content.x),
+            .h = chat_height,
+        };
+
+        /** The switches share the second line at the height of its first: each
+            keeps its share of the width, so a long expression name costs its
+            own label rather than the room of its neighbours. */
+        const float second_top = row_top + chat_height + chat_gap;
+
+        const float switches = (plan.has_preset ? 1.0f : 0.0f) +
+                               (plan.has_tone ? 1.0f : 0.0f) + 1.0f;
+
+        const float spare =
+            std::max(1.0f, content.w - (chat_gap * (switches - 1.0f)));
+
+        const float wanted = plan.preset + plan.tone + plan.expression;
+
+        const float scale = wanted > spare ? spare / wanted : 1.0f;
+
+        float x = content.x;
+
+        row.preset = {
+            .x = x,
+            .y = second_top,
+            .w = plan.preset * scale,
+            .h = chat_height,
+        };
+
+        if (plan.has_preset) {
+            x = row.preset.right() + chat_gap;
+        }
+
+        row.tone = {
+            .x = x,
+            .y = second_top,
+            .w = plan.tone * scale,
+            .h = chat_height,
+        };
+
+        if (plan.has_tone) {
+            x = row.tone.right() + chat_gap;
+        }
+
+        row.expression = {
+            .x = x,
+            .y = second_top,
+            .w = plan.expression * scale,
+            .h = chat_height,
+        };
+
+        row.preset_label = std::max(1.0f, row.preset.w - chat_button_padding);
+        row.tone_label = std::max(1.0f, row.tone.w - chat_button_padding);
+
+        row.expression_label =
+            std::max(1.0f, row.expression.w - chat_button_padding);
+
+        row.send_label = std::max(1.0f, row.send.w - chat_button_padding);
+
+        return row;
+    }
+
+    row.input = {
+        .x = content.x,
         .y = row_top,
-        .w = expression_width,
+        .w = content.w - (chat_gap * chat_row_gaps(plan)) - widths.preset -
+             widths.tone - widths.expression - widths.send,
         .h = chat_height,
     };
 
-    const rect send_box{
-        .x = expression_box.right() + chat_gap,
+    float x = row.input.right() + chat_gap;
+
+    row.preset = {
+        .x = x,
         .y = row_top,
-        .w = send_width,
+        .w = widths.preset,
         .h = chat_height,
     };
 
-    return {
-        .input = input_box,
-        .preset = preset_box,
-        .tone = tone_box,
-        .expression = expression_box,
-        .send = send_box,
-        .tone_text = tone_text_width,
-        .tone_label = tone_label_width,
-        .expression_text = expression_text_width,
-        .expression_label =
-            expression_width - (engine::ui::theme::stroke * 2.0f) - 24.0f,
-        .send_text = send_text_width,
-        .send_label = send_width - (engine::ui::theme::stroke * 2.0f) - 24.0f,
+    if (plan.has_preset) {
+        x = row.preset.right() + chat_gap;
+    }
+
+    row.tone = {
+        .x = x,
+        .y = row_top,
+        .w = widths.tone,
+        .h = chat_height,
     };
+
+    if (plan.has_tone) {
+        x = row.tone.right() + chat_gap;
+    }
+
+    row.expression = {
+        .x = x,
+        .y = row_top,
+        .w = widths.expression,
+        .h = chat_height,
+    };
+
+    row.send = {
+        .x = row.expression.right() + chat_gap,
+        .y = row_top,
+        .w = widths.send,
+        .h = chat_height,
+    };
+
+    row.preset_label = std::max(1.0f, row.preset.w - chat_button_padding);
+    row.tone_label = std::max(1.0f, row.tone.w - chat_button_padding);
+
+    row.expression_label =
+        std::max(1.0f, row.expression.w - chat_button_padding);
+
+    row.send_label = std::max(1.0f, row.send.w - chat_button_padding);
+
+    return row;
 }
 
 /** The Preset button opens the preset menu in place of the tone menu. */
@@ -371,9 +532,17 @@ void draw_preset_button(frame_state &frame, const play::driver *driver,
     preset_style.font_size = chat_label_size;
     preset_style.disabled = driver == nullptr || !driver->can_speak();
 
+    const std::string_view preset_label =
+        engine::i18n::tr(engine::i18n::key::playPreset);
+
+    const std::string_view preset_shown =
+        row.preset_text <= row.preset_label
+            ? preset_label
+            : elided(frame, preset_label, chat_label_size, row.preset_label,
+                     state.elided_label);
+
     if (engine::ui::button(frame, widget_key("play-preset"), row.preset,
-                           engine::i18n::tr(engine::i18n::key::playPreset),
-                           preset_style)) {
+                           preset_shown, preset_style)) {
         play::close_menus(state);
         state.preset_menu_open = true;
     }
@@ -496,15 +665,31 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     const bool tone_control = tone_available(game, room);
     const bool preset_control = preset_available(game, room);
 
+    const chat_row_controls controls{
+        .tone = tone_control,
+        .preset = preset_control,
+    };
+
     if (!tone_control) {
         state.tone = data::tts_tone::Default;
         state.tone_menu_open = false;
     }
 
+    const chat_row_measure plan =
+        measure_chat_row(game, frame, state, controls);
+
+    const chat_row_widths widths = chat_row_widths_for(content, plan);
+
+    /** The dialog box keeps its fixed height, so a row that needs a second
+        line for the switches takes the dp out of the text rather than off the
+        screen. */
+    const float row_height =
+        widths.wrapped ? (chat_height * 2.0f) + chat_gap : chat_height;
+
     const float text_area_bottom =
         observer ? content.bottom()
                  : content.bottom() -
-                       (chat_height + chat_padding + engine::ui::theme::stroke);
+                       (row_height + chat_padding + engine::ui::theme::stroke);
 
     float text_bottom = text_area_bottom - chat_margin;
 
@@ -546,13 +731,7 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     const float row_top =
         text_area_bottom + engine::ui::theme::stroke + chat_padding;
 
-    const chat_row_controls controls{
-        .tone = tone_control,
-        .preset = preset_control,
-    };
-
-    const chat_row row =
-        layout_chat_row(game, frame, state, content, row_top, controls);
+    const chat_row row = layout_chat_row(content, row_top, plan, widths);
 
     engine::ui::text_input(frame, widget_key("play-chat"), row.input,
                            state.chat, 0);

@@ -2,7 +2,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <numeric>
 #include <optional>
 #include <string_view>
 
@@ -36,7 +35,6 @@ constexpr float hud_height = 34.0f;
 constexpr float hud_gap = 8.0f;
 constexpr float hud_action_gap = 6.0f;
 constexpr float hud_top_minimum = 124.0f;
-constexpr float hud_action_minimum = 100.0f;
 constexpr int hud_size = 16;
 
 constexpr float text_shadow_offset = 1.0f;
@@ -99,8 +97,7 @@ void measure_hud(core::state &game, frame_state &frame, play_state &state) {
 
     std::ranges::transform(
         actions, state.hud.actions.begin(), [&frame](std::string_view label) {
-            return std::max(hud_action_minimum,
-                            button_width(frame, label, {.size = hud_size}));
+            return button_width(frame, label, {.size = hud_size});
         });
 
     state.hud.pause.at(0) = std::max(
@@ -116,6 +113,73 @@ void measure_hud(core::state &game, frame_state &frame, play_state &state) {
                      {.size = hud_size}));
 
     state.hud_measured = true;
+}
+
+/** Which row of the action stack each button sits in, and how many rows the
+    stack needs: the row is right-aligned above the dialog box and can only grow
+    left to the screen's own margin, so a button that would pass it starts a row
+    of its own rather than sliding out of reach. */
+struct hud_action_rows {
+    std::array<int, 5> row{};
+    int count = 1;
+};
+
+hud_action_rows stack_hud_actions(const play_state &state, float available) {
+    hud_action_rows rows;
+
+    float run = state.hud.actions.at(0);
+
+    for (std::size_t index = 1; index < rows.row.size(); ++index) {
+        const float width = state.hud.actions.at(index);
+
+        if (run + hud_action_gap + width > available) {
+            rows.count += 1;
+            run = width;
+        } else {
+            run += hud_action_gap + width;
+        }
+
+        rows.row.at(index) = rows.count - 1;
+    }
+
+    return rows;
+}
+
+/** Where each action button starts: its row's widths summed and right-aligned
+    to the dialog box, then walked off left to right. */
+std::array<float, 5> hud_action_lefts(const play_state &state,
+                                      const hud_action_rows &rows,
+                                      float right) {
+    std::array<float, 5> lefts{};
+
+    for (int row = 0; row < rows.count; ++row) {
+        float run = 0.0f;
+        int items = 0;
+
+        for (std::size_t index = 0; index < rows.row.size(); ++index) {
+            if (rows.row.at(index) != row) {
+                continue;
+            }
+
+            run += state.hud.actions.at(index);
+            items += 1;
+        }
+
+        float x =
+            right - run - (hud_action_gap * static_cast<float>(items - 1));
+
+        for (std::size_t index = 0; index < rows.row.size(); ++index) {
+            if (rows.row.at(index) != row) {
+                continue;
+            }
+
+            lefts.at(index) = x;
+
+            x += state.hud.actions.at(index) + hud_action_gap;
+        }
+    }
+
+    return lefts;
 }
 
 /** The playback row: pause toggle, a seekable progress bar and the clock. */
@@ -333,22 +397,35 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
                    .id = "play-move",
                    .key = engine::i18n::key::playButtonMove,},};
 
-    const float total = std::accumulate(
-        state.hud.actions.begin(), state.hud.actions.end(),
-        hud_action_gap * static_cast<float>(actions.size() - 1));
-
     const rect dialog_box = play_dialogue_box(frame);
 
-    float x = dialog_box.right() - total;
+    /** The row hangs from the dialog's right edge and can only grow left to the
+        screen's own margin, so a button that would pass it takes a row above
+        instead of an unreachable place off screen. */
+    const float available = dialog_box.right() - hud_side;
 
-    const float y = dialog_box.y - play_dialogue_top_gap - hud_height;
+    const hud_action_rows rows = stack_hud_actions(state, available);
+
+    const std::array<float, 5> lefts =
+        hud_action_lefts(state, rows, dialog_box.right());
+
+    const float pitch_y = hud_height + hud_action_gap;
+
+    const float rows_top = dialog_box.y - play_dialogue_top_gap - hud_height -
+                           ((static_cast<float>(rows.count) - 1.0f) * pitch_y);
+
+    /** The stack grows upward from the row nearest the dialog and stops short
+        of the Back button rather than climbing over it. */
+    const float first_row_y =
+        std::max(hud_top + hud_height + hud_gap, rows_top);
 
     for (std::size_t index = 0; index < actions.size(); ++index) {
         const hud_action &action = actions.at(index);
 
         const rect box{
-            .x = x,
-            .y = y,
+            .x = lefts.at(index),
+            .y = first_row_y +
+                 (static_cast<float>(rows.row.at(index)) * pitch_y),
             .w = state.hud.actions.at(index),
             .h = hud_height,
         };
@@ -379,12 +456,10 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
                 break;
             }
         }
-
-        x += state.hud.actions.at(index) + hud_action_gap;
     }
 
     if (replay) {
-        draw_replay_timeline(game, frame, state, dialog_box, y);
+        draw_replay_timeline(game, frame, state, dialog_box, first_row_y);
     }
 }
 } // namespace

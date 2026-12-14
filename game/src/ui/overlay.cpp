@@ -8,10 +8,12 @@
 #include <utility>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/menu_background.h"
 #include "manotete/game/ui/menu_background_subtitle.h"
+#include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/script_export.h"
@@ -84,20 +86,16 @@ void draw_hud(core::state &game, overlay_state &state) {
 }
 
 /** Centers a panel whose body needs `body_height`, so the busy and error
-    dialogs share the title bar geometry every other dialog draws. */
+    dialogs share the title bar geometry every other dialog draws. The panel
+    clamps to the safe viewport, so a tall message scrolls instead of running
+    off a short window. */
 rect modal_panel(const frame_state &frame, float body_height) {
     const float height = dialog_content_top + body_height + dialog_padding +
                          engine::ui::theme::stroke;
 
-    const auto width = static_cast<float>(frame.dp_width);
-    const auto screen_height = static_cast<float>(frame.dp_height);
-
-    return {
-        .x = (width - panel_width) * 0.5f,
-        .y = (screen_height - height) * 0.5f,
-        .w = panel_width,
-        .h = height,
-    };
+    return engine::ui::panel_box(
+        frame,
+        {.width = panel_width, .height = height, .margin = modal_margin});
 }
 
 void draw_busy(core::state &game, overlay_state &state) {
@@ -174,7 +172,13 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
     frame_state &frame = game.ui->frame();
     const float alpha = state.error.current;
     const float inset = dialog_padding + engine::ui::theme::stroke;
-    const float content_width = panel_width - (inset * 2.0f);
+
+    const float footer_height = engine::ui::theme::modal_footer_height;
+
+    const float probe_width = std::max(
+        1.0f, std::min(panel_width, static_cast<float>(frame.dp_width) -
+                                        (modal_margin * 2.0f)) -
+                  (inset * 2.0f));
 
     text_style style = engine::ui::make_text_style(
         engine::ui::theme::body_size,
@@ -183,11 +187,12 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
 
     style.wrap = true;
 
-    const float text_height =
-        frame.text->measure_height(state.error_message, style, content_width);
+    float text_width = probe_width;
 
-    const float body = text_height + modal_buttons_gap +
-                       engine::ui::theme::modal_footer_height;
+    float text_height =
+        frame.text->measure_height(state.error_message, style, text_width);
+
+    const float body = text_height + modal_buttons_gap + footer_height;
 
     const rect panel = modal_panel(frame, body);
 
@@ -195,20 +200,55 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
 
     const rect content = dialog_panel(frame, panel, state.error_title, alpha);
 
-    const rect text_box{
+    if (content.w != text_width) {
+        text_width = std::max(1.0f, content.w);
+
+        text_height =
+            frame.text->measure_height(state.error_message, style, text_width);
+    }
+
+    // The footer stays pinned to the panel's bottom edge and the message
+    // scrolls above it, so a message longer than the viewport never pushes the
+    // OK button off screen.
+    const rect text_area{
         .x = content.x,
         .y = content.y,
         .w = content.w,
-        .h = text_height,
+        .h = std::max(0.0f, content.bottom() - footer_height -
+                                modal_buttons_gap - content.y),
     };
 
-    frame.text->draw(*frame.draw, state.error_message, text_box, style);
+    if (engine::ui::widget_detail::scrolls(text_area, text_height)) {
+        text_width = engine::ui::widget_detail::scroll_content_width(
+            text_area, text_height);
+
+        text_height =
+            frame.text->measure_height(state.error_message, style, text_width);
+    }
+
+    const engine::ui::widget_id scroll_id = widget_key("overlay-error-text");
+
+    const float offset =
+        engine::ui::scroll_area(frame, scroll_id, text_area, text_height);
+
+    frame.text->draw(*frame.draw, state.error_message,
+                     {
+                         .x = text_area.x,
+                         .y = text_area.y - offset,
+                         .w = text_width,
+                         .h = text_height,
+                     },
+                     style);
+
+    engine::ui::scroll_area_end(
+        frame, scroll_id, text_area,
+        {.content_height = text_height, .offset = offset}, alpha);
 
     const rect button_box{
         .x = content.x,
-        .y = content.y + text_height + modal_buttons_gap,
+        .y = content.bottom() - footer_height,
         .w = content.w,
-        .h = engine::ui::theme::modal_footer_height,
+        .h = footer_height,
     };
 
     engine::ui::button_style button;

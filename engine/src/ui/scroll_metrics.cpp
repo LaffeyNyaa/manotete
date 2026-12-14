@@ -2,7 +2,22 @@
 
 #include <algorithm>
 
+#include "manotete/engine/ui/draw_list.h"
+#include "manotete/engine/ui/theme.h"
+
 namespace manotete::engine::ui::widget_detail {
+bool scrolls(const rect &view, float content_height) {
+    return content_height > view.h;
+}
+
+float scroll_gutter_for(const rect &view, float content_height) {
+    return scrolls(view, content_height) ? scroll_gutter : 0.0f;
+}
+
+float scroll_content_width(const rect &view, float content_height) {
+    return std::max(0.0f, view.w - scroll_gutter_for(view, content_height));
+}
+
 scroll_metrics scroll_metrics_for(const rect &view, float content_height) {
     scroll_metrics metrics;
 
@@ -26,11 +41,15 @@ scroll_metrics scroll_metrics_for(const rect &view, float content_height) {
 }
 
 rect scrollbar_hit_rect(const scroll_metrics &metrics, bool touch) {
+    // A finger's band reaches inward no further than the gutter so content that
+    // cleared the bar is never stolen, and outward so a thumb held at the
+    // screen edge stays grabbable; a mouse keeps the narrow band over the
+    // painted bar.
+    const float inner =
+        touch ? metrics.view.right() - scrollbar_width : metrics.track.x - 3.0f;
+
     const float outer = touch ? metrics.view.right() + scrollbar_touch_overhang
                               : metrics.view.right();
-
-    const float inner =
-        touch ? outer - scrollbar_touch_width : metrics.track.x - 3.0f;
 
     return {
         .x = inner,
@@ -50,5 +69,31 @@ float scroll_metrics_bar_y(const scroll_metrics &metrics, float offset) {
         metrics.maximum > 0.0f ? offset / metrics.maximum : 0.0f;
 
     return metrics.track.y + (position * metrics.range);
+}
+
+void paint_scrollbar(draw_list &draw, const scroll_metrics &metrics,
+                     const scrollbar_paint &paint) {
+    const rect track = metrics.track;
+
+    const rect bar{
+        .x = track.x,
+        .y = scroll_metrics_bar_y(metrics, paint.offset),
+        .w = scrollbar_bar,
+        .h = std::min(metrics.bar_height, track.h),
+    };
+
+    color bar_color = theme::scroll_bar;
+
+    if (paint.dragging) {
+        bar_color = theme::accent_press;
+    } else if (paint.hot) {
+        bar_color = theme::accent;
+    }
+
+    draw.fill_rounded(track, theme::scroll_track.scaled_alpha(paint.alpha),
+                      uniform_corners(scrollbar_bar * 0.5f));
+
+    draw.fill_rounded(bar, bar_color.scaled_alpha(paint.alpha),
+                      uniform_corners(scrollbar_bar * 0.5f));
 }
 } // namespace manotete::engine::ui::widget_detail

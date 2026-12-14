@@ -28,7 +28,6 @@ using engine::ui::widget_key;
 
 constexpr float list_row_gap = 4.0f;
 constexpr float list_inset = 8.0f;
-constexpr float scrollbar_width = engine::ui::widget_detail::scrollbar_width;
 constexpr float row_pitch = engine::ui::row_height + list_row_gap;
 constexpr float list_gap = 10.0f;
 constexpr float list_padding = 6.0f;
@@ -63,6 +62,7 @@ rect draw_preset_list_buttons(core::state &game, frame_state &frame,
         entry.preset_add() != nullptr) {
         view.preset_index = entry.presets.size() - 1;
         editor.presets_message.at(0) = '\0';
+        reset_preset_editors(frame);
     }
 
     const float delete_width =
@@ -86,48 +86,19 @@ rect draw_preset_list_buttons(core::state &game, frame_state &frame,
         view.preset_index < count) {
         entry.preset_remove(view.preset_index);
         editor.presets_message.at(0) = '\0';
+        reset_preset_editors(frame);
     }
 
     return delete_box;
 }
 
-/** The rows hidden by the clip keep their hit boxes, so the add and delete
-    buttons and the frame padding must claim presses first. */
-void block_presses_outside_list(frame_state &frame, const rect &content,
-                                const rect &list_box, const rect &delete_box) {
-    const widget_id top_id = widget_key("presets-list-top");
-    const widget_id bottom_id = widget_key("presets-list-bottom");
-
-    engine::ui::pressable(frame, top_id,
-                          {
-                              .x = content.x,
-                              .y = content.y,
-                              .w = content.w,
-                              .h = std::max(0.0f, list_box.y - content.y),
-                          },
-                          frame.state(top_id), true);
-
-    engine::ui::pressable(
-        frame, bottom_id,
-        {
-            .x = content.x,
-            .y = list_box.y + list_box.h,
-            .w = content.w,
-            .h =
-                std::max(0.0f, delete_box.bottom() - (list_box.y + list_box.h)),
-        },
-        frame.state(bottom_id), true);
-}
-
-/** Draws one preset row through the list's clip and reports whether it was
+/** Draws one preset row of the scrolling list and reports whether it was
     pressed. */
-bool draw_preset_row(frame_state &frame, const rect &list_box, const rect &row,
-                     std::size_t index, std::string_view name, bool selected,
-                     float alpha, bool ready) {
+bool draw_preset_row(frame_state &frame, const rect &row, std::size_t index,
+                     std::string_view name, bool selected, float alpha,
+                     bool ready) {
     const engine::ui::corners row_radius =
         engine::ui::uniform_corners(engine::ui::theme::control_radius);
-
-    frame.draw->push_clip(list_box);
 
     if (selected) {
         frame.draw->fill_rounded(
@@ -158,7 +129,6 @@ bool draw_preset_row(frame_state &frame, const rect &list_box, const rect &row,
           name, engine::ui::theme::body_size,
           engine::ui::theme::body_text.scaled_alpha(alpha));
 
-    frame.draw->pop_clip();
     frame.draw->pop_clip();
 
     return pressed;
@@ -221,25 +191,23 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
 
     const float rows_height = static_cast<float>(count) * row_pitch;
 
-    if (rows_height > list_box.h) {
-        block_presses_outside_list(frame, content, list_box, delete_box);
-    }
-
     const float offset = engine::ui::scroll_area(
         frame, widget_key("presets-scroll"), list_box, rows_height);
 
     std::optional<std::size_t> pressed;
 
+    const float row_width =
+        engine::ui::widget_detail::scroll_content_width(list_box, rows_height);
+
     for (std::size_t index = 0; index < count; ++index) {
         const rect row{
             .x = list_box.x,
             .y = list_box.y + (static_cast<float>(index) * row_pitch) - offset,
-            .w = std::max(0.0f, list_box.w - scrollbar_width),
+            .w = row_width,
             .h = engine::ui::row_height,
         };
 
-        if (draw_preset_row(frame, list_box, row, index,
-                            entry.presets.at(index).name,
+        if (draw_preset_row(frame, row, index, entry.presets.at(index).name,
                             index == view.preset_index, alpha, ready)) {
             pressed = index;
         }

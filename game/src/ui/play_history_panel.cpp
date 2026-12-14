@@ -506,6 +506,23 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
         y += measured.entry_height;
     }
 
+    /** The history opens on its newest line the way the conversation pane does.
+        `y` left off at the drawn bottom of the last row, so the rectangle given
+        to the reveal is the one just painted, and the panel settles at its end
+        within the fade's first frames; once the fade is over the player's own
+        position is left alone. */
+    if (opacity < 1.0f && !layout.entries.empty()) {
+        const history_layout_entry &newest = layout.entries.back();
+
+        engine::ui::scroll_reveal(frame, scroll_id, body, content_height,
+                                  {
+                                      .x = body.x,
+                                      .y = y - newest.entry_height,
+                                      .w = text_width,
+                                      .h = newest.entry_height,
+                                  });
+    }
+
     engine::ui::scroll_area_end(
         frame, scroll_id, body,
         {.content_height = content_height, .offset = offset}, opacity);

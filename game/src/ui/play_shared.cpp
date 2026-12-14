@@ -30,6 +30,13 @@ std::string_view elided(frame_state &frame, std::string_view text, int size,
     return out;
 }
 
+void scroll_reset_when_hidden(frame_state &frame, const fade &value, bool open,
+                              widget_id id) {
+    if (!open && value.current <= 0.0f) {
+        engine::ui::scroll_reset(frame, id);
+    }
+}
+
 void draw_pane_face(frame_state &frame, const rect &pane, float opacity) {
     const engine::ui::corners radius =
         engine::ui::uniform_corners(engine::ui::theme::card_radius);

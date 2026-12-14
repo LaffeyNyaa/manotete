@@ -9,6 +9,7 @@
 #include "manotete/game/core/state.h"
 #include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/online_config_fields.h"
 #include "manotete/game/ui/online_dialog_shared.h"
 
@@ -68,15 +69,12 @@ void draw_voices_window(frame_state &frame, core::state &game,
 
         guard.emplace(frame, opacity, !settled(voices) || confirm_active);
 
-        const auto dp_width = static_cast<float>(frame.dp_width);
-        const auto dp_height = static_cast<float>(frame.dp_height);
-
-        const rect panel{
-            .x = (dp_width - fields::voice_panel_width) * 0.5f,
-            .y = (dp_height - height) * 0.5f,
-            .w = fields::voice_panel_width,
-            .h = height,
-        };
+        const rect panel =
+            engine::ui::panel_box(frame, {
+                                             .width = fields::voice_panel_width,
+                                             .height = height,
+                                             .margin = modal_margin,
+                                         });
 
         const rect content = dialog_panel(
             frame, panel, i18n::tr(i18n::key::roomClonedVoices), opacity);
@@ -115,11 +113,19 @@ void draw_voices_window(frame_state &frame, core::state &game,
             voices.confirm_open = true;
         }
 
+        // A clamped panel leaves less room between its header and footer, so
+        // the list yields to whatever band survives instead of pushing the
+        // footer off the panel; the rows scroll inside it either way.
+        const float available = std::max(
+            fields::voice_empty_height,
+            content.bottom() - fields::footer_gap - theme::modal_footer_height -
+                (content.y + fields::voice_list_gap));
+
         const rect list_box{
             .x = content.x,
             .y = content.y + fields::voice_list_gap,
             .w = content.w,
-            .h = list_height,
+            .h = std::min(list_height, available),
         };
 
         const bool new_game =

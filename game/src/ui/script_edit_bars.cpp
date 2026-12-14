@@ -35,6 +35,13 @@ constexpr float nav_height = 38.0f;
 constexpr float readout_indent = -3.0f;
 constexpr float bar_row_indent = -3.0f;
 
+/** The back button keeps a floor width so labels stay one row. */
+float back_button_width(const frame_state &frame) {
+    return std::max(
+        146.0f,
+        button_width(frame, engine::i18n::tr(engine::i18n::key::commonBack)));
+}
+
 std::string bar_readout(std::size_t index, std::size_t total,
                         std::string_view label) {
     const std::size_t shown = total == 0 ? 0 : index + 1;
@@ -45,9 +52,7 @@ std::string bar_readout(std::size_t index, std::size_t total,
 
 void draw_back_and_title(core::state &game, frame_state &frame, float alpha,
                          float &right_edge) {
-    const float back_width = std::max(
-        146.0f,
-        button_width(frame, engine::i18n::tr(engine::i18n::key::commonBack)));
+    const float back_width = back_button_width(frame);
 
     const rect back_box{
         .x = page_padding_x,
@@ -175,8 +180,12 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
                                             return sum + (width + 6.0f);
                                         });
 
-    float x = ((static_cast<float>(frame.dp_width) - total) * 0.5f) + 6.0f +
-              bar_row_indent;
+    // A bar narrower than the row keeps its left edge at the page margin: the
+    // row may still clip right, but its controls stay reachable instead of
+    // vanishing past the left edge where nothing scrolls them back.
+    float x = std::max(page_padding_x,
+                       ((static_cast<float>(frame.dp_width) - total) * 0.5f) +
+                           6.0f + bar_row_indent);
 
     if (chrome_button(frame,
                       widget_key("script-scene-prev", scene_row ? 0u : 1u),
@@ -191,6 +200,7 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
 
         state.text_scene = SIZE_MAX;
         state.text_line = SIZE_MAX;
+        reset_column_scroll(game);
     }
 
     x += nav_width + 6.0f;
@@ -239,6 +249,7 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
 
         state.text_scene = SIZE_MAX;
         state.text_line = SIZE_MAX;
+        reset_column_scroll(game);
     }
 }
 } // namespace
@@ -257,8 +268,6 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
 
     float right_edge = 0.0f;
     draw_back_and_title(game, frame, alpha, right_edge);
-
-    const float buttons_left = right_edge + 12.0f + button_gap;
 
     text_style saved_style =
         make_text_style(16, engine::ui::theme::secondary.scaled_alpha(alpha),
@@ -306,6 +315,21 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
 
     const float stop_width = button_width(
         frame, engine::i18n::tr(engine::i18n::key::scriptStopPreview));
+
+    const float group_width =
+        (preview ? stop_width + button_gap : 0.0f) +
+        (export_supported ? (preview_width * 3.0f) + (button_gap * 2.0f)
+                          : (preview_width * 2.0f) + button_gap);
+
+    // The group hugs the title while the bar is wide, but a short bar would
+    // otherwise push the last button clean off the right edge and make preview,
+    // export and stop unreachable: slide the group left until it fits, stopping
+    // at the back button it must never cover.
+    const float buttons_left =
+        std::max(std::min(right_edge + 12.0f + button_gap,
+                          width - top_padding_right - saved_width -
+                              saved_margin_right - group_width),
+                 page_padding_x + back_button_width(frame) + 12.0f);
 
     const rect scene_button{
         .x = buttons_left,

@@ -8,11 +8,13 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/recording_flow.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/recording/library.h"
 #include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/recording_manager_shared.h"
 #include "manotete/game/ui/screen.h"
 
@@ -53,12 +55,9 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
                          dialog_footer_gap + theme::modal_footer_height +
                          dialog_padding + theme::stroke;
 
-    const rect box{
-        .x = (static_cast<float>(frame.dp_width) - dialog_width) * 0.5f,
-        .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
-        .w = dialog_width,
-        .h = height,
-    };
+    const rect box = engine::ui::panel_box(
+        frame,
+        {.width = dialog_width, .height = height, .margin = modal_margin});
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 

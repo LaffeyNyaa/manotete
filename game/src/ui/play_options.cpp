@@ -13,6 +13,7 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -362,12 +363,20 @@ void capture_rows(core::state &game, frame_state &frame, play_state &state,
 void draw_options(core::state &game, frame_state &frame, play_state &state) {
     const menu_option_kind kind = open_menu_kind(state);
 
+    /** A menu is built once and held until its fade ends so a scene change
+        cannot swap the options under the player, but a HUD button closes the
+        old menu and opens its own in the same frame: the list belongs to the
+        kind the player asked for, and its offset to the kind that just left. */
+    const bool fresh = kind != menu_option_kind::None &&
+                       (state.menus.target == 0.0f || kind != state.menus_kind);
+
     if (kind != menu_option_kind::None) {
         state.menus_kind = kind;
     }
 
-    if (kind != menu_option_kind::None && state.menus.target == 0.0f) {
+    if (fresh) {
         capture_rows(game, frame, state, kind);
+        engine::ui::scroll_reset(frame, widget_key("play-options-scroll"));
     }
 
     state.menus.target = kind != menu_option_kind::None ? 1.0f : 0.0f;
@@ -405,9 +414,6 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
                                    screen_width * options_minimum_share,
                                    screen_width * options_maximum_share);
 
-    const float label_width =
-        width - (engine::ui::theme::stroke * 2.0f) - option_label_padding;
-
     const float content_height = static_cast<float>(rows.size()) * option_pitch;
 
     const float height =
@@ -420,6 +426,15 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
         .h = height,
     };
 
+    /** The rows keep only the width the bar leaves when the panel really
+        scrolls, so its thumb never sits over the right end of a button that
+        fills the panel, and a short list spends every dp on its labels. */
+    const float row_width = engine::ui::widget_detail::scroll_content_width(
+        container, content_height);
+
+    const float label_width =
+        row_width - (engine::ui::theme::stroke * 2.0f) - option_label_padding;
+
     const widget_id scroll_id = widget_key("play-options-scroll");
 
     const float offset =
@@ -431,7 +446,7 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
         const rect box{
             .x = container.x,
             .y = y,
-            .w = width,
+            .w = row_width,
             .h = option_height,
         };
 

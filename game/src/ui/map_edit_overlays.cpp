@@ -141,12 +141,7 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
         return;
     }
 
-    const rect box{
-        .x = layout.canvas_inner.x + floor_left,
-        .y = layout.canvas_inner.y + floor_top,
-        .w = floor_width,
-        .h = engine::ui::row_height,
-    };
+    const rect box = floor_overlay_box(layout.canvas_inner);
 
     const widget_id id = widget_key("dd-floor");
     widget_state &state = frame.state(id);
@@ -249,14 +244,9 @@ void draw_coordinates(frame_state &frame, const map_layout &layout,
                                 unit)),
     };
 
-    frame.text->draw(*frame.draw, text,
-                     {
-                         .x = layout.canvas_inner.right() - coordinates_right -
-                              coordinates_width,
-                         .y = layout.canvas_inner.y + coordinates_top,
-                         .w = coordinates_width,
-                         .h = coordinates_height,
-                     },
+    const rect readout = coordinates_overlay_box(layout.canvas_inner);
+
+    frame.text->draw(*frame.draw, text, readout,
                      engine::ui::make_text_style(engine::ui::theme::small_size,
                                                  engine::ui::theme::secondary,
                                                  text_align::Right,
@@ -278,11 +268,11 @@ void draw_context_menu(core::state &game, frame_state &frame,
 
     const float menu_left =
         std::clamp(editor.context_menu_x, 0.0f,
-                   std::max(layout.canvas.w - menu_width, 0.0f));
+                   std::max(layout.canvas_inner.w - menu_width, 0.0f));
 
     const float menu_top =
         std::clamp(editor.context_menu_y, 0.0f,
-                   std::max(layout.canvas.h - menu_height, 0.0f));
+                   std::max(layout.canvas_inner.h - menu_height, 0.0f));
 
     const rect box{
         .x = layout.canvas_inner.x + menu_left,

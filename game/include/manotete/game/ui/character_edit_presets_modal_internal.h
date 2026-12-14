@@ -36,6 +36,11 @@ void draw_preset_detail(core::state &game, frame_state &frame,
     the selection to another preset. */
 void sync_preset_preview(core::state &game, data::character &entry,
                          character_state &view, bool ready);
+
+/** Clears the caret, selection and inner scroll of the preset editors: they
+    would otherwise carry the state of the previously open preset across a
+    selection change, an add or a delete. */
+void reset_preset_editors(frame_state &frame);
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_CHARACTER_EDIT_PRESETS_MODAL_INTERNAL_H

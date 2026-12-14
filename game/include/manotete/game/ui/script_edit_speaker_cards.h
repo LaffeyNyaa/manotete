@@ -44,9 +44,11 @@ float actor_card_band_height();
 float add_actor_band_height();
 
 /** Draws the speaking-character cards below the props block; `y` is the column
-    cursor, which the cards advance. */
-void draw_actors(core::state &game, frame_state &frame, script_state &state,
-                 float alpha, const rect &content, float &y);
+    cursor, which the cards advance. `view` is the scroll region clipping them,
+    so a card's dropdown closes once its control scrolls out of sight. */
+void draw_actors(core::state &game, frame_state &frame, const rect &view,
+                 script_state &state, float alpha, const rect &content,
+                 float &y);
 
 /** Where the add-speaker button sits in the column footer: the band's left
    edge, its width and the column bottom it rests on. A struct so the three

@@ -189,6 +189,42 @@ struct scroll_view {
     with the panel around it. */
 void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
                      const scroll_view &view, float opacity = 1.0f);
+
+/** Returns a scroll region to its top: clears both the wheel target and the
+    eased offset, which is also safe while its thumb is grabbed. */
+void scroll_reset(frame_state &frame, widget_id id);
+
+/** Clears a text widget's editing state so a freshly bound value never inherits
+    the previous one's caret, selection or scroll position. One reset covers
+   both the single-line field and the multi-line area: it folds the caret and
+   selection to the start and reuses `scroll_reset` for the offset and any drag
+   left hanging. The undo history is left for the area to invalidate itself when
+   the buffer changes, so a rebind of an existing field cannot replay the
+   previous entry. */
+void text_reset(frame_state &frame, widget_id id);
+
+/** Scrolls a region so `item` is fully visible. `view` and `content_height`
+    match the `scroll_area` call that scrolls the same box, and `item` is the
+   rect as drawn this frame (offset already applied), the same space
+   `frame.mouse` uses. Nothing moves while the item still fits; otherwise the
+   offset jumps by exactly the overlap, is clamped to `[0, maximum]`, and writes
+   both the wheel target and the shown offset so there is no easing and no read
+   of the previous frame. */
+void scroll_reveal(frame_state &frame, widget_id id, const rect &view,
+                   float content_height, const rect &item);
+
+/** The size a floating panel asks for; zero width or height fills the safe
+    viewport instead. `margin` keeps every edge clear of the viewport border. */
+struct panel_request {
+    float width = 0.0f;
+    float height = 0.0f;
+    float margin = 0.0f;
+};
+
+/** A panel box centered in the frame's safe viewport (`dp_width`/`dp_height`,
+    never the raw `viewport`), each axis capped to the request or the room the
+    margin leaves and floored so a tiny screen still gets a usable panel. */
+rect panel_box(const frame_state &frame, const panel_request &request);
 } // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_WIDGETS_H

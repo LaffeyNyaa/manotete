@@ -14,6 +14,7 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -117,26 +118,23 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
     const float message_line = frame.text->line_height(message_style);
     const float message_block = has_message ? body_gap + message_line : 0.0f;
 
-    const float body = 8.0f + engine::ui::row_height + body_gap +
-                       preview_height + body_gap + engine::ui::row_height +
-                       message_block + message_gap +
-                       engine::ui::theme::modal_footer_height;
+    const float body_content = 8.0f + engine::ui::row_height + body_gap +
+                               preview_height + body_gap +
+                               engine::ui::row_height + message_block;
 
-    const float height =
-        dialog_content_top + body + dialog_padding + engine::ui::theme::stroke;
+    const float height = dialog_content_top + body_content + message_gap +
+                         engine::ui::theme::modal_footer_height +
+                         dialog_padding + engine::ui::theme::stroke;
 
     const float alpha = engine::ui::modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0f;
 
-    const auto dp_width = static_cast<float>(frame.dp_width);
-    const auto dp_height = static_cast<float>(frame.dp_height);
-
-    const rect box{
-        .x = (dp_width - expression_panel_width) * 0.5f,
-        .y = (dp_height - height) * 0.5f,
-        .w = expression_panel_width,
-        .h = height,
-    };
+    const rect box =
+        engine::ui::panel_box(frame, {
+                                         .width = expression_panel_width,
+                                         .height = height,
+                                         .margin = page_padding_y,
+                                     });
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 
@@ -147,8 +145,31 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
                                           : engine::i18n::key::expressionEdit),
                      alpha);
 
-    const float row_top = content.y + 8.0f;
-    const row_boxes row = split_row(content, row_top);
+    const float footer_top =
+        content.bottom() - engine::ui::theme::modal_footer_height;
+
+    const rect view{
+        .x = content.x,
+        .y = content.y,
+        .w = content.w,
+        .h = std::max(0.0f, footer_top - content.y),
+    };
+
+    const float offset = engine::ui::scroll_area(
+        frame, widget_key("expression-scroll"), view, body_content);
+
+    const float track_width =
+        engine::ui::widget_detail::scroll_content_width(view, body_content);
+
+    const rect track{
+        .x = content.x,
+        .y = content.y,
+        .w = track_width,
+        .h = view.h,
+    };
+
+    const float row_top = content.y + 8.0f - offset;
+    const row_boxes row = split_row(track, row_top);
 
     field_label(frame, row.label,
                 engine::i18n::tr(engine::i18n::key::expressionName), alpha);
@@ -162,7 +183,7 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
     const rect preview{
         .x = content.x,
         .y = row_top + engine::ui::row_height + body_gap,
-        .w = content.w,
+        .w = track_width,
         .h = preview_height,
     };
 
@@ -198,7 +219,7 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
     const rect import_box{
         .x = content.x,
         .y = preview.bottom() + body_gap,
-        .w = content.w,
+        .w = track_width,
         .h = engine::ui::row_height,
     };
 
@@ -213,21 +234,21 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
                           engine::i18n::key::filterImages, "jpg;jpeg;png;webp");
     }
 
-    float footer_top = import_box.bottom() + message_gap;
-
     if (has_message) {
         const rect message_box{
             .x = content.x,
             .y = import_box.bottom() + body_gap,
-            .w = content.w,
+            .w = track_width,
             .h = message_line,
         };
 
         label(frame, message_box, editor.message.data(), 18,
               engine::ui::theme::error.scaled_alpha(alpha));
-
-        footer_top = message_box.bottom() + message_gap;
     }
+
+    engine::ui::scroll_area_end(
+        frame, widget_key("expression-scroll"), view,
+        {.content_height = body_content, .offset = offset}, alpha);
 
     const dialog_action action = dialog_footer(
         frame,

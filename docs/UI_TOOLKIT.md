@@ -57,17 +57,25 @@ after the cover is filled and take no pointer input.
 leaves the wheel and the one-finger pan alone while the pointer is inside it, so
 a dropdown under the pointer scrolls instead of the list behind it. The same
 arbitration covers text areas: while a multi-line field holds the focus and its
-text overflows, it publishes its box in `frame.text_scroll_area` (as a popup, so
-the value is read by the regions of the next frame and cleared after those
-popups ran), and an enclosing scroll area defers both the wheel and the pan to
-it, so a focused editor scrolls its own content instead of the page around it.
+text overflows, it publishes its box in `frame.text_scroll_area`, and an enclosing
+scroll area defers both the wheel and the pan to it, so a focused editor scrolls
+its own content instead of the page around it. Each area publishes the box twice:
+in place while it is drawn, so a region drawn after it in the same frame yields
+immediately, and again as a popup, so a region that drew before it — the page that
+holds the field or dropdown — sees the claim on the next frame. A later candidate
+overwrites an earlier one within the frame, and `end_frame` clears both before the
+popup pass republishes, so a closed dropdown frees the wheel and a blurred text
+area frees it too.
 
 A draggable control claims the finger for as long as its drag lives: a scrollbar
 thumb or a seek bar sets `frame.touch_capture` to its own id while the pointer is
-held, and `end_frame` carries that claim into the next frame only while a finger
+held, and a scroll region that actually moved under a one-finger pan claims it the
+same way, so `end_frame` carries that claim into the next frame only while a finger
 is still down. A surface that is not the claimant then refuses the pan the same
 finger makes, so the control that grabbed the finger never loses it to the page
-underneath and one drag never scrolls that page twice.
+underneath and one drag never scrolls that page twice. A popup panel leaves the
+claim alone, keeping its own pan while the region behind it yields through the
+stale `popup_wheel_area`.
 
 ## Layout
 
@@ -123,7 +131,13 @@ the frame it was clicked, a card returns its pressed and deleted flags, a text
 input returns whether the text changed, whether the player submitted it and
 whether it holds the focus. Screens act on those values right after drawing the
 widget; hit-testing follows draw order, so draw stacked controls in the order
-they should be hit.
+they should be hit. `frame.hot(box)` is also the frame's one clip test: it reports
+hot only where the box overlaps the clip the draw stack currently carries, so a
+control scrolled out of its region, or lying outside a popup panel that was drawn
+over the screen, neither lights up under the pointer nor eats its click, exactly
+as it is not painted there. A widget that must ignore the clip — a scrollbar's own
+grab band, which reaches past the region it belongs to — checks `contains` on the
+raw pointer instead of calling `hot`.
 
 Hover, press, focus, caret and dropdown reveal are per-widget animation values
 that the widgets advance themselves, so a screen only stores the logical state
@@ -142,11 +156,20 @@ below leaves the wheel to the open panel, even when every option fits. The
 wheel moves a target offset that the panel eases toward, so a step settles
 smoothly; the pan and the scrollbar follow the pointer 1:1. Every generic
 `scroll_area` uses the same glide, while its pan and scrollbar stay immediate.
+The panel is drawn as a popup and obeys the same input gates as the widgets under
+a fade or a modal: while `frame.interactive` is cleared or the frame reads
+`blocked`, an open panel takes no wheel, no pan and even stops swallowing the wheel
+from the list behind it, so a screen never scrolls through a panel that is meant to
+be quiet.
 
 A scrollbar is grabbed from a band wider than the thumb it paints, because a
-fingertip lands beside a 4 dp bar far more often than on it: a mouse keeps the
-10 dp over the bar while a finger gets 24 dp at the region's right edge, reaching
-2 dp past the region so a thumb held against the screen edge is still found. A
+fingertip lands beside a 4 dp bar far more often than on it. A scrolling surface
+reserves a 10 dp gutter at its right edge, exactly the `scrollbar_width` the bar
+sits in, so an option row or a list item is shortened to stop clear of the bar and
+a press on the bar can never be swallowed by the content behind it. A mouse grabs
+from that 10 dp band over the bar; a finger gets 24 dp, still starting at the bar
+but reaching 14 dp outside the surface's right edge, so a thumb held against the
+screen edge is found without the band ever cutting back into the rows. A
 press on the thumb holds it exactly where it was caught, so a long thumb never
 jumps when grabbed near an end; a press in the band beside the thumb pages the
 view by one viewport — the track click every desktop scrollbar teaches — instead
@@ -154,6 +177,32 @@ of pulling a long thumb's center under the pointer, which throws the view by
 half the thumb. The grab then lasts while the pointer is held, by a button or by
 a finger, and ends on the frame it comes up, so neither the synthetic click a
 drag suppresses nor a long press that outlives its threshold cuts a scroll short.
+
+`scroll_area(frame, id, box, content_height)` and
+`scroll_area_end(frame, id, box, view, opacity)` must run in one scope with no
+early return between them: the first pushes a clip and counts it, the second pops
+that clip only while the count is open and then paints the bar above it. A region
+that returned early and skipped its end would otherwise leave the clip pushed and
+clip every later region, so the count is reset at the frame's start; a region that
+manages its own clip, such as the dropdown panel, never touches it. `scroll_reset`
+puts a region back to its top and clears a thumb still held there, safe to call the
+instant a window closes; `scroll_reveal` moves a region so a given item, passed as
+already drawn this frame, is fully visible, jumping straight to the goal with no
+easing. `text_reset` is its text counterpart: it folds the caret and selection to the
+start and reuses `scroll_reset` for the offset and any lingering drag, leaving the undo
+history for the text area to drop itself when the buffer changes, so one call is safe
+for both the single-line field and the multi-line area. A screen that rebinds a widget
+to a fresh entry calls the matching reset instead of writing `widget_state`'s caret,
+anchor or scroll fields by hand.
+
+A dropdown panel opens downward from its value box, but when the space below
+cannot hold even the few rows it wants while the space above can, it flips up and
+meets the box from above, so a control near the bottom of the screen still shows
+its options instead of running off-screen. A multi-line `text_area` paints the same
+kind of vertical bar on the right of its text whenever the lines overflow, grabbable
+and draggable like any other bar even before the field holds the focus, and paints
+nothing at all when its text fits; the wheel and the one-finger pan still belong to
+the focused field alone.
 
 `dropdown_panel(frame, id, value_box, options, reveal, opacity)`
 takes the dropdown's own `id`, so the panel keeps its target and eased

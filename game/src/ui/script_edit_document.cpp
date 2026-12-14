@@ -11,6 +11,7 @@
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/error_report.h"
+#include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
@@ -214,6 +215,7 @@ void run_scene_op(core::state &game, edit_op op) {
     state.line_index = 0;
     state.text_scene = SIZE_MAX;
     state.text_line = SIZE_MAX;
+    reset_column_scroll(game);
     save_script(game);
 }
 
@@ -279,6 +281,12 @@ void run_line_op(core::state &game, edit_op op) {
     state.line_index = result;
     state.text_scene = SIZE_MAX;
     state.text_line = SIZE_MAX;
+
+    if (op == edit_op::Add || op == edit_op::Insert ||
+        op == edit_op::Duplicate) {
+        reset_column_scroll(game);
+    }
+
     save_script(game);
 }
 

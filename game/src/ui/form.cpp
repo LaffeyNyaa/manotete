@@ -86,6 +86,18 @@ rect contain_box(const rect &box, float aspect) {
     };
 }
 
+void elided_label(frame_state &frame, const rect &box, std::string_view text,
+                  int size, const engine::ui::color &tint,
+                  engine::ui::text_align align) {
+    const engine::ui::text_style style =
+        engine::ui::make_text_style(size, tint, align, box.h);
+
+    std::string elided;
+    frame.text->elide(text, style, std::max(0.0f, box.w), elided);
+
+    frame.text->draw(*frame.draw, elided, box, style);
+}
+
 float dropdown_reveal(frame_state &frame, widget_id id, bool open) {
     engine::ui::widget_state &state = frame.state(id);
 

@@ -35,7 +35,6 @@ using engine::ui::widget_state;
 
 constexpr float term_row_gap = 8.0f;
 constexpr float terms_panel_width = 640.0f;
-constexpr float scrollbar_width = engine::ui::widget_detail::scrollbar_width;
 constexpr float side_button_extra = 8.0f;
 constexpr float hover_speed = 8.0f;
 constexpr float press_speed = 14.0f;
@@ -138,20 +137,24 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     const float alpha = engine::ui::modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0f;
 
-    const auto dp_width = static_cast<float>(frame.dp_width);
-    const auto dp_height = static_cast<float>(frame.dp_height);
-
-    const rect box{
-        .x = (dp_width - terms_panel_width) * 0.5f,
-        .y = (dp_height - height) * 0.5f,
-        .w = terms_panel_width,
-        .h = height,
-    };
+    const rect box =
+        engine::ui::panel_box(frame, {
+                                         .width = terms_panel_width,
+                                         .height = height,
+                                         .margin = page_padding_y,
+                                     });
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 
     const rect content = dialog_panel(
         frame, box, engine::i18n::tr(engine::i18n::key::termsTitle), alpha);
+
+    const rect list_box{
+        .x = content.x,
+        .y = content.y + header_row_height,
+        .w = content.w,
+        .h = list_height,
+    };
 
     const float add_width =
         button_width(frame, engine::i18n::tr(engine::i18n::key::commonAdd)) +
@@ -178,7 +181,8 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
         button_width(frame, engine::i18n::tr(engine::i18n::key::commonDelete)) +
         side_button_extra;
 
-    const float row_width = content.w - scrollbar_width;
+    const float row_width =
+        engine::ui::widget_detail::scroll_content_width(list_box, rows_height);
 
     const float input_width =
         (row_width - delete_width - (body_gap * 2.0f)) * 0.5f;
@@ -203,44 +207,12 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
           engine::i18n::tr(engine::i18n::key::termsTarget), label_size,
           engine::ui::theme::secondary.scaled_alpha(alpha));
 
-    const rect list_box{
-        .x = content.x,
-        .y = content.y + header_row_height,
-        .w = content.w,
-        .h = list_height,
-    };
-
     const bool scrollable = rows_height > list_height;
 
-    if (scrollable) {
-        // Rows hidden by the clip keep their hit boxes, so presses on the
-        // labels above and the notice below must be claimed before the rows.
-        engine::ui::pressable(frame, widget_key("terms-list-top"),
-                              {
-                                  .x = content.x,
-                                  .y = content.y,
-                                  .w = content.w,
-                                  .h = header_row_height,
-                              },
-                              frame.state(widget_key("terms-list-top")), true);
-
-        engine::ui::pressable(frame, widget_key("terms-list-bottom"),
-                              {
-                                  .x = content.x,
-                                  .y = list_box.bottom(),
-                                  .w = content.w,
-                                  .h = notice_height + message_gap,
-                              },
-                              frame.state(widget_key("terms-list-bottom")),
-                              true);
-
+    if (scrollable && !game.character_editor.terms_modal_open) {
         // A closed window keeps the scroll offset at its top, so the next term
         // list opens at the first row instead of somewhere mid-list.
-        if (!game.character_editor.terms_modal_open) {
-            widget_state &scroll = frame.state(widget_key("terms-scroll"));
-            scroll.scroll = 0.0f;
-            scroll.scroll_shown = 0.0f;
-        }
+        engine::ui::scroll_reset(frame, widget_key("terms-scroll"));
     }
 
     float offset = 0.0f;

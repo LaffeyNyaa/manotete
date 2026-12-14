@@ -10,6 +10,7 @@
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widgets.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/play/stage_motion.h"
@@ -247,11 +248,8 @@ void reset_dialogue_scroll(frame_state &frame, script_state &state,
     state.dialogue_scroll_scene = target.scene;
     state.dialogue_scroll_line = target.line_index;
 
-    engine::ui::widget_state &scroll =
-        frame.state(engine::ui::widget_key("script-dialogue-scroll"));
-
-    scroll.scroll = 0.0f;
-    scroll.scroll_shown = 0.0f;
+    engine::ui::scroll_reset(frame,
+                             engine::ui::widget_key(dialogue_scroll_name));
 }
 
 /** In export the typewriter runs on a frame budget instead of time. */

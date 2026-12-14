@@ -46,6 +46,11 @@ constexpr float dialog_width = 460.0f;
 constexpr float dialog_row_gap = 8.0f;
 constexpr float dialog_footer_gap = 16.0f;
 
+/** The margin the dialog keeps from every edge of the safe viewport, so a
+    window narrower than the dialog clamps its dropdown instead of pushing the
+    footer buttons off screen. */
+constexpr float dialog_margin = 12.0f;
+
 const color remove_face = engine::ui::theme::accent_press;
 const color remove_hover = engine::ui::theme::accent;
 const color remove_press = rgb(0x5E0A10);
@@ -115,8 +120,8 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
         .h = name_box.h,
     };
 
-    label(frame, name_text, name, 18, engine::ui::theme::body_text,
-          text_align::Left);
+    elided_label(frame, name_text, name, 18, engine::ui::theme::body_text,
+                 text_align::Left);
 
     color face_color = remove_face;
     color line_color = engine::ui::theme::accent_deep;
@@ -480,12 +485,9 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
     const float height =
         dialog_content_top + body + dialog_padding + engine::ui::theme::stroke;
 
-    const rect box{
-        .x = (static_cast<float>(frame.dp_width) - dialog_width) * 0.5f,
-        .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
-        .w = dialog_width,
-        .h = height,
-    };
+    const rect box = engine::ui::panel_box(
+        frame,
+        {.width = dialog_width, .height = height, .margin = dialog_margin});
 
     const rect content = dialog_panel(
         frame, box, tr(engine::i18n::key::sceneAddAdjacent), opacity);

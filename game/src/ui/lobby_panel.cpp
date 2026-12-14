@@ -5,6 +5,7 @@
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
+#include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
@@ -33,12 +34,18 @@ rect lobby_panel_content(const rect &panel, float padding) {
 rect lobby_panel_box(const frame_state &frame, const panel_measure &measure) {
     const rect center = lobby_center_area(frame);
     const float inset = measure.padding + engine::ui::theme::stroke;
-    const float height = measure.content_height + (inset * 2.0f);
+
+    const float width =
+        std::min(lobby_panel_width, center.w - (modal_margin * 2.0f));
+
+    const float natural = measure.content_height + (inset * 2.0f);
+
+    const float height = std::min(natural, center.h - (modal_margin * 2.0f));
 
     return {
-        .x = center.x + ((center.w - lobby_panel_width) * 0.5f),
+        .x = center.x + ((center.w - width) * 0.5f),
         .y = center.y + ((center.h - height) * 0.5f),
-        .w = lobby_panel_width,
+        .w = width,
         .h = height,
     };
 }

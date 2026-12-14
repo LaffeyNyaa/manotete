@@ -107,18 +107,59 @@ bool draw_list_row(frame_state &frame, const widget_id &id, const rect &box,
     return pressed;
 }
 
-/** Draws the four library actions with one shared width: filling the column
-    takes priority over per-label measurement, except when a label would clip.
- */
-void draw_actions(core::state &game, frame_state &frame,
-                  recording_manager_state &state, const rect &content,
-                  float top) {
-    const std::array<std::string_view, 4> labels{
+std::array<std::string_view, 4> action_labels() {
+    return {
         engine::i18n::tr(key::recordingActionRename),
         engine::i18n::tr(key::commonDelete),
         engine::i18n::tr(key::commonImport),
         engine::i18n::tr(key::commonExport),
     };
+}
+
+/** The action row's shared width and how many buttons fit in one row: the
+    four buttons are a shared-width exception group that fills the column, but
+    when grown labels no longer fit the column the group folds instead of
+    spilling under the detail panel drawn on top of the overflow. */
+struct action_group {
+    float width = 0.0f;
+    std::size_t columns = 4;
+    float top = 0.0f;
+};
+
+action_group measure_actions(frame_state &frame, const rect &content,
+                             const std::array<std::string_view, 4> &labels) {
+    const float measured = std::ranges::max(
+        labels | std::views::transform([&frame](std::string_view text) {
+            return button_width(frame, text);
+        }));
+
+    const float shared = (content.w - (action_gap * 3.0f)) / 4.0f;
+
+    if (measured <= shared) {
+        return {.width = shared, .columns = 4};
+    }
+
+    const float half = (content.w - action_gap) / 2.0f;
+
+    if (measured <= half) {
+        return {.width = half, .columns = 2};
+    }
+
+    return {.width = std::max(content.w, measured), .columns = 1};
+}
+
+/** The vertical space the folded action group needs. */
+float action_band(const action_group &group) {
+    const float rows = 4.0f / static_cast<float>(group.columns);
+    return (rows * engine::ui::row_height) + ((rows - 1.0f) * action_gap);
+}
+
+/** Draws the library actions with one shared width per fold row; `opacity`
+    gates the group so a future column fade takes the buttons along. */
+void draw_actions(core::state &game, frame_state &frame,
+                  recording_manager_state &state, const rect &content,
+                  const action_group &group, float opacity) {
+    const std::array<std::string_view, 4> labels = action_labels();
 
     const std::array<widget_id, 4> ids{
         widget_key("recording-rename"),
@@ -138,31 +179,30 @@ void draw_actions(core::state &game, frame_state &frame,
         selected && !busy,
     };
 
-    const float measured = std::ranges::max(
-        labels | std::views::transform([&frame](std::string_view label) {
-            return button_width(frame, label);
-        }));
-
-    const float width =
-        std::max((content.w - (action_gap * 3.0f)) / 4.0f, measured);
-
     float x = content.x;
+    float y = group.top;
 
     for (std::size_t index = 0; index < labels.size(); ++index) {
         engine::ui::button_style style;
         style.disabled = !enabled.at(index);
+        style.alpha = opacity;
 
         const rect box{
             .x = x,
-            .y = top,
-            .w = width,
+            .y = y,
+            .w = group.width,
             .h = engine::ui::row_height,
         };
 
         const bool pressed = engine::ui::button(frame, ids.at(index), box,
                                                 labels.at(index), style);
 
-        x += width + action_gap;
+        x += group.width + action_gap;
+
+        if ((index + 1) % group.columns == 0 && index + 1 < labels.size()) {
+            x = content.x;
+            y += engine::ui::row_height + action_gap;
+        }
 
         if (!pressed || !enabled.at(index)) {
             continue;
@@ -229,12 +269,25 @@ void draw_list_column(core::state &game, frame_state &frame,
     const std::size_t count = entries.size();
     const bool scanning = game.recordings->scanning();
 
+    action_group group =
+        measure_actions(frame, boxes.left_content, action_labels());
+
+    // The foldable group decides the list's own bottom edge, so a folded row
+    // pair never covers the list's last card.
+    group.top = boxes.left_content.bottom() - action_band(group);
+
+    const rect list_box{
+        .x = boxes.list.x,
+        .y = boxes.list.y,
+        .w = boxes.list.w,
+        .h = std::max(0.0f, group.top - actions_gap - boxes.list.y),
+    };
+
     if (scanning || count == 0) {
         const std::string_view text = engine::i18n::tr(
             scanning ? key::recordingListLoading : key::recordingListEmpty);
 
-        label(frame, boxes.list, text, 18, theme::secondary,
-              text_align::Center);
+        label(frame, list_box, text, 18, theme::secondary, text_align::Center);
     } else {
         const float step = list_row_height + list_row_gap;
 
@@ -242,30 +295,27 @@ void draw_list_column(core::state &game, frame_state &frame,
             (static_cast<float>(count) * step) - list_row_gap;
 
         if (state.reveal_selection) {
-            reveal_selection(frame, state, boxes.list, content_height);
+            reveal_selection(frame, state, list_box, content_height);
             state.reveal_selection = false;
         }
 
         const float offset = engine::ui::scroll_area(
-            frame, widget_key("recording-list"), boxes.list, content_height);
+            frame, widget_key("recording-list"), list_box, content_height);
 
         state.list_scroll = offset;
 
-        // A visible scrollbar owns the strip at the right edge of the view, so
-        // a row stops short of it instead of painting under the thumb.
-        const float gutter = content_height > boxes.list.h
-                                 ? engine::ui::widget_detail::scroll_gutter
-                                 : 0.0f;
+        const float row_width = engine::ui::widget_detail::scroll_content_width(
+            list_box, content_height);
 
         for (std::size_t index = 0; index < count; ++index) {
             const rect row{
-                .x = boxes.list.x,
-                .y = boxes.list.y - offset + (static_cast<float>(index) * step),
-                .w = boxes.list.w - gutter,
+                .x = list_box.x,
+                .y = list_box.y - offset + (static_cast<float>(index) * step),
+                .w = row_width,
                 .h = list_row_height,
             };
 
-            if (row.bottom() < boxes.list.y || row.y > boxes.list.bottom()) {
+            if (row.bottom() < list_box.y || row.y > list_box.bottom()) {
                 continue;
             }
 
@@ -276,10 +326,10 @@ void draw_list_column(core::state &game, frame_state &frame,
         }
 
         engine::ui::scroll_area_end(
-            frame, widget_key("recording-list"), boxes.list,
-            {.content_height = content_height, .offset = offset});
+            frame, widget_key("recording-list"), list_box,
+            {.content_height = content_height, .offset = offset}, 1.0f);
     }
 
-    draw_actions(game, frame, state, boxes.left_content, boxes.actions_top);
+    draw_actions(game, frame, state, boxes.left_content, group, 1.0f);
 }
 } // namespace manotete::game::ui

@@ -46,19 +46,41 @@ constexpr float body_top_gap = 16.0f;
 constexpr float meta_share = 0.33f;
 constexpr float canvas_gap = 12.0f;
 
+/** The narrowest page that still fits the metadata column beside the canvas;
+    below it the two stack, because a third-width column cannot hold its own
+    buttons, thumbnail and text rows. */
+constexpr float split_min_width = 560.0f;
+
+constexpr float meta_vertical_share = 0.46f;
+
 map_layout measure_layout(const frame_state &frame) {
     const rect area = page_body(frame, body_top_gap);
-    const float meta_width = area.w * meta_share;
 
     map_layout layout;
-    layout.meta = {.x = area.x, .y = area.y, .w = meta_width, .h = area.h};
 
-    layout.canvas = {
-        .x = area.x + meta_width + canvas_gap,
-        .y = area.y,
-        .w = area.w - meta_width - canvas_gap,
-        .h = area.h,
-    };
+    if (area.w < split_min_width) {
+        const float meta_height = area.h * meta_vertical_share;
+
+        layout.meta = {.x = area.x, .y = area.y, .w = area.w, .h = meta_height};
+
+        layout.canvas = {
+            .x = area.x,
+            .y = area.y + meta_height + canvas_gap,
+            .w = area.w,
+            .h = area.h - meta_height - canvas_gap,
+        };
+    } else {
+        const float meta_width = area.w * meta_share;
+
+        layout.meta = {.x = area.x, .y = area.y, .w = meta_width, .h = area.h};
+
+        layout.canvas = {
+            .x = area.x + meta_width + canvas_gap,
+            .y = area.y,
+            .w = area.w - meta_width - canvas_gap,
+            .h = area.h,
+        };
+    }
 
     layout.meta_scroll = layout.meta.inset(engine::ui::theme::stroke);
     layout.meta_content = layout.meta_scroll.inset(meta_padding);
@@ -106,9 +128,12 @@ bool sync_canvas_assets(core::state &game, frame_state &frame,
 
 /** Drops the scene cards, the open dropdowns and any music audition of the map
     the editor left, so a newly opened map does not inherit them. */
-void sync_editor_state(core::state &game, core::map_editor_state &editor,
-                       map_state &view, data::map &map_data) {
+void sync_editor_state(core::state &game, frame_state &frame,
+                       core::map_editor_state &editor, map_state &view,
+                       data::map &map_data) {
     if (view.synced_map != editor.map_index || !view.meta_ready) {
+        engine::ui::scroll_reset(frame, widget_key("map-meta"));
+
         view.lines.clear();
         view.floor_open = false;
         view.spawn_open = false;
@@ -218,22 +243,10 @@ struct canvas_boxes {
 };
 
 canvas_boxes overlay_boxes(const map_layout &layout) {
-    const rect floor{
-        .x = layout.canvas_inner.x + floor_left,
-        .y = layout.canvas_inner.y + floor_top,
-        .w = floor_width,
-        .h = engine::ui::row_height,
+    return {
+        .floor = floor_overlay_box(layout.canvas_inner),
+        .coordinates = coordinates_overlay_box(layout.canvas_inner),
     };
-
-    const rect coordinates{
-        .x =
-            layout.canvas_inner.right() - coordinates_right - coordinates_width,
-        .y = layout.canvas_inner.y + coordinates_top,
-        .w = coordinates_width,
-        .h = coordinates_height,
-    };
-
-    return {.floor = floor, .coordinates = coordinates};
 }
 
 /** Whether the pointer is over the canvas at all, and whether it is over the
@@ -436,6 +449,29 @@ void open_scene_at(core::state &game, frame_state &frame, map_state &view,
 }
 } // namespace
 
+rect floor_overlay_box(const rect &canvas_inner) {
+    return {
+        .x = canvas_inner.x + floor_left,
+        .y = canvas_inner.y + floor_top,
+        .w = std::min(
+            floor_width,
+            std::max(canvas_inner.w - (floor_left + floor_right_gap), 0.0f)),
+        .h = engine::ui::row_height,
+    };
+}
+
+rect coordinates_overlay_box(const rect &canvas_inner) {
+    const float width = std::min(
+        coordinates_width, std::max(canvas_inner.w - coordinates_right, 0.0f));
+
+    return {
+        .x = canvas_inner.right() - coordinates_right - width,
+        .y = canvas_inner.y + coordinates_top,
+        .w = width,
+        .h = coordinates_height,
+    };
+}
+
 void draw_map_edit(core::state &game) {
     frame_state &frame = game.ui->frame();
     core::map_editor_state &editor = game.map_editor;
@@ -459,7 +495,7 @@ void draw_map_edit(core::state &game) {
 
     const bool assets_ready = sync_canvas_assets(game, frame, view);
 
-    sync_editor_state(game, editor, view, *map_data);
+    sync_editor_state(game, frame, editor, view, *map_data);
 
     const bool blocking = advance_modals(game, frame, editor, view);
 

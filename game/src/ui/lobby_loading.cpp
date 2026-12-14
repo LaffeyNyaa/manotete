@@ -72,16 +72,17 @@ void draw_progress(frame_state &frame, const net::session &current) {
     top += track_height + detail_gap;
 
     if (detail_height > 0.0f) {
-        label(frame,
-              {.x = content.x, .y = top, .w = content.w, .h = detail_height},
-              current.loading_detail, theme::body_size, theme::secondary,
-              text_align::Center);
+        label_elided(
+            frame,
+            {.x = content.x, .y = top, .w = content.w, .h = detail_height},
+            current.loading_detail, theme::body_size, theme::secondary,
+            text_align::Center);
 
         top += detail_height;
     }
 
     if (sync_detail_height > 0.0f) {
-        label(
+        label_elided(
             frame,
             {.x = content.x, .y = top, .w = content.w, .h = sync_detail_height},
             current.loading_sync_detail, theme::body_size, theme::secondary,
@@ -114,8 +115,9 @@ void draw_closed(frame_state &frame, const net::session &current) {
     const rect center = lobby_center_area(frame);
     const float top = center.y + ((center.h - line_height) * 0.5f);
 
-    label(frame, {.x = center.x, .y = top, .w = center.w, .h = line_height},
-          text, theme::body_size, theme::error, text_align::Center);
+    label_elided(frame,
+                 {.x = center.x, .y = top, .w = center.w, .h = line_height},
+                 text, theme::body_size, theme::error, text_align::Center);
 }
 } // namespace
 

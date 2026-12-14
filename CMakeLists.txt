@@ -551,6 +551,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/play_bots_add.cpp
     game/src/ui/play_bots_chat.cpp
     game/src/ui/play_server_panels.cpp
+    game/src/ui/play_server_modals.cpp
     game/src/ui/play_stage.cpp
     game/src/ui/play_status.cpp
     game/src/ui/role_select.cpp

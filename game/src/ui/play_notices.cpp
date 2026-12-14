@@ -45,6 +45,11 @@ constexpr float notice_width_share = 0.70f;
 constexpr std::size_t notice_limit = 5;
 constexpr int notice_text_size = 16;
 
+/** The band the stack may take out of the screen: a notice names something that
+    happened while the player watches the stage, and a wall of them buries the
+    dialog box and the chat row and says nothing anyone can act on. */
+constexpr float notice_height_share = 0.30f;
+
 void consume_notices(core::state &game, play_state &state) {
     play::room *room = core::active_play_room(game);
 
@@ -136,22 +141,88 @@ text_style notice_style(float alpha) {
     return style;
 }
 
-void layout_notice(frame_state &frame, play_notice &notice, float &next_y) {
+/** A notice's box, measured before any of them is placed: the stack can only be
+    trimmed against heights that are already known. */
+struct notice_measure {
+    float inner_width = 0.0f;
+    float text_height = 0.0f;
+    float box_width = 0.0f;
+    float box_height = 0.0f;
+};
+
+notice_measure measure_notice(frame_state &frame, const play_notice &notice) {
     const text_style style = notice_style(notice.alpha);
 
     const float text_width = frame.text->measure(notice.text, style);
 
-    const float box_width =
+    notice_measure measure;
+
+    measure.box_width =
         std::min(static_cast<float>(frame.dp_width) * notice_width_share,
                  text_width + (notice_padding_x * 2.0f));
 
-    const float inner_width =
-        std::max(1.0f, box_width - (notice_padding_x * 2.0f));
+    measure.inner_width =
+        std::max(1.0f, measure.box_width - (notice_padding_x * 2.0f));
 
-    const float text_height =
-        frame.text->measure_height(notice.text, style, inner_width);
+    measure.text_height =
+        frame.text->measure_height(notice.text, style, measure.inner_width);
 
-    const float box_height = text_height + (notice_padding_y * 2.0f);
+    measure.box_height = measure.text_height + (notice_padding_y * 2.0f);
+
+    return measure;
+}
+
+std::vector<notice_measure>
+measure_notices(frame_state &frame, const std::vector<play_notice> &notices) {
+    std::vector<notice_measure> measures;
+    measures.reserve(notices.size());
+
+    std::ranges::transform(notices, std::back_inserter(measures),
+                           [&frame](const play_notice &notice) {
+                               return measure_notice(frame, notice);
+                           });
+
+    return measures;
+}
+
+/** The oldest notice still inside the band, counted from the newest down: the
+    newest one always keeps a place, or a single long line would say nothing. */
+std::size_t first_notice_kept(const std::vector<notice_measure> &measures,
+                              float budget) {
+    if (measures.empty()) {
+        return 0;
+    }
+
+    float taken = measures.back().box_height + notice_gap;
+
+    for (std::size_t index = measures.size() - 1; index > 0; --index) {
+        taken += measures.at(index - 1).box_height + notice_gap;
+
+        if (taken > budget) {
+            return index;
+        }
+    }
+
+    return 0;
+}
+
+/** Hands the lines that fall out of the band to their fade out. They start at
+    the top like the ones the count limit drops, so what the player still has
+    time to read is always the most recent part of the room. */
+void trim_notices(std::vector<play_notice> &notices,
+                  const std::vector<notice_measure> &measures, float budget) {
+    const std::size_t first = first_notice_kept(measures, budget);
+
+    for (std::size_t index = 0; index < first; ++index) {
+        if (notice_live(notices.at(index))) {
+            notices.at(index).current_phase = notice_phase::FadeOut;
+        }
+    }
+}
+
+void layout_notice(frame_state &frame, play_notice &notice,
+                   const notice_measure &measure, float &next_y) {
+    const text_style style = notice_style(notice.alpha);
 
     float row_y = next_y;
 
@@ -162,13 +233,13 @@ void layout_notice(frame_state &frame, play_notice &notice, float &next_y) {
 
     notice.y = row_y;
 
-    next_y += box_height + notice_gap;
+    next_y += measure.box_height + notice_gap;
 
     const rect box{
-        .x = (static_cast<float>(frame.dp_width) - box_width) * 0.5f,
+        .x = (static_cast<float>(frame.dp_width) - measure.box_width) * 0.5f,
         .y = row_y,
-        .w = box_width,
-        .h = box_height,
+        .w = measure.box_width,
+        .h = measure.box_height,
     };
 
     frame.draw->fill_rounded(
@@ -183,8 +254,8 @@ void layout_notice(frame_state &frame, play_notice &notice, float &next_y) {
     const rect inner_box{
         .x = box.x + notice_padding_x,
         .y = box.y + notice_padding_y,
-        .w = inner_width,
-        .h = text_height,
+        .w = measure.inner_width,
+        .h = measure.text_height,
     };
 
     frame.text->draw(*frame.draw, notice.text, inner_box, style);
@@ -209,10 +280,19 @@ void draw_play_notices(core::state &game, frame_state &frame,
         return notice.current_phase == notice_phase::Done;
     });
 
+    const std::vector<notice_measure> measures =
+        measure_notices(frame, state.notices);
+
+    /** Both limits hand their lines to the fade out from the top: how many the
+        screen keeps, and how much of it their text may take. */
+    trim_notices(state.notices, measures,
+                 static_cast<float>(frame.dp_height) * notice_height_share);
+
     float next_y = notice_top_margin;
 
-    for (play_notice &notice : state.notices) {
-        layout_notice(frame, notice, next_y);
+    for (std::size_t index = 0; index < state.notices.size(); ++index) {
+        layout_notice(frame, state.notices.at(index), measures.at(index),
+                      next_y);
     }
 }
 } // namespace manotete::game::ui

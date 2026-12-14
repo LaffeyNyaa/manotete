@@ -11,6 +11,7 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
@@ -410,22 +411,42 @@ void draw_background_block(core::state &game, frame_state &frame,
 void draw_meta(core::state &game, frame_state &frame, map_state &view,
                core::map_editor_state &editor, const map_layout &layout,
                data::map &map_data, bool assets_ready) {
-    const rect area = layout.meta_content;
     const std::string_view message{editor.message.data()};
 
-    text_style muted_style = engine::ui::make_text_style(
-        engine::ui::theme::body_size, engine::ui::theme::secondary);
+    const auto muted_height_for = [&](float width) {
+        if (!map_data.scenes.empty()) {
+            return 0.0f;
+        }
 
-    muted_style.wrap = true;
+        text_style style = engine::ui::make_text_style(
+            engine::ui::theme::body_size, engine::ui::theme::secondary);
 
-    const float muted_height =
-        map_data.scenes.empty()
-            ? frame.text->measure_height(tr(engine::i18n::key::mapNoScenes),
-                                         muted_style, area.w)
-            : 0.0f;
+        style.wrap = true;
 
-    const meta_heights heights =
+        return frame.text->measure_height(tr(engine::i18n::key::mapNoScenes),
+                                          style, width);
+    };
+
+    // The column reclaims the scrollbar gutter whenever no bar stands in it,
+    // and gives it back once the first measurement proves the rows overflow.
+    rect area{
+        .x = layout.meta_content.x,
+        .y = layout.meta_content.y,
+        .w = layout.meta_content.w + engine::ui::widget_detail::scroll_gutter,
+        .h = layout.meta_content.h,
+    };
+
+    float muted_height = muted_height_for(area.w);
+
+    meta_heights heights =
         measure_meta(frame, map_data, message, area, muted_height);
+
+    if (engine::ui::widget_detail::scrolls(layout.meta_scroll,
+                                           heights.content_height)) {
+        area.w = layout.meta_content.w;
+        muted_height = muted_height_for(area.w);
+        heights = measure_meta(frame, map_data, message, area, muted_height);
+    }
 
     frame.draw->fill_rounded(
         layout.meta, canvas_face,

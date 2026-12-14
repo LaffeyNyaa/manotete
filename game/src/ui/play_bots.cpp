@@ -39,6 +39,18 @@ constexpr float bots_window_height = 520.0f;
 
 constexpr float bots_list_width = 236.0f;
 
+/** Least width a conversation pane needs before its wrapped lines still read
+    beside the roster; under it the window stacks its regions. */
+constexpr float bots_conversation_width = 220.0f;
+
+constexpr float bots_split_width =
+    bots_list_width + bots_pane_gap + bots_conversation_width;
+
+/** Four rows of the roster: enough to pick from when the window stacks, while
+    the conversation keeps the rest of the body. */
+constexpr float bots_stacked_list_height =
+    (4.0f * (engine::ui::row_height + bots_row_gap)) - bots_row_gap;
+
 /** The gap between the list frame and the row of Add and Kick buttons under
     it, so the buttons read as their own row instead of hugging the frame. */
 constexpr float bots_list_actions_gap = 12.0f;
@@ -167,7 +179,10 @@ void draw_bots_list(frame_state &frame, play_state &state,
     const float list_content =
         stride * static_cast<float>(session_data.bots.size());
 
-    const float row_width = inner.w - bots_scrollbar_width;
+    /** The bar's band comes off the rows only while the list scrolls: a room
+        with a few bots keeps every dp of the name for its status label. */
+    const float row_width =
+        engine::ui::widget_detail::scroll_content_width(inner, list_content);
 
     const widget_id list_scroll = widget_key("play-bots-list-scroll");
 
@@ -408,6 +423,64 @@ void draw_bots_footer(frame_state &frame, play_state &state,
 }
 } // namespace
 
+/** Where the roster, its buttons and the conversation sit inside the window's
+    body: side by side while the body is wide enough for both columns to read,
+    stacked once it is not. */
+struct bots_body_boxes {
+    rect list;
+    float buttons_y = 0.0f;
+    rect pane;
+};
+
+bots_body_boxes bots_boxes_for(const rect &body) {
+    bots_body_boxes boxes;
+
+    const float buttons_row = engine::ui::row_height;
+
+    if (body.w >= bots_split_width) {
+        boxes.list = {
+            .x = body.x,
+            .y = body.y,
+            .w = bots_list_width,
+            .h = body.bottom() - buttons_row - bots_list_actions_gap - body.y,
+        };
+
+        boxes.buttons_y = boxes.list.bottom() + bots_list_actions_gap;
+
+        boxes.pane = {
+            .x = boxes.list.right() + bots_pane_gap,
+            .y = body.y,
+            .w = body.right() - boxes.list.right() - bots_pane_gap,
+            .h = body.h,
+        };
+
+        return boxes;
+    }
+
+    const float list_height =
+        std::min(bots_stacked_list_height, body.h * 0.45f);
+
+    boxes.list = {
+        .x = body.x,
+        .y = body.y,
+        .w = body.w,
+        .h = list_height,
+    };
+
+    boxes.buttons_y = boxes.list.bottom() + bots_list_actions_gap;
+
+    const float pane_y = boxes.buttons_y + buttons_row + bots_pane_gap;
+
+    boxes.pane = {
+        .x = body.x,
+        .y = pane_y,
+        .w = body.w,
+        .h = std::max(0.0f, body.bottom() - pane_y),
+    };
+
+    return boxes;
+}
+
 void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
                       bool open) {
     const float opacity = engine::ui::modal_alpha(state.bots.current);
@@ -415,14 +488,20 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
     const bool ready =
         open && state.bots.current >= 1.0f && state.bots.target >= 1.0f;
 
-    const engine::ui::modal_scope guard{frame, opacity, !ready};
+    /** The add window draws above this one from the same popup pass, so it
+        covers the roster while it is on screen, even while it fades out;
+        leaving the rows live underneath lets a tap through its dim pick a
+        different bot. */
+    const bool covered = state.bots_add.current > 0.0f;
 
-    const rect box{
-        .x = (static_cast<float>(frame.dp_width) - bots_window_width) * 0.5f,
-        .y = (static_cast<float>(frame.dp_height) - bots_window_height) * 0.5f,
-        .w = bots_window_width,
-        .h = bots_window_height,
-    };
+    const engine::ui::modal_scope guard{frame, opacity, !ready || covered};
+
+    const rect box =
+        engine::ui::panel_box(frame, {
+                                         .width = bots_window_width,
+                                         .height = bots_window_height,
+                                         .margin = play_modal_margin,
+                                     });
 
     const rect area =
         dialog_panel(frame, box, engine::i18n::tr(key::botsTitle), opacity);
@@ -463,32 +542,18 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
         .h = footer.y - bots_footer_gap - body_top,
     };
 
-    const float buttons_y = body.bottom() - engine::ui::row_height;
+    const bots_body_boxes boxes = bots_boxes_for(body);
 
-    const rect list_box{
-        .x = body.x,
-        .y = body.y,
-        .w = bots_list_width,
-        .h = buttons_y - bots_list_actions_gap - body.y,
-    };
+    draw_bots_list(frame, state, session_data, boxes.list, ready, opacity);
 
-    draw_bots_list(frame, state, session_data, list_box, ready, opacity);
-
-    draw_bots_buttons(game, frame, state, session_data, list_box, buttons_y,
-                      ready, opacity, bot);
-
-    const rect pane{
-        .x = list_box.right() + bots_pane_gap,
-        .y = body.y,
-        .w = body.right() - list_box.right() - bots_pane_gap,
-        .h = body.h,
-    };
+    draw_bots_buttons(game, frame, state, session_data, boxes.list,
+                      boxes.buttons_y, ready, opacity, bot);
 
     if (bot != nullptr) {
         draw_conversation(frame, *bot, state.bots_views[state.bots_selected],
-                          pane, ready, opacity, driver);
+                          boxes.pane, ready, opacity, driver);
     } else {
-        draw_conversation_empty(frame, pane, opacity);
+        draw_conversation_empty(frame, boxes.pane, opacity);
     }
 
     draw_bots_footer(frame, state, bot, footer, opacity, ready);

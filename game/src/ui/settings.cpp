@@ -9,6 +9,7 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
@@ -128,6 +129,19 @@ rect content_box(const frame_state &frame) {
     };
 }
 
+/** How many control rows the visible tab stacks, which is what its scroll band
+    is measured from; an unknown tab keeps the shortest page. */
+float tab_row_count(const settings_state &state) {
+    switch (state.tab) {
+    case 1:
+        return 2.0f;
+    case 2:
+        return 3.0f;
+    default:
+        return 1.0f;
+    }
+}
+
 void draw_tabs(core::state &game, settings_state &state, bool enabled) {
     frame_state &frame = game.ui->frame();
 
@@ -141,6 +155,7 @@ void draw_tabs(core::state &game, settings_state &state, bool enabled) {
             state.pending_tab = index;
             state.display_open = false;
             state.language_open = false;
+            engine::ui::scroll_reset(frame, widget_key("settings-page"));
         }
     }
 }
@@ -374,19 +389,42 @@ void draw_settings(core::state &game) {
     const rect content = content_box(frame);
     panel_block panels(frame);
 
+    // Every tab's row band scrolls inside the page body, so a short window
+    // reaches the last rows instead of losing them under the page edge.
+    const float rows = tab_row_count(state);
+
+    const float page_height = rows * (engine::ui::row_height + row_gap);
+
+    const engine::ui::widget_id scroll_id = widget_key("settings-page");
+
+    const float offset =
+        engine::ui::scroll_area(frame, scroll_id, content, page_height);
+
+    const rect page{
+        .x = content.x,
+        .y = content.y - offset,
+        .w = engine::ui::widget_detail::scroll_content_width(content,
+                                                             page_height),
+        .h = content.h,
+    };
+
     switch (state.tab) {
     case 1:
-        draw_audio(game, content);
+        draw_audio(game, page);
         break;
 
     case 2:
-        draw_game(game, state, content, panels);
+        draw_game(game, state, page, panels);
         break;
 
     default:
-        draw_video(game, state, content, panels);
+        draw_video(game, state, page, panels);
         break;
     }
+
+    engine::ui::scroll_area_end(
+        frame, scroll_id, content,
+        {.content_height = page_height, .offset = offset}, 1.0f);
 
     if (state.tab_fade < 1.0f) {
         frame.draw->fill(content,

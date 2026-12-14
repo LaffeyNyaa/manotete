@@ -103,6 +103,13 @@ float label(frame_state &frame, const rect &box, std::string_view text,
             const engine::ui::color &tint = engine::ui::theme::body_text,
             engine::ui::text_align align = engine::ui::text_align::Left);
 
+/** Draws one line of text shortened to `box`'s width, so a message longer than
+    its row ends in an ellipsis instead of painting over the next control. */
+float label_elided(frame_state &frame, const rect &box, std::string_view text,
+                   int size = 18,
+                   const engine::ui::color &tint = engine::ui::theme::body_text,
+                   engine::ui::text_align align = engine::ui::text_align::Left);
+
 /** The toolkit centres a 16dp caption 2dp above the reference layout's block
     field row, so block rows nudge the caption box down while flex rows do
     not. */

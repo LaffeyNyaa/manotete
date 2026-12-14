@@ -5,7 +5,6 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -52,10 +51,10 @@ void clamp_preset_index(data::character &entry, character_state &view) {
 struct presets_modal_metrics {
     float line = 0.0f;
     float height = 0.0f;
+    float detail_min = 0.0f;
 };
 
-presets_modal_metrics measure_presets_modal(frame_state &frame,
-                                            float max_height) {
+presets_modal_metrics measure_presets_modal(frame_state &frame, float ceiling) {
     text_style body_style = engine::ui::make_text_style(
         engine::ui::theme::body_size, engine::ui::theme::body_text);
 
@@ -79,27 +78,23 @@ presets_modal_metrics measure_presets_modal(frame_state &frame,
     const float fixed_body = engine::ui::row_height + caption_gap + line +
                              field_gap + voice_gap + engine::ui::row_height;
 
-    float speech_height = default_speech;
-
-    float height = dialog_content_top + dialog_body_gap + fixed_body +
-                   speech_height + message_gap + line + message_gap +
+    float wanted = dialog_content_top + dialog_body_gap + fixed_body +
+                   default_speech + message_gap + line + message_gap +
                    engine::ui::theme::modal_footer_height + dialog_padding +
                    engine::ui::theme::stroke;
 
-    if (height > max_height) {
+    if (wanted > ceiling) {
         const float shrink =
-            std::min(height - max_height, default_speech - min_speech);
+            std::min(wanted - ceiling, default_speech - min_speech);
 
-        speech_height -= shrink;
-        height -= shrink;
+        wanted -= shrink;
     }
 
-    if (height > max_height && speech_height > 0.0f) {
-        const float extra = std::min(height - max_height, speech_height);
-        height -= extra;
-    }
-
-    return {.line = line, .height = height};
+    return {
+        .line = line,
+        .height = std::min(wanted, ceiling),
+        .detail_min = fixed_body,
+    };
 }
 
 /** The two columns of the modal body: the name list on the left and the detail
@@ -107,7 +102,7 @@ presets_modal_metrics measure_presets_modal(frame_state &frame,
 void draw_presets_body(core::state &game, frame_state &frame,
                        data::character &entry, character_state &view,
                        const rect &content, float body_top, float body_bottom,
-                       float alpha, bool ready) {
+                       float alpha, bool ready, bool detail_room) {
     const float list_width = content.w * list_share;
 
     const rect list_area{
@@ -126,6 +121,12 @@ void draw_presets_body(core::state &game, frame_state &frame,
 
     if (const std::optional<std::size_t> picked = draw_preset_names(
             game, frame, entry, view, list_area, body_bottom, ready, alpha)) {
+        if (*picked != view.preset_index) {
+            // Editors keep the caret and the scroll of the preset that
+            // was open, not of the one the player just selected.
+            reset_preset_editors(frame);
+        }
+
         view.preset_index = *picked;
         game.character_editor.presets_message.at(0) = '\0';
     }
@@ -133,13 +134,14 @@ void draw_presets_body(core::state &game, frame_state &frame,
     clamp_preset_index(entry, view);
     sync_preset_preview(game, entry, view, ready);
 
-    if (!entry.presets.empty() && pane.w > 0.0f) {
+    if (!entry.presets.empty() && pane.w > 0.0f && detail_room) {
         draw_preset_detail(game, frame, entry, view, pane, body_bottom, ready,
                            alpha);
     }
 }
 
-/** Where the footer sits and where its optional message line sits above it. */
+/** Where the footer sits and where its optional message line sits above
+    it. */
 struct footer_place {
     float top = 0.0f;
     float message_top = 0.0f;
@@ -217,21 +219,15 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
 
     clamp_preset_index(*entry, view);
 
-    const auto dp_width = static_cast<float>(frame.dp_width);
-    const auto dp_height = static_cast<float>(frame.dp_height);
+    const presets_modal_metrics metrics = measure_presets_modal(
+        frame, static_cast<float>(frame.dp_height) - (page_padding_y * 2.0f));
 
-    const presets_modal_metrics metrics =
-        measure_presets_modal(frame, dp_height - (page_padding_y * 2.0f));
-
-    const float width =
-        std::min(presets_panel_width, dp_width - (page_padding_x * 2.0f));
-
-    const rect box{
-        .x = (dp_width - width) * 0.5f,
-        .y = (dp_height - metrics.height) * 0.5f,
-        .w = width,
-        .h = metrics.height,
-    };
+    const rect box =
+        engine::ui::panel_box(frame, {
+                                         .width = presets_panel_width,
+                                         .height = metrics.height,
+                                         .margin = page_padding_y,
+                                     });
 
     const engine::ui::modal_scope guard{frame, alpha, !ready};
 
@@ -241,11 +237,16 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
     const float footer_top =
         content.y + content.h - engine::ui::theme::modal_footer_height;
 
-    const float message_top = footer_top - message_gap - metrics.line;
+    const float message_top =
+        std::max(content.y, footer_top - message_gap - metrics.line);
+
     const float body_bottom = message_top - message_gap;
 
-    draw_presets_body(game, frame, *entry, view, content,
-                      content.y + dialog_body_gap, body_bottom, alpha, ready);
+    const float body_top = content.y + dialog_body_gap;
+
+    draw_presets_body(game, frame, *entry, view, content, body_top, body_bottom,
+                      alpha, ready,
+                      body_bottom - body_top >= metrics.detail_min);
 
     const std::string_view message{editor.presets_message.data()};
 

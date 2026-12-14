@@ -6,6 +6,7 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
@@ -85,9 +86,8 @@ void draw_persona_field(core::state &game, frame_state &frame,
 }
 
 edit_metrics measure_edit(const frame_state &frame, const page_boxes &boxes,
-                          std::size_t expressions, bool has_message) {
-    const rect &content = boxes.content;
-
+                          const rect &content, std::size_t expressions,
+                          bool has_message) {
     edit_metrics metrics;
 
     metrics.name_top = content.y + first_row_inset;
@@ -198,16 +198,13 @@ void draw_character_edit(core::state &game) {
     if (view.synced_character != editor.character_index ||
         view.synced_id != entry->id) {
         sync_character(game, view, *entry);
-
         // The persona box keeps its caret and scroll under one widget id, so
         // opening another character resets them, or they would carry over to
         // the other character's text.
-        widget_state &persona = frame.state(widget_key("char-persona"));
-
-        persona.caret = 0;
-        persona.anchor = 0;
-        persona.scroll = 0.0f;
-        persona.scroll_shown = 0.0f;
+        engine::ui::text_reset(frame, widget_key("char-persona"));
+        // The page scroll belongs to the character just as much as the persona
+        // caret does, so switching characters opens the editor at its top.
+        engine::ui::scroll_reset(frame, widget_key("char-edit-scroll"));
     }
 
     latch_modal_targets(editor, game, view);
@@ -230,8 +227,27 @@ void draw_character_edit(core::state &game) {
     const page_boxes boxes =
         page_panel_boxes(frame, {.gap = list_gap, .padding = list_padding});
 
-    const edit_metrics metrics = measure_edit(
-        frame, boxes, entry->expressions.size(), editor.message.at(0) != '\0');
+    const bool has_message = editor.message.at(0) != '\0';
+
+    edit_metrics metrics = measure_edit(frame, boxes, boxes.content,
+                                        entry->expressions.size(), has_message);
+
+    // A scrollbar lives inside the page panel, so once the content scrolls the
+    // rows are measured again at the gutter-free width: fewer grid columns fit,
+    // which only grows the content, so the second pass is final.
+    rect content{
+        .x = boxes.content.x,
+        .y = boxes.content.y,
+        .w = engine::ui::widget_detail::scroll_content_width(
+                 boxes.scroll, metrics.content_height) -
+             (list_padding * 2.0f),
+        .h = boxes.content.h,
+    };
+
+    if (content.w < boxes.content.w) {
+        metrics = measure_edit(frame, boxes, content, entry->expressions.size(),
+                               has_message);
+    }
 
     std::optional<input_block> guard;
 
@@ -268,7 +284,6 @@ void draw_character_edit(core::state &game) {
         engine::ui::scroll_area(frame, widget_key("char-edit-scroll"),
                                 boxes.scroll, metrics.content_height);
 
-    const rect content = boxes.content;
     edit_metrics shifted = metrics;
     shifted.name_top -= scroll_offset;
     shifted.color_top -= scroll_offset;

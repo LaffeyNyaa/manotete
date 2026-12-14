@@ -49,6 +49,11 @@ void draw_voice_actions(core::state &game, engine::ui::frame_state &frame,
                         script_state &state, float alpha,
                         const engine::ui::rect &content, float top,
                         data::script_line *line);
+
+/** The band `draw_voice_actions` occupies, gaps included. The panel needs its
+    scroll height before it draws, so the file laying these rows out reports it
+    instead of the panel guessing at the geometry. */
+float voice_actions_height();
 } // namespace script_edit
 } // namespace manotete::game::ui
 

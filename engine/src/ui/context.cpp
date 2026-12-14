@@ -427,6 +427,7 @@ void context::begin_frame(const dp_extent &logical, const pixel_extent &pixels,
     frame.interactive = true;
     frame.blocked = state.cover > 0.01f;
     frame.popups.clear();
+    frame.scroll_depth = 0;
     frame.focus_clicked = false;
     frame.text_focus_id = 0;
     frame.text_focus_box = {};
@@ -639,7 +640,13 @@ void context::clear_widgets() {
     impl_->frame.pressed_id = 0;
     impl_->frame.focus_id = 0;
     impl_->frame.popups.clear();
+    impl_->frame.scroll_depth = 0;
+
+    // A screen switch drops the regions an old screen claimed too, or the new
+    // screen's first frame would leave its wheel held by a dropdown or editor
+    // that is already gone.
     impl_->frame.text_scroll_area = {};
+    impl_->frame.popup_wheel_area = {};
 
     // A screen switch drops the widget the finger was captured by along with
     // the rest of the interaction state, or the new screen would find its page

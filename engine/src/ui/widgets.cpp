@@ -427,4 +427,39 @@ modal_scope::modal_scope(frame_state &frame, float opacity, bool block_input)
     : impl_(std::make_unique<impl>(frame, opacity, block_input)) {}
 
 modal_scope::~modal_scope() = default;
+
+namespace {
+constexpr float panel_minimum_width = 240.0f;
+constexpr float panel_minimum_height = 120.0f;
+} // namespace
+
+rect panel_box(const frame_state &frame, const panel_request &request) {
+    const float margin = std::max(0.0f, request.margin);
+
+    const float room_w =
+        std::max(0.0f, static_cast<float>(frame.dp_width) - (margin * 2.0f));
+
+    const float room_h =
+        std::max(0.0f, static_cast<float>(frame.dp_height) - (margin * 2.0f));
+
+    // A panel asks for a size; zero fills the room the margin leaves. Either
+    // way it stays inside that room but keeps a floor, so an unusually narrow
+    // or short viewport can never collapse it to a sliver.
+    const float floor_w = std::min(panel_minimum_width, room_w);
+    const float floor_h = std::min(panel_minimum_height, room_h);
+
+    const float wanted_w =
+        request.width > 0.0f ? std::min(request.width, room_w) : room_w;
+
+    const float wanted_h =
+        request.height > 0.0f ? std::min(request.height, room_h) : room_h;
+
+    const float width = std::max(wanted_w, floor_w);
+    const float height = std::max(wanted_h, floor_h);
+
+    const float x = (static_cast<float>(frame.dp_width) - width) * 0.5f;
+    const float y = (static_cast<float>(frame.dp_height) - height) * 0.5f;
+
+    return {.x = x, .y = y, .w = width, .h = height};
+}
 } // namespace manotete::engine::ui

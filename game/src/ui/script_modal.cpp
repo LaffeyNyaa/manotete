@@ -10,6 +10,7 @@
 #include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
@@ -87,6 +88,7 @@ void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
             state.line_index = 0;
             state.text_scene = SIZE_MAX;
             state.text_line = SIZE_MAX;
+            script_edit::reset_column_scroll(game);
             script_edit::save_script(game);
         } else if (state.delete_target == 1) {
             data::script_scene_entry *scene = script_edit::selected_scene(game);
@@ -101,6 +103,7 @@ void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
 
                 state.text_scene = SIZE_MAX;
                 state.text_line = SIZE_MAX;
+                script_edit::reset_column_scroll(game);
                 script_edit::save_script(game);
             }
         }

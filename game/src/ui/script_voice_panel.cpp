@@ -12,6 +12,7 @@
 
 #include "manotete/engine/core/hash.h"
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/assets/online_voice.h"
@@ -44,6 +45,26 @@ constexpr float tone_label_column = 56.0f;
 constexpr float tone_label_gap = 8.0f;
 constexpr float tone_row_gap = 9.0f;
 constexpr float tone_arrow_margin = 2.0f;
+
+constexpr float voice_button_gap = 8.0f;
+
+/** One generation button plus the gap below it. The measured height of the
+    block is this step times the button count, so a button added to the drawing
+    changes the scroll height through the numbers the cursor steps with. */
+constexpr float voice_button_step = row_height + voice_button_gap;
+
+constexpr float voice_button_rows = 4.0f;
+
+/** The language readout is not a full row: it is a caption line plus the
+    spacing that separates it from the tone row, kept as one band because the
+    tone row can be absent while this spacing stays. */
+constexpr float language_line_height = 22.0f;
+
+constexpr float language_line_gap = 12.0f;
+constexpr float language_section_gap = 9.0f;
+
+constexpr float language_band_height =
+    language_line_height + language_line_gap + language_section_gap;
 
 struct online_row_fit {
     int label_size = 11;
@@ -284,7 +305,7 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
                                      });
     }
 
-    top += row_height + 8.0f;
+    top += voice_button_step;
 
     const bool can_generate_all = !busy && script_voice::any_generatable(game);
 
@@ -296,7 +317,7 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
         script_voice::generate_all(game);
     }
 
-    top += row_height + 8.0f;
+    top += voice_button_step;
 
     const bool can_import =
         has_line && !busy && line->voice.empty() && !line->voice_ready;
@@ -310,7 +331,7 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
                           engine::i18n::key::filterAudio, "wav;mp3;ogg");
     }
 
-    top += row_height + 8.0f;
+    top += voice_button_step;
 
     if (chrome_button(
             frame, widget_key("voice-delete"),
@@ -325,7 +346,7 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
                                    });
     }
 
-    top += row_height + 8.0f;
+    top += voice_button_step;
 
     draw_voice_actions(game, frame, state, alpha, content, top, line);
 }
@@ -376,11 +397,51 @@ bool tone_supported(const core::state &game) {
     });
 }
 
-void draw_tone_row(core::state &game, frame_state &frame, script_state &state,
-                   data::script_line *line, const rect &content, float top,
-                   float alpha) {
+/** The vertical bands the voice panel stacks, in draw order. The scroll height
+    is their sum and the drawing cursor steps by these same fields, so a row the
+    panel draws is necessarily inside the region it was measured into. */
+struct voice_bands {
+    float header = 0.0f;
+    float online = 0.0f;
+    float language = 0.0f;
+    float tone = 0.0f;
+    float buttons = 0.0f;
+    float actions = 0.0f;
+};
+
+voice_bands measure_voice_bands(const core::state &game) {
+    return {
+        .header =
+            section_margin_top + section_line_height + section_margin_bottom,
+        .online = online_row_height * 2.0f,
+        .language = language_band_height,
+        .tone = tone_supported(game) ? row_height + tone_row_gap : 0.0f,
+        .buttons = voice_button_step * voice_button_rows,
+        .actions = voice_actions_height(),
+    };
+}
+
+/** The whole voice column: the scroll region has to know how tall its content
+    is before it clips and draws it. The last band ends at its status line, so
+    the panel padding is needed on both ends or that line touches the border
+    when the panel is scrolled all the way out. */
+float voice_content_height(const voice_bands &bands) {
+    return (panel_padding_y * 2.0f) + bands.header + bands.online +
+           bands.language + bands.tone + bands.buttons + bands.actions;
+}
+
+void draw_tone_row(core::state &game, frame_state &frame, const rect &view,
+                   script_state &state, data::script_line *line,
+                   const rect &content, float top, float alpha) {
     const float dropdown_x = content.x + tone_label_column + tone_label_gap;
     const float dropdown_width = content.right() - dropdown_x;
+
+    const rect value_box{
+        .x = dropdown_x,
+        .y = top,
+        .w = dropdown_width,
+        .h = row_height,
+    };
 
     frame.text->draw(
         *frame.draw, engine::i18n::tr(engine::i18n::key::scriptToneLabel),
@@ -396,12 +457,14 @@ void draw_tone_row(core::state &game, frame_state &frame, script_state &state,
         selected = value >= 0 && value < tone_count() ? value : 0;
     }
 
+    close_scrolled_dropdown({.view = view, .value_box = value_box},
+                            state.tone_open);
+
     const bool tone_was = state.tone_open;
 
     chrome_dropdown(
-        frame, widget_key("voice-tone"),
-        {.x = dropdown_x, .y = top, .w = dropdown_width, .h = row_height},
-        cached_tone_options(state), selected, state.tone_open, alpha,
+        frame, widget_key("voice-tone"), value_box, cached_tone_options(state),
+        selected, state.tone_open, alpha,
         [&game](int index) {
             data::script_line *current = selected_line(game);
 
@@ -440,48 +503,65 @@ void draw_right_column(core::state &game, frame_state &frame,
     frame.draw->stroke(panel, engine::ui::theme::border.scaled_alpha(alpha),
                        radius, engine::ui::theme::stroke);
 
+    const rect view = panel.inset(engine::ui::theme::stroke);
+
+    const voice_bands bands = measure_voice_bands(game);
+    const float height = voice_content_height(bands);
+
+    const float inner_width =
+        engine::ui::widget_detail::scroll_content_width(view, height) -
+        (panel_padding_x * 2.0f);
+
     const rect content{
-        .x = panel.x + engine::ui::theme::stroke + panel_padding_x,
-        .y = panel.y + engine::ui::theme::stroke + panel_padding_y,
-        .w = panel.w - ((engine::ui::theme::stroke + panel_padding_x) * 2.0f),
+        .x = view.x + panel_padding_x,
+        .y = view.y + panel_padding_y,
+        .w = std::max(0.0f, inner_width),
         .h = 0.0f,
     };
 
-    float y = content.y + section_margin_top;
+    const float offset = engine::ui::scroll_area(
+        frame, widget_key(right_scroll_name), view, height);
+
+    data::script_line *line = selected_line(game);
+
+    float y = content.y - offset;
 
     chrome_section_title(frame,
                          {
                              .x = content.x,
-                             .y = y - section_glyph_offset,
+                             .y = y + section_margin_top - section_glyph_offset,
                              .w = content.w,
                              .h = section_height,
                          },
                          engine::i18n::tr(engine::i18n::key::scriptVoiceTitle),
                          alpha);
 
-    y += section_line_height + section_margin_bottom;
+    y += bands.header;
 
     draw_online_rows(frame, game, alpha, state, content, y);
 
-    y += online_row_height * 2.0f;
+    y += bands.online;
 
-    data::script_line *line = selected_line(game);
+    frame.text->draw(
+        *frame.draw, speaker_language(game, line),
+        {.x = content.x, .y = y, .w = content.w, .h = language_line_height},
+        engine::ui::make_text_style(
+            18, engine::ui::theme::secondary.scaled_alpha(alpha),
+            text_align::Left, language_line_height));
 
-    frame.text->draw(*frame.draw, speaker_language(game, line),
-                     {.x = content.x, .y = y, .w = content.w, .h = 22.0f},
-                     engine::ui::make_text_style(
-                         18, engine::ui::theme::secondary.scaled_alpha(alpha),
-                         text_align::Left, 22.0f));
+    y += bands.language;
 
-    y += 22.0f + 12.0f + 9.0f;
-
-    if (tone_supported(game)) {
-        draw_tone_row(game, frame, state, line, content, y, alpha);
-        y += row_height + tone_row_gap;
+    if (bands.tone > 0.0f) {
+        draw_tone_row(game, frame, view, state, line, content, y, alpha);
+        y += bands.tone;
     } else {
         state.tone_open = false;
     }
 
     draw_voice_buttons(game, frame, state, line, content, y, alpha);
+
+    engine::ui::scroll_area_end(frame, widget_key(right_scroll_name), view,
+                                {.content_height = height, .offset = offset},
+                                alpha);
 }
 } // namespace manotete::game::ui::script_edit

@@ -11,6 +11,7 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
@@ -319,9 +320,24 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
         if (!ready) {
             draw_loading(frame, boxes);
         } else {
-            const card_grid_layout layout = measure_card_grid(
+            const card_grid_layout probe = measure_card_grid(
                 {.x = 0.0f, .y = 0.0f, .w = boxes.content.w, .h = 0.0f},
                 cards.size(), true, spec.style);
+
+            // The scrollbar paints inside the panel's content, so a grid that
+            // scrolls is measured again at the gutter-free width: that can only
+            // add rows, so the second layout is final.
+            const float grid_width =
+                engine::ui::widget_detail::scroll_content_width(boxes.scroll,
+                                                                probe.height) -
+                (list_padding * 2.0f);
+
+            const card_grid_layout layout =
+                grid_width < boxes.content.w
+                    ? measure_card_grid(
+                          {.x = 0.0f, .y = 0.0f, .w = grid_width, .h = 0.0f},
+                          cards.size(), true, spec.style)
+                    : probe;
 
             const float offset = engine::ui::scroll_area(
                 frame, spec.scroll_id, boxes.scroll, layout.height);
@@ -329,7 +345,7 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
             const rect grid_area{
                 .x = boxes.content.x,
                 .y = boxes.content.y - offset,
-                .w = boxes.content.w,
+                .w = grid_width,
                 .h = layout.height,
             };
 

@@ -147,15 +147,15 @@ void draw_failed(core::state &game, join_state &view,
             ? engine::i18n::tr(engine::i18n::key::netConnectionFailed)
             : std::string_view(current.error_text());
 
-    label(frame,
-          {
-              .x = content.x,
-              .y = content.y + status_padding,
-              .w = content.w,
-              .h = line_height,
-          },
-          text, theme::body_size, theme::error.scaled_alpha(opacity),
-          text_align::Center);
+    label_elided(frame,
+                 {
+                     .x = content.x,
+                     .y = content.y + status_padding,
+                     .w = content.w,
+                     .h = line_height,
+                 },
+                 text, theme::body_size, theme::error.scaled_alpha(opacity),
+                 text_align::Center);
 
     const float top =
         content.y + (status_padding * 2.0f) + line_height + buttons_gap;
@@ -272,8 +272,8 @@ void draw_preview(core::state &game, join_state &view,
         field_label(frame, row.label, engine::i18n::tr(keys.at(index)),
                     opacity);
 
-        label(frame, row.control, values.at(index), theme::body_size,
-              theme::body_text.scaled_alpha(opacity));
+        label_elided(frame, row.control, values.at(index), theme::body_size,
+                     theme::body_text.scaled_alpha(opacity));
     }
 
     const button_pair buttons =
