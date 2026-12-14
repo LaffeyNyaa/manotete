@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_ONLINE_CHAT_H
+#define MANOTETE_ENGINE_ONLINE_CHAT_H
 
 #include <cstdint>
 #include <string>
@@ -70,3 +71,5 @@ std::string chat_request_body(const chat_options &options,
                               const std::vector<chat_message> &messages,
                               const std::vector<chat_tool> &tools);
 } // namespace manotete::engine::online
+
+#endif // MANOTETE_ENGINE_ONLINE_CHAT_H

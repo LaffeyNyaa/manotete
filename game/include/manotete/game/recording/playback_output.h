@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_PLAYBACK_OUTPUT_H
+#define MANOTETE_GAME_RECORDING_PLAYBACK_OUTPUT_H
 
 #include <cstdint>
 
@@ -32,3 +33,5 @@ bool append_history_voice(engine::media::audio *audio,
 /** Stops every voice queued under one owner and leaves the others sounding. */
 void stop_owner_voices(engine::media::audio *audio, const void *owner);
 } // namespace manotete::game::recording::playback_detail
+
+#endif // MANOTETE_GAME_RECORDING_PLAYBACK_OUTPUT_H

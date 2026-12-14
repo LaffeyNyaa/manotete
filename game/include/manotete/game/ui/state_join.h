@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_STATE_JOIN_H
+#define MANOTETE_GAME_UI_STATE_JOIN_H
 
 #include <cstddef>
 #include <string>
@@ -86,3 +87,5 @@ struct role_select_state {
     float scroll = 0.0f;
 };
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_STATE_JOIN_H

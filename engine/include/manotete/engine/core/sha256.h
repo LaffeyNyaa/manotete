@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_CORE_SHA256_H
+#define MANOTETE_ENGINE_CORE_SHA256_H
 
 #include <array>
 #include <cstddef>
@@ -21,3 +22,5 @@ std::string sha256_hex(const sha256_digest &hash);
 /** Decodes a 64-character hex string; nullopt when malformed. */
 std::optional<sha256_digest> sha256_from_hex(std::string_view hex);
 } // namespace manotete::engine::core
+
+#endif // MANOTETE_ENGINE_CORE_SHA256_H

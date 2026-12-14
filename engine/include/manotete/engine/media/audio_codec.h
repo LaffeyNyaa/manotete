@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_MEDIA_AUDIO_CODEC_H
+#define MANOTETE_ENGINE_MEDIA_AUDIO_CODEC_H
 
 #include <memory>
 #include <string>
@@ -16,3 +17,5 @@ std::vector<float> decode_mp3(const std::string &path, int target_rate,
 void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
                       const std::string &path);
 } // namespace manotete::engine::media::audio_detail
+
+#endif // MANOTETE_ENGINE_MEDIA_AUDIO_CODEC_H

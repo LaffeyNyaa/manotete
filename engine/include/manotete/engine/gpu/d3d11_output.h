@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_GPU_D3D11_OUTPUT_H
+#define MANOTETE_ENGINE_GPU_D3D11_OUTPUT_H
 
 #include <cstdint>
 #include <memory>
@@ -96,3 +97,5 @@ class d3d11_output {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::gpu
+
+#endif // MANOTETE_ENGINE_GPU_D3D11_OUTPUT_H

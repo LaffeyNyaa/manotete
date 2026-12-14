@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_TRANSLATE_MODEL_STATE_H
+#define MANOTETE_INFERENCE_TRANSLATE_MODEL_STATE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -57,3 +58,5 @@ ops::sampler_params model_default_params(const model_state &state);
 int model_forward(model_state &state, const std::uint32_t *tokens,
                   std::size_t seq);
 } // namespace manotete::inference::translate
+
+#endif // MANOTETE_INFERENCE_TRANSLATE_MODEL_STATE_H

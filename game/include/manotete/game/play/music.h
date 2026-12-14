@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_PLAY_MUSIC_H
+#define MANOTETE_GAME_PLAY_MUSIC_H
 
 #include <cstddef>
 #include <cstdint>
@@ -73,3 +74,5 @@ std::vector<std::size_t> global_playlist(const map &room_map);
 /** Resolves the track index for a scene; SIZE_MAX when none is available. */
 std::size_t track_for_scene(const map &room_map, int scene);
 } // namespace manotete::game::play
+
+#endif // MANOTETE_GAME_PLAY_MUSIC_H

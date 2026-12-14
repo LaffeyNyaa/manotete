@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_TEXT_ATLAS_H
+#define MANOTETE_ENGINE_UI_TEXT_ATLAS_H
 
 #include <cstdint>
 #include <memory>
@@ -71,3 +72,5 @@ class text_atlas {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::ui
+
+#endif // MANOTETE_ENGINE_UI_TEXT_ATLAS_H

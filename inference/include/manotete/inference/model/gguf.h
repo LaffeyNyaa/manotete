@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_MODEL_GGUF_H
+#define MANOTETE_INFERENCE_MODEL_GGUF_H
 
 #include <array>
 #include <cstdint>
@@ -165,3 +166,5 @@ class gguf {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::inference::model
+
+#endif // MANOTETE_INFERENCE_MODEL_GGUF_H

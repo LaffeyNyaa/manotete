@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_VIDEO_EXPORT_TEARDOWN_H
+#define MANOTETE_GAME_VIDEO_EXPORT_TEARDOWN_H
 
 #include <string>
 
@@ -34,3 +35,5 @@ bool cancel_job(export_job_state &state, core::state &game);
     stops the workers and removes the staging file. */
 void abandon_job(export_job_state &state);
 } // namespace manotete::game::video::export_detail
+
+#endif // MANOTETE_GAME_VIDEO_EXPORT_TEARDOWN_H

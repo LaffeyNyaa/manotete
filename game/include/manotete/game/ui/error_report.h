@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_ERROR_REPORT_H
+#define MANOTETE_GAME_UI_ERROR_REPORT_H
 
 #include <string>
 
@@ -19,3 +20,5 @@ void show_error(core::state &game, std::string title, std::string message);
     Every failure was already logged where it happened. */
 void pump_file_failures(core::state &game);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_ERROR_REPORT_H

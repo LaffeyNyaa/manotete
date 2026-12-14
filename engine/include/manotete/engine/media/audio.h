@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_MEDIA_AUDIO_H
+#define MANOTETE_ENGINE_MEDIA_AUDIO_H
 
 #include <array>
 #include <cstddef>
@@ -217,3 +218,5 @@ class audio {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::media
+
+#endif // MANOTETE_ENGINE_MEDIA_AUDIO_H

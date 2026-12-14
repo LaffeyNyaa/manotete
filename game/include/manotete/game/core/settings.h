@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_CORE_SETTINGS_H
+#define MANOTETE_GAME_CORE_SETTINGS_H
 
 #include <cstddef>
 #include <string>
@@ -71,3 +72,5 @@ bool load(settings &target, const std::string &path);
 /** Serializes settings as JSON into the file at `path`; false on failure. */
 bool save(const settings &source, const std::string &path);
 } // namespace manotete::game::core
+
+#endif // MANOTETE_GAME_CORE_SETTINGS_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_PLAY_VOICE_RULES_H
+#define MANOTETE_GAME_PLAY_VOICE_RULES_H
 
 #include <array>
 #include <cstdint>
@@ -61,3 +62,5 @@ voice_acoustics_for(const engine::media::voice_pose &source,
     without a device, such as the video export, asks those helpers directly. */
 engine::media::voice_rule make_voice_rule();
 } // namespace manotete::game::play
+
+#endif // MANOTETE_GAME_PLAY_VOICE_RULES_H

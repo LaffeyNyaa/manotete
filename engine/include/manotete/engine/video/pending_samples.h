@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_VIDEO_PENDING_SAMPLES_H
+#define MANOTETE_ENGINE_VIDEO_PENDING_SAMPLES_H
 
 #include <cstddef>
 #include <cstdint>
@@ -38,3 +39,5 @@ bool append_pending_sample(pending_samples &pending, bool video,
 bool flush_pending_samples(pending_samples &pending, AMediaMuxer *muxer,
                            const pending_tracks &tracks);
 } // namespace manotete::engine::video::video_detail
+
+#endif // MANOTETE_ENGINE_VIDEO_PENDING_SAMPLES_H

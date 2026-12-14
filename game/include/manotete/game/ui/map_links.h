@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_MAP_LINKS_H
+#define MANOTETE_GAME_UI_MAP_LINKS_H
 
 #include <cstddef>
 #include <vector>
@@ -60,3 +61,5 @@ std::vector<link_route> route_links(const std::vector<link_card> &cards,
 /** Rasterises routes into non-overlapping, merged two-dp rectangles. */
 std::vector<link_segment> build_segments(const std::vector<link_route> &routes);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_MAP_LINKS_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_PROTOCOL_RESOURCE_H
+#define MANOTETE_GAME_NET_PROTOCOL_RESOURCE_H
 
 #include <array>
 #include <cstdint>
@@ -100,3 +101,5 @@ struct message_resource_ready {
 
 static_assert(sizeof(message_resource_ready) == 32);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_PROTOCOL_RESOURCE_H

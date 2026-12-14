@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_NETWORK_HOST_H
+#define MANOTETE_ENGINE_NETWORK_HOST_H
 
 #include <cstddef>
 #include <cstdint>
@@ -89,3 +90,5 @@ class host {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::network
+
+#endif // MANOTETE_ENGINE_NETWORK_HOST_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_PLATFORM_ARCHIVE_H
+#define MANOTETE_ENGINE_PLATFORM_ARCHIVE_H
 
 #include <cstdint>
 #include <string>
@@ -20,3 +21,5 @@ bool write(const std::string &path, const std::vector<entry> &entries);
 /** True when `value` is a relative path free of traversal and drive syntax. */
 bool safe_relative(const std::string &value);
 } // namespace manotete::engine::platform::archive
+
+#endif // MANOTETE_ENGINE_PLATFORM_ARCHIVE_H

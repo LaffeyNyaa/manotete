@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_CHARACTER_EDIT_PRESETS_H
+#define MANOTETE_GAME_UI_CHARACTER_EDIT_PRESETS_H
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/game/core/state.h"
@@ -20,3 +21,5 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
     deletes the voice files imported while it was open. */
 void close_presets_modal(core::state &game);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_CHARACTER_EDIT_PRESETS_H

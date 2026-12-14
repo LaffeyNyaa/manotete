@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_APPS_LOADING_SPLASH_H
+#define MANOTETE_APPS_LOADING_SPLASH_H
 
 namespace manotete::engine::platform {
 class app;
@@ -19,3 +20,5 @@ bool run_loading_splash(manotete::engine::platform::app &app,
                         manotete::engine::gpu::renderer &gpu,
                         manotete::engine::ui::context &ui);
 } // namespace manotete::apps
+
+#endif // MANOTETE_APPS_LOADING_SPLASH_H

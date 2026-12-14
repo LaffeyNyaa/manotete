@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_PLAY_DRIVER_H
+#define MANOTETE_GAME_PLAY_DRIVER_H
 
 #include <cstddef>
 #include <cstdint>
@@ -192,3 +193,5 @@ class driver {
     virtual void submit_script_stop() {}
 };
 } // namespace manotete::game::play
+
+#endif // MANOTETE_GAME_PLAY_DRIVER_H

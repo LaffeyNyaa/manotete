@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_TEXT_VOCAB_STATE_H
+#define MANOTETE_INFERENCE_TEXT_VOCAB_STATE_H
 
 #include <cstdint>
 #include <string>
@@ -63,3 +64,5 @@ void vocab_encode_word(const vocab_state &state, const char *text,
 void vocab_append_piece(const vocab_state &state, std::uint32_t id,
                         bool special, std::string &out);
 } // namespace manotete::inference::text
+
+#endif // MANOTETE_INFERENCE_TEXT_VOCAB_STATE_H

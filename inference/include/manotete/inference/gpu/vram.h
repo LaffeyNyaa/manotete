@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_GPU_VRAM_H
+#define MANOTETE_INFERENCE_GPU_VRAM_H
 
 #include <cstddef>
 #include <optional>
@@ -19,3 +20,5 @@ std::optional<vram> probe_vram();
 /** Usable bytes after the renderer reserve. */
 std::size_t vram_usable(const vram &usage);
 } // namespace manotete::inference::gpu
+
+#endif // MANOTETE_INFERENCE_GPU_VRAM_H

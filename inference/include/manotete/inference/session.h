@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_SESSION_H
+#define MANOTETE_INFERENCE_SESSION_H
 
 #include <cstddef>
 #include <cstdint>
@@ -54,3 +55,5 @@ std::uint32_t translation_plan(const manotete_inference &inference,
 std::size_t prepare_device(manotete_inference &inference,
                            std::int32_t gpu_layers);
 } // namespace manotete::inference
+
+#endif // MANOTETE_INFERENCE_SESSION_H

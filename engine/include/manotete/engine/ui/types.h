@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_TYPES_H
+#define MANOTETE_ENGINE_UI_TYPES_H
 
 #include <cstddef>
 #include <cstdint>
@@ -197,3 +198,5 @@ widget_id widget_key(std::string_view name, std::size_t index);
     in the list. */
 widget_id widget_key(std::string_view name, std::string_view suffix);
 } // namespace manotete::engine::ui
+
+#endif // MANOTETE_ENGINE_UI_TYPES_H

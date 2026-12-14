@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_VIDEO_EXPORT_JOB_STATE_H
+#define MANOTETE_GAME_VIDEO_EXPORT_JOB_STATE_H
 
 #include <atomic>
 #include <cstddef>
@@ -46,3 +47,5 @@ struct export_job_state {
     bool pcm_removed = false;
 };
 } // namespace manotete::game::video::export_detail
+
+#endif // MANOTETE_GAME_VIDEO_EXPORT_JOB_STATE_H

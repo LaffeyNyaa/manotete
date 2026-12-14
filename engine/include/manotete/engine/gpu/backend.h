@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_GPU_BACKEND_H
+#define MANOTETE_ENGINE_GPU_BACKEND_H
 
 #include <cstddef>
 #include <cstdint>
@@ -125,3 +126,5 @@ class backend {
 /** Creates the backend for the current platform (D3D11 on Windows). */
 std::unique_ptr<backend> create_backend();
 } // namespace manotete::engine::gpu
+
+#endif // MANOTETE_ENGINE_GPU_BACKEND_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_FONT_SET_H
+#define MANOTETE_ENGINE_UI_FONT_SET_H
 
 #include <cstdint>
 #include <memory>
@@ -22,3 +23,5 @@ struct font_set {
 /** Finds the three font files and reads each of them once. */
 font_set load_font_set();
 } // namespace manotete::engine::ui
+
+#endif // MANOTETE_ENGINE_UI_FONT_SET_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_GPU_BACKEND_GL_STATE_H
+#define MANOTETE_INFERENCE_GPU_BACKEND_GL_STATE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -176,3 +177,5 @@ std::size_t gl_adapter_total_bytes(const backend_state *state);
 
 void gl_fingerprint(const backend_state *state, std::uint64_t *out_hash);
 } // namespace manotete::inference::gpu
+
+#endif // MANOTETE_INFERENCE_GPU_BACKEND_GL_STATE_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_VOICE_RULES_H
+#define MANOTETE_GAME_UI_SCRIPT_VOICE_RULES_H
 
 #include <string_view>
 
@@ -10,3 +11,5 @@ namespace manotete::game::ui::script_voice {
 bool line_generatable(bool has_voice, bool speaker_has_sample,
                       std::string_view spoken_text);
 } // namespace manotete::game::ui::script_voice
+
+#endif // MANOTETE_GAME_UI_SCRIPT_VOICE_RULES_H

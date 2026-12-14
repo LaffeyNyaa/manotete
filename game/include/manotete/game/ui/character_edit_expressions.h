@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_CHARACTER_EDIT_EXPRESSIONS_H
+#define MANOTETE_GAME_UI_CHARACTER_EDIT_EXPRESSIONS_H
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/game/core/state.h"
@@ -18,3 +19,5 @@ void draw_expressions(core::state &game, frame_state &frame,
 void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
                            bool interactive);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_CHARACTER_EDIT_EXPRESSIONS_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCENE_ADJACENCY_H
+#define MANOTETE_GAME_UI_SCENE_ADJACENCY_H
 
 #include <cstddef>
 #include <string>
@@ -18,3 +19,5 @@ std::string scene_candidate_signature(const data::map &map_data,
 std::vector<std::size_t> scene_candidate_indices(const data::map &map_data,
                                                  std::size_t scene_index);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_SCENE_ADJACENCY_H

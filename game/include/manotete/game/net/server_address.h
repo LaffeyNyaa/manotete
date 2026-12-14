@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_SERVER_ADDRESS_H
+#define MANOTETE_GAME_NET_SERVER_ADDRESS_H
 
 #include <cstddef>
 #include <cstdint>
@@ -25,3 +26,5 @@ std::string make_server_address(std::string_view host, std::uint16_t port);
     address. The settings and the join list store only canonical addresses. */
 std::string canonical_server_address(std::string_view text);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_SERVER_ADDRESS_H

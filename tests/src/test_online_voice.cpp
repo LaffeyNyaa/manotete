@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -10,11 +11,13 @@
 
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/engine/online/fishaudio.h"
+#include "manotete/engine/platform/env.h"
 #include "manotete/game/assets/online_voice.h"
 
 namespace {
 namespace online = manotete::engine::online;
 
+using manotete::engine::platform::read_env;
 using manotete::game::assets::encode_wav_pcm16;
 using manotete::game::assets::tts_supports_tone;
 
@@ -84,8 +87,8 @@ TEST_CASE("wav encoding, key resolution and tone support", "[online_voice]") {
 
     SECTION("resolve_api_key falls back to the environment") {
         const char *name = "DASHSCOPE_API_KEY";
-        const char *previous = std::getenv(name);
-        const std::string saved = previous != nullptr ? previous : "";
+        const std::optional<std::string> previous = read_env(name);
+        const std::string saved = previous.value_or(std::string());
         set_env_value(name, "env-key");
 
         REQUIRE(online::resolve_api_key({}, "field-key") == "field-key");
@@ -95,22 +98,22 @@ TEST_CASE("wav encoding, key resolution and tone support", "[online_voice]") {
         unset_env_value(name);
         REQUIRE(online::resolve_api_key({}, {}).empty());
 
-        if (previous != nullptr) {
+        if (previous.has_value()) {
             set_env_value(name, saved.c_str());
         }
     }
 
     SECTION("providers keep their own key and only some models take a tone") {
         const char *name = "FISH_API_KEY";
-        const char *previous = std::getenv(name);
-        const std::string saved = previous != nullptr ? previous : "";
+        const std::optional<std::string> previous = read_env(name);
+        const std::string saved = previous.value_or(std::string());
         set_env_value(name, "fish-env-key");
 
         REQUIRE(online::resolve_api_key("fish-audio", "") == "fish-env-key");
         REQUIRE(online::resolve_api_key("fish-audio", "field") == "field");
         unset_env_value(name);
 
-        if (previous != nullptr) {
+        if (previous.has_value()) {
             set_env_value(name, saved.c_str());
         }
 

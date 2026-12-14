@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_CARDS_H
+#define MANOTETE_GAME_UI_CARDS_H
 
 #include <cstddef>
 #include <cstdint>
@@ -96,3 +97,5 @@ bool message_modal_closed(const fade &modal);
 
 std::string delete_confirm_text(core::state &game);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_CARDS_H

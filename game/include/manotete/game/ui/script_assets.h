@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_ASSETS_H
+#define MANOTETE_GAME_UI_SCRIPT_ASSETS_H
 
 #include <cstddef>
 #include <string>
@@ -24,3 +25,5 @@ void prefetch(core::state &game, const std::vector<std::string> &paths);
     retrying, so a screen can hold black until its images are ready. */
 bool ready(core::state &game, const std::vector<std::string> &paths);
 } // namespace manotete::game::ui::script_assets
+
+#endif // MANOTETE_GAME_UI_SCRIPT_ASSETS_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_PATHS_H
+#define MANOTETE_GAME_RECORDING_PATHS_H
 
 #include <cstdint>
 #include <string>
@@ -61,3 +62,5 @@ std::string recording_name(const std::string &room_label,
 std::string unique_recording_name(const std::string &root,
                                   std::string_view name);
 } // namespace manotete::game::recording
+
+#endif // MANOTETE_GAME_RECORDING_PATHS_H

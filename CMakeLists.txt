@@ -231,6 +231,7 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/platform/archive.cpp
     engine/src/platform/archive_reader.cpp
     engine/src/platform/archive_writer.cpp
+    engine/src/platform/env.cpp
     engine/src/platform/file.cpp
     engine/src/platform/file_failure.cpp
     engine/src/platform/keyboard.cpp

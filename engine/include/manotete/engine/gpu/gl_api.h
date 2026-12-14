@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_GPU_GL_API_H
+#define MANOTETE_ENGINE_GPU_GL_API_H
 
 #include <cstddef>
 #include <cstdint>
@@ -169,3 +170,5 @@ bool load(functions &api);
 std::uint32_t program_create(const functions &api, const char *vertex_source,
                              const char *fragment_source);
 } // namespace manotete::engine::gpu::gl
+
+#endif // MANOTETE_ENGINE_GPU_GL_API_H

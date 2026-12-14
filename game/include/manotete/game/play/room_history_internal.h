@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_PLAY_ROOM_HISTORY_INTERNAL_H
+#define MANOTETE_GAME_PLAY_ROOM_HISTORY_INTERNAL_H
 
 #include <array>
 #include <cstdint>
@@ -23,3 +24,5 @@ std::array<std::uint8_t, 3> player_color_of(const player &target);
 void append_history(room &target, const player &speaker, std::string_view text,
                     bool distant, std::uint32_t utterance, bool preset_voiced);
 } // namespace manotete::game::play
+
+#endif // MANOTETE_GAME_PLAY_ROOM_HISTORY_INTERNAL_H

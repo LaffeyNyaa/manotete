@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_VIDEO_YUV420_H
+#define MANOTETE_ENGINE_VIDEO_YUV420_H
 
 #include <cstddef>
 #include <cstdint>
@@ -40,3 +41,5 @@ std::size_t yuv420_layout_bytes(const yuv420_layout &layout, bool semi_planar);
 void convert_rgba_to_yuv420(std::uint8_t *destination, const std::uint8_t *rgba,
                             const yuv420_layout &layout, bool semi_planar);
 } // namespace manotete::engine::video::video_detail
+
+#endif // MANOTETE_ENGINE_VIDEO_YUV420_H

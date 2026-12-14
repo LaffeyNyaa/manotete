@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_OPS_TENSOR_STATE_H
+#define MANOTETE_INFERENCE_OPS_TENSOR_STATE_H
 
 #include <array>
 #include <cstdint>
@@ -55,3 +56,5 @@ int weight_dequant_rows(const void *weights, weight_type type,
                         std::uint64_t row_elems, const row_window &rows,
                         float *dst);
 } // namespace manotete::inference::ops
+
+#endif // MANOTETE_INFERENCE_OPS_TENSOR_STATE_H

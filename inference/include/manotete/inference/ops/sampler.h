@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_OPS_SAMPLER_H
+#define MANOTETE_INFERENCE_OPS_SAMPLER_H
 
 #include <cstddef>
 #include <cstdint>
@@ -52,3 +53,5 @@ class sampler {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::inference::ops
+
+#endif // MANOTETE_INFERENCE_OPS_SAMPLER_H

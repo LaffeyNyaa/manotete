@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_CORE_SCREEN_FLOW_H
+#define MANOTETE_GAME_CORE_SCREEN_FLOW_H
 
 namespace manotete::game::core {
 struct state;
@@ -15,3 +16,5 @@ void release_pending_assets(state &game);
     over alone. */
 void stop_music(state &game);
 } // namespace manotete::game::core
+
+#endif // MANOTETE_GAME_CORE_SCREEN_FLOW_H

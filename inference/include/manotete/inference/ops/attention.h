@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_OPS_ATTENTION_H
+#define MANOTETE_INFERENCE_OPS_ATTENTION_H
 
 #include <memory>
 
@@ -54,3 +55,5 @@ int attention_kv(const kv_cache &cache, const float *q, int n_q_head, int seq_q,
 int attention_kv_fa(const kv_cache &cache, const float *q, int n_q_head,
                     int seq_q, float *out, arena &arena);
 } // namespace manotete::inference::ops
+
+#endif // MANOTETE_INFERENCE_OPS_ATTENTION_H

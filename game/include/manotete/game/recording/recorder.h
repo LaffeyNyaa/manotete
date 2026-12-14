@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_RECORDER_H
+#define MANOTETE_GAME_RECORDING_RECORDER_H
 
 #include <cstddef>
 #include <cstdint>
@@ -91,3 +92,5 @@ void prune_recordings(const std::string &root, std::string_view keep_directory);
     is first shown. Runs on a worker. */
 void recover_recordings(const std::string &root);
 } // namespace manotete::game::recording
+
+#endif // MANOTETE_GAME_RECORDING_RECORDER_H

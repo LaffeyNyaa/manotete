@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_MENU_SCENE_CHOICE_H
+#define MANOTETE_GAME_UI_MENU_SCENE_CHOICE_H
 
 #include <random>
 
@@ -23,3 +24,5 @@ struct camera_scene_choice {
 int choose_scene(const play::room &state, const camera_scene_choice &choice,
                  std::mt19937 &random);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_MENU_SCENE_CHOICE_H

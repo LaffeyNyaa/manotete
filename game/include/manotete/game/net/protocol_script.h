@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_PROTOCOL_SCRIPT_H
+#define MANOTETE_GAME_NET_PROTOCOL_SCRIPT_H
 
 #include <array>
 #include <cstdint>
@@ -58,3 +59,5 @@ struct message_script_line {
 
 static_assert(sizeof(message_script_line) == 2680);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_PROTOCOL_SCRIPT_H

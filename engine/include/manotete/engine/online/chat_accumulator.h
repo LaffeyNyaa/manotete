@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_ONLINE_CHAT_ACCUMULATOR_H
+#define MANOTETE_ENGINE_ONLINE_CHAT_ACCUMULATOR_H
 
 #include <memory>
 #include <string_view>
@@ -38,3 +39,5 @@ class chat_accumulator {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::online
+
+#endif // MANOTETE_ENGINE_ONLINE_CHAT_ACCUMULATOR_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_STATE_SCRIPT_H
+#define MANOTETE_GAME_UI_STATE_SCRIPT_H
 
 #include <array>
 #include <cstddef>
@@ -345,3 +346,5 @@ struct script_state {
     std::array<char, data::name_capacity> rename_name{};
 };
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_STATE_SCRIPT_H

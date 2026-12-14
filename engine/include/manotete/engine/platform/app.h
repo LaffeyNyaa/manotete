@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_PLATFORM_APP_H
+#define MANOTETE_ENGINE_PLATFORM_APP_H
 
 #include <functional>
 #include <memory>
@@ -55,3 +56,5 @@ class app {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::platform
+
+#endif // MANOTETE_ENGINE_PLATFORM_APP_H

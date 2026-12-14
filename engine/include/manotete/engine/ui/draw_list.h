@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_DRAW_LIST_H
+#define MANOTETE_ENGINE_UI_DRAW_LIST_H
 
 #include <cstddef>
 #include <cstdint>
@@ -77,3 +78,5 @@ class draw_list {
     void draw_chunk_parts(gpu::renderer &gpu, float scale, float pan);
 };
 } // namespace manotete::engine::ui
+
+#endif // MANOTETE_ENGINE_UI_DRAW_LIST_H

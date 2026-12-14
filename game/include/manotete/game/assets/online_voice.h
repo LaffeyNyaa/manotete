@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_ASSETS_ONLINE_VOICE_H
+#define MANOTETE_GAME_ASSETS_ONLINE_VOICE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -97,3 +98,5 @@ bool synthesize_online(const engine::online::dashscope_client &client,
                        const std::function<void(std::vector<std::int16_t>,
                                                 std::uint32_t)> &on_pcm);
 } // namespace manotete::game::assets
+
+#endif // MANOTETE_GAME_ASSETS_ONLINE_VOICE_H

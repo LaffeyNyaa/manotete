@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_ONLINE_DIALOG_SHARED_H
+#define MANOTETE_GAME_UI_ONLINE_DIALOG_SHARED_H
 
 #include <string_view>
 
@@ -45,3 +46,5 @@ void draw_voices_window(engine::ui::frame_state &frame, core::state &game,
                         online_api_state &state,
                         std::string_view voices_screen);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_ONLINE_DIALOG_SHARED_H

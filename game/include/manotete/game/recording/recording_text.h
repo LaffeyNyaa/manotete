@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_RECORDING_TEXT_H
+#define MANOTETE_GAME_RECORDING_RECORDING_TEXT_H
 
 #include <string>
 #include <string_view>
@@ -10,3 +11,5 @@ namespace manotete::game::recording {
     outlives the lookup. */
 std::string localized(std::string_view key);
 } // namespace manotete::game::recording
+
+#endif // MANOTETE_GAME_RECORDING_RECORDING_TEXT_H

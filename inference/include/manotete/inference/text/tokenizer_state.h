@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_TEXT_TOKENIZER_STATE_H
+#define MANOTETE_INFERENCE_TEXT_TOKENIZER_STATE_H
 
 #include <cstdint>
 #include <vector>
@@ -34,3 +35,5 @@ struct byte_span {
 std::vector<byte_span> pretokenize(pre mode, const char *text,
                                    std::uint64_t offset, std::uint64_t length);
 } // namespace manotete::inference::text
+
+#endif // MANOTETE_INFERENCE_TEXT_TOKENIZER_STATE_H

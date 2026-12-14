@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_BOT_BRAIN_H
+#define MANOTETE_GAME_NET_BOT_BRAIN_H
 
 #include <atomic>
 #include <cstddef>
@@ -168,3 +169,5 @@ std::string bot_transcript_text(
 std::vector<engine::online::chat_message> bot_compression_messages(
     const std::vector<engine::online::chat_message> &transcript);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_BOT_BRAIN_H

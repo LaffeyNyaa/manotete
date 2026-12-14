@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_ONLINE_DASHSCOPE_H
+#define MANOTETE_ENGINE_ONLINE_DASHSCOPE_H
 
 #include <array>
 #include <cstddef>
@@ -148,3 +149,5 @@ class dashscope_client {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::online
+
+#endif // MANOTETE_ENGINE_ONLINE_DASHSCOPE_H

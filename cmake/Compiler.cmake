@@ -13,9 +13,8 @@ if(NOT MANOTETE_IPO_SUPPORTED)
 endif()
 
 set(MANOTETE_CRT_DEPRECATED_SOURCES
-    "${PROJECT_SOURCE_DIR}/engine/src/online/dashscope.cpp"
-    "${PROJECT_SOURCE_DIR}/engine/src/ui/font.cpp"
     "${PROJECT_SOURCE_DIR}/engine/src/ui/font_set.cpp"
+    "${PROJECT_SOURCE_DIR}/engine/src/platform/env.cpp"
     "${PROJECT_SOURCE_DIR}/inference/src/gpu/cache.cpp"
     "${PROJECT_SOURCE_DIR}/inference/src/model/gguf_load.cpp")
 

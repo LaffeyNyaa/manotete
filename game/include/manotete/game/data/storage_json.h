@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_DATA_STORAGE_JSON_H
+#define MANOTETE_GAME_DATA_STORAGE_JSON_H
 
 #include <optional>
 #include <string>
@@ -11,3 +12,5 @@ namespace manotete::game::data::storage_detail {
 std::optional<nlohmann::ordered_json>
 read_document(const std::string &directory, const char *file_name);
 } // namespace manotete::game::data::storage_detail
+
+#endif // MANOTETE_GAME_DATA_STORAGE_JSON_H

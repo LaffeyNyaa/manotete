@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_SERVER_BOTS_CALL_H
+#define MANOTETE_GAME_NET_SERVER_BOTS_CALL_H
 
 #include <cstdint>
 
@@ -29,3 +30,5 @@ void bot_collect_call(server_state &state, server_bot &bot, std::uint64_t now);
     slot and is dropped by a later tick. */
 void bot_discard_pending_call(server_state &state, server_bot &bot);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_SERVER_BOTS_CALL_H

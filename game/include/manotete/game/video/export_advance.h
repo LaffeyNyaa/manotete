@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_VIDEO_EXPORT_ADVANCE_H
+#define MANOTETE_GAME_VIDEO_EXPORT_ADVANCE_H
 
 #include "manotete/game/core/state.h"
 #include "manotete/game/video/export.h"
@@ -9,3 +10,5 @@ namespace manotete::game::video::export_detail {
     frame that asked for it, so no phase can block the editor. */
 export_phase advance(export_job_state &state, core::state &game);
 } // namespace manotete::game::video::export_detail
+
+#endif // MANOTETE_GAME_VIDEO_EXPORT_ADVANCE_H

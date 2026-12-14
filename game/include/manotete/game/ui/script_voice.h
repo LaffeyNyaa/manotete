@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_VOICE_H
+#define MANOTETE_GAME_UI_SCRIPT_VOICE_H
 
 #include <cstddef>
 
@@ -35,3 +36,5 @@ void update(core::state &game);
 /** Cancels pending work, used when leaving the editor. */
 void cancel(core::state &game);
 } // namespace manotete::game::ui::script_voice
+
+#endif // MANOTETE_GAME_UI_SCRIPT_VOICE_H

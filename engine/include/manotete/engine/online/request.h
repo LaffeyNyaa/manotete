@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_ONLINE_REQUEST_H
+#define MANOTETE_ENGINE_ONLINE_REQUEST_H
 
 #include <exception>
 #include <functional>
@@ -50,3 +51,5 @@ void log_unexpected(const std::exception &error);
 /** Reports an exception of an unknown type the same way. */
 void log_unexpected();
 } // namespace manotete::engine::online::request_detail
+
+#endif // MANOTETE_ENGINE_ONLINE_REQUEST_H

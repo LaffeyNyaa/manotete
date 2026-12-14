@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_I18N_LOCALE_H
+#define MANOTETE_ENGINE_I18N_LOCALE_H
 
 #include <cstdint>
 #include <exception>
@@ -54,3 +55,5 @@ std::string format(std::string_view template_id, const Args &...args) {
     }
 }
 } // namespace manotete::engine::i18n
+
+#endif // MANOTETE_ENGINE_I18N_LOCALE_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_ABOUT_H
+#define MANOTETE_GAME_UI_ABOUT_H
 
 #include <cstdint>
 #include <string>
@@ -56,3 +57,5 @@ struct about_state {
     license on the right, both scrolling on their own. */
 void draw_about(core::state &game);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_ABOUT_H

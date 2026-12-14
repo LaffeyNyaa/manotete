@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_SESSION_H
+#define MANOTETE_GAME_NET_SESSION_H
 
 #include <array>
 #include <cstdint>
@@ -615,3 +616,5 @@ void update_progress(session &session);
 
 void update_speed(session &session, std::uint64_t now);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_SESSION_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_CHARACTER_EDIT_PRESETS_SHARED_H
+#define MANOTETE_GAME_UI_CHARACTER_EDIT_PRESETS_SHARED_H
 
 #include <string_view>
 
@@ -18,3 +19,5 @@ void set_presets_message(core::state &game, std::string_view key);
     references any more and saves the character. */
 void confirm_presets_modal(core::state &game);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_CHARACTER_EDIT_PRESETS_SHARED_H

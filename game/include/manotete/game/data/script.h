@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_DATA_SCRIPT_H
+#define MANOTETE_GAME_DATA_SCRIPT_H
 
 #include <cstddef>
 #include <cstdint>
@@ -94,3 +95,5 @@ bool script_name_available(const store &data, std::string_view name,
 std::vector<std::string> script_assets(const script_document &script,
                                        const store &data);
 } // namespace manotete::game::data
+
+#endif // MANOTETE_GAME_DATA_SCRIPT_H

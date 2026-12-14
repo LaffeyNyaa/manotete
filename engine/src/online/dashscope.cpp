@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <functional>
 #include <iterator>
 #include <ranges>
@@ -25,6 +24,7 @@
 #include "manotete/engine/online/request.h"
 #include "manotete/engine/online/sse.h"
 #include "manotete/engine/online/tokenhub.h"
+#include "manotete/engine/platform/env.h"
 
 namespace manotete::engine::online {
 std::string resolve_api_key(const std::string &provider,
@@ -34,27 +34,22 @@ std::string resolve_api_key(const std::string &provider,
     }
 
     if (provider == tokenhub_provider_id) {
-        const char *env_key = std::getenv("TOKENHUB_API_KEY");
-        return env_key != nullptr ? std::string(env_key) : std::string();
+        return platform::read_env("TOKENHUB_API_KEY").value_or(std::string());
     }
 
     if (provider == fishaudio_provider_id) {
-        const char *env_key = std::getenv("FISH_API_KEY");
-        return env_key != nullptr ? std::string(env_key) : std::string();
+        return platform::read_env("FISH_API_KEY").value_or(std::string());
     }
 
     if (provider == deepseek_provider_id) {
-        const char *env_key = std::getenv("DEEPSEEK_API_KEY");
-        return env_key != nullptr ? std::string(env_key) : std::string();
+        return platform::read_env("DEEPSEEK_API_KEY").value_or(std::string());
     }
 
     if (!provider.empty() && provider != dashscope_provider_id) {
         return {};
     }
 
-    const char *env_key = std::getenv("DASHSCOPE_API_KEY");
-
-    return env_key != nullptr ? std::string(env_key) : std::string();
+    return platform::read_env("DASHSCOPE_API_KEY").value_or(std::string());
 }
 
 namespace {

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_REPLAY_STATE_H
+#define MANOTETE_GAME_RECORDING_REPLAY_STATE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -142,3 +143,5 @@ std::uint64_t seek_time_ms(const seek_target &target);
 engine::media::clip trim_voice(const engine::media::clip &clip,
                                std::uint64_t from_ms);
 } // namespace manotete::game::recording
+
+#endif // MANOTETE_GAME_RECORDING_REPLAY_STATE_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_ONLINE_ONLINE_PROVIDERS_H
+#define MANOTETE_ENGINE_ONLINE_ONLINE_PROVIDERS_H
 
 #include <string_view>
 
@@ -26,3 +27,5 @@ inline constexpr std::string_view fishaudio_tts_model_id = "s3-pro";
 /** Lightweight translation model of the TokenHub service. */
 inline constexpr std::string_view tokenhub_mt_model_id = "hy-mt3-lite";
 } // namespace manotete::engine::online
+
+#endif // MANOTETE_ENGINE_ONLINE_ONLINE_PROVIDERS_H

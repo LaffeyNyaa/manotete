@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_RECORDER_ASSETS_H
+#define MANOTETE_GAME_RECORDING_RECORDER_ASSETS_H
 
 #include <cstdint>
 #include <string>
@@ -52,3 +53,5 @@ character_assets build_character_assets(const net::session &session,
     degrades a recording when the source is missing or unreadable. */
 void copy_asset(const std::string &recording_directory, const asset_copy &copy);
 } // namespace manotete::game::recording::recorder_detail
+
+#endif // MANOTETE_GAME_RECORDING_RECORDER_ASSETS_H

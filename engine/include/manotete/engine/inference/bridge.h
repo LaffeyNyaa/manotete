@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_INFERENCE_BRIDGE_H
+#define MANOTETE_ENGINE_INFERENCE_BRIDGE_H
 
 #include <cstddef>
 #include <functional>
@@ -52,3 +53,5 @@ class bridge {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::inference
+
+#endif // MANOTETE_ENGINE_INFERENCE_BRIDGE_H

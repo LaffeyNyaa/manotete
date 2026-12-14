@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCREEN_H
+#define MANOTETE_GAME_UI_SCREEN_H
 
 #include <array>
 #include <cstddef>
@@ -184,3 +185,5 @@ bool enter_pressed(const frame_state &frame);
 
 void advance_fade(frame_state &frame, fade &value);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_SCREEN_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_OPS_WEIGHTS_H
+#define MANOTETE_INFERENCE_OPS_WEIGHTS_H
 
 #include <cstddef>
 #include <cstdint>
@@ -29,3 +30,5 @@ std::size_t weight_bytes(const packed_weight &weight, std::uint64_t row_elems,
 void weight_row(const packed_weight &weight, std::uint64_t row_elems,
                 std::uint64_t row, float *dst);
 } // namespace manotete::inference::ops
+
+#endif // MANOTETE_INFERENCE_OPS_WEIGHTS_H

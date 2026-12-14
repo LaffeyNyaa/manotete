@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_INFERENCE_MODULE_ABI_H
+#define MANOTETE_ENGINE_INFERENCE_MODULE_ABI_H
 
 #include <array>
 #include <cstddef>
@@ -86,3 +87,5 @@ void *cancel_userdata(std::function<bool()> &cancelled);
     constant that outlives the call. */
 std::string locate(std::string_view relative);
 } // namespace manotete::engine::inference::detail
+
+#endif // MANOTETE_ENGINE_INFERENCE_MODULE_ABI_H

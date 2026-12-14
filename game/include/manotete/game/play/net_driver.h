@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_PLAY_NET_DRIVER_H
+#define MANOTETE_GAME_PLAY_NET_DRIVER_H
 
 #include <cstddef>
 #include <cstdint>
@@ -82,3 +83,5 @@ class net_driver : public driver {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::play
+
+#endif // MANOTETE_GAME_PLAY_NET_DRIVER_H

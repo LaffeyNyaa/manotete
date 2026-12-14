@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_CHROME_H
+#define MANOTETE_GAME_UI_SCRIPT_EDIT_CHROME_H
 
 #include <functional>
 #include <memory>
@@ -57,3 +58,5 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
 float chrome_section_title(frame_state &frame, const rect &box,
                            std::string_view title, float alpha);
 } // namespace manotete::game::ui::script_edit
+
+#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_CHROME_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_VIDEO_EXPORT_VIEW_SWAP_H
+#define MANOTETE_GAME_VIDEO_EXPORT_VIEW_SWAP_H
 
 #include <memory>
 
@@ -30,3 +31,5 @@ class view_swap {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::video::export_detail
+
+#endif // MANOTETE_GAME_VIDEO_EXPORT_VIEW_SWAP_H

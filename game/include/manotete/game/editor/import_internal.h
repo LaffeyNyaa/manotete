@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_EDITOR_IMPORT_INTERNAL_H
+#define MANOTETE_GAME_EDITOR_IMPORT_INTERNAL_H
 
 #include <string>
 
@@ -14,3 +15,5 @@ std::string random_music_id();
     job, which the main thread collects once `finished` is set. */
 void run_import_job(import_job &job);
 } // namespace manotete::game::editor
+
+#endif // MANOTETE_GAME_EDITOR_IMPORT_INTERNAL_H

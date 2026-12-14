@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_VIDEO_TIMELINE_H
+#define MANOTETE_GAME_VIDEO_TIMELINE_H
 
 #include <atomic>
 #include <cstddef>
@@ -107,3 +108,5 @@ struct audio_result {
 void render_export_audio(const export_plan &plan, audio_result &result,
                          const std::atomic<bool> &cancel);
 } // namespace manotete::game::video
+
+#endif // MANOTETE_GAME_VIDEO_TIMELINE_H

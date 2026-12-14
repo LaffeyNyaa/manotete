@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_CHARACTER_JSON_H
+#define MANOTETE_GAME_NET_CHARACTER_JSON_H
 
 #include <array>
 #include <cstdint>
@@ -50,3 +51,5 @@ struct character_json {
     so one mistyped field never discards the rest of the character. */
 std::optional<character_json> parse_character_json(std::string_view text);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_CHARACTER_JSON_H

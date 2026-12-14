@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_CORE_STATE_H
+#define MANOTETE_GAME_CORE_STATE_H
 
 #include <array>
 #include <atomic>
@@ -572,3 +573,5 @@ void end_session_recording(state &game);
 /** Advances recording, playback and menu background work. */
 void update_recording_flow(state &game);
 } // namespace manotete::game::core
+
+#endif // MANOTETE_GAME_CORE_STATE_H

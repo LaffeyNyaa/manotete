@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_CHARACTER_EDIT_LAYOUT_H
+#define MANOTETE_GAME_UI_CHARACTER_EDIT_LAYOUT_H
 
 namespace manotete::game::ui {
 inline constexpr float body_gap = 12.0f;
@@ -28,3 +29,5 @@ struct edit_metrics {
     float content_height = 0.0f;
 };
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_CHARACTER_EDIT_LAYOUT_H

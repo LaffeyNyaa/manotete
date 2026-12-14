@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_VIDEO_EXPORT_H
+#define MANOTETE_GAME_VIDEO_EXPORT_H
 
 #include <cstdint>
 #include <memory>
@@ -91,3 +92,5 @@ class export_job {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::video
+
+#endif // MANOTETE_GAME_VIDEO_EXPORT_H

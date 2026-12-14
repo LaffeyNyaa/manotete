@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_LIBRARY_CHARACTER_H
+#define MANOTETE_GAME_NET_LIBRARY_CHARACTER_H
 
 #include <string>
 #include <string_view>
@@ -22,3 +23,5 @@ const data::character *library_character(const core::state &game,
 std::string character_preview(const core::state &game,
                               const data::character &character_data);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_LIBRARY_CHARACTER_H

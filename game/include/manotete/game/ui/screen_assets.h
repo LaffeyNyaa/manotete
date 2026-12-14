@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCREEN_ASSETS_H
+#define MANOTETE_GAME_UI_SCREEN_ASSETS_H
 
 #include <cstddef>
 #include <string>
@@ -25,3 +26,5 @@ bool screen_paths_ready(core::state &game,
 
 void release_screen_assets(core::state &game, core::screen from);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_SCREEN_ASSETS_H

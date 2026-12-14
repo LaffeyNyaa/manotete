@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_ROLES_H
+#define MANOTETE_GAME_NET_ROLES_H
 
 #include <array>
 #include <cstddef>
@@ -30,3 +31,5 @@ message_claim claim_of(const playable_role &role);
 /** True when a claim carries no character to bind. */
 bool claim_empty(const message_claim &claim);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_ROLES_H

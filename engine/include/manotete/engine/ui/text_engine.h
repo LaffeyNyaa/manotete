@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_TEXT_ENGINE_H
+#define MANOTETE_ENGINE_UI_TEXT_ENGINE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -110,3 +111,5 @@ class text_engine {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::ui
+
+#endif // MANOTETE_ENGINE_UI_TEXT_ENGINE_H

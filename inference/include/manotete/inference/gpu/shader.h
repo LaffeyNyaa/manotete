@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_GPU_SHADER_H
+#define MANOTETE_INFERENCE_GPU_SHADER_H
 
 #include <cstddef>
 #include <cstdint>
@@ -21,3 +22,5 @@ const shader *shader_at(std::size_t index);
 /** Returns the embedded shader registered under name, or nullptr. */
 const shader *find_shader(std::string_view name);
 } // namespace manotete::inference::gpu
+
+#endif // MANOTETE_INFERENCE_GPU_SHADER_H

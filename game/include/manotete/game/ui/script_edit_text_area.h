@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_TEXT_AREA_H
+#define MANOTETE_GAME_UI_SCRIPT_EDIT_TEXT_AREA_H
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
@@ -14,3 +15,5 @@ using engine::ui::widget_id;
 bool chrome_text_area(frame_state &frame, widget_id id, const rect &box,
                       script_state &editor, bool enabled, float alpha);
 } // namespace manotete::game::ui::script_edit
+
+#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_TEXT_AREA_H

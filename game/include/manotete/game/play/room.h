@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_PLAY_ROOM_H
+#define MANOTETE_GAME_PLAY_ROOM_H
 
 #include <array>
 #include <cstddef>
@@ -303,3 +304,5 @@ struct room {
     [[nodiscard]] std::uint32_t cooldown_remaining(std::uint64_t now_ms) const;
 };
 } // namespace manotete::game::play
+
+#endif // MANOTETE_GAME_PLAY_ROOM_H

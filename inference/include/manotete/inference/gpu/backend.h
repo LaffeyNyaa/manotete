@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_GPU_BACKEND_H
+#define MANOTETE_INFERENCE_GPU_BACKEND_H
 
 #include <cstddef>
 #include <cstdint>
@@ -90,3 +91,5 @@ struct hash_input {
     the combined result. */
 std::uint64_t hash(const hash_input &input);
 } // namespace manotete::inference::gpu
+
+#endif // MANOTETE_INFERENCE_GPU_BACKEND_H

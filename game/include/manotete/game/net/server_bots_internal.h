@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_SERVER_BOTS_INTERNAL_H
+#define MANOTETE_GAME_NET_SERVER_BOTS_INTERNAL_H
 
 #include <cstdint>
 #include <string>
@@ -90,3 +91,5 @@ void bot_reset_voice_wait(server_bot &bot);
     bound and hand the next call one enormous bundle. */
 void bot_cap_unfolded(server_bot &bot);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_SERVER_BOTS_INTERNAL_H

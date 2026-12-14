@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_SCROLL_METRICS_H
+#define MANOTETE_ENGINE_UI_SCROLL_METRICS_H
 
 #include "manotete/engine/ui/types.h"
 
@@ -32,3 +33,5 @@ float scroll_metrics_drag_target(const scroll_metrics &metrics,
 /** The thumb's top edge for a view scrolled to `offset`. */
 float scroll_metrics_bar_y(const scroll_metrics &metrics, float offset);
 } // namespace manotete::engine::ui::widget_detail
+
+#endif // MANOTETE_ENGINE_UI_SCROLL_METRICS_H

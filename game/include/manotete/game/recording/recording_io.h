@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_RECORDING_IO_H
+#define MANOTETE_GAME_RECORDING_RECORDING_IO_H
 
 #include <cstddef>
 #include <filesystem>
@@ -36,3 +37,5 @@ bool append_lines(const std::string &path,
 /** Appends one encoded log line; `line` must be terminated by the caller. */
 bool append_line(const std::string &path, std::string_view line);
 } // namespace manotete::game::recording::recorder_detail
+
+#endif // MANOTETE_GAME_RECORDING_RECORDING_IO_H

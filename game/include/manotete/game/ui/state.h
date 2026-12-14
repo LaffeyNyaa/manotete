@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_STATE_H
+#define MANOTETE_GAME_UI_STATE_H
 
 #include <array>
 #include <cstddef>
@@ -96,3 +97,5 @@ void clear_departed_screen_dialogs(core::state &game);
 } // namespace manotete::game::ui
 
 #include "manotete/game/ui/about.h"
+
+#endif // MANOTETE_GAME_UI_STATE_H

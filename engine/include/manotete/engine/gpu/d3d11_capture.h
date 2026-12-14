@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_GPU_D3D11_CAPTURE_H
+#define MANOTETE_ENGINE_GPU_D3D11_CAPTURE_H
 
 #include <cstdint>
 #include <vector>
@@ -52,3 +53,5 @@ bool capture_surface_read(ID3D11DeviceContext *context,
                           capture_surface &surface,
                           std::vector<std::uint8_t> &pixels, pixel_size &size);
 } // namespace manotete::engine::gpu::d3d11_detail
+
+#endif // MANOTETE_ENGINE_GPU_D3D11_CAPTURE_H

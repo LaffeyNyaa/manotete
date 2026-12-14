@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_ONLINE_CHAT_CLIENT_H
+#define MANOTETE_ENGINE_ONLINE_CHAT_CLIENT_H
 
 #include <functional>
 #include <memory>
@@ -38,3 +39,5 @@ class chat_client {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::online
+
+#endif // MANOTETE_ENGINE_ONLINE_CHAT_CLIENT_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_VOICE_PLAN_H
+#define MANOTETE_GAME_UI_SCRIPT_VOICE_PLAN_H
 
 #include <string>
 #include <string_view>
@@ -25,3 +26,5 @@ struct speech_plan {
     carries its whole plan and never reads the store again. */
 speech_plan plan_speech(const data::character &speaker, std::string_view text);
 } // namespace manotete::game::ui::script_voice
+
+#endif // MANOTETE_GAME_UI_SCRIPT_VOICE_PLAN_H

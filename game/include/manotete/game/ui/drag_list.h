@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_DRAG_LIST_H
+#define MANOTETE_GAME_UI_DRAG_LIST_H
 
 #include <cstddef>
 #include <vector>
@@ -49,3 +50,5 @@ void drag_list_animate(reorder_list_view &view, float delta,
     reports the original click. */
 std::size_t drag_list_end(reorder_list_view &view);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_DRAG_LIST_H

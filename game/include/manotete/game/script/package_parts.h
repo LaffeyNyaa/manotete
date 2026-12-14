@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_SCRIPT_PACKAGE_PARTS_H
+#define MANOTETE_GAME_SCRIPT_PACKAGE_PARTS_H
 
 #include <cstdint>
 #include <string>
@@ -40,3 +41,5 @@ json map_to_json(const data::map *map_data);
 const data::map *find_map(const data::store &data, const std::string &id);
 bool script_from_json(const json &root, data::script_document &out);
 } // namespace manotete::game::script
+
+#endif // MANOTETE_GAME_SCRIPT_PACKAGE_PARTS_H

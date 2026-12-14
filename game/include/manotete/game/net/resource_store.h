@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_RESOURCE_STORE_H
+#define MANOTETE_GAME_NET_RESOURCE_STORE_H
 
 #include <array>
 #include <cstdint>
@@ -143,3 +144,5 @@ class resource_store {
 
 bool hash_equals(const std::uint8_t *left, const std::uint8_t *right);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_RESOURCE_STORE_H

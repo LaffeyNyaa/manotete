@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_BOOT_DIGESTS_H
+#define MANOTETE_GAME_NET_BOOT_DIGESTS_H
 
 #include <string>
 #include <unordered_map>
@@ -22,3 +23,5 @@ struct boot_digests {
     }
 };
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_BOOT_DIGESTS_H

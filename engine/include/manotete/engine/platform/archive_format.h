@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_PLATFORM_ARCHIVE_FORMAT_H
+#define MANOTETE_ENGINE_PLATFORM_ARCHIVE_FORMAT_H
 
 #include <cstddef>
 #include <cstdint>
@@ -30,3 +31,5 @@ bool read_zip(const std::string &path, std::vector<entry> &entries);
 /** Writes the entries as a ZIP archive; ZIP64 is unsupported by this format. */
 bool write_zip(const std::string &path, const std::vector<entry> &entries);
 } // namespace manotete::engine::platform::archive::detail
+
+#endif // MANOTETE_ENGINE_PLATFORM_ARCHIVE_FORMAT_H

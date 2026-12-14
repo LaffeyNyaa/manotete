@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCREENS_H
+#define MANOTETE_GAME_UI_SCREENS_H
 
 #include "manotete/game/core/state.h"
 
@@ -38,3 +39,5 @@ void cancel_role_modal(core::state &game);
 /** Closes the host role list and keeps the edited list. */
 void confirm_role_modal(core::state &game);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_SCREENS_H

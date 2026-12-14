@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_OPS_MATMUL_H
+#define MANOTETE_INFERENCE_OPS_MATMUL_H
 
 #include <cstddef>
 #include <cstdint>
@@ -43,3 +44,5 @@ int linear_f16(const float *x, const void *weights, weight_type type, int seq,
 int linear_f32(const float *x, const void *weights, weight_type type, int seq,
                int in_dim, int out_dim, float *out, arena &arena);
 } // namespace manotete::inference::ops
+
+#endif // MANOTETE_INFERENCE_OPS_MATMUL_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_SERVER_BOTS_CONTEXT_H
+#define MANOTETE_GAME_NET_SERVER_BOTS_CONTEXT_H
 
 #include "manotete/game/net/server_bots.h"
 
@@ -11,3 +12,5 @@ namespace manotete::game::net {
     ordinal order, then caps the retained host-side window. */
 void bot_fold_entries(server_bot &bot);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_SERVER_BOTS_CONTEXT_H

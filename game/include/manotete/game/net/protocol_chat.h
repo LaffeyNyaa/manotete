@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_PROTOCOL_CHAT_H
+#define MANOTETE_GAME_NET_PROTOCOL_CHAT_H
 
 #include <array>
 #include <cstddef>
@@ -114,3 +115,5 @@ struct message_history {
 
 static_assert(sizeof(message_history) == 8);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_PROTOCOL_CHAT_H

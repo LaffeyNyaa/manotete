@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_ONLINE_SSE_H
+#define MANOTETE_ENGINE_ONLINE_SSE_H
 
 #include <string>
 #include <string_view>
@@ -25,3 +26,5 @@ struct sse_decoder {
 void sse_feed(sse_decoder &decoder, std::string_view bytes,
               std::vector<sse_event> &out_events);
 } // namespace manotete::engine::online
+
+#endif // MANOTETE_ENGINE_ONLINE_SSE_H

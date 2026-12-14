@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_CORE_HASH_H
+#define MANOTETE_ENGINE_CORE_HASH_H
 
 #include <cstddef>
 #include <cstdint>
@@ -23,3 +24,5 @@ std::uint64_t fnv1a_bytes(const void *data, std::size_t size,
 
 std::uint64_t fnv1a(std::string_view text, std::uint64_t offset = fnv1a_offset);
 } // namespace manotete::engine::core
+
+#endif // MANOTETE_ENGINE_CORE_HASH_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_PLAY_VIEW_H
+#define MANOTETE_GAME_UI_PLAY_VIEW_H
 
 #include <array>
 #include <cstddef>
@@ -390,3 +391,5 @@ struct play_state {
     std::string ping_text;
 };
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_PLAY_VIEW_H

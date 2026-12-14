@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_CORE_BACKGROUND_TASK_SET_H
+#define MANOTETE_ENGINE_CORE_BACKGROUND_TASK_SET_H
 
 #include <cstddef>
 #include <functional>
@@ -50,3 +51,5 @@ class background_task_set {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::core
+
+#endif // MANOTETE_ENGINE_CORE_BACKGROUND_TASK_SET_H

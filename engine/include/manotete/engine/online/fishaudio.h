@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_ONLINE_FISHAUDIO_H
+#define MANOTETE_ENGINE_ONLINE_FISHAUDIO_H
 
 #include <array>
 #include <cstddef>
@@ -50,3 +51,5 @@ class fishaudio_client {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::online
+
+#endif // MANOTETE_ENGINE_ONLINE_FISHAUDIO_H

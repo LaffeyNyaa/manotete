@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_PLATFORM_PATHS_H
+#define MANOTETE_ENGINE_PLATFORM_PATHS_H
 
 #include <memory>
 #include <string>
@@ -37,3 +38,5 @@ class paths {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::platform
+
+#endif // MANOTETE_ENGINE_PLATFORM_PATHS_H

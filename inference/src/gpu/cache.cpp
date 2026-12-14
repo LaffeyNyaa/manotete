@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -34,6 +36,30 @@ std::uint64_t hash(const hash_input &input) {
 }
 
 namespace {
+/** Reads one environment variable safely: the lock serializes every lookup in
+    this library and the value is copied before it returns, so no pointer into
+    the environment block escapes. The dll owns its own copy because it ships
+    as a standalone binary and cannot link the engine's platform helper. */
+std::optional<std::string> read_env(std::string_view name) {
+    static std::mutex gate;
+
+    const std::scoped_lock lock(gate);
+
+    const std::string key(name);
+
+    // The lock serializes every lookup in the process and the value is copied
+    // before it returns, and nothing in the dll mutates the environment while
+    // threads run, so the race the check warns about is unreachable here.
+    // NOLINTNEXTLINE(concurrency-mt-unsafe)
+    const char *raw = std::getenv(key.c_str());
+
+    if (raw == nullptr) {
+        return std::nullopt;
+    }
+
+    return std::string(raw);
+}
+
 std::string cache_concat(std::string_view first, std::string_view second) {
     const bool separator = !first.empty() && first.back() != '/' &&
                            first.back() != '\\' && !second.empty() &&
@@ -75,20 +101,23 @@ std::string cache_join(std::string_view directory, std::string_view name) {
 }
 
 std::string cache_directory() {
-#ifdef _WIN32
-    const char *base = std::getenv("APPDATA");
-    std::string_view tail = "/Manotete/Manotete/cache/inference-shaders";
-#else
-    const char *base = std::getenv("XDG_DATA_HOME");
+    std::string base;
     std::string_view tail = "/Manotete/Manotete/cache/inference-shaders";
 
-    if (base == nullptr || *base == '\0') {
-        base = std::getenv("HOME");
+#ifdef _WIN32
+    base = read_env("APPDATA").value_or(std::string());
+#else
+    const std::optional<std::string> xdg = read_env("XDG_DATA_HOME");
+
+    if (xdg.has_value() && !xdg->empty()) {
+        base = *xdg;
+    } else {
+        base = read_env("HOME").value_or(std::string());
         tail = "/.local/share/Manotete/Manotete/cache/inference-shaders";
     }
 #endif
 
-    if (base == nullptr || *base == '\0') {
+    if (base.empty()) {
         return {};
     }
 

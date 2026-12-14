@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_SERVER_BROWSER_H
+#define MANOTETE_GAME_NET_SERVER_BROWSER_H
 
 #include <cstddef>
 #include <cstdint>
@@ -111,3 +112,5 @@ server_edit add_saved_server(core::state &game, std::string_view address);
 
 bool remove_saved_server(core::state &game, std::size_t index);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_SERVER_BROWSER_H

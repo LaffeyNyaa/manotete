@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_DATA_TONE_H
+#define MANOTETE_GAME_DATA_TONE_H
 
 #include <array>
 #include <cstdint>
@@ -30,3 +31,5 @@ inline constexpr std::array<tts_tone, 7> tts_tone_values{
 /** Returns the localized display label of an expressive tone. */
 const char *tts_tone_label(tts_tone tone);
 } // namespace manotete::game::data
+
+#endif // MANOTETE_GAME_DATA_TONE_H

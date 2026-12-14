@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_EVENT_H
+#define MANOTETE_GAME_RECORDING_EVENT_H
 
 #include <cstdint>
 #include <string>
@@ -87,3 +88,5 @@ std::string encode_event(const event &value);
 /** Decodes one journal line; false when the line is malformed. */
 bool decode_event(std::string_view line, event &out);
 } // namespace manotete::game::recording
+
+#endif // MANOTETE_GAME_RECORDING_EVENT_H

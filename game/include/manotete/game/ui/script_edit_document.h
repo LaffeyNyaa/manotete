@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_DOCUMENT_H
+#define MANOTETE_GAME_UI_SCRIPT_EDIT_DOCUMENT_H
 
 #include <cstddef>
 #include <cstdint>
@@ -52,3 +53,5 @@ void run_line_op(core::state &game, edit_op op);
 /** Opens the delete confirmation for the selected scene (0) or line (1). */
 void open_script_delete(core::state &game, int target);
 } // namespace manotete::game::ui::script_edit
+
+#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_DOCUMENT_H

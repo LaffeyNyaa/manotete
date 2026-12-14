@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_DATA_LIBRARY_INDEX_H
+#define MANOTETE_GAME_DATA_LIBRARY_INDEX_H
 
 #include <memory>
 #include <string>
@@ -44,3 +45,5 @@ class library_index {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::data
+
+#endif // MANOTETE_GAME_DATA_LIBRARY_INDEX_H

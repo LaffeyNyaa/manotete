@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_ONLINE_PCM_H
+#define MANOTETE_ENGINE_ONLINE_PCM_H
 
 #include <cstdint>
 #include <string_view>
@@ -16,3 +17,5 @@ struct pcm16_state {
 std::vector<std::int16_t> pcm16_feed(pcm16_state &state,
                                      std::string_view bytes);
 } // namespace manotete::engine::online
+
+#endif // MANOTETE_ENGINE_ONLINE_PCM_H

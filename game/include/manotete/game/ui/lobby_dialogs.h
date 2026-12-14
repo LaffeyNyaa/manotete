@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_LOBBY_DIALOGS_H
+#define MANOTETE_GAME_UI_LOBBY_DIALOGS_H
 
 #include "manotete/engine/ui/frame.h"
 
@@ -17,3 +18,5 @@ void draw_server_delete_dialog(core::state &game,
                                engine::ui::frame_state &frame, float opacity,
                                bool interactive);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_LOBBY_DIALOGS_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_SERVER_LIMITS_H
+#define MANOTETE_GAME_NET_SERVER_LIMITS_H
 
 #include <cstddef>
 #include <cstdint>
@@ -116,3 +117,5 @@ inline constexpr std::uint64_t server_voice_stall_ms = 500;
     when the bot starts talking. */
 inline constexpr std::uint64_t server_voice_tail_margin_ms = 200;
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_SERVER_LIMITS_H

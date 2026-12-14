@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_FLOW_H
+#define MANOTETE_GAME_UI_SCRIPT_FLOW_H
 
 #include <cstddef>
 
@@ -15,3 +16,5 @@ void enter_edit(core::state &game, std::size_t index);
 /** Handles Esc inside the script screens; returns true when consumed. */
 bool escape(core::state &game);
 } // namespace manotete::game::ui::script_flow
+
+#endif // MANOTETE_GAME_UI_SCRIPT_FLOW_H

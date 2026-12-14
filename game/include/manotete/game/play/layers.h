@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_PLAY_LAYERS_H
+#define MANOTETE_GAME_PLAY_LAYERS_H
 
 #include <array>
 #include <cstddef>
@@ -36,3 +37,5 @@ bool any_play_layer_open(const ui::play_state &state, play_layer_kind kind);
 /** Whether any layer is open or still visible while its fade runs out. */
 bool any_play_layer_visible(const ui::play_state &state);
 } // namespace manotete::game::play
+
+#endif // MANOTETE_GAME_PLAY_LAYERS_H

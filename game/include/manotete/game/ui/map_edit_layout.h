@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_MAP_EDIT_LAYOUT_H
+#define MANOTETE_GAME_UI_MAP_EDIT_LAYOUT_H
 
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -39,3 +40,5 @@ inline constexpr float coordinates_width = 400.0f;
 /** The fill the metadata panel and the canvas panel share. */
 const color canvas_face = engine::ui::theme::panel;
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_MAP_EDIT_LAYOUT_H

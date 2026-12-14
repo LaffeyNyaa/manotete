@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_PLAYBACK_DECODE_H
+#define MANOTETE_GAME_RECORDING_PLAYBACK_DECODE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -82,3 +83,5 @@ void append_decode_results(
     const std::shared_ptr<voice_decode_sink> &sink,
     const std::deque<std::shared_ptr<voice_decode_result>> &results);
 } // namespace manotete::game::recording::playback_detail
+
+#endif // MANOTETE_GAME_RECORDING_PLAYBACK_DECODE_H

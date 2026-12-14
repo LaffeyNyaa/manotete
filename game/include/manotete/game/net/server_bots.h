@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_SERVER_BOTS_H
+#define MANOTETE_GAME_NET_SERVER_BOTS_H
 
 #include <array>
 #include <cstddef>
@@ -367,3 +368,5 @@ void bot_brain_update(server_state &state, server_bot &bot);
 /** Shuts one bot's brain down before the bot leaves the room. */
 void bot_brain_detach(server_bot &bot);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_SERVER_BOTS_H

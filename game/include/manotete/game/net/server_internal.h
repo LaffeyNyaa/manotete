@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_SERVER_INTERNAL_H
+#define MANOTETE_GAME_NET_SERVER_INTERNAL_H
 
 #include <cstdint>
 #include <optional>
@@ -192,3 +193,5 @@ std::uint32_t member_count(const server_state &state);
 std::uint32_t member_slots(const std::vector<server_peer> &peers,
                            const std::vector<server_bot> &bots);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_SERVER_INTERNAL_H

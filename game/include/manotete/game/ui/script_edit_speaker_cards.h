@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_SPEAKER_CARDS_H
+#define MANOTETE_GAME_UI_SCRIPT_EDIT_SPEAKER_CARDS_H
 
 #include <cstddef>
 #include <cstdint>
@@ -59,3 +60,5 @@ struct add_actor_place {
 void draw_add_actor(core::state &game, frame_state &frame, script_state &state,
                     float alpha, const add_actor_place &place);
 } // namespace manotete::game::ui::script_edit
+
+#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_SPEAKER_CARDS_H

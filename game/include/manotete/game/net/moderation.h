@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_MODERATION_H
+#define MANOTETE_GAME_NET_MODERATION_H
 
 #include <cstdint>
 #include <string_view>
@@ -19,3 +20,5 @@ struct moderation_result {
 
 moderation_result review_chat(std::string_view text);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_MODERATION_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_CANCEL_H
+#define MANOTETE_INFERENCE_CANCEL_H
 
 #include <exception>
 
@@ -23,3 +24,5 @@ bool cancelled();
 /** Throws cancelled_error when the calling thread's check asked to cancel. */
 void check_cancelled();
 } // namespace manotete::inference
+
+#endif // MANOTETE_INFERENCE_CANCEL_H

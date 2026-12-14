@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_STATE_EDIT_H
+#define MANOTETE_GAME_UI_STATE_EDIT_H
 
 #include <array>
 #include <cstddef>
@@ -199,3 +200,5 @@ struct scene_state {
     std::uint64_t music_labels_key = 0;
 };
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_STATE_EDIT_H

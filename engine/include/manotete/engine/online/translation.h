@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_ONLINE_TRANSLATION_H
+#define MANOTETE_ENGINE_ONLINE_TRANSLATION_H
 
 #include <string>
 
@@ -16,3 +17,5 @@ struct translation_call {
     std::string target_language;
 };
 } // namespace manotete::engine::online
+
+#endif // MANOTETE_ENGINE_ONLINE_TRANSLATION_H

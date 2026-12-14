@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_CAPTURE_JOURNAL_H
+#define MANOTETE_GAME_RECORDING_CAPTURE_JOURNAL_H
 
 #include <chrono>
 #include <cstdint>
@@ -83,3 +84,5 @@ class capture_journal {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::recording::recorder_detail
+
+#endif // MANOTETE_GAME_RECORDING_CAPTURE_JOURNAL_H

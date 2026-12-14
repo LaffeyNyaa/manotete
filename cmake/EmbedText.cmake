@@ -18,7 +18,9 @@ else()
     set(external_linkage TRUE)
 endif()
 
-set(content "#pragma once\n\nnamespace manotete::engine::shaders {\n")
+set(content
+    "#ifndef SHADERS_EMBEDDED_H\n#define SHADERS_EMBEDDED_H\n\nnamespace manotete::engine::shaders {\n"
+)
 
 get_filename_component(header_name "${output_header}" NAME)
 
@@ -58,7 +60,7 @@ foreach(argument_index RANGE 5 ${last_argument_index})
     set(block_separator "\n")
 endforeach()
 
-string(APPEND content "\n}\n")
+string(APPEND content "\n}\n\n#endif // SHADERS_EMBEDDED_H\n")
 string(APPEND definitions "\n}\n")
 
 get_filename_component(output_directory "${output_header}" DIRECTORY)

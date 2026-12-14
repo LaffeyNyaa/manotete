@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_VOICE_PREVIEW_H
+#define MANOTETE_GAME_UI_SCRIPT_EDIT_VOICE_PREVIEW_H
 
 #include <cstddef>
 #include <cstdint>
@@ -50,3 +51,5 @@ void draw_voice_actions(core::state &game, engine::ui::frame_state &frame,
                         data::script_line *line);
 } // namespace script_edit
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_VOICE_PREVIEW_H

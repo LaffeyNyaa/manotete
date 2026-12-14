@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_SESSION_MESSAGES_INTERNAL_H
+#define MANOTETE_GAME_NET_SESSION_MESSAGES_INTERNAL_H
 
 #include <cstddef>
 #include <cstdint>
@@ -29,3 +30,5 @@ void handle_room_message(session &session_data, std::uint32_t type,
 void handle_chat_message(session &session_data, std::uint32_t type,
                          const void *data, std::size_t size);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_SESSION_MESSAGES_INTERNAL_H

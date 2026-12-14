@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_MEDIA_AUDIO_FORMAT_H
+#define MANOTETE_ENGINE_MEDIA_AUDIO_FORMAT_H
 
 #include <cstdint>
 #include <string>
@@ -12,3 +13,5 @@ enum class audio_format : std::uint8_t { Unknown = 0, Wav, Mp3, Ogg };
     carry no file extension still decode. */
 audio_format detect_audio_format(const std::string &path);
 } // namespace manotete::engine::media
+
+#endif // MANOTETE_ENGINE_MEDIA_AUDIO_FORMAT_H

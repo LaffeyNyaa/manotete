@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_LOCAL_OFFER_H
+#define MANOTETE_GAME_NET_LOCAL_OFFER_H
 
 #include <array>
 #include <cstdint>
@@ -25,3 +26,5 @@ bool register_local_offer(session &session_data, server_state &state,
                           const std::array<std::uint8_t, hash_size> &digest,
                           bool owned);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_LOCAL_OFFER_H

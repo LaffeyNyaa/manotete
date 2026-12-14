@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_VIDEO_ENCODER_PLATFORM_H
+#define MANOTETE_ENGINE_VIDEO_ENCODER_PLATFORM_H
 
 #include <cstddef>
 #include <cstdint>
@@ -34,3 +35,5 @@ std::unique_ptr<platform_encoder> create_platform_encoder();
     library; an unsupported device still reports the failure from `open`. */
 bool platform_encoder_available();
 } // namespace manotete::engine::video::video_detail
+
+#endif // MANOTETE_ENGINE_VIDEO_ENCODER_PLATFORM_H

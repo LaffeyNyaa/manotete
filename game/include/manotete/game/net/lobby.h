@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_LOBBY_H
+#define MANOTETE_GAME_NET_LOBBY_H
 
 #include <vector>
 
@@ -32,3 +33,5 @@ bool start_host(core::state &game);
     backdrop is running, which is after the game's loading or play screen. */
 void lobby_leave(core::state &game);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_LOBBY_H

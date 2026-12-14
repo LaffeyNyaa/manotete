@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_CORE_TERM_H
+#define MANOTETE_ENGINE_CORE_TERM_H
 
 #include <string>
 
@@ -9,3 +10,5 @@ struct term {
     std::string target;
 };
 } // namespace manotete::engine::core
+
+#endif // MANOTETE_ENGINE_CORE_TERM_H

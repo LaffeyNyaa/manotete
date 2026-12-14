@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_MAP_EDIT_CANVAS_H
+#define MANOTETE_GAME_UI_MAP_EDIT_CANVAS_H
 
 #include <vector>
 
@@ -35,3 +36,5 @@ void draw_canvas_body(core::state &game, engine::ui::frame_state &frame,
                       const map_layout &layout, const canvas_camera &camera,
                       bool assets_ready, int hovered, bool card_pressed);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_MAP_EDIT_CANVAS_H

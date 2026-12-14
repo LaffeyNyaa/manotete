@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_ONLINE_HTTP_H
+#define MANOTETE_ENGINE_ONLINE_HTTP_H
 
 #include <functional>
 #include <memory>
@@ -60,3 +61,5 @@ class http_client {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::online
+
+#endif // MANOTETE_ENGINE_ONLINE_HTTP_H

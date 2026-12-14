@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_DATA_NAMING_H
+#define MANOTETE_GAME_DATA_NAMING_H
 
 #include <string>
 #include <string_view>
@@ -37,3 +38,5 @@ std::string rewrite_path_prefix(std::string_view value,
     step fails, leaving the original folder in place. */
 bool rename_directory(const std::string &from, const std::string &to);
 } // namespace manotete::game::data
+
+#endif // MANOTETE_GAME_DATA_NAMING_H

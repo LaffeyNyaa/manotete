@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_TEXT_AREA_SESSION_H
+#define MANOTETE_ENGINE_UI_TEXT_AREA_SESSION_H
 
 #include <cstddef>
 #include <memory>
@@ -59,3 +60,5 @@ void text_area_move_to(text_area_session &session, std::size_t offset,
 
 void handle_text_area_keys(text_area_session &session);
 } // namespace manotete::engine::ui
+
+#endif // MANOTETE_ENGINE_UI_TEXT_AREA_SESSION_H

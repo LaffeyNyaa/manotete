@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_SCRIPT_HOST_H
+#define MANOTETE_GAME_NET_SCRIPT_HOST_H
 
 #include <array>
 #include <cstdint>
@@ -153,3 +154,5 @@ void update_script_playback(server_state &state);
 void script_send_state(server_state &state, std::uint32_t peer);
 } // namespace server_detail
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_SCRIPT_HOST_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_ONLINE_API_DIALOG_H
+#define MANOTETE_GAME_UI_ONLINE_API_DIALOG_H
 
 #include <cstdint>
 #include <memory>
@@ -120,3 +121,5 @@ bool dropdown_open(const online_api_state &state, online_config_dialog dialog);
 void close_dropdowns(online_api_state &state, online_config_dialog dialog);
 } // namespace online_api_dialog
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_ONLINE_API_DIALOG_H

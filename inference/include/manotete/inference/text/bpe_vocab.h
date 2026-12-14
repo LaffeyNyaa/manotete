@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_TEXT_BPE_VOCAB_H
+#define MANOTETE_INFERENCE_TEXT_BPE_VOCAB_H
 
 #include <cstdint>
 #include <memory>
@@ -52,3 +53,5 @@ class bpe_vocab {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::inference::text
+
+#endif // MANOTETE_INFERENCE_TEXT_BPE_VOCAB_H

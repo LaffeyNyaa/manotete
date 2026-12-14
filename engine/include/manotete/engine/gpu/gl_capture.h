@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_GPU_GL_CAPTURE_H
+#define MANOTETE_ENGINE_GPU_GL_CAPTURE_H
 
 #include <cstdint>
 #include <vector>
@@ -37,3 +38,5 @@ bool capture_surface_read(gl::functions &api, capture_surface &surface,
                           std::vector<std::uint8_t> &pixels, int &width,
                           int &height);
 } // namespace manotete::engine::gpu::gl_detail
+
+#endif // MANOTETE_ENGINE_GPU_GL_CAPTURE_H

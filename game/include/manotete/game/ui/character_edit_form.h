@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_CHARACTER_EDIT_FORM_H
+#define MANOTETE_GAME_UI_CHARACTER_EDIT_FORM_H
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/game/core/state.h"
@@ -42,3 +43,5 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
 void update_dialogs(core::state &game, frame_state &frame,
                     character_state &view);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_CHARACTER_EDIT_FORM_H

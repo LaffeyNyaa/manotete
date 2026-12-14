@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_STAGE_DRAW_H
+#define MANOTETE_GAME_UI_SCRIPT_EDIT_STAGE_DRAW_H
 
 #include <string>
 
@@ -30,3 +31,5 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
                         float opacity);
 } // namespace script_edit
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_STAGE_DRAW_H

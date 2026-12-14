@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_ASSETS_CACHE_H
+#define MANOTETE_GAME_ASSETS_CACHE_H
 
 #include <memory>
 #include <string>
@@ -49,3 +50,5 @@ class cache {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::assets
+
+#endif // MANOTETE_GAME_ASSETS_CACHE_H

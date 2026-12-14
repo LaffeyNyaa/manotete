@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_INPUT_BLOCK_H
+#define MANOTETE_GAME_UI_INPUT_BLOCK_H
 
 #include <memory>
 
@@ -24,3 +25,5 @@ class input_block {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_INPUT_BLOCK_H

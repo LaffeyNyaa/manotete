@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_ONLINE_CONFIG_FIELDS_H
+#define MANOTETE_GAME_UI_ONLINE_CONFIG_FIELDS_H
 
 #include <array>
 #include <cstddef>
@@ -272,3 +273,5 @@ void draw_voice_list(engine::ui::frame_state &frame, core::state &game,
                      voices value, voice_list_names names,
                      const engine::ui::rect &box, float opacity = 1.0f);
 } // namespace manotete::game::ui::online_config_fields
+
+#endif // MANOTETE_GAME_UI_ONLINE_CONFIG_FIELDS_H

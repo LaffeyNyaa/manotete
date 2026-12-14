@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_NEW_GAME_ONLINE_H
+#define MANOTETE_GAME_UI_NEW_GAME_ONLINE_H
 
 #include "manotete/game/core/state.h"
 #include "manotete/game/ui/online_api_dialog.h"
@@ -54,3 +55,5 @@ void draw_online_modals(core::state &game, new_game_state &state);
     screen. */
 void close_online_voices(new_game_state &state);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_NEW_GAME_ONLINE_H

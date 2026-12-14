@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_MEDIA_IMAGE_H
+#define MANOTETE_ENGINE_MEDIA_IMAGE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -36,3 +37,5 @@ struct image {
     void premultiply_alpha();
 };
 } // namespace manotete::engine::media
+
+#endif // MANOTETE_ENGINE_MEDIA_IMAGE_H

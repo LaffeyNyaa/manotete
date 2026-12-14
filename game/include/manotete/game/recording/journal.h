@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_JOURNAL_H
+#define MANOTETE_GAME_RECORDING_JOURNAL_H
 
 #include <string>
 #include <string_view>
@@ -20,3 +21,5 @@ bool append_events(const std::string &path,
 bool read_events(const std::string &path, std::vector<event> &out,
                  std::string &error);
 } // namespace manotete::game::recording
+
+#endif // MANOTETE_GAME_RECORDING_JOURNAL_H

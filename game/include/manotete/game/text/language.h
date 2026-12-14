@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_TEXT_LANGUAGE_H
+#define MANOTETE_GAME_TEXT_LANGUAGE_H
 
 #include <cstddef>
 #include <string_view>
@@ -11,3 +12,5 @@ namespace manotete::game::text {
  */
 std::string_view guess_language(std::string_view text);
 } // namespace manotete::game::text
+
+#endif // MANOTETE_GAME_TEXT_LANGUAGE_H

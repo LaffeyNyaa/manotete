@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_GLYPH_KEY_H
+#define MANOTETE_ENGINE_UI_GLYPH_KEY_H
 
 #include <cstdint>
 
@@ -9,3 +10,5 @@ namespace manotete::engine::ui {
     queue share, so a glyph queued once is never baked twice. */
 std::uint64_t glyph_key(font_face face, std::uint32_t codepoint);
 } // namespace manotete::engine::ui
+
+#endif // MANOTETE_ENGINE_UI_GLYPH_KEY_H

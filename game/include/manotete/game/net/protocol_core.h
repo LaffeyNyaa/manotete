@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_PROTOCOL_CORE_H
+#define MANOTETE_GAME_NET_PROTOCOL_CORE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -192,3 +193,5 @@ void wire_copy(std::span<char> field, std::string_view text);
 /** The same write through an explicit pointer and length. */
 void wire_copy(char *field, std::size_t capacity, std::string_view text);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_PROTOCOL_CORE_H

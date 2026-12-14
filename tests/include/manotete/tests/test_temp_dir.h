@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_TESTS_TEST_TEMP_DIR_H
+#define MANOTETE_TESTS_TEST_TEMP_DIR_H
 
 #include <memory>
 #include <string>
@@ -32,3 +33,5 @@ std::string make_temp_dir();
 /** Removes a directory tree, ignoring errors. */
 void remove_temp_dir(const std::string &path);
 } // namespace manotete::tests
+
+#endif // MANOTETE_TESTS_TEST_TEMP_DIR_H

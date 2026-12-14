@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_OPS_QUANT_H
+#define MANOTETE_INFERENCE_OPS_QUANT_H
 
 #include <cstdint>
 
@@ -22,3 +23,5 @@ int dequantize_q4_k(const void *blocks, std::uint64_t element_count,
 int dequantize_q6_k(const void *blocks, std::uint64_t element_count,
                     float *out);
 } // namespace manotete::inference::ops
+
+#endif // MANOTETE_INFERENCE_OPS_QUANT_H

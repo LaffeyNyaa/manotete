@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_DATA_ENTITY_PATHS_H
+#define MANOTETE_GAME_DATA_ENTITY_PATHS_H
 
 #include <string>
 #include <utility>
@@ -28,3 +29,5 @@ bool rewrite_script_references(script_document &target,
                                const std::vector<id_pair> &characters,
                                const std::vector<id_pair> &maps);
 } // namespace manotete::game::data
+
+#endif // MANOTETE_GAME_DATA_ENTITY_PATHS_H

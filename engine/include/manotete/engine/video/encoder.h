@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_VIDEO_ENCODER_H
+#define MANOTETE_ENGINE_VIDEO_ENCODER_H
 
 #include <cstddef>
 #include <cstdint>
@@ -63,3 +64,5 @@ class encoder {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::video
+
+#endif // MANOTETE_ENGINE_VIDEO_ENCODER_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_EDITOR_EDITOR_H
+#define MANOTETE_GAME_EDITOR_EDITOR_H
 
 #include <atomic>
 #include <cstddef>
@@ -128,3 +129,5 @@ void start_import(core::state &game, core::dialog_kind kind, const char *path);
 /** Collects a finished conversion and applies it to the edited data. */
 void poll_import(core::state &game);
 } // namespace manotete::game::editor
+
+#endif // MANOTETE_GAME_EDITOR_EDITOR_H

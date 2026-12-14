@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_MODEL_GGUF_STATE_H
+#define MANOTETE_INFERENCE_MODEL_GGUF_STATE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -74,3 +75,5 @@ void gguf_read_tensor(const gguf_state &state, const gguf_tensor &tensor,
 std::vector<float> gguf_read_tensor_float(const gguf_state &state,
                                           const gguf_tensor &tensor);
 } // namespace manotete::inference::model
+
+#endif // MANOTETE_INFERENCE_MODEL_GGUF_STATE_H

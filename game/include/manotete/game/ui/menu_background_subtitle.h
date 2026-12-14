@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_MENU_BACKGROUND_SUBTITLE_H
+#define MANOTETE_GAME_UI_MENU_BACKGROUND_SUBTITLE_H
 
 #include <cstdint>
 #include <string>
@@ -46,3 +47,5 @@ int menu_subtitle_scene(const menu_subtitle &subtitle);
 void draw_menu_subtitle(engine::ui::frame_state &frame,
                         const menu_subtitle &subtitle);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_MENU_BACKGROUND_SUBTITLE_H

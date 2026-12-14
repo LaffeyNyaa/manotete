@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_SDF_FIELD_H
+#define MANOTETE_ENGINE_UI_SDF_FIELD_H
 
 #include <cstdint>
 #include <span>
@@ -20,3 +21,5 @@ struct distance_field {
 distance_field build_distance_field(std::span<const std::uint8_t> coverage,
                                     const pixel_extent &texels, int spread);
 } // namespace manotete::engine::ui
+
+#endif // MANOTETE_ENGINE_UI_SDF_FIELD_H

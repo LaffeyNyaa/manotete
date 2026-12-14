@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_LIBRARY_H
+#define MANOTETE_GAME_RECORDING_LIBRARY_H
 
 #include <memory>
 #include <string>
@@ -85,3 +86,5 @@ class library {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::recording
+
+#endif // MANOTETE_GAME_RECORDING_LIBRARY_H

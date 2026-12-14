@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_CONTEXT_H
+#define MANOTETE_ENGINE_UI_CONTEXT_H
 
 #include <cstdint>
 #include <memory>
@@ -100,3 +101,5 @@ class context {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::ui
+
+#endif // MANOTETE_ENGINE_UI_CONTEXT_H

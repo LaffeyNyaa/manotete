@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_CORE_HEADLESS_H
+#define MANOTETE_GAME_CORE_HEADLESS_H
 
 #include <memory>
 #include <string>
@@ -57,3 +58,5 @@ class headless_server {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::core
+
+#endif // MANOTETE_GAME_CORE_HEADLESS_H

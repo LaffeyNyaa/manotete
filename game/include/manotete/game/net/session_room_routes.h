@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_SESSION_ROOM_ROUTES_H
+#define MANOTETE_GAME_NET_SESSION_ROOM_ROUTES_H
 
 #include <cstddef>
 #include <cstdint>
@@ -70,3 +71,5 @@ void room_trampoline(session &session_data, const void *data,
 bool handle_catalog_room_message(session &session_data, std::uint32_t type,
                                  const void *data, std::size_t size);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_SESSION_ROOM_ROUTES_H

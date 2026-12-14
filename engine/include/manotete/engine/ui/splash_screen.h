@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_SPLASH_SCREEN_H
+#define MANOTETE_ENGINE_UI_SPLASH_SCREEN_H
 
 #include <cstdint>
 #include <vector>
@@ -20,3 +21,5 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
     the screen first draws them. */
 std::vector<std::uint32_t> splash_codepoints();
 } // namespace manotete::engine::ui
+
+#endif // MANOTETE_ENGINE_UI_SPLASH_SCREEN_H

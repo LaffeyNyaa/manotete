@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_THEME_H
+#define MANOTETE_ENGINE_UI_THEME_H
 
 #include "manotete/engine/ui/types.h"
 
@@ -88,3 +89,5 @@ inline constexpr int section_size = 22;
 inline constexpr int title_size = 26;
 inline constexpr int card_name_size = 18;
 } // namespace manotete::engine::ui::theme
+
+#endif // MANOTETE_ENGINE_UI_THEME_H

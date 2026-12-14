@@ -21,8 +21,23 @@ else()
     set(external_linkage TRUE)
 endif()
 
+# The guard macro mirrors the header's include path: one generated under the
+# "generated/manotete/" tree is included by that full path, anything else is
+# included by its bare file name.
+string(REPLACE "\\" "/" guard_header_path "${output_header}")
+
+if(guard_header_path MATCHES ".*/generated/(manotete/.*)$")
+    set(guard_include_path "${CMAKE_MATCH_1}")
+else()
+    get_filename_component(guard_include_path "${guard_header_path}" NAME)
+endif()
+
+string(TOUPPER "${guard_include_path}" guard_macro)
+string(REGEX REPLACE "[^A-Z0-9]" "_" guard_macro "${guard_macro}")
+
 set(content
-    "#pragma once\n\n#include <cstdint>\n\nnamespace ${embed_namespace} {\n")
+    "#ifndef ${guard_macro}\n#define ${guard_macro}\n\n#include <cstdint>\n\nnamespace ${embed_namespace} {\n"
+)
 
 get_filename_component(header_name "${output_header}" NAME)
 
@@ -82,7 +97,7 @@ foreach(argument_index RANGE 7 ${last_argument_index})
     set(block_separator "\n")
 endforeach()
 
-string(APPEND content "\n}\n")
+string(APPEND content "\n}\n\n#endif // ${guard_macro}\n")
 string(APPEND definitions "\n}\n")
 
 get_filename_component(output_directory "${output_header}" DIRECTORY)

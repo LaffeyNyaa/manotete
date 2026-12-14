@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_MEDIA_AUDIO_PCM_H
+#define MANOTETE_ENGINE_MEDIA_AUDIO_PCM_H
 
 #include <cstddef>
 #include <vector>
@@ -16,3 +17,5 @@ std::vector<float> downmix_stereo(const std::vector<float> &samples);
     `voice_min_gain`..`voice_max_gain`; 1.0 for silence. */
 float gain_from_mean_square(double mean);
 } // namespace manotete::engine::media::audio_detail
+
+#endif // MANOTETE_ENGINE_MEDIA_AUDIO_PCM_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_CORE_BYTES_H
+#define MANOTETE_ENGINE_CORE_BYTES_H
 
 #include <cstddef>
 #include <cstdint>
@@ -19,3 +20,5 @@ std::uint32_t get_u32_le(const std::uint8_t *in);
 
 std::uint64_t get_u64_le(const std::uint8_t *in);
 } // namespace manotete::engine::core
+
+#endif // MANOTETE_ENGINE_CORE_BYTES_H

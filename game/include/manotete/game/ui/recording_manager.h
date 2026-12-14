@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_RECORDING_MANAGER_H
+#define MANOTETE_GAME_UI_RECORDING_MANAGER_H
 
 #include <array>
 #include <cstddef>
@@ -84,3 +85,5 @@ void enter_recording_manager(core::state &game);
 /** Draws the recording manager screen. */
 void draw_recording_manager(core::state &game);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_RECORDING_MANAGER_H

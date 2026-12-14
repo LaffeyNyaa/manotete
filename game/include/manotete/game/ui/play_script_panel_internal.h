@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_PLAY_SCRIPT_PANEL_INTERNAL_H
+#define MANOTETE_GAME_UI_PLAY_SCRIPT_PANEL_INTERNAL_H
 
 #include <string_view>
 
@@ -28,3 +29,5 @@ void draw_script_details_pane(engine::ui::frame_state &frame, play_state &state,
                               std::string_view playing, bool ready,
                               float opacity);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_PLAY_SCRIPT_PANEL_INTERNAL_H

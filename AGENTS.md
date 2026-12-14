@@ -24,7 +24,7 @@
 - PascalCase for enumerators.
 - Namespace form `<project>::<module>::<submodule if any>`, e.g. `manotete::engine`.
 - Include headers in this order, with a blank line between each group: the current source file's own header, standard library headers, third-party headers, other modules' headers in this project, other headers in this module.
-- Use only `#pragma once` for header guards.
+- Guard every header with `#ifndef`/`#define`/`#endif`: the macro is the header's include path uppercased with every non-alphanumeric character replaced by `_` and a trailing `_H` from the `.h` extension, e.g. `manotete/engine/core/log.h` becomes `MANOTETE_ENGINE_CORE_LOG_H`; write the closing `#endif // MANOTETE_ENGINE_CORE_LOG_H` with that trailing comment.
 - `.h` for headers, `.cpp` for sources.
 - Headers go in `include`, sources in `src`.
 - Wrap third-party headers in angle brackets.
@@ -39,7 +39,7 @@
 - Enable exceptions, use them, and guarantee exception safety.
 - Read and write fixed-length network fields through `net::wire_text` and `net::wire_copy`; never copy raw char arrays directly.
 - Turn an integer handle back into a pointer with `std::bit_cast`, never `reinterpret_cast` or a C-style cast.
-- Reuse the shared helper instead of writing another copy: `core::bytes`, `core::hash`, `core::utf8`, `i18n::format`, `platform::file`, `media::wav`, the `ui` types, `ui::widget_detail`'s text-editing layer, text and theme helpers, and the recording library's scan helpers.
+- Reuse the shared helper instead of writing another copy: `core::bytes`, `core::hash`, `core::utf8`, `i18n::format`, `platform::file`, `platform::read_env`, `media::wav`, the `ui` types, `ui::widget_detail`'s text-editing layer, text and theme helpers, and the recording library's scan helpers.
 - Never detach a thread: one-off background work registers in `engine::core::background_task_set`, whose owner reaps finished workers and joins the rest at teardown.
 - Private variable names take a trailing underscore.
 - Declare a member whose name equals its type with the elaborated specifier (`struct map map;`); GCC rejects the bare form.

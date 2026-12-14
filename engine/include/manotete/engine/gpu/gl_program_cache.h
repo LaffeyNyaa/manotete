@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_GPU_GL_PROGRAM_CACHE_H
+#define MANOTETE_ENGINE_GPU_GL_PROGRAM_CACHE_H
 
 #include <cstdint>
 #include <memory>
@@ -32,3 +33,5 @@ class gl_program_cache final {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::gpu
+
+#endif // MANOTETE_ENGINE_GPU_GL_PROGRAM_CACHE_H

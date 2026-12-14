@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_TEXT_RASTERIZER_H
+#define MANOTETE_ENGINE_UI_TEXT_RASTERIZER_H
 
 #include <cstdint>
 #include <memory>
@@ -63,3 +64,5 @@ class text_rasterizer {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::ui
+
+#endif // MANOTETE_ENGINE_UI_TEXT_RASTERIZER_H

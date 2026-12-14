@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_DATA_MODEL_H
+#define MANOTETE_GAME_DATA_MODEL_H
 
 #include <array>
 #include <cstddef>
@@ -329,3 +330,5 @@ class store {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::data
+
+#endif // MANOTETE_GAME_DATA_MODEL_H

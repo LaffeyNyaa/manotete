@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_STAGE_SPRITE_LAYOUT_H
+#define MANOTETE_GAME_UI_STAGE_SPRITE_LAYOUT_H
 
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/play/stage_motion.h"
@@ -29,3 +30,5 @@ struct sprite_paint {
 engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
                                   const sprite_fit &fit, bool humanoid);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_STAGE_SPRITE_LAYOUT_H

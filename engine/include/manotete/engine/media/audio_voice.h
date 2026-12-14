@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_MEDIA_AUDIO_VOICE_H
+#define MANOTETE_ENGINE_MEDIA_AUDIO_VOICE_H
 
 #include <array>
 #include <cstddef>
@@ -93,3 +94,5 @@ void set_rule(audio_state &state, voice_rule rule);
     following mix frame. */
 void set_listener(audio_state &state, const voice_listener &listener);
 } // namespace manotete::engine::media::audio_detail
+
+#endif // MANOTETE_ENGINE_MEDIA_AUDIO_VOICE_H

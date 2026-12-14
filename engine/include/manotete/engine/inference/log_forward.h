@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_INFERENCE_LOG_FORWARD_H
+#define MANOTETE_ENGINE_INFERENCE_LOG_FORWARD_H
 
 #include <cstdint>
 #include <string_view>
@@ -16,3 +17,5 @@ void forward_log(manotete_log_level level, manotete_log_stage stage,
                  std::int64_t first, std::int64_t second, std::int64_t third,
                  const char *text);
 } // namespace manotete::engine::inference
+
+#endif // MANOTETE_ENGINE_INFERENCE_LOG_FORWARD_H

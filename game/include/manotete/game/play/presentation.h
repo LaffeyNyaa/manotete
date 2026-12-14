@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_PLAY_PRESENTATION_H
+#define MANOTETE_GAME_PLAY_PRESENTATION_H
 
 #include <cstdint>
 #include <span>
@@ -89,3 +90,5 @@ void update_sprite_targets(room &target);
 /** Advances every player's fade and critically damped sprite motion. */
 void update_animations(room &target, float delta);
 } // namespace manotete::game::play
+
+#endif // MANOTETE_GAME_PLAY_PRESENTATION_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_ASSETS_VOICE_H
+#define MANOTETE_GAME_ASSETS_VOICE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -126,3 +127,5 @@ class voice {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::assets
+
+#endif // MANOTETE_GAME_ASSETS_VOICE_H

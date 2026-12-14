@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_EXPORT_H
+#define MANOTETE_GAME_UI_SCRIPT_EXPORT_H
 
 namespace manotete::game::core {
 struct state;
@@ -24,3 +25,5 @@ void update(core::state &game);
 
 void draw_progress(core::state &game);
 } // namespace manotete::game::ui::script_export
+
+#endif // MANOTETE_GAME_UI_SCRIPT_EXPORT_H

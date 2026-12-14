@@ -18,7 +18,7 @@ set(output_source "${CMAKE_ARGV4}")
 math(EXPR last_argument_index "${CMAKE_ARGC} - 1")
 
 set(content
-    "#pragma once\n\n#include <cstddef>\n#include <string_view>\n\nnamespace manotete::game::about {\n\nstruct embedded_license {\n    std::string_view file;\n    std::string_view text;\n};\n\nextern const embedded_license embedded_licenses[];\nextern const std::size_t embedded_license_count;\n"
+    "#ifndef MANOTETE_GAME_ABOUT_LICENSES_EMBEDDED_H\n#define MANOTETE_GAME_ABOUT_LICENSES_EMBEDDED_H\n\n#include <cstddef>\n#include <string_view>\n\nnamespace manotete::game::about {\n\nstruct embedded_license {\n    std::string_view file;\n    std::string_view text;\n};\n\nextern const embedded_license embedded_licenses[];\nextern const std::size_t embedded_license_count;\n"
 )
 
 get_filename_component(header_name "${output_header}" NAME)
@@ -45,7 +45,11 @@ foreach(argument_index RANGE 5 ${last_argument_index})
     set(block_separator "\n")
 endforeach()
 
-string(APPEND content "\n} // namespace manotete::game::about\n")
+string(
+    APPEND
+    content
+    "\n} // namespace manotete::game::about\n\n#endif // MANOTETE_GAME_ABOUT_LICENSES_EMBEDDED_H\n"
+)
 
 string(
     APPEND

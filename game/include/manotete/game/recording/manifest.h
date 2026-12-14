@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_MANIFEST_H
+#define MANOTETE_GAME_RECORDING_MANIFEST_H
 
 #include <cstdint>
 #include <optional>
@@ -46,3 +47,5 @@ std::optional<int> manifest_format_version(const std::string &directory);
 bool write_manifest(const std::string &directory, const manifest &value,
                     std::string &error);
 } // namespace manotete::game::recording
+
+#endif // MANOTETE_GAME_RECORDING_MANIFEST_H

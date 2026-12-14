@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_VIDEO_EXPORT_ENCODER_WORKER_H
+#define MANOTETE_GAME_VIDEO_EXPORT_ENCODER_WORKER_H
 
 #include <cstddef>
 #include <cstdint>
@@ -63,3 +64,5 @@ class encoder_worker {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::video
+
+#endif // MANOTETE_GAME_VIDEO_EXPORT_ENCODER_WORKER_H

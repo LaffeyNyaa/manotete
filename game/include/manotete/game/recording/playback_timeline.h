@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_PLAYBACK_TIMELINE_H
+#define MANOTETE_GAME_RECORDING_PLAYBACK_TIMELINE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -73,3 +74,5 @@ class replay_timeline {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::recording::playback_detail
+
+#endif // MANOTETE_GAME_RECORDING_PLAYBACK_TIMELINE_H

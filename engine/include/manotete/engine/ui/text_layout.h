@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_TEXT_LAYOUT_H
+#define MANOTETE_ENGINE_UI_TEXT_LAYOUT_H
 
 #include <cstddef>
 #include <cstdint>
@@ -64,3 +65,5 @@ std::shared_ptr<const text_layout>
 get_layout(text_engine_state &state, std::string_view text,
            const text_style &style, float width, bool wrap, bool ellipsis);
 } // namespace manotete::engine::ui::text_detail
+
+#endif // MANOTETE_ENGINE_UI_TEXT_LAYOUT_H

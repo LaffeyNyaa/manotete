@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_API_H
+#define MANOTETE_INFERENCE_API_H
 
 #include <array>
 #include <cstddef>
@@ -99,3 +100,5 @@ MANOTETE_INFERENCE_API bool manotete_inference_translate(
     void *cancelled_userdata, char **out_text);
 
 } // extern "C"
+
+#endif // MANOTETE_INFERENCE_API_H

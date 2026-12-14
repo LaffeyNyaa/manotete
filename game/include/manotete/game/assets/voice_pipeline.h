@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_ASSETS_VOICE_PIPELINE_H
+#define MANOTETE_GAME_ASSETS_VOICE_PIPELINE_H
 
 #include <atomic>
 #include <condition_variable>
@@ -104,3 +105,5 @@ std::string ensure_cloned(voice_runtime &runtime, const std::string &path);
 void run_request(voice_runtime &runtime, engine::inference::bridge *model,
                  const voice_request &request);
 } // namespace manotete::game::assets::voice_detail
+
+#endif // MANOTETE_GAME_ASSETS_VOICE_PIPELINE_H

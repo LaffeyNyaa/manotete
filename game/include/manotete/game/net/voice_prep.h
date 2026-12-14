@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_VOICE_PREP_H
+#define MANOTETE_GAME_NET_VOICE_PREP_H
 
 #include <cstddef>
 #include <cstdint>
@@ -42,3 +43,5 @@ bool voice_prep_gate(session &session_data, const play::player &player,
 
 voice_prep_state voice_prep_progress(const session &session_data);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_VOICE_PREP_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_PLAY_SHARED_H
+#define MANOTETE_GAME_UI_PLAY_SHARED_H
 
 #include <algorithm>
 #include <cmath>
@@ -213,3 +214,5 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
 void draw_conversation_empty(frame_state &frame, const rect &pane,
                              float opacity);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_PLAY_SHARED_H

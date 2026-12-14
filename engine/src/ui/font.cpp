@@ -2,8 +2,8 @@
 
 #include <array>
 #include <cstddef>
-#include <cstdlib>
 #include <iterator>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -12,6 +12,7 @@
 #include <ft2build.h>
 #include FT_FREETYPE_H
 
+#include "manotete/engine/platform/env.h"
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::engine::ui {
@@ -66,10 +67,10 @@ const char *font_directory(std::size_t index,
         return nullptr;
     }
 
-    const char *windows_dir = std::getenv("WINDIR");
+    const std::optional<std::string> windows_dir = platform::read_env("WINDIR");
 
-    if (windows_dir != nullptr && *windows_dir != '\0') {
-        scratch = std::string(windows_dir) + "/Fonts";
+    if (windows_dir.has_value() && !windows_dir->empty()) {
+        scratch = *windows_dir + "/Fonts";
     } else {
         scratch = "C:/Windows/Fonts";
     }
@@ -85,13 +86,13 @@ const char *font_directory(std::size_t index,
     }
 
     if (index == 2) {
-        const char *home = std::getenv("HOME");
+        const std::optional<std::string> home = platform::read_env("HOME");
 
-        if (home == nullptr || *home == '\0') {
+        if (!home.has_value() || home->empty()) {
             return nullptr;
         }
 
-        scratch = std::string(home) + "/.local/share/fonts";
+        scratch = *home + "/.local/share/fonts";
         return scratch.c_str();
     }
 

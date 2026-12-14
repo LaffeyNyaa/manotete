@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_CHARACTER_EDIT_PRESETS_MODAL_INTERNAL_H
+#define MANOTETE_GAME_UI_CHARACTER_EDIT_PRESETS_MODAL_INTERNAL_H
 
 #include <cstddef>
 #include <optional>
@@ -36,3 +37,5 @@ void draw_preset_detail(core::state &game, frame_state &frame,
 void sync_preset_preview(core::state &game, data::character &entry,
                          character_state &view, bool ready);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_CHARACTER_EDIT_PRESETS_MODAL_INTERNAL_H

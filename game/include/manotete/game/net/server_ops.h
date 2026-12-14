@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_SERVER_OPS_H
+#define MANOTETE_GAME_NET_SERVER_OPS_H
 
 #include <cstddef>
 #include <cstdint>
@@ -149,3 +150,5 @@ void roles_remember(server_state &state, const server_peer &peer,
 /** Appends the room-owned presences nobody plays to a room snapshot. */
 void roles_fill_room(const server_state &state, message_room_state &room);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_SERVER_OPS_H

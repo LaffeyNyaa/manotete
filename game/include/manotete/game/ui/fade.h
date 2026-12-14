@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_FADE_H
+#define MANOTETE_GAME_UI_FADE_H
 
 #include <cmath>
 
@@ -22,3 +23,5 @@ struct fade {
     }
 };
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_FADE_H

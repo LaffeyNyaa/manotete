@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_PREVIEW_H
+#define MANOTETE_GAME_UI_SCRIPT_EDIT_PREVIEW_H
 
 #include <cstddef>
 #include <string>
@@ -58,3 +59,5 @@ void start_stage_fade(script_state &state, const stage_fade_from &from,
                       const std::string &background);
 } // namespace script_edit
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_PREVIEW_H

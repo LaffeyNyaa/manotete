@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_PLAYBACK_H
+#define MANOTETE_GAME_RECORDING_PLAYBACK_H
 
 #include <cstdint>
 #include <memory>
@@ -103,3 +104,5 @@ class playback : public play::driver {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::recording
+
+#endif // MANOTETE_GAME_RECORDING_PLAYBACK_H

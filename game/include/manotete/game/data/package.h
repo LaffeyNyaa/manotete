@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_DATA_PACKAGE_H
+#define MANOTETE_GAME_DATA_PACKAGE_H
 
 #include <cstdint>
 #include <string>
@@ -63,3 +64,5 @@ inline constexpr std::string_view map_package_extension = ".manotetemap";
 inline constexpr std::string_view character_package_extension =
     ".manotetecharacter";
 } // namespace manotete::game::data
+
+#endif // MANOTETE_GAME_DATA_PACKAGE_H

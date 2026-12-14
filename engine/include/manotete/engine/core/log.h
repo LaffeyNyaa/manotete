@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_CORE_LOG_H
+#define MANOTETE_ENGINE_CORE_LOG_H
 
 #include <cstdint>
 #include <exception>
@@ -64,3 +65,5 @@ void log_error(std::string_view key, const Args &...args) {
     log_message(log_level::Error, key, args...);
 }
 } // namespace manotete::engine::core
+
+#endif // MANOTETE_ENGINE_CORE_LOG_H

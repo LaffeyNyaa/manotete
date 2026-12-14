@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_OPS_TENSOR_H
+#define MANOTETE_INFERENCE_OPS_TENSOR_H
 
 #include <cstddef>
 #include <cstdint>
@@ -116,3 +117,5 @@ void split_heads(const float *src, const head_layout &layout, float *dst);
 /** Regroups [n_head, seq, head_dim] into [seq, n_head * head_dim]. */
 void merge_heads(const float *src, const head_layout &layout, float *dst);
 } // namespace manotete::inference::ops
+
+#endif // MANOTETE_INFERENCE_OPS_TENSOR_H

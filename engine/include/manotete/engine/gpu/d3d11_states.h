@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_GPU_D3D11_STATES_H
+#define MANOTETE_ENGINE_GPU_D3D11_STATES_H
 
 #include <cstddef>
 #include <cstdint>
@@ -85,3 +86,5 @@ class d3d11_states {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::gpu
+
+#endif // MANOTETE_ENGINE_GPU_D3D11_STATES_H

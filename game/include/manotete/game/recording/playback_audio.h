@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_PLAYBACK_AUDIO_H
+#define MANOTETE_GAME_RECORDING_PLAYBACK_AUDIO_H
 
 #include <cstddef>
 #include <cstdint>
@@ -86,3 +87,5 @@ class playback_audio {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::recording
+
+#endif // MANOTETE_GAME_RECORDING_PLAYBACK_AUDIO_H

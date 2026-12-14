@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCENE_EDIT_ADJACENT_H
+#define MANOTETE_GAME_UI_SCENE_EDIT_ADJACENT_H
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
@@ -28,3 +29,5 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
 /** Clears the add-adjacent dialog and closes its dropdown. */
 void close_adjacent_dialog(core::state &game, scene_state &view);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_SCENE_EDIT_ADJACENT_H

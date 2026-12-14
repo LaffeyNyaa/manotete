@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_LOBBY_LIST_H
+#define MANOTETE_GAME_UI_LOBBY_LIST_H
 
 #include "manotete/game/ui/state.h"
 
@@ -16,3 +17,5 @@ void draw_server_list(core::state &game, float opacity, bool interactive);
     it must not take input. */
 bool server_dialogs_open(const join_state &view);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_LOBBY_LIST_H

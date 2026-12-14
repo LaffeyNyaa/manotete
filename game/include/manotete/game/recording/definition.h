@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_DEFINITION_H
+#define MANOTETE_GAME_RECORDING_DEFINITION_H
 
 #include <array>
 #include <cstdint>
@@ -74,3 +75,5 @@ bool read_character_definitions(const std::string &directory,
                                 std::vector<character_definition> &out,
                                 std::string &error);
 } // namespace manotete::game::recording
+
+#endif // MANOTETE_GAME_RECORDING_DEFINITION_H

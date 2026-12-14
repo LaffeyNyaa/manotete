@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_GPU_RENDERER_H
+#define MANOTETE_ENGINE_GPU_RENDERER_H
 
 #include <array>
 #include <cstdint>
@@ -178,3 +179,5 @@ class renderer {
                         const texture_rect &region, const std::uint8_t *pixels);
 };
 } // namespace manotete::engine::gpu
+
+#endif // MANOTETE_ENGINE_GPU_RENDERER_H

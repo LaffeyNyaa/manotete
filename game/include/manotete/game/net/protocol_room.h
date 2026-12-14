@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_PROTOCOL_ROOM_H
+#define MANOTETE_GAME_NET_PROTOCOL_ROOM_H
 
 #include <array>
 #include <cstdint>
@@ -266,3 +267,5 @@ struct message_room_closed {
 
 static_assert(sizeof(message_room_closed) == 128);
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_PROTOCOL_ROOM_H

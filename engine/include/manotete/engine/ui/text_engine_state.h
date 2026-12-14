@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_TEXT_ENGINE_STATE_H
+#define MANOTETE_ENGINE_UI_TEXT_ENGINE_STATE_H
 
 #include <array>
 #include <cstddef>
@@ -71,3 +72,5 @@ void drain_glyphs(text_engine_state &state, std::uint64_t budget_microseconds);
 void queue_prebake(text_engine_state &state);
 void rebuild_atlas(text_engine_state &state);
 } // namespace manotete::engine::ui::text_detail
+
+#endif // MANOTETE_ENGINE_UI_TEXT_ENGINE_STATE_H

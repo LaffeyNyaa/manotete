@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_PROGRESS_DRAW_H
+#define MANOTETE_ENGINE_UI_PROGRESS_DRAW_H
 
 #include <string_view>
 
@@ -37,3 +38,5 @@ struct progress_bar_style {
 void draw_progress_bar(draw_list &draw, text_engine &text, const rect &box,
                        float fraction, const progress_bar_style &style);
 } // namespace manotete::engine::ui::widget_detail
+
+#endif // MANOTETE_ENGINE_UI_PROGRESS_DRAW_H

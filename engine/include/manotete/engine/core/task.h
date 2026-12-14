@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_CORE_TASK_H
+#define MANOTETE_ENGINE_CORE_TASK_H
 
 #include <cstddef>
 #include <functional>
@@ -40,3 +41,5 @@ class task_pool {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::core
+
+#endif // MANOTETE_ENGINE_CORE_TASK_H

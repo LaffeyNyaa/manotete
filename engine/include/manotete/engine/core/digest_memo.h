@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_CORE_DIGEST_MEMO_H
+#define MANOTETE_ENGINE_CORE_DIGEST_MEMO_H
 
 #include <cstddef>
 #include <cstdint>
@@ -48,3 +49,5 @@ class digest_memo {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::core
+
+#endif // MANOTETE_ENGINE_CORE_DIGEST_MEMO_H

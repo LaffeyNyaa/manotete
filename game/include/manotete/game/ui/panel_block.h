@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_PANEL_BLOCK_H
+#define MANOTETE_GAME_UI_PANEL_BLOCK_H
 
 #include <cstddef>
 #include <memory>
@@ -30,3 +31,5 @@ class panel_block {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_PANEL_BLOCK_H

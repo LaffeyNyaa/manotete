@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_MODEL_WEIGHTS_H
+#define MANOTETE_INFERENCE_MODEL_WEIGHTS_H
 
 #include <string_view>
 #include <vector>
@@ -32,3 +33,5 @@ void weight_destroy(ops::packed_weight &weight);
 /** Loads one tensor as single precision floats; the caller owns the result. */
 std::vector<float> float_load(gguf &ctx, std::string_view name);
 } // namespace manotete::inference::model
+
+#endif // MANOTETE_INFERENCE_MODEL_WEIGHTS_H

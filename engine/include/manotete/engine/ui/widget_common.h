@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_WIDGET_COMMON_H
+#define MANOTETE_ENGINE_UI_WIDGET_COMMON_H
 
 #include <cstddef>
 #include <optional>
@@ -126,3 +127,5 @@ void draw_caret(frame_state &frame, const rect &caret_box, float blink,
                 float alpha);
 } // namespace widget_detail
 } // namespace manotete::engine::ui
+
+#endif // MANOTETE_ENGINE_UI_WIDGET_COMMON_H

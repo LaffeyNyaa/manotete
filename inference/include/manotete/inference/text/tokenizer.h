@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_TEXT_TOKENIZER_H
+#define MANOTETE_INFERENCE_TEXT_TOKENIZER_H
 
 #include <cstdint>
 #include <memory>
@@ -46,3 +47,5 @@ class tokenizer {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::inference::text
+
+#endif // MANOTETE_INFERENCE_TEXT_TOKENIZER_H

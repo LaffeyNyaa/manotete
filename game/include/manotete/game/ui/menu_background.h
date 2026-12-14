@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_MENU_BACKGROUND_H
+#define MANOTETE_GAME_UI_MENU_BACKGROUND_H
 
 #include <memory>
 #include <string>
@@ -61,3 +62,5 @@ class menu_background {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_MENU_BACKGROUND_H

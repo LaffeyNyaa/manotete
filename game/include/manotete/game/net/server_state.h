@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_NET_SERVER_STATE_H
+#define MANOTETE_GAME_NET_SERVER_STATE_H
 
 #include <array>
 #include <atomic>
@@ -466,3 +467,5 @@ struct server_state {
     std::deque<script_publish_batch> script_publish_done;
 };
 } // namespace manotete::game::net
+
+#endif // MANOTETE_GAME_NET_SERVER_STATE_H

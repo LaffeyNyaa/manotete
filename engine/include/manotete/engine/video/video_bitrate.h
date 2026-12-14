@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_VIDEO_VIDEO_BITRATE_H
+#define MANOTETE_ENGINE_VIDEO_VIDEO_BITRATE_H
 
 #include <cstdint>
 
@@ -10,3 +11,5 @@ inline constexpr std::int64_t max_video_bitrate = 40'000'000;
     the platform encoders accept at every offered export resolution. */
 std::uint32_t video_bitrate(int width, int height, int frame_rate);
 } // namespace manotete::engine::video::video_detail
+
+#endif // MANOTETE_ENGINE_VIDEO_VIDEO_BITRATE_H

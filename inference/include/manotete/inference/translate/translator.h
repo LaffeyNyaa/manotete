@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_TRANSLATE_TRANSLATOR_H
+#define MANOTETE_INFERENCE_TRANSLATE_TRANSLATOR_H
 
 #include <cstddef>
 #include <cstdint>
@@ -75,3 +76,5 @@ class translator {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::inference::translate
+
+#endif // MANOTETE_INFERENCE_TRANSLATE_TRANSLATOR_H

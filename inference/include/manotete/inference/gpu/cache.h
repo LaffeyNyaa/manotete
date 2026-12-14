@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_GPU_CACHE_H
+#define MANOTETE_INFERENCE_GPU_CACHE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -28,3 +29,5 @@ bool cache_read(const std::string &path, std::vector<std::uint8_t> &out_data);
 /** Writes the whole file, replacing it; false on any failure. */
 bool cache_write(const std::string &path, const void *data, std::size_t size);
 } // namespace manotete::inference::gpu
+
+#endif // MANOTETE_INFERENCE_GPU_CACHE_H

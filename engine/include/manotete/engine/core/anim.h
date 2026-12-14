@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_CORE_ANIM_H
+#define MANOTETE_ENGINE_CORE_ANIM_H
 
 namespace manotete::engine::core {
 /** The destination and the rate of one constant-speed move, handed to
@@ -35,3 +36,5 @@ struct spring_timing {
 float spring_step(float &value, float &velocity, float target,
                   const spring_timing &timing);
 } // namespace manotete::engine::core
+
+#endif // MANOTETE_ENGINE_CORE_ANIM_H

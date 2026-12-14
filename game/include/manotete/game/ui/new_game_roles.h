@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_NEW_GAME_ROLES_H
+#define MANOTETE_GAME_UI_NEW_GAME_ROLES_H
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/game/core/state.h"
@@ -25,3 +26,5 @@ void draw_role_modal(engine::ui::frame_state &frame, core::state &game,
 void draw_role_add_modal(engine::ui::frame_state &frame, core::state &game,
                          new_game_state &state);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_NEW_GAME_ROLES_H

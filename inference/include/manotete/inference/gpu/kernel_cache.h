@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_GPU_KERNEL_CACHE_H
+#define MANOTETE_INFERENCE_GPU_KERNEL_CACHE_H
 
 #include <cstdint>
 #include <memory>
@@ -39,3 +40,5 @@ class kernel_cache {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::inference::gpu
+
+#endif // MANOTETE_INFERENCE_GPU_KERNEL_CACHE_H

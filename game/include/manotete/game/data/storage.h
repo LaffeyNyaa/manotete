@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_DATA_STORAGE_H
+#define MANOTETE_GAME_DATA_STORAGE_H
 
 #include "manotete/game/data/model.h"
 
@@ -11,3 +12,5 @@ void load_maps(store &data);
 
 void load_scripts(store &data);
 } // namespace manotete::game::data
+
+#endif // MANOTETE_GAME_DATA_STORAGE_H

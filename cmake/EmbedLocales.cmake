@@ -160,7 +160,10 @@ foreach(language_index RANGE 0 ${last_language_index})
     endif()
 endforeach()
 
-set(content "#pragma once\n\n#include <cstddef>\n#include <string_view>\n\n")
+set(content
+    "#ifndef LOCALES_EMBEDDED_H\n#define LOCALES_EMBEDDED_H\n\n#include <cstddef>\n#include <string_view>\n\n"
+)
+
 string(APPEND content "namespace ${output_namespace} {\n\nnamespace key {\n")
 
 get_filename_component(header_name "${output_header}" NAME)
@@ -232,7 +235,9 @@ foreach(language_index ${ordered_indexes})
     )
 endforeach()
 
-string(APPEND content "\n} // namespace embedded\n\n}\n")
+string(APPEND content
+       "\n} // namespace embedded\n\n}\n\n#endif // LOCALES_EMBEDDED_H\n")
+
 string(APPEND definitions "};\n\n} // namespace embedded\n\n}\n")
 
 get_filename_component(output_directory "${output_header}" DIRECTORY)

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_VIDEO_ANDROID_MUXER_H
+#define MANOTETE_ENGINE_VIDEO_ANDROID_MUXER_H
 
 #include <cstdint>
 #include <memory>
@@ -51,3 +52,5 @@ class android_muxer {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::video::video_detail
+
+#endif // MANOTETE_ENGINE_VIDEO_ANDROID_MUXER_H

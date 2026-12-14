@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_CORE_UTF8_H
+#define MANOTETE_ENGINE_CORE_UTF8_H
 
 #include <cstddef>
 #include <string>
@@ -56,3 +57,5 @@ char ascii_lower(char character);
 /** `text` with every ASCII letter folded to lowercase. */
 std::string ascii_lower(std::string_view text);
 } // namespace manotete::engine::core
+
+#endif // MANOTETE_ENGINE_CORE_UTF8_H

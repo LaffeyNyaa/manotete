@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_MEDIA_AUDIO_STATE_H
+#define MANOTETE_ENGINE_MEDIA_AUDIO_STATE_H
 
 #include <array>
 #include <atomic>
@@ -66,3 +67,5 @@ struct state_guard {
 
 state_guard lock_state(audio_state &state);
 } // namespace manotete::engine::media::audio_detail
+
+#endif // MANOTETE_ENGINE_MEDIA_AUDIO_STATE_H

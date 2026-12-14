@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_FRAME_H
+#define MANOTETE_ENGINE_UI_FRAME_H
 
 #include <cstddef>
 #include <cstdint>
@@ -229,3 +230,5 @@ struct text_input_result {
     bool focused = false;
 };
 } // namespace manotete::engine::ui
+
+#endif // MANOTETE_ENGINE_UI_FRAME_H

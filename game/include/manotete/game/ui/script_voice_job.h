@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_VOICE_JOB_H
+#define MANOTETE_GAME_UI_SCRIPT_VOICE_JOB_H
 
 #include <atomic>
 #include <condition_variable>
@@ -93,3 +94,5 @@ std::string_view phase_key(phase value);
 /** Runs one synthesis entirely on a worker; never touches shared game data. */
 void run_job(job_manager &state, voice_job &job);
 } // namespace manotete::game::ui::script_voice
+
+#endif // MANOTETE_GAME_UI_SCRIPT_VOICE_JOB_H

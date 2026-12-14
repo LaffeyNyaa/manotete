@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_MEDIA_WAV_H
+#define MANOTETE_ENGINE_MEDIA_WAV_H
 
 #include <cstdint>
 #include <span>
@@ -10,3 +11,5 @@ namespace manotete::engine::media {
 std::vector<std::uint8_t> wav_encode_mono16(std::span<const float> samples,
                                             int sample_rate);
 } // namespace manotete::engine::media
+
+#endif // MANOTETE_ENGINE_MEDIA_WAV_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_MEDIA_REVERB_H
+#define MANOTETE_ENGINE_MEDIA_REVERB_H
 
 #include <cstdint>
 #include <memory>
@@ -63,3 +64,5 @@ class voice_reverb {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::media
+
+#endif // MANOTETE_ENGINE_MEDIA_REVERB_H

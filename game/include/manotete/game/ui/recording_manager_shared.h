@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_RECORDING_MANAGER_SHARED_H
+#define MANOTETE_GAME_UI_RECORDING_MANAGER_SHARED_H
 
 #include <algorithm>
 #include <cstddef>
@@ -71,3 +72,5 @@ void draw_rename_dialog(core::state &game, engine::ui::frame_state &frame,
 void draw_delete_dialog(core::state &game, engine::ui::frame_state &frame,
                         recording_manager_state &state);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_RECORDING_MANAGER_SHARED_H

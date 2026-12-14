@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_MENU_BACKGROUND_STAGE_H
+#define MANOTETE_GAME_UI_MENU_BACKGROUND_STAGE_H
 
 #include <array>
 #include <cstdint>
@@ -33,3 +34,5 @@ void draw_menu_stage(core::state &game, engine::ui::frame_state &frame,
     draws nothing. */
 void draw_menu_stage_mask(engine::ui::frame_state &frame, float alpha);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_MENU_BACKGROUND_STAGE_H

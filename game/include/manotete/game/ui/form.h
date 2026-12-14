@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_FORM_H
+#define MANOTETE_GAME_UI_FORM_H
 
 #include <algorithm>
 #include <cstddef>
@@ -192,3 +193,5 @@ bool dialog_confirmed(frame_state &frame, bool confirm_button);
     cancel. */
 bool dialog_cancelled(frame_state &frame, bool cancel_button);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_FORM_H

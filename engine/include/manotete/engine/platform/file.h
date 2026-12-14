@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_PLATFORM_FILE_H
+#define MANOTETE_ENGINE_PLATFORM_FILE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -149,3 +150,5 @@ bool rename(const std::string &from, const std::string &to);
 bool make_dir(const std::string &path);
 std::string join(std::string_view directory, std::string_view name);
 } // namespace manotete::engine::platform::file
+
+#endif // MANOTETE_ENGINE_PLATFORM_FILE_H

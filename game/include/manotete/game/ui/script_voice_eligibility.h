@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_VOICE_ELIGIBILITY_H
+#define MANOTETE_GAME_UI_SCRIPT_VOICE_ELIGIBILITY_H
 
 #include <cstddef>
 
@@ -29,3 +30,5 @@ const data::character *speaker_character(const core::state &game,
     editor buttons and the batch queue on one definition of eligibility. */
 bool line_can_generate(const core::state &game, const data::script_line &line);
 } // namespace manotete::game::ui::script_voice
+
+#endif // MANOTETE_GAME_UI_SCRIPT_VOICE_ELIGIBILITY_H

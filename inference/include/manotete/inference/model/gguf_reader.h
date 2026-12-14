@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_MODEL_GGUF_READER_H
+#define MANOTETE_INFERENCE_MODEL_GGUF_READER_H
 
 #include <cstdint>
 #include <cstdio>
@@ -33,3 +34,5 @@ std::uint64_t gguf_mul_u64(std::uint64_t a, std::uint64_t b);
 
 std::uint64_t gguf_pad_u64(std::uint64_t value, std::uint64_t alignment);
 } // namespace manotete::inference::model
+
+#endif // MANOTETE_INFERENCE_MODEL_GGUF_READER_H

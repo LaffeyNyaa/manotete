@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_MAP_EDIT_ACTIONS_H
+#define MANOTETE_GAME_UI_MAP_EDIT_ACTIONS_H
 
 #include <vector>
 
@@ -43,3 +44,5 @@ void draw_map_music_modal(core::state &game, engine::ui::frame_state &frame,
     the owner that had it, instead of silencing it. */
 void stop_music_preview(core::state &game);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_MAP_EDIT_ACTIONS_H

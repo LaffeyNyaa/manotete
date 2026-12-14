@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_MODAL_H
+#define MANOTETE_GAME_UI_SCRIPT_MODAL_H
 
 namespace manotete::game::core {
 struct state;
@@ -25,3 +26,5 @@ void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
 void draw_script_message(core::state &game, engine::ui::frame_state &frame,
                          bool interactive);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_SCRIPT_MODAL_H

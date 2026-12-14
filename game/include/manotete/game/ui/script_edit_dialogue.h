@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_DIALOGUE_H
+#define MANOTETE_GAME_UI_SCRIPT_EDIT_DIALOGUE_H
 
 namespace manotete::game::core {
 struct state;
@@ -22,3 +23,5 @@ void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
                           const typewriter *typer);
 } // namespace script_edit
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_DIALOGUE_H

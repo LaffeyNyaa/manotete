@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_ABOUT_DOCUMENT_H
+#define MANOTETE_GAME_ABOUT_DOCUMENT_H
 
 #include <string>
 #include <string_view>
@@ -16,3 +17,5 @@ std::string format_license(std::string_view text);
  */
 std::string format_markdown(std::string_view text);
 } // namespace manotete::game::about
+
+#endif // MANOTETE_GAME_ABOUT_DOCUMENT_H

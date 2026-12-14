@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_DATA_PACKAGE_SHARED_H
+#define MANOTETE_GAME_DATA_PACKAGE_SHARED_H
 
 #include <string>
 #include <string_view>
@@ -38,3 +39,5 @@ std::string load_package(const std::string &package_path,
                          std::vector<engine::platform::archive::entry> &entries,
                          nlohmann::ordered_json &manifest, package_info &info);
 } // namespace manotete::game::data::package_detail
+
+#endif // MANOTETE_GAME_DATA_PACKAGE_SHARED_H

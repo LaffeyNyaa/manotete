@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_PLAYBACK_DERIVE_H
+#define MANOTETE_GAME_RECORDING_PLAYBACK_DERIVE_H
 
 #include <atomic>
 #include <cstddef>
@@ -73,3 +74,5 @@ bool has_music_events(const replay_source &source);
     are recorded, otherwise whatever identifies the recording. */
 std::string compose_room_label(const manifest &meta);
 } // namespace manotete::game::recording
+
+#endif // MANOTETE_GAME_RECORDING_PLAYBACK_DERIVE_H

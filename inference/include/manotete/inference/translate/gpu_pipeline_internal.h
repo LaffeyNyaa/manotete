@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_TRANSLATE_GPU_PIPELINE_INTERNAL_H
+#define MANOTETE_INFERENCE_TRANSLATE_GPU_PIPELINE_INTERNAL_H
 
 #include <cstddef>
 #include <cstdint>
@@ -120,3 +121,5 @@ void attention_mix(gpu::device &device, const model_view &model,
 void ffn_stage(gpu::device &device, const model_view &model, pass_state &pass,
                const layer_state &gpu_layer, std::uint32_t rows);
 } // namespace manotete::inference::translate
+
+#endif // MANOTETE_INFERENCE_TRANSLATE_GPU_PIPELINE_INTERNAL_H

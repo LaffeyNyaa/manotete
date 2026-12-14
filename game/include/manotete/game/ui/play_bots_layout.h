@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_PLAY_BOTS_LAYOUT_H
+#define MANOTETE_GAME_UI_PLAY_BOTS_LAYOUT_H
 
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
@@ -28,3 +29,5 @@ inline constexpr float bots_list_padding = bots_text_padding;
 inline constexpr float bots_scrollbar_width =
     engine::ui::widget_detail::scrollbar_width;
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_PLAY_BOTS_LAYOUT_H

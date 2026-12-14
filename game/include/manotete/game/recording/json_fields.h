@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_JSON_FIELDS_H
+#define MANOTETE_GAME_RECORDING_JSON_FIELDS_H
 
 #include <algorithm>
 #include <cstdint>
@@ -75,3 +76,5 @@ bool boolean_or(const json &object, const char *key, bool fallback = false);
 std::string text_or(const json &object, const char *key,
                     std::string_view fallback = {});
 } // namespace manotete::game::recording::json_fields
+
+#endif // MANOTETE_GAME_RECORDING_JSON_FIELDS_H

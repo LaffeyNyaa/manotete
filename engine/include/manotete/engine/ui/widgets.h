@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_WIDGETS_H
+#define MANOTETE_ENGINE_UI_WIDGETS_H
 
 #include <cstddef>
 #include <cstdint>
@@ -189,3 +190,5 @@ struct scroll_view {
 void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
                      const scroll_view &view, float opacity = 1.0f);
 } // namespace manotete::engine::ui
+
+#endif // MANOTETE_ENGINE_UI_WIDGETS_H

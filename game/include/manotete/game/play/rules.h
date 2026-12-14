@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_PLAY_RULES_H
+#define MANOTETE_GAME_PLAY_RULES_H
 
 #include <cstddef>
 #include <cstdint>
@@ -66,3 +67,5 @@ bool close_layers(core::state &game);
 /** Releases everything the play screen holds, including its history voice. */
 void reset(core::state &game);
 } // namespace manotete::game::play
+
+#endif // MANOTETE_GAME_PLAY_RULES_H

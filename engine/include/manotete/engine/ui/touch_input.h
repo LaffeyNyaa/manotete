@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_TOUCH_INPUT_H
+#define MANOTETE_ENGINE_UI_TOUCH_INPUT_H
 
 #include <array>
 #include <cstddef>
@@ -43,3 +44,5 @@ void up(state &value, std::uint64_t id);
 
 void cancel(state &value);
 } // namespace manotete::engine::ui::touch_detail
+
+#endif // MANOTETE_ENGINE_UI_TOUCH_INPUT_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_TEXT_AREA_MAPPING_H
+#define MANOTETE_ENGINE_UI_TEXT_AREA_MAPPING_H
 
 #include <cstddef>
 #include <string_view>
@@ -55,3 +56,5 @@ caret_spot caret_spot_of(text_engine &engine, const text_layout &layout,
                          std::string_view run, const text_style &style,
                          const row_grid &grid, std::size_t offset);
 } // namespace manotete::engine::ui::text_detail
+
+#endif // MANOTETE_ENGINE_UI_TEXT_AREA_MAPPING_H

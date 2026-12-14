@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_TRANSLATE_GENERATION_H
+#define MANOTETE_INFERENCE_TRANSLATE_GENERATION_H
 
 #include <cstdint>
 #include <functional>
@@ -24,3 +25,5 @@ std::string generate(translator &model, text::tokenizer &tok,
                      const model_limits &limits, const float *logits,
                      const std::function<bool()> &cancelled);
 } // namespace manotete::inference::translate
+
+#endif // MANOTETE_INFERENCE_TRANSLATE_GENERATION_H

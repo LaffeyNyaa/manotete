@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_DATA_RENAME_H
+#define MANOTETE_GAME_DATA_RENAME_H
 
 #include <cstddef>
 #include <string_view>
@@ -22,3 +23,5 @@ std::string_view map_rename(store &data, std::size_t index,
 std::string_view script_rename(store &data, std::size_t index,
                                std::string_view name);
 } // namespace manotete::game::data
+
+#endif // MANOTETE_GAME_DATA_RENAME_H

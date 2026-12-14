@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_DIALOGUE_H
+#define MANOTETE_GAME_UI_DIALOGUE_H
 
 #include <cstddef>
 #include <string_view>
@@ -84,3 +85,5 @@ void dialogue_body(engine::ui::frame_state &frame,
                    const typewriter *typer, const dialogue_style &style,
                    engine::ui::widget_id scroll_id);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_DIALOGUE_H

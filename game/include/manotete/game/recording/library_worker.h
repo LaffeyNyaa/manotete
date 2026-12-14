@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_LIBRARY_WORKER_H
+#define MANOTETE_GAME_RECORDING_LIBRARY_WORKER_H
 
 #include <atomic>
 #include <cstdint>
@@ -59,3 +60,5 @@ std::string fallback_message(operation_kind type);
 /** Runs one mutation, then replaces `job.entries` with a fresh scan. */
 void run_mutation(const std::string &root, mutation_job &job);
 } // namespace manotete::game::recording
+
+#endif // MANOTETE_GAME_RECORDING_LIBRARY_WORKER_H

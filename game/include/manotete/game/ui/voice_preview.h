@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_VOICE_PREVIEW_H
+#define MANOTETE_GAME_UI_VOICE_PREVIEW_H
 
 #include <memory>
 #include <string>
@@ -50,3 +51,5 @@ class voice_preview {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_VOICE_PREVIEW_H

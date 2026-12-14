@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_LOG_H
+#define MANOTETE_INFERENCE_LOG_H
 
 #include <cstdint>
 #include <string_view>
@@ -31,3 +32,5 @@ std::uint64_t now_ms();
 void log_elapsed(manotete_log_level level, manotete_log_stage stage,
                  std::uint64_t start_ms);
 } // namespace manotete::inference
+
+#endif // MANOTETE_INFERENCE_LOG_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_INFERENCE_TRANSLATE_GPU_PIPELINE_H
+#define MANOTETE_INFERENCE_TRANSLATE_GPU_PIPELINE_H
 
 #include <array>
 #include <cstddef>
@@ -104,3 +105,5 @@ int layer(gpu_state &state, const model_view &model, pass_state &pass,
 int end(gpu_state &state, const model_view &model, pass_state &pass,
         std::uint32_t rows, float *x);
 } // namespace manotete::inference::translate
+
+#endif // MANOTETE_INFERENCE_TRANSLATE_GPU_PIPELINE_H

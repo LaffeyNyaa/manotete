@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_MEDIA_AUDIO_NORMALIZE_H
+#define MANOTETE_ENGINE_MEDIA_AUDIO_NORMALIZE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -47,3 +48,5 @@ float normalize_voice_clip(std::int16_t *samples, std::size_t count);
     Clips at or below the gate stay untouched. */
 void normalize_voice_clip(float *samples, std::size_t count);
 } // namespace manotete::engine::media
+
+#endif // MANOTETE_ENGINE_MEDIA_AUDIO_NORMALIZE_H

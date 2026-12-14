@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_PACKAGE_H
+#define MANOTETE_GAME_RECORDING_PACKAGE_H
 
 #include <string>
 
@@ -13,3 +14,5 @@ bool export_archive(const std::string &directory, const std::string &output,
 bool import_archive(const std::string &source, const std::string &root,
                     std::string &imported_directory, std::string &error);
 } // namespace manotete::game::recording
+
+#endif // MANOTETE_GAME_RECORDING_PACKAGE_H

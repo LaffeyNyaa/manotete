@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_GPU_D3D11_COMMON_H
+#define MANOTETE_ENGINE_GPU_D3D11_COMMON_H
 
 #include <guiddef.h>
 
@@ -34,3 +35,5 @@ template <typename Interface> const IID &iid_of() {
 #endif
 }
 } // namespace manotete::engine::gpu::d3d11_detail
+
+#endif // MANOTETE_ENGINE_GPU_D3D11_COMMON_H

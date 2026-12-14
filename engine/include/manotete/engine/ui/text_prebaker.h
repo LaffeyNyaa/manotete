@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_ENGINE_UI_TEXT_PREBAKER_H
+#define MANOTETE_ENGINE_UI_TEXT_PREBAKER_H
 
 #include <cstdint>
 #include <memory>
@@ -35,3 +36,5 @@ class text_prebaker {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::ui
+
+#endif // MANOTETE_ENGINE_UI_TEXT_PREBAKER_H

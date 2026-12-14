@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_APPS_CONSOLE_ATTACH_H
+#define MANOTETE_APPS_CONSOLE_ATTACH_H
 
 namespace manotete::apps::console {
 /** A windowed build owns no console; this is what lets logs reach the
@@ -11,3 +12,5 @@ bool interrupted();
 /** Releases a terminal that is closing and waiting for this process. */
 void finish_shutdown();
 } // namespace manotete::apps::console
+
+#endif // MANOTETE_APPS_CONSOLE_ATTACH_H

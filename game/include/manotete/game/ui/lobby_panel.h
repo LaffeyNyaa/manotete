@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_LOBBY_PANEL_H
+#define MANOTETE_GAME_UI_LOBBY_PANEL_H
 
 #include <algorithm>
 
@@ -30,3 +31,5 @@ rect lobby_panel_box(const frame_state &frame, const panel_measure &measure);
 
 void draw_lobby_panel(frame_state &frame, const rect &panel, float opacity);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_LOBBY_PANEL_H

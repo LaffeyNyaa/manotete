@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_TESTS_TEST_FILES_H
+#define MANOTETE_TESTS_TEST_FILES_H
 
 #include <cstdint>
 #include <string>
@@ -20,3 +21,5 @@ void write_binary(const std::string &path,
 /** Copies `text` into the byte vector the archive helpers expect. */
 std::vector<std::uint8_t> to_bytes(std::string_view text);
 } // namespace manotete::tests
+
+#endif // MANOTETE_TESTS_TEST_FILES_H

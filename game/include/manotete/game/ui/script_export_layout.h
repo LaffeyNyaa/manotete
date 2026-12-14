@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_EXPORT_LAYOUT_H
+#define MANOTETE_GAME_UI_SCRIPT_EXPORT_LAYOUT_H
 
 namespace manotete::game::ui::script_export {
 /** Gap both export dialogs keep between their last content row and the footer.
@@ -18,3 +19,5 @@ inline constexpr float preparing_share = 0.08f;
 inline constexpr float rendering_share = 0.86f;
 inline constexpr float finishing_share = 0.06f;
 } // namespace manotete::game::ui::script_export
+
+#endif // MANOTETE_GAME_UI_SCRIPT_EXPORT_LAYOUT_H

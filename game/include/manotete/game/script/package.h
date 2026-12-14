@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_SCRIPT_PACKAGE_H
+#define MANOTETE_GAME_SCRIPT_PACKAGE_H
 
 #include <string>
 #include <string_view>
@@ -31,3 +32,5 @@ package_result stage_script_import(const data::store &data,
 package_result import_script(data::store &data, const std::string &package_path,
                              std::string &imported_id);
 } // namespace manotete::game::script
+
+#endif // MANOTETE_GAME_SCRIPT_PACKAGE_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_RECORDING_PLAYBACK_HISTORY_H
+#define MANOTETE_GAME_RECORDING_PLAYBACK_HISTORY_H
 
 #include <cstdint>
 #include <memory>
@@ -64,3 +65,5 @@ class replay_history {
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::recording::playback_detail
+
+#endif // MANOTETE_GAME_RECORDING_PLAYBACK_HISTORY_H

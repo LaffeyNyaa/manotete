@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_SCRIPT_EDIT_PANELS_H
+#define MANOTETE_GAME_UI_SCRIPT_EDIT_PANELS_H
 
 #include <cstddef>
 
@@ -48,3 +49,5 @@ void draw_left_column(core::state &game, frame_state &frame,
 /** Draws the chrome around the stage, fading it in and out with the pointer. */
 void draw_script_edit_panels(core::state &game);
 } // namespace manotete::game::ui::script_edit
+
+#endif // MANOTETE_GAME_UI_SCRIPT_EDIT_PANELS_H

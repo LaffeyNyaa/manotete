@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MANOTETE_GAME_UI_MAP_EDIT_META_H
+#define MANOTETE_GAME_UI_MAP_EDIT_META_H
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/game/core/state.h"
@@ -18,3 +19,5 @@ void draw_meta(core::state &game, engine::ui::frame_state &frame,
                const map_layout &layout, data::map &map_data,
                bool assets_ready);
 } // namespace manotete::game::ui
+
+#endif // MANOTETE_GAME_UI_MAP_EDIT_META_H
