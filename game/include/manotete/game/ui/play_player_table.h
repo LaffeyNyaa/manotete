@@ -16,7 +16,6 @@ namespace manotete::game::ui {
 inline constexpr float table_gap = 16.0F;
 
 inline constexpr float table_row_height = 30.0F;
-inline constexpr int table_body_size = 18;
 
 /** One table's columns and how many of them sit left-aligned; bundled because a
     count next to the width span can silently trade places with it. */

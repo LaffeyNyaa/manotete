@@ -32,7 +32,7 @@ inline constexpr float section_height = 26.0F;
 inline constexpr float dialog_padding = 20.0F;
 inline constexpr float dialog_title_height = 27.0F;
 
-/** Gap between the title line and the accent line under it. */
+/** Gap between the title line and the divider under it. */
 inline constexpr float dialog_title_padding = 10.0F;
 
 /** Distance from a modal panel's top edge to its content area. */
@@ -88,7 +88,9 @@ void clamp_selected(dropdown_state &state, std::size_t count);
 
 /** Shared animation and hit handling of a dropdown's option panel; `queued`
     runs only while the panel is visible, so the caller decides how its labels
-    outlive this frame without copying them on every idle frame. */
+    outlive this frame without copying them on every idle frame. It receives the
+    reveal and whether the panel reappeared this frame, which the shared panel
+    needs to drop a tint the previous visit left behind. */
 template <typename Queue>
 int animate(frame_state &frame, widget_id id, const rect &value_box,
             std::size_t option_count, dropdown_state &state, Queue &&queued) {
@@ -106,6 +108,8 @@ int animate(frame_state &frame, widget_id id, const rect &value_box,
         frame.popups.push_back([&frame] { frame.pressed_id = 0; });
     }
 
+    const bool appear = frame.state(id).reveal <= 0.0F;
+
     const float reveal = dropdown_reveal(frame, id, state.open);
     int picked = -1;
 
@@ -120,7 +124,7 @@ int animate(frame_state &frame, widget_id id, const rect &value_box,
     }
 
     if (reveal > 0.0F) {
-        std::forward<Queue>(queued)(reveal);
+        std::forward<Queue>(queued)(reveal, appear);
     }
 
     return picked;
@@ -159,6 +163,52 @@ void dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
                     const std::function<void(int)> &on_pick,
                     bool enabled = true, float opacity = 1.0F);
 
+/** Extra presentation of a dropdown field: a button label the caller owns and
+    its own drawing wedged between the button and the option panel. Bundled
+    because a call could otherwise hand the footer lambda to the label's slot
+    and still compile. */
+struct dropdown_look {
+    /** The button's text for the selected option, used when a label differs
+        from the option's own text or when the option list only exists on the
+        frames the panel shows. Unset means the selected option's text. */
+    std::function<std::string_view(int)> shown;
+
+    /** Runs after the button and the panel's input cover, before the panel.
+        Returning false skips the panel phase this frame: a modal footer drawn
+        here would otherwise hand its closing click to the panel, and a modal
+        that is not ready must not animate the panel in at all. */
+    std::function<bool()> before_panel;
+
+    bool enabled = true;
+    float opacity = 1.0F;
+};
+
+/** The full field: `covered` blocks the controls the open panel covers for as
+    long as the caller's panel scope lives, and `look` carries the custom label,
+    the interleaved drawing, the enabled gate and the fade. */
+void dropdown_field(
+    frame_state &frame, widget_id id, const rect &value_box,
+    const std::shared_ptr<const std::vector<std::string>> &options,
+    dropdown_state &state, const std::function<void(int)> &on_pick,
+    panel_block *covered, const dropdown_look &look);
+
+/** A list the caller rebuilt this frame: borrowed for the call and copied into
+    the popup only on a frame the panel is visible, never on an idle frame. */
+void dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
+                    const std::vector<std::string> &options,
+                    dropdown_state &state,
+                    const std::function<void(int)> &on_pick,
+                    panel_block *covered, const dropdown_look &look);
+
+/** Resolves the option list only on a frame the panel shows, so an idle frame
+    builds no option strings; the button then needs `look.shown` for its label.
+ */
+void dropdown_field(
+    frame_state &frame, widget_id id, const rect &value_box,
+    std::function<std::shared_ptr<const std::vector<std::string>>()> source,
+    dropdown_state &state, const std::function<void(int)> &on_pick,
+    panel_block *covered, const dropdown_look &look);
+
 /** Draws a modal panel with its title bar and returns the area its content
     starts in; the first row begins one `row_gap` below the returned top. */
 rect dialog_panel(frame_state &frame, const rect &box, std::string_view title,
@@ -173,14 +223,19 @@ struct dialog_labels {
     std::string_view cancel;
 };
 
-/** The footer buttons' look: accent, enabled gate and fade. */
+/** The footer buttons' look: primary emphasis, enabled gate and fade. */
 struct dialog_look {
     bool confirm_primary = false;
+
+    /** Paints the confirm button as a destructive action, which outranks
+        primary; the delete confirmations set it. */
+    bool confirm_danger = false;
+
     bool confirm_enabled = true;
     float opacity = 1.0F;
 };
 
-/** The footer look of a dialog with no custom accent or fade. */
+/** The footer look of a dialog with no custom emphasis or fade. */
 inline constexpr dialog_look default_dialog_look{};
 
 /** Draws the confirm and cancel buttons of a dialog footer, confirm first. A

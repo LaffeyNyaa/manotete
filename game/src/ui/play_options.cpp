@@ -41,7 +41,6 @@ constexpr float option_label_padding = 24.0F;
 constexpr float options_minimum_share = 0.32F;
 constexpr float options_maximum_share = 0.60F;
 constexpr float options_maximum_height_share = 0.68F;
-constexpr int option_label_size = 18;
 
 /** The character name a stand option shows, copied because the cached row
     must stay valid after the session data behind it changes mid-fade. */
@@ -351,8 +350,8 @@ void capture_rows(core::state &game, frame_state &frame, play_state &state,
     float widest = 0.0F;
 
     for (menu_option_row &row : state.menu_rows) {
-        row.text_width =
-            frame.text->measure(row.label, measure_style(option_label_size));
+        row.text_width = frame.text->measure(
+            row.label, measure_style(engine::ui::theme::body_size));
 
         widest = std::max(widest, row.text_width);
     }
@@ -379,10 +378,10 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
         engine::ui::scroll_reset(frame, widget_key("play-options-scroll"));
     }
 
-    state.menus.target = kind != menu_option_kind::None ? 1.0F : 0.0F;
+    state.menus.sync(kind != menu_option_kind::None);
     advance_fade(frame, state.menus);
 
-    const float opacity = std::clamp(state.menus.current, 0.0F, 1.0F);
+    const float opacity = state.menus.alpha();
 
     if (opacity <= 0.0F) {
         state.menus_kind = menu_option_kind::None;
@@ -452,15 +451,15 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
 
         if (box.bottom() >= container.y && box.y <= container.bottom()) {
             button_style style;
-            style.font_size = option_label_size;
+            style.font_size = engine::ui::theme::body_size;
             style.disabled = !row.enabled;
             style.alpha = opacity;
 
             const std::string_view shown =
                 row.text_width <= label_width
                     ? std::string_view(row.label)
-                    : elided(frame, row.label, option_label_size, label_width,
-                             state.elided_label);
+                    : elided(frame, row.label, engine::ui::theme::body_size,
+                             label_width, state.elided_label);
 
             if (engine::ui::button(frame, row.id, box, shown, style)) {
                 activate_option(game, state, row);

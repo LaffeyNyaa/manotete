@@ -120,7 +120,7 @@
 - Every language must define its own `language`-prefixed label key (`languageZh`, `languageEn`) for the language dropdown; the build enforces their presence.
 - All visible text goes through `i18n::tr(i18n::key::id)`; code never holds visible text or a literal format string.
 - Localization templates use `std::format` placeholder syntax, rendered by `i18n::format`.
-- Button width comes from measured text width plus padding, border and corner radius, never a fixed width, which clips or offsets text. Two exception groups share a width that fills their column, growing past their share only if a label would clip: the four bottom-left buttons of the recording manager and the admin panel's column buttons. Such a group folds onto more rows when its column can no longer hold it on one rather than clipping or spilling past the edge. A button is drawn alone in its own row and never inherits the height of a previous row.
+- Button width comes from measured text width plus padding, border and corner radius, never a fixed width, which clips or offsets text. Three exception groups share a width that fills their column, growing past their share only if a label would clip: the four bottom-left buttons of the recording manager, the four bottom buttons of the join screen and the admin panel's column buttons; the first two reuse one shared action-group helper so the fold never drifts between them. Such a group folds onto more rows when its column can no longer hold it on one rather than clipping or spilling past the edge. A button is drawn alone in its own row and never inherits the height of a previous row. The play HUD's action buttons share one group width too: the larger of a fixed floor and the widest label.
 - Buttons, inputs and dropdowns on the same row share one height, and the toolkit centers a button's text in its box; do not give one widget on a row a different height.
 
 # Logging
@@ -138,9 +138,9 @@
 
 # Theme
 
-- Express hierarchy only through color steps, 1dp strokes and vertical gradient fills (pure vertex color); no box shadow, text shadow, filter or other decoration is available. The sole exception is text over uncontrolled footage: the menu backdrop subtitle and the replay clock paint a 1dp black offset copy at a share of the line's opacity.
+- Express hierarchy only through color steps and 1dp strokes; every screen and widget fills flat, and no gradient fill, box shadow, text shadow, filter or other decoration is available. The sole exception is text over uncontrolled footage: the menu backdrop subtitle and the replay clock paint a 1dp black offset copy at a share of the line's opacity.
 - Every screen draws on the pure-black backdrop with no vignette, glow or other decoration on top; the main game has no page backdrop.
-- Interpolate between two opaque colors on hover and press; clickable controls keep the system default arrow cursor, never `pointer`.
+- Interpolate between two opaque colors on hover, press, focus and selection: every state change that changes color animates, never a hard switch. Clickable controls keep the system default arrow cursor, never `pointer`.
 - Disabled controls stop hover and press animation uniformly inside the widgets; do not add separate graying styles at the screen layer.
 - The text input owns its caret and focus; use vertical padding so the content box equals the line height and the caret does not touch the border. Typing and pasting replace the selection before the length limit is checked, and a digits field filters only the incoming characters.
 - One control has one implementation: bind the toolkit widget instead of drawing a copy. In particular the toolkit owns the only multi-line text editor (`text_area`), so a screen with wrapped text binds it and never implements its own caret, selection, scrolling or undo.

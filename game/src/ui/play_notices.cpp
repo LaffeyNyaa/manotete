@@ -9,6 +9,7 @@
 
 #include "manotete/engine/core/anim.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/core/state.h"
@@ -43,7 +44,6 @@ constexpr float notice_padding_y = 8.0F;
 
 constexpr float notice_width_share = 0.70F;
 constexpr std::size_t notice_limit = 5;
-constexpr int notice_text_size = 16;
 
 /** The band the stack may take out of the screen: a notice names something that
     happened while the player watches the stage, and a wall of them buries the
@@ -133,7 +133,7 @@ void limit_notices(std::vector<play_notice> &notices) {
 
 text_style notice_style(float alpha) {
     text_style style;
-    style.size = notice_text_size;
+    style.size = engine::ui::theme::small_size;
     style.tint = engine::ui::theme::body_text.scaled_alpha(alpha);
     style.align = text_align::Left;
     style.wrap = true;
@@ -242,14 +242,13 @@ void layout_notice(frame_state &frame, play_notice &notice,
         .h = measure.box_height,
     };
 
-    frame.draw->fill_rounded(
-        box, engine::ui::theme::panel.scaled_alpha(notice.alpha * 0.92F),
-        engine::ui::uniform_corners(engine::ui::theme::card_radius));
-
-    frame.draw->stroke(
-        box, engine::ui::theme::border.scaled_alpha(notice.alpha),
-        engine::ui::uniform_corners(engine::ui::theme::card_radius),
-        engine::ui::theme::stroke);
+    engine::ui::panel_surface(
+        frame, box,
+        {
+            .face = engine::ui::theme::panel.scaled_alpha(notice.alpha * 0.92F),
+            .line = engine::ui::theme::border.scaled_alpha(notice.alpha),
+            .radius = engine::ui::theme::card_radius,
+        });
 
     const rect inner_box{
         .x = box.x + notice_padding_x,

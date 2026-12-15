@@ -98,8 +98,7 @@ void faded_progress_bar(frame_state &frame, const rect &box,
     style.radius = engine::ui::uniform_corners(box.h * 0.5F);
     style.track = engine::ui::theme::input;
     style.border = engine::ui::theme::border;
-    style.fill_top = engine::ui::theme::accent_gradient_top;
-    style.fill_bottom = engine::ui::theme::accent_gradient_bottom;
+    style.fill = engine::ui::theme::blue;
     style.text = engine::ui::theme::body_text;
     style.label_inset = engine::ui::theme::stroke;
     style.fill_floor = style.radius.top_left;
@@ -153,7 +152,7 @@ progress_state sync_progress(video_export_session &session,
                           phase == video::export_phase::Failed ||
                           phase == video::export_phase::Cancelled;
 
-    session.progress.target = terminal ? 0.0F : 1.0F;
+    session.progress.sync(!terminal);
     advance_fade(frame, session.progress);
 
     if (!terminal) {
@@ -244,11 +243,11 @@ void draw_progress(core::state &game) {
     frame_state &frame = game.ui->frame();
     const progress_state current = sync_progress(session, frame);
 
-    if (session.progress.current <= 0.0F) {
+    if (!session.progress.visible()) {
         return;
     }
 
-    const float opacity = std::min(session.progress.current, 1.0F);
+    const float opacity = session.progress.alpha();
 
     sync_progress_title(session, current.phase, current.terminal);
 

@@ -10,13 +10,17 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/net/lobby.h"
 #include "manotete/game/net/server_browser.h"
+#include "manotete/game/ui/action_group.h"
+#include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/room_count.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
@@ -24,6 +28,7 @@
 namespace manotete::game::ui {
 namespace {
 using engine::ui::frame_state;
+using engine::ui::point;
 using engine::ui::rect;
 using engine::ui::text_align;
 using engine::ui::widget_id;
@@ -103,30 +108,11 @@ bool row_pressed(frame_state &frame, widget_id id, const rect &box,
     const std::string_view address = labels.address;
     const std::string_view players = labels.players;
     const std::string_view latency = labels.latency;
-    engine::ui::widget_state &state = frame.state(id);
-    const bool pressed = engine::ui::pressable(frame, id, box, state, true);
 
-    engine::ui::color face = theme::control;
+    const row_paint paint =
+        list_row(frame, id, box, {.selected = selected}, opacity);
 
-    if (selected) {
-        face = theme::control_hover;
-    } else {
-        face =
-            engine::ui::mix(theme::control, theme::control_hover, state.hover);
-    }
-
-    face = engine::ui::mix(face, theme::control_press, state.press);
-
-    const engine::ui::color line =
-        selected
-            ? theme::accent
-            : engine::ui::mix(theme::border, theme::border_hover, state.hover);
-
-    const engine::ui::corners radius =
-        engine::ui::uniform_corners(theme::control_radius);
-
-    frame.draw->fill_rounded(box, face.scaled_alpha(opacity), radius);
-    frame.draw->stroke(box, line.scaled_alpha(opacity), radius, theme::stroke);
+    const float blend = paint.blend;
 
     const float right_edge = box.right() - row_padding;
 
@@ -169,7 +155,9 @@ bool row_pressed(frame_state &frame, widget_id id, const rect &box,
     };
 
     const engine::ui::text_style name_style = engine::ui::make_text_style(
-        theme::body_size, theme::body_text.scaled_alpha(opacity),
+        theme::body_size,
+        engine::ui::mix(theme::body_text, theme::body_text_hover, blend)
+            .scaled_alpha(opacity),
         text_align::Left, name_height);
 
     const engine::ui::text_style detail_style = engine::ui::make_text_style(
@@ -199,14 +187,14 @@ bool row_pressed(frame_state &frame, widget_id id, const rect &box,
     frame.text->elide(players, players_style, players_box.w, elided);
     frame.text->draw(*frame.draw, elided, players_box, players_style);
 
-    return pressed;
+    return paint.pressed;
 }
 
 void open_add_dialog(join_state &view) {
     view.add_address.clear();
     view.add_error.clear();
     view.add_focus = true;
-    view.add_modal.target = 1.0F;
+    view.add_modal.sync(true);
 }
 
 void open_delete_dialog(core::state &game, join_state &view) {
@@ -227,7 +215,7 @@ void open_delete_dialog(core::state &game, join_state &view) {
     view.delete_text =
         engine::i18n::format(engine::i18n::key::dialogDeleteServer, label);
 
-    view.delete_modal.target = 1.0F;
+    view.delete_modal.sync(true);
 }
 
 void join_selected(core::state &game, join_state &view) {
@@ -252,62 +240,36 @@ void join_selected(core::state &game, join_state &view) {
     }
 }
 
-void draw_toolbar(core::state &game, const rect &area, float opacity,
-                  bool interactive) {
+std::array<std::string_view, 4> toolbar_labels() {
+    return {
+        engine::i18n::tr(engine::i18n::key::commonAdd),
+        engine::i18n::tr(engine::i18n::key::commonRefresh),
+        engine::i18n::tr(engine::i18n::key::commonDelete),
+        engine::i18n::tr(engine::i18n::key::serverJoin),
+    };
+}
+
+/** The server toolbar's four actions form one equal-width group that fills the
+    page and folds onto more rows when the labels grow, so nothing clips or
+    spills past the edge. Here the delete action is a plain neutral button (only
+    the confirmation stays red); Join keeps its primary emphasis. `group`
+   carries the shared width the caller measured for the same band it reserved.
+ */
+void draw_toolbar(core::state &game, const rect &area,
+                  const action_group &group, float opacity, bool interactive) {
     frame_state &frame = game.ui->frame();
     join_state &view = *game.join_view;
 
-    const float top = area.bottom() - toolbar_height;
-    const bool empty = game.settings.lobby_servers.empty();
+    const std::array<std::string_view, 4> labels = toolbar_labels();
 
-    float x = area.x;
-
-    auto draw_action = [&](widget_id id, std::string_view label, bool primary,
-                           bool danger, bool disabled) {
-        const float width =
-            button_width(frame, label, {.size = theme::body_size});
-
-        const rect box{.x = x, .y = top, .w = width, .h = toolbar_height};
-
-        engine::ui::button_style style;
-        style.primary = primary;
-        style.danger = danger;
-        style.disabled = disabled || !interactive;
-        style.alpha = opacity;
-
-        const bool pressed = engine::ui::button(frame, id, box, label, style);
-
-        x += width + action_gap;
-
-        return pressed;
+    const std::array<widget_id, 4> ids{
+        widget_key("join-add"),
+        widget_key("join-refresh"),
+        widget_key("join-delete"),
+        widget_key("join-connect"),
     };
 
-    if (draw_action(widget_key("join-add"),
-                    engine::i18n::tr(engine::i18n::key::commonAdd), false,
-                    false, false)) {
-        game.lobby.message.at(0) = '\0';
-        open_add_dialog(view);
-    }
-
-    if (draw_action(widget_key("join-refresh"),
-                    engine::i18n::tr(engine::i18n::key::commonRefresh), false,
-                    false, empty)) {
-        game.lobby.message.at(0) = '\0';
-        net::refresh_saved_servers(game);
-    }
-
-    if (draw_action(widget_key("join-delete"),
-                    engine::i18n::tr(engine::i18n::key::commonDelete), false,
-                    true, empty)) {
-        game.lobby.message.at(0) = '\0';
-        open_delete_dialog(game, view);
-    }
-
-    const std::string_view join_label =
-        engine::i18n::tr(engine::i18n::key::serverJoin);
-
-    const float join_width =
-        button_width(frame, join_label, {.size = theme::body_size});
+    const bool empty = game.settings.lobby_servers.empty();
 
     const bool incompatible =
         !empty &&
@@ -315,11 +277,49 @@ void draw_toolbar(core::state &game, const rect &area, float opacity,
                           game.settings.lobby_servers.at(view.selected).address)
                 .reach == net::server_reach::Incompatible;
 
-    x = area.right() - join_width;
+    const std::array<bool, 4> disabled{
+        false,
+        empty,
+        empty,
+        empty || incompatible,
+    };
 
-    if (draw_action(widget_key("join-connect"), join_label, true, false,
-                    empty || incompatible)) {
-        join_selected(game, view);
+    const float top = area.bottom() - action_group_band(group, labels.size());
+
+    for (std::size_t index = 0; index < labels.size(); ++index) {
+        const rect box =
+            action_group_cell(group, point{.x = area.x, .y = top}, index);
+
+        engine::ui::button_style style;
+        style.primary = index == 3;
+        style.disabled = disabled.at(index) || !interactive;
+        style.alpha = opacity;
+
+        if (!engine::ui::button(frame, ids.at(index), box, labels.at(index),
+                                style) ||
+            disabled.at(index) || !interactive) {
+            continue;
+        }
+
+        switch (index) {
+        case 0:
+            game.lobby.message.at(0) = '\0';
+            open_add_dialog(view);
+            break;
+        case 1:
+            game.lobby.message.at(0) = '\0';
+            net::refresh_saved_servers(game);
+            break;
+        case 2:
+            game.lobby.message.at(0) = '\0';
+            open_delete_dialog(game, view);
+            break;
+        case 3:
+            join_selected(game, view);
+            break;
+        default:
+            break;
+        }
     }
 }
 } // namespace
@@ -329,18 +329,21 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
     join_state &view = *game.join_view;
 
     const rect area = page_area(frame);
-    const float toolbar_space = toolbar_height + toolbar_gap;
+
+    const std::array<std::string_view, 4> labels = toolbar_labels();
+
+    const action_group group = measure_action_group(
+        frame, area, labels, button_metrics{.size = theme::body_size},
+        action_gap, toolbar_height);
+
+    const float toolbar_space =
+        action_group_band(group, labels.size()) + toolbar_gap;
 
     rect panel = page_body(frame, panel_gap);
     panel.h -= toolbar_space;
 
-    const engine::ui::corners radius =
-        engine::ui::uniform_corners(theme::panel_radius);
-
-    frame.draw->fill_rounded(panel, theme::panel.scaled_alpha(opacity), radius);
-
-    frame.draw->stroke(panel, theme::border.scaled_alpha(opacity), radius,
-                       theme::stroke);
+    engine::ui::panel_surface(
+        frame, panel, {.face = theme::panel, .line = theme::border}, opacity);
 
     const rect content = panel.inset(panel_padding);
 
@@ -441,13 +444,12 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
             {.content_height = list_height, .offset = offset}, opacity);
     }
 
-    draw_toolbar(game, area, opacity, interactive);
+    draw_toolbar(game, area, group, opacity, interactive);
 
     view.click_timer = std::max(0.0F, view.click_timer - frame.dt);
 }
 
 bool server_dialogs_open(const join_state &view) {
-    return view.add_modal.target > 0.0F || view.add_modal.current > 0.0F ||
-           view.delete_modal.target > 0.0F || view.delete_modal.current > 0.0F;
+    return view.add_modal.alive() || view.delete_modal.alive();
 }
 } // namespace manotete::game::ui

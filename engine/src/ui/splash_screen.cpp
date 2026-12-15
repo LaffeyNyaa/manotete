@@ -83,10 +83,9 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
 
     widget_detail::progress_bar_style bar;
     bar.radius = uniform_corners(splash_track_radius);
-    bar.track = theme::input.scaled_alpha(alpha);
+    bar.track = theme::selected.scaled_alpha(alpha);
     bar.border = theme::border.scaled_alpha(alpha);
-    bar.fill_top = theme::accent_gradient_top.scaled_alpha(alpha);
-    bar.fill_bottom = theme::accent_gradient_bottom.scaled_alpha(alpha);
+    bar.fill = theme::blue.scaled_alpha(alpha);
     bar.text = theme::body_text.scaled_alpha(alpha);
     bar.round_percent = false;
 

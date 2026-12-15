@@ -87,13 +87,13 @@ void confirm_create(core::state &game, script_state &state) {
 
     std::ignore = game.data->script_save(created);
     game.script_editor.script_index = game.data->scripts().size() - 1;
-    state.create_modal.target = 0.0F;
+    state.create_modal.sync(false);
     state.create_map_open = false;
 }
 
 void confirm_rename(core::state &game, script_state &state) {
     if (state.rename_index >= game.data->scripts().size()) {
-        state.rename_modal.target = 0.0F;
+        state.rename_modal.sync(false);
         return;
     }
 
@@ -108,7 +108,7 @@ void confirm_rename(core::state &game, script_state &state) {
     }
 
     game.script_editor.script_index = state.rename_index;
-    state.rename_modal.target = 0.0F;
+    state.rename_modal.sync(false);
 }
 
 float name_dialog_height(bool has_error, bool has_map_row) {
@@ -145,7 +145,7 @@ void request_create(script_state &state) {
     state.create_map_open = false;
     state.create_error.clear();
     state.create_focus = true;
-    state.create_modal.target = 1.0F;
+    state.create_modal.sync(true);
 }
 
 void draw_create(core::state &game, frame_state &frame, script_state &state,
@@ -270,7 +270,7 @@ void draw_create(core::state &game, frame_state &frame, script_state &state,
     }
 
     if (action == dialog_action::Cancel) {
-        state.create_modal.target = 0.0F;
+        state.create_modal.sync(false);
         state.create_map_open = false;
     } else if (action == dialog_action::Confirm) {
         confirm_create(game, state);
@@ -281,7 +281,7 @@ void draw_delete(core::state &game, frame_state &frame, script_state &state,
                  bool interactive) {
     advance_fade(frame, state.delete_modal);
 
-    if (state.delete_modal.current <= 0.0F) {
+    if (!state.delete_modal.visible()) {
         return;
     }
 
@@ -295,7 +295,7 @@ void draw_delete(core::state &game, frame_state &frame, script_state &state,
         return;
     }
 
-    state.delete_modal.target = 0.0F;
+    state.delete_modal.sync(false);
 
     if (action != card_dialog_action::Confirm) {
         return;
@@ -328,7 +328,7 @@ void request_rename(core::state &game, script_state &state) {
 
     store_text(state.rename_name, scripts.at(index).name);
 
-    state.rename_modal.target = 1.0F;
+    state.rename_modal.sync(true);
 }
 
 void draw_rename(core::state &game, frame_state &frame, script_state &state,
@@ -405,7 +405,7 @@ void draw_rename(core::state &game, frame_state &frame, script_state &state,
     }
 
     if (action == dialog_action::Cancel) {
-        state.rename_modal.target = 0.0F;
+        state.rename_modal.sync(false);
     } else if (action == dialog_action::Confirm) {
         confirm_rename(game, state);
     }

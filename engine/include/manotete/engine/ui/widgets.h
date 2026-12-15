@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -95,8 +96,8 @@ float caret_opacity(frame_state &frame, widget_state &state, bool focused,
     key or a bare modifier press does not count as typing. */
 bool caret_restart(const frame_state &frame);
 
-/** Draws one tab header of equal width; the selected tab gets the accent
-    underline. */
+/** Draws one tab header of equal width; the selected tab is tinted and gets
+    the primary underline. */
 bool tab(frame_state &frame, widget_id id, const rect &box,
          std::string_view label, bool selected);
 
@@ -108,10 +109,18 @@ bool dropdown_button(frame_state &frame, widget_id id, const rect &box,
 
 /** Draws the option panel of a dropdown below its value button; `reveal` fades
     and slides the panel in from 0 (closed) to 1 (open) and `opacity` fades it
-    with the chrome around it. */
+    with the chrome around it. `current` marks the option already chosen, so the
+    panel tints that row like any other selected row; an unset one marks none.
+    Rows glide their hover tint like every other state color; `appear` is set on
+    the first frame of a visit to the panel, whose rows had no chance to cool
+    down while the panel went undrawn between visits, so a leftover tint can not
+    ghost onto the reopening frame.
+ */
 void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
                     const std::vector<std::string> &options, float reveal,
-                    float opacity = 1.0F);
+                    float opacity = 1.0F,
+                    std::optional<std::size_t> current = std::nullopt,
+                    bool appear = false);
 
 /** Tracks presses on the fully open option panel and reports the picked index,
     or -1 while nothing was picked. */
@@ -124,29 +133,6 @@ rect dropdown_panel_box(const frame_state &frame, const rect &value_box,
                         std::size_t option_count, float reveal = 1.0F);
 
 void progress_bar(frame_state &frame, const rect &box, float fraction);
-
-struct card_style {
-    gpu::texture_id image = gpu::texture_none;
-    float image_aspect = 0.0F;
-    std::string_view name;
-    bool selected = false;
-    bool disabled = false;
-    bool deletable = false;
-    bool plus = false;
-
-    /** Fades the whole card, hover and press feedback included; the card only
-        takes input once it is fully opaque, so a card still fading in can
-        neither be clicked nor look disabled. */
-    float opacity = 1.0F;
-};
-
-struct card_result {
-    bool pressed = false;
-    bool deleted = false;
-};
-
-card_result card(frame_state &frame, widget_id id, const rect &box,
-                 const card_style &style);
 
 /** Draws the dimmed backdrop of a modal dialog; `opacity` fades it with the
     dialog itself. */

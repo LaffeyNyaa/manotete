@@ -27,6 +27,7 @@
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
+#include "manotete/game/ui/thumbnail_reveal.h"
 
 namespace manotete::game::ui {
 namespace {
@@ -112,8 +113,8 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
     core::character_editor_state &editor = game.character_editor;
     const bool has_message = editor.message.at(0) != '\0';
 
-    const engine::ui::text_style message_style =
-        engine::ui::make_text_style(18, engine::ui::theme::body_text);
+    const engine::ui::text_style message_style = engine::ui::make_text_style(
+        engine::ui::theme::body_size, engine::ui::theme::body_text);
 
     const float message_line = frame.text->line_height(message_style);
     const float message_block = has_message ? body_gap + message_line : 0.0F;
@@ -291,18 +292,12 @@ void draw_expressions(core::state &game, frame_state &frame,
         .h = metrics.grid_height,
     };
 
-    if (!assets_ready) {
-        view.expressions_fade.current = 0.0F;
-        view.expressions_fade.target = 0.0F;
-    } else {
-        view.expressions_fade.target = 1.0F;
-    }
-
-    advance_fade(frame, view.expressions_fade);
+    const float reveal = advance_thumbnail_reveal(frame, view.expressions_fade,
+                                                  assets_ready, true);
 
     if (!assets_ready) {
-        const float line = frame.text->line_height(
-            engine::ui::make_text_style(18, engine::ui::theme::body_text));
+        const float line = frame.text->line_height(engine::ui::make_text_style(
+            engine::ui::theme::body_size, engine::ui::theme::body_text));
 
         label(frame,
               {
@@ -348,8 +343,7 @@ void draw_expressions(core::state &game, frame_state &frame,
         const card_grid_result result =
             draw_card_grid(frame, "expr-card", grid_area, cards,
                            engine::i18n::tr(engine::i18n::key::expressionNew),
-                           default_card_grid_style, &view.expressions,
-                           view.expressions_fade.current);
+                           default_card_grid_style, &view.expressions, reveal);
 
         if (result.moved_from != no_card && result.moved_to != no_card) {
             entry.expression_move(result.moved_from, result.moved_to);

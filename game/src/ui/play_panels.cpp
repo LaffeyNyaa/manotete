@@ -15,6 +15,7 @@
 #include "manotete/engine/core/hash.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -25,6 +26,7 @@
 #include "manotete/game/play/driver.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/play/rules.h"
+#include "manotete/game/ui/card_surface.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
@@ -43,7 +45,6 @@ float draw_empty(frame_state &frame, const rect &body, std::string_view text,
                  float opacity);
 
 namespace {
-using engine::ui::corners;
 using engine::ui::text_align;
 using engine::ui::text_style;
 
@@ -252,9 +253,6 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
             continue;
         }
 
-        const corners radius =
-            engine::ui::uniform_corners(engine::ui::theme::card_radius);
-
         const rect card{
             .x = x,
             .y = y,
@@ -262,57 +260,21 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
             .h = character_card_height,
         };
 
-        frame.draw->fill_rounded(
-            card, engine::ui::theme::surface.scaled_alpha(opacity), radius);
+        const card_geometry geom = card_geometry_for(card);
 
-        frame.draw->stroke(card,
-                           engine::ui::theme::border.scaled_alpha(opacity),
-                           radius, engine::ui::theme::stroke);
+        draw_card_face(frame, geom, {.opacity = opacity});
 
-        const rect content{
-            .x = card.x + engine::ui::theme::stroke,
-            .y = card.y + engine::ui::theme::stroke,
-            .w = card.w - (engine::ui::theme::stroke * 2.0F),
-            .h = card.h - (engine::ui::theme::stroke * 2.0F),
-        };
+        draw_portrait(game, frame, state, player, geom.face, opacity);
 
-        draw_portrait(game, frame, state, player, content, opacity);
-
-        const rect bar{
-            .x = content.x,
-            .y = content.bottom() - character_bar_height,
-            .w = content.w,
-            .h = character_bar_height,
-        };
-
-        const corners bar_radius{
-            .top_left = 0.0F,
-            .top_right = 0.0F,
-            .bottom_right = engine::ui::theme::card_radius - 1.0F,
-            .bottom_left = engine::ui::theme::card_radius - 1.0F,
-        };
-
-        frame.draw->fill_rounded(
-            bar, engine::ui::theme::card_bar.scaled_alpha(opacity), bar_radius);
-
-        frame.draw->fill(
+        draw_card_bar(
+            frame, geom,
             {
-                .x = content.x,
-                .y = bar.y - engine::ui::theme::stroke,
-                .w = content.w,
-                .h = engine::ui::theme::stroke,
-            },
-            engine::ui::theme::card_bar_line.scaled_alpha(opacity));
-
-        text_style name_style = engine::ui::make_text_style(
-            static_cast<int>(engine::ui::theme::body_size),
-            engine::ui::theme::body_text.scaled_alpha(opacity),
-            text_align::Center, character_bar_height);
-
-        name_style.ellipsis = true;
-
-        frame.text->draw(*frame.draw, display_character_name(player), bar,
-                         name_style);
+                .name = display_character_name(player),
+                .height = character_bar_height,
+                .font = static_cast<int>(engine::ui::theme::body_size),
+                .ellipsis = true,
+                .opacity = opacity,
+            });
 
         const rect nickname_body{
             .x = card.x,
@@ -429,14 +391,14 @@ void reset_hidden_modals(play::room &room, play_state &state) {
 /** The admin panel, guarded against the modals that stack above it. */
 void draw_admin_layer(core::state &game, frame_state &frame, play_state &state,
                       const panel_flags &flags) {
-    if (state.admin.current <= 0.0F) {
+    if (!state.admin.visible()) {
         return;
     }
 
     std::optional<input_block> modal_guard;
 
     if (flags.login || flags.kick || flags.broadcast || flags.bots ||
-        flags.bots_add || state.script.current > 0.0F) {
+        flags.bots_add || state.script.visible()) {
         modal_guard.emplace(frame);
     }
 
@@ -627,7 +589,7 @@ void draw_play_panels(core::state &game, frame_state &frame,
 
     draw_admin_layer(game, frame, state, flags);
 
-    if (state.admin_login.current > 0.0F) {
+    if (state.admin_login.visible()) {
         frame.popups.emplace_back([&game, &frame, &state, login_open,
                                    focus = login_open && !login_was_open] {
             draw_login_modal(game, frame, state, login_open, focus);

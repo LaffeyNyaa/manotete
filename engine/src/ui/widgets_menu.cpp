@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -38,10 +39,10 @@ bool dropdown_button(frame_state &frame, widget_id id, const rect &box,
 
     color text = mix(theme::body_text, theme::body_text_hover, state.hover);
 
-    if (open) {
-        face = theme::control_hover;
-        line = theme::border_strong;
-    }
+    const float opened = approach_select(frame, state, open);
+
+    face = mix(face, theme::control_hover, opened);
+    line = mix(line, theme::border_strong, opened);
 
     face = mix(theme::control_disabled, face, on);
     line = mix(theme::border_disabled, line, on);
@@ -51,10 +52,11 @@ bool dropdown_button(frame_state &frame, widget_id id, const rect &box,
     frame.draw->stroke(box, line.scaled_alpha(alpha), radius, theme::stroke);
 
     label_centered(frame, box.inset(theme::stroke, 0.0F, theme::stroke, 0.0F),
-                   label, 18, text.scaled_alpha(alpha));
+                   label, theme::body_size, text.scaled_alpha(alpha));
 
     text_style arrow = make_text_style(
-        18, mix(theme::disabled_text, theme::secondary, on).scaled_alpha(alpha),
+        theme::body_size,
+        mix(theme::disabled_text, theme::secondary, on).scaled_alpha(alpha),
         text_align::Center);
 
     arrow.line_height = box.h;
@@ -68,7 +70,6 @@ bool dropdown_button(frame_state &frame, widget_id id, const rect &box,
 
 namespace {
 constexpr float dropdown_item_height = 38.0F;
-constexpr float dropdown_radius = 8.0F;
 
 /** The wheel and the pan scroll every scrollable panel to its target with the
     same glide, so the dropdown and a generic scroll area never feel different.
@@ -295,6 +296,76 @@ float update_scroll(frame_state &frame, widget_id id, widget_state &state,
 
     return state.scroll_shown;
 }
+
+/** One option row's geometry, bundled so a call cannot swap the painted and
+    the clipped rectangle it draws into. */
+struct dropdown_row_geometry {
+    rect row;
+    rect visible_row;
+    corners highlight_radius;
+    bool painted = false;
+};
+
+/** The glide and paint of one dropdown option row. Hover and press approach
+    even while the row is scrolled out, so a row scrolled back in never shows
+    a stale tint, and `appear` clears the tint the frame the panel opens so a
+    reopen never ghosts the last hovered row. */
+void dropdown_row(frame_state &frame, widget_id item_id,
+                  const dropdown_row_geometry &geometry, std::string_view text,
+                  float alpha, bool hot, bool current_row, bool appear) {
+    widget_state &item_state = frame.state(item_id);
+
+    if (appear) {
+        item_state.hover = 0.0F;
+    }
+
+    frame.approach(item_state.hover, {
+                                         .target = hot ? 1.0F : 0.0F,
+                                         .speed = hover_speed,
+                                     });
+
+    const bool held = hot && frame.mouse_down && frame.pressed_id == item_id;
+
+    frame.approach(item_state.press, {
+                                         .target = held ? 1.0F : 0.0F,
+                                         .speed = card_press_speed,
+                                     });
+
+    if (!geometry.painted) {
+        return;
+    }
+
+    const float blend = approach_select(frame, item_state, current_row);
+
+    const auto fade = [alpha](const color &value) {
+        return value.scaled_alpha(alpha);
+    };
+
+    if (blend > 0.004F) {
+        frame.draw->fill_rounded(geometry.visible_row,
+                                 fade(theme::selected.scaled_alpha(blend)),
+                                 geometry.highlight_radius);
+
+        frame.draw->stroke(geometry.visible_row,
+                           fade(theme::border_strong.scaled_alpha(blend)),
+                           geometry.highlight_radius, theme::stroke);
+    }
+
+    if (item_state.hover > 0.004F) {
+        const color highlight =
+            mix(theme::control_hover, theme::control_press, item_state.press);
+
+        frame.draw->fill_rounded(geometry.visible_row,
+                                 fade(highlight.scaled_alpha(item_state.hover)),
+                                 geometry.highlight_radius);
+    }
+
+    const float lit = std::max(blend, item_state.hover);
+
+    label_centered(frame, geometry.row.inset(12.0F, 0.0F, 12.0F, 0.0F), text,
+                   theme::body_size,
+                   fade(mix(theme::body_text, theme::body_text_hover, lit)));
+}
 } // namespace
 
 rect dropdown_panel_box(const frame_state &frame, const rect &value_box,
@@ -305,7 +376,8 @@ rect dropdown_panel_box(const frame_state &frame, const rect &value_box,
 
 void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
                     const std::vector<std::string> &options, float reveal,
-                    float opacity) {
+                    float opacity, std::optional<std::size_t> current,
+                    bool appear) {
     const float shown = std::clamp(reveal, 0.0F, 1.0F);
     const float tone = std::clamp(opacity, 0.0F, 1.0F);
     const float alpha = shown * tone;
@@ -328,7 +400,7 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
 
     frame.popup_wheel_area = panel;
 
-    const corners radius = uniform_corners(dropdown_radius);
+    const corners radius = uniform_corners(theme::panel_radius);
 
     const auto fade = [alpha](const color &value) {
         return value.scaled_alpha(alpha);
@@ -336,8 +408,7 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
 
     frame.draw->fill_rounded(panel, fade(theme::dialog), radius);
 
-    frame.draw->stroke(panel, fade(theme::border_strong), radius,
-                       theme::stroke);
+    frame.draw->stroke(panel, fade(theme::border), radius, theme::stroke);
 
     frame.draw->push_clip(inner);
 
@@ -346,7 +417,7 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
     const visible_rows rows = visible_row_range(
         options.size(), {.offset = offset, .height = inner.h});
 
-    for (std::size_t index = rows.begin; index < rows.end; ++index) {
+    for (std::size_t index = 0; index < options.size(); ++index) {
         const rect row{
             .x = inner.x,
             .y = inner.y - offset +
@@ -355,42 +426,32 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
             .h = dropdown_item_height,
         };
 
-        const rect visible_row = row.intersect(inner);
-        const bool hot = !frame.blocked && visible_row.contains(frame.mouse);
+        const bool painted = row.bottom() > inner.y && row.y < inner.bottom();
 
-        const widget_id item_id =
-            (id * 31U) + static_cast<widget_id>(index) + 1U;
+        const float corner = theme::panel_radius - theme::stroke;
 
-        widget_state &item_state = frame.state(item_id);
+        const rect visible_row = painted ? row.intersect(inner) : rect{};
 
-        const bool held =
-            hot && frame.mouse_down && frame.pressed_id == item_id;
+        const corners highlight_radius{
+            .top_left = index == rows.begin ? corner : 0.0F,
+            .top_right = index == rows.begin ? corner : 0.0F,
+            .bottom_right = index + 1 == rows.end ? corner : 0.0F,
+            .bottom_left = index + 1 == rows.end ? corner : 0.0F,
+        };
 
-        frame.approach(item_state.press, {
-                                             .target = held ? 1.0F : 0.0F,
-                                             .speed = card_press_speed,
-                                         });
+        const dropdown_row_geometry geometry{
+            .row = row,
+            .visible_row = visible_row,
+            .highlight_radius = highlight_radius,
+            .painted = painted,
+        };
 
-        if (hot || item_state.press > 0.0F) {
-            const float corner = dropdown_radius - theme::stroke;
+        const bool hot = painted && !frame.blocked &&
+                         geometry.visible_row.contains(frame.mouse);
 
-            const corners highlight_radius{
-                .top_left = index == rows.begin ? corner : 0.0F,
-                .top_right = index == rows.begin ? corner : 0.0F,
-                .bottom_right = index + 1 == rows.end ? corner : 0.0F,
-                .bottom_left = index + 1 == rows.end ? corner : 0.0F,
-            };
-
-            const color highlight = mix(theme::control_hover,
-                                        theme::control_press, item_state.press);
-
-            frame.draw->fill_rounded(visible_row, fade(highlight),
-                                     highlight_radius);
-        }
-
-        label_centered(frame, row.inset(12.0F, 0.0F, 12.0F, 0.0F),
-                       options.at(index), 18,
-                       fade(hot ? theme::body_text_hover : theme::body_text));
+        dropdown_row(frame, (id * 31U) + static_cast<widget_id>(index) + 1U,
+                     geometry, options.at(index), alpha, hot,
+                     current.has_value() && index == *current, appear);
     }
 
     // The panel is not a scroll_area, so it pops the clip it pushed here and
@@ -404,12 +465,14 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
             scrollbar_hit_rect(metrics, frame.touch.finger_down)
                 .contains(frame.mouse);
 
+        approach_bar(frame, state, bar_hot, state.dragging);
+
         paint_scrollbar(*frame.draw, metrics,
                         {
                             .offset = offset,
                             .alpha = alpha,
-                            .hot = bar_hot,
-                            .dragging = state.dragging,
+                            .hover = state.bar_hover,
+                            .drag = state.bar_drag,
                         });
     }
 }
@@ -485,227 +548,14 @@ int dropdown_panel_pick(frame_state &frame, widget_id id, const rect &value_box,
 void progress_bar(frame_state &frame, const rect &box, float fraction) {
     progress_bar_style style;
     style.radius = uniform_corners(box.h * 0.5F);
-    style.track = theme::input;
+    style.track = theme::selected;
     style.border = theme::border;
-    style.fill_top = theme::accent_gradient_top;
-    style.fill_bottom = theme::accent_gradient_bottom;
+    style.fill = theme::blue;
     style.text = theme::body_text;
     style.label_inset = theme::stroke;
     style.fill_floor = style.radius.top_left;
 
     draw_progress_bar(*frame.draw, *frame.text, box, fraction, style);
-}
-
-namespace {
-/** What the pointer phase of a card decided, so the paint phase can react
-    without re-deriving the press, hover and delete-cross state. */
-struct card_feedback {
-    bool over_delete = false;
-    rect delete_box{};
-};
-
-card_feedback update_card_interaction(frame_state &frame, widget_state &state,
-                                      widget_id id, const rect &box,
-                                      const card_style &style,
-                                      card_result &result) {
-    const float opacity = std::clamp(style.opacity, 0.0F, 1.0F);
-    const bool enabled = !style.disabled;
-    const bool interactive = enabled && opacity >= 1.0F;
-
-    const rect delete_box = {
-        .x = box.right() - delete_margin - delete_size,
-        .y = box.y + delete_margin,
-        .w = delete_size,
-        .h = delete_size,
-    };
-
-    bool over_delete = false;
-
-    if (style.deletable && interactive && frame.hot(delete_box) &&
-        frame.mouse_pressed && frame.pressed_id == 0) {
-        frame.pressed_id = id;
-        state.dragging = true;
-        over_delete = true;
-    }
-
-    // The press decides which action the release completes, so dragging from
-    // the body onto the cross must not delete and the other way must not open.
-    if (frame.pressed_id == id && frame.mouse_down && style.deletable &&
-        state.dragging && interactive && frame.hot(delete_box)) {
-        over_delete = true;
-    }
-
-    if (frame.mouse_released && frame.pressed_id == id) {
-        frame.pressed_id = 0;
-
-        const bool delete_armed = state.dragging;
-        state.dragging = false;
-
-        if (interactive) {
-            if (delete_armed && frame.hot(delete_box)) {
-                result.deleted = true;
-            } else if (!delete_armed && frame.hot(box)) {
-                result.pressed = true;
-            }
-        }
-    }
-
-    const bool hot = interactive && frame.hot(box);
-
-    frame.approach(state.hover, {
-                                    .target = hot && !over_delete ? 1.0F : 0.0F,
-                                    .speed = hover_speed,
-                                });
-
-    const bool held = interactive && frame.mouse_down &&
-                      frame.pressed_id == id && !over_delete;
-
-    frame.approach(state.press,
-                   {.target = held ? 1.0F : 0.0F, .speed = card_press_speed});
-
-    if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
-        frame.pressed_id = id;
-        state.dragging = false;
-    }
-
-    return {.over_delete = over_delete, .delete_box = delete_box};
-}
-} // namespace
-
-card_result card(frame_state &frame, widget_id id, const rect &box,
-                 const card_style &style) {
-    widget_state &state = frame.state(id);
-    card_result result;
-    const float opacity = std::clamp(style.opacity, 0.0F, 1.0F);
-    const bool enabled = !style.disabled;
-
-    const auto fade = [opacity](const color &value) {
-        return value.scaled_alpha(opacity);
-    };
-
-    const card_feedback feedback =
-        update_card_interaction(frame, state, id, box, style, result);
-
-    const bool over_delete = feedback.over_delete;
-    const rect &delete_box = feedback.delete_box;
-
-    const corners radius = uniform_corners(theme::card_radius);
-    color line = theme::border;
-
-    if (style.selected) {
-        line = theme::accent;
-    } else if (state.press > 0.0F) {
-        line = mix(line, theme::accent_deep, state.press);
-    } else {
-        line = mix(line, theme::border_hover, state.hover);
-    }
-
-    if (!enabled) {
-        line = theme::border;
-    }
-
-    frame.draw->fill_gradient(box, fade(theme::card_top), fade(theme::surface),
-                              radius);
-
-    if (style.image != gpu::texture_none) {
-        image_style picture;
-        picture.radius = uniform_corners(theme::card_radius);
-
-        picture.tint = (enabled ? color{.r = 255, .g = 255, .b = 255, .a = 255}
-                                : color{.r = 255, .g = 255, .b = 255, .a = 115})
-
-                           .scaled_alpha(opacity);
-
-        frame.draw->image(style.image, box, picture, style.image_aspect);
-    }
-
-    if (state.hover > 0.0F) {
-        frame.draw->fill_rounded(
-            box.inset(theme::stroke),
-            color{
-                .r = 255,
-                .g = 255,
-                .b = 255,
-                .a = static_cast<std::uint8_t>(state.hover * 0.16F * 255.0F *
-                                               opacity),
-            },
-            uniform_corners(theme::card_radius - theme::stroke));
-    }
-
-    if (state.press > 0.0F) {
-        frame.draw->fill_rounded(
-            box.inset(theme::stroke),
-            color{
-                .r = 0,
-                .g = 0,
-                .b = 0,
-                .a = static_cast<std::uint8_t>(state.press * 0.24F * 255.0F *
-                                               opacity),
-            },
-            uniform_corners(theme::card_radius - theme::stroke));
-    }
-
-    if (!style.name.empty()) {
-        const float bar_height = 28.0F;
-
-        const rect bar{
-            .x = box.x + theme::stroke,
-            .y = box.bottom() - theme::stroke - bar_height,
-            .w = box.w - (theme::stroke * 2.0F),
-            .h = bar_height,
-        };
-
-        const corners bar_radius{
-            .top_left = 0.0F,
-            .top_right = 0.0F,
-            .bottom_right = theme::card_radius - theme::stroke,
-            .bottom_left = theme::card_radius - theme::stroke,
-        };
-
-        frame.draw->fill_rounded(bar, fade(theme::card_bar), bar_radius);
-
-        frame.draw->fill(
-            {.x = bar.x, .y = bar.y, .w = bar.w, .h = theme::stroke},
-            fade(theme::card_bar_line));
-
-        text_style name_style = make_text_style(
-            theme::card_name_size, fade(theme::body_text), text_align::Center);
-
-        name_style.line_height = bar_height;
-
-        frame.text->draw(*frame.draw, style.name,
-                         bar.inset(4.0F, 0.0F, 4.0F, 0.0F), name_style);
-    }
-
-    if (style.plus) {
-        text_style plus_style =
-            make_text_style(56, fade(rgb(0xB23A46)), text_align::Center);
-
-        plus_style.line_height = box.h;
-        frame.text->draw(*frame.draw, "+", box, plus_style);
-    }
-
-    frame.draw->stroke(box, fade(line), radius, theme::stroke);
-
-    if (style.deletable && enabled) {
-        const corners delete_radius = uniform_corners(theme::control_radius);
-        color face = theme::accent_press;
-        color cross = theme::body_text;
-
-        if (over_delete) {
-            face = theme::accent;
-            cross = theme::on_accent;
-        }
-
-        frame.draw->fill_rounded(delete_box, fade(face), delete_radius);
-
-        frame.draw->stroke(delete_box, fade(theme::accent_deep), delete_radius,
-                           theme::stroke);
-
-        label_centered(frame, delete_box, "\xC3\x97", 16, fade(cross));
-    }
-
-    return result;
 }
 
 void modal_backdrop(frame_state &frame, float opacity) {
@@ -753,12 +603,14 @@ void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
                      scrollbar_hit_rect(metrics, frame.touch.finger_down)
                          .contains(frame.mouse);
 
+    approach_bar(frame, state, hot, state.dragging);
+
     paint_scrollbar(*frame.draw, metrics,
                     {
                         .offset = view.offset,
                         .alpha = alpha,
-                        .hot = hot,
-                        .dragging = state.dragging,
+                        .hover = state.bar_hover,
+                        .drag = state.bar_drag,
                     });
 }
 

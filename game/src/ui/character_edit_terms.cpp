@@ -10,12 +10,14 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/ui/character_edit_form.h"
 #include "manotete/game/ui/character_edit_layout.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
@@ -23,80 +25,13 @@
 
 namespace manotete::game::ui {
 namespace {
-using engine::ui::color;
-using engine::ui::corners;
 using engine::ui::frame_state;
 using engine::ui::rect;
-using engine::ui::text_align;
-using engine::ui::text_style;
-using engine::ui::widget_id;
 using engine::ui::widget_key;
-using engine::ui::widget_state;
 
 constexpr float term_row_gap = 8.0F;
 constexpr float terms_panel_width = 640.0F;
 constexpr float side_button_extra = 8.0F;
-constexpr float hover_speed = 8.0F;
-constexpr float press_speed = 14.0F;
-constexpr int label_size = 16;
-
-const color delete_background = engine::ui::rgb(0xA61C28);
-const color delete_active = engine::ui::rgb(0x5E0A10);
-
-/** Draws a button with the red danger face of the delete controls, faded with
-    the modal around it. */
-bool danger_button(frame_state &frame, widget_id id, const rect &box,
-                   std::string_view label_text, float opacity) {
-    widget_state &state = frame.state(id);
-    const bool hot = frame.hot(box);
-
-    frame.approach(state.hover, engine::ui::glide{
-                                    .target = hot ? 1.0F : 0.0F,
-                                    .speed = hover_speed,
-                                });
-
-    const bool held = frame.mouse_down && frame.pressed_id == id;
-
-    frame.approach(state.press, engine::ui::glide{
-                                    .target = held ? 1.0F : 0.0F,
-                                    .speed = press_speed,
-                                });
-
-    const float alpha = std::clamp(opacity, 0.0F, 1.0F);
-
-    const color face =
-        engine::ui::mix(engine::ui::mix(delete_background,
-                                        engine::ui::theme::accent, state.hover),
-                        delete_active, state.press);
-
-    const corners radius =
-        engine::ui::uniform_corners(engine::ui::theme::control_radius);
-
-    frame.draw->fill_rounded(box, face.scaled_alpha(alpha), radius);
-
-    frame.draw->stroke(box, engine::ui::theme::accent_deep.scaled_alpha(alpha),
-                       radius, engine::ui::theme::stroke);
-
-    text_style style = engine::ui::make_text_style(
-        18, engine::ui::theme::body_text, text_align::Center, box.h);
-
-    style.tint = style.tint.scaled_alpha(alpha);
-
-    frame.text->draw(*frame.draw, label_text, box, style);
-
-    bool pressed = false;
-
-    if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
-        frame.pressed_id = id;
-    }
-
-    if (frame.mouse_released && frame.pressed_id == id) {
-        frame.pressed_id = 0;
-        pressed = frame.hot(box);
-    }
-
-    return pressed;
-}
 } // namespace
 
 void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
@@ -112,8 +47,8 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     const bool at_capacity = count >= data::term_capacity;
     const bool has_notice = empty || at_capacity;
 
-    const float line = frame.text->line_height(
-        engine::ui::make_text_style(18, engine::ui::theme::secondary));
+    const float line = frame.text->line_height(engine::ui::make_text_style(
+        engine::ui::theme::body_size, engine::ui::theme::secondary));
 
     const float notice_height = has_notice ? term_row_gap + line : 0.0F;
 
@@ -134,20 +69,18 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     const float height = dialog_content_top + fixed_body + list_height +
                          dialog_padding + engine::ui::theme::stroke;
 
-    const float alpha = engine::ui::modal_alpha(opacity);
-    const bool ready = interactive && alpha >= 1.0F;
+    const dialog_shell shell(frame,
+                             {
+                                 .width = terms_panel_width,
+                                 .height = height,
+                                 .margin = page_padding_y,
+                             },
+                             engine::i18n::tr(engine::i18n::key::termsTitle),
+                             opacity, interactive && opacity >= 1.0F);
 
-    const rect box =
-        engine::ui::panel_box(frame, {
-                                         .width = terms_panel_width,
-                                         .height = height,
-                                         .margin = page_padding_y,
-                                     });
-
-    const engine::ui::modal_scope guard{frame, alpha, !ready};
-
-    const rect content = dialog_panel(
-        frame, box, engine::i18n::tr(engine::i18n::key::termsTitle), alpha);
+    const float alpha = shell.alpha();
+    const rect content = shell.content();
+    const bool ready = shell.ready();
 
     const rect list_box{
         .x = content.x,
@@ -194,7 +127,8 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
               .w = input_width,
               .h = header_row_height,
           },
-          engine::i18n::tr(engine::i18n::key::termsSource), label_size,
+          engine::i18n::tr(engine::i18n::key::termsSource),
+          engine::ui::theme::small_size,
           engine::ui::theme::secondary.scaled_alpha(alpha));
 
     label(frame,
@@ -204,7 +138,8 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
               .w = input_width,
               .h = header_row_height,
           },
-          engine::i18n::tr(engine::i18n::key::termsTarget), label_size,
+          engine::i18n::tr(engine::i18n::key::termsTarget),
+          engine::ui::theme::small_size,
           engine::ui::theme::secondary.scaled_alpha(alpha));
 
     const bool scrollable = rows_height > list_height;
@@ -231,9 +166,20 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
             .h = engine::ui::row_height,
         };
 
-        if (frame.hot(row)) {
-            frame.draw->fill(
-                row, engine::ui::theme::control_hover.scaled_alpha(alpha));
+        // The row band is no widget of its own, so its hover eases on a state
+        // slot keyed by the row, the way every lit band in the game does.
+        engine::ui::widget_state &band =
+            frame.state(widget_key("term-row", index));
+
+        frame.approach(band.hover,
+                       engine::ui::glide{
+                           .target = frame.hot(row) ? 1.0F : 0.0F,
+                           .speed = engine::ui::widget_detail::hover_speed,
+                       });
+
+        if (band.hover > 0.004F) {
+            frame.draw->fill(row, engine::ui::theme::control_hover.scaled_alpha(
+                                      alpha * band.hover));
         }
 
         engine::ui::text_input(
@@ -257,9 +203,10 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
             .h = row.h,
         };
 
-        if (danger_button(frame, widget_key("term-delete", index), remove_box,
-                          engine::i18n::tr(engine::i18n::key::commonDelete),
-                          alpha)) {
+        if (engine::ui::button(
+                frame, widget_key("term-delete", index), remove_box,
+                engine::i18n::tr(engine::i18n::key::commonDelete),
+                {.danger = true, .alpha = alpha})) {
             entry->term_remove(index);
             break;
         }
@@ -282,7 +229,8 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
         label(frame, notice,
               engine::i18n::tr(empty ? engine::i18n::key::termsEmpty
                                      : engine::i18n::key::termsLimit),
-              18, engine::ui::theme::secondary.scaled_alpha(alpha));
+              engine::ui::theme::body_size,
+              engine::ui::theme::secondary.scaled_alpha(alpha));
     }
 
     const float footer_top = list_box.bottom() + notice_height + message_gap;

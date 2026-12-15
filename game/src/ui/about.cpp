@@ -13,16 +13,17 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/about/document.h"
 #include "manotete/game/about/licenses_embedded.h"
 #include "manotete/game/core/state.h"
+#include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
 namespace {
 using engine::ui::color;
-using engine::ui::corners;
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -202,31 +203,17 @@ float measured_document(frame_state &frame, about_state &state,
     return state.document_text_height;
 }
 
-/** The selected row keeps an accent face so the current document is obvious at
-    a glance even while the list scrolls. */
+/** The selected row glides into a tinted face and a stronger stroke so the
+    current document is obvious at a glance without ever switching hard. */
 bool draw_row(frame_state &frame, widget_id id, const rect &box,
               std::string_view label, bool selected) {
-    engine::ui::widget_state &widget = frame.state(id);
-    const bool pressed = engine::ui::pressable(frame, id, box, widget, true);
-
-    color face = selected ? theme::accent_soft
-                          : engine::ui::mix(theme::control,
-                                            theme::control_hover, widget.hover);
-
-    face = engine::ui::mix(face, theme::control_press, widget.press);
-
-    const color line =
-        selected
-            ? theme::accent
-            : engine::ui::mix(theme::border, theme::border_hover, widget.hover);
-
-    const corners radius = engine::ui::uniform_corners(theme::control_radius);
-
-    frame.draw->fill_rounded(box, face, radius);
-    frame.draw->stroke(box, line, radius, theme::stroke);
+    const row_paint paint = list_row(frame, id, box, {.selected = selected});
+    const float blend = paint.blend;
 
     text_style style = engine::ui::make_text_style(
-        row_font, theme::body_text, text_align::Left, row_height);
+        row_font,
+        engine::ui::mix(theme::body_text, theme::body_text_hover, blend),
+        text_align::Left, row_height);
 
     style.ellipsis = true;
 
@@ -234,7 +221,7 @@ bool draw_row(frame_state &frame, widget_id id, const rect &box,
                      box.inset(row_text_padding, 0.0F, row_text_padding, 0.0F),
                      style);
 
-    return pressed;
+    return paint.pressed;
 }
 
 /** Selecting another document returns it to the top; the scroll offset lives
@@ -275,23 +262,23 @@ void update_document(about_state &state) {
         state.document = wanted;
         state.document_ready = false;
         state.document_phase = about_document_phase::In;
-        state.document_fade.target = 1.0F;
+        state.document_fade.sync(true);
         state.document_fade.speed = 1.0F / about_document_fade_in_seconds;
     } else if (wanted != state.document) {
-        if (state.document_fade.current <= 0.0F) {
+        if (!state.document_fade.visible()) {
             state.document = wanted;
             state.document_ready = false;
             state.document_phase = about_document_phase::In;
-            state.document_fade.target = 1.0F;
+            state.document_fade.sync(true);
             state.document_fade.speed = 1.0F / about_document_fade_in_seconds;
         } else {
             state.document_phase = about_document_phase::Out;
-            state.document_fade.target = 0.0F;
+            state.document_fade.sync(false);
             state.document_fade.speed = 1.0F / about_document_fade_out_seconds;
         }
     } else if (state.document_phase == about_document_phase::Out) {
         state.document_phase = about_document_phase::In;
-        state.document_fade.target = 1.0F;
+        state.document_fade.sync(true);
         state.document_fade.speed = 1.0F / about_document_fade_in_seconds;
     }
 
@@ -503,7 +490,7 @@ void draw_about(core::state &game) {
         reset_text_scroll(frame, state);
     }
 
-    const float alpha = std::clamp(state.document_fade.current, 0.0F, 1.0F);
+    const float alpha = state.document_fade.alpha();
 
     const license_row &row =
         license_rows.at(static_cast<std::size_t>(state.document));

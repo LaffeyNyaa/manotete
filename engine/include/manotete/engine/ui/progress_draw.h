@@ -14,8 +14,7 @@ struct progress_bar_style {
     corners radius;
     color track;
     color border;
-    color fill_top;
-    color fill_bottom;
+    color fill;
     color text;
 
     /** Inset of the percentage label; the line height shrinks by twice this. */

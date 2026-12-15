@@ -56,15 +56,14 @@ void draw_voice_status(core::state &game, frame_state &frame,
             state.voice_status_swapping = false;
         } else {
             state.voice_status_next = desired;
-            state.voice_status.target = 0.0F;
+            state.voice_status.sync(false);
             advance_fade(frame, state.voice_status);
 
-            if (state.voice_status.current <= 0.0F) {
+            if (!state.voice_status.visible()) {
                 state.voice_status_text = state.voice_status_next;
                 state.voice_status_swapping = false;
 
-                state.voice_status.target =
-                    state.voice_status_text.empty() ? 0.0F : 1.0F;
+                state.voice_status.sync(!state.voice_status_text.empty());
 
                 advance_fade(frame, state.voice_status);
             }
@@ -72,10 +71,10 @@ void draw_voice_status(core::state &game, frame_state &frame,
             return;
         }
     } else if (desired != state.voice_status_text) {
-        if (state.voice_status.current > 0.0F) {
+        if (state.voice_status.visible()) {
             state.voice_status_swapping = true;
             state.voice_status_next = desired;
-            state.voice_status.target = 0.0F;
+            state.voice_status.sync(false);
             advance_fade(frame, state.voice_status);
 
             return;
@@ -84,12 +83,12 @@ void draw_voice_status(core::state &game, frame_state &frame,
         state.voice_status_text = desired;
     }
 
-    state.voice_status.target = state.voice_status_text.empty() ? 0.0F : 1.0F;
+    state.voice_status.sync(!state.voice_status_text.empty());
     advance_fade(frame, state.voice_status);
 }
 
 void draw_voice_label(frame_state &frame, const play_state &state) {
-    if (state.voice_status_text.empty() || state.voice_status.current <= 0.0F) {
+    if (state.voice_status_text.empty() || !state.voice_status.visible()) {
         return;
     }
 
@@ -125,10 +124,10 @@ void draw_moderation_notice(core::state &game, frame_state &frame,
         state.moderation_notice_text = room.moderation_notice;
     }
 
-    state.moderation_notice.target = active ? 1.0F : 0.0F;
+    state.moderation_notice.sync(active);
     advance_fade(frame, state.moderation_notice);
 
-    if (state.moderation_notice.current <= 0.0F ||
+    if (!state.moderation_notice.visible() ||
         state.moderation_notice_text.empty()) {
         return;
     }

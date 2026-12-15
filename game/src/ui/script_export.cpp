@@ -187,7 +187,7 @@ bool target_exists(const std::string &path) {
 
 /** Fades the settings dialog out without touching a running job. */
 void dismiss_settings(video_export_session &session) {
-    session.settings.target = 0.0F;
+    session.settings.sync(false);
     session.resolution_open = false;
     session.frame_rate_open = false;
     session.overwrite_pending = false;
@@ -208,8 +208,8 @@ void start_export(core::state &game, video_export_session &session) {
     chosen.height = resolutions.at(resolution_index).at(1);
     chosen.frame_rate = frame_rates.at(frame_rate_index);
     dismiss_settings(session);
-    session.progress.current = 0.0F;
-    session.progress.target = 1.0F;
+    session.progress.reset();
+    session.progress.sync(true);
     session.shown = 0.0F;
     session.cancelling = false;
     session.progress_title.clear();
@@ -219,7 +219,7 @@ void start_export(core::state &game, video_export_session &session) {
         session.job->start(game, chosen);
     } catch (const std::exception &error) {
         session.job.reset();
-        session.progress.target = 0.0F;
+        session.progress.sync(false);
 
         engine::core::log_error(key::logUnexpectedError, error.what());
         engine::core::log_error(key::logVideoExportFailed, chosen.path);
@@ -367,15 +367,14 @@ void draw_setting_rows(frame_state &frame, core::state &game,
     fading out, so the overwrite prompt cannot outlive it. */
 void advance_export_dialogs(video_export_session &session, frame_state &frame) {
     if (!session.settings_open) {
-        session.settings.target = 0.0F;
+        session.settings.sync(false);
     }
 
-    session.overwrite.target = session.overwrite_pending ? 1.0F : 0.0F;
+    session.overwrite.sync(session.overwrite_pending);
     advance_fade(frame, session.settings);
     advance_fade(frame, session.overwrite);
 
-    if (session.settings_open && session.settings.target <= 0.0F &&
-        session.settings.settled()) {
+    if (session.settings_open && session.settings.released()) {
         session.settings_open = false;
     }
 }
@@ -421,7 +420,7 @@ void draw_settings_footer(core::state &game, video_export_session &session,
 /** Confirms replacing the file the export would overwrite. */
 void draw_overwrite_prompt(core::state &game, video_export_session &session,
                            frame_state &frame) {
-    if (!session.overwrite_pending && session.overwrite.current <= 0.0F) {
+    if (!session.overwrite_pending && !session.overwrite.visible()) {
         return;
     }
 
@@ -473,9 +472,9 @@ void open_settings(core::state &game) {
     session.frame_rate_open = false;
     session.cancelling = false;
     session.overwrite_pending = false;
-    session.overwrite = {.current = 0.0F, .target = 0.0F, .speed = 8.0F};
-    session.settings.current = 0.0F;
-    session.settings.target = 1.0F;
+    session.overwrite.reset();
+    session.settings.reset();
+    session.settings.sync(true);
     session.settings_open = true;
 }
 
@@ -501,7 +500,7 @@ bool settings_open(const core::state &game) {
 
     const fade &value = game.script_view->video_export.settings;
 
-    return value.current > 0.0F || value.target > 0.0F;
+    return value.alive();
 }
 
 void draw_settings(core::state &game) {
@@ -514,14 +513,14 @@ void draw_settings(core::state &game) {
 
     advance_export_dialogs(session, frame);
 
-    if (session.settings.current <= 0.0F) {
+    if (!session.settings.visible()) {
         return;
     }
 
-    const float opacity = std::min(session.settings.current, 1.0F);
+    const float opacity = session.settings.alpha();
 
     const bool prompt_shown =
-        session.overwrite_pending || session.overwrite.current > 0.0F;
+        session.overwrite_pending || session.overwrite.visible();
 
     const bool interactive = session.settings.settled() &&
                              session.settings.target > 0.0F && !prompt_shown;
@@ -574,7 +573,7 @@ void update(core::state &game) {
         return;
     }
 
-    session.progress.target = 0.0F;
+    session.progress.sync(false);
 
     if (!session.progress.settled()) {
         return;

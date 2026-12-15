@@ -106,8 +106,8 @@ edit_metrics measure_edit(const frame_state &frame, const page_boxes &boxes,
     metrics.voice_top = metrics.grid_top + metrics.grid_height + body_gap;
     metrics.fish_id_top = metrics.voice_top + row_step;
 
-    const engine::ui::text_style style =
-        engine::ui::make_text_style(18, engine::ui::theme::body_text);
+    const engine::ui::text_style style = engine::ui::make_text_style(
+        engine::ui::theme::body_size, engine::ui::theme::body_text);
 
     const float line = frame.text->line_height(style);
 
@@ -126,23 +126,22 @@ edit_metrics measure_edit(const frame_state &frame, const page_boxes &boxes,
 /** Freezes each dialog's fade target from this frame's open flags. */
 void latch_modal_targets(const core::character_editor_state &editor,
                          const core::state &game, character_state &view) {
-    view.expression_modal.target = editor.expression_modal_open ? 1.0F : 0.0F;
-    view.terms_modal.target = editor.terms_modal_open ? 1.0F : 0.0F;
-    view.presets_modal.target = editor.presets_modal_open ? 1.0F : 0.0F;
-    view.delete_modal.target = game.delete_confirm_open ? 1.0F : 0.0F;
+    view.expression_modal.sync(editor.expression_modal_open);
+    view.terms_modal.sync(editor.terms_modal_open);
+    view.presets_modal.sync(editor.presets_modal_open);
+    view.delete_modal.sync(game.delete_confirm_open);
 
-    view.package_message_modal.target =
-        game.package_modal_active == core::package_modal::Message ? 1.0F : 0.0F;
+    view.package_message_modal.sync(game.package_modal_active ==
+                                    core::package_modal::Message);
 }
 
 /** Whether any dialog still holds this screen's input: open, or fading out. */
 bool dialog_blocking(core::character_editor_state &editor, core::state &game,
                      const character_state &view) {
-    const bool fading = view.expression_modal.current > 0.0F ||
-                        view.terms_modal.current > 0.0F ||
-                        view.presets_modal.current > 0.0F ||
-                        view.delete_modal.current > 0.0F ||
-                        view.package_message_modal.current > 0.0F;
+    const bool fading =
+        view.expression_modal.visible() || view.terms_modal.visible() ||
+        view.presets_modal.visible() || view.delete_modal.visible() ||
+        view.package_message_modal.visible();
 
     return editor.expression_modal_open || editor.terms_modal_open ||
            editor.presets_modal_open || game.delete_confirm_open ||
@@ -320,17 +319,17 @@ void draw_character_edit(core::state &game) {
 
     guard.reset();
 
-    if (view.expression_modal.current > 0.0F) {
+    if (view.expression_modal.visible()) {
         draw_expression_modal(game, frame, view.expression_modal.current,
                               editor.expression_modal_open && !overlay);
     }
 
-    if (view.terms_modal.current > 0.0F) {
+    if (view.terms_modal.visible()) {
         draw_terms_modal(game, frame, view.terms_modal.current,
                          editor.terms_modal_open && !overlay);
     }
 
-    if (view.presets_modal.current > 0.0F) {
+    if (view.presets_modal.visible()) {
         draw_presets_modal(game, frame, view.presets_modal.current,
                            editor.presets_modal_open && !overlay);
     }

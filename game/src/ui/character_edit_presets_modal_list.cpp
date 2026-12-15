@@ -6,9 +6,11 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
@@ -100,22 +102,31 @@ bool draw_preset_row(frame_state &frame, const rect &row, std::size_t index,
     const engine::ui::corners row_radius =
         engine::ui::uniform_corners(engine::ui::theme::control_radius);
 
-    if (selected) {
-        frame.draw->fill_rounded(
-            row, engine::ui::theme::accent_soft.scaled_alpha(alpha),
-            row_radius);
-    }
-
-    if (frame.hot(row)) {
-        frame.draw->fill_rounded(
-            row, engine::ui::theme::control_hover.scaled_alpha(alpha),
-            row_radius);
-    }
-
     const widget_id row_id = widget_key("preset-row", index);
+    engine::ui::widget_state &state = frame.state(row_id);
 
     const bool pressed =
-        engine::ui::pressable(frame, row_id, row, frame.state(row_id), ready);
+        engine::ui::pressable(frame, row_id, row, state, ready);
+
+    const float blend =
+        engine::ui::widget_detail::approach_select(frame, state, selected);
+
+    if (blend > 0.004F) {
+        frame.draw->fill_rounded(
+            row, engine::ui::theme::selected.scaled_alpha(alpha * blend),
+            row_radius);
+
+        frame.draw->stroke(
+            row, engine::ui::theme::border_strong.scaled_alpha(alpha * blend),
+            row_radius, engine::ui::theme::stroke);
+    }
+
+    if (state.hover > 0.004F) {
+        frame.draw->fill_rounded(
+            row,
+            engine::ui::theme::control_hover.scaled_alpha(alpha * state.hover),
+            row_radius);
+    }
 
     frame.draw->push_clip(row);
 
@@ -127,7 +138,9 @@ bool draw_preset_row(frame_state &frame, const rect &row, std::size_t index,
               .h = row.h,
           },
           name, engine::ui::theme::body_size,
-          engine::ui::theme::body_text.scaled_alpha(alpha));
+          engine::ui::mix(engine::ui::theme::body_text,
+                          engine::ui::theme::body_text_hover, blend)
+              .scaled_alpha(alpha));
 
     frame.draw->pop_clip();
 
@@ -155,14 +168,13 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
         .h = std::max(0.0F, delete_box.y - list_gap - frame_top),
     };
 
-    const engine::ui::corners frame_radius =
-        engine::ui::uniform_corners(engine::ui::theme::card_radius);
-
-    frame.draw->fill_rounded(
-        frame_box, engine::ui::theme::panel.scaled_alpha(alpha), frame_radius);
-
-    frame.draw->stroke(frame_box, engine::ui::theme::border.scaled_alpha(alpha),
-                       frame_radius, engine::ui::theme::stroke);
+    engine::ui::panel_surface(frame, frame_box,
+                              {
+                                  .face = engine::ui::theme::panel,
+                                  .line = engine::ui::theme::border,
+                                  .radius = engine::ui::theme::card_radius,
+                              },
+                              alpha);
 
     const rect list_box{
         .x = frame_box.x + list_padding,
@@ -174,7 +186,7 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
     if (count == 0) {
         const float empty_line =
             frame.text->line_height(engine::ui::make_text_style(
-                caption_size, engine::ui::theme::secondary));
+                engine::ui::theme::small_size, engine::ui::theme::secondary));
 
         label(frame,
               {
@@ -183,7 +195,8 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
                   .w = std::max(0.0F, list_box.w - list_inset * 2.0F),
                   .h = empty_line,
               },
-              engine::i18n::tr(engine::i18n::key::presetsEmpty), caption_size,
+              engine::i18n::tr(engine::i18n::key::presetsEmpty),
+              engine::ui::theme::small_size,
               engine::ui::theme::secondary.scaled_alpha(alpha));
 
         return std::nullopt;

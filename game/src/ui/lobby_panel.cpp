@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/ui/modal_metrics.h"
@@ -51,16 +52,14 @@ rect lobby_panel_box(const frame_state &frame, const panel_measure &measure) {
 }
 
 void draw_lobby_panel(frame_state &frame, const rect &panel, float opacity) {
-    const engine::ui::corners radius =
-        engine::ui::uniform_corners(engine::ui::theme::panel_radius);
-
     const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
-    frame.draw->fill_rounded(
-        panel, engine::ui::rgb(0x17171E, 0xF5).scaled_alpha(alpha), radius);
-
-    frame.draw->stroke(panel,
-                       engine::ui::theme::border_strong.scaled_alpha(alpha),
-                       radius, engine::ui::theme::stroke);
+    engine::ui::panel_surface(
+        frame, panel,
+        {
+            .face = engine::ui::theme::dialog.with_alpha(0xF5),
+            .line = engine::ui::theme::border_strong,
+        },
+        alpha);
 }
 } // namespace manotete::game::ui

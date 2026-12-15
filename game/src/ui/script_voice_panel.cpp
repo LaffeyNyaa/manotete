@@ -13,6 +13,7 @@
 #include "manotete/engine/core/hash.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/assets/online_voice.h"
@@ -32,7 +33,6 @@
 
 namespace manotete::game::ui::script_edit {
 namespace {
-using engine::ui::corners;
 using engine::ui::row_height;
 
 constexpr float online_check_size = 24.0F;
@@ -447,8 +447,9 @@ void draw_tone_row(core::state &game, frame_state &frame, const rect &view,
         *frame.draw, engine::i18n::tr(engine::i18n::key::scriptToneLabel),
         {.x = content.x, .y = top, .w = tone_label_column, .h = row_height},
         engine::ui::make_text_style(
-            16, engine::ui::theme::secondary.scaled_alpha(alpha),
-            text_align::Left, row_height));
+            engine::ui::theme::small_size,
+            engine::ui::theme::secondary.scaled_alpha(alpha), text_align::Left,
+            row_height));
 
     int selected = 0;
 
@@ -493,15 +494,13 @@ void draw_right_column(core::state &game, frame_state &frame,
                        script_state &state, float alpha) {
     const rect panel = editor_right_column(frame);
 
-    const corners radius =
-        engine::ui::uniform_corners(engine::ui::theme::panel_radius);
-
-    frame.draw->fill_rounded(
-        panel, engine::ui::theme::panel.with_alpha(0xF0).scaled_alpha(alpha),
-        radius);
-
-    frame.draw->stroke(panel, engine::ui::theme::border.scaled_alpha(alpha),
-                       radius, engine::ui::theme::stroke);
+    engine::ui::panel_surface(
+        frame, panel,
+        {
+            .face = engine::ui::theme::panel.with_alpha(0xF0),
+            .line = engine::ui::theme::border,
+        },
+        alpha);
 
     const rect view = panel.inset(engine::ui::theme::stroke);
 
@@ -546,8 +545,9 @@ void draw_right_column(core::state &game, frame_state &frame,
         *frame.draw, speaker_language(game, line),
         {.x = content.x, .y = y, .w = content.w, .h = language_line_height},
         engine::ui::make_text_style(
-            18, engine::ui::theme::secondary.scaled_alpha(alpha),
-            text_align::Left, language_line_height));
+            engine::ui::theme::body_size,
+            engine::ui::theme::secondary.scaled_alpha(alpha), text_align::Left,
+            language_line_height));
 
     y += bands.language;
 

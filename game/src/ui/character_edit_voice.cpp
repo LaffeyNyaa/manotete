@@ -23,7 +23,6 @@ using engine::ui::widget_key;
 
 constexpr float channel_gap = 8.0F;
 constexpr float side_button_extra = 8.0F;
-constexpr int label_size = 16;
 
 std::string_view file_name(std::string_view path) {
     const std::size_t slash = path.find_last_of("/\\");
@@ -61,7 +60,7 @@ void draw_voice_sample(core::state &game, frame_state &frame,
           entry.voice.empty()
               ? engine::i18n::tr(engine::i18n::key::labelNotSelected)
               : file_name(entry.voice),
-          label_size, engine::ui::theme::secondary);
+          engine::ui::theme::small_size, engine::ui::theme::secondary);
 
     if (engine::ui::button(
             frame, widget_key("char-voice-import"), import_box,
@@ -71,8 +70,8 @@ void draw_voice_sample(core::state &game, frame_state &frame,
     }
 
     if (game.character_editor.message.at(0) != '\0') {
-        const float line = frame.text->line_height(
-            engine::ui::make_text_style(18, engine::ui::theme::secondary));
+        const float line = frame.text->line_height(engine::ui::make_text_style(
+            engine::ui::theme::body_size, engine::ui::theme::secondary));
 
         label(frame,
               {

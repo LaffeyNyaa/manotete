@@ -18,11 +18,11 @@ constexpr float dialogue_bottom = 0.08F;
 constexpr float dialogue_width = 0.88F;
 constexpr float dialogue_height = 210.0F;
 
-/** Accent keeps the speaker name readable when its character was deleted after
-    the script saved. */
+/** The bright text tint keeps the speaker name readable when its character was
+    deleted after the script saved. */
 engine::ui::color character_tint(const data::character *speaker) {
     if (speaker == nullptr) {
-        return engine::ui::theme::accent;
+        return engine::ui::theme::body_text_hover;
     }
 
     return {
@@ -60,7 +60,7 @@ void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
     style.name_size = 20;
     style.name_line_height = 26.0F;
     style.name_height = 34.0F;
-    style.text_size = 22;
+    style.text_size = engine::ui::theme::section_size;
     style.text_line_height = 30.0F;
     style.scroll_gutter = engine::ui::widget_detail::scroll_gutter;
     style.fill = engine::ui::theme::dialog.with_alpha(0xEE);

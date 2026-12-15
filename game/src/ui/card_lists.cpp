@@ -18,11 +18,13 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_assets.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
+#include "manotete/game/ui/thumbnail_reveal.h"
 
 namespace manotete::game::ui {
 namespace {
@@ -86,32 +88,25 @@ bool update_modal_fades(core::state &game, frame_state &frame,
                         card_list_state &view) {
     const core::package_modal active = game.package_modal_active;
 
-    view.delete_modal.target = game.delete_confirm_open ? 1.0F : 0.0F;
+    view.delete_modal.sync(game.delete_confirm_open);
 
-    view.import_modal.target =
-        active == core::package_modal::Import ? 1.0F : 0.0F;
-
-    view.overwrite_modal.target =
-        active == core::package_modal::Overwrite ? 1.0F : 0.0F;
-
-    view.message_modal.target =
-        active == core::package_modal::Message ? 1.0F : 0.0F;
+    view.import_modal.sync(active == core::package_modal::Import);
+    view.overwrite_modal.sync(active == core::package_modal::Overwrite);
+    view.message_modal.sync(active == core::package_modal::Message);
 
     advance_fade(frame, view.delete_modal);
     advance_fade(frame, view.import_modal);
     advance_fade(frame, view.overwrite_modal);
     advance_fade(frame, view.message_modal);
 
-    return active != core::package_modal::None ||
-           view.delete_modal.current > 0.0F ||
-           view.import_modal.current > 0.0F ||
-           view.overwrite_modal.current > 0.0F ||
-           view.message_modal.current > 0.0F;
+    return active != core::package_modal::None || view.delete_modal.visible() ||
+           view.import_modal.visible() || view.overwrite_modal.visible() ||
+           view.message_modal.visible();
 }
 
 void update_delete_modal(core::state &game, frame_state &frame,
                          card_list_state &view) {
-    if (view.delete_modal.current > 0.0F) {
+    if (view.delete_modal.visible()) {
         const card_dialog_action action = draw_delete_modal(
             frame, view.delete_modal.current, game.delete_confirm_open,
             delete_confirm_text(game));
@@ -137,7 +132,7 @@ void update_package_modals(core::state &game, frame_state &frame,
         view.message_text = game.package_message;
     }
 
-    if (view.import_modal.current > 0.0F) {
+    if (view.import_modal.visible()) {
         const card_dialog_action action = draw_package_modal(
             frame, view.import_modal.current,
             active == core::package_modal::Import,
@@ -150,7 +145,7 @@ void update_package_modals(core::state &game, frame_state &frame,
         }
     }
 
-    if (view.overwrite_modal.current > 0.0F) {
+    if (view.overwrite_modal.visible()) {
         const card_dialog_action action = draw_package_modal(
             frame, view.overwrite_modal.current,
             active == core::package_modal::Overwrite,
@@ -165,7 +160,7 @@ void update_package_modals(core::state &game, frame_state &frame,
         }
     }
 
-    if (view.message_modal.current > 0.0F) {
+    if (view.message_modal.visible()) {
         const card_dialog_action action = draw_message_modal(
             frame, view.message_modal.current,
             active == core::package_modal::Message,
@@ -288,8 +283,8 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
         view.assets_ready = ready;
     }
 
-    view.assets_fade.target = ready ? 1.0F : 0.0F;
-    advance_fade(frame, view.assets_fade);
+    const float reveal =
+        advance_thumbnail_reveal(frame, view.assets_fade, ready, false);
 
     std::optional<input_block> guard;
 
@@ -349,10 +344,9 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
                 .h = layout.height,
             };
 
-            const card_grid_result result =
-                draw_card_grid(frame, spec.card_family, grid_area, cards,
-                               engine::i18n::tr(spec.plus_label), spec.style,
-                               nullptr, view.assets_fade.current);
+            const card_grid_result result = draw_card_grid(
+                frame, spec.card_family, grid_area, cards,
+                engine::i18n::tr(spec.plus_label), spec.style, nullptr, reveal);
 
             if (result.deleted != no_card) {
                 game.delete_confirm_open = true;

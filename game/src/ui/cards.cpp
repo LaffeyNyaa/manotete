@@ -7,40 +7,18 @@
 #include <string_view>
 #include <vector>
 
-#include "manotete/engine/ui/draw_list.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/ui/drag_list.h"
 
 namespace manotete::game::ui {
 namespace {
-using engine::gpu::texture_id;
 using engine::ui::color;
-using engine::ui::corners;
-using engine::ui::image_style;
-using engine::ui::text_align;
-using engine::ui::text_style;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 using engine::ui::widget_state;
 
 constexpr float hover_speed = 8.0F;
-constexpr float delete_margin = 6.0F;
-constexpr float delete_size = 26.0F;
-constexpr float name_bar_height = 28.0F;
-constexpr float name_bar_inset = 4.0F;
-constexpr float plus_mark_size = 56.0F;
-constexpr int card_name_size = 18;
-
-const color plus_mark_color = engine::ui::rgb(0xB23A46);
-const color delete_background = engine::ui::theme::accent_press;
-const color delete_active = engine::ui::rgb(0x5E0A10);
-const color disabled_border = engine::ui::rgb(0x24242B);
-
-color with_state(const color &base, const color &hover, const color &press,
-                 float hover_amount, float press_amount) {
-    const color value = engine::ui::mix(base, hover, hover_amount);
-    return engine::ui::mix(value, press, press_amount);
-}
 
 /** The widgets of one card that keep their own hover and press state. */
 enum class card_widget : std::uint8_t { Body, Delete, Plus, Count };
@@ -68,219 +46,41 @@ rect card_slot(const rect &area, std::size_t index, std::size_t columns,
     };
 }
 
-text_style name_style(const color &tint) {
-    return engine::ui::make_text_style(card_name_size, tint, text_align::Center,
-                                       name_bar_height);
-}
+/** Paints one card through the shared card surface — face, image, feedback,
+    name bar and, for the add card, the plus mark — all from one geometry so
+    the parts can never land on different rects again. */
+void draw_card_frame(frame_state &frame, const card_geometry &geometry,
+                     const card_view &card, widget_state &state, float opacity,
+                     bool plus) {
+    draw_card_face(frame, geometry,
+                   {
+                       .image = card.image,
+                       .image_aspect = card.image_aspect,
+                       .fit = card.fit,
+                       .image_dim = card.disabled ? 0.45F : 1.0F,
+                       .opacity = opacity,
+                   });
 
-rect contain_rect(const rect &content, float aspect) {
-    if (aspect <= 0.0F) {
-        return content;
-    }
+    const float blend =
+        engine::ui::widget_detail::approach_select(frame, state, card.selected);
 
-    float width = content.w;
-    float height = content.w / aspect;
+    draw_card_feedback(frame, geometry,
+                       {
+                           .hover = state.hover,
+                           .press = state.press,
+                           .selected = blend,
+                           .opacity = opacity,
+                       });
 
-    if (height > content.h) {
-        height = content.h;
-        width = content.h * aspect;
-    }
+    const color name_tint = engine::ui::mix(
+        card.name_tint, engine::ui::theme::body_text_hover, blend);
 
-    width = std::max(1.0F, std::floor(width));
-    height = std::max(1.0F, std::floor(height));
-
-    return {
-        .x = content.x + ((content.w - width) * 0.5F),
-        .y = content.y + ((content.h - height) * 0.5F),
-        .w = width,
-        .h = height,
-    };
-}
-
-void draw_image(frame_state &frame, const rect &content, const card_view &card,
-                float opacity) {
-    if (card.image == engine::gpu::texture_none) {
-        return;
-    }
-
-    image_style style;
-
-    style.radius = engine::ui::uniform_corners(engine::ui::theme::card_radius -
-                                               engine::ui::theme::stroke);
-
-    style.tint = color{
-        .r = 255,
-        .g = 255,
-        .b = 255,
-        .a = static_cast<std::uint8_t>(opacity * 255.0F),
-    };
-
-    if (card.fit == card_fit::Cover) {
-        style.cover = true;
-        frame.draw->image(card.image, content, style, card.image_aspect);
-        return;
-    }
-
-    style.cover = false;
-
-    const rect target =
-        card.fit == card_fit::Contain
-            ? contain_rect(content.inset(engine::ui::theme::stroke),
-                           card.image_aspect)
-            : content;
-
-    frame.draw->image(card.image, target, style, card.image_aspect);
-}
-
-void draw_name_bar(frame_state &frame, const rect &box, const card_view &card,
-                   float opacity) {
-    if (card.name.empty()) {
-        return;
-    }
-
-    const rect content = box.inset(engine::ui::theme::stroke);
-    const float line_y = content.bottom() - name_bar_height - 1.0F;
-
-    const rect bar{
-        .x = content.x,
-        .y = line_y + 1.0F,
-        .w = content.w,
-        .h = name_bar_height,
-    };
-
-    const corners radius{
-        .top_left = 0.0F,
-        .top_right = 0.0F,
-        .bottom_right = engine::ui::theme::card_radius - 1.0F,
-        .bottom_left = engine::ui::theme::card_radius - 1.0F,
-    };
-
-    frame.draw->fill_rounded(
-        bar, engine::ui::theme::card_bar.scaled_alpha(opacity), radius);
-
-    frame.draw->fill({.x = bar.x, .y = line_y, .w = bar.w, .h = 1.0F},
-                     engine::ui::theme::card_bar_line.scaled_alpha(opacity));
-
-    frame.text->draw(*frame.draw, card.name,
-                     bar.inset(name_bar_inset, 0.0F, name_bar_inset, 0.0F),
-                     name_style(card.name_tint.scaled_alpha(opacity)));
-}
-
-void draw_delete_button(frame_state &frame, widget_id id, const rect &content,
-                        widget_state &state, bool enabled, float opacity) {
-    const rect box{
-        .x = content.right() - delete_margin - delete_size,
-        .y = content.y + delete_margin,
-        .w = delete_size,
-        .h = delete_size,
-    };
-
-    const bool hot = enabled && frame.hot(box);
-
-    frame.approach(state.hover, engine::ui::glide{
-                                    .target = hot ? 1.0F : 0.0F,
-                                    .speed = hover_speed,
-                                });
-
-    const bool held = frame.mouse_down && frame.pressed_id == id;
-
-    frame.approach(state.press, engine::ui::glide{
-                                    .target = held && enabled ? 1.0F : 0.0F,
-                                    .speed = engine::ui::card_press_speed,
-                                });
-
-    const color face = with_state(delete_background, engine::ui::theme::accent,
-                                  delete_active, state.hover, state.press);
-
-    const color cross =
-        with_state(engine::ui::theme::body_text, engine::ui::theme::on_accent,
-                   engine::ui::theme::on_accent, state.hover, state.press);
-
-    const corners radius =
-        engine::ui::uniform_corners(engine::ui::theme::control_radius);
-
-    frame.draw->fill_rounded(box, face.scaled_alpha(opacity), radius);
-
-    frame.draw->stroke(box,
-                       engine::ui::theme::accent_deep.scaled_alpha(opacity),
-                       radius, engine::ui::theme::stroke);
-
-    text_style style = engine::ui::make_text_style(
-        19, cross.scaled_alpha(opacity), text_align::Center, box.h);
-
-    frame.text->draw(*frame.draw, "\xC3\x97", box, style);
-}
-
-void draw_card_frame(frame_state &frame, const rect &box, const card_view &card,
-                     widget_state &state, float opacity, bool plus) {
-    const corners radius =
-        engine::ui::uniform_corners(engine::ui::theme::card_radius);
-
-    const rect content = box.inset(engine::ui::theme::stroke);
-
-    const corners inner =
-        engine::ui::uniform_corners(engine::ui::theme::card_radius - 1.0F);
-
-    color line = engine::ui::theme::border;
-
-    if (card.selected) {
-        line = engine::ui::theme::accent;
-    } else if (state.press > 0.0F) {
-        line =
-            engine::ui::mix(line, engine::ui::theme::accent_deep, state.press);
-    } else {
-        line =
-            engine::ui::mix(line, engine::ui::theme::border_hover, state.hover);
-    }
-
-    if (card.disabled) {
-        line = disabled_border;
-    }
-
-    frame.draw->fill_gradient(
-        box, engine::ui::theme::card_top.scaled_alpha(opacity),
-        engine::ui::theme::surface.scaled_alpha(opacity), radius);
-
-    draw_image(frame, content, card, card.disabled ? opacity * 0.45F : opacity);
-
-    if (state.hover > 0.0F) {
-        frame.draw->fill_rounded(
-            content,
-            color{
-                .r = 255,
-                .g = 255,
-                .b = 255,
-                .a = static_cast<std::uint8_t>(state.hover * 0.16F * 255.0F *
-                                               opacity),
-            },
-            inner);
-    }
-
-    if (state.press > 0.0F) {
-        frame.draw->fill_rounded(
-            content,
-            color{
-                .r = 0,
-                .g = 0,
-                .b = 0,
-                .a = static_cast<std::uint8_t>(state.press * 0.24F * 255.0F *
-                                               opacity),
-            },
-            inner);
-    }
-
-    draw_name_bar(frame, box, card, opacity);
+    draw_card_bar(frame, geometry,
+                  {.name = card.name, .tint = name_tint, .opacity = opacity});
 
     if (plus) {
-        text_style style = engine::ui::make_text_style(
-            static_cast<int>(plus_mark_size),
-            plus_mark_color.scaled_alpha(opacity), text_align::Center, box.h);
-
-        frame.text->draw(*frame.draw, "+", box, style);
+        draw_card_plus_mark(frame, geometry, opacity);
     }
-
-    frame.draw->stroke(box, line.scaled_alpha(opacity), radius,
-                       engine::ui::theme::stroke);
 }
 
 /** Tracks which slot the pointer is over while a card is dragged, then animates
@@ -344,7 +144,7 @@ void draw_grid_card(frame_state &frame, std::string_view family,
                     reorder_list_view *reorder, bool dragging,
                     bool &touch_started, card_grid_result &result,
                     float opacity) {
-    const rect content = box.inset(engine::ui::theme::stroke);
+    const card_geometry geometry = card_geometry_for(box);
 
     const widget_id body_id = card_widget_key(family, index, card_widget::Body);
 
@@ -355,16 +155,15 @@ void draw_grid_card(frame_state &frame, std::string_view family,
     widget_state &remove = frame.state(delete_id);
 
     const bool enabled = !card.disabled;
-    const bool hot = enabled && frame.hot(box);
+
+    // A card that is still fading in takes no input and shows no hover, the
+    // same contract the toolkit card kept.
+    const bool interactive = enabled && opacity >= 1.0F;
+
+    const bool hot = interactive && frame.hot(box);
 
     const bool over_delete =
-        card.deletable && enabled &&
-        frame.hot(rect{
-            .x = content.right() - delete_margin - delete_size,
-            .y = content.y + delete_margin,
-            .w = delete_size,
-            .h = delete_size,
-        });
+        card.deletable && interactive && frame.hot(card_cross_slot(geometry));
 
     handle_delete_press(frame, delete_id, over_delete, dragging, index, result);
 
@@ -404,10 +203,11 @@ void draw_grid_card(frame_state &frame, std::string_view family,
         touch_started = true;
     }
 
-    draw_card_frame(frame, box, card, body, opacity, false);
+    draw_card_frame(frame, geometry, card, body, opacity, false);
 
     if (card.deletable && enabled) {
-        draw_delete_button(frame, delete_id, content, remove, enabled, opacity);
+        draw_card_cross(frame, delete_id, remove, geometry, interactive,
+                        opacity);
     }
 }
 
@@ -425,7 +225,7 @@ void draw_plus_card(frame_state &frame, std::string_view family,
 
     const widget_id id = card_widget_key(family, 0, card_widget::Plus);
     widget_state &state = frame.state(id);
-    const bool hot = frame.hot(box);
+    const bool hot = opacity >= 1.0F && frame.hot(box);
 
     frame.approach(state.hover, engine::ui::glide{
                                     .target = hot ? 1.0F : 0.0F,
@@ -451,7 +251,7 @@ void draw_plus_card(frame_state &frame, std::string_view family,
         }
     }
 
-    draw_card_frame(frame, box, plus, state, opacity, true);
+    draw_card_frame(frame, card_geometry_for(box), plus, state, opacity, true);
 }
 
 /** The held card floats above the remaining rows, drawn last at the pointer. */
@@ -467,7 +267,9 @@ void draw_dragged_card(frame_state &frame, std::string_view family,
         reorder, {.x = 0.0F, .y = 0.0F, .w = style.width, .h = style.height},
         frame.mouse);
 
-    draw_card_frame(frame, box, card, state, opacity, false);
+    const card_geometry geometry = card_geometry_for(box);
+
+    draw_card_frame(frame, geometry, card, state, opacity, false);
 
     if (card.deletable && !card.disabled) {
         const widget_id delete_id =
@@ -475,9 +277,7 @@ void draw_dragged_card(frame_state &frame, std::string_view family,
 
         widget_state &remove = frame.state(delete_id);
 
-        draw_delete_button(frame, delete_id,
-                           box.inset(engine::ui::theme::stroke), remove, false,
-                           opacity);
+        draw_card_cross(frame, delete_id, remove, geometry, false, opacity);
     }
 }
 
@@ -502,9 +302,7 @@ void apply_drop_result(reorder_list_view &reorder,
 }
 } // namespace
 
-bool message_modal_closed(const fade &modal) {
-    return modal.target <= 0.0F && modal.settled();
-}
+bool message_modal_closed(const fade &modal) { return modal.released(); }
 
 card_grid_layout measure_card_grid(const rect &area, std::size_t count,
                                    bool plus, const card_grid_style &style) {

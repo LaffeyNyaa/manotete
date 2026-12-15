@@ -36,25 +36,25 @@ void update_details(const recording::recording_info *entry,
         state.details_phase = wanted.empty() ? recording_details_phase::None
                                              : recording_details_phase::In;
 
-        state.details_fade.target = wanted.empty() ? 0.0F : 1.0F;
+        state.details_fade.sync(!wanted.empty());
         state.details_fade.speed = 1.0F / recording_detail_fade_in_seconds;
     } else if (wanted != state.details_directory) {
-        if (state.details_fade.current <= 0.0F) {
+        if (!state.details_fade.visible()) {
             state.details_directory = wanted;
 
             state.details_phase = wanted.empty() ? recording_details_phase::None
                                                  : recording_details_phase::In;
 
-            state.details_fade.target = wanted.empty() ? 0.0F : 1.0F;
+            state.details_fade.sync(!wanted.empty());
             state.details_fade.speed = 1.0F / recording_detail_fade_in_seconds;
         } else {
             state.details_phase = recording_details_phase::Out;
-            state.details_fade.target = 0.0F;
+            state.details_fade.sync(false);
             state.details_fade.speed = 1.0F / recording_detail_fade_out_seconds;
         }
     } else if (state.details_phase == recording_details_phase::Out) {
         state.details_phase = recording_details_phase::In;
-        state.details_fade.target = 1.0F;
+        state.details_fade.sync(true);
         state.details_fade.speed = 1.0F / recording_detail_fade_in_seconds;
     }
 
@@ -126,8 +126,7 @@ void sync_details_thumbnail(
 
     if (state.thumbnail_path_shown != shown_thumbnail) {
         state.thumbnail_path_shown = shown_thumbnail;
-        state.thumbnail_fade.current = 0.0F;
-        state.thumbnail_fade.target = 0.0F;
+        state.thumbnail_fade.reset();
 
         if (!shown_thumbnail.empty()) {
             game.assets->prefetch(shown_thumbnail);
@@ -135,7 +134,7 @@ void sync_details_thumbnail(
     }
 
     if (shown_thumbnail.empty() || game.assets->settled(shown_thumbnail)) {
-        state.thumbnail_fade.target = 1.0F;
+        state.thumbnail_fade.sync(true);
     }
 }
 
@@ -187,16 +186,15 @@ void draw_recording_manager(core::state &game) {
     advance_fade(frame, state.details_fade);
     update_details(selected, state);
 
-    const bool modal_active =
-        state.rename_open || state.delete_open ||
-        state.rename_modal.target > 0.0F || state.rename_modal.current > 0.0F ||
-        state.delete_modal.target > 0.0F || state.delete_modal.current > 0.0F;
+    const bool modal_active = state.rename_open || state.delete_open ||
+                              state.rename_modal.alive() ||
+                              state.delete_modal.alive();
 
     if (modal_active && consume_escape(frame)) {
         state.rename_open = false;
-        state.rename_modal.target = 0.0F;
+        state.rename_modal.sync(false);
         state.delete_open = false;
-        state.delete_modal.target = 0.0F;
+        state.delete_modal.sync(false);
         frame.focus_id = 0;
     }
 
@@ -219,13 +217,11 @@ void draw_recording_manager(core::state &game) {
 
     guard.reset();
 
-    if (state.rename_open || state.rename_modal.target > 0.0F ||
-        state.rename_modal.current > 0.0F) {
+    if (state.rename_open || state.rename_modal.alive()) {
         draw_rename_dialog(game, frame, state);
     }
 
-    if (state.delete_open || state.delete_modal.target > 0.0F ||
-        state.delete_modal.current > 0.0F) {
+    if (state.delete_open || state.delete_modal.alive()) {
         draw_delete_dialog(game, frame, state);
     }
 

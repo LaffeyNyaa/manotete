@@ -312,26 +312,26 @@ void advance_join_view(core::state &game, frame_state &frame, join_state &view,
     }
 
     if (view.leave_pending) {
-        view.fade.target = 0.0F;
+        view.fade.sync(false);
     } else {
-        view.fade.target = view.variant == wanted ? 1.0F : 0.0F;
+        view.fade.sync(view.variant == wanted);
     }
 
     advance_fade(frame, view.fade);
 
-    if (view.leave_pending && view.fade.current <= 0.0F) {
+    if (view.leave_pending && !view.fade.visible()) {
         net::lobby_leave(game);
         game.lobby.message.at(0) = '\0';
         view.leave_pending = false;
         view.variant = static_cast<int>(join_variant::Form);
-        view.fade.current = 0.0F;
-        view.fade.target = 1.0F;
+        view.fade.reset();
+        view.fade.sync(true);
         view.refreshed = false;
     } else if (!view.leave_pending && view.variant != wanted &&
-               view.fade.current <= 0.0F) {
+               !view.fade.visible()) {
         view.variant = wanted;
-        view.fade.current = 0.0F;
-        view.fade.target = 1.0F;
+        view.fade.reset();
+        view.fade.sync(true);
     }
 }
 
@@ -362,17 +362,15 @@ void draw_joined_panel(core::state &game, join_state &view, frame_state &frame,
 /** The saved-server add and delete dialogs with their interactive windows. */
 void draw_server_dialogs(core::state &game, frame_state &frame,
                          join_state &view) {
-    if (view.add_modal.target > 0.0F || view.add_modal.current > 0.0F) {
+    if (view.add_modal.alive()) {
         draw_server_add_dialog(game, frame, view.add_modal.current,
-                               !frame.blocked && view.add_modal.target > 0.0F &&
-                                   view.add_modal.current >= 1.0F);
+                               !frame.blocked && view.add_modal.revealed());
     }
 
-    if (view.delete_modal.target > 0.0F || view.delete_modal.current > 0.0F) {
+    if (view.delete_modal.alive()) {
         draw_server_delete_dialog(game, frame, view.delete_modal.current,
                                   !frame.blocked &&
-                                      view.delete_modal.target > 0.0F &&
-                                      view.delete_modal.current >= 1.0F);
+                                      view.delete_modal.revealed());
     }
 }
 } // namespace
@@ -412,7 +410,7 @@ void draw_join(core::state &game) {
     advance_join_view(game, frame, view, wanted);
 
     const auto shown = static_cast<join_variant>(view.variant);
-    const float opacity = std::clamp(view.fade.current, 0.0F, 1.0F);
+    const float opacity = view.fade.alpha();
 
     const bool ready = !dialog_open && !view.leave_pending &&
                        view.variant == wanted && view.fade.current >= 1.0F;

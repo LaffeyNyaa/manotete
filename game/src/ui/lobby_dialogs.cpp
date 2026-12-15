@@ -14,6 +14,7 @@
 #include "manotete/game/core/state.h"
 #include "manotete/game/net/server_browser.h"
 #include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/screen.h"
@@ -53,7 +54,7 @@ void draw_add_error(frame_state &frame, const join_state &view, const rect &box,
 void submit_address(core::state &game, join_state &view) {
     switch (net::add_saved_server(game, view.add_address)) {
     case net::server_edit::Ok:
-        view.add_modal.target = 0.0F;
+        view.add_modal.sync(false);
 
         if (!game.settings.lobby_servers.empty()) {
             view.selected = game.settings.lobby_servers.size() - 1;
@@ -87,19 +88,20 @@ void draw_server_add_dialog(core::state &game, frame_state &frame,
                             float opacity, bool interactive) {
     join_state &view = *game.join_view;
 
-    const float alpha = engine::ui::modal_alpha(opacity);
-    const bool ready = interactive && alpha >= 1.0F;
-
     const float height = address_dialog_height();
 
-    const rect box = engine::ui::panel_box(
+    const dialog_shell shell(
         frame,
-        {.width = dialog_width, .height = height, .margin = modal_margin});
+        {
+            .width = dialog_width,
+            .height = height,
+        },
+        engine::i18n::tr(engine::i18n::key::serverAddTitle), opacity,
+        interactive && opacity >= 1.0F);
 
-    const engine::ui::modal_scope guard{frame, alpha, !ready};
-
-    const rect content = dialog_panel(
-        frame, box, engine::i18n::tr(engine::i18n::key::serverAddTitle), alpha);
+    const float alpha = shell.alpha();
+    const rect content = shell.content();
+    const bool ready = shell.ready();
 
     const row_boxes row = split_row(content, content.y + row_gap);
 
@@ -158,7 +160,7 @@ void draw_server_add_dialog(core::state &game, frame_state &frame,
     }
 
     if (action == dialog_action::Cancel) {
-        view.add_modal.target = 0.0F;
+        view.add_modal.sync(false);
     } else if (action == dialog_action::Confirm) {
         submit_address(game, view);
     }
@@ -175,7 +177,7 @@ void draw_server_delete_dialog(core::state &game, frame_state &frame,
         return;
     }
 
-    view.delete_modal.target = 0.0F;
+    view.delete_modal.sync(false);
 
     if (action != card_dialog_action::Confirm) {
         return;

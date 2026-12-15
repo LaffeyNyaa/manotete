@@ -8,6 +8,7 @@
 #include <unordered_map>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/ui/surfaces.h"
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/text/utf8.h"
@@ -78,13 +79,9 @@ rect header_action_box(const frame_state &frame, float width) {
 }
 
 void page_panel(frame_state &frame, const rect &box) {
-    const engine::ui::corners radius =
-        engine::ui::uniform_corners(engine::ui::theme::panel_radius);
-
-    frame.draw->fill_rounded(box, engine::ui::theme::panel, radius);
-
-    frame.draw->stroke(box, engine::ui::theme::border, radius,
-                       engine::ui::theme::stroke);
+    engine::ui::panel_surface(
+        frame, box,
+        {.face = engine::ui::theme::panel, .line = engine::ui::theme::border});
 }
 
 float button_width(const frame_state &frame, std::string_view label,
@@ -150,15 +147,6 @@ bool page_header(frame_state &frame, std::string_view title, bool back_enabled,
 
     const float title_left = back_box.right() + title_gap;
     const float text_left = title_left + title_padding + title_bar_width;
-
-    frame.draw->fill(
-        {
-            .x = title_left,
-            .y = body.y,
-            .w = title_bar_width,
-            .h = header_height,
-        },
-        engine::ui::theme::accent.scaled_alpha(opacity));
 
     engine::ui::text_style title_style = engine::ui::make_text_style(
         static_cast<int>(title_size),

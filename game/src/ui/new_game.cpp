@@ -10,11 +10,13 @@
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/net/lobby.h"
 #include "manotete/game/net/protocol.h"
+#include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/new_game_metrics.h"
 #include "manotete/game/ui/new_game_online.h"
@@ -22,6 +24,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_assets.h"
 #include "manotete/game/ui/screens.h"
+#include "manotete/game/ui/thumbnail_reveal.h"
 
 namespace manotete::game::ui {
 namespace {
@@ -46,6 +49,13 @@ constexpr float wide_label_share = 0.56F;
 constexpr float start_width = 210.0F;
 constexpr float map_card_size = 148.0F;
 constexpr float map_card_gap = 12.0F;
+
+constexpr card_grid_style map_grid_style{
+    .width = map_card_size,
+    .height = map_card_size,
+    .gap = map_card_gap,
+};
+
 constexpr float map_grid_gap = 4.0F;
 constexpr float map_empty_height = 22.0F;
 constexpr float config_padding = 10.0F;
@@ -78,11 +88,8 @@ int fitted_font_size(frame_state &frame, std::string_view text,
 }
 
 void draw_panel(frame_state &frame, const rect &box, const color &fill) {
-    const engine::ui::corners radius =
-        engine::ui::uniform_corners(theme::panel_radius);
-
-    frame.draw->fill_rounded(box, fill, radius);
-    frame.draw->stroke(box, theme::border, radius, theme::stroke);
+    engine::ui::panel_surface(frame, box,
+                              {.face = fill, .line = theme::border});
 }
 
 void sync_form(core::state &game, new_game_state &state) {
@@ -453,17 +460,19 @@ void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
     const rect base = interior.inset(panel_padding);
     const std::vector<data::map> &maps = game.data->maps();
 
-    map_grid grid = layout_maps({.count = maps.size(), .width = base.w});
+    float grid_width = base.w;
+
+    map_grid grid = layout_maps({.count = maps.size(), .width = grid_width});
 
     float content_height = maps_content_height(grid);
 
     // Only a scrolling grid repays the bar's gutter; a grid that fits keeps
     // the full width and its measured column count.
     if (engine::ui::widget_detail::scrolls(interior, content_height)) {
-        const float usable_width =
+        grid_width =
             std::max(1.0F, base.w - engine::ui::widget_detail::scroll_gutter);
 
-        grid = layout_maps({.count = maps.size(), .width = usable_width});
+        grid = layout_maps({.count = maps.size(), .width = grid_width});
         content_height = maps_content_height(grid);
     }
 
@@ -495,37 +504,35 @@ void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
             {.x = inner.x, .y = hint_top, .w = inner.w, .h = map_empty_height},
             i18n::tr(i18n::key::loadingTitle));
     } else {
+        std::vector<card_view> cards;
+
+        cards.reserve(maps.size());
+
         for (std::size_t index = 0; index < maps.size(); ++index) {
-            const std::size_t column = index % grid.columns;
-            const std::size_t row = index / grid.columns;
+            const data::map &entry = maps.at(index);
+            const image cover = load_image(game, entry.thumbnail);
 
-            const rect box{
-                .x = inner.x + (static_cast<float>(column) *
-                                (map_card_size + map_card_gap)),
-                .y = hint_top +
-                     (static_cast<float>(row) * (map_card_size + map_card_gap)),
-                .w = map_card_size,
-                .h = map_card_size,
-            };
+            card_view card;
 
-            const image cover = load_image(game, maps.at(index).thumbnail);
+            card.name = entry.name;
+            card.image = cover.texture;
+            card.image_aspect = cover.aspect();
+            card.fit = card_fit::Cover;
 
-            engine::ui::card_style style;
-            style.image = cover.texture;
-            style.image_aspect = cover.aspect();
-            style.name = maps.at(index).name;
-            style.opacity = opacity;
-
-            style.selected =
+            card.selected =
                 game.lobby.map_selected && game.lobby.map_index == index;
 
-            const engine::ui::card_result result = engine::ui::card(
-                frame, widget_key("map-card", index), box, style);
+            cards.push_back(card);
+        }
 
-            if (result.pressed) {
-                game.lobby.map_index = index;
-                game.lobby.map_selected = true;
-            }
+        const card_grid_result grid_result = draw_card_grid(
+            frame, "map-card",
+            {.x = inner.x, .y = hint_top, .w = grid_width, .h = grid.height},
+            cards, "", map_grid_style, nullptr, opacity);
+
+        if (grid_result.pressed != no_card) {
+            game.lobby.map_index = grid_result.pressed;
+            game.lobby.map_selected = true;
         }
     }
 
@@ -559,10 +566,8 @@ void drop_role_modals(core::state &game, new_game_state &state) {
     state.role_add_open = false;
     state.role_add_index = 0;
     state.role_add_dropdown_open = false;
-    state.role_add_modal.current = 0.0F;
-    state.role_add_modal.target = 0.0F;
-    state.role_list_modal.current = 0.0F;
-    state.role_list_modal.target = 0.0F;
+    state.role_add_modal.reset();
+    state.role_list_modal.reset();
     state.role_list_cancelled = false;
     game.lobby.role_list_open = false;
 }
@@ -706,14 +711,8 @@ void draw_new(core::state &game) {
         state.maps_ready = assets_ready;
     }
 
-    if (assets_ready) {
-        state.maps_fade.target = 1.0F;
-    } else {
-        state.maps_fade.current = 0.0F;
-        state.maps_fade.target = 0.0F;
-    }
-
-    advance_fade(frame, state.maps_fade);
+    const float reveal =
+        advance_thumbnail_reveal(frame, state.maps_fade, assets_ready, true);
 
     const std::vector<data::map> &maps = game.data->maps();
 
@@ -764,8 +763,7 @@ void draw_new(core::state &game) {
 
         draw_host_form(frame, game, state, left_panel, rows);
 
-        draw_map_panel(frame, game, right_panel, assets_ready,
-                       state.maps_fade.current);
+        draw_map_panel(frame, game, right_panel, assets_ready, reveal);
 
         draw_footer(frame, game,
                     {

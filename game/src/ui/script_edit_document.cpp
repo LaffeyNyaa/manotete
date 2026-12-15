@@ -296,6 +296,6 @@ void open_script_delete(core::state &game, int target) {
     }
 
     game.script_view->delete_target = target;
-    game.script_view->delete_modal.target = 1.0F;
+    game.script_view->delete_modal.sync(true);
 }
 } // namespace manotete::game::ui::script_edit

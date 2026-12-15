@@ -13,6 +13,7 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
@@ -59,19 +60,19 @@ bool menu_item(frame_state &frame, widget_id id, const rect &area,
 
     const bool activated = engine::ui::pressable(frame, id, area, state, true);
 
-    color face = engine::ui::theme::control.scaled_alpha(opacity);
-    color line = engine::ui::theme::border.scaled_alpha(opacity);
+    const color face =
+        engine::ui::widget_detail::with_state(
+            engine::ui::theme::control, engine::ui::theme::control_hover,
+            engine::ui::theme::control_press, state.hover, state.press)
+            .scaled_alpha(opacity);
+
+    const color line =
+        engine::ui::widget_detail::with_state(
+            engine::ui::theme::border, engine::ui::theme::border_hover,
+            engine::ui::theme::border_press, state.hover, state.press)
+            .scaled_alpha(opacity);
+
     const color tint = engine::ui::theme::body_text.scaled_alpha(opacity);
-
-    if (state.hover > 0.0F) {
-        face = engine::ui::theme::control_hover.scaled_alpha(opacity);
-        line = engine::ui::theme::border_hover.scaled_alpha(opacity);
-    }
-
-    if (state.press > 0.0F) {
-        face = engine::ui::theme::control_press.scaled_alpha(opacity);
-        line = engine::ui::theme::border_press.scaled_alpha(opacity);
-    }
 
     frame.draw->fill_rounded(
         area, face,
@@ -150,17 +151,16 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
         view.floor_open = !view.floor_open;
     }
 
-    color face = floor_face;
-    color line = engine::ui::theme::border_strong;
+    // The pressed stroke joins the toolkit's border_press step: the old copy
+    // kept the hover line under a press, which left the trigger with no press
+    // rung at all once both shares reached their ends.
+    const color face = engine::ui::widget_detail::with_state(
+        floor_face, engine::ui::theme::control_hover, floor_face_press,
+        state.hover, state.press);
 
-    if (state.hover > 0.0F) {
-        face = engine::ui::theme::control_hover;
-        line = engine::ui::theme::border_hover;
-    }
-
-    if (state.press > 0.0F) {
-        face = floor_face_press;
-    }
+    const color line = engine::ui::widget_detail::with_state(
+        engine::ui::theme::border_strong, engine::ui::theme::border_hover,
+        engine::ui::theme::border_press, state.hover, state.press);
 
     frame.draw->fill_rounded(
         box, face,
@@ -256,7 +256,7 @@ void draw_coordinates(frame_state &frame, const map_layout &layout,
 void draw_context_menu(core::state &game, frame_state &frame,
                        core::map_editor_state &editor, map_state &view,
                        data::map &map_data, const map_layout &layout) {
-    if (!editor.context_menu_open && view.context_menu.current <= 0.0F) {
+    if (!editor.context_menu_open && !view.context_menu.visible()) {
         return;
     }
 
@@ -286,7 +286,7 @@ void draw_context_menu(core::state &game, frame_state &frame,
         editor.context_menu_open = false;
     }
 
-    if (!editor.context_menu_open && view.context_menu.current <= 0.0F) {
+    if (!editor.context_menu_open && !view.context_menu.visible()) {
         return;
     }
 
@@ -341,11 +341,11 @@ void draw_context_menu(core::state &game, frame_state &frame,
 }
 
 void draw_modals(core::state &game, frame_state &frame, map_state &view) {
-    if (view.music_modal.current > 0.0F) {
+    if (view.music_modal.visible()) {
         draw_map_music_modal(game, frame, view);
     }
 
-    if (game.delete_confirm_open || view.delete_modal.current > 0.0F) {
+    if (game.delete_confirm_open || view.delete_modal.visible()) {
         const card_dialog_action action = draw_delete_modal(
             frame, view.delete_modal.current, game.delete_confirm_open,
             delete_confirm_text(game));
@@ -367,7 +367,7 @@ void draw_modals(core::state &game, frame_state &frame, map_state &view) {
         view.package_message_text = game.package_message;
     }
 
-    if (message_open || view.package_message_modal.current > 0.0F) {
+    if (message_open || view.package_message_modal.visible()) {
         const card_dialog_action action = draw_message_modal(
             frame, view.package_message_modal.current, message_open,
             tr(engine::i18n::key::dialogExportTitle),

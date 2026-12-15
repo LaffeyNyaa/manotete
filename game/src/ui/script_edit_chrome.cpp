@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/ui/form.h"
 
@@ -74,10 +75,14 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
         engine::ui::mix(engine::ui::theme::body_text,
                         engine::ui::theme::body_text_hover, state.hover);
 
-    if (open) {
-        face = engine::ui::theme::control_hover;
-        line = engine::ui::theme::border_strong;
-    }
+    // The open face blends in through the widget's own glide slot, the way the
+    // toolkit dropdown_button does, so the trigger never snaps when the panel
+    // opens or closes.
+    const float opened =
+        engine::ui::widget_detail::approach_select(frame, state, open);
+
+    face = engine::ui::mix(face, engine::ui::theme::control_hover, opened);
+    line = engine::ui::mix(line, engine::ui::theme::border_strong, opened);
 
     face = engine::ui::mix(engine::ui::theme::control_disabled, face, on);
     line = engine::ui::mix(engine::ui::theme::border_disabled, line, on);
@@ -104,7 +109,8 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
     const text_align align = centered ? text_align::Center : text_align::Left;
 
     frame.text->draw(*frame.draw, shown, text_box,
-                     engine::ui::make_text_style(18, text.scaled_alpha(alpha),
+                     engine::ui::make_text_style(engine::ui::theme::body_size,
+                                                 text.scaled_alpha(alpha),
                                                  align, text_box.h));
 
     frame.text->draw(*frame.draw, "\xE2\x96\xBC",
@@ -114,7 +120,8 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
                          .w = arrow_width,
                          .h = box.h,
                      },
-                     engine::ui::make_text_style(16, arrow.scaled_alpha(alpha),
+                     engine::ui::make_text_style(engine::ui::theme::small_size,
+                                                 arrow.scaled_alpha(alpha),
                                                  text_align::Center, box.h));
 
     const int picked = std::forward<Animate>(animate)();
@@ -135,6 +142,9 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
 }
 } // namespace
 
+/** The chrome's own dropdown skin: centered insets, a faded arrow and a
+    reported panel area, wrapped around the shared animated panel so the option
+    rows stay one implementation. */
 void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
                      const std::vector<std::string> &options, int selected,
                      bool &open, float alpha,
@@ -208,11 +218,6 @@ void close_scrolled_dropdown(const dropdown_clip &clip, bool &open) {
 
 float chrome_section_title(frame_state &frame, const rect &box,
                            std::string_view title, float alpha) {
-    const float offset = (box.h - 20.0F) * 0.5F;
-
-    frame.draw->fill({.x = box.x, .y = box.y + offset, .w = 3.0F, .h = 24.0F},
-                     engine::ui::theme::accent.scaled_alpha(alpha));
-
     text_style style = engine::ui::make_text_style(
         20, engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
         box.h, engine::ui::font_face::Title);

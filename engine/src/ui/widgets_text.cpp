@@ -267,7 +267,7 @@ void paint_selection(frame_state &frame, const widget_state &state,
             .w = to - from,
             .h = content.h + 4.0F,
         },
-        theme::accent.scaled_alpha(alpha));
+        theme::selection.scaled_alpha(alpha));
 }
 
 /** The pointer half of a field: it takes the focus on a press, extends the
@@ -413,7 +413,7 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
     const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
     const text_style style =
-        make_text_style(18, theme::body_text, text_align::Left);
+        make_text_style(theme::body_size, theme::body_text, text_align::Left);
 
     const bool hot = frame.hot(box);
 

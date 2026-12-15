@@ -14,6 +14,7 @@
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
@@ -29,7 +30,6 @@ namespace {
 using engine::i18n::tr;
 using engine::ui::color;
 using engine::ui::corners;
-using engine::ui::rgb;
 using engine::ui::text_align;
 using engine::ui::text_style;
 using engine::ui::widget_id;
@@ -51,15 +51,21 @@ constexpr float dialog_footer_gap = 16.0F;
     footer buttons off screen. */
 constexpr float dialog_margin = 12.0F;
 
-const color remove_face = engine::ui::theme::accent_press;
-const color remove_hover = engine::ui::theme::accent;
-const color remove_press = rgb(0x5E0A10);
+/** The delete button idles dark and brightens on hover, the inverse of the
+    ordinary hover ladder, so the steps are named by role to keep the order
+    unmistakable at the call site. */
+const color remove_idle = engine::ui::theme::danger_press;
 
+const color remove_hover_face = engine::ui::theme::danger;
+const color remove_press_face = engine::ui::theme::danger_deep;
+
+/** The eased hover and press shares every face of one adjacency row paints
+    with, so a state change interpolates instead of swapping colors. */
 struct adjacent_face {
-    bool name_hover = false;
-    bool name_press = false;
-    bool remove_hover = false;
-    bool remove_press = false;
+    float name_hover = 0.0F;
+    float name_press = 0.0F;
+    float remove_hover = 0.0F;
+    float remove_press = 0.0F;
 };
 
 struct adjacent_row_result {
@@ -97,18 +103,13 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
     const corners radius =
         engine::ui::uniform_corners(engine::ui::theme::control_radius);
 
-    color name_face = engine::ui::theme::control;
-    color name_line = engine::ui::theme::border;
+    const color name_face = engine::ui::widget_detail::with_state(
+        engine::ui::theme::control, engine::ui::theme::control_hover,
+        engine::ui::theme::control_press, face.name_hover, face.name_press);
 
-    if (face.name_hover) {
-        name_face = engine::ui::theme::control_hover;
-        name_line = engine::ui::theme::border_hover;
-    }
-
-    if (face.name_press) {
-        name_face = engine::ui::theme::control_press;
-        name_line = engine::ui::theme::border_press;
-    }
+    const color name_line = engine::ui::widget_detail::with_state(
+        engine::ui::theme::border, engine::ui::theme::border_hover,
+        engine::ui::theme::border_press, face.name_hover, face.name_press);
 
     frame.draw->fill_rounded(name_box, name_face, radius);
     frame.draw->stroke(name_box, name_line, radius, engine::ui::theme::stroke);
@@ -120,21 +121,16 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
         .h = name_box.h,
     };
 
-    elided_label(frame, name_text, name, 18, engine::ui::theme::body_text,
-                 text_align::Left);
+    elided_label(frame, name_text, name, engine::ui::theme::body_size,
+                 engine::ui::theme::body_text, text_align::Left);
 
-    color face_color = remove_face;
-    color line_color = engine::ui::theme::accent_deep;
+    const color face_color = engine::ui::widget_detail::with_state(
+        remove_idle, remove_hover_face, remove_press_face, face.remove_hover,
+        face.remove_press);
 
-    if (face.remove_hover) {
-        face_color = remove_hover;
-        line_color = remove_hover;
-    }
-
-    if (face.remove_press) {
-        face_color = remove_press;
-        line_color = remove_press;
-    }
+    const color line_color = engine::ui::widget_detail::with_state(
+        remove_press_face, remove_hover_face, remove_press_face,
+        face.remove_hover, face.remove_press);
 
     frame.draw->fill_rounded(remove_box, face_color, radius);
 
@@ -142,7 +138,7 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
                        engine::ui::theme::stroke);
 
     label(frame, remove_box, tr(engine::i18n::key::commonDelete), 18,
-          engine::ui::theme::on_accent, text_align::Center);
+          engine::ui::theme::on_danger, text_align::Center);
 }
 
 /** The column widths of one adjacency row; bundled because two adjacent floats
@@ -191,11 +187,22 @@ adjacent_row_result draw_adjacent_row(frame_state &frame, const rect &row_box,
 
     const bool row_hover = frame.hot(row_box);
 
+    // The name card lights for the whole row band, wider than its own box, so
+    // that share eases on a row-level slot; the name widget's own hover only
+    // ever tracks the box pressable gave it.
+    widget_state &row_state = frame.state(widget_key("adjacent-row", index));
+
+    frame.approach(row_state.hover,
+                   engine::ui::glide{
+                       .target = row_hover ? 1.0F : 0.0F,
+                       .speed = engine::ui::widget_detail::hover_speed,
+                   });
+
     const adjacent_face face{
-        .name_hover = row_hover,
-        .name_press = name_state.press > 0.0F,
-        .remove_hover = remove_state.hover > 0.0F,
-        .remove_press = remove_state.press > 0.0F,
+        .name_hover = row_state.hover,
+        .name_press = name_state.press,
+        .remove_hover = remove_state.hover,
+        .remove_press = remove_state.press,
     };
 
     draw_adjacent_faces(frame, name_box, name, remove_box, face);
@@ -213,8 +220,8 @@ void close_adjacent_dialog(core::state &game, scene_state &view) {
 }
 
 float empty_rows_height(frame_state &frame, float width) {
-    text_style style =
-        engine::ui::make_text_style(18, engine::ui::theme::secondary);
+    text_style style = engine::ui::make_text_style(
+        engine::ui::theme::body_size, engine::ui::theme::secondary);
 
     style.wrap = true;
 
@@ -330,8 +337,8 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
 
     const std::string_view add_label = tr(engine::i18n::key::commonAdd);
 
-    const text_style body_style =
-        engine::ui::make_text_style(18, engine::ui::theme::body_text);
+    const text_style body_style = engine::ui::make_text_style(
+        engine::ui::theme::body_size, engine::ui::theme::body_text);
 
     const float add_width =
         frame.text->measure(add_label, body_style) +
@@ -419,8 +426,8 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
     }
 
     if (adjacent_count == 0) {
-        text_style empty_style =
-            engine::ui::make_text_style(18, engine::ui::theme::secondary);
+        text_style empty_style = engine::ui::make_text_style(
+            engine::ui::theme::body_size, engine::ui::theme::secondary);
 
         empty_style.wrap = true;
 

@@ -12,6 +12,7 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/play/driver.h"
@@ -159,11 +160,15 @@ bool draw_script_row(frame_state &frame, const widget_id &id, const rect &box,
     const bool pressed =
         draw_row_face(frame, id, box, enabled, selected, opacity);
 
+    const float blend = frame.state(id).select;
+
     const engine::ui::color name_tint =
-        (selected ? theme::on_accent : theme::body_text).scaled_alpha(opacity);
+        engine::ui::mix(theme::body_text, theme::body_text_hover, blend)
+            .scaled_alpha(opacity);
 
     const engine::ui::color status_tint =
-        (selected ? theme::on_accent : theme::secondary).scaled_alpha(opacity);
+        engine::ui::mix(theme::secondary, theme::body_text, blend)
+            .scaled_alpha(opacity);
 
     text_style name_style = engine::ui::make_text_style(
         theme::body_size, name_tint, text_align::Left, engine::ui::row_height);
@@ -468,7 +473,7 @@ void draw_play_script_window(core::state &game, frame_state &frame,
     /** A dialog still fading out covers the window, so its controls stay dead
         until the popup is really gone. */
     const bool modal_open =
-        state.script_add.current > 0.0F || state.script_delete.current > 0.0F;
+        state.script_add.visible() || state.script_delete.visible();
 
     const engine::ui::modal_scope guard{frame, opacity, !ready || modal_open};
 

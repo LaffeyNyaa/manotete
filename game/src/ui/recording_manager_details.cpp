@@ -10,19 +10,20 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/recording/library.h"
+#include "manotete/game/ui/card_surface.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/recording_manager_shared.h"
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
 namespace {
-using engine::ui::corners;
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -33,35 +34,36 @@ namespace theme = engine::ui::theme;
 
 void draw_thumbnail(core::state &game, frame_state &frame, const rect &box,
                     const std::string &path, float opacity) {
-    const corners radius = engine::ui::uniform_corners(theme::card_radius);
     const float alpha = std::clamp(opacity, 0.0F, 1.0F);
-
-    frame.draw->fill_rounded(box, theme::control.scaled_alpha(alpha), radius);
 
     const engine::gpu::texture_id texture =
         path.empty() ? engine::gpu::texture_none : game.assets->texture(path);
 
+    float aspect = 1.0F;
+
+    if (texture != engine::gpu::texture_none) {
+        const std::pair<int, int> size = game.gpu->texture_size(texture);
+
+        if (size.first > 0 && size.second > 0) {
+            aspect = static_cast<float>(size.first) /
+                     static_cast<float>(size.second);
+        }
+    }
+
+    draw_card_face(frame, card_geometry_for(box),
+                   {
+                       .tint = theme::control,
+                       .border = theme::border,
+                       .image = texture,
+                       .image_aspect = aspect,
+                       .fit = card_fit::Cover,
+                       .opacity = alpha,
+                   });
+
     if (texture == engine::gpu::texture_none) {
         label(frame, box, engine::i18n::tr(key::loadingTitle), 18,
               theme::secondary.scaled_alpha(alpha), text_align::Center);
-    } else {
-        const std::pair<int, int> size = game.gpu->texture_size(texture);
-
-        const float aspect = size.first > 0 && size.second > 0
-                                 ? static_cast<float>(size.first) /
-                                       static_cast<float>(size.second)
-                                 : 1.0F;
-
-        engine::ui::image_style style;
-        style.radius = radius;
-        style.cover = true;
-        style.tint = style.tint.scaled_alpha(alpha);
-
-        frame.draw->image(texture, box, style, aspect);
     }
-
-    frame.draw->stroke(box, theme::border.scaled_alpha(alpha), radius,
-                       theme::stroke);
 }
 
 void draw_details(frame_state &frame, const rect &area,
@@ -154,13 +156,8 @@ void draw_details(frame_state &frame, const rect &area,
 void draw_details_column(core::state &game, frame_state &frame,
                          recording_manager_state &state,
                          const column_boxes &boxes) {
-    const corners panel_radius =
-        engine::ui::uniform_corners(theme::panel_radius);
-
-    frame.draw->fill_rounded(boxes.right_panel, theme::panel, panel_radius);
-
-    frame.draw->stroke(boxes.right_panel, theme::border, panel_radius,
-                       theme::stroke);
+    engine::ui::panel_surface(frame, boxes.right_panel,
+                              {.face = theme::panel, .line = theme::border});
 
     const std::vector<recording::recording_info> &entries =
         game.recordings->entries();
@@ -180,7 +177,7 @@ void draw_details_column(core::state &game, frame_state &frame,
         .h = engine::ui::row_height,
     };
 
-    const float alpha = std::clamp(state.details_fade.current, 0.0F, 1.0F);
+    const float alpha = state.details_fade.alpha();
 
     for (const recording::recording_info &entry : entries) {
         if (entry.directory != state.details_directory) {

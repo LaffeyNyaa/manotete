@@ -18,6 +18,7 @@
 #include "manotete/game/core/state.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/ui/card_surface.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/play_player_table.h"
 #include "manotete/game/ui/play_shared.h"
@@ -31,8 +32,6 @@ using engine::ui::button_style;
 using engine::ui::corners;
 using engine::ui::text_align;
 using engine::ui::text_style;
-
-constexpr int table_head_size = 16;
 
 constexpr float server_thumb_size = 202.0F;
 constexpr float server_info_gap = 20.0F;
@@ -49,45 +48,27 @@ void draw_server_thumb(core::state &game, frame_state &frame, const rect &box,
                        float opacity) {
     const play::room &room = *core::active_play_room(game);
 
-    const corners radius =
-        engine::ui::uniform_corners(engine::ui::theme::card_radius);
-
-    frame.draw->fill_rounded(
-        box, engine::ui::theme::control.scaled_alpha(opacity), radius);
-
-    frame.draw->stroke(box, engine::ui::theme::border.scaled_alpha(opacity),
-                       radius, engine::ui::theme::stroke);
-
-    const rect content{
-        .x = box.x + engine::ui::theme::stroke,
-        .y = box.y + engine::ui::theme::stroke,
-        .w = box.w - (engine::ui::theme::stroke * 2.0F),
-        .h = box.h - (engine::ui::theme::stroke * 2.0F),
-    };
-
     const engine::gpu::texture_id texture =
         room.map.thumbnail.empty() ? engine::gpu::texture_none
                                    : game.assets->texture(room.map.thumbnail);
 
+    draw_card_face(frame, card_geometry_for(box),
+                   {
+                       .tint = engine::ui::theme::control,
+                       .border = engine::ui::theme::border,
+                       .image = texture,
+                       .image_aspect = 0.0F,
+                       .fit = card_fit::Cover,
+                       .opacity = opacity,
+                   });
+
     if (texture == engine::gpu::texture_none) {
-        label(frame, content, engine::i18n::tr(engine::i18n::key::loadingTitle),
+        label(frame, box.inset(engine::ui::theme::stroke),
+              engine::i18n::tr(engine::i18n::key::loadingTitle),
               static_cast<int>(engine::ui::theme::body_size),
               engine::ui::theme::secondary.scaled_alpha(opacity),
               text_align::Center);
-
-        return;
     }
-
-    engine::ui::image_style style;
-
-    style.radius =
-        engine::ui::uniform_corners(engine::ui::theme::card_radius - 1.0F);
-
-    style.tint =
-        engine::ui::color{.r = 255, .g = 255, .b = 255, .a = 255}.scaled_alpha(
-            opacity);
-
-    frame.draw->image(texture, content, style, 0.0F);
 }
 
 void draw_server_summary(core::state &game, frame_state &frame,
@@ -231,7 +212,8 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
         };
 
         text_style style = engine::ui::make_text_style(
-            table_body_size, engine::ui::theme::body_text.scaled_alpha(opacity),
+            engine::ui::theme::body_size,
+            engine::ui::theme::body_text.scaled_alpha(opacity),
             text_align::Left, table_row_height);
 
         style.ellipsis = true;
@@ -292,7 +274,7 @@ void draw_table_head(frame_state &frame, const rect &row,
         const bool right = std::cmp_greater_equal(index, columns.left_count);
 
         label(frame, cell, columns.labels.subspan(index, 1).front(),
-              table_head_size,
+              engine::ui::theme::small_size,
               engine::ui::theme::secondary.scaled_alpha(opacity),
               right ? text_align::Right : text_align::Left);
 
@@ -317,9 +299,9 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
     // panel, so the panel must stay quiet while any of them is still visible.
     std::optional<input_block> modal_guard;
 
-    if (state.admin_login.current > 0.0F || state.kick.current > 0.0F ||
-        state.broadcast.current > 0.0F || state.bots.current > 0.0F ||
-        state.bots_add.current > 0.0F || state.script.current > 0.0F) {
+    if (state.admin_login.visible() || state.kick.visible() ||
+        state.broadcast.visible() || state.bots.visible() ||
+        state.bots_add.visible() || state.script.visible()) {
         modal_guard.emplace(frame);
     }
 

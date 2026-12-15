@@ -17,6 +17,7 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
@@ -34,7 +35,6 @@ using engine::ui::color;
 using engine::ui::corners;
 using engine::ui::frame_state;
 using engine::ui::rect;
-using engine::ui::rgb;
 using engine::ui::text_align;
 using engine::ui::uniform_corners;
 using engine::ui::widget_id;
@@ -67,13 +67,7 @@ constexpr float empty_height = 26.0F;
 constexpr float footer_gap = 16.0F;
 constexpr float button_height = 34.0F;
 constexpr int head_size = 14;
-constexpr int body_size = 18;
 constexpr float hover_speed = 8.0F;
-
-const color delete_face = rgb(0xA61C28);
-const color delete_hover_face = rgb(0xD42A3A);
-const color delete_press_face = rgb(0x5E0A10);
-const color delete_line = rgb(0x7A1018);
 
 /** The map editor's music preview as the owner of the audible track; its
     address is the identity, so the preview only stops the track it started and
@@ -93,23 +87,55 @@ struct button_scheme {
     color tint;
 };
 
-/** Draws a button whose three color steps are given instead of coming from the
-    theme, which only offers the neutral and the primary scheme. */
+/** Both complete color tiers of a mode button, bundled so the idle and engaged
+    steps can never trade places: the face glides between the tiers when the
+    engaged flag flips instead of snapping on the swap frame. */
+struct button_pair {
+    button_scheme idle;
+    button_scheme engaged;
+};
+
+/** Draws a button whose three color steps are given by the caller, so the stop
+    and delete faces can pair theme steps the plain button states never mix.
+    `engaged` names the tier pair's lit state; a button without one passes equal
+    tiers and the blend never moves. */
 bool color_button(frame_state &frame, widget_id id, const rect &box,
-                  std::string_view text, const button_scheme &scheme,
+                  std::string_view text, const button_pair &pair, bool engaged,
                   float opacity) {
     widget_state &state = frame.state(id);
     const bool activated = engine::ui::pressable(frame, id, box, state, true);
     const corners radius = uniform_corners(engine::ui::theme::control_radius);
     const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
-    const color mixed_face = engine::ui::mix(
-        engine::ui::mix(scheme.face, scheme.hover_face, state.hover),
-        scheme.press_face, state.press);
+    const float lift =
+        engine::ui::widget_detail::approach_select(frame, state, engaged);
+
+    const color rest = engine::ui::mix(pair.idle.face, pair.engaged.face, lift);
+
+    const color rest_hover =
+        engine::ui::mix(pair.idle.hover_face, pair.engaged.hover_face, lift);
+
+    const color rest_press =
+        engine::ui::mix(pair.idle.press_face, pair.engaged.press_face, lift);
+
+    const color rest_line =
+        engine::ui::mix(pair.idle.line, pair.engaged.line, lift);
+
+    const color rest_line_hover =
+        engine::ui::mix(pair.idle.hover_line, pair.engaged.hover_line, lift);
+
+    const color rest_line_press =
+        engine::ui::mix(pair.idle.press_line, pair.engaged.press_line, lift);
+
+    const color tint = engine::ui::mix(pair.idle.tint, pair.engaged.tint, lift);
+
+    const color mixed_face =
+        engine::ui::mix(engine::ui::mix(rest, rest_hover, state.hover),
+                        rest_press, state.press);
 
     const color mixed_line = engine::ui::mix(
-        engine::ui::mix(scheme.line, scheme.hover_line, state.hover),
-        scheme.press_line, state.press);
+        engine::ui::mix(rest_line, rest_line_hover, state.hover),
+        rest_line_press, state.press);
 
     frame.draw->fill_rounded(box, mixed_face.scaled_alpha(alpha), radius);
 
@@ -119,7 +145,8 @@ bool color_button(frame_state &frame, widget_id id, const rect &box,
     label(frame,
           box.inset(engine::ui::theme::stroke, 0.0F, engine::ui::theme::stroke,
                     0.0F),
-          text, body_size, scheme.tint.scaled_alpha(alpha), text_align::Center);
+          text, engine::ui::theme::body_size, tint.scaled_alpha(alpha),
+          text_align::Center);
 
     return activated;
 }
@@ -221,7 +248,7 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
 
     elided_label(
         frame, {.x = row.x, .y = row.y, .w = global_x - row.x, .h = row_height},
-        track.name, body_size,
+        track.name, engine::ui::theme::body_size,
         engine::ui::theme::body_text.scaled_alpha(opacity));
 
     const rect global_box{
@@ -248,35 +275,38 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
         .h = button_height,
     };
 
-    if (previewing) {
-        const button_scheme stop_scheme{
-            .face = delete_face,
-            .hover_face = engine::ui::theme::accent,
-            .press_face = delete_face,
-            .line = delete_line,
-            .hover_line = engine::ui::theme::accent,
-            .press_line = delete_line,
-            .tint = engine::ui::theme::on_accent,
-        };
+    // One call for both faces: the label is content and may swap on the flip
+    // frame, while the color tiers blend through the button's own glide.
+    const button_pair preview_pair{
+        .idle =
+            {
+                .face = engine::ui::theme::control,
+                .hover_face = engine::ui::theme::control_hover,
+                .press_face = engine::ui::theme::control_press,
+                .line = engine::ui::theme::border,
+                .hover_line = engine::ui::theme::border_hover,
+                .press_line = engine::ui::theme::border_press,
+                .tint = engine::ui::theme::body_text,
+            },
+        .engaged =
+            {
+                .face = engine::ui::theme::primary,
+                .hover_face = engine::ui::theme::primary_hover,
+                .press_face = engine::ui::theme::primary_press,
+                .line = engine::ui::theme::border_strong,
+                .hover_line = engine::ui::theme::border_primary_hover,
+                .press_line = engine::ui::theme::border_strong,
+                .tint = engine::ui::theme::on_primary,
+            },
+    };
 
-        if (color_button(frame, widget_key("music-preview", index), preview_box,
-                         engine::i18n::tr(engine::i18n::key::musicStopPreview),
-                         stop_scheme, opacity)) {
-            stop_music_preview(game);
-        }
-    } else if (const button_scheme preview_scheme{
-                   .face = engine::ui::theme::control,
-                   .hover_face = engine::ui::theme::control_hover,
-                   .press_face = engine::ui::theme::control_press,
-                   .line = engine::ui::theme::border,
-                   .hover_line = engine::ui::theme::border_hover,
-                   .press_line = engine::ui::theme::border_press,
-                   .tint = engine::ui::theme::body_text,
-               };
-               color_button(frame, widget_key("music-preview", index),
-                            preview_box,
-                            engine::i18n::tr(engine::i18n::key::musicPreview),
-                            preview_scheme, opacity)) {
+    const std::string_view preview_label =
+        previewing ? engine::i18n::key::musicStopPreview
+                   : engine::i18n::key::musicPreview;
+
+    if (color_button(frame, widget_key("music-preview", index), preview_box,
+                     engine::i18n::tr(preview_label), preview_pair, previewing,
+                     opacity)) {
         toggle_music_preview(game, index);
     }
 
@@ -288,16 +318,18 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
     };
 
     if (const button_scheme delete_scheme{
-            .face = delete_face,
-            .hover_face = delete_hover_face,
-            .press_face = delete_press_face,
-            .line = delete_line,
-            .hover_line = delete_hover_face,
-            .press_line = delete_press_face,
-            .tint = engine::ui::theme::on_accent,
+            .face = engine::ui::theme::danger_press,
+            .hover_face = engine::ui::theme::danger,
+            .press_face = engine::ui::theme::danger_deep,
+            .line = engine::ui::theme::danger_deep,
+            .hover_line = engine::ui::theme::danger,
+            .press_line = engine::ui::theme::danger_deep,
+            .tint = engine::ui::theme::on_danger,
         };
-        color_button(frame, widget_key("music-delete", index), delete_box, "×",
-                     delete_scheme, opacity)) {
+        color_button(
+            frame, widget_key("music-delete", index), delete_box, "×",
+            button_pair{.idle = delete_scheme, .engaged = delete_scheme}, false,
+            opacity)) {
         delete_music_track(game, index);
     }
 }
@@ -433,7 +465,8 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
                   .w = content.w,
                   .h = empty_height,
               },
-              engine::i18n::tr(engine::i18n::key::musicEmpty), body_size,
+              engine::i18n::tr(engine::i18n::key::musicEmpty),
+              engine::ui::theme::body_size,
               engine::ui::theme::secondary.scaled_alpha(opacity));
     }
 

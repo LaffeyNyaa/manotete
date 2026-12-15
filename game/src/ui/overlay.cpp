@@ -48,8 +48,6 @@ struct interactivity_scope {
 constexpr float hud_margin = 16.0F;
 constexpr float hud_top = 18.0F;
 constexpr float hud_width = 240.0F;
-constexpr int hud_size = 18;
-
 constexpr float panel_width = 380.0F;
 constexpr float modal_text_line = 24.0F;
 constexpr float modal_buttons_gap = 16.0F;
@@ -61,10 +59,10 @@ constexpr float import_flow_fraction = 0.3F;
 void draw_hud(core::state &game, overlay_state &state) {
     frame_state &frame = game.ui->frame();
 
-    state.hud_fade.target = game.settings.show_fps ? 1.0F : 0.0F;
+    state.hud_fade.sync(game.settings.show_fps);
     advance_fade(frame, state.hud_fade);
 
-    if (state.hud_fade.current <= 0.0F) {
+    if (!state.hud_fade.visible()) {
         return;
     }
 
@@ -77,10 +75,10 @@ void draw_hud(core::state &game, overlay_state &state) {
         .x = static_cast<float>(frame.dp_width) - hud_margin - hud_width,
         .y = hud_top,
         .w = hud_width,
-        .h = static_cast<float>(hud_size) * 1.3F,
+        .h = static_cast<float>(engine::ui::theme::body_size) * 1.3F,
     };
 
-    label(frame, box, text, hud_size,
+    label(frame, box, text, engine::ui::theme::body_size,
           engine::ui::theme::body_text.scaled_alpha(state.hud_fade.current),
           text_align::Right);
 }
@@ -161,9 +159,8 @@ void draw_busy(core::state &game, overlay_state &state) {
 
     frame.draw->push_clip(track);
 
-    frame.draw->fill_gradient(
-        bar, engine::ui::theme::accent_gradient_top.scaled_alpha(alpha),
-        engine::ui::theme::accent_gradient_bottom.scaled_alpha(alpha), radius);
+    frame.draw->fill_rounded(bar, engine::ui::theme::blue.scaled_alpha(alpha),
+                             radius);
 
     frame.draw->pop_clip();
 }
@@ -271,8 +268,8 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
 bool overlay_blocking(const core::state &game) {
     // A dialog that is still fading out keeps the screen below non-interactive
     // too, or a click would pass through the translucent panel.
-    if (game.overlays != nullptr && (game.overlays->busy.current > 0.0F ||
-                                     game.overlays->error.current > 0.0F)) {
+    if (game.overlays != nullptr &&
+        (game.overlays->busy.visible() || game.overlays->error.visible())) {
         return true;
     }
 
@@ -308,8 +305,8 @@ void draw_overlays(core::state &game) {
 
     latch_busy_kind(state, busy, game.package_export_busy);
 
-    state.busy.target = busy ? 1.0F : 0.0F;
-    state.error.target = error ? 1.0F : 0.0F;
+    state.busy.sync(busy);
+    state.error.sync(error);
     advance_fade(frame, state.busy);
     advance_fade(frame, state.error);
 
@@ -327,9 +324,9 @@ void draw_overlays(core::state &game) {
         }
     }
 
-    if (state.busy.current > 0.0F) {
+    if (state.busy.visible()) {
         frame.popups.emplace_back([&game, &state] { draw_busy(game, state); });
-    } else if (state.error.current > 0.0F) {
+    } else if (state.error.visible()) {
         frame.popups.emplace_back([&game, &state, interactive = error] {
             draw_error(game, state, interactive);
         });
@@ -360,10 +357,7 @@ void clear_departed_screen_dialogs(core::state &game) {
         game.package_overwrite_text.clear();
     }
 
-    const auto reset_dialog = [](fade &value) {
-        value.current = 0.0F;
-        value.target = 0.0F;
-    };
+    const auto reset_dialog = [](fade &value) { value.reset(); };
 
     if (game.editor_view != nullptr) {
         card_list_state &view = *game.editor_view;

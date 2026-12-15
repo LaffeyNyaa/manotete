@@ -536,7 +536,7 @@ void draw_text_area_rows(text_area_session &session,
                         .w = to - from,
                         .h = session.row_step,
                     },
-                    theme::accent.scaled_alpha(session.alpha));
+                    theme::selection.scaled_alpha(session.alpha));
             }
 
             row_top += session.row_step;
@@ -656,14 +656,17 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
                              scrollbar_hit_rect(bar, frame.touch.finger_down)
                                  .contains(frame.mouse);
 
-        paint_scrollbar(
-            *frame.draw, bar,
-            {
-                .offset = (*session.state).scroll_shown,
-                .alpha = session.alpha,
-                .hot = bar_hot,
-                .dragging = frame.state(text_area_bar_id(id)).dragging,
-            });
+        widget_state &bar_state = frame.state(text_area_bar_id(id));
+
+        approach_bar(frame, bar_state, bar_hot, bar_state.dragging);
+
+        paint_scrollbar(*frame.draw, bar,
+                        {
+                            .offset = (*session.state).scroll_shown,
+                            .alpha = session.alpha,
+                            .hover = bar_state.bar_hover,
+                            .drag = bar_state.bar_drag,
+                        });
     }
 
     if (session.result.changed) {

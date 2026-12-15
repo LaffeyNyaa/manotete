@@ -78,19 +78,20 @@ float scroll_metrics_drag_target(const scroll_metrics &metrics, float bar_top);
 float scroll_metrics_bar_y(const scroll_metrics &metrics, float offset);
 
 /** What a scrollbar paints with: where its region is scrolled to, how faint it
-    is, and whether the pointer owns it, bundled so a caller can never hand the
-    fade to the offset slot or the hover flag to the dragging one. */
+    is, and how far toward its hover and drag tints the thumb has eased, bundled
+    so a caller can never hand the fade to the offset slot. `hover` and `drag`
+    are the eased shares (not raw flags) so the thumb color glides. */
 struct scrollbar_paint {
     float offset = 0.0F;
     float alpha = 1.0F;
-    bool hot = false;
-    bool dragging = false;
+    float hover = 0.0F;
+    float drag = 0.0F;
 };
 
 /** Paints the track and thumb of a vertical scrollbar at its shared geometry
     and colors so a generic scroll region and the text area's own bar never
-   drift apart; `paint` carries the offset, the fade and which thumb color to
-   pick. */
+    drift apart; `paint` carries the offset, the fade and the eased hover and
+    drag shares that pick the thumb color. */
 void paint_scrollbar(draw_list &draw, const scroll_metrics &metrics,
                      const scrollbar_paint &paint);
 } // namespace manotete::engine::ui::widget_detail

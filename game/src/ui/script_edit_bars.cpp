@@ -71,12 +71,9 @@ void draw_back_and_title(core::state &game, frame_state &frame, float alpha,
     const std::string_view title =
         engine::i18n::tr(engine::i18n::key::scriptEditorTitle);
 
-    frame.draw->fill(
-        {.x = title_left, .y = back_box.y, .w = 3.0F, .h = back_box.h},
-        engine::ui::theme::accent.scaled_alpha(alpha));
-
     const text_style style = make_text_style(
-        26, engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
+        engine::ui::theme::title_size,
+        engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
         back_box.h, engine::ui::font_face::Title);
 
     const float title_width = frame.text->measure(title, style);
@@ -161,7 +158,8 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
         button_width(frame, "<", {.size = 18, .padding = 10.0F});
 
     const text_style readout_style = make_text_style(
-        18, engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
+        engine::ui::theme::body_size,
+        engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
         bar_height, engine::ui::font_face::Title);
 
     const float readout_width = frame.text->measure(readout, readout_style);
@@ -270,7 +268,8 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
     draw_back_and_title(game, frame, alpha, right_edge);
 
     text_style saved_style =
-        make_text_style(16, engine::ui::theme::secondary.scaled_alpha(alpha),
+        make_text_style(engine::ui::theme::small_size,
+                        engine::ui::theme::secondary.scaled_alpha(alpha),
                         text_align::Left, row_height);
 
     const std::string_view saved =

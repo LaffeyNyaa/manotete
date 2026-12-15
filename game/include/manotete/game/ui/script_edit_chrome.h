@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::game::ui::script_edit {
@@ -20,7 +21,8 @@ using engine::ui::widget_key;
 
 bool chrome_button(frame_state &frame, widget_id id, const rect &box,
                    std::string_view label, float alpha, bool primary = false,
-                   bool danger = false, bool enabled = true, int size = 18);
+                   bool danger = false, bool enabled = true,
+                   int size = engine::ui::theme::body_size);
 
 /** The insets a dropdown keeps for its label text and arrow; bundled because
     three adjacent floats swap silently at a call site. */

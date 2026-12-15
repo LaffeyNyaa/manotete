@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <string_view>
 
 #include <SDL3/SDL.h>
@@ -34,9 +35,8 @@ constexpr float hud_top = 18.0F;
 constexpr float hud_height = 34.0F;
 constexpr float hud_gap = 8.0F;
 constexpr float hud_action_gap = 6.0F;
+constexpr float hud_action_floor = 116.0F;
 constexpr float hud_top_minimum = 124.0F;
-constexpr int hud_size = 16;
-
 constexpr float text_shadow_offset = 1.0F;
 constexpr float time_shadow_alpha = 0.55F;
 
@@ -59,7 +59,7 @@ void draw_text_shadow(frame_state &frame, std::string_view text,
 
 button_style hud_button_style() {
     button_style style;
-    style.font_size = hud_size;
+    style.font_size = engine::ui::theme::small_size;
     return style;
 }
 
@@ -78,12 +78,12 @@ void measure_hud(core::state &game, frame_state &frame, play_state &state) {
                               engine::i18n::tr(
                                   replay ? engine::i18n::key::commonBack
                                          : engine::i18n::key::commonBackToMenu),
-                              {.size = hud_size}));
+                              {.size = engine::ui::theme::small_size}));
 
     state.hud.admin = std::max(
         hud_top_minimum,
         button_width(frame, engine::i18n::tr(engine::i18n::key::adminPanel),
-                     {.size = hud_size}));
+                     {.size = engine::ui::theme::small_size}));
 
     const std::array<std::string_view, 5> actions{
         engine::i18n::tr(engine::i18n::key::playButtonServer),
@@ -95,22 +95,29 @@ void measure_hud(core::state &game, frame_state &frame, play_state &state) {
         engine::i18n::tr(engine::i18n::key::playButtonMove),
     };
 
-    std::ranges::transform(
-        actions, state.hud.actions.begin(), [&frame](std::string_view label) {
-            return button_width(frame, label, {.size = hud_size});
-        });
+    // These five panel toggles are a shared-width exception group: they all
+    // take the widest current-language label (never below the floor), so the
+    // row reads as one even band instead of five ragged widths, and it folds to
+    // fewer per row when the grown group no longer fits the dialog.
+    const float widest = std::ranges::max(
+        actions | std::views::transform([&frame](std::string_view label) {
+            return button_width(frame, label,
+                                {.size = engine::ui::theme::small_size});
+        }));
+
+    state.hud.actions.fill(std::max(hud_action_floor, widest));
 
     state.hud.pause.at(0) = std::max(
         hud_height * 2.0F,
         button_width(frame,
                      engine::i18n::tr(engine::i18n::key::playButtonPause),
-                     {.size = hud_size}));
+                     {.size = engine::ui::theme::small_size}));
 
     state.hud.pause.at(1) = std::max(
         hud_height * 2.0F,
         button_width(frame,
                      engine::i18n::tr(engine::i18n::key::playButtonResume),
-                     {.size = hud_size}));
+                     {.size = engine::ui::theme::small_size}));
 
     state.hud_measured = true;
 }
@@ -203,7 +210,7 @@ void draw_replay_timeline(core::state &game, frame_state &frame,
     const float pause_width = state.hud.pause.at(game.play_paused ? 1 : 0);
 
     button_style pause_style;
-    pause_style.font_size = hud_size;
+    pause_style.font_size = engine::ui::theme::small_size;
 
     if (engine::ui::button(
             frame, widget_key("play-pause"),
@@ -232,6 +239,21 @@ void draw_replay_timeline(core::state &game, frame_state &frame,
 
     const widget_id timeline_id = widget_key("play-timeline");
 
+    // The seek latch is the bar's pressed state, so its blue lifts toward the
+    // hover step through the widget's own glide instead of swapping on the
+    // frame the grab begins.
+    engine::ui::widget_state &timeline = frame.state(timeline_id);
+
+    frame.approach(timeline.press,
+                   engine::ui::glide{
+                       .target = state.timeline_dragging ? 1.0F : 0.0F,
+                       .speed = engine::ui::widget_detail::press_speed,
+                   });
+
+    const engine::ui::color meter =
+        engine::ui::mix(engine::ui::theme::blue, engine::ui::theme::blue_hover,
+                        std::clamp(timeline.press, 0.0F, 1.0F));
+
     frame.draw->fill_rounded(bar, engine::ui::theme::control,
                              engine::ui::uniform_corners(4.0F));
 
@@ -243,7 +265,7 @@ void draw_replay_timeline(core::state &game, frame_state &frame,
                 .w = std::max(2.0F, bar.w * fraction),
                 .h = bar.h,
             },
-            engine::ui::theme::accent, engine::ui::uniform_corners(4.0F));
+            meter, engine::ui::uniform_corners(4.0F));
     }
 
     // The painted bar is only 8dp tall, which a fingertip never lands on, so
@@ -281,7 +303,7 @@ void draw_replay_timeline(core::state &game, frame_state &frame,
                 .w = std::max(2.0F, bar.w * pointer_fraction),
                 .h = bar.h,
             },
-            engine::ui::theme::accent_hover, engine::ui::uniform_corners(4.0F));
+            meter, engine::ui::uniform_corners(4.0F));
 
         core::request_replay_seek(game, static_cast<double>(pointer_fraction) *
                                             duration);
@@ -304,7 +326,7 @@ void draw_replay_timeline(core::state &game, frame_state &frame,
         static_cast<int>(duration));
 
     text_style time_style;
-    time_style.size = hud_size;
+    time_style.size = engine::ui::theme::small_size;
     time_style.tint = engine::ui::theme::secondary;
     time_style.align = text_align::Right;
     time_style.line_height = row.h;

@@ -72,13 +72,13 @@ bot_row_styles bot_row_styles_for(float opacity) {
     styles.reply.wrap = true;
 
     styles.heard = engine::ui::make_text_style(
-        theme::body_size, theme::on_accent.scaled_alpha(opacity),
+        theme::body_size, theme::body_text.scaled_alpha(opacity),
         text_align::Left, 0.0F);
 
     styles.heard.wrap = true;
 
     styles.notice = engine::ui::make_text_style(
-        theme::small_size, theme::on_accent.scaled_alpha(opacity),
+        theme::small_size, theme::body_text.scaled_alpha(opacity),
         text_align::Center, 0.0F);
 
     styles.notice.wrap = true;
@@ -277,15 +277,17 @@ void bot_draw_row(frame_state &frame, const bot_row_layout &row,
     };
 
     if (left) {
-        frame.draw->fill_rounded(bubble, theme::dialog_top.scaled_alpha(tone),
+        frame.draw->fill_rounded(bubble, theme::dialog.scaled_alpha(tone),
                                  radius);
 
         frame.draw->stroke(bubble, theme::border.scaled_alpha(tone), radius,
                            theme::stroke);
     } else {
-        frame.draw->fill_gradient(
-            bubble, theme::accent_gradient_top.scaled_alpha(tone),
-            theme::accent_gradient_bottom.scaled_alpha(tone), radius);
+        frame.draw->fill_rounded(bubble, theme::selected.scaled_alpha(tone),
+                                 radius);
+
+        frame.draw->stroke(bubble, theme::border_strong.scaled_alpha(tone),
+                           radius, theme::stroke);
     }
 
     const float text_x =

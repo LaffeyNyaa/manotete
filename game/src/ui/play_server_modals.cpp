@@ -38,10 +38,9 @@ constexpr float broadcast_modal_height = 184.0F;
 
 void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
                       bool open, bool focus_input) {
-    const float opacity = engine::ui::modal_alpha(state.admin_login.current);
+    const float opacity = state.admin_login.alpha();
 
-    const bool ready = open && state.admin_login.current >= 1.0F &&
-                       state.admin_login.target >= 1.0F;
+    const bool ready = open && state.admin_login.revealed();
 
     const engine::ui::modal_scope guard{frame, opacity, !ready};
 
@@ -109,10 +108,9 @@ void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
 
 void draw_broadcast_modal(core::state &game, frame_state &frame,
                           play_state &state, bool open) {
-    const float opacity = engine::ui::modal_alpha(state.broadcast.current);
+    const float opacity = state.broadcast.alpha();
 
-    const bool ready = open && state.broadcast.current >= 1.0F &&
-                       state.broadcast.target >= 1.0F;
+    const bool ready = open && state.broadcast.revealed();
 
     const engine::ui::modal_scope guard{frame, opacity, !ready};
 
@@ -182,10 +180,9 @@ void draw_broadcast_modal(core::state &game, frame_state &frame,
 
 void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
                      bool open) {
-    const float opacity = engine::ui::modal_alpha(state.kick.current);
+    const float opacity = state.kick.alpha();
 
-    const bool ready =
-        open && state.kick.current >= 1.0F && state.kick.target >= 1.0F;
+    const bool ready = open && state.kick.revealed();
 
     const engine::ui::modal_scope guard{frame, opacity, !ready};
 
@@ -287,8 +284,9 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
                     opacity);
 
     text_style style = engine::ui::make_text_style(
-        table_body_size, engine::ui::theme::body_text.scaled_alpha(opacity),
-        text_align::Left, table_row_height);
+        engine::ui::theme::body_size,
+        engine::ui::theme::body_text.scaled_alpha(opacity), text_align::Left,
+        table_row_height);
 
     style.ellipsis = true;
 

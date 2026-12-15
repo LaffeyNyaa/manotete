@@ -10,11 +10,11 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-/** The caption size and the vertical gaps the modal's measured layout and its
-    detail pane share, so a change lands in both instead of drifting apart. */
-inline constexpr int caption_size = 16;
-
+/** The vertical gaps the modal's measured layout and its detail pane share, so
+    a change lands in both instead of drifting apart; the caption itself is the
+    theme's small text size. */
 inline constexpr float field_gap = 6.0F;
+
 inline constexpr float caption_gap = 14.0F;
 inline constexpr float voice_gap = 14.0F;
 

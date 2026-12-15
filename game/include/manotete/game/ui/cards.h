@@ -13,6 +13,7 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
+#include "manotete/game/ui/card_surface.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::core {
@@ -22,8 +23,6 @@ struct state;
 namespace manotete::game::ui {
 using engine::ui::frame_state;
 using engine::ui::rect;
-
-enum class card_fit : std::uint8_t { Fill, Contain, Cover };
 
 struct card_view {
     std::string_view name;
@@ -85,7 +84,8 @@ card_dialog_action draw_delete_modal(frame_state &frame, float opacity,
 card_dialog_action draw_package_modal(frame_state &frame, float opacity,
                                       bool interactive, std::string_view title,
                                       std::string_view text,
-                                      std::string_view confirm, bool cancel);
+                                      std::string_view confirm, bool cancel,
+                                      bool danger = false);
 
 card_dialog_action draw_message_modal(frame_state &frame, float opacity,
                                       bool interactive, std::string_view title,

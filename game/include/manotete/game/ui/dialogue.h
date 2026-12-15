@@ -6,6 +6,7 @@
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::game::ui {
@@ -57,7 +58,7 @@ struct dialogue_style {
         not move the body up. */
     float name_height = 0.0F;
 
-    int name_size = 22;
+    int name_size = engine::ui::theme::section_size;
     int text_size = 20;
     float text_line_height = 28.0F;
 

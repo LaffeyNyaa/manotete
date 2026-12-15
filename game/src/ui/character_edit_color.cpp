@@ -31,7 +31,6 @@ using engine::ui::widget_key;
 constexpr float channel_label_width = 24.0F;
 constexpr float channel_input_width = 76.0F;
 constexpr float channel_gap = 8.0F;
-constexpr int label_size = 16;
 
 /** Draws centered text that may overflow its narrow column, so it must be
     painted after the widgets it overlaps. */
@@ -138,7 +137,8 @@ void draw_color_channels(core::state &game, frame_state &frame,
                            .w = channel_label_width,
                            .h = engine::ui::row_height,
                        },
-                       engine::i18n::tr(channel.label_key), label_size,
+                       engine::i18n::tr(channel.label_key),
+                       engine::ui::theme::small_size,
                        engine::ui::theme::secondary);
 
         x += channel_label_width + channel_input_width + channel_gap;

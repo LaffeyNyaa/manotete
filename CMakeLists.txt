@@ -285,6 +285,7 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/ui/glyph_key.cpp
     engine/src/ui/progress_draw.cpp
     engine/src/ui/scroll_metrics.cpp
+    engine/src/ui/surfaces.cpp
     engine/src/ui/types.cpp
     engine/src/ui/widget_common.cpp
     engine/src/ui/widgets.cpp
@@ -483,9 +484,11 @@ set(MANOTETE_GAME_SOURCES
     game/src/text/language.cpp
     game/src/text/utf8.cpp
     game/src/ui/about.cpp
+    game/src/ui/action_group.cpp
     game/src/ui/cards.cpp
     game/src/ui/cards_dialog.cpp
     game/src/ui/card_lists.cpp
+    game/src/ui/card_surface.cpp
     game/src/ui/character_edit.cpp
     game/src/ui/character_edit_color.cpp
     game/src/ui/character_edit_dialogs.cpp
@@ -497,12 +500,14 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/character_edit_presets_modal_list.cpp
     game/src/ui/character_edit_terms.cpp
     game/src/ui/character_edit_voice.cpp
+    game/src/ui/dialog_window.cpp
     game/src/ui/dialogue.cpp
     game/src/ui/drag_list.cpp
     game/src/ui/error_report.cpp
     game/src/ui/export_result.cpp
     game/src/ui/form.cpp
     game/src/ui/input_block.cpp
+    game/src/ui/list_row.cpp
     game/src/ui/lobby.cpp
     game/src/ui/lobby_dialogs.cpp
     game/src/ui/lobby_list.cpp
@@ -584,6 +589,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/script_voice_panel.cpp
     game/src/ui/script_voice_rules.cpp
     game/src/ui/stage_sprite_layout.cpp
+    game/src/ui/thumbnail_reveal.cpp
     game/src/ui/screen.cpp
     game/src/ui/screen_assets.cpp
     game/src/ui/state.cpp

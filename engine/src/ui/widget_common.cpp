@@ -27,6 +27,23 @@ color with_state(const color &base, const color &hover, const color &press,
     return mix(mix(base, hover, hover_amount), press, press_amount);
 }
 
+float approach_select(frame_state &frame, widget_state &state, bool selected,
+                      float speed) {
+    frame.approach(state.select,
+                   {.target = selected ? 1.0F : 0.0F, .speed = speed});
+
+    return state.select;
+}
+
+void approach_bar(frame_state &frame, widget_state &state, bool hot,
+                  bool dragging) {
+    frame.approach(state.bar_hover,
+                   {.target = hot ? 1.0F : 0.0F, .speed = hover_speed});
+
+    frame.approach(state.bar_drag,
+                   {.target = dragging ? 1.0F : 0.0F, .speed = hover_speed});
+}
+
 void draw_text(frame_state &frame, const rect &box, std::string_view text,
                const text_style &style) {
     frame.text->draw(*frame.draw, text, box, style);
@@ -195,6 +212,17 @@ void text_field_frame(frame_state &frame, const rect &box, widget_state &state,
     frame.approach(state.focus,
                    {.target = focused ? 1.0F : 0.0F, .speed = hover_speed});
 
+    // The field owns its own enable glide because no pressable() drives these
+    // states: a disabled field must fade to its disabled border the way a
+    // disabled button does, not snap to it the frame the flag flips.
+    if (!state.enabled_known) {
+        state.enabled = enabled ? 1.0F : 0.0F;
+        state.enabled_known = true;
+    }
+
+    frame.approach(state.enabled,
+                   {.target = enabled ? 1.0F : 0.0F, .speed = enable_speed});
+
     frame.draw->fill_rounded(
         box,
         mix(theme::input, theme::input_focus, state.focus).scaled_alpha(alpha),
@@ -203,9 +231,10 @@ void text_field_frame(frame_state &frame, const rect &box, widget_state &state,
     const color stroke_color =
         mix(theme::border, theme::border_focus, state.focus);
 
+    const float on = std::clamp(state.enabled, 0.0F, 1.0F);
+
     frame.draw->stroke(
-        box,
-        (enabled ? stroke_color : theme::border_disabled).scaled_alpha(alpha),
+        box, mix(theme::border_disabled, stroke_color, on).scaled_alpha(alpha),
         uniform_corners(theme::input_radius), theme::stroke);
 }
 

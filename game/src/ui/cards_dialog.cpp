@@ -50,6 +50,10 @@ struct dialog_copy {
     std::string_view title;
     std::string_view text;
     std::string_view confirm;
+
+    /** Whether the confirm button is a destructive action; only the delete
+        confirmation sets it. */
+    bool danger = false;
 };
 
 card_dialog_action draw_dialog(frame_state &frame, float opacity,
@@ -139,7 +143,12 @@ card_dialog_action draw_dialog(frame_state &frame, float opacity,
             .confirm = copy.confirm,
             .cancel = engine::i18n::tr(engine::i18n::key::commonCancel),
         },
-        {.confirm_primary = true, .confirm_enabled = true, .opacity = opacity},
+        {
+            .confirm_primary = true,
+            .confirm_danger = copy.danger,
+            .confirm_enabled = true,
+            .opacity = opacity,
+        },
         widget_key("panel-dialog-confirm"), widget_key("panel-dialog-cancel"));
 
     if (interactive && enter_pressed(frame)) {
@@ -171,6 +180,7 @@ card_dialog_action draw_delete_modal(frame_state &frame, float opacity,
             .title = engine::i18n::tr(engine::i18n::key::dialogDeleteTitle),
             .text = text,
             .confirm = engine::i18n::tr(engine::i18n::key::commonDelete),
+            .danger = true,
         },
         true);
 }
@@ -178,10 +188,12 @@ card_dialog_action draw_delete_modal(frame_state &frame, float opacity,
 card_dialog_action draw_package_modal(frame_state &frame, float opacity,
                                       bool interactive, std::string_view title,
                                       std::string_view text,
-                                      std::string_view confirm, bool cancel) {
-    return draw_dialog(frame, opacity, interactive,
-                       {.title = title, .text = text, .confirm = confirm},
-                       cancel);
+                                      std::string_view confirm, bool cancel,
+                                      bool danger) {
+    return draw_dialog(
+        frame, opacity, interactive,
+        {.title = title, .text = text, .confirm = confirm, .danger = danger},
+        cancel);
 }
 
 card_dialog_action draw_message_modal(frame_state &frame, float opacity,

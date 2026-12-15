@@ -47,7 +47,6 @@ constexpr float expression_maximum = 240.0F;
 constexpr float tone_minimum = 96.0F;
 constexpr float tone_maximum = 200.0F;
 constexpr float send_minimum = 110.0F;
-constexpr int chat_label_size = 18;
 
 /** The expression switch label, built into the play state buffer so the
     dialog does not allocate a string for it every frame. */
@@ -293,8 +292,8 @@ chat_row_measure measure_chat_row(core::state &game, frame_state &frame,
 
     const std::string_view expression_name = self_expression_label(game, state);
 
-    plan.expression_text =
-        frame.text->measure(expression_name, measure_style(chat_label_size));
+    plan.expression_text = frame.text->measure(
+        expression_name, measure_style(engine::ui::theme::body_size));
 
     plan.expression_tight = plan.expression_text + chat_button_padding;
 
@@ -303,7 +302,8 @@ chat_row_measure measure_chat_row(core::state &game, frame_state &frame,
 
     const std::string_view speak = send_label(game, state);
 
-    plan.send_text = frame.text->measure(speak, measure_style(chat_label_size));
+    plan.send_text =
+        frame.text->measure(speak, measure_style(engine::ui::theme::body_size));
 
     plan.send_tight = plan.send_text + chat_button_padding;
 
@@ -312,8 +312,8 @@ chat_row_measure measure_chat_row(core::state &game, frame_state &frame,
     if (controls.tone) {
         const std::string_view tone = self_tone_label(state);
 
-        plan.tone_text =
-            frame.text->measure(tone, measure_style(chat_label_size));
+        plan.tone_text = frame.text->measure(
+            tone, measure_style(engine::ui::theme::body_size));
 
         plan.tone_tight = plan.tone_text + chat_button_padding;
 
@@ -324,8 +324,8 @@ chat_row_measure measure_chat_row(core::state &game, frame_state &frame,
         const std::string_view preset_label =
             engine::i18n::tr(engine::i18n::key::playPreset);
 
-        plan.preset_text =
-            frame.text->measure(preset_label, measure_style(chat_label_size));
+        plan.preset_text = frame.text->measure(
+            preset_label, measure_style(engine::ui::theme::body_size));
 
         plan.preset = plan.preset_text + chat_button_padding;
 
@@ -529,7 +529,7 @@ chat_row layout_chat_row(const rect &content, float row_top,
 void draw_preset_button(frame_state &frame, const play::driver *driver,
                         play_state &state, const chat_row &row) {
     button_style preset_style;
-    preset_style.font_size = chat_label_size;
+    preset_style.font_size = engine::ui::theme::body_size;
     preset_style.disabled = driver == nullptr || !driver->can_speak();
 
     const std::string_view preset_label =
@@ -538,8 +538,8 @@ void draw_preset_button(frame_state &frame, const play::driver *driver,
     const std::string_view preset_shown =
         row.preset_text <= row.preset_label
             ? preset_label
-            : elided(frame, preset_label, chat_label_size, row.preset_label,
-                     state.elided_label);
+            : elided(frame, preset_label, engine::ui::theme::body_size,
+                     row.preset_label, state.elided_label);
 
     if (engine::ui::button(frame, widget_key("play-preset"), row.preset,
                            preset_shown, preset_style)) {
@@ -552,14 +552,14 @@ void draw_preset_button(frame_state &frame, const play::driver *driver,
 void draw_tone_button(frame_state &frame, play_state &state,
                       const chat_row &row) {
     button_style tone_style;
-    tone_style.font_size = chat_label_size;
+    tone_style.font_size = engine::ui::theme::body_size;
 
     const std::string_view tone = state.tone_label;
 
     const std::string_view tone_shown =
         row.tone_text <= row.tone_label
             ? tone
-            : elided(frame, tone, chat_label_size, row.tone_label,
+            : elided(frame, tone, engine::ui::theme::body_size, row.tone_label,
                      state.elided_label);
 
     if (engine::ui::button(frame, widget_key("play-tone"), row.tone, tone_shown,
@@ -575,12 +575,12 @@ void draw_expression_button(core::state &game, frame_state &frame,
     const std::string_view expression_name = self_expression_label(game, state);
 
     button_style expression_style;
-    expression_style.font_size = chat_label_size;
+    expression_style.font_size = engine::ui::theme::body_size;
 
     const std::string_view expression_shown =
         row.expression_text <= row.expression_label
             ? expression_name
-            : elided(frame, expression_name, chat_label_size,
+            : elided(frame, expression_name, engine::ui::theme::body_size,
                      row.expression_label, state.elided_label);
 
     if (engine::ui::button(frame, widget_key("play-expression"), row.expression,
@@ -607,7 +607,7 @@ void draw_send_button(core::state &game, frame_state &frame,
     const std::string_view speak_shown =
         row.send_text <= row.send_label
             ? speak
-            : elided(frame, speak, chat_label_size, row.send_label,
+            : elided(frame, speak, engine::ui::theme::body_size, row.send_label,
                      state.elided_label);
 
     if (engine::ui::button(frame, widget_key("play-send"), row.send,

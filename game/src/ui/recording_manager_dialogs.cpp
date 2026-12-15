@@ -44,9 +44,9 @@ std::string trim_space(std::string_view text) {
 
 void draw_rename_dialog(core::state &game, frame_state &frame,
                         recording_manager_state &state) {
-    state.rename_modal.target = state.rename_open ? 1.0F : 0.0F;
+    state.rename_modal.sync(state.rename_open);
 
-    const float alpha = engine::ui::modal_alpha(state.rename_modal.current);
+    const float alpha = state.rename_modal.alpha();
 
     const bool ready = !frame.blocked && state.rename_open &&
                        state.rename_modal.current >= 1.0F;
@@ -114,7 +114,7 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
 
     if (dialog_cancelled(frame, resolved == dialog_action::Cancel)) {
         state.rename_open = false;
-        state.rename_modal.target = 0.0F;
+        state.rename_modal.sync(false);
         frame.focus_id = 0;
 
         return;
@@ -133,14 +133,14 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
     }
 
     state.rename_open = false;
-    state.rename_modal.target = 0.0F;
+    state.rename_modal.sync(false);
 }
 
 void draw_delete_dialog(core::state &game, frame_state &frame,
                         recording_manager_state &state) {
-    state.delete_modal.target = state.delete_open ? 1.0F : 0.0F;
+    state.delete_modal.sync(state.delete_open);
 
-    const float alpha = std::clamp(state.delete_modal.current, 0.0F, 1.0F);
+    const float alpha = state.delete_modal.alpha();
 
     const bool ready = !frame.blocked && state.delete_open &&
                        state.delete_modal.current >= 1.0F;
@@ -167,10 +167,10 @@ void draw_delete_dialog(core::state &game, frame_state &frame,
         core::sync_menu_background_library(game);
 
         state.delete_open = false;
-        state.delete_modal.target = 0.0F;
+        state.delete_modal.sync(false);
     } else if (action == card_dialog_action::Cancel) {
         state.delete_open = false;
-        state.delete_modal.target = 0.0F;
+        state.delete_modal.sync(false);
     }
 }
 } // namespace manotete::game::ui

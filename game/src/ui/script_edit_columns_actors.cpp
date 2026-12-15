@@ -17,6 +17,7 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
+#include "manotete/game/ui/card_surface.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_edit_chrome.h"
 #include "manotete/game/ui/script_edit_document.h"
@@ -56,7 +57,6 @@ character_list_options(std::string_view first,
 }
 
 namespace {
-using engine::ui::corners;
 using engine::ui::make_text_style;
 using engine::ui::text_style;
 using engine::ui::widget_id;
@@ -361,15 +361,8 @@ bool draw_speaker_card(core::state &game, frame_state &frame,
         .h = actor_card_height(),
     };
 
-    const corners card_radius = engine::ui::uniform_corners(10.0F);
-
-    frame.draw->fill_rounded(
-        card, engine::ui::theme::surface.scaled_alpha(style.alpha),
-        card_radius);
-
-    frame.draw->stroke(card,
-                       engine::ui::theme::border.scaled_alpha(style.alpha),
-                       card_radius, engine::ui::theme::stroke);
+    draw_card_face(frame, card_geometry_flush(card, 10.0F),
+                   {.opacity = style.alpha});
 
     const rect inner =
         card.inset(card_padding_x + engine::ui::theme::stroke,
@@ -398,7 +391,8 @@ bool draw_speaker_card(core::state &game, frame_state &frame,
     const widget_id remove_id = widget_key("script-actor-remove", row);
 
     if (chrome_button(frame, remove_id, remove_box, style.remove_label,
-                      style.alpha, false, true, true, 18)) {
+                      style.alpha, false, true, true,
+                      engine::ui::theme::body_size)) {
         line.actors.erase(line.actors.begin() +
                           static_cast<std::ptrdiff_t>(row));
 
@@ -512,12 +506,13 @@ void draw_actors(core::state &game, frame_state &frame, const rect &view,
         .position_options = &position_options,
         .field_label_style = field_label_style,
         .title_style = make_text_style(
-            16, engine::ui::theme::body_text.scaled_alpha(alpha),
-            text_align::Left, card_header_height, engine::ui::font_face::Title),
+            engine::ui::theme::small_size,
+            engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
+            card_header_height, engine::ui::font_face::Title),
         .remove_label = remove_label,
-        .remove_width =
-            button_width(frame, remove_label, {.size = 18, .padding = 10.0F}),
-
+        .remove_width = button_width(
+            frame, remove_label,
+            {.size = engine::ui::theme::body_size, .padding = 10.0F}),
         .alpha = alpha,
         .view = view,
     };
@@ -543,8 +538,9 @@ void draw_add_actor(core::state &game, frame_state &frame, script_state &state,
     const std::string_view label =
         engine::i18n::tr(engine::i18n::key::scriptSpeakerAdd);
 
-    const float add_width =
-        button_width(frame, label, {.size = 18, .padding = add_button_padding});
+    const float add_width = button_width(
+        frame, label,
+        {.size = engine::ui::theme::body_size, .padding = add_button_padding});
 
     const rect box{
         .x = x,
@@ -554,7 +550,8 @@ void draw_add_actor(core::state &game, frame_state &frame, script_state &state,
     };
 
     if (chrome_button(frame, widget_key("script-speaker-add"), box, label,
-                      alpha, false, false, !state.preview_active, 18)) {
+                      alpha, false, false, !state.preview_active,
+                      engine::ui::theme::body_size)) {
         line->actors.emplace_back();
 
         if (line->actors.size() == 2) {

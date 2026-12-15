@@ -188,7 +188,7 @@ void draw_voices_window(frame_state &frame, core::state &game,
             draw_package_modal(frame, voices.confirm_fade, interactive,
                                i18n::tr(i18n::key::roomVoiceDeleteAllTitle),
                                i18n::tr(i18n::key::roomVoiceDeleteAllConfirm),
-                               i18n::tr(i18n::key::commonDelete), true);
+                               i18n::tr(i18n::key::commonDelete), true, true);
 
         if (!interactive) {
             return;

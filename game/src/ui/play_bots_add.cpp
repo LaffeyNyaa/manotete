@@ -199,10 +199,9 @@ void draw_add_footer(frame_state &frame, play_state &state, const rect &footer,
 
 void draw_bots_add_window(core::state &game, frame_state &frame,
                           play_state &state, bool open) {
-    const float opacity = engine::ui::modal_alpha(state.bots_add.current);
+    const float opacity = state.bots_add.alpha();
 
-    const bool ready =
-        open && state.bots_add.current >= 1.0F && state.bots_add.target >= 1.0F;
+    const bool ready = open && state.bots_add.revealed();
 
     const engine::ui::modal_scope guard{frame, opacity, !ready};
 
@@ -237,7 +236,7 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
         .h = theme::modal_footer_height,
     };
 
-    /** The body starts under the accent line, so the framed role list never
+    /** The body starts under the title divider, so the framed role list never
         touches it, and ends one footer gap above the Close button. */
     const float body_top = area.y + bots_window_top_gap;
 

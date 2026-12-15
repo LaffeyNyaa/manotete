@@ -109,7 +109,7 @@ bool pressable(frame_state &frame, widget_id id, const rect &box,
     }
 
     frame.approach(state.enabled,
-                   {.target = enabled ? 1.0F : 0.0F, .speed = 6.5F});
+                   {.target = enabled ? 1.0F : 0.0F, .speed = enable_speed});
 
     const bool hot = frame.hot(box) && enabled;
 
@@ -153,21 +153,19 @@ bool button(frame_state &frame, widget_id id, const rect &box,
     color text = theme::body_text;
 
     if (style.primary) {
-        face = with_state(theme::accent, theme::accent_hover,
-                          theme::accent_press, state.hover, state.press);
+        face = with_state(theme::primary, theme::primary_hover,
+                          theme::primary_press, state.hover, state.press);
+
+        line = with_state(theme::border_strong, theme::border_primary_hover,
+                          theme::border_strong, state.hover, state.press);
+
+        text = theme::on_primary;
+    } else if (style.danger) {
+        face = with_state(theme::danger, theme::danger_hover,
+                          theme::danger_press, state.hover, state.press);
 
         line = face;
-        text = theme::on_accent;
-    } else if (style.danger) {
-        const color danger_rest = theme::accent_deep;
-        const color danger_hover = theme::accent_press;
-        const color danger_press = theme::accent_deep;
-
-        face = with_state(danger_rest, danger_hover, danger_press, state.hover,
-                          state.press);
-
-        line = theme::accent_deep;
-        text = theme::body_text;
+        text = theme::on_danger;
     } else {
         face = with_state(theme::control, theme::control_hover,
                           theme::control_press, state.hover, state.press);
@@ -206,26 +204,26 @@ bool checkbox(frame_state &frame, widget_id id, const rect &box, bool checked,
     }
 
     const corners radius = uniform_corners(theme::control_radius);
+    const float blend = approach_select(frame, state, checked);
 
-    color face;
+    const color idle_face =
+        with_state(theme::control, theme::control_hover, theme::control_press,
+                   state.hover, state.press);
 
-    if (!checked) {
-        face = with_state(theme::control, theme::control_hover,
-                          theme::control_press, state.hover, state.press);
-    } else {
-        face = with_state(theme::accent, theme::accent_hover,
-                          theme::accent_press, state.hover, state.press);
-    }
+    const color on_face =
+        with_state(theme::primary, theme::primary_hover, theme::primary_press,
+                   state.hover, state.press);
 
-    color line = theme::border;
+    color face = mix(idle_face, on_face, blend);
 
-    if (checked) {
-        line = face;
-    }
+    const color idle_line =
+        mix(theme::border, theme::border_hover, state.hover);
 
-    if (state.hover > 0.0F && !checked) {
-        line = mix(theme::border, theme::border_hover, state.hover);
-    }
+    const color on_line =
+        with_state(theme::border_strong, theme::border_primary_hover,
+                   theme::border_strong, state.hover, state.press);
+
+    color line = mix(idle_line, on_line, blend);
 
     const float on = std::clamp(state.enabled, 0.0F, 1.0F);
 
@@ -237,11 +235,11 @@ bool checkbox(frame_state &frame, widget_id id, const rect &box, bool checked,
     frame.draw->fill_rounded(box, face.scaled_alpha(alpha), radius);
     frame.draw->stroke(box, line.scaled_alpha(alpha), radius, theme::stroke);
 
-    if (checked) {
+    if (blend > 0.01F) {
         label_centered(frame, box, "\xE2\x88\x9A",
                        static_cast<int>(box.h * 0.66F),
-                       mix(theme::disabled_text, theme::on_accent, on)
-                           .scaled_alpha(alpha));
+                       mix(theme::disabled_text, theme::body_text, on)
+                           .scaled_alpha(alpha * blend));
     }
 
     return checked;
@@ -323,7 +321,7 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
                                          state.hover, state.press);
 
     const color filled =
-        with_state(theme::accent, theme::accent_hover, theme::accent_press,
+        with_state(theme::blue, theme::blue_hover, theme::blue_press,
                    state.hover, state.press);
 
     frame.draw->fill_rounded(track, track_color,
@@ -345,7 +343,7 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
             .w = thumb_size,
             .h = thumb_size,
         },
-        with_state(rgb(0xE6E6EE), rgb(0xFFFFFF), rgb(0xB4B4C0), state.hover,
+        with_state(rgb(0xF0F2F7), rgb(0xFFFFFF), rgb(0xC9CEDA), state.hover,
                    state.press),
         uniform_corners(thumb_size * 0.5F));
 
@@ -357,39 +355,38 @@ bool tab(frame_state &frame, widget_id id, const rect &box,
     widget_state &state = frame.state(id);
     const bool activated = pressable(frame, id, box, state, true);
     const corners radius = uniform_corners(theme::control_radius);
+    const float blend = approach_select(frame, state, selected);
 
-    color face = theme::control;
+    const color idle_face =
+        with_state(theme::control, theme::control_hover, theme::control_press,
+                   state.hover, state.press);
 
-    if (selected) {
-        face = theme::tab_selected;
-    } else {
-        face = with_state(theme::control, theme::control_hover,
-                          theme::control_press, state.hover, state.press);
-    }
+    const color face = mix(idle_face, theme::selected, blend);
 
-    const color line =
-        selected ? theme::accent_soft
-                 : with_state(theme::border, theme::border_hover,
-                              theme::border_press, state.hover, state.press);
+    const color idle_line =
+        with_state(theme::border, theme::border_hover, theme::border_press,
+                   state.hover, state.press);
+
+    const color line = mix(idle_line, theme::border_strong, blend);
 
     frame.draw->fill_rounded(box, face, radius);
     frame.draw->stroke(box, line, radius, theme::stroke);
 
-    label_centered(
-        frame, box.inset(theme::stroke, 0.0F, theme::stroke, 0.0F), label, 18,
-        selected ? theme::body_text_hover
-                 : mix(theme::body_text, theme::body_text_hover, state.hover));
+    const color idle_text =
+        mix(theme::body_text, theme::body_text_hover, state.hover);
 
-    if (selected) {
-        frame.draw->fill_rounded(
-            {
-                .x = box.x + 8.0F,
-                .y = box.bottom() - 3.0F,
-                .w = box.w - 16.0F,
-                .h = 3.0F,
-            },
-            theme::accent, uniform_corners(1.5F));
-    }
+    label_centered(frame, box.inset(theme::stroke, 0.0F, theme::stroke, 0.0F),
+                   label, theme::body_size,
+                   mix(idle_text, theme::body_text_hover, blend));
+
+    frame.draw->fill_rounded(
+        {
+            .x = box.x + 8.0F,
+            .y = box.bottom() - 3.0F,
+            .w = box.w - 16.0F,
+            .h = 3.0F,
+        },
+        theme::body_text.scaled_alpha(blend), uniform_corners(1.5F));
 
     return activated;
 }

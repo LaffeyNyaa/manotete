@@ -144,7 +144,7 @@ void draw_script_edit_panels(core::state &game) {
         state.saved_hold -= frame.dt;
     }
 
-    state.saved.target = state.saved_hold > 0.0F ? 1.0F : 0.0F;
+    state.saved.sync(state.saved_hold > 0.0F);
     advance_fade(frame, state.saved);
 
     const bool modal_open =
@@ -176,9 +176,8 @@ void draw_script_edit_panels(core::state &game) {
         state.chrome_visible = over;
     }
 
-    state.chrome.target =
-        state.chrome_visible && !modal_open && !state.preview_active ? 1.0F
-                                                                     : 0.0F;
+    state.chrome.sync(state.chrome_visible && !modal_open &&
+                      !state.preview_active);
 
     state.chrome.speed = chrome_speed;
     advance_fade(frame, state.chrome);

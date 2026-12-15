@@ -18,6 +18,7 @@
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/ui/error_report.h"
@@ -428,6 +429,12 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
     return drawn;
 }
 
+/** The panels of the two dropdowns run in a separate pass from the form's
+    buttons — the modal body draws the rows first and the panels last, over
+    every other control — and a press on one button must close the other field
+    before either panel animates. `dropdown_field` composites one button with
+    its own panel in a single call, so this pair keeps the raw
+    `dropdown_animated` split across `draw_form` and `draw_panels`. */
 form_result draw_panels(frame_state &frame, const labels &options, stage which,
                         form value, const rect &content, float top,
                         trailing_space model_trailing, float opacity) {
@@ -658,8 +665,20 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
             continue;
         }
 
-        if (frame.hot(row)) {
-            frame.draw->fill(row, theme::control_hover.scaled_alpha(alpha));
+        // The voice row lights as a band though no widget owns the whole row,
+        // so the share eases on its own state slot like every other band.
+        engine::ui::widget_state &band =
+            frame.state(widget_key("voice-row", index));
+
+        frame.approach(band.hover,
+                       engine::ui::glide{
+                           .target = frame.hot(row) ? 1.0F : 0.0F,
+                           .speed = engine::ui::widget_detail::hover_speed,
+                       });
+
+        if (band.hover > 0.004F) {
+            frame.draw->fill(
+                row, theme::control_hover.scaled_alpha(alpha * band.hover));
         }
 
         frame.text->draw(

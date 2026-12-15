@@ -8,7 +8,9 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
@@ -16,6 +18,7 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/script/package.h"
 #include "manotete/game/ui/input_block.h"
+#include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/script_flow.h"
@@ -25,7 +28,6 @@
 
 namespace manotete::game::ui {
 namespace {
-using engine::ui::corners;
 using engine::ui::text_align;
 using engine::ui::widget_detail::scroll_content_width;
 namespace theme = engine::ui::theme;
@@ -39,41 +41,20 @@ constexpr float list_row_gap = 6.0F;
 constexpr float panel_padding = 16.0F;
 constexpr float empty_line = 30.0F;
 
-bool list_row(frame_state &frame, const widget_id &id, const rect &box,
-              std::string_view text, bool selected) {
-    engine::ui::widget_state &state = frame.state(id);
-    const bool pressed = engine::ui::pressable(frame, id, box, state, true);
-
-    engine::ui::color face = theme::control;
-
-    if (selected) {
-        face = theme::control_hover;
-    } else {
-        face =
-            engine::ui::mix(theme::control, theme::control_hover, state.hover);
-    }
-
-    face = engine::ui::mix(face, theme::control_press, state.press);
-
-    const engine::ui::color line =
-        selected
-            ? theme::accent
-            : engine::ui::mix(theme::border, theme::border_hover, state.hover);
-
-    frame.draw->fill_rounded(
-        box, face, engine::ui::uniform_corners(theme::control_radius));
-
-    frame.draw->stroke(box, line,
-                       engine::ui::uniform_corners(theme::control_radius),
-                       theme::stroke);
+bool draw_script_row(frame_state &frame, const widget_id &id, const rect &box,
+                     std::string_view text, bool selected) {
+    const row_paint paint = list_row(frame, id, box, {.selected = selected});
 
     frame.text->draw(
         *frame.draw, text,
         {.x = box.x + 13.0F, .y = box.y, .w = box.w - 26.0F, .h = box.h},
-        engine::ui::make_text_style(theme::body_size, theme::body_text,
+        engine::ui::make_text_style(theme::body_size,
+                                    engine::ui::mix(theme::body_text,
+                                                    theme::body_text_hover,
+                                                    paint.blend),
                                     text_align::Left, box.h));
 
-    return pressed;
+    return paint.pressed;
 }
 
 void clamp_selection(core::state &game) {
@@ -175,7 +156,7 @@ void draw_actions(core::state &game, frame_state &frame, script_state &state) {
             break;
         case 1:
             if (available) {
-                state.delete_modal.target = 1.0F;
+                state.delete_modal.sync(true);
             }
 
             break;
@@ -229,11 +210,8 @@ void draw_script_list(core::state &game) {
     script_state &state = *game.script_view;
 
     const bool modal_open =
-        state.delete_modal.target > 0.0F || state.delete_modal.current > 0.0F ||
-        state.message_modal.target > 0.0F ||
-        state.message_modal.current > 0.0F ||
-        state.create_modal.target > 0.0F || state.create_modal.current > 0.0F ||
-        state.rename_modal.target > 0.0F || state.rename_modal.current > 0.0F;
+        state.delete_modal.alive() || state.message_modal.alive() ||
+        state.create_modal.alive() || state.rename_modal.alive();
 
     if (!modal_open && frame.interactive && consume_escape(frame)) {
         script_flow::escape(game);
@@ -255,12 +233,8 @@ void draw_script_list(core::state &game) {
     rect panel = page_body(frame, panel_gap);
     panel.h -= actions_height + actions_gap;
 
-    frame.draw->fill_rounded(panel, theme::panel,
-                             engine::ui::uniform_corners(theme::panel_radius));
-
-    frame.draw->stroke(panel, theme::border,
-                       engine::ui::uniform_corners(theme::panel_radius),
-                       theme::stroke);
+    engine::ui::panel_surface(frame, panel,
+                              {.face = theme::panel, .line = theme::border});
 
     const rect content = panel.inset(panel_padding);
     auto &scripts = game.data->scripts();
@@ -299,8 +273,8 @@ void draw_script_list(core::state &game) {
 
             const bool selected = index == game.script_editor.script_index;
 
-            if (list_row(frame, widget_key("script-row", index), row,
-                         scripts.at(index).name, selected)) {
+            if (draw_script_row(frame, widget_key("script-row", index), row,
+                                scripts.at(index).name, selected)) {
                 game.script_editor.script_index = index;
             }
         }
@@ -322,18 +296,16 @@ void draw_script_list(core::state &game) {
     draw_script_message(game, frame,
                         !frame.blocked && state.message_modal.target > 0.0F);
 
-    if (state.create_modal.target > 0.0F || state.create_modal.current > 0.0F) {
+    if (state.create_modal.alive()) {
         script_list::draw_create(game, frame, state, state.create_modal.current,
                                  !frame.blocked &&
-                                     state.create_modal.target > 0.0F &&
-                                     state.create_modal.current >= 1.0F);
+                                     state.create_modal.revealed());
     }
 
-    if (state.rename_modal.target > 0.0F || state.rename_modal.current > 0.0F) {
+    if (state.rename_modal.alive()) {
         script_list::draw_rename(game, frame, state, state.rename_modal.current,
                                  !frame.blocked &&
-                                     state.rename_modal.target > 0.0F &&
-                                     state.rename_modal.current >= 1.0F);
+                                     state.rename_modal.revealed());
     }
 
     advance_fade(frame, state.create_modal);

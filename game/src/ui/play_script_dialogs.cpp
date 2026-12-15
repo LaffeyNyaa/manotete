@@ -90,12 +90,12 @@ int library_choice_index(const play_state &state) {
 
 /** Whether the panel is fully open and settled, so its controls may react. */
 bool script_ready(const fade &panel, bool open) {
-    return open && panel.current >= 1.0F && panel.target >= 1.0F;
+    return open && panel.revealed();
 }
 
 void draw_script_add_modal(core::state &game, frame_state &frame,
                            play_state &state, bool open) {
-    const float opacity = engine::ui::modal_alpha(state.script_add.current);
+    const float opacity = state.script_add.alpha();
 
     if (opacity <= 0.0F) {
         return;
@@ -149,21 +149,14 @@ void draw_script_add_modal(core::state &game, frame_state &frame,
     dropdown.selected = library_choice_index(state);
 
     if (!library_options.empty()) {
-        engine::ui::dropdown_button(
+        dropdown_field(
             frame, widget_key("play-script-library"), dropdown_row,
-            library_options.at(static_cast<std::size_t>(
-                std::clamp(dropdown.selected, 0,
-                           static_cast<int>(library_options.size()) - 1))),
-            dropdown.open, ready, opacity);
-
-        const int picked = dropdown_animated(
-            frame, widget_key("play-script-library"), dropdown_row,
-            state.script_library_options, dropdown, opacity);
-
-        if (picked >= 0) {
-            state.script_add_choice =
-                library_options.at(static_cast<std::size_t>(picked));
-        }
+            state.script_library_options, dropdown,
+            [&state, &library_options](int picked) {
+                state.script_add_choice =
+                    library_options.at(static_cast<std::size_t>(picked));
+            },
+            ready, opacity);
     } else {
         text_style empty_style = engine::ui::make_text_style(
             theme::body_size, theme::secondary.scaled_alpha(opacity),
@@ -226,7 +219,7 @@ void draw_script_add_modal(core::state &game, frame_state &frame,
 
 void draw_script_delete_modal(core::state &game, frame_state &frame,
                               play_state &state, bool open) {
-    const float opacity = engine::ui::modal_alpha(state.script_delete.current);
+    const float opacity = state.script_delete.alpha();
 
     if (opacity <= 0.0F) {
         return;

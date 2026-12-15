@@ -74,7 +74,7 @@ rect header_action_box(const frame_state &frame, float width);
     three numbers are all plain scalars that a positional call could hand over
     in the wrong slots; height is ignored when only a width is measured. */
 struct button_metrics {
-    int size = 18;
+    int size = engine::ui::theme::body_size;
     float padding = 12.0F;
     float height = 36.0F;
 };
@@ -99,14 +99,14 @@ bool page_header(frame_state &frame, std::string_view title,
 
 /** Draws one line of text and returns the height it used. */
 float label(frame_state &frame, const rect &box, std::string_view text,
-            int size = 18,
+            int size = engine::ui::theme::body_size,
             const engine::ui::color &tint = engine::ui::theme::body_text,
             engine::ui::text_align align = engine::ui::text_align::Left);
 
 /** Draws one line of text shortened to `box`'s width, so a message longer than
     its row ends in an ellipsis instead of painting over the next control. */
 float label_elided(frame_state &frame, const rect &box, std::string_view text,
-                   int size = 18,
+                   int size = engine::ui::theme::body_size,
                    const engine::ui::color &tint = engine::ui::theme::body_text,
                    engine::ui::text_align align = engine::ui::text_align::Left);
 

@@ -257,13 +257,14 @@ void draw_preset_detail(core::state &game, frame_state &frame,
     }
 
     const float line = frame.text->line_height(engine::ui::make_text_style(
-        caption_size, engine::ui::theme::secondary));
+        engine::ui::theme::small_size, engine::ui::theme::secondary));
 
     const float speech_caption_top =
         pane.y + engine::ui::row_height + caption_gap;
 
     label(frame, {.x = pane.x, .y = speech_caption_top, .w = pane.w, .h = line},
-          engine::i18n::tr(engine::i18n::key::presetsSpeech), caption_size,
+          engine::i18n::tr(engine::i18n::key::presetsSpeech),
+          engine::ui::theme::small_size,
           engine::ui::theme::secondary.scaled_alpha(alpha));
 
     const row_boxes voice_probe = split_row(pane, 0.0F, {label_share});

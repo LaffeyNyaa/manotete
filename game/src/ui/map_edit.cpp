@@ -34,6 +34,7 @@
 #include "manotete/game/ui/screen_assets.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
+#include "manotete/game/ui/thumbnail_reveal.h"
 
 namespace manotete::game::ui {
 namespace {
@@ -120,8 +121,7 @@ bool sync_canvas_assets(core::state &game, frame_state &frame,
         view.canvas_ready = assets_ready;
     }
 
-    view.canvas_fade.target = assets_ready ? 1.0F : 0.0F;
-    advance_fade(frame, view.canvas_fade);
+    advance_thumbnail_reveal(frame, view.canvas_fade, assets_ready, false);
 
     return assets_ready;
 }
@@ -165,18 +165,18 @@ bool advance_modals(core::state &game, frame_state &frame,
     const bool message_open =
         game.package_modal_active == core::package_modal::Message;
 
-    view.context_menu.target = editor.context_menu_open ? 1.0F : 0.0F;
-    view.delete_modal.target = delete_open ? 1.0F : 0.0F;
-    view.music_modal.target = editor.music_modal_open ? 1.0F : 0.0F;
-    view.package_message_modal.target = message_open ? 1.0F : 0.0F;
+    view.context_menu.sync(editor.context_menu_open);
+    view.delete_modal.sync(delete_open);
+    view.music_modal.sync(editor.music_modal_open);
+    view.package_message_modal.sync(message_open);
     advance_fade(frame, view.context_menu);
     advance_fade(frame, view.delete_modal);
     advance_fade(frame, view.music_modal);
     advance_fade(frame, view.package_message_modal);
 
-    return delete_open || view.delete_modal.current > 0.0F ||
-           editor.music_modal_open || view.music_modal.current > 0.0F ||
-           message_open || view.package_message_modal.current > 0.0F;
+    return delete_open || view.delete_modal.visible() ||
+           editor.music_modal_open || view.music_modal.visible() ||
+           message_open || view.package_message_modal.visible();
 }
 
 /** Escape closes the topmost layer, and the last layer leaves the screen. */
@@ -191,7 +191,7 @@ void handle_escape(core::state &game, frame_state &frame,
         game.delete_confirm_open = false;
     } else if (game.package_modal_active != core::package_modal::None) {
         core::close_package_modal(game);
-    } else if (editor.music_modal_open || view.music_modal.current > 0.0F) {
+    } else if (editor.music_modal_open || view.music_modal.visible()) {
         editor.music_modal_open = false;
     } else if (editor.context_menu_open) {
         editor.context_menu_open = false;

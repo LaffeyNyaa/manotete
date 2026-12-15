@@ -35,8 +35,8 @@ bool overlay_layer_visible(const core::state &game) {
         return true;
     }
 
-    return game.overlays != nullptr && (game.overlays->busy.current > 0.0F ||
-                                        game.overlays->error.current > 0.0F);
+    return game.overlays != nullptr &&
+           (game.overlays->busy.visible() || game.overlays->error.visible());
 }
 
 bool native_dialog_open(const core::state &game) {

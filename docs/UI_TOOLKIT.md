@@ -114,7 +114,7 @@ the same field instead of rasterizing again.
 
 `widgets.h` provides the pressable animation, buttons, checkboxes, sliders, text
 input and its caret, the multi-line text area, tabs, dropdown value and option
-panel, progress bars, cards, the modal backdrop and the scroll area. Every
+panel, progress bars, the modal backdrop and the scroll area. Every
 widget takes a `widget_id` built
 with `widget_key(name)` or `widget_key(name, index)`; the id keeps the hover,
 press, scroll, drag, caret and open state of that widget between frames. Ids must
@@ -127,7 +127,7 @@ pass their own ids through `dialog_footer`, so the hidden footer neither
 animates nor eats the popup's press.
 
 Widgets report interaction through their return value. A button returns true on
-the frame it was clicked, a card returns its pressed and deleted flags, a text
+the frame it was clicked, a card grid returns its pressed and deleted indices, a text
 input returns whether the text changed, whether the player submitted it and
 whether it holds the focus. Screens act on those values right after drawing the
 widget; hit-testing follows draw order, so draw stacked controls in the order
@@ -139,9 +139,13 @@ as it is not painted there. A widget that must ignore the clip — a scrollbar's
 grab band, which reaches past the region it belongs to — checks `contains` on the
 raw pointer instead of calling `hot`.
 
-Hover, press, focus, caret and dropdown reveal are per-widget animation values
-that the widgets advance themselves, so a screen only stores the logical state
-(open, selected, focused) and never an alpha. The caret breathes through a
+Hover, press, focus, selection, caret and dropdown reveal are per-widget
+animation values that the widgets advance themselves, so a screen only stores
+the logical state (open, selected, focused) and never an alpha. A
+`widget_state` carries a `select` glide next to hover and press, so a tab, a
+current dropdown option, a checkbox or a game list row eases between its idle
+and its selected or checked color set instead of switching on the frame the
+flag flips. The caret breathes through a
 one-second blink cycle instead of blinking on and off; typing, pasting, a click
 or an active selection restarts it fully visible, and losing the focus fades it
 out over a few frames, so a field never reads as if the cursor went missing. A
@@ -212,14 +216,24 @@ while the list is still settling. The hot row is a rounded highlight: its top
 corners follow the panel radius on the first visible row and its bottom corners
 do on the last, so no square corner shows over the rounded panel. Holding an
 option eases its highlight toward the pressed color, so the press reads as part
-of the animation rather than an instant swap. The selected row is never filled,
-because its color would equal the panel background.
+of the animation rather than an instant swap. The current row glides the same
+way: its `selected` tint, `border_strong` stroke and brighter text all
+interpolate through the row's `select` value, so the highlight eases across
+when the pick moves instead of snapping.
+
+`manotete/engine/ui/surfaces.h` is the engine's one panel primitive:
+`panel_surface` paints a flat rounded fill framed by a 1dp border from a single
+`panel_look`, `divider_h` draws a horizontal rule and `contain_rect` snaps an
+aspect-fit image box to whole dp, so no screen re-derives the same
+fill-and-stroke pair by hand.
 
 A button, dropdown or checkbox that becomes usable or unusable blends between
 the disabled colors and its own face, stroke and text over about 150 ms instead
 of switching, while a fully disabled control still paints exactly the disabled
 triple. The `button_style::danger` flag paints destructive actions, such as the
-script editor's delete and voice buttons, in the deep accent.
+script editor's delete and voice buttons, in the danger tokens — red fill, white
+label — and `button_style::primary` lifts a button to the darker emphasis face,
+never to a bright or colored fill.
 
 ## Text input
 
@@ -324,8 +338,12 @@ dim still covers the protected edges while the layout inside them keeps clear.
 
 ## Theme
 
-`theme.h` holds the palette and metrics. Draw hierarchy with the color steps, the
-1 dp strokes and the two-stop gradients; no shadows, glows or filters exist.
+`theme.h` holds the palette and metrics: a near-monochrome cool-neutral dark set
+where red means danger or error only and blue fills meters — sliders, progress
+bars, the replay timeline — only. Draw hierarchy with the color steps and the
+1 dp strokes: every widget and screen paints flat, and the two-stop gradient
+survives in the draw list only as a low-level primitive the skin no longer
+calls. No shadows, glows or filters exist.
 Colors are straight alpha and the toolkit premultiplies them on upload, which
 lets a screen fade anything by scaling its tint alpha. `theme.h` also carries the
 shared metrics every screen measures with: `body_size`, `small_size`,
@@ -351,6 +369,31 @@ the asset image cache bridge and the char-array text field bridges.
 titles, dropdown fields that queue their panel as a popup, dialog panels and
 footers, a scope that blocks input, and an image box that keeps its aspect.
 
+`game/include/manotete/game/ui/fade.h` is the linear opacity approach every
+fading view shares: `sync(open)` pins the target, `advance(delta)` walks toward
+it, and `alpha`, `visible`, `alive`, `revealed`, `released` and `reset` answer
+the questions each fade site used to re-derive inline, so a screen declares only
+what is open.
+
+`game/include/manotete/game/ui/list_row.h` paints the one selected-row color
+ladder every list (about, lobby, replay, recording and script lists) draws, and
+hands back the blend its caller tints the row's own text with.
+
+`game/include/manotete/game/ui/dialog_window.h` wraps the modal frame every
+dialog repeats — dimmed backdrop, shared modal input scope, panel clamped to the
+safe viewport, titled dialog panel — in a `dialog_shell` that owns that scope for
+its lifetime, so body and footer drawn while it lives stay cut off from the page
+underneath.
+
+`game/include/manotete/game/ui/thumbnail_reveal.h` drives the settle gate plus
+fade every VRAM-revealed thumbnail grid repeats (map cards, character cards,
+expression sprites, the map editor canvas), holding the reveal black until the
+images land.
+
+`game/include/manotete/game/ui/action_group.h` implements the equal-width,
+folding button band shared by the recording manager's library actions and the
+join screen's server actions, so the fold never drifts between the two.
+
 A fading dialog passes one opacity to every helper it draws with:
 `modal_backdrop`, `dialog_panel`, `dialog_footer`, `dropdown_field`,
 `dropdown_animated`, `text_input`, `checkbox`, `scroll_area_end` and
@@ -359,9 +402,13 @@ and scrollbar fade as one; a screen never fades the backdrop alone. The dialog
 stays blocked, its own footer and dropdowns included, until the fade in settles,
 and keeps drawing while it fades out.
 
-`game/include/manotete/game/ui/cards.h` holds the card grids used by the character,
-map and sprite lists: measuring and drawing a wrapped grid, drag reordering, the
-plus card, the delete cross and its confirmation dialogs.
+`game/include/manotete/game/ui/card_surface.h` holds the shared card painting
+core every card site uses: the box and face geometry, the face fill with its
+corner-clipped image and optional border, the hover, press and selection
+overlays, the name bar, the delete cross and the plus mark.
+`game/include/manotete/game/ui/cards.h` builds the card grids used by the character,
+map and sprite lists on top of it: measuring and drawing a wrapped grid, drag
+reordering, the plus card, the delete cross and its confirmation dialogs.
 
 ## Verification
 

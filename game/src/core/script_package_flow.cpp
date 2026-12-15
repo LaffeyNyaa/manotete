@@ -21,7 +21,7 @@ void show_script_message(core::state &game, std::string message) {
     }
 
     game.script_view->message = std::move(message);
-    game.script_view->message_modal.target = 1.0F;
+    game.script_view->message_modal.sync(true);
 }
 
 /** The script the export acts on: the editor's selection while editing it,

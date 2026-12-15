@@ -35,7 +35,7 @@ void report_result(core::state &game) {
 
         state.message = engine::i18n::format(key::videoExportDone, path);
 
-        state.message_modal.target = 1.0F;
+        state.message_modal.sync(true);
         return;
     }
 

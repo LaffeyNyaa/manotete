@@ -121,7 +121,7 @@ float draw_script_details_lines(frame_state &frame, play_state &state,
 
     const engine::ui::color status_tint =
         playing.empty() && selected->synced && selected->published
-            ? theme::accent
+            ? theme::body_text_hover
             : theme::secondary;
 
     text_style status_style = engine::ui::make_text_style(
@@ -166,30 +166,20 @@ void draw_script_teleport(frame_state &frame, play_state &state,
 
     teleport_dropdown.selected = teleport_index(state);
 
-    const std::vector<std::string> &teleport_options =
-        *state.script_teleport_options;
-
-    const int teleport_count = static_cast<int>(teleport_options.size());
-
-    const std::string_view teleport_shown =
-        teleport_options.at(static_cast<std::size_t>(
-            std::clamp(teleport_dropdown.selected, 0, teleport_count - 1)));
-
     const bool teleport_enabled = ready && playing.empty();
 
-    engine::ui::dropdown_button(
+    dropdown_field(
         frame, widget_key("play-script-teleport"), teleport_control,
-        teleport_shown, teleport_dropdown.open, teleport_enabled, opacity);
-
-    const int teleport_picked = dropdown_animated(
-        frame, widget_key("play-script-teleport"), teleport_control,
-        state.script_teleport_options, teleport_dropdown, opacity);
+        state.script_teleport_options, teleport_dropdown,
+        [&state, teleport_enabled](int picked) {
+            if (!teleport_enabled) {
+                return;
+            }
+            state.script_teleport = picked - 1;
+        },
+        teleport_enabled, opacity);
 
     state.script_teleport_dropdown_open = teleport_dropdown.open;
-
-    if (teleport_picked >= 0 && teleport_enabled) {
-        state.script_teleport = teleport_picked - 1;
-    }
 }
 
 /** The play control: it starts the selected script, or stops the one playing,

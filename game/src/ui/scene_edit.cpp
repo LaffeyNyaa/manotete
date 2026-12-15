@@ -18,6 +18,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -274,34 +275,32 @@ void draw_music_row(core::state &game, frame_state &frame, scene_state &view,
 
     const widget_id id = widget_key("dd-music");
 
-    // The option labels are only needed while the panel is open or fading.
-    if (!view.music_open && frame.state(id).reveal <= 0.0F) {
-        engine::ui::dropdown_button(frame, id, row.control,
-                                    music_label(map_data, item),
-                                    view.music_open);
-
-        return;
-    }
-
-    const std::shared_ptr<const std::vector<std::string>> labels =
-        cached_music_labels(view, map_data);
-
     dropdown_state state{
         .open = view.music_open,
         .selected = music_selected(map_data, item),
     };
 
-    covered.cover(state.open, row.control, labels->size());
+    dropdown_field(
+        frame, id, row.control,
+        [&view, &map_data] { return cached_music_labels(view, map_data); },
+        state,
+        [&game, &map_data, &item](int picked) {
+            const std::string track_id = music_id(map_data, picked);
 
-    dropdown_field(frame, id, row.control, labels, state,
-                   [&game, &map_data, &item](int picked) {
-                       const std::string track_id = music_id(map_data, picked);
+            if (item.music_id != track_id) {
+                item.music_id = track_id;
+                std::ignore = game.data->map_save(map_data);
+            }
+        },
 
-                       if (item.music_id != track_id) {
-                           item.music_id = track_id;
-                           std::ignore = game.data->map_save(map_data);
-                       }
-                   });
+        &covered,
+        {
+            .shown = [&map_data,
+                      &item](int) { return music_label(map_data, item); },
+            .before_panel = {},
+            .enabled = true,
+            .opacity = 1.0F,
+        });
 
     view.music_open = state.open;
 }
@@ -353,8 +352,7 @@ void sync_scene_switch(core::state &game, frame_state &frame, scene_state &view,
 
         view.synced_scene = editor.scene_index;
         view.preview_ready = false;
-        view.preview_fade.current = 0.0F;
-        view.preview_fade.target = 0.0F;
+        view.preview_fade.reset();
         view.adjacent = {};
         view.adjacent_open = false;
         sync_fields(view, item);
@@ -422,14 +420,14 @@ void draw_scene_edit(core::state &game) {
 
     sync_scene_switch(game, frame, view, editor, *item);
 
-    view.preview_fade.target = view.preview_ready ? 1.0F : 0.0F;
+    view.preview_fade.sync(view.preview_ready);
     advance_fade(frame, view.preview_fade);
 
-    view.adjacent_modal.target = editor.adjacent_add_open ? 1.0F : 0.0F;
+    view.adjacent_modal.sync(editor.adjacent_add_open);
     advance_fade(frame, view.adjacent_modal);
 
     const bool blocking =
-        editor.adjacent_add_open || view.adjacent_modal.current > 0.0F;
+        editor.adjacent_add_open || view.adjacent_modal.visible();
 
     handle_scene_escape(game, frame, editor, view, blocking);
 
@@ -451,14 +449,9 @@ void draw_scene_edit(core::state &game) {
         core::set_screen(game, core::screen::MapEdit);
     }
 
-    frame.draw->fill_rounded(
-        layout.panel, engine::ui::theme::panel,
-        engine::ui::uniform_corners(engine::ui::theme::panel_radius));
-
-    frame.draw->stroke(
-        layout.panel, engine::ui::theme::border,
-        engine::ui::uniform_corners(engine::ui::theme::panel_radius),
-        engine::ui::theme::stroke);
+    engine::ui::panel_surface(
+        frame, layout.panel,
+        {.face = engine::ui::theme::panel, .line = engine::ui::theme::border});
 
     std::optional<input_block> outside;
 
@@ -672,7 +665,7 @@ void draw_scene_edit(core::state &game) {
     outside.reset();
     guard.reset();
 
-    if (view.adjacent_modal.current > 0.0F) {
+    if (view.adjacent_modal.visible()) {
         draw_adjacent_modal(game, frame, view);
     }
 }

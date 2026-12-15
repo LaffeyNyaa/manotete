@@ -16,23 +16,23 @@
 namespace manotete::game::ui {
 bool close_script_dialogs(script_state &state) {
     if (state.message_modal.target > 0.0F) {
-        state.message_modal.target = 0.0F;
+        state.message_modal.sync(false);
         return true;
     }
 
     if (state.delete_modal.target > 0.0F) {
-        state.delete_modal.target = 0.0F;
+        state.delete_modal.sync(false);
         return true;
     }
 
     if (state.create_modal.target > 0.0F) {
-        state.create_modal.target = 0.0F;
+        state.create_modal.sync(false);
         state.create_map_open = false;
         return true;
     }
 
     if (state.rename_modal.target > 0.0F) {
-        state.rename_modal.target = 0.0F;
+        state.rename_modal.sync(false);
         return true;
     }
 
@@ -45,7 +45,7 @@ void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
 
     advance_fade(frame, state.delete_modal);
 
-    if (state.delete_modal.current <= 0.0F) {
+    if (!state.delete_modal.visible()) {
         return;
     }
 
@@ -67,7 +67,7 @@ void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
         return;
     }
 
-    state.delete_modal.target = 0.0F;
+    state.delete_modal.sync(false);
 
     if (action == card_dialog_action::Cancel) {
         return;
@@ -115,7 +115,7 @@ void draw_script_message(core::state &game, engine::ui::frame_state &frame,
     script_state &state = *game.script_view;
 
     if (!state.message.empty() && message_modal_closed(state.message_modal)) {
-        state.message_modal.target = 1.0F;
+        state.message_modal.sync(true);
     }
 
     advance_fade(frame, state.message_modal);
@@ -125,7 +125,7 @@ void draw_script_message(core::state &game, engine::ui::frame_state &frame,
         return;
     }
 
-    if (state.message_modal.current <= 0.0F) {
+    if (!state.message_modal.visible()) {
         return;
     }
 
@@ -134,7 +134,7 @@ void draw_script_message(core::state &game, engine::ui::frame_state &frame,
         engine::i18n::tr(engine::i18n::key::scriptEditorTitle), state.message);
 
     if (action != card_dialog_action::None) {
-        state.message_modal.target = 0.0F;
+        state.message_modal.sync(false);
     }
 }
 } // namespace manotete::game::ui

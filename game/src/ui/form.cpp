@@ -4,12 +4,14 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -44,9 +46,6 @@ void section_title(frame_state &frame, const rect &area, float top,
         engine::ui::theme::section_size, engine::ui::theme::body_text,
         engine::ui::text_align::Left, section_height,
         engine::ui::font_face::Title);
-
-    frame.draw->fill({.x = area.x, .y = top, .w = 3.0F, .h = section_height},
-                     engine::ui::theme::accent);
 
     frame.text->draw(*frame.draw, text,
                      {
@@ -140,12 +139,14 @@ int dropdown_animated(
 
     return dropdown_detail::animate(
         frame, id, value_box, count, state,
-        [&frame, id, value_box, options, opacity](float reveal) {
-            frame.popups.emplace_back(
-                [&frame, id, value_box, options, reveal, opacity] {
-                    engine::ui::dropdown_panel(frame, id, value_box, *options,
-                                               reveal, opacity);
-                });
+        [&frame, id, value_box, options, opacity,
+         selected = state.selected](float reveal, bool appear) {
+            frame.popups.emplace_back([&frame, id, value_box, options, reveal,
+                                       opacity, selected, appear] {
+                engine::ui::dropdown_panel(
+                    frame, id, value_box, *options, reveal, opacity,
+                    static_cast<std::size_t>(selected), appear);
+            });
         });
 }
 
@@ -154,40 +155,117 @@ int dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
                       dropdown_state &state, float opacity) {
     return dropdown_detail::animate(
         frame, id, value_box, options.size(), state,
-        [&frame, id, value_box, &options, opacity](float reveal) {
+        [&frame, id, value_box, &options, opacity,
+         selected = state.selected](float reveal, bool appear) {
             const std::shared_ptr<const std::vector<std::string>> owned =
                 std::make_shared<const std::vector<std::string>>(options);
 
-            frame.popups.emplace_back(
-                [&frame, id, value_box, owned, reveal, opacity] {
-                    engine::ui::dropdown_panel(frame, id, value_box, *owned,
-                                               reveal, opacity);
-                });
+            frame.popups.emplace_back([&frame, id, value_box, owned, reveal,
+                                       opacity, selected, appear] {
+                engine::ui::dropdown_panel(
+                    frame, id, value_box, *owned, reveal, opacity,
+                    static_cast<std::size_t>(selected), appear);
+            });
         });
 }
+
+namespace {
+/** Where a dropdown field's option list lives this frame. Exactly one member is
+    set: `live` or `borrowed` when the field has the list every frame, `source`
+    when only the visible panel needs it, which then draws its button through
+    `dropdown_look::shown` because no list exists on the idle frames. */
+struct dropdown_lists {
+    std::shared_ptr<const std::vector<std::string>> live;
+
+    const std::vector<std::string> *borrowed = nullptr;
+
+    std::function<std::shared_ptr<const std::vector<std::string>>()> source;
+};
+
+void dropdown_frame(frame_state &frame, widget_id id, const rect &value_box,
+                    const dropdown_lists &lists, dropdown_state &state,
+                    const std::function<void(int)> &on_pick,
+                    panel_block *covered, const dropdown_look &look) {
+    const bool panel_shown = state.open || frame.state(id).reveal > 0.0F;
+
+    std::shared_ptr<const std::vector<std::string>> shared = lists.live;
+
+    if (shared == nullptr && lists.borrowed == nullptr && panel_shown) {
+        shared = lists.source == nullptr ? nullptr : lists.source();
+    }
+
+    const std::vector<std::string> *items =
+        shared != nullptr ? shared.get() : lists.borrowed;
+
+    if (items != nullptr && items->empty()) {
+        return;
+    }
+
+    if (items != nullptr) {
+        dropdown_detail::clamp_selected(state, items->size());
+    } else if (look.shown == nullptr) {
+        return;
+    }
+
+    dropdown_detail::field_value(
+        frame, id, value_box,
+        look.shown ? look.shown(state.selected)
+                   : items->at(static_cast<std::size_t>(state.selected)),
+        state, look.enabled, look.opacity);
+
+    if (items == nullptr) {
+        if (!state.open) {
+            return;
+        }
+
+        shared = lists.source == nullptr ? nullptr : lists.source();
+
+        if (shared == nullptr || shared->empty()) {
+            return;
+        }
+
+        dropdown_detail::clamp_selected(state, shared->size());
+        items = shared.get();
+    }
+
+    if (covered != nullptr) {
+        covered->cover(state.open, value_box, items->size());
+    }
+
+    if (look.before_panel != nullptr && !look.before_panel()) {
+        return;
+    }
+
+    const int picked = shared != nullptr
+                           ? dropdown_animated(frame, id, value_box, shared,
+                                               state, look.opacity)
+                           : dropdown_animated(frame, id, value_box, *items,
+                                               state, look.opacity);
+
+    if (picked >= 0) {
+        on_pick(picked);
+    }
+}
+} // namespace
 
 void dropdown_field(
     frame_state &frame, widget_id id, const rect &value_box,
     const std::shared_ptr<const std::vector<std::string>> &options,
     dropdown_state &state, const std::function<void(int)> &on_pick,
     bool enabled, float opacity) {
-    if (options == nullptr || options->empty()) {
-        return;
-    }
-
-    dropdown_detail::clamp_selected(state, options->size());
-
-    dropdown_detail::field_value(
-        frame, id, value_box,
-        (*options).at(static_cast<std::size_t>(state.selected)), state, enabled,
-        opacity);
-
-    const int picked =
-        dropdown_animated(frame, id, value_box, options, state, opacity);
-
-    if (picked >= 0) {
-        on_pick(picked);
-    }
+    dropdown_frame(frame, id, value_box,
+                   {
+                       .live = options,
+                       .borrowed = nullptr,
+                       .source = {},
+                   },
+                   state, on_pick, nullptr,
+                   {
+                       .shown = {},
+                       .before_panel = {},
+                       .enabled = enabled,
+                       .opacity = opacity,
+                   });
 }
 
 void dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
@@ -195,39 +273,73 @@ void dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
                     dropdown_state &state,
                     const std::function<void(int)> &on_pick, bool enabled,
                     float opacity) {
-    if (options.empty()) {
-        return;
-    }
+    dropdown_frame(frame, id, value_box,
+                   {
+                       .live = {},
+                       .borrowed = &options,
+                       .source = {},
+                   },
+                   state, on_pick, nullptr,
+                   {
+                       .shown = {},
+                       .before_panel = {},
+                       .enabled = enabled,
+                       .opacity = opacity,
+                   });
+}
 
-    dropdown_detail::clamp_selected(state, options.size());
+void dropdown_field(
+    frame_state &frame, widget_id id, const rect &value_box,
+    const std::shared_ptr<const std::vector<std::string>> &options,
+    dropdown_state &state, const std::function<void(int)> &on_pick,
+    panel_block *covered, const dropdown_look &look) {
+    dropdown_frame(frame, id, value_box,
+                   {
+                       .live = options,
+                       .borrowed = nullptr,
+                       .source = {},
+                   },
+                   state, on_pick, covered, look);
+}
 
-    dropdown_detail::field_value(
-        frame, id, value_box,
-        options.at(static_cast<std::size_t>(state.selected)), state, enabled,
-        opacity);
+void dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
+                    const std::vector<std::string> &options,
+                    dropdown_state &state,
+                    const std::function<void(int)> &on_pick,
+                    panel_block *covered, const dropdown_look &look) {
+    dropdown_frame(frame, id, value_box,
+                   {
+                       .live = {},
+                       .borrowed = &options,
+                       .source = {},
+                   },
+                   state, on_pick, covered, look);
+}
 
-    const int picked =
-        dropdown_animated(frame, id, value_box, options, state, opacity);
-
-    if (picked >= 0) {
-        on_pick(picked);
-    }
+void dropdown_field(
+    frame_state &frame, widget_id id, const rect &value_box,
+    std::function<std::shared_ptr<const std::vector<std::string>>()> source,
+    dropdown_state &state, const std::function<void(int)> &on_pick,
+    panel_block *covered, const dropdown_look &look) {
+    dropdown_frame(frame, id, value_box,
+                   {
+                       .live = {},
+                       .borrowed = nullptr,
+                       .source = std::move(source),
+                   },
+                   state, on_pick, covered, look);
 }
 
 rect dialog_panel(frame_state &frame, const rect &box, std::string_view title,
                   float opacity) {
-    const engine::ui::corners radius =
-        engine::ui::uniform_corners(engine::ui::theme::panel_radius);
-
     const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
-    frame.draw->fill_gradient(
-        box, engine::ui::theme::dialog_top.scaled_alpha(alpha),
-        engine::ui::theme::dialog_bottom.scaled_alpha(alpha), radius);
-
-    frame.draw->stroke(box,
-                       engine::ui::theme::border_strong.scaled_alpha(alpha),
-                       radius, engine::ui::theme::stroke);
+    engine::ui::panel_surface(frame, box,
+                              {
+                                  .face = engine::ui::theme::dialog,
+                                  .line = engine::ui::theme::border_strong,
+                              },
+                              alpha);
 
     const float inset = dialog_padding + engine::ui::theme::stroke;
     const float content_x = box.x + inset;
@@ -251,14 +363,8 @@ rect dialog_panel(frame_state &frame, const rect &box, std::string_view title,
 
     const float line_y = title_top + dialog_title_height + dialog_title_padding;
 
-    frame.draw->fill(
-        {
-            .x = content_x,
-            .y = line_y,
-            .w = content_w,
-            .h = engine::ui::theme::stroke,
-        },
-        engine::ui::theme::accent_line.scaled_alpha(alpha));
+    engine::ui::divider_h(frame, {.x = content_x, .y = line_y}, content_w,
+                          engine::ui::theme::border, alpha);
 
     const float top = box.y + dialog_content_top;
 
@@ -278,7 +384,8 @@ dialog_action dialog_footer(frame_state &frame, const rect &area,
     const float width = (area.w - gap) * 0.5F;
 
     engine::ui::button_style primary;
-    primary.primary = look.confirm_primary;
+    primary.primary = look.confirm_primary && !look.confirm_danger;
+    primary.danger = look.confirm_danger;
     primary.disabled = !look.confirm_enabled;
     primary.alpha = look.opacity;
 

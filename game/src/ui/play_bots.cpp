@@ -483,16 +483,15 @@ bots_body_boxes bots_boxes_for(const rect &body) {
 
 void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
                       bool open) {
-    const float opacity = engine::ui::modal_alpha(state.bots.current);
+    const float opacity = state.bots.alpha();
 
-    const bool ready =
-        open && state.bots.current >= 1.0F && state.bots.target >= 1.0F;
+    const bool ready = open && state.bots.revealed();
 
     /** The add window draws above this one from the same popup pass, so it
         covers the roster while it is on screen, even while it fades out;
         leaving the rows live underneath lets a tap through its dim pick a
         different bot. */
-    const bool covered = state.bots_add.current > 0.0F;
+    const bool covered = state.bots_add.visible();
 
     const engine::ui::modal_scope guard{frame, opacity, !ready || covered};
 
@@ -531,7 +530,7 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
         .h = theme::modal_footer_height,
     };
 
-    /** The body starts under the accent line, so neither the framed list nor
+    /** The body starts under the title divider, so neither the framed list nor
         the conversation pane touches it; the footer keeps its own gap below. */
     const float body_top = area.y + bots_window_top_gap;
 

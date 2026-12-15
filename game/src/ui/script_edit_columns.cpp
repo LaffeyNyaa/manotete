@@ -14,6 +14,7 @@
 #include "manotete/engine/core/hash.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
@@ -30,7 +31,6 @@
 
 namespace manotete::game::ui::script_edit {
 namespace {
-using engine::ui::corners;
 using engine::ui::make_text_style;
 using engine::ui::row_height;
 using engine::ui::text_style;
@@ -388,7 +388,8 @@ void draw_dialogue_text_row(core::state &game, frame_state &frame,
     frame.text->draw(
         *frame.draw, engine::i18n::tr(engine::i18n::key::scriptDialogueText),
         {.x = content.x, .y = y, .w = content.w, .h = text_label_height},
-        make_text_style(16, engine::ui::theme::secondary.scaled_alpha(alpha),
+        make_text_style(engine::ui::theme::small_size,
+                        engine::ui::theme::secondary.scaled_alpha(alpha),
                         text_align::Left, text_label_height));
 
     y += text_label_height + text_label_gap;
@@ -418,7 +419,8 @@ void draw_props(core::state &game, frame_state &frame, const rect &view,
     data::script_line *line = selected_line(game);
 
     const text_style label_style =
-        make_text_style(16, engine::ui::theme::secondary.scaled_alpha(alpha),
+        make_text_style(engine::ui::theme::small_size,
+                        engine::ui::theme::secondary.scaled_alpha(alpha),
                         text_align::Left, row_height);
 
     draw_music_row(game, frame, view, state, line, content, y, label_style,
@@ -443,15 +445,13 @@ void draw_left_column(core::state &game, frame_state &frame,
                       script_state &state, float alpha) {
     const rect panel = editor_left_column(frame);
 
-    const corners radius =
-        engine::ui::uniform_corners(engine::ui::theme::panel_radius);
-
-    frame.draw->fill_rounded(
-        panel, engine::ui::theme::panel.with_alpha(0xF0).scaled_alpha(alpha),
-        radius);
-
-    frame.draw->stroke(panel, engine::ui::theme::border.scaled_alpha(alpha),
-                       radius, engine::ui::theme::stroke);
+    engine::ui::panel_surface(
+        frame, panel,
+        {
+            .face = engine::ui::theme::panel.with_alpha(0xF0),
+            .line = engine::ui::theme::border,
+        },
+        alpha);
 
     const rect view = panel.inset(engine::ui::theme::stroke);
 

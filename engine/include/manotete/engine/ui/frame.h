@@ -37,6 +37,17 @@ struct widget_state {
     float hover = 0.0F;
     float press = 0.0F;
 
+    /** Blends a widget's idle look into its selected or checked look, so a
+        tab, a list row or a checkbox glides between the two color sets instead
+        of switching hard on the frame the flag flips. */
+    float select = 0.0F;
+
+    /** Eased shares of the scrollbar thumb's hover and drag tints; the painted
+        color interpolates through them instead of snapping. */
+    float bar_hover = 0.0F;
+
+    float bar_drag = 0.0F;
+
     /** Blends the disabled colors into the enabled ones when a control becomes
         usable. */
     float enabled = 1.0F;

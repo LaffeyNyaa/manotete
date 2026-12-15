@@ -17,11 +17,21 @@ inline constexpr float wheel_step = 56.0F;
 namespace widget_detail {
 inline constexpr float hover_speed = 8.0F;
 inline constexpr float press_speed = 14.0F;
-inline constexpr float delete_size = 26.0F;
-inline constexpr float delete_margin = 6.0F;
+inline constexpr float enable_speed = 6.5F;
 
 color with_state(const color &base, const color &hover, const color &press,
                  float hover_amount, float press_amount);
+
+/** Blends a widget's idle look into its selected or checked look by driving the
+    widget's own glide slot and returning the eased share; a tab face, a list
+    row or a checkbox mixes through it, so no selection ever switches hard. */
+float approach_select(frame_state &frame, widget_state &state, bool selected,
+                      float speed = hover_speed);
+
+/** Eases the hover and drag shares a scrollbar thumb paints its color with, so
+    the thumb glides between its idle, hover and grabbed tints. */
+void approach_bar(frame_state &frame, widget_state &state, bool hot,
+                  bool dragging);
 
 void draw_text(frame_state &frame, const rect &box, std::string_view text,
                const text_style &style);

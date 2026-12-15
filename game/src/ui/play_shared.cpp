@@ -11,10 +11,12 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/play/layers.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/play/stage_motion.h"
+#include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
@@ -32,7 +34,7 @@ std::string_view elided(frame_state &frame, std::string_view text, int size,
 
 void scroll_reset_when_hidden(frame_state &frame, const fade &value, bool open,
                               widget_id id) {
-    if (!open && value.current <= 0.0F) {
+    if (!open && !value.visible()) {
         engine::ui::scroll_reset(frame, id);
     }
 }
@@ -50,34 +52,9 @@ void draw_pane_face(frame_state &frame, const rect &pane, float opacity) {
 
 bool draw_row_face(frame_state &frame, const widget_id &id, const rect &box,
                    bool enabled, bool selected, float opacity) {
-    engine::ui::widget_state &widget = frame.state(id);
-
-    const bool pressed = engine::ui::pressable(frame, id, box, widget, enabled);
-
-    engine::ui::color face =
-        selected
-            ? engine::ui::theme::control_hover
-            : engine::ui::mix(engine::ui::theme::control,
-                              engine::ui::theme::control_hover, widget.hover);
-
-    face =
-        engine::ui::mix(face, engine::ui::theme::control_press, widget.press);
-
-    const engine::ui::corners radius =
-        engine::ui::uniform_corners(engine::ui::theme::control_radius);
-
-    frame.draw->fill_rounded(box, face.scaled_alpha(opacity), radius);
-
-    frame.draw->stroke(
-        box,
-        (selected
-             ? engine::ui::theme::accent
-             : engine::ui::mix(engine::ui::theme::border,
-                               engine::ui::theme::border_hover, widget.hover))
-            .scaled_alpha(opacity),
-        radius, engine::ui::theme::stroke);
-
-    return pressed;
+    return list_row(frame, id, box, {.selected = selected, .enabled = enabled},
+                    opacity)
+        .pressed;
 }
 
 float bots_appear_offset(float age) {

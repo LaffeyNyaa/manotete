@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -104,7 +105,8 @@ void tint_input_text(frame_state &frame, widget_id id, const rect &box,
     widget_state &state = frame.state(id);
     const rect content = box.inset(12.0F, 5.0F, 12.0F, 5.0F);
 
-    const text_style style = engine::ui::make_text_style(18, tint);
+    const text_style style =
+        engine::ui::make_text_style(engine::ui::theme::body_size, tint);
 
     frame.draw->push_clip(content);
 
@@ -118,12 +120,6 @@ void tint_input_text(frame_state &frame, widget_id id, const rect &box,
                      style);
 
     frame.draw->pop_clip();
-}
-
-/** A dropdown keeps painting its option panel while it opens or closes, so its
-    labels must exist then even though the button alone would not need them. */
-bool dropdown_visible(frame_state &frame, widget_id id, bool open) {
-    return open || frame.state(id).reveal > 0.0F;
 }
 
 /** Shows the localized reason a rename was rejected in the shared error dialog
@@ -278,11 +274,32 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
 
     const widget_id gender_id = widget_key("dd-gender");
 
-    engine::ui::dropdown_button(frame, gender_id, gender_row.control,
-                                gender_label(view.gender_index),
-                                view.gender_open);
+    dropdown_state gender{
+        .open = view.gender_open,
+        .selected = view.gender_index,
+    };
 
-    panel.cover(view.gender_open, gender_row.control, gender_keys.size());
+    dropdown_field(
+        frame, gender_id, gender_row.control,
+        [] {
+            return std::make_shared<const std::vector<std::string>>(
+                gender_options());
+        },
+        gender,
+        [&entry, &game](int index) {
+            entry.gender = static_cast<data::gender_kind>(index);
+            std::ignore = game.data->character_save(entry);
+        },
+        &panel,
+        {
+            .shown = gender_label,
+            .before_panel = {},
+            .enabled = true,
+            .opacity = 1.0F,
+        });
+
+    view.gender_open = gender.open;
+    view.gender_index = gender.selected;
 
     const widget_id humanoid_row_id = widget_key("char-humanoid-row");
 
@@ -329,11 +346,32 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
 
     const widget_id tts_id = widget_key("dd-tts");
 
-    engine::ui::dropdown_button(frame, tts_id, tts_box,
-                                tts_label_of(view.tts_index), view.tts_open);
+    dropdown_state tts{
+        .open = view.tts_open,
+        .selected = view.tts_index,
+    };
 
-    panel.cover(view.tts_open, tts_box,
-                static_cast<std::size_t>(data::tts_language::Count));
+    dropdown_field(
+        frame, tts_id, tts_box,
+        [] {
+            return std::make_shared<const std::vector<std::string>>(
+                tts_options());
+        },
+        tts,
+        [&entry, &game](int index) {
+            entry.speech_language = static_cast<data::tts_language>(index);
+            std::ignore = game.data->character_save(entry);
+        },
+        &panel,
+        {
+            .shown = tts_label_of,
+            .before_panel = {},
+            .enabled = true,
+            .opacity = 1.0F,
+        });
+
+    view.tts_open = tts.open;
+    view.tts_index = tts.selected;
 
     if (engine::ui::button(frame, widget_key("char-terms"), terms_box,
                            engine::i18n::tr(engine::i18n::key::terms))) {
@@ -341,40 +379,6 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
         game.character_editor.terms_modal_open = true;
         view.gender_open = false;
         view.tts_open = false;
-    }
-
-    if (dropdown_visible(frame, gender_id, view.gender_open)) {
-        const std::vector<std::string> options = gender_options();
-
-        dropdown_state gender{
-            .open = view.gender_open,
-            .selected = view.gender_index,
-        };
-
-        if (dropdown_animated(frame, gender_id, gender_row.control, options,
-                              gender) >= 0) {
-            entry.gender = static_cast<data::gender_kind>(gender.selected);
-            std::ignore = game.data->character_save(entry);
-        }
-
-        view.gender_open = gender.open;
-        view.gender_index = gender.selected;
-    }
-
-    if (dropdown_visible(frame, tts_id, view.tts_open)) {
-        const std::vector<std::string> options = tts_options();
-
-        dropdown_state tts{.open = view.tts_open, .selected = view.tts_index};
-
-        if (dropdown_animated(frame, tts_id, tts_box, options, tts) >= 0) {
-            entry.speech_language =
-                static_cast<data::tts_language>(tts.selected);
-
-            std::ignore = game.data->character_save(entry);
-        }
-
-        view.tts_open = tts.open;
-        view.tts_index = tts.selected;
     }
 }
 } // namespace manotete::game::ui

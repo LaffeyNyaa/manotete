@@ -13,6 +13,7 @@
 #include "manotete/engine/core/hash.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
@@ -43,8 +44,6 @@ constexpr int card_chip_radius = 5;
 const color chip_face = rgb(0x0B0B10);
 const color link_solid = rgb(0x6F6F7A, 0x99);
 const color link_faint = rgb(0x6F6F7A, 0x4D);
-const color overlay_hover = rgb(0xFFFFFF, 0x29);
-const color overlay_press = rgb(0x000000, 0x3D);
 
 bool same_floor(float left, float right) {
     return std::lround(left / data::floor_height) ==
@@ -212,21 +211,21 @@ void sync_lines(frame_state &frame, map_state &view,
 
             matched.at(index) = true;
             line.shape = segments.at(index);
-            line.value.target = 1.0F;
+            line.value.sync(true);
             found = true;
 
             break;
         }
 
         if (!found) {
-            line.value.target = 0.0F;
+            line.value.sync(false);
         }
 
         advance_fade(frame, line.value);
     }
 
     std::erase_if(view.lines, [](const map_state::link_fade &line) {
-        return line.value.target <= 0.0F && line.value.settled();
+        return line.value.released();
     });
 
     for (std::size_t index = 0; index < segments.size(); ++index) {
@@ -236,7 +235,7 @@ void sync_lines(frame_state &frame, map_state &view,
 
         map_state::link_fade line;
         line.shape = segments.at(index);
-        line.value = fade{.current = 0.0F, .target = 1.0F, .speed = 5.0F};
+        line.value.sync(true);
         view.lines.push_back(line);
     }
 }
@@ -286,65 +285,37 @@ void draw_scene_card(core::state &game, frame_state &frame,
     const float radius =
         std::max(1.0F, engine::ui::theme::card_radius * camera.ratio);
 
-    const float inner_radius = std::max(1.0F, radius - 1.0F);
-
-    frame.draw->fill_gradient(
-        content.inset(-engine::ui::theme::stroke),
-        engine::ui::theme::card_top.scaled_alpha(opacity),
-        engine::ui::theme::surface.scaled_alpha(opacity),
-        engine::ui::uniform_corners(radius + engine::ui::theme::stroke));
-
     const image asset = load_image(game, item.image);
-    engine::ui::image_style photo;
-    photo.tint = rgb(0xFFFFFF).scaled_alpha(opacity);
-    photo.radius = engine::ui::uniform_corners(inner_radius);
-    photo.cover = true;
-    draw_image(frame, asset, content, photo);
 
-    if (interaction.hover > 0.0F) {
-        frame.draw->fill_rounded(
-            content, overlay_hover.scaled_alpha(opacity * interaction.hover),
-            engine::ui::uniform_corners(radius));
-    }
+    const card_geometry geom = card_geometry_flush(content, radius);
 
-    if (interaction.press > 0.0F) {
-        frame.draw->fill_rounded(
-            content, overlay_press.scaled_alpha(opacity * interaction.press),
-            engine::ui::uniform_corners(radius));
-    }
+    draw_card_face(frame, geom,
+                   {
+                       .image = asset.texture,
+                       .image_aspect = asset.aspect(),
+                       .fit = card_fit::Cover,
+                       .opacity = opacity,
+                   });
+
+    draw_card_feedback(frame, geom,
+                       {
+                           .hover = interaction.hover,
+                           .press = interaction.press,
+                           .opacity = opacity,
+                       });
 
     const float unit = editor::zoom_max * camera.ratio;
     const float bar_height = editor::card_label_bar * unit;
 
-    const rect bar{
-        .x = content.x,
-        .y = content.bottom() - bar_height,
-        .w = content.w,
-        .h = bar_height,
-    };
-
-    frame.draw->fill_rounded(bar,
-                             engine::ui::theme::card_bar.scaled_alpha(opacity),
-                             corners{
-                                 .top_left = 0.0F,
-                                 .top_right = 0.0F,
-                                 .bottom_right = inner_radius,
-                                 .bottom_left = inner_radius,
-                             });
-
-    frame.draw->fill(
-        {.x = bar.x, .y = bar.y, .w = bar.w, .h = engine::ui::theme::stroke},
-        engine::ui::theme::card_bar_line.scaled_alpha(opacity));
-
-    const text_style name_style = engine::ui::make_text_style(
-        std::max(8,
-                 static_cast<int>(std::lround(editor::card_label_size * unit))),
-        engine::ui::theme::body_text.scaled_alpha(opacity), text_align::Center,
-        bar_height);
-
-    frame.draw->push_clip(bar);
-    frame.text->draw(*frame.draw, item.name, bar, name_style);
-    frame.draw->pop_clip();
+    draw_card_bar(frame, geom,
+                  {
+                      .name = item.name,
+                      .height = bar_height,
+                      .font = std::max(8, static_cast<int>(std::lround(
+                                              editor::card_label_size * unit))),
+                      .clip = true,
+                      .opacity = opacity,
+                  });
 
     const float chip_size = editor::card_yaw_chip * unit;
 
@@ -485,14 +456,9 @@ void draw_canvas_body(core::state &game, frame_state &frame, map_state &view,
                       data::map &map_data, const map_layout &layout,
                       const canvas_camera &camera, bool assets_ready,
                       int hovered, bool card_pressed) {
-    frame.draw->fill_rounded(
-        layout.canvas, canvas_face,
-        engine::ui::uniform_corners(engine::ui::theme::panel_radius));
-
-    frame.draw->stroke(
-        layout.canvas, engine::ui::theme::border,
-        engine::ui::uniform_corners(engine::ui::theme::panel_radius),
-        engine::ui::theme::stroke);
+    engine::ui::panel_surface(
+        frame, layout.canvas,
+        {.face = canvas_face, .line = engine::ui::theme::border});
 
     frame.draw->push_clip(layout.canvas_inner);
 

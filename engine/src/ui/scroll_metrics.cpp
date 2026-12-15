@@ -6,6 +6,15 @@
 #include "manotete/engine/ui/theme.h"
 
 namespace manotete::engine::ui::widget_detail {
+namespace {
+/** Thumb steps above the resting theme::scroll_bar: a hovered or grabbed bar
+    brightens one neutral level further, so the bar never borrows an emphasis
+    color from the controls it scrolls. */
+const color scroll_bar_hover = rgb(0x565D6E);
+
+const color scroll_bar_drag = rgb(0x6B7385);
+} // namespace
+
 bool scrolls(const rect &view, float content_height) {
     return content_height > view.h;
 }
@@ -82,13 +91,11 @@ void paint_scrollbar(draw_list &draw, const scroll_metrics &metrics,
         .h = std::min(metrics.bar_height, track.h),
     };
 
-    color bar_color = theme::scroll_bar;
+    const float hover = std::clamp(paint.hover, 0.0F, 1.0F);
+    const float drag = std::clamp(paint.drag, 0.0F, 1.0F);
 
-    if (paint.dragging) {
-        bar_color = theme::accent_press;
-    } else if (paint.hot) {
-        bar_color = theme::accent;
-    }
+    const color bar_color = mix(mix(theme::scroll_bar, scroll_bar_hover, hover),
+                                scroll_bar_drag, drag);
 
     draw.fill_rounded(track, theme::scroll_track.scaled_alpha(paint.alpha),
                       uniform_corners(scrollbar_bar * 0.5F));

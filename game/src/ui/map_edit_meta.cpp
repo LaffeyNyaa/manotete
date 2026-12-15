@@ -12,6 +12,7 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
@@ -329,34 +330,37 @@ void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
     int selected = std::clamp(map_data.spawn_scene, 0, scene_count - 1);
     const widget_id spawn_id = widget_key("dd-spawn");
 
-    engine::ui::dropdown_button(
-        frame, spawn_id, spawn_row.control,
-        map_data.scenes.at(static_cast<std::size_t>(selected)).name,
-        view.spawn_open);
-
-    if (!view.spawn_open && frame.state(spawn_id).reveal <= 0.0F) {
-        return;
-    }
-
-    std::vector<std::string> options;
-    options.reserve(map_data.scenes.size());
-
-    std::ranges::transform(map_data.scenes, std::back_inserter(options),
-                           [](const data::scene &item) { return item.name; });
-
-    covered.cover(view.spawn_open, spawn_row.control, options.size());
-
     dropdown_state spawn{.open = view.spawn_open, .selected = selected};
 
-    const int picked =
-        dropdown_animated(frame, spawn_id, spawn_row.control, options, spawn);
+    dropdown_field(
+        frame, spawn_id, spawn_row.control,
+        [&map_data] {
+            std::vector<std::string> options;
+            options.reserve(map_data.scenes.size());
+
+            std::ranges::transform(
+                map_data.scenes, std::back_inserter(options),
+                [](const data::scene &item) { return item.name; });
+
+            return std::make_shared<const std::vector<std::string>>(
+                std::move(options));
+        },
+        spawn,
+        [&game, &map_data](int picked) {
+            map_data.spawn_scene = picked;
+            std::ignore = game.data->map_save(map_data);
+        },
+        &covered,
+        {
+            .shown = [&map_data](int index) -> std::string_view {
+                return map_data.scenes.at(static_cast<std::size_t>(index)).name;
+            },
+            .before_panel = {},
+            .enabled = true,
+            .opacity = 1.0F,
+        });
 
     view.spawn_open = spawn.open;
-
-    if (picked >= 0) {
-        map_data.spawn_scene = picked;
-        std::ignore = game.data->map_save(map_data);
-    }
 }
 
 /** The background prose. The buffer is the field's to lose: it refills only
@@ -448,14 +452,9 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
         heights = measure_meta(frame, map_data, message, area, muted_height);
     }
 
-    frame.draw->fill_rounded(
-        layout.meta, canvas_face,
-        engine::ui::uniform_corners(engine::ui::theme::panel_radius));
-
-    frame.draw->stroke(
-        layout.meta, engine::ui::theme::border,
-        engine::ui::uniform_corners(engine::ui::theme::panel_radius),
-        engine::ui::theme::stroke);
+    engine::ui::panel_surface(
+        frame, layout.meta,
+        {.face = canvas_face, .line = engine::ui::theme::border});
 
     const float offset =
         engine::ui::scroll_area(frame, widget_key("map-meta"),
