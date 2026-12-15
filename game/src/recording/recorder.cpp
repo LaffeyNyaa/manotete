@@ -276,7 +276,7 @@ struct recorder::impl {
         }
 
         const std::uint64_t key =
-            (static_cast<std::uint64_t>(message.speaker) << 32u) |
+            (static_cast<std::uint64_t>(message.speaker) << 32U) |
             static_cast<std::uint64_t>(message.utterance);
 
         const bool last = (message.flags & net::voice_flag_last) != 0;
@@ -464,7 +464,7 @@ struct recorder::impl {
             result.voice.start_ms = job.start_ms;
 
             result.voice.duration_ms =
-                static_cast<std::uint64_t>(job.samples.size()) * 1000u /
+                static_cast<std::uint64_t>(job.samples.size()) * 1000U /
                 job.sample_rate;
 
             result.voice.file = job.file;

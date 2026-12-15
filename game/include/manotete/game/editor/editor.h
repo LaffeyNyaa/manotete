@@ -11,26 +11,26 @@
 #include "manotete/game/core/state.h"
 
 namespace manotete::game::editor {
-inline constexpr float map_scale = 80.0f;
-inline constexpr float map_top = 58.0f;
-inline constexpr float zoom_min = 0.4f;
-inline constexpr float zoom_max = 3.0f;
-inline constexpr float zoom_step = 1.12f;
-inline constexpr float zoom_ease_rate = 14.0f;
-inline constexpr float scene_card_width = 160.0f;
-inline constexpr float scene_card_height = 96.0f;
+inline constexpr float map_scale = 80.0F;
+inline constexpr float map_top = 58.0F;
+inline constexpr float zoom_min = 0.4F;
+inline constexpr float zoom_max = 3.0F;
+inline constexpr float zoom_step = 1.12F;
+inline constexpr float zoom_ease_rate = 14.0F;
+inline constexpr float scene_card_width = 160.0F;
+inline constexpr float scene_card_height = 96.0F;
 
 /** Card label metrics at zoom 1 in dp: layout is baked at zoom_max and the
     canvas scales down, keeping labels crisp on downscale. */
-inline constexpr float card_label_size = 18.0f;
+inline constexpr float card_label_size = 18.0F;
 
-inline constexpr float card_label_bar = 28.0f;
-inline constexpr float card_yaw_chip = 18.0f;
-inline constexpr float card_yaw_glyph = 12.0f;
-inline constexpr float card_yaw_top = 4.0f;
-inline constexpr float card_yaw_right = 6.0f;
+inline constexpr float card_label_bar = 28.0F;
+inline constexpr float card_yaw_chip = 18.0F;
+inline constexpr float card_yaw_glyph = 12.0F;
+inline constexpr float card_yaw_top = 4.0F;
+inline constexpr float card_yaw_right = 6.0F;
 
-inline constexpr float link_gap = 14.0f;
+inline constexpr float link_gap = 14.0F;
 inline constexpr std::uint64_t max_voice_bytes = 10ULL * 1024ULL * 1024ULL;
 
 void enter_character_list(core::state &game);
@@ -111,7 +111,7 @@ struct import_job {
     std::string label;
 
     /** Normalized gain of a picked music file, computed by the worker. */
-    float gain = 1.0f;
+    float gain = 1.0F;
 
     /** Written by the worker: whether the conversion produced a file. */
     bool ok = false;

@@ -2,31 +2,31 @@
 #define MANOTETE_GAME_UI_CHARACTER_EDIT_LAYOUT_H
 
 namespace manotete::game::ui {
-inline constexpr float body_gap = 12.0f;
+inline constexpr float body_gap = 12.0F;
 
-inline constexpr float message_gap = 16.0f;
+inline constexpr float message_gap = 16.0F;
 
 /** The top edge of every block on the character edit page, in page content
     coordinates, and the height the page scroll area spans. */
 struct edit_metrics {
-    float name_top = 0.0f;
-    float color_top = 0.0f;
-    float gender_top = 0.0f;
-    float humanoid_top = 0.0f;
-    float tts_top = 0.0f;
+    float name_top = 0.0F;
+    float color_top = 0.0F;
+    float gender_top = 0.0F;
+    float humanoid_top = 0.0F;
+    float tts_top = 0.0F;
 
     /** Top edge of the preset field row that opens the preset modal. */
-    float presets_top = 0.0f;
+    float presets_top = 0.0F;
 
     /** Top edge of the persona box, taller than one field row. */
-    float persona_top = 0.0f;
+    float persona_top = 0.0F;
 
-    float section_top = 0.0f;
-    float grid_top = 0.0f;
-    float grid_height = 0.0f;
-    float voice_top = 0.0f;
-    float fish_id_top = 0.0f;
-    float content_height = 0.0f;
+    float section_top = 0.0F;
+    float grid_top = 0.0F;
+    float grid_height = 0.0F;
+    float voice_top = 0.0F;
+    float fish_id_top = 0.0F;
+    float content_height = 0.0F;
 };
 } // namespace manotete::game::ui
 

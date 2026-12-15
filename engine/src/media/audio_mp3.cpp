@@ -22,7 +22,7 @@
 
 namespace manotete::engine::media {
 namespace {
-constexpr std::size_t stereo_channels = 2u;
+constexpr std::size_t stereo_channels = 2U;
 
 struct lame_closer {
     void operator()(lame_global_flags *flags) const { lame_close(flags); }
@@ -86,17 +86,17 @@ decoded_mp3 decode_frames(const std::string &path) {
             result.rate = info.hz;
         }
 
-        const std::size_t right = info.channels > 1 ? 1u : 0u;
+        const std::size_t right = info.channels > 1 ? 1U : 0U;
 
         for (int frame = 0; frame < decoded; ++frame) {
             const std::size_t base = static_cast<std::size_t>(frame) *
                                      static_cast<std::size_t>(info.channels);
 
             result.samples.push_back(static_cast<float>(pcm.at(base)) /
-                                     32768.0f);
+                                     32768.0F);
 
             result.samples.push_back(static_cast<float>(pcm.at(base + right)) /
-                                     32768.0f);
+                                     32768.0F);
         }
     }
 

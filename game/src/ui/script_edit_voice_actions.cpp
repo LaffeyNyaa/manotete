@@ -12,8 +12,8 @@
 
 namespace manotete::game::ui::script_edit {
 namespace {
-constexpr float status_gap = 13.0f;
-constexpr float status_line_height = 22.0f;
+constexpr float status_gap = 13.0F;
+constexpr float status_line_height = 22.0F;
 } // namespace
 
 float voice_actions_height() {

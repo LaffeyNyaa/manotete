@@ -25,9 +25,9 @@ bool chrome_button(frame_state &frame, widget_id id, const rect &box,
 /** The insets a dropdown keeps for its label text and arrow; bundled because
     three adjacent floats swap silently at a call site. */
 struct dropdown_insets {
-    float pad_left = 10.0f;
-    float pad_right = 26.0f;
-    float arrow_right = 8.0f;
+    float pad_left = 10.0F;
+    float pad_right = 26.0F;
+    float arrow_right = 8.0F;
 };
 
 /** The insets a dropdown takes when its label needs no custom clearance. */

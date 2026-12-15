@@ -15,25 +15,25 @@ using manotete::game::data::map;
 TEST_CASE("map floors remember the editor storey and empty scene by scene",
           "[data]") {
     SECTION("remembered_floor_index picks the storey the editor opens on") {
-        const std::vector<float> floors = {-floor_height, 0.0f, floor_height};
+        const std::vector<float> floors = {-floor_height, 0.0F, floor_height};
         REQUIRE(remembered_floor_index(floors, floors.at(2)) == 2);
-        REQUIRE(remembered_floor_index(floors, 2.6f) == 2);
-        REQUIRE(remembered_floor_index(floors, -0.4f) == 1);
-        REQUIRE(remembered_floor_index(floors, 9.0f) == 0);
+        REQUIRE(remembered_floor_index(floors, 2.6F) == 2);
+        REQUIRE(remembered_floor_index(floors, -0.4F) == 1);
+        REQUIRE(remembered_floor_index(floors, 9.0F) == 0);
         REQUIRE(remembered_floor_index(floors, std::nullopt) == 0);
-        REQUIRE(!remembered_floor_index({}, 0.0f));
+        REQUIRE(!remembered_floor_index({}, 0.0F));
         REQUIRE(!remembered_floor_index({}, std::nullopt));
     }
 
     SECTION("a map can be emptied scene by scene") {
         map value;
-        value.scene_add("a", {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
+        value.scene_add("a", {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
 
         value.scene_add("b",
-                        {.position = {0.0f, floor_height, 0.0f}, .yaw = 0.0f});
+                        {.position = {0.0F, floor_height, 0.0F}, .yaw = 0.0F});
 
         value.scene_add("c",
-                        {.position = {0.0f, floor_height, 0.0f}, .yaw = 0.0f});
+                        {.position = {0.0F, floor_height, 0.0F}, .yaw = 0.0F});
 
         value.scene_add_adjacent(1, 2);
         value.spawn_scene = 2;

@@ -41,34 +41,34 @@ using engine::ui::widget_id;
 using engine::ui::widget_key;
 using engine::ui::widget_state;
 
-constexpr float panel_width = 560.0f;
+constexpr float panel_width = 560.0F;
 
 /** The margin the dialog keeps from every edge of the safe viewport, so a
     window shorter than the wanted panel clamps its list instead of pushing the
     footer and the rows off screen. */
-constexpr float modal_margin = 12.0f;
+constexpr float modal_margin = 12.0F;
 
-constexpr float content_title_height = 80.0f;
-constexpr float header_top = 8.0f;
-constexpr float bar_header_height = 36.0f;
-constexpr float head_top = 56.0f;
-constexpr float head_height = 24.0f;
-constexpr float list_top = 88.0f;
-constexpr float list_max_height = 320.0f;
-constexpr float row_height = 36.0f;
-constexpr float row_pitch = 44.0f;
-constexpr float row_inset = 8.0f;
-constexpr float column_gap = 8.0f;
-constexpr float preview_width = 78.0f;
-constexpr float delete_width = 28.0f;
-constexpr float global_width = 24.0f;
-constexpr float empty_top = 34.0f;
-constexpr float empty_height = 26.0f;
-constexpr float footer_gap = 16.0f;
-constexpr float button_height = 34.0f;
+constexpr float content_title_height = 80.0F;
+constexpr float header_top = 8.0F;
+constexpr float bar_header_height = 36.0F;
+constexpr float head_top = 56.0F;
+constexpr float head_height = 24.0F;
+constexpr float list_top = 88.0F;
+constexpr float list_max_height = 320.0F;
+constexpr float row_height = 36.0F;
+constexpr float row_pitch = 44.0F;
+constexpr float row_inset = 8.0F;
+constexpr float column_gap = 8.0F;
+constexpr float preview_width = 78.0F;
+constexpr float delete_width = 28.0F;
+constexpr float global_width = 24.0F;
+constexpr float empty_top = 34.0F;
+constexpr float empty_height = 26.0F;
+constexpr float footer_gap = 16.0F;
+constexpr float button_height = 34.0F;
 constexpr int head_size = 14;
 constexpr int body_size = 18;
-constexpr float hover_speed = 8.0f;
+constexpr float hover_speed = 8.0F;
 
 const color delete_face = rgb(0xA61C28);
 const color delete_hover_face = rgb(0xD42A3A);
@@ -101,7 +101,7 @@ bool color_button(frame_state &frame, widget_id id, const rect &box,
     widget_state &state = frame.state(id);
     const bool activated = engine::ui::pressable(frame, id, box, state, true);
     const corners radius = uniform_corners(engine::ui::theme::control_radius);
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
     const color mixed_face = engine::ui::mix(
         engine::ui::mix(scheme.face, scheme.hover_face, state.hover),
@@ -117,8 +117,8 @@ bool color_button(frame_state &frame, widget_id id, const rect &box,
                        engine::ui::theme::stroke);
 
     label(frame,
-          box.inset(engine::ui::theme::stroke, 0.0f, engine::ui::theme::stroke,
-                    0.0f),
+          box.inset(engine::ui::theme::stroke, 0.0F, engine::ui::theme::stroke,
+                    0.0F),
           text, body_size, scheme.tint.scaled_alpha(alpha), text_align::Center);
 
     return activated;
@@ -206,13 +206,13 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
 
     frame.approach(
         row_state.hover,
-        engine::ui::glide{.target = hot ? 1.0f : 0.0f, .speed = hover_speed});
+        engine::ui::glide{.target = hot ? 1.0F : 0.0F, .speed = hover_speed});
 
-    if (row_state.hover > 0.0f) {
-        const float alpha = row_state.hover * std::clamp(opacity, 0.0f, 1.0f);
+    if (row_state.hover > 0.0F) {
+        const float alpha = row_state.hover * std::clamp(opacity, 0.0F, 1.0F);
 
         frame.draw->fill(row, engine::ui::theme::control_hover.with_alpha(
-                                  static_cast<std::uint8_t>(alpha * 255.0f)));
+                                  static_cast<std::uint8_t>(alpha * 255.0F)));
     }
 
     const float delete_x = row.right() - delete_width;
@@ -226,7 +226,7 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
 
     const rect global_box{
         .x = global_x,
-        .y = row.y + ((row_height - global_width) * 0.5f),
+        .y = row.y + ((row_height - global_width) * 0.5F),
         .w = global_width,
         .h = global_width,
     };
@@ -243,7 +243,7 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
 
     const rect preview_box{
         .x = preview_x,
-        .y = row.y + ((row_height - button_height) * 0.5f),
+        .y = row.y + ((row_height - button_height) * 0.5F),
         .w = preview_width,
         .h = button_height,
     };
@@ -282,7 +282,7 @@ void draw_row(frame_state &frame, core::state &game, const data::map &map_data,
 
     const rect delete_box{
         .x = delete_x,
-        .y = row.y + ((row_height - button_height) * 0.5f),
+        .y = row.y + ((row_height - button_height) * 0.5F),
         .w = delete_width,
         .h = button_height,
     };
@@ -329,13 +329,13 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
 
     const float rows_height = row_pitch * static_cast<float>(count);
 
-    const float extra = count == 0 ? empty_top : 0.0f;
+    const float extra = count == 0 ? empty_top : 0.0F;
 
     const float chrome =
         list_top + extra + footer_gap + engine::ui::theme::modal_footer_height;
 
     const float wanted_list =
-        count == 0 ? 0.0f : std::min(list_max_height, rows_height);
+        count == 0 ? 0.0F : std::min(list_max_height, rows_height);
 
     const rect box = engine::ui::panel_box(
         frame, {
@@ -346,14 +346,14 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
 
     const float opacity = engine::ui::modal_alpha(view.music_modal.current);
 
-    const bool ready = game.map_editor.music_modal_open && opacity >= 1.0f;
+    const bool ready = game.map_editor.music_modal_open && opacity >= 1.0F;
 
     const engine::ui::modal_scope guard{frame, opacity, !ready};
 
     const rect content = dialog_panel(
         frame, box, engine::i18n::tr(engine::i18n::key::mapMusic), opacity);
 
-    const float list_height = std::max(0.0f, content.h - chrome);
+    const float list_height = std::max(0.0F, content.h - chrome);
 
     const rect list_box{
         .x = content.x,

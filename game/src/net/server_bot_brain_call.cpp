@@ -47,9 +47,9 @@ void bot_record_usage(server_bot &bot,
     bot.cache_permille =
         usage.has_cached_tokens
             ? static_cast<std::uint32_t>(
-                  static_cast<std::uint64_t>(usage.cached_tokens) * 1000u /
-                  std::max<std::uint32_t>(usage.prompt_tokens, 1u))
-            : 0u;
+                  static_cast<std::uint64_t>(usage.cached_tokens) * 1000U /
+                  std::max<std::uint32_t>(usage.prompt_tokens, 1U))
+            : 0U;
 }
 
 /** Releases the parts of a consumed call the game never reads again: the

@@ -80,29 +80,29 @@ TEST_CASE("a focused caret breathes and restarts on selection", "[ui]") {
         frame_state frame;
         widget_state state;
 
-        frame.dt = 0.25f;
+        frame.dt = 0.25F;
 
         const auto opacity = [&](bool selecting, bool restart) {
             return caret_opacity(frame, state, true, selecting, restart);
         };
 
-        REQUIRE(opacity(false, true) == 1.0f);
-        REQUIRE(state.caret_phase == 0.0f);
+        REQUIRE(opacity(false, true) == 1.0F);
+        REQUIRE(state.caret_phase == 0.0F);
         REQUIRE(state.caret_focused);
-        REQUIRE(opacity(true, false) == 1.0f);
-        REQUIRE(opacity(false, false) == Catch::Approx(0.5f));
-        REQUIRE(state.caret_phase == Catch::Approx(0.25f));
-        REQUIRE(opacity(false, false) == Catch::Approx(0.0f).margin(0.001f));
+        REQUIRE(opacity(true, false) == 1.0F);
+        REQUIRE(opacity(false, false) == Catch::Approx(0.5F));
+        REQUIRE(state.caret_phase == Catch::Approx(0.25F));
+        REQUIRE(opacity(false, false) == Catch::Approx(0.0F).margin(0.001F));
     }
 
     SECTION("a selection restarts the blink and a fresh key restarts it too") {
         frame_state frame;
         widget_state state;
 
-        frame.dt = 0.25f;
+        frame.dt = 0.25F;
         caret_opacity(frame, state, true, false, false);
-        REQUIRE(caret_opacity(frame, state, true, true, false) == 1.0f);
-        REQUIRE(state.caret_phase == 0.0f);
+        REQUIRE(caret_opacity(frame, state, true, true, false) == 1.0F);
+        REQUIRE(state.caret_phase == 0.0F);
         REQUIRE_FALSE(caret_restart(frame));
 
         frame.keys.push_back({

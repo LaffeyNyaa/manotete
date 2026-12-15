@@ -26,10 +26,10 @@ constexpr int capture_height_at_min = 720;
 
 void start_finishing(export_job_state &state) {
     if (std::cmp_greater_equal(state.pushed, state.frame_count)) {
-        state.progress = 0.99f;
+        state.progress = 0.99F;
     } else {
         state.progress = std::min(
-            0.99f, static_cast<float>(state.pushed) /
+            0.99F, static_cast<float>(state.pushed) /
                        static_cast<float>(std::max(1, state.frame_count)));
     }
 
@@ -92,7 +92,7 @@ export_phase advance_preparing(export_job_state &state, core::state &game) {
     state.preview->preview_typer_frames = 0;
     state.preview->preview_voice_frames = 0;
     state.preview->preview_delay_frames = 0;
-    state.preview->preview_timer = 0.0f;
+    state.preview->preview_timer = 0.0F;
     state.preview->played_token = std::nullopt;
 
     state.frame_count = state.audio.timeline.frame_count;
@@ -132,7 +132,7 @@ export_phase advance_preparing(export_job_state &state, core::state &game) {
         return state.phase;
     }
 
-    state.progress = 0.0f;
+    state.progress = 0.0F;
     state.phase = export_phase::Rendering;
     return state.phase;
 }
@@ -161,7 +161,7 @@ bool capture_push_frame(export_job_state &state, core::state &game) {
     ++state.pushed;
 
     state.progress =
-        std::min(0.99f, static_cast<float>(state.pushed) /
+        std::min(0.99F, static_cast<float>(state.pushed) /
                             static_cast<float>(std::max(1, state.frame_count)));
 
     return true;
@@ -196,7 +196,7 @@ export_phase advance_finishing(export_job_state &state, core::state &game) {
             static_cast<float>(state.encoder->encoded()) /
             static_cast<float>(std::max(1, state.frame_count));
 
-        state.progress = 0.99f + (0.01f * std::clamp(drained, 0.0f, 1.0f));
+        state.progress = 0.99F + (0.01F * std::clamp(drained, 0.0F, 1.0F));
         return state.phase;
     }
 
@@ -207,7 +207,7 @@ export_phase advance_finishing(export_job_state &state, core::state &game) {
 
     release_job(state, game);
     state.encoder.reset();
-    state.progress = 1.0f;
+    state.progress = 1.0F;
     state.phase = export_phase::Done;
     return state.phase;
 }

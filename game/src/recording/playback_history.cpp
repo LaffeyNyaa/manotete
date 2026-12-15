@@ -54,7 +54,7 @@ bool replay_history::impl::start_clip(const engine::media::clip &clip,
     }
 
     const std::uint64_t duration =
-        static_cast<std::uint64_t>(clip.samples.size()) * 1000u /
+        static_cast<std::uint64_t>(clip.samples.size()) * 1000U /
         static_cast<std::uint64_t>(clip.sample_rate);
 
     history.loading = false;

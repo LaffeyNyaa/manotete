@@ -44,18 +44,18 @@ const std::string &expression_path(const player &target,
 
 float standing_x(const standing_layout &group) {
     if (group.members <= 1) {
-        return 0.5f;
+        return 0.5F;
     }
 
     if (group.members == 2) {
-        return group.slot == 0 ? 0.25f : 0.75f;
+        return group.slot == 0 ? 0.25F : 0.75F;
     }
 
     if (group.slot == 0) {
-        return 0.15f;
+        return 0.15F;
     }
 
-    return group.slot == 1 ? 0.5f : 0.85f;
+    return group.slot == 1 ? 0.5F : 0.85F;
 }
 
 std::size_t script_actor_slot(const actor_placement &placement) {

@@ -43,9 +43,9 @@ using engine::ui::widget_id;
 using engine::ui::widget_key;
 using engine::ui::widget_state;
 
-constexpr float channel_gap = 8.0f;
-constexpr float side_button_extra = 8.0f;
-constexpr float checkbox_size = 24.0f;
+constexpr float channel_gap = 8.0F;
+constexpr float side_button_extra = 8.0F;
+constexpr float checkbox_size = 24.0F;
 
 constexpr std::array<std::string_view, 3> gender_keys{
     engine::i18n::key::genderMale,
@@ -102,7 +102,7 @@ void tint_input_text(frame_state &frame, widget_id id, const rect &box,
     }
 
     widget_state &state = frame.state(id);
-    const rect content = box.inset(12.0f, 5.0f, 12.0f, 5.0f);
+    const rect content = box.inset(12.0F, 5.0F, 12.0F, 5.0F);
 
     const text_style style = engine::ui::make_text_style(18, tint);
 
@@ -123,7 +123,7 @@ void tint_input_text(frame_state &frame, widget_id id, const rect &box,
 /** A dropdown keeps painting its option panel while it opens or closes, so its
     labels must exist then even though the button alone would not need them. */
 bool dropdown_visible(frame_state &frame, widget_id id, bool open) {
-    return open || frame.state(id).reveal > 0.0f;
+    return open || frame.state(id).reveal > 0.0F;
 }
 
 /** Shows the localized reason a rename was rejected in the shared error dialog
@@ -265,8 +265,8 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
 
     tint_input_text(
         frame, name_id, name_row.control, view.name.data(),
-        engine::ui::rgb((static_cast<std::uint32_t>(entry.color.at(0)) << 16u) |
-                        (static_cast<std::uint32_t>(entry.color.at(1)) << 8u) |
+        engine::ui::rgb((static_cast<std::uint32_t>(entry.color.at(0)) << 16U) |
+                        (static_cast<std::uint32_t>(entry.color.at(1)) << 8U) |
                         static_cast<std::uint32_t>(entry.color.at(2))));
 
     if (name_result.submitted || !name_result.focused) {
@@ -303,7 +303,7 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
         {
             .x = humanoid_row.control.x,
             .y = metrics.humanoid_top +
-                 ((engine::ui::row_height - checkbox_size) * 0.5f),
+                 ((engine::ui::row_height - checkbox_size) * 0.5F),
             .w = checkbox_size,
             .h = checkbox_size,
         },

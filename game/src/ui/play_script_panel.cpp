@@ -39,33 +39,33 @@ using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
-constexpr float script_window_width = 880.0f;
-constexpr float script_window_height = 620.0f;
-constexpr float script_window_margin = 24.0f;
+constexpr float script_window_width = 880.0F;
+constexpr float script_window_height = 620.0F;
+constexpr float script_window_margin = 24.0F;
 
-constexpr float script_list_share = 0.4f;
-constexpr float script_footer_gap = 16.0f;
-constexpr float script_top_gap = 14.0f;
+constexpr float script_list_share = 0.4F;
+constexpr float script_footer_gap = 16.0F;
+constexpr float script_top_gap = 14.0F;
 
 /** How often the window reads its entry list and the playing script again: a
     script's sync state changes as peers finish downloading, and a submitted
     action refreshes at once, so one read of the driver per frame is enough to
     keep the window current without rebuilding it while nothing moves. */
-constexpr float script_refresh_interval = 0.25f;
+constexpr float script_refresh_interval = 0.25F;
 
 /** The window box, shrunk on a small screen so its footer still fits. */
 rect script_window_box(const frame_state &frame) {
     const float width =
         std::min(script_window_width, static_cast<float>(frame.dp_width) -
-                                          (script_window_margin * 2.0f));
+                                          (script_window_margin * 2.0F));
 
     const float height =
         std::min(script_window_height, static_cast<float>(frame.dp_height) -
-                                           (script_window_margin * 2.0f));
+                                           (script_window_margin * 2.0F));
 
     return {
-        .x = (static_cast<float>(frame.dp_width) - width) * 0.5f,
-        .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
+        .x = (static_cast<float>(frame.dp_width) - width) * 0.5F,
+        .y = (static_cast<float>(frame.dp_height) - height) * 0.5F,
         .w = width,
         .h = height,
     };
@@ -77,7 +77,7 @@ struct script_window_boxes {
     rect list_box;
     rect pane;
     rect footer;
-    float buttons_y = 0.0f;
+    float buttons_y = 0.0F;
 };
 
 script_window_boxes script_boxes_for(const rect &area) {
@@ -177,15 +177,15 @@ bool draw_script_row(frame_state &frame, const widget_id &id, const rect &box,
     status_style.ellipsis = true;
 
     const float status_width =
-        std::min(box.w * 0.42f, frame.text->measure(status, status_style));
+        std::min(box.w * 0.42F, frame.text->measure(status, status_style));
 
-    const float padding = theme::stroke + 12.0f;
+    const float padding = theme::stroke + 12.0F;
 
     frame.text->draw(*frame.draw, name,
                      {
                          .x = box.x + padding,
                          .y = box.y,
-                         .w = box.w - (padding * 2.0f) - status_width,
+                         .w = box.w - (padding * 2.0F) - status_width,
                          .h = box.h,
                      },
                      name_style);
@@ -251,12 +251,12 @@ void refresh_script_entries(play_state &state, const play::driver &driver) {
     because adjacent floats can be passed the wrong way round without any type
     error. */
 struct scroll_geometry {
-    float offset = 0.0f;
-    float stride = 0.0f;
+    float offset = 0.0F;
+    float stride = 0.0F;
 
     /** The rows' total height, so a row knows whether the region it sits in
         actually scrolls and has to keep clear of the bar. */
-    float content = 0.0f;
+    float content = 0.0F;
 };
 
 /** The rows of the left list plus its empty hint, drawn at the scroll offset
@@ -453,7 +453,7 @@ void draw_play_script_window(core::state &game, frame_state &frame,
                              play_state &state, bool open) {
     const float opacity = engine::ui::modal_alpha(state.script.current);
 
-    if (opacity <= 0.0f) {
+    if (opacity <= 0.0F) {
         return;
     }
 
@@ -468,7 +468,7 @@ void draw_play_script_window(core::state &game, frame_state &frame,
     /** A dialog still fading out covers the window, so its controls stay dead
         until the popup is really gone. */
     const bool modal_open =
-        state.script_add.current > 0.0f || state.script_delete.current > 0.0f;
+        state.script_add.current > 0.0F || state.script_delete.current > 0.0F;
 
     const engine::ui::modal_scope guard{frame, opacity, !ready || modal_open};
 
@@ -487,7 +487,7 @@ void draw_play_script_window(core::state &game, frame_state &frame,
         after opening reads it at once. */
     state.script_refresh_delay -= frame.dt;
 
-    if (!state.script_entries_valid || state.script_refresh_delay <= 0.0f) {
+    if (!state.script_entries_valid || state.script_refresh_delay <= 0.0F) {
         refresh_script_entries(state, *driver);
     }
 

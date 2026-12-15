@@ -29,8 +29,8 @@ namespace key = engine::i18n::key;
 
 /** The detail line and the bar with one gap between them and above the
     footer. */
-const float progress_height = dialog_content_top + (row_gap * 2.0f) +
-                              (2.0f * engine::ui::row_height) + footer_gap +
+const float progress_height = dialog_content_top + (row_gap * 2.0F) +
+                              (2.0F * engine::ui::row_height) + footer_gap +
                               engine::ui::theme::modal_footer_height +
                               dialog_padding + engine::ui::theme::stroke;
 
@@ -79,8 +79,8 @@ const std::string &progress_detail(const video::export_job::settings &chosen) {
 /** How far the export has filled the bar and how visible the bar is; one struct
     so the two floats cannot trade places. */
 struct bar_fade {
-    float fraction = 0.0f;
-    float opacity = 0.0f;
+    float fraction = 0.0F;
+    float opacity = 0.0F;
 };
 
 /** The bar of the progress dialog with its fade; the engine bar owns the track,
@@ -88,14 +88,14 @@ struct bar_fade {
     localized percentage the export dialog shows. */
 void faded_progress_bar(frame_state &frame, const rect &box,
                         const bar_fade &fade) {
-    const float amount = std::clamp(fade.fraction, 0.0f, 1.0f);
+    const float amount = std::clamp(fade.fraction, 0.0F, 1.0F);
 
     const std::string percent =
         engine::i18n::format(key::videoExportPercent,
-                             static_cast<int>(std::lround(amount * 100.0f)));
+                             static_cast<int>(std::lround(amount * 100.0F)));
 
     engine::ui::widget_detail::progress_bar_style style;
-    style.radius = engine::ui::uniform_corners(box.h * 0.5f);
+    style.radius = engine::ui::uniform_corners(box.h * 0.5F);
     style.track = engine::ui::theme::input;
     style.border = engine::ui::theme::border;
     style.fill_top = engine::ui::theme::accent_gradient_top;
@@ -116,21 +116,21 @@ void faded_progress_bar(frame_state &frame, const rect &box,
 float overall_progress(const video::export_job &job) {
     switch (job.phase()) {
     case video::export_phase::Preparing:
-        return preparing_share * std::clamp(job.audio_progress(), 0.0f, 1.0f);
+        return preparing_share * std::clamp(job.audio_progress(), 0.0F, 1.0F);
     case video::export_phase::Rendering:
         return preparing_share +
                (rendering_share *
-                std::clamp(job.progress() / rendering_complete, 0.0f, 1.0f));
+                std::clamp(job.progress() / rendering_complete, 0.0F, 1.0F));
     case video::export_phase::Finishing:
         return preparing_share + rendering_share +
                (finishing_share *
                 std::clamp((job.progress() - rendering_complete) /
-                               (1.0f - rendering_complete),
-                           0.0f, 1.0f));
+                               (1.0F - rendering_complete),
+                           0.0F, 1.0F));
     case video::export_phase::Done:
-        return 1.0f;
+        return 1.0F;
     default:
-        return 0.0f;
+        return 0.0F;
     }
 }
 
@@ -153,13 +153,13 @@ progress_state sync_progress(video_export_session &session,
                           phase == video::export_phase::Failed ||
                           phase == video::export_phase::Cancelled;
 
-    session.progress.target = terminal ? 0.0f : 1.0f;
+    session.progress.target = terminal ? 0.0F : 1.0F;
     advance_fade(frame, session.progress);
 
     if (!terminal) {
         session.shown = std::max(session.shown, overall_progress(*session.job));
     } else if (phase == video::export_phase::Done) {
-        session.shown = 1.0f;
+        session.shown = 1.0F;
     }
 
     return {.phase = phase, .terminal = terminal};
@@ -198,8 +198,8 @@ void sync_progress_title(video_export_session &session,
     ends, and the button only reacts on a settled frame. */
 void draw_progress_cancel(frame_state &frame, video_export_session &session,
                           const rect &footer, float opacity, bool terminal) {
-    const float cancel_gap = 8.0f;
-    const float cancel_width = (footer.w - cancel_gap) * 0.5f;
+    const float cancel_gap = 8.0F;
+    const float cancel_width = (footer.w - cancel_gap) * 0.5F;
 
     const rect cancel_box{
         .x = footer.x + cancel_width + cancel_gap,
@@ -244,17 +244,17 @@ void draw_progress(core::state &game) {
     frame_state &frame = game.ui->frame();
     const progress_state current = sync_progress(session, frame);
 
-    if (session.progress.current <= 0.0f) {
+    if (session.progress.current <= 0.0F) {
         return;
     }
 
-    const float opacity = std::min(session.progress.current, 1.0f);
+    const float opacity = std::min(session.progress.current, 1.0F);
 
     sync_progress_title(session, current.phase, current.terminal);
 
     const rect panel{
-        .x = (static_cast<float>(frame.dp_width) - progress_width) * 0.5f,
-        .y = (static_cast<float>(frame.dp_height) - progress_height) * 0.5f,
+        .x = (static_cast<float>(frame.dp_width) - progress_width) * 0.5F,
+        .y = (static_cast<float>(frame.dp_height) - progress_height) * 0.5F,
         .w = progress_width,
         .h = progress_height,
     };

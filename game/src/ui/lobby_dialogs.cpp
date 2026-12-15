@@ -27,10 +27,10 @@ using engine::ui::text_align;
 using engine::ui::widget_id;
 namespace theme = engine::ui::theme;
 
-constexpr float dialog_width = 460.0f;
-constexpr float field_gap = 10.0f;
-constexpr float error_height = 22.0f;
-constexpr float footer_gap = 16.0f;
+constexpr float dialog_width = 460.0F;
+constexpr float field_gap = 10.0F;
+constexpr float error_height = 22.0F;
+constexpr float footer_gap = 16.0F;
 
 float address_dialog_height() {
     return dialog_content_top + row_gap + engine::ui::row_height + field_gap +
@@ -53,7 +53,7 @@ void draw_add_error(frame_state &frame, const join_state &view, const rect &box,
 void submit_address(core::state &game, join_state &view) {
     switch (net::add_saved_server(game, view.add_address)) {
     case net::server_edit::Ok:
-        view.add_modal.target = 0.0f;
+        view.add_modal.target = 0.0F;
 
         if (!game.settings.lobby_servers.empty()) {
             view.selected = game.settings.lobby_servers.size() - 1;
@@ -88,7 +88,7 @@ void draw_server_add_dialog(core::state &game, frame_state &frame,
     join_state &view = *game.join_view;
 
     const float alpha = engine::ui::modal_alpha(opacity);
-    const bool ready = interactive && alpha >= 1.0f;
+    const bool ready = interactive && alpha >= 1.0F;
 
     const float height = address_dialog_height();
 
@@ -158,7 +158,7 @@ void draw_server_add_dialog(core::state &game, frame_state &frame,
     }
 
     if (action == dialog_action::Cancel) {
-        view.add_modal.target = 0.0f;
+        view.add_modal.target = 0.0F;
     } else if (action == dialog_action::Confirm) {
         submit_address(game, view);
     }
@@ -175,7 +175,7 @@ void draw_server_delete_dialog(core::state &game, frame_state &frame,
         return;
     }
 
-    view.delete_modal.target = 0.0f;
+    view.delete_modal.target = 0.0F;
 
     if (action != card_dialog_action::Confirm) {
         return;

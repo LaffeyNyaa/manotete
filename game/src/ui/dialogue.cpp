@@ -11,12 +11,12 @@
 namespace manotete::game::ui {
 namespace {
 float style_opacity(const dialogue_style &style) {
-    return std::clamp(style.opacity, 0.0f, 1.0f);
+    return std::clamp(style.opacity, 0.0F, 1.0F);
 }
 } // namespace
 
 void typewriter::reset(std::size_t codepoints) {
-    shown = 0.0f;
+    shown = 0.0F;
     length = codepoints;
 }
 
@@ -39,7 +39,7 @@ engine::ui::rect play_dialogue_box(const engine::ui::frame_state &frame) {
         .x = play_dialogue_side,
         .y = static_cast<float>(frame.dp_height) - play_dialogue_bottom -
              play_dialogue_height,
-        .w = static_cast<float>(frame.dp_width) - (play_dialogue_side * 2.0f),
+        .w = static_cast<float>(frame.dp_width) - (play_dialogue_side * 2.0F),
         .h = play_dialogue_height,
     };
 }
@@ -50,8 +50,8 @@ engine::ui::rect dialogue_panel(engine::ui::frame_state &frame,
     const float opacity = style_opacity(style);
     const float stroke = engine::ui::theme::stroke;
 
-    if (opacity > 0.0f) {
-        const float inner_radius = std::max(0.0f, style.radius - stroke);
+    if (opacity > 0.0F) {
+        const float inner_radius = std::max(0.0F, style.radius - stroke);
 
         frame.draw->fill_rounded(box.inset(stroke),
                                  style.fill.scaled_alpha(opacity),
@@ -64,8 +64,8 @@ engine::ui::rect dialogue_panel(engine::ui::frame_state &frame,
     return {
         .x = box.x + style.padding_x + stroke,
         .y = box.y + style.padding_top + stroke,
-        .w = box.w - ((style.padding_x + stroke) * 2.0f),
-        .h = box.h - style.padding_top - style.padding_bottom - (stroke * 2.0f),
+        .w = box.w - ((style.padding_x + stroke) * 2.0F),
+        .h = box.h - style.padding_top - style.padding_bottom - (stroke * 2.0F),
     };
 }
 
@@ -76,7 +76,7 @@ void dialogue_body(engine::ui::frame_state &frame,
                    engine::ui::widget_id scroll_id) {
     const float opacity = style_opacity(style);
 
-    if (opacity <= 0.0f) {
+    if (opacity <= 0.0F) {
         return;
     }
 
@@ -87,7 +87,7 @@ void dialogue_body(engine::ui::frame_state &frame,
     name_style.ellipsis = true;
     name_style.tint = style.speaker_tint.scaled_alpha(opacity);
 
-    float name_height = 0.0f;
+    float name_height = 0.0F;
 
     if (!speaker.empty()) {
         name_height =
@@ -123,18 +123,18 @@ void dialogue_body(engine::ui::frame_state &frame,
         .x = content.x,
         .y = text_top,
         .w = content.w,
-        .h = std::max(1.0f, body_bottom - text_top),
+        .h = std::max(1.0F, body_bottom - text_top),
     };
 
     // The gutter is only taken while the text actually scrolls: a short line
     // keeps the full box width instead of paying for a bar that never shows.
-    float text_width = std::max(1.0f, content.w);
+    float text_width = std::max(1.0F, content.w);
 
     float text_height =
         frame.text->measure_height(text, body_style, text_width);
 
     if (engine::ui::widget_detail::scrolls(body, text_height)) {
-        text_width = std::max(1.0f, content.w - style.scroll_gutter);
+        text_width = std::max(1.0F, content.w - style.scroll_gutter);
         text_height = frame.text->measure_height(text, body_style, text_width);
     }
 

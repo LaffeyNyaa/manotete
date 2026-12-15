@@ -67,17 +67,17 @@ void append_utf8(std::string &out, std::uint32_t codepoint) {
     if (codepoint < 0x80) {
         out.push_back(static_cast<char>(codepoint));
     } else if (codepoint < 0x800) {
-        out.push_back(static_cast<char>(0xC0u | (codepoint >> 6u)));
-        out.push_back(static_cast<char>(0x80u | (codepoint & 0x3Fu)));
+        out.push_back(static_cast<char>(0xC0U | (codepoint >> 6U)));
+        out.push_back(static_cast<char>(0x80U | (codepoint & 0x3FU)));
     } else if (codepoint < 0x10000) {
-        out.push_back(static_cast<char>(0xE0u | (codepoint >> 12u)));
-        out.push_back(static_cast<char>(0x80u | ((codepoint >> 6u) & 0x3Fu)));
-        out.push_back(static_cast<char>(0x80u | (codepoint & 0x3Fu)));
+        out.push_back(static_cast<char>(0xE0U | (codepoint >> 12U)));
+        out.push_back(static_cast<char>(0x80U | ((codepoint >> 6U) & 0x3FU)));
+        out.push_back(static_cast<char>(0x80U | (codepoint & 0x3FU)));
     } else {
-        out.push_back(static_cast<char>(0xF0u | (codepoint >> 18u)));
-        out.push_back(static_cast<char>(0x80u | ((codepoint >> 12u) & 0x3Fu)));
-        out.push_back(static_cast<char>(0x80u | ((codepoint >> 6u) & 0x3Fu)));
-        out.push_back(static_cast<char>(0x80u | (codepoint & 0x3Fu)));
+        out.push_back(static_cast<char>(0xF0U | (codepoint >> 18U)));
+        out.push_back(static_cast<char>(0x80U | ((codepoint >> 12U) & 0x3FU)));
+        out.push_back(static_cast<char>(0x80U | ((codepoint >> 6U) & 0x3FU)));
+        out.push_back(static_cast<char>(0x80U | (codepoint & 0x3FU)));
     }
 }
 

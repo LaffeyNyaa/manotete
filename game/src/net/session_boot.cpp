@@ -24,31 +24,31 @@
 
 namespace manotete::game::net {
 namespace {
-constexpr float boot_progress_bind = 0.02f;
-constexpr float boot_progress_hash_from = 0.03f;
-constexpr float boot_progress_hash_span = 0.07f;
-constexpr float boot_progress_connect = 0.12f;
-constexpr float boot_progress_wait = 0.15f;
+constexpr float boot_progress_bind = 0.02F;
+constexpr float boot_progress_hash_from = 0.03F;
+constexpr float boot_progress_hash_span = 0.07F;
+constexpr float boot_progress_connect = 0.12F;
+constexpr float boot_progress_wait = 0.15F;
 
 /** The band the local translation model loading crawls through; the loader
     reports no numeric progress, so the bar advances on an estimate while the
     detail text names the model that is loading. */
-constexpr float boot_progress_mt_from = 0.30f;
+constexpr float boot_progress_mt_from = 0.30F;
 
-constexpr float boot_progress_mt_span = 0.08f;
+constexpr float boot_progress_mt_span = 0.08F;
 
 /** The band the host clones its own role voices through. It must stay at or
     below `boot_progress_done`, because the bar never moves backwards once the
     sync phase takes over. */
-constexpr float boot_progress_clone_from = 0.38f;
+constexpr float boot_progress_clone_from = 0.38F;
 
-constexpr float boot_progress_clone_span = 0.02f;
+constexpr float boot_progress_clone_span = 0.02F;
 
-constexpr float boot_progress_crawl_cap = 0.95f;
+constexpr float boot_progress_crawl_cap = 0.95F;
 
 constexpr std::uint64_t boot_mt_estimate_ms = 60000;
 
-constexpr float boot_progress_done = 0.40f;
+constexpr float boot_progress_done = 0.40F;
 
 /** Collects, on the main thread, the files whose digests the server needs. */
 std::vector<std::string> snapshot_boot_paths(const session &session_data) {
@@ -415,7 +415,7 @@ float boot_progress(const session &session_data) {
                                static_cast<float>(session_data.boot_hash_total);
 
         return boot_progress_hash_from +
-               (boot_progress_hash_span * SDL_min(1.0f, fraction));
+               (boot_progress_hash_span * SDL_min(1.0F, fraction));
     }
 
     case boot_step::Connect:
@@ -449,7 +449,7 @@ float boot_progress(const session &session_data) {
                                static_cast<float>(progress.total);
 
         return boot_progress_clone_from +
-               (boot_progress_clone_span * SDL_min(1.0f, fraction));
+               (boot_progress_clone_span * SDL_min(1.0F, fraction));
     }
 
     case boot_step::Done:

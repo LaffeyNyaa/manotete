@@ -34,25 +34,25 @@ struct text_edit_snapshot {
 /** State a widget keeps between frames, such as its hover animation or the
     caret of a text field. */
 struct widget_state {
-    float hover = 0.0f;
-    float press = 0.0f;
+    float hover = 0.0F;
+    float press = 0.0F;
 
     /** Blends the disabled colors into the enabled ones when a control becomes
         usable. */
-    float enabled = 1.0f;
+    float enabled = 1.0F;
 
     bool enabled_known = false;
-    float focus = 0.0f;
-    float reveal = 0.0f;
+    float focus = 0.0F;
+    float reveal = 0.0F;
 
     /** The eased opacity the caret is painted with: it breathes while the field
         sits idle, restarts fully visible on input or a click, and fades out
         after the focus moves away. */
-    float caret_opacity = 0.0f;
+    float caret_opacity = 0.0F;
 
     /** Position in the breathing blink, so the animation continues instead of
         restarting on every frame the field keeps the focus. */
-    float caret_phase = 0.0f;
+    float caret_phase = 0.0F;
 
     /** Whether the previous frame was focused, which tells a fresh focus from a
         continuing one so the blink restarts at full opacity. */
@@ -60,7 +60,7 @@ struct widget_state {
 
     /** Counts down after a press on a text field, so a second press inside the
         window is a double click that selects a word. */
-    float click_timer = 0.0f;
+    float click_timer = 0.0F;
 
     /** Where the pointer went down; extending a selection waits until the
         pointer really moves. */
@@ -81,7 +81,7 @@ struct widget_state {
     /** States redo replays after an undo, cleared once a new edit lands. */
     std::vector<text_edit_snapshot> redo;
 
-    float scroll = 0.0f;
+    float scroll = 0.0F;
 
     /** The bullet string a password field paints, rebuilt only when the code
         point count of its text changes. */
@@ -91,12 +91,12 @@ struct widget_state {
 
     /** The eased offset the dropdown panel paints, while `scroll` stays the
         wheel target, so a wheel step glides there instead of jumping. */
-    float scroll_shown = 0.0f;
+    float scroll_shown = 0.0F;
 
     /** Where inside the grabbed scrollbar thumb the pointer went down, so the
         drag keeps that grip: centering the thumb under the finger instead would
         throw the view by half a thumb every time a long thumb is caught. */
-    float scroll_grab = 0.0f;
+    float scroll_grab = 0.0F;
 
     bool dragging = false;
     std::size_t caret = 0;
@@ -106,14 +106,14 @@ struct widget_state {
 /** The destination and the rate of one eased animation, handed to `approach`
     as a single value so a speed can never land in a target's slot. */
 struct glide {
-    float target = 0.0f;
-    float speed = 0.0f;
+    float target = 0.0F;
+    float speed = 0.0F;
 };
 
 /** Touch gestures recognized for the current frame, in dp. */
 struct touch_gesture {
     point pan_delta{};
-    float zoom_scale = 1.0f;
+    float zoom_scale = 1.0F;
     point zoom_anchor{};
     point long_press_position{};
     bool panning = false;
@@ -136,7 +136,7 @@ struct frame_state {
     draw_list *draw = nullptr;
     text_engine *text = nullptr;
 
-    float scale = 1.0f;
+    float scale = 1.0F;
 
     /** The extent a screen lays out in: (0, 0) is the top-left of the area the
         system never covers, so a page built from these numbers cannot land
@@ -152,7 +152,7 @@ struct frame_state {
         what uncontrolled footage and a screen's backdrop need. */
     rect viewport;
 
-    float dt = 0.0f;
+    float dt = 0.0F;
 
     point mouse;
     bool mouse_down = false;
@@ -161,7 +161,7 @@ struct frame_state {
     bool right_pressed = false;
     bool middle_pressed = false;
     bool middle_down = false;
-    float wheel = 0.0f;
+    float wheel = 0.0F;
     bool wheel_used = false;
 
     /** The area an open dropdown panel takes, so the wheel is left to the
@@ -210,7 +210,7 @@ struct frame_state {
     widget_id text_focus_id = 0;
 
     rect text_focus_box;
-    float text_focus_cursor = 0.0f;
+    float text_focus_cursor = 0.0F;
 
     /** Where the caret sits, so the interface lifts only as far as the
         on-screen keyboard needs to keep the caret visible. */
@@ -259,7 +259,7 @@ struct button_style {
     bool disabled = false;
     int font_size = 18;
     text_align align = text_align::Center;
-    float alpha = 1.0f;
+    float alpha = 1.0F;
 };
 
 /** What a text field reports after it has consumed this frame's input. */

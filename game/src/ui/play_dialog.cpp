@@ -31,22 +31,22 @@ namespace {
 using engine::ui::button_style;
 using engine::ui::text_style;
 
-constexpr float dialog_padding_x = 22.0f;
-constexpr float dialog_padding_top = 10.0f;
-constexpr float dialog_padding_bottom = 16.0f;
-constexpr float dialog_radius = 14.0f;
-constexpr float speaker_height = 34.0f;
-constexpr float voice_hint_height = 20.0f;
-constexpr float chat_height = 38.0f;
-constexpr float chat_gap = 8.0f;
-constexpr float chat_margin = 10.0f;
-constexpr float chat_padding = 8.0f;
-constexpr float chat_minimum_width = 120.0f;
-constexpr float expression_minimum = 112.0f;
-constexpr float expression_maximum = 240.0f;
-constexpr float tone_minimum = 96.0f;
-constexpr float tone_maximum = 200.0f;
-constexpr float send_minimum = 110.0f;
+constexpr float dialog_padding_x = 22.0F;
+constexpr float dialog_padding_top = 10.0F;
+constexpr float dialog_padding_bottom = 16.0F;
+constexpr float dialog_radius = 14.0F;
+constexpr float speaker_height = 34.0F;
+constexpr float voice_hint_height = 20.0F;
+constexpr float chat_height = 38.0F;
+constexpr float chat_gap = 8.0F;
+constexpr float chat_margin = 10.0F;
+constexpr float chat_padding = 8.0F;
+constexpr float chat_minimum_width = 120.0F;
+constexpr float expression_minimum = 112.0F;
+constexpr float expression_maximum = 240.0F;
+constexpr float tone_minimum = 96.0F;
+constexpr float tone_maximum = 200.0F;
+constexpr float send_minimum = 110.0F;
 constexpr int chat_label_size = 18;
 
 /** The expression switch label, built into the play state buffer so the
@@ -224,14 +224,14 @@ struct chat_row {
     rect tone = {};
     rect expression = {};
     rect send = {};
-    float preset_text = 0.0f;
-    float preset_label = 0.0f;
-    float tone_text = 0.0f;
-    float tone_label = 0.0f;
-    float expression_text = 0.0f;
-    float expression_label = 0.0f;
-    float send_text = 0.0f;
-    float send_label = 0.0f;
+    float preset_text = 0.0F;
+    float preset_label = 0.0F;
+    float tone_text = 0.0F;
+    float tone_label = 0.0F;
+    float expression_text = 0.0F;
+    float expression_label = 0.0F;
+    float send_text = 0.0F;
+    float send_label = 0.0F;
 };
 
 /** Which of the optional chat row buttons the room can show. */
@@ -243,40 +243,40 @@ struct chat_row_controls {
 /** A chat control's own room beyond its text: two strokes and the corner radius
     on each side. */
 constexpr float chat_button_padding =
-    (engine::ui::theme::stroke * 2.0f) + 24.0f;
+    (engine::ui::theme::stroke * 2.0F) + 24.0F;
 
 /** The share of the row Send may claim on its own line: past it the field the
     player aims at is too narrow to hit. */
-constexpr float chat_send_share = 0.42f;
+constexpr float chat_send_share = 0.42F;
 
 /** The widths the controls keep on a single line, or the flag that says they
     need a line of their own under the input. */
 struct chat_row_widths {
-    float preset = 0.0f;
-    float tone = 0.0f;
-    float expression = 0.0f;
-    float send = 0.0f;
+    float preset = 0.0F;
+    float tone = 0.0F;
+    float expression = 0.0F;
+    float send = 0.0F;
     bool wrapped = false;
 };
 
 /** Every chat control's text width, the width it wants and the width it can be
     squeezed to, so a narrow viewport trades them without measuring again. */
 struct chat_row_measure {
-    float preset = 0.0f;
-    float preset_tight = 0.0f;
-    float preset_text = 0.0f;
+    float preset = 0.0F;
+    float preset_tight = 0.0F;
+    float preset_text = 0.0F;
 
-    float tone = 0.0f;
-    float tone_tight = 0.0f;
-    float tone_text = 0.0f;
+    float tone = 0.0F;
+    float tone_tight = 0.0F;
+    float tone_text = 0.0F;
 
-    float expression = 0.0f;
-    float expression_tight = 0.0f;
-    float expression_text = 0.0f;
+    float expression = 0.0F;
+    float expression_tight = 0.0F;
+    float expression_text = 0.0F;
 
-    float send = 0.0f;
-    float send_tight = 0.0f;
-    float send_text = 0.0f;
+    float send = 0.0F;
+    float send_tight = 0.0F;
+    float send_text = 0.0F;
 
     bool has_tone = false;
     bool has_preset = false;
@@ -337,8 +337,8 @@ chat_row_measure measure_chat_row(core::state &game, frame_state &frame,
 
 /** How many gaps sit between the input and the controls on a single line. */
 float chat_row_gaps(const chat_row_measure &plan) {
-    return (plan.has_preset ? 1.0f : 0.0f) + (plan.has_tone ? 1.0f : 0.0f) +
-           2.0f;
+    return (plan.has_preset ? 1.0F : 0.0F) + (plan.has_tone ? 1.0F : 0.0F) +
+           2.0F;
 }
 
 /** The dp the controls and their gaps take beside the input, either at the
@@ -407,7 +407,7 @@ chat_row layout_chat_row(const rect &content, float row_top,
         row.input = {
             .x = content.x,
             .y = row_top,
-            .w = std::max(1.0f, row.send.x - chat_gap - content.x),
+            .w = std::max(1.0F, row.send.x - chat_gap - content.x),
             .h = chat_height,
         };
 
@@ -416,15 +416,15 @@ chat_row layout_chat_row(const rect &content, float row_top,
             own label rather than the room of its neighbours. */
         const float second_top = row_top + chat_height + chat_gap;
 
-        const float switches = (plan.has_preset ? 1.0f : 0.0f) +
-                               (plan.has_tone ? 1.0f : 0.0f) + 1.0f;
+        const float switches = (plan.has_preset ? 1.0F : 0.0F) +
+                               (plan.has_tone ? 1.0F : 0.0F) + 1.0F;
 
         const float spare =
-            std::max(1.0f, content.w - (chat_gap * (switches - 1.0f)));
+            std::max(1.0F, content.w - (chat_gap * (switches - 1.0F)));
 
         const float wanted = plan.preset + plan.tone + plan.expression;
 
-        const float scale = wanted > spare ? spare / wanted : 1.0f;
+        const float scale = wanted > spare ? spare / wanted : 1.0F;
 
         float x = content.x;
 
@@ -457,13 +457,13 @@ chat_row layout_chat_row(const rect &content, float row_top,
             .h = chat_height,
         };
 
-        row.preset_label = std::max(1.0f, row.preset.w - chat_button_padding);
-        row.tone_label = std::max(1.0f, row.tone.w - chat_button_padding);
+        row.preset_label = std::max(1.0F, row.preset.w - chat_button_padding);
+        row.tone_label = std::max(1.0F, row.tone.w - chat_button_padding);
 
         row.expression_label =
-            std::max(1.0f, row.expression.w - chat_button_padding);
+            std::max(1.0F, row.expression.w - chat_button_padding);
 
-        row.send_label = std::max(1.0f, row.send.w - chat_button_padding);
+        row.send_label = std::max(1.0F, row.send.w - chat_button_padding);
 
         return row;
     }
@@ -514,13 +514,13 @@ chat_row layout_chat_row(const rect &content, float row_top,
         .h = chat_height,
     };
 
-    row.preset_label = std::max(1.0f, row.preset.w - chat_button_padding);
-    row.tone_label = std::max(1.0f, row.tone.w - chat_button_padding);
+    row.preset_label = std::max(1.0F, row.preset.w - chat_button_padding);
+    row.tone_label = std::max(1.0F, row.tone.w - chat_button_padding);
 
     row.expression_label =
-        std::max(1.0f, row.expression.w - chat_button_padding);
+        std::max(1.0F, row.expression.w - chat_button_padding);
 
-    row.send_label = std::max(1.0f, row.send.w - chat_button_padding);
+    row.send_label = std::max(1.0F, row.send.w - chat_button_padding);
 
     return row;
 }
@@ -635,12 +635,12 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     style.padding_x = dialog_padding_x;
     style.padding_top = dialog_padding_top;
     style.padding_bottom = dialog_padding_bottom;
-    style.name_gap = 0.0f;
+    style.name_gap = 0.0F;
     style.name_height = speaker_height;
     style.name_size = 24;
     style.name_line_height = speaker_height;
     style.text_size = 20;
-    style.text_line_height = 26.0f;
+    style.text_line_height = 26.0F;
     style.scroll_gutter = engine::ui::widget_detail::scroll_gutter;
     style.fill = play_dialog_fill;
     style.border = engine::ui::theme::border;
@@ -653,7 +653,7 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     };
 
     style.speaker_tint = speaker_tint;
-    style.opacity = 1.0f;
+    style.opacity = 1.0F;
 
     const rect content = dialogue_panel(frame, box, style);
 
@@ -684,7 +684,7 @@ void draw_play_dialog(core::state &game, frame_state &frame,
         line for the switches takes the dp out of the text rather than off the
         screen. */
     const float row_height =
-        widths.wrapped ? (chat_height * 2.0f) + chat_gap : chat_height;
+        widths.wrapped ? (chat_height * 2.0F) + chat_gap : chat_height;
 
     const float text_area_bottom =
         observer ? content.bottom()

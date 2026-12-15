@@ -13,10 +13,10 @@
 
 namespace manotete::game::ui::script_edit {
 namespace {
-constexpr float dialogue_left = 0.06f;
-constexpr float dialogue_bottom = 0.08f;
-constexpr float dialogue_width = 0.88f;
-constexpr float dialogue_height = 210.0f;
+constexpr float dialogue_left = 0.06F;
+constexpr float dialogue_bottom = 0.08F;
+constexpr float dialogue_width = 0.88F;
+constexpr float dialogue_height = 210.0F;
 
 /** Accent keeps the speaker name readable when its character was deleted after
     the script saved. */
@@ -53,15 +53,15 @@ void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
 
     dialogue_style style;
     style.radius = engine::ui::theme::panel_radius;
-    style.padding_x = 20.0f;
-    style.padding_top = 16.0f;
-    style.padding_bottom = 16.0f;
-    style.name_gap = 8.0f;
+    style.padding_x = 20.0F;
+    style.padding_top = 16.0F;
+    style.padding_bottom = 16.0F;
+    style.name_gap = 8.0F;
     style.name_size = 20;
-    style.name_line_height = 26.0f;
-    style.name_height = 34.0f;
+    style.name_line_height = 26.0F;
+    style.name_height = 34.0F;
     style.text_size = 22;
-    style.text_line_height = 30.0f;
+    style.text_line_height = 30.0F;
     style.scroll_gutter = engine::ui::widget_detail::scroll_gutter;
     style.fill = engine::ui::theme::dialog.with_alpha(0xEE);
     style.border = engine::ui::theme::border_strong;
@@ -69,7 +69,7 @@ void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
 
     const engine::ui::rect box{
         .x = width * dialogue_left,
-        .y = (height * (1.0f - dialogue_bottom)) - dialogue_height,
+        .y = (height * (1.0F - dialogue_bottom)) - dialogue_height,
         .w = width * dialogue_width,
         .h = dialogue_height,
     };

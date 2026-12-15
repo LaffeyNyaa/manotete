@@ -34,7 +34,7 @@ namespace theme = engine::ui::theme;
 void draw_thumbnail(core::state &game, frame_state &frame, const rect &box,
                     const std::string &path, float opacity) {
     const corners radius = engine::ui::uniform_corners(theme::card_radius);
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
     frame.draw->fill_rounded(box, theme::control.scaled_alpha(alpha), radius);
 
@@ -50,7 +50,7 @@ void draw_thumbnail(core::state &game, frame_state &frame, const rect &box,
         const float aspect = size.first > 0 && size.second > 0
                                  ? static_cast<float>(size.first) /
                                        static_cast<float>(size.second)
-                                 : 1.0f;
+                                 : 1.0F;
 
         engine::ui::image_style style;
         style.radius = radius;
@@ -66,7 +66,7 @@ void draw_thumbnail(core::state &game, frame_state &frame, const rect &box,
 
 void draw_details(frame_state &frame, const rect &area,
                   const recording::recording_info &entry, float opacity) {
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
     const std::array<std::string_view, 5> labels{
         engine::i18n::tr(key::labelRoom),
@@ -180,7 +180,7 @@ void draw_details_column(core::state &game, frame_state &frame,
         .h = engine::ui::row_height,
     };
 
-    const float alpha = std::clamp(state.details_fade.current, 0.0f, 1.0f);
+    const float alpha = std::clamp(state.details_fade.current, 0.0F, 1.0F);
 
     for (const recording::recording_info &entry : entries) {
         if (entry.directory != state.details_directory) {
@@ -188,7 +188,7 @@ void draw_details_column(core::state &game, frame_state &frame,
         }
 
         const float available =
-            std::max(0.0f, boxes.right_content.h - engine::ui::row_height -
+            std::max(0.0F, boxes.right_content.h - engine::ui::row_height -
                                thumbnail_gap);
 
         const float size =
@@ -209,7 +209,7 @@ void draw_details_column(core::state &game, frame_state &frame,
             .y = thumbnail.bottom() + thumbnail_gap,
             .w = boxes.right_content.w,
             .h =
-                std::max(0.0f, play_box.y - thumbnail_gap - thumbnail.bottom()),
+                std::max(0.0F, play_box.y - thumbnail_gap - thumbnail.bottom()),
         };
 
         draw_details(frame, details, entry, alpha);

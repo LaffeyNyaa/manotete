@@ -93,7 +93,7 @@ class zip_reader {
 };
 
 constexpr std::uint64_t eocd_search_window =
-    eocd_length + static_cast<std::uint64_t>(0xFFFFu);
+    eocd_length + static_cast<std::uint64_t>(0xFFFFU);
 
 /** Fixed-offset header reads: a span bounds the window so no raw offset
     arithmetic ever reaches the parsed buffer. */
@@ -111,7 +111,7 @@ std::uint32_t u32_at(const std::span<const std::uint8_t> bytes,
     across all recordings, so a legitimate export never approaches this bound.
  */
 constexpr std::uint64_t max_uncompressed_bytes =
-    2ull * 1024ull * 1024ull * 1024ull;
+    2ULL * 1024ULL * 1024ULL * 1024ULL;
 
 /** Even a marathon session writes one voice file per utterance plus one file
    per used asset, so this half of the ZIP format's 65535-entry ceiling stays

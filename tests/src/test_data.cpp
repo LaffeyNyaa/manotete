@@ -12,8 +12,8 @@ using namespace manotete::game::data;
 
 map two_scene_map() {
     map value;
-    value.scene_add("a", {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
-    value.scene_add("b", {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
+    value.scene_add("a", {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
+    value.scene_add("b", {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
     return value;
 }
 } // namespace
@@ -108,13 +108,13 @@ TEST_CASE("a map keeps its scene links and its spawn", "[data]") {
 }
 
 TEST_CASE("floor_label names the storey it is given", "[data]") {
-    REQUIRE(floor_label(0.0f) == "1F");
+    REQUIRE(floor_label(0.0F) == "1F");
     REQUIRE(floor_label(floor_height) == "2F");
-    REQUIRE(floor_label(9.0f) == "4F");
+    REQUIRE(floor_label(9.0F) == "4F");
     REQUIRE(floor_label(-floor_height) == "B1F");
-    REQUIRE(floor_label(-9.0f) == "B3F");
-    REQUIRE(floor_label(1.5f) == "1.5F");
-    REQUIRE(floor_label(-4.5f) == "B1.5F");
+    REQUIRE(floor_label(-9.0F) == "B3F");
+    REQUIRE(floor_label(1.5F) == "1.5F");
+    REQUIRE(floor_label(-4.5F) == "B1.5F");
 }
 
 TEST_CASE("the language tables answer only known languages", "[data]") {

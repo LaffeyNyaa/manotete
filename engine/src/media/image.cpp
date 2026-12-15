@@ -139,16 +139,16 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
         static_cast<float>(source_height) / static_cast<float>(target_height);
 
     const std::size_t source_stride =
-        static_cast<std::size_t>(source_width) * 4u;
+        static_cast<std::size_t>(source_width) * 4U;
 
     const std::size_t target_stride =
-        static_cast<std::size_t>(target_width) * 4u;
+        static_cast<std::size_t>(target_width) * 4U;
 
     const std::span<std::uint8_t> surface{target};
 
     for (int y = 0; y < target_height; ++y) {
         const float source_y =
-            ((static_cast<float>(y) + 0.5f) * scale_y) - 0.5f;
+            ((static_cast<float>(y) + 0.5F) * scale_y) - 0.5F;
 
         const int y0 = static_cast<int>(std::floor(source_y));
         const float fy = source_y - static_cast<float>(y0);
@@ -163,18 +163,18 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
 
         for (int x = 0; x < target_width; ++x) {
             const float source_x =
-                ((static_cast<float>(x) + 0.5f) * scale_x) - 0.5f;
+                ((static_cast<float>(x) + 0.5F) * scale_x) - 0.5F;
 
             const int x0 = static_cast<int>(std::floor(source_x));
             const float fx = source_x - static_cast<float>(x0);
 
             const std::size_t left =
                 static_cast<std::size_t>(SDL_clamp(x0, 0, source_width - 1)) *
-                4u;
+                4U;
 
             const std::size_t right = static_cast<std::size_t>(SDL_clamp(
                                           x0 + 1, 0, source_width - 1)) *
-                                      4u;
+                                      4U;
 
             const std::array<std::size_t, 4> offsets = {
                 top_row + left,
@@ -184,15 +184,15 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
             };
 
             const std::array<float, 4> weights = {
-                (1.0f - fx) * (1.0f - fy),
-                fx * (1.0f - fy),
-                (1.0f - fx) * fy,
+                (1.0F - fx) * (1.0F - fy),
+                fx * (1.0F - fy),
+                (1.0F - fx) * fy,
                 fx * fy,
             };
 
             const std::size_t slot =
                 (static_cast<std::size_t>(y) * target_stride) +
-                (static_cast<std::size_t>(x) * 4u);
+                (static_cast<std::size_t>(x) * 4U);
 
             const std::span<std::uint8_t> destination =
                 surface.subspan(slot, 4);
@@ -200,7 +200,7 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
             std::array<std::uint8_t, 4> texel{};
 
             for (int channel = 0; channel < 4; ++channel) {
-                float value = 0.0f;
+                float value = 0.0F;
 
                 for (int sample = 0; sample < 4; ++sample) {
                     value += static_cast<float>(
@@ -210,7 +210,7 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
                 }
 
                 texel.at(channel) =
-                    static_cast<std::uint8_t>(SDL_clamp(value, 0.0f, 255.0f));
+                    static_cast<std::uint8_t>(SDL_clamp(value, 0.0F, 255.0F));
             }
 
             std::ranges::copy(texel, destination.begin());
@@ -318,13 +318,13 @@ void image::premultiply_alpha() {
         const std::uint32_t alpha = pixels.at(i + 3);
 
         pixels.at(i) =
-            static_cast<std::uint8_t>(((pixels.at(i) * alpha) + 127u) / 255u);
+            static_cast<std::uint8_t>(((pixels.at(i) * alpha) + 127U) / 255U);
 
         pixels.at(i + 1) = static_cast<std::uint8_t>(
-            ((pixels.at(i + 1) * alpha) + 127u) / 255u);
+            ((pixels.at(i + 1) * alpha) + 127U) / 255U);
 
         pixels.at(i + 2) = static_cast<std::uint8_t>(
-            ((pixels.at(i + 2) * alpha) + 127u) / 255u);
+            ((pixels.at(i + 2) * alpha) + 127U) / 255U);
     }
 }
 } // namespace manotete::engine::media

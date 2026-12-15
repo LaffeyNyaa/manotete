@@ -35,7 +35,7 @@ using text_detail::text_layout;
 
 /** Em of slack added above and below a line that may be skipped whole, because
     a glyph bitmap can stick out of its line box. */
-constexpr float line_band_slack = 2.0f;
+constexpr float line_band_slack = 2.0F;
 
 void paint_line(draw_list &out, text_engine_state &state, font_face face,
                 float size, const rect &box, const text_style &style,
@@ -44,7 +44,7 @@ void paint_line(draw_list &out, text_engine_state &state, font_face face,
     float pen_x = box.x;
 
     if (style.align == text_align::Center) {
-        pen_x = box.x + ((box.w - line_width) * 0.5f);
+        pen_x = box.x + ((box.w - line_width) * 0.5F);
     } else if (style.align == text_align::Right) {
         pen_x = box.right() - line_width;
     }
@@ -57,10 +57,10 @@ void paint_line(draw_list &out, text_engine_state &state, font_face face,
 
         const float reveal_alpha =
             revealing ? std::clamp(style.reveal - static_cast<float>(revealed),
-                                   0.0f, 1.0f)
-                      : 1.0f;
+                                   0.0F, 1.0F)
+                      : 1.0F;
 
-        if (decoded.code != 0x20u && reveal_alpha > 0.0f && glyph.visible) {
+        if (decoded.code != 0x20U && reveal_alpha > 0.0F && glyph.visible) {
             const rect target{
                 .x = pen_x + (glyph.bearing_x * size),
                 .y = baseline - (glyph.bearing_y * size),
@@ -99,7 +99,7 @@ text_engine::text_engine(text_engine &&engine) noexcept = default;
 text_engine &text_engine::operator=(text_engine &&engine) noexcept = default;
 
 void text_engine::set_scale(float pixels_per_dp) {
-    if (pixels_per_dp > 0.0f) {
+    if (pixels_per_dp > 0.0F) {
         impl_->state.scale = pixels_per_dp;
     }
 }
@@ -107,7 +107,7 @@ void text_engine::set_scale(float pixels_per_dp) {
 float text_engine::scale() const { return impl_->state.scale; }
 
 float text_engine::line_height(const text_style &style) const {
-    if (style.line_height > 0.0f) {
+    if (style.line_height > 0.0F) {
         return style.line_height;
     }
 
@@ -118,7 +118,7 @@ float text_engine::line_height(const text_style &style) const {
 float text_engine::measure(std::string_view text,
                            const text_style &style) const {
     const std::shared_ptr<const text_layout> built =
-        get_layout(impl_->state, text, style, 0.0f, false, false);
+        get_layout(impl_->state, text, style, 0.0F, false, false);
 
     return built->width;
 }
@@ -148,28 +148,28 @@ float text_engine::draw(draw_list &out, std::string_view text, const rect &box,
     const font_face face = state.rasterizer.canonical_face(style.face);
     const auto size = static_cast<float>(style.size);
 
-    const float line_height = style.line_height > 0.0f
+    const float line_height = style.line_height > 0.0F
                                   ? style.line_height
                                   : natural_line_height(state, face, size);
 
     const float block_height = built->height;
 
     float pen_y = box.y + (style.center_vertical
-                               ? std::max(0.0f, (box.h - block_height) * 0.5f)
-                               : 0.0f);
+                               ? std::max(0.0F, (box.h - block_height) * 0.5F)
+                               : 0.0F);
 
     const float ascent = state.rasterizer.ascent_em(face) * size;
     const float descent = state.rasterizer.descent_em(face) * size;
 
     const float line_ascent =
-        std::max(0.0f, (line_height - ascent - descent) * 0.5f) + ascent;
+        std::max(0.0F, (line_height - ascent - descent) * 0.5F) + ascent;
 
     const float line_span = std::max(line_height, ascent + descent);
     const float line_step = line_height + style.line_gap;
     const float band_slack = size * line_band_slack;
     const rect clip_area = out.clip();
 
-    const bool revealing = style.reveal >= 0.0f;
+    const bool revealing = style.reveal >= 0.0F;
 
     std::size_t revealed = 0;
 
@@ -186,7 +186,7 @@ float text_engine::draw(draw_list &out, std::string_view text, const rect &box,
         if (above || below) {
             // Lines advance downward, so the first one past the bottom ends the
             // run; a negative step would break that ordering.
-            if (below && line_step > 0.0f) {
+            if (below && line_step > 0.0F) {
                 break;
             }
 
@@ -226,10 +226,10 @@ void text_engine::elide(std::string_view text, const text_style &style,
         const float ellipsis_width =
             advance_of(state, face, ellipsis_codepoint, size);
 
-        float visible = 0.0f;
+        float visible = 0.0F;
         std::size_t begin = text.size();
 
-        while (begin > 0u) {
+        while (begin > 0U) {
             const std::size_t previous = utf8_previous(text, begin);
             const utf8_codepoint decoded = utf8_decode(text, previous);
 
@@ -274,7 +274,7 @@ float text_engine::caret_offset(std::string_view text, const text_style &style,
     const font_face face = state.rasterizer.canonical_face(style.face);
     const auto size = static_cast<float>(style.size);
 
-    float position = 0.0f;
+    float position = 0.0F;
     std::size_t cursor = 0;
 
     while (cursor < text.size() && cursor < byte_offset) {
@@ -292,7 +292,7 @@ std::size_t text_engine::caret_index(std::string_view text,
     const font_face face = state.rasterizer.canonical_face(style.face);
     const auto size = static_cast<float>(style.size);
 
-    float position = 0.0f;
+    float position = 0.0F;
     std::size_t cursor = 0;
 
     while (cursor < text.size()) {
@@ -300,7 +300,7 @@ std::size_t text_engine::caret_index(std::string_view text,
 
         const float advance = advance_of(state, face, decoded.code, size);
 
-        if (offset < position + (advance * 0.5f)) {
+        if (offset < position + (advance * 0.5F)) {
             return cursor;
         }
 
@@ -343,7 +343,7 @@ float text_engine::prebake_progress() const {
     const text_engine_state &state = impl_->state;
 
     if (state.prebake_total == 0) {
-        return 1.0f;
+        return 1.0F;
     }
 
     return static_cast<float>(state.prebake_done) /

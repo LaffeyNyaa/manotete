@@ -16,12 +16,12 @@ constexpr std::size_t vertex_chunk_limit = 16384;
 /** A quad is four vertices and six indices, so holding the index budget to that
     proportion keeps one chunk's index buffer small next to its vertex window
     while leaving the whole 32-bit index range available to a single draw. */
-constexpr std::size_t index_chunk_limit = vertex_chunk_limit / 2u * 3u;
+constexpr std::size_t index_chunk_limit = vertex_chunk_limit / 2U * 3U;
 
-constexpr float shape_margin = 1.0f;
+constexpr float shape_margin = 1.0F;
 
 gpu::vertex make_vertex(float x, float y, float u, float v, const color &tint) {
-    const float alpha = static_cast<float>(tint.a) / 255.0f;
+    const float alpha = static_cast<float>(tint.a) / 255.0F;
 
     auto channel = [alpha](std::uint8_t value) {
         return static_cast<std::uint8_t>(static_cast<float>(value) * alpha);
@@ -34,9 +34,9 @@ gpu::vertex make_vertex(float x, float y, float u, float v, const color &tint) {
         .v = v,
         .rgba = {channel(tint.r), channel(tint.g), channel(tint.b), tint.a},
 
-        .shape = {0.0f, 0.0f, 0.0f, 0.0f},
-        .radii = {0.0f, 0.0f, 0.0f, 0.0f},
-        .stroke = 0.0f,
+        .shape = {0.0F, 0.0F, 0.0F, 0.0F},
+        .radii = {0.0F, 0.0F, 0.0F, 0.0F},
+        .stroke = 0.0F,
     };
 }
 
@@ -59,28 +59,28 @@ gpu::vertex make_shape_vertex(float x, float y, float u, float v,
 }
 
 corners clamp_corners(const rect &area, const corners &radius) {
-    const float limit = std::max(std::min(area.w, area.h) * 0.5f, 0.0f);
+    const float limit = std::max(std::min(area.w, area.h) * 0.5F, 0.0F);
 
     return {
-        .top_left = std::clamp(radius.top_left, 0.0f, limit),
-        .top_right = std::clamp(radius.top_right, 0.0f, limit),
-        .bottom_right = std::clamp(radius.bottom_right, 0.0f, limit),
-        .bottom_left = std::clamp(radius.bottom_left, 0.0f, limit),
+        .top_left = std::clamp(radius.top_left, 0.0F, limit),
+        .top_right = std::clamp(radius.top_right, 0.0F, limit),
+        .bottom_right = std::clamp(radius.bottom_right, 0.0F, limit),
+        .bottom_left = std::clamp(radius.bottom_left, 0.0F, limit),
     };
 }
 
 bool rounded(const corners &radius) {
-    return radius.top_left >= 0.5f || radius.top_right >= 0.5f ||
-           radius.bottom_right >= 0.5f || radius.bottom_left >= 0.5f;
+    return radius.top_left >= 0.5F || radius.top_right >= 0.5F ||
+           radius.bottom_right >= 0.5F || radius.bottom_left >= 0.5F;
 }
 
 /** A quad's texture rectangle; one value keeps the four coordinates out of the
     same argument group as a texture handle or a scalar. */
 struct uvs {
-    float u0 = 0.0f;
-    float v0 = 0.0f;
-    float u1 = 0.0f;
-    float v1 = 0.0f;
+    float u0 = 0.0F;
+    float v0 = 0.0F;
+    float u1 = 0.0F;
+    float v1 = 0.0F;
 };
 
 constexpr uvs default_uv{};
@@ -104,10 +104,10 @@ struct draw_list::impl {
     };
 
     gpu::texture_id white = gpu::texture_none;
-    rect viewport{.x = 0.0f, .y = 0.0f, .w = 1280.0f, .h = 720.0f};
+    rect viewport{.x = 0.0F, .y = 0.0F, .w = 1280.0F, .h = 720.0F};
     int pixel_width = 0;
     int pixel_height = 0;
-    float vertical_pan = 0.0f;
+    float vertical_pan = 0.0F;
     bool submitted = false;
     std::vector<gpu::vertex> vertices;
     std::vector<std::uint32_t> indices;
@@ -208,17 +208,17 @@ struct draw_list::impl {
         const rect box{
             .x = area.x - shape_margin,
             .y = area.y - shape_margin,
-            .w = area.w + (shape_margin * 2.0f),
-            .h = area.h + (shape_margin * 2.0f),
+            .w = area.w + (shape_margin * 2.0F),
+            .h = area.h + (shape_margin * 2.0F),
         };
 
         auto u_at = [&](float x) {
-            const float width = area.w > 0.0f ? area.w : 1.0f;
+            const float width = area.w > 0.0F ? area.w : 1.0F;
             return ((x - area.x) / width * (uv.u1 - uv.u0)) + uv.u0;
         };
 
         auto v_at = [&](float y) {
-            const float height = area.h > 0.0f ? area.h : 1.0f;
+            const float height = area.h > 0.0F ? area.h : 1.0F;
             return ((y - area.y) / height * (uv.v1 - uv.v0)) + uv.v0;
         };
 
@@ -255,7 +255,7 @@ draw_list &draw_list::operator=(draw_list &&list) noexcept = default;
 void draw_list::begin(gpu::texture_id white) {
     impl_->reset();
     impl_->white = white;
-    impl_->vertical_pan = 0.0f;
+    impl_->vertical_pan = 0.0F;
 }
 
 void draw_list::set_viewport(const rect &viewport, const pixel_extent &pixels) {
@@ -265,7 +265,7 @@ void draw_list::set_viewport(const rect &viewport, const pixel_extent &pixels) {
 }
 
 void draw_list::set_vertical_pan(float offset) {
-    impl_->vertical_pan = std::max(offset, 0.0f);
+    impl_->vertical_pan = std::max(offset, 0.0F);
 }
 
 rect draw_list::clip() const { return impl_->current_clip(); }
@@ -294,7 +294,7 @@ void draw_list::fill_rounded(const rect &area, const color &tint,
         return;
     }
 
-    impl_->shape_quad(area, tint, tint, radius, impl_->white, default_uv, 0.0f);
+    impl_->shape_quad(area, tint, tint, radius, impl_->white, default_uv, 0.0F);
 }
 
 void draw_list::fill_gradient(const rect &area, const color &top,
@@ -304,12 +304,12 @@ void draw_list::fill_gradient(const rect &area, const color &top,
     }
 
     impl_->shape_quad(area, top, bottom, radius, impl_->white, default_uv,
-                      0.0f);
+                      0.0F);
 }
 
 void draw_list::stroke(const rect &area, const color &tint,
                        const corners &radius, float thickness) {
-    if (area.empty() || tint.a == 0 || thickness <= 0.0f) {
+    if (area.empty() || tint.a == 0 || thickness <= 0.0F) {
         return;
     }
 
@@ -323,22 +323,22 @@ void draw_list::image(gpu::texture_id texture, const rect &area,
         return;
     }
 
-    float u0 = 0.0f;
-    float v0 = 0.0f;
-    float u1 = 1.0f;
-    float v1 = 1.0f;
+    float u0 = 0.0F;
+    float v0 = 0.0F;
+    float u1 = 1.0F;
+    float v1 = 1.0F;
 
-    if (style.cover && aspect > 0.0f && area.w > 0.0f && area.h > 0.0f) {
+    if (style.cover && aspect > 0.0F && area.w > 0.0F && area.h > 0.0F) {
         const float box_aspect = area.w / area.h;
 
         if (box_aspect > aspect) {
             const float visible = aspect / box_aspect;
-            v0 = (1.0f - visible) * 0.5f;
-            v1 = 1.0f - v0;
+            v0 = (1.0F - visible) * 0.5F;
+            v1 = 1.0F - v0;
         } else if (box_aspect < aspect) {
             const float visible = box_aspect / aspect;
-            u0 = (1.0f - visible) * 0.5f;
-            u1 = 1.0f - u0;
+            u0 = (1.0F - visible) * 0.5F;
+            u1 = 1.0F - u0;
         }
     }
 
@@ -350,7 +350,7 @@ void draw_list::image(gpu::texture_id texture, const rect &area,
     }
 
     impl_->shape_quad(area, style.tint, style.tint, style.radius, texture,
-                      {.u0 = u0, .v0 = v0, .u1 = u1, .v1 = v1}, 0.0f);
+                      {.u0 = u0, .v0 = v0, .u1 = u1, .v1 = v1}, 0.0F);
 }
 
 void draw_list::glyph(gpu::texture_id texture, const rect &area, float u0,
@@ -539,18 +539,18 @@ void draw_list::draw_chunk_parts(gpu::renderer &gpu, float scale, float pan,
         const impl::batch &batch = state.batches.at(part.batch);
 
         const float left = std::clamp(
-            std::floor((batch.clip.x + origin.x) * scale), 0.0f, pixel_width);
+            std::floor((batch.clip.x + origin.x) * scale), 0.0F, pixel_width);
 
         const float right =
-            std::clamp(std::ceil((batch.clip.right() + origin.x) * scale), 0.0f,
+            std::clamp(std::ceil((batch.clip.right() + origin.x) * scale), 0.0F,
                        pixel_width);
 
         const float top =
             std::clamp(std::floor((batch.clip.y + origin.y - pan) * scale),
-                       0.0f, pixel_height);
+                       0.0F, pixel_height);
 
         const float bottom = std::clamp(
-            std::ceil((batch.clip.bottom() + origin.y - pan) * scale), 0.0f,
+            std::ceil((batch.clip.bottom() + origin.y - pan) * scale), 0.0F,
             pixel_height);
 
         // A pan can push a batch completely outside the window, where a

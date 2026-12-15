@@ -21,7 +21,7 @@ struct server_state;
 
 /** Computer players live in the id range between the ids the network hands to
     real peers and the room-owned presences, so one list never mixes them. */
-inline constexpr std::uint32_t bot_player_id_base = 0x40000000u;
+inline constexpr std::uint32_t bot_player_id_base = 0x40000000U;
 
 /** One conversation entry a bot keeps in its context; the room also sends it
     to the admin windows, so every reader sees the same conversation. */

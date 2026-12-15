@@ -46,7 +46,7 @@ const color play_chat_divider = engine::ui::rgb(0xFFFFFF, 0x10);
 inline constexpr std::size_t play_chat_max_characters = 60;
 
 /** The inner padding of the computer players window panes. */
-inline constexpr float bots_text_padding = 12.0f;
+inline constexpr float bots_text_padding = 12.0F;
 
 /** Least space a play modal keeps between its panel and every edge of the safe
     viewport, matching the padding the pages lay out with. A phone held upright
@@ -66,17 +66,17 @@ bool draw_row_face(frame_state &frame, const widget_id &id, const rect &box,
                    bool enabled, bool selected, float opacity);
 
 /** Asks for the newest history page: every real ordinal lies below it. */
-inline constexpr std::uint32_t bots_no_ordinal = 0xFFFFFFFFu;
+inline constexpr std::uint32_t bots_no_ordinal = 0xFFFFFFFFU;
 
 /** Seconds a conversation row's fade-in takes while it appears. */
-inline constexpr float bots_appear_fade_seconds = 0.25f;
+inline constexpr float bots_appear_fade_seconds = 0.25F;
 
 /** Upward distance in dp a conversation row slides while it appears. */
-inline constexpr float bots_appear_slide = 8.0f;
+inline constexpr float bots_appear_slide = 8.0F;
 
 /** Total seconds a conversation row stays animating after it appeared, also
     the age at which a pane prunes one entry's animation state. */
-inline constexpr float bots_appear_seconds = 0.6f;
+inline constexpr float bots_appear_seconds = 0.6F;
 
 /** Per-second rate of the bots window's critically damped springs, both the
     conversation pane's scroll and the appearing rows' slide, matched to the

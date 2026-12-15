@@ -20,9 +20,9 @@ enum class recording_details_phase : std::uint8_t { None, Out, In };
 
 /** Matches the menu background subtitle transition so selection changes feel
     like the rest of the UI. */
-inline constexpr float recording_detail_fade_in_seconds = 0.25f;
+inline constexpr float recording_detail_fade_in_seconds = 0.25F;
 
-inline constexpr float recording_detail_fade_out_seconds = 0.3f;
+inline constexpr float recording_detail_fade_out_seconds = 0.3F;
 
 /** The recording manager screen's own view data. */
 struct recording_manager_state {
@@ -37,13 +37,13 @@ struct recording_manager_state {
     };
 
     std::size_t selected = 0;
-    float list_scroll = 0.0f;
+    float list_scroll = 0.0F;
     bool rename_open = false;
     bool delete_open = false;
     bool name_focus = false;
     std::array<char, 160> name{};
-    fade rename_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade delete_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade rename_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade delete_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
 
     /** The selection shown on the last frame, so a new selection is scrolled
         into view and its thumbnail starts decoding before its first draw. */
@@ -61,15 +61,15 @@ struct recording_manager_state {
     recording_details_phase details_phase = recording_details_phase::None;
 
     fade details_fade{
-        .current = 0.0f,
-        .target = 0.0f,
-        .speed = 1.0f / recording_detail_fade_in_seconds,
+        .current = 0.0F,
+        .target = 0.0F,
+        .speed = 1.0F / recording_detail_fade_in_seconds,
     };
 
     fade thumbnail_fade{
-        .current = 0.0f,
-        .target = 0.0f,
-        .speed = 1.0f / recording_detail_fade_in_seconds,
+        .current = 0.0F,
+        .target = 0.0F,
+        .speed = 1.0F / recording_detail_fade_in_seconds,
     };
 
     action pending_action = action::None;

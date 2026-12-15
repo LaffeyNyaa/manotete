@@ -8,7 +8,7 @@
 
 namespace manotete::game::net {
 /** The port a join address uses when it does not carry one. */
-inline constexpr std::uint16_t default_join_port = 13131u;
+inline constexpr std::uint16_t default_join_port = 13131U;
 
 /** Buffer capacity of a canonical `host:port`, terminator included; the join
     screen's address field holds exactly this much. */

@@ -32,7 +32,7 @@ namespace manotete::game::core {
 namespace {
 /** How fast the black cover of the main menu fades away once the background
     recording is ready. */
-constexpr float menu_cover_speed = 4.0f;
+constexpr float menu_cover_speed = 4.0F;
 
 /** The random source behind the menu backdrop's recording rotation. */
 class rotation_random {
@@ -168,7 +168,7 @@ void release_vanished_backdrop(state &game) {
     game.menu_background_directory.clear();
 
     if (game.current_screen == screen::Menu) {
-        game.menu_cover = 1.0f;
+        game.menu_cover = 1.0F;
     }
 }
 
@@ -310,7 +310,7 @@ void refresh_menu_background(state &game) {
 
     game.menu_background_started = true;
     game.menu_background_failed.clear();
-    game.menu_cover = 1.0f;
+    game.menu_cover = 1.0F;
 
     if (game.recordings != nullptr && !finalizing) {
         game.recordings->refresh();
@@ -331,7 +331,7 @@ void stop_menu_background(state &game) {
     game.menu_background_directory.clear();
 
     if (game.current_screen != screen::Menu) {
-        game.menu_cover = 0.0f;
+        game.menu_cover = 0.0F;
     }
 }
 
@@ -346,7 +346,7 @@ void update_menu_background(state &game) {
 
     if (!menu_visible) {
         game.menu_cover = engine::core::approach(
-            game.menu_cover, {.target = 0.0f, .speed = menu_cover_speed},
+            game.menu_cover, {.target = 0.0F, .speed = menu_cover_speed},
             game.ui->frame().dt);
     }
 
@@ -364,7 +364,7 @@ void update_menu_background(state &game) {
             game.menu_background_directory = entry->directory;
         } else if (game.recordings != nullptr && menu_visible) {
             game.menu_cover = engine::core::approach(
-                game.menu_cover, {.target = 0.0f, .speed = menu_cover_speed},
+                game.menu_cover, {.target = 0.0F, .speed = menu_cover_speed},
                 game.ui->frame().dt);
         }
     }
@@ -387,7 +387,7 @@ void update_menu_background(state &game) {
         game.menu_background_directory.clear();
 
         if (menu_visible) {
-            game.menu_cover = 1.0f;
+            game.menu_cover = 1.0F;
         }
 
         return;
@@ -395,7 +395,7 @@ void update_menu_background(state &game) {
 
     if (game.menu_background->ready() && menu_visible) {
         game.menu_cover = engine::core::approach(
-            game.menu_cover, {.target = 0.0f, .speed = menu_cover_speed},
+            game.menu_cover, {.target = 0.0F, .speed = menu_cover_speed},
             game.ui->frame().dt);
     }
 

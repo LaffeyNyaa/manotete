@@ -56,7 +56,7 @@ TEST_CASE("digest memos survive their own file format", "[digest_memo]") {
             digest_memo_decode(bytes.data(), bytes.size() - 1).has_value());
 
         auto damaged = bytes;
-        damaged.at(0) = static_cast<std::uint8_t>(damaged.at(0) ^ 0xFFu);
+        damaged.at(0) = static_cast<std::uint8_t>(damaged.at(0) ^ 0xFFU);
 
         REQUIRE_FALSE(
             digest_memo_decode(damaged.data(), damaged.size()).has_value());

@@ -63,7 +63,7 @@ void encode_speech(voice_job &job, std::vector<std::int16_t> &pcm,
     std::vector<float> floats(pcm.size());
 
     for (std::size_t index = 0; index < pcm.size(); ++index) {
-        floats.at(index) = static_cast<float>(pcm.at(index)) / 32767.0f;
+        floats.at(index) = static_cast<float>(pcm.at(index)) / 32767.0F;
     }
 
     engine::platform::file::make_dir(job.voice_dir_abs);

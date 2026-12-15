@@ -222,11 +222,11 @@ std::string_view tts_tone_label(tts_tone tone) {
 
 std::string floor_label(float y) {
     const float level = y / floor_height;
-    const float surface = level >= 0.0f ? level + 1.0f : -level;
-    const std::string_view prefix = level >= 0.0f ? "" : "B";
+    const float surface = level >= 0.0F ? level + 1.0F : -level;
+    const std::string_view prefix = level >= 0.0F ? "" : "B";
     const float rounded = std::round(surface);
 
-    if (std::fabs(surface - rounded) < 0.05f) {
+    if (std::fabs(surface - rounded) < 0.05F) {
         return std::format("{}{}F", prefix, static_cast<int>(rounded));
     }
 

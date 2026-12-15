@@ -16,7 +16,7 @@ struct server_state;
 
 /** The first utterance id a script voice takes; the range stays clear of both
     the synthesized and the preset ranges so the room never reuses an id. */
-inline constexpr std::uint32_t script_utterance_base = 0xC0000000u;
+inline constexpr std::uint32_t script_utterance_base = 0xC0000000U;
 
 /** One character a running script stage shows, resolved on the host so a client
     needs neither the script nor its bound map to draw it. */

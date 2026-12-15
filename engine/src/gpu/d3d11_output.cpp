@@ -43,7 +43,7 @@ using d3d11_detail::release;
     fingerprint hashes it without copying. */
 constexpr std::string_view shader_cache_format = "manoteted3d11";
 
-constexpr std::array<float, 4> clear_color = {0.086f, 0.071f, 0.122f, 1.0f};
+constexpr std::array<float, 4> clear_color = {0.086F, 0.071F, 0.122F, 1.0F};
 constexpr int max_capture_dimension = 8192;
 } // namespace
 
@@ -147,7 +147,7 @@ void d3d11_output::impl::snapshot_adapter() {
 
         core::log_info(
             i18n::key::logD3dDeviceOn, adapter_description.data(),
-            static_cast<unsigned>(adapter_memory / (1024ull * 1024ull)));
+            static_cast<unsigned>(adapter_memory / (1024ULL * 1024ULL)));
     }
 
     adapter1->Release();
@@ -198,7 +198,7 @@ bool d3d11_output::impl::create_device() {
 
                 core::log_info(
                     i18n::key::logD3dPreferringAdapter, name.data(),
-                    static_cast<unsigned>(best_memory / (1024ull * 1024ull)));
+                    static_cast<unsigned>(best_memory / (1024ULL * 1024ULL)));
             } else {
                 adapter->Release();
             }
@@ -485,7 +485,7 @@ void d3d11_output::clear_frame(const pixel_size &size) {
 
     if (depth_stencil != nullptr) {
         impl_->context->ClearDepthStencilView(depth_stencil,
-                                              D3D11_CLEAR_STENCIL, 0.0f, 0u);
+                                              D3D11_CLEAR_STENCIL, 0.0F, 0U);
     }
 }
 

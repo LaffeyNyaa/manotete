@@ -93,8 +93,8 @@ TEST_CASE("data round trips through the user directory", "[data_io]") {
         const map &loaded = user_store.maps().at(0);
         REQUIRE(loaded.id == "校园");
         REQUIRE(loaded.spawn_scene == 1);
-        REQUIRE(loaded.scenes.at(0).position.at(1) == 3.0f);
-        REQUIRE(loaded.scenes.at(0).yaw == 90.0f);
+        REQUIRE(loaded.scenes.at(0).position.at(1) == 3.0F);
+        REQUIRE(loaded.scenes.at(0).yaw == 90.0F);
         REQUIRE(loaded.scenes.at(0).adjacent == std::vector<int>{1});
         REQUIRE_FALSE(loaded.scene_is_adjacent(0, 0));
     }

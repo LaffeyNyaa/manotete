@@ -42,16 +42,16 @@ TEST_CASE("the room counts and lists only the players who entered it",
             make_player({.id = 3, .virtual_role = 0}, false, true));
 
         board.players.push_back(
-            make_player({.id = 0x80000000u, .virtual_role = 1}, true, true));
+            make_player({.id = 0x80000000U, .virtual_role = 1}, true, true));
 
-        REQUIRE(board.people_count() == 2u);
+        REQUIRE(board.people_count() == 2U);
     }
 
     SECTION("listed tells a member from a watching presence") {
         REQUIRE(listed(make_player({1, 0}, false, true)));
         REQUIRE(listed(make_player({1, 0}, true, true)));
         REQUIRE_FALSE(listed(make_player({1, 0}, false, false)));
-        REQUIRE_FALSE(listed(make_player({0x80000000u, 1}, true, true)));
+        REQUIRE_FALSE(listed(make_player({0x80000000U, 1}, true, true)));
         player loading = make_player({.id = 2, .virtual_role = 0}, false, true);
         std::copy_n("Alice", 5, loading.info.character_name.begin());
         REQUIRE(listed(loading));

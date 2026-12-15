@@ -9,13 +9,13 @@
     up with the conversation pane. The list, the add window and the footer all
     measure against these, which is why they sit in one place. */
 namespace manotete::game::ui {
-inline constexpr float bots_pane_gap = 16.0f;
-inline constexpr float bots_row_gap = 4.0f;
-inline constexpr float bots_footer_gap = 16.0f;
+inline constexpr float bots_pane_gap = 16.0F;
+inline constexpr float bots_row_gap = 4.0F;
+inline constexpr float bots_footer_gap = 16.0F;
 
 /** The gap under the title bar's accent line before the window body starts, so
     neither the list frame nor the conversation pane touches that line. */
-inline constexpr float bots_window_top_gap = 14.0f;
+inline constexpr float bots_window_top_gap = 14.0F;
 
 /** The list frame's inner padding on every side, taken from the conversation
     pane's content inset so both columns start their lines on the same top edge

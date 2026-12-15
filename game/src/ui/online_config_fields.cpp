@@ -356,7 +356,7 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
     const row_boxes provider_row = split_row(content, top);
     const float model_top = top + row_gap + engine::ui::row_height;
     const row_boxes model_row = split_row(content, model_top);
-    const float key_top = top + ((row_gap + engine::ui::row_height) * 2.0f);
+    const float key_top = top + ((row_gap + engine::ui::row_height) * 2.0F);
     const row_boxes key_row = split_row(content, key_top);
 
     drawn.provider_box = provider_row.control;
@@ -598,7 +598,7 @@ void poll(core::state &game, voices value, bool active) {
 
 void draw_voice_list(frame_state &frame, core::state &game, voices value,
                      voice_list_names names, const rect &box, float opacity) {
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const float alpha = std::clamp(opacity, 0.0F, 1.0F);
     const float rows_height = list_height(value.ids->size());
 
     const engine::ui::widget_id scroll_id = widget_key(names.scroll);
@@ -628,7 +628,7 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
                                     text_align::Center, engine::ui::row_height);
 
     const float delete_width = frame.text->measure(delete_text, delete_style) +
-                               ((voice_delete_padding + theme::stroke) * 2.0f);
+                               ((voice_delete_padding + theme::stroke) * 2.0F);
 
     const engine::ui::text_style voice_style = engine::ui::make_text_style(
         theme::small_size, theme::secondary.scaled_alpha(alpha),
@@ -669,9 +669,9 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
 
         const rect delete_box{
             .x = row.right() - delete_width,
-            .y = row.y + ((voice_row_height - 26.0f) * 0.5f),
+            .y = row.y + ((voice_row_height - 26.0F) * 0.5F),
             .w = delete_width,
-            .h = 26.0f,
+            .h = 26.0F,
         };
 
         if (engine::ui::button(frame, widget_key(names.remove, index),

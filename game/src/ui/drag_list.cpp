@@ -4,8 +4,8 @@
 
 namespace manotete::game::ui {
 namespace {
-constexpr float slot_follow_speed = 18.0f;
-constexpr float slot_snap_distance = 0.5f;
+constexpr float slot_follow_speed = 18.0F;
+constexpr float slot_snap_distance = 0.5F;
 } // namespace
 
 void drag_list_begin(reorder_list_view &view, std::size_t index,
@@ -27,8 +27,8 @@ void drag_list_begin_touch(reorder_list_view &view, std::size_t index,
     view.moved = false;
     view.dragged = index;
     view.drop = index;
-    view.press_x = slot.w * 0.5f;
-    view.press_y = slot.h * 0.5f;
+    view.press_x = slot.w * 0.5F;
+    view.press_y = slot.h * 0.5F;
     view.touch_drag = true;
     view.slots.clear();
 }
@@ -91,7 +91,7 @@ void drag_list_animate(reorder_list_view &view, float delta,
                           cells.begin() + static_cast<std::ptrdiff_t>(count));
     }
 
-    const float amount = 1.0f - std::exp(-slot_follow_speed * delta);
+    const float amount = 1.0F - std::exp(-slot_follow_speed * delta);
 
     for (std::size_t index = 0; index < count; ++index) {
         const engine::ui::rect &target = cells.at(drag_list_slot(view, index));

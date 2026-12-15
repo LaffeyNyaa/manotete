@@ -18,11 +18,11 @@ std::size_t step_view(std::string_view stream) {
     const auto lead = static_cast<unsigned char>(stream.front());
     std::size_t length = 1;
 
-    if (lead >= 0xF0u) {
+    if (lead >= 0xF0U) {
         length = 4;
-    } else if (lead >= 0xE0u) {
+    } else if (lead >= 0xE0U) {
         length = 3;
-    } else if (lead >= 0xC0u) {
+    } else if (lead >= 0xC0U) {
         length = 2;
     }
 
@@ -33,7 +33,7 @@ std::size_t step_view(std::string_view stream) {
     }
 
     for (const char unit : tail) {
-        if ((static_cast<unsigned char>(unit) & 0xC0u) != 0x80u) {
+        if ((static_cast<unsigned char>(unit) & 0xC0U) != 0x80U) {
             return 1;
         }
     }
@@ -50,7 +50,7 @@ std::size_t utf8_next(std::string_view text, std::size_t offset) {
     ++offset;
 
     while (offset < text.size() &&
-           (static_cast<unsigned char>(text.at(offset)) & 0xC0u) == 0x80u) {
+           (static_cast<unsigned char>(text.at(offset)) & 0xC0U) == 0x80U) {
         ++offset;
     }
 
@@ -65,7 +65,7 @@ std::size_t utf8_previous(std::string_view text, std::size_t offset) {
     --offset;
 
     while (offset > 0 &&
-           (static_cast<unsigned char>(text.at(offset)) & 0xC0u) == 0x80u) {
+           (static_cast<unsigned char>(text.at(offset)) & 0xC0U) == 0x80U) {
         --offset;
     }
 
@@ -83,17 +83,17 @@ utf8_codepoint utf8_decode(std::string_view text, std::size_t offset) {
     std::size_t length = 0;
     char32_t code = 0;
 
-    if (lead < 0x80u) {
+    if (lead < 0x80U) {
         code = lead;
         length = 1;
-    } else if ((lead & 0xE0u) == 0xC0u) {
-        code = lead & 0x1Fu;
+    } else if ((lead & 0xE0U) == 0xC0U) {
+        code = lead & 0x1FU;
         length = 2;
-    } else if ((lead & 0xF0u) == 0xE0u) {
-        code = lead & 0x0Fu;
+    } else if ((lead & 0xF0U) == 0xE0U) {
+        code = lead & 0x0FU;
         length = 3;
-    } else if ((lead & 0xF8u) == 0xF0u) {
-        code = lead & 0x07u;
+    } else if ((lead & 0xF8U) == 0xF0U) {
+        code = lead & 0x07U;
         length = 4;
     } else {
         return {.code = U'\uFFFD', .length = 1};
@@ -107,23 +107,23 @@ utf8_codepoint utf8_decode(std::string_view text, std::size_t offset) {
         const auto continuation =
             static_cast<unsigned char>(text.at(offset + index));
 
-        if ((continuation & 0xC0u) != 0x80u) {
+        if ((continuation & 0xC0U) != 0x80U) {
             return {.code = U'\uFFFD', .length = 1};
         }
 
-        code = (code << 6u) | (continuation & 0x3Fu);
+        code = (code << 6U) | (continuation & 0x3FU);
     }
 
-    char32_t minimum = 0x10000u;
+    char32_t minimum = 0x10000U;
 
     if (length == 2) {
-        minimum = 0x80u;
+        minimum = 0x80U;
     } else if (length == 3) {
-        minimum = 0x800u;
+        minimum = 0x800U;
     }
 
-    if ((length > 1 && code < minimum) || code > 0x10FFFFu ||
-        (code >= 0xD800u && code <= 0xDFFFu)) {
+    if ((length > 1 && code < minimum) || code > 0x10FFFFU ||
+        (code >= 0xD800U && code <= 0xDFFFU)) {
         return {.code = U'\uFFFD', .length = 1};
     }
 

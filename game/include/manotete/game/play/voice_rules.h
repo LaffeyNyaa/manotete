@@ -10,7 +10,7 @@ namespace manotete::game::play {
 /** Metres a voice carries before it falls silent. The room model owns this
     because the distance is how its scenes are spaced; the mixer only runs the
     rule it is handed, so the number lives here and not in the engine. */
-inline constexpr float voice_max_distance = 5.0f;
+inline constexpr float voice_max_distance = 5.0F;
 
 /** The room facts the audible rule needs about one voice or one listener. The
     mixer carries them as an opaque token, so they stay game vocabulary.

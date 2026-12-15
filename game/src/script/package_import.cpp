@@ -279,7 +279,7 @@ bool commit_import(const data::store &data, const std::string &temporary_dir,
                    const std::vector<package_payload> &payloads,
                    const std::string &destination) {
     std::vector<pending_write> writes;
-    writes.reserve(payloads.size() + 1u);
+    writes.reserve(payloads.size() + 1U);
 
     bool committed = true;
 

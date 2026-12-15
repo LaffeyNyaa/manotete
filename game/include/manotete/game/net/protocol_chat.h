@@ -48,7 +48,7 @@ struct message_voice {
 static_assert(sizeof(message_voice) == 24);
 
 /** The chunk closes its utterance; no chunks follow it. */
-inline constexpr std::uint32_t voice_flag_last = 1u;
+inline constexpr std::uint32_t voice_flag_last = 1U;
 
 struct message_voice_status {
     std::uint32_t speaker = 0;

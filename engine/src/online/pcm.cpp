@@ -13,7 +13,7 @@ namespace manotete::engine::online {
 std::vector<std::int16_t> pcm16_feed(pcm16_state &state,
                                      std::string_view bytes) {
     std::vector<std::int16_t> samples;
-    samples.reserve((bytes.size() + (state.has_pending ? 1u : 0u)) / 2);
+    samples.reserve((bytes.size() + (state.has_pending ? 1U : 0U)) / 2);
     std::size_t offset = 0;
 
     if (state.has_pending && !bytes.empty()) {

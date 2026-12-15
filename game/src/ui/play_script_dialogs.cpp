@@ -34,25 +34,25 @@ namespace theme = engine::ui::theme;
 
 /** The margin the dialogs keep from the screen edge, the same one the script
     window uses, so both modal boxes shrink alike on a small screen. */
-constexpr float script_window_margin = 24.0f;
+constexpr float script_window_margin = 24.0F;
 
-constexpr float script_add_dialog_width = 480.0f;
-constexpr float script_add_dialog_height = 188.0f;
+constexpr float script_add_dialog_width = 480.0F;
+constexpr float script_add_dialog_height = 188.0F;
 
-constexpr float script_delete_dialog_width = 480.0f;
-constexpr float script_delete_dialog_height = 200.0f;
+constexpr float script_delete_dialog_width = 480.0F;
+constexpr float script_delete_dialog_height = 200.0F;
 
 rect script_dialog_box(const frame_state &frame, float width, float height) {
     const float fit_width = std::min(width, static_cast<float>(frame.dp_width) -
-                                                (script_window_margin * 2.0f));
+                                                (script_window_margin * 2.0F));
 
     const float fit_height =
         std::min(height, static_cast<float>(frame.dp_height) -
-                             (script_window_margin * 2.0f));
+                             (script_window_margin * 2.0F));
 
     return {
-        .x = (static_cast<float>(frame.dp_width) - fit_width) * 0.5f,
-        .y = (static_cast<float>(frame.dp_height) - fit_height) * 0.5f,
+        .x = (static_cast<float>(frame.dp_width) - fit_width) * 0.5F,
+        .y = (static_cast<float>(frame.dp_height) - fit_height) * 0.5F,
         .w = fit_width,
         .h = fit_height,
     };
@@ -90,14 +90,14 @@ int library_choice_index(const play_state &state) {
 
 /** Whether the panel is fully open and settled, so its controls may react. */
 bool script_ready(const fade &panel, bool open) {
-    return open && panel.current >= 1.0f && panel.target >= 1.0f;
+    return open && panel.current >= 1.0F && panel.target >= 1.0F;
 }
 
 void draw_script_add_modal(core::state &game, frame_state &frame,
                            play_state &state, bool open) {
     const float opacity = engine::ui::modal_alpha(state.script_add.current);
 
-    if (opacity <= 0.0f) {
+    if (opacity <= 0.0F) {
         return;
     }
 
@@ -220,7 +220,7 @@ void draw_script_add_modal(core::state &game, frame_state &frame,
         state.script_add_open = false;
         state.script_dropdown_open = false;
         state.script_library_options.reset();
-        state.script_refresh_delay = 0.0f;
+        state.script_refresh_delay = 0.0F;
     }
 }
 
@@ -228,7 +228,7 @@ void draw_script_delete_modal(core::state &game, frame_state &frame,
                               play_state &state, bool open) {
     const float opacity = engine::ui::modal_alpha(state.script_delete.current);
 
-    if (opacity <= 0.0f) {
+    if (opacity <= 0.0F) {
         return;
     }
 
@@ -250,7 +250,7 @@ void draw_script_delete_modal(core::state &game, frame_state &frame,
 
     text_style question_style = engine::ui::make_text_style(
         theme::body_size, theme::body_text.scaled_alpha(opacity),
-        text_align::Left, 0.0f);
+        text_align::Left, 0.0F);
 
     question_style.wrap = true;
 
@@ -300,7 +300,7 @@ void draw_script_delete_modal(core::state &game, frame_state &frame,
 
         state.script_selected.clear();
         state.script_delete_open = false;
-        state.script_refresh_delay = 0.0f;
+        state.script_refresh_delay = 0.0F;
     }
 }
 } // namespace manotete::game::ui

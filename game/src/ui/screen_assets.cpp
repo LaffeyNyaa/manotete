@@ -158,8 +158,8 @@ void reset_screen_view(core::state &game, core::screen from) {
     case core::screen::SceneEdit:
         if (game.scene_view) {
             game.scene_view->preview_ready = false;
-            game.scene_view->preview_fade.current = 0.0f;
-            game.scene_view->preview_fade.target = 0.0f;
+            game.scene_view->preview_fade.current = 0.0F;
+            game.scene_view->preview_fade.target = 0.0F;
         }
 
         break;

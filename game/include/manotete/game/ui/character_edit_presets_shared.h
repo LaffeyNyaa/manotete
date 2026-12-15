@@ -9,7 +9,7 @@
 namespace manotete::game::ui {
 /** Width a side button adds to its measured text, shared by the editor's preset
     field row and the modal's list buttons so they match. */
-inline constexpr float presets_side_button_extra = 8.0f;
+inline constexpr float presets_side_button_extra = 8.0F;
 
 /** Reports a preset problem in the modal's message line, which outlives the
     frame it is written in. */

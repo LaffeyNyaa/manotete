@@ -12,19 +12,19 @@
 
 namespace manotete::engine::ui {
 namespace {
-constexpr float splash_panel_width = 460.0f;
-constexpr float splash_panel_height = 120.0f;
-constexpr float splash_padding = 24.0f;
-constexpr float splash_title_height = 30.0f;
-constexpr float splash_title_gap = 18.0f;
-constexpr float splash_track_height = 24.0f;
-constexpr float splash_track_radius = 12.0f;
-constexpr float splash_fade_in_speed = 6.0f;
-constexpr float splash_fade_out_speed = 4.0f;
+constexpr float splash_panel_width = 460.0F;
+constexpr float splash_panel_height = 120.0F;
+constexpr float splash_padding = 24.0F;
+constexpr float splash_title_height = 30.0F;
+constexpr float splash_title_gap = 18.0F;
+constexpr float splash_track_height = 24.0F;
+constexpr float splash_track_radius = 12.0F;
+constexpr float splash_fade_in_speed = 6.0F;
+constexpr float splash_fade_out_speed = 4.0F;
 } // namespace
 
 void advance_splash_fade(float &alpha, float delta_time, bool shown) {
-    const float target = shown ? 1.0f : 0.0f;
+    const float target = shown ? 1.0F : 0.0F;
     const float speed = shown ? splash_fade_in_speed : splash_fade_out_speed;
     const float step = delta_time * speed;
 
@@ -38,13 +38,13 @@ void advance_splash_fade(float &alpha, float delta_time, bool shown) {
 void draw_splash_screen(draw_list &draw, text_engine &text,
                         const rect &viewport, float alpha, splash_phase phase,
                         float progress) {
-    const float fraction = std::clamp(progress, 0.0f, 1.0f);
+    const float fraction = std::clamp(progress, 0.0F, 1.0F);
 
     draw.fill(viewport, theme::backdrop);
 
     const rect panel{
-        .x = viewport.center_x() - (splash_panel_width * 0.5f),
-        .y = viewport.center_y() - (splash_panel_height * 0.5f),
+        .x = viewport.center_x() - (splash_panel_width * 0.5F),
+        .y = viewport.center_y() - (splash_panel_height * 0.5F),
         .w = splash_panel_width,
         .h = splash_panel_height,
     };
@@ -69,7 +69,7 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
               {
                   .x = panel.x + splash_padding,
                   .y = panel.y + splash_padding,
-                  .w = panel.w - (splash_padding * 2.0f),
+                  .w = panel.w - (splash_padding * 2.0F),
                   .h = splash_title_height,
               },
               title);
@@ -77,7 +77,7 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
     const rect track{
         .x = panel.x + splash_padding,
         .y = panel.y + splash_padding + splash_title_height + splash_title_gap,
-        .w = panel.w - (splash_padding * 2.0f),
+        .w = panel.w - (splash_padding * 2.0F),
         .h = splash_track_height,
     };
 
@@ -101,7 +101,7 @@ std::vector<std::uint32_t> splash_codepoints() {
                       std::back_inserter(splash));
 
     std::ranges::copy(std::views::iota(static_cast<std::uint32_t>('0'),
-                                       static_cast<std::uint32_t>('9') + 1u),
+                                       static_cast<std::uint32_t>('9') + 1U),
                       std::back_inserter(splash));
 
     splash.push_back('%');

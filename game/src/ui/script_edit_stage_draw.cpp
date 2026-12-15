@@ -62,7 +62,7 @@ struct stage_target {
     texture_id texture = texture_none;
     int width = 0;
     int height = 0;
-    float center = 0.5f;
+    float center = 0.5F;
     bool humanoid = true;
     bool resolved = false;
 };
@@ -164,12 +164,12 @@ void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
             item.width = target.width;
             item.height = target.height;
             item.humanoid = target.humanoid;
-            item.alpha = 0.0f;
-            item.target_alpha = 1.0f;
+            item.alpha = 0.0F;
+            item.target_alpha = 1.0F;
             item.x = target.center;
             item.target_x = target.center;
-            item.x_velocity = 0.0f;
-            item.expression_fade = 1.0f;
+            item.x_velocity = 0.0F;
+            item.expression_fade = 1.0F;
 
             actors.push_back(std::move(item));
 
@@ -185,7 +185,7 @@ void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
             found->previous_same_character =
                 found->character_id == target.character_id;
 
-            found->expression_fade = 0.0f;
+            found->expression_fade = 0.0F;
 
             found->texture = target.texture;
             found->width = target.width;
@@ -197,13 +197,13 @@ void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
             found->humanoid = target.humanoid;
         }
 
-        if (found->alpha <= 0.05f) {
+        if (found->alpha <= 0.05F) {
             found->x = target.center;
-            found->x_velocity = 0.0f;
+            found->x_velocity = 0.0F;
         }
 
         found->target_x = target.center;
-        found->target_alpha = 1.0f;
+        found->target_alpha = 1.0F;
     }
 
     for (script_stage_actor &actor : actors) {
@@ -213,7 +213,7 @@ void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
             });
 
         if (!present) {
-            actor.target_alpha = 0.0f;
+            actor.target_alpha = 0.0F;
         }
     }
 }
@@ -241,21 +241,21 @@ void advance_stage_actors(std::vector<script_stage_actor> &actors, float dt) {
             actor.expression_fade +=
                 dt * play::stage_motion::sprite_expression_fade_rate;
 
-            if (actor.expression_fade >= 1.0f) {
-                actor.expression_fade = 1.0f;
+            if (actor.expression_fade >= 1.0F) {
+                actor.expression_fade = 1.0F;
                 actor.previous_texture.reset();
             }
         }
     }
 
     std::erase_if(actors, [](const script_stage_actor &actor) {
-        return actor.target_alpha <= 0.0f &&
+        return actor.target_alpha <= 0.0F &&
                actor.alpha <= play::stage_motion::sprite_minimum_opacity;
     });
 }
 
 float sprite_aspect(int width, int height) {
-    return height <= 0 ? 1.0f
+    return height <= 0 ? 1.0F
                        : static_cast<float>(width) / static_cast<float>(height);
 }
 
@@ -268,7 +268,7 @@ void draw_stage_sprite(engine::ui::frame_state &frame, texture_id texture,
     style.tint = sprite_tint.scaled_alpha(paint.opacity);
     style.cover = false;
 
-    frame.draw->image(texture, box, style, 0.0f);
+    frame.draw->image(texture, box, style, 0.0F);
 }
 } // namespace
 
@@ -342,7 +342,7 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
                                    actor.width > 0 && actor.height > 0;
 
         const bool has_previous =
-            actor.previous_texture.has_value() && actor.expression_fade < 1.0f;
+            actor.previous_texture.has_value() && actor.expression_fade < 1.0F;
 
         const float current_opacity =
             (has_previous ? actor.alpha * actor.expression_fade : actor.alpha) *
@@ -362,8 +362,8 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
             const float previous_opacity =
                 actor.alpha *
                 (actor.previous_same_character || !show_current
-                     ? 1.0f
-                     : 1.0f - actor.expression_fade) *
+                     ? 1.0F
+                     : 1.0F - actor.expression_fade) *
                 opacity;
 
             if (previous_ready &&

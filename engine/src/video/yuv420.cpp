@@ -11,7 +11,7 @@
 namespace manotete::engine::video::video_detail {
 std::size_t yuv420_frame_bytes(int width, int height) {
     return static_cast<std::size_t>(width) * static_cast<std::size_t>(height) *
-           3u / 2u;
+           3U / 2U;
 }
 
 int yuv420_aligned_dimension(int value) {
@@ -50,7 +50,7 @@ void convert_rgba_to_yuv420(const core::byte_span destination,
         const auto scaled = static_cast<std::uint32_t>(
             (66 * red) + (129 * green) + (25 * blue) + 128);
 
-        const int value = static_cast<int>(scaled >> 8u) + 16;
+        const int value = static_cast<int>(scaled >> 8U) + 16;
 
         return static_cast<std::uint8_t>(std::clamp(value, 0, 255));
     };
@@ -63,7 +63,7 @@ void convert_rgba_to_yuv420(const core::byte_span destination,
         const auto biased = static_cast<std::uint32_t>(
             (-38 * red) - (74 * green) + (112 * blue) + 28800);
 
-        const int value = static_cast<int>(biased >> 8u) + 16;
+        const int value = static_cast<int>(biased >> 8U) + 16;
 
         return static_cast<std::uint8_t>(std::clamp(value, 0, 255));
     };
@@ -73,7 +73,7 @@ void convert_rgba_to_yuv420(const core::byte_span destination,
         const auto biased = static_cast<std::uint32_t>(
             (112 * red) - (94 * green) - (18 * blue) + 28800);
 
-        const int value = static_cast<int>(biased >> 8u) + 16;
+        const int value = static_cast<int>(biased >> 8U) + 16;
 
         return static_cast<std::uint8_t>(std::clamp(value, 0, 255));
     };
@@ -119,13 +119,13 @@ void convert_rgba_to_yuv420(const core::byte_span destination,
             std::array<std::uint8_t, 3> result{};
 
             for (std::size_t channel = 0; channel < result.size(); ++channel) {
-                unsigned int sum = 2u;
+                unsigned int sum = 2U;
 
                 for (const auto &pixel : pixels) {
                     sum += pixel.at(channel);
                 }
 
-                result.at(channel) = static_cast<std::uint8_t>(sum / 4u);
+                result.at(channel) = static_cast<std::uint8_t>(sum / 4U);
             }
 
             return result;

@@ -29,7 +29,7 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
         };
 
         const std::array<unsigned, 16> expected{
-            17u, 32, 32, 32,  32,  65, 16384, 4,
+            17U, 32, 32, 32,  32,  65, 16384, 4,
             64,  32, 64, 512, 512, 64, 128,   128,
         };
 

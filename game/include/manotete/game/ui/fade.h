@@ -6,9 +6,9 @@
 namespace manotete::game::ui {
 /** Linear opacity approach every screen uses to fade a view in and out. */
 struct fade {
-    float current = 0.0f;
-    float target = 0.0f;
-    float speed = 6.0f;
+    float current = 0.0F;
+    float target = 0.0F;
+    float speed = 6.0F;
 
     [[nodiscard]] bool settled() const { return current == target; }
 

@@ -13,7 +13,7 @@
 namespace manotete::engine::media::audio_detail {
 struct audio_state;
 
-inline constexpr float voice_gain_smoothing = 0.25f;
+inline constexpr float voice_gain_smoothing = 0.25F;
 
 /** One utterance of one speaker, filled chunk by chunk while it streams. The
     first chunk fixes its source pose so every following chunk of the same
@@ -33,8 +33,8 @@ struct voice_utterance {
         per sample while the gains only need smoothing once per frame. */
     reverb_send send = reverb_send::Dry;
 
-    float gain_left = 0.0f;
-    float gain_right = 0.0f;
+    float gain_left = 0.0F;
+    float gain_right = 0.0F;
     bool ended = false;
 
     /** Centered, non-spatial history playback: it skips the rule's gains and

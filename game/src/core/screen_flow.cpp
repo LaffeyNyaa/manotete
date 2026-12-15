@@ -15,7 +15,7 @@
 
 namespace manotete::game::core {
 namespace {
-constexpr float transition_speed = 4.0f;
+constexpr float transition_speed = 4.0F;
 
 bool screen_has_session(screen target) {
     return target == screen::JoinGame || target == screen::RoleSelect ||
@@ -92,7 +92,7 @@ void commit_screen_switch(core::state &game) {
 /** Runs the fade-in half: holds the fade out until the incoming screen's
     assets are resident and the recording library has settled. */
 void fade_transition_in(core::state &game, float delta) {
-    if (game.transition_alpha <= 0.0f) {
+    if (game.transition_alpha <= 0.0F) {
         return;
     }
 
@@ -113,7 +113,7 @@ void fade_transition_in(core::state &game, float delta) {
     }
 
     game.transition_alpha = engine::core::approach(
-        game.transition_alpha, {.target = 0.0f, .speed = transition_speed},
+        game.transition_alpha, {.target = 0.0F, .speed = transition_speed},
         delta);
 }
 } // namespace
@@ -133,10 +133,10 @@ void update_transition(core::state &game) {
     }
 
     game.transition_alpha = engine::core::approach(
-        game.transition_alpha, {.target = 1.0f, .speed = transition_speed},
+        game.transition_alpha, {.target = 1.0F, .speed = transition_speed},
         delta);
 
-    if (game.transition_alpha >= 1.0f) {
+    if (game.transition_alpha >= 1.0F) {
         commit_screen_switch(game);
     }
 }
@@ -146,10 +146,10 @@ void release_pending_assets(core::state &game) {
         return;
     }
 
-    const bool covered = game.transition_alpha >= 1.0f;
+    const bool covered = game.transition_alpha >= 1.0F;
 
     const bool settled =
-        !game.transition_pending && game.transition_alpha <= 0.0f;
+        !game.transition_pending && game.transition_alpha <= 0.0F;
 
     if (!covered && !settled) {
         return;

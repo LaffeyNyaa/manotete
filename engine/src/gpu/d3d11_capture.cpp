@@ -159,7 +159,7 @@ bool capture_surface_read(ID3D11DeviceContext *context,
         return false;
     }
 
-    const std::size_t row_bytes = static_cast<std::size_t>(surface.width) * 4u;
+    const std::size_t row_bytes = static_cast<std::size_t>(surface.width) * 4U;
 
     pixels.resize(row_bytes * static_cast<std::size_t>(surface.height));
 

@@ -186,7 +186,7 @@ void advance_loading(session &session_data, std::uint64_t now) {
             session_data.load_task = 0;
 
             session_data.load_tasks =
-                static_cast<std::uint32_t>(session_data.players.size()) + 1u;
+                static_cast<std::uint32_t>(session_data.players.size()) + 1U;
         }
 
         return;
@@ -211,9 +211,9 @@ void session::update() {
         last_ticks = now;
     }
 
-    delta_time = static_cast<float>(now - last_ticks) / 1000.0f;
+    delta_time = static_cast<float>(now - last_ticks) / 1000.0F;
 
-    delta_time = std::min(delta_time, 0.25f);
+    delta_time = std::min(delta_time, 0.25F);
 
     last_ticks = now;
 
@@ -305,7 +305,7 @@ session::session(core::state &game_state, const session_config &config)
       host_roles(config.host_roles), bots_allowed(config.bots),
       bots_provider(config.bots_provider), bots_model(config.bots_model),
       bots_key(config.bots_key), admin_password(config.admin_password),
-      last_reported_missing(0xFFFFFFFFu), current_stage(stage::Connecting),
+      last_reported_missing(0xFFFFFFFFU), current_stage(stage::Connecting),
       last_ticks(connect_started), speed_ticks(connect_started) {
     capacity = static_cast<std::uint32_t>(
         SDL_clamp(config.capacity, 1, static_cast<int>(max_players)));

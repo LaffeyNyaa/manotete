@@ -33,10 +33,10 @@ TEST_CASE("a departing screen keeps decisions, jobs and bounded errors",
             error_admission::Drop);
 
     fade error;
-    error.current = 0.8f;
+    error.current = 0.8F;
     REQUIRE_FALSE(dialog_released(error));
     REQUIRE_FALSE(error_dialog_idle(true, error));
-    error.current = 0.0f;
+    error.current = 0.0F;
     REQUIRE(dialog_released(error));
     REQUIRE(error_dialog_idle(false, error));
 
@@ -46,9 +46,9 @@ TEST_CASE("a departing screen keeps decisions, jobs and bounded errors",
     game.delete_type = delete_kind::Map;
     game.error_open = true;
     game.editor_view = std::make_unique<card_list_state>();
-    game.editor_view->delete_modal.current = 0.7f;
+    game.editor_view->delete_modal.current = 0.7F;
     game.character_view = std::make_unique<character_state>();
-    game.character_view->expression_modal.current = 1.0f;
+    game.character_view->expression_modal.current = 1.0F;
     game.package_modal_active = package_modal::Overwrite;
     game.package_job = std::make_unique<package_import_job>();
     game.package_job->stage = package_stage::Import;
@@ -56,8 +56,8 @@ TEST_CASE("a departing screen keeps decisions, jobs and bounded errors",
     REQUIRE_FALSE(game.return_menu_confirm_open);
     REQUIRE_FALSE(game.delete_confirm_open);
     REQUIRE(game.delete_type == delete_kind::None);
-    REQUIRE(game.editor_view->delete_modal.current == 0.0f);
-    REQUIRE(game.character_view->expression_modal.current == 0.0f);
+    REQUIRE(game.editor_view->delete_modal.current == 0.0F);
+    REQUIRE(game.character_view->expression_modal.current == 0.0F);
     REQUIRE(game.error_open);
     REQUIRE(game.package_modal_active == package_modal::Overwrite);
     REQUIRE(game.package_job != nullptr);

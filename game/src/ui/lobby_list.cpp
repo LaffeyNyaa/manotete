@@ -29,25 +29,25 @@ using engine::ui::text_align;
 using engine::ui::widget_id;
 namespace theme = engine::ui::theme;
 
-constexpr float panel_gap = 12.0f;
-constexpr float panel_padding = 16.0f;
-constexpr float toolbar_height = 40.0f;
-constexpr float toolbar_gap = 12.0f;
-constexpr float action_gap = 8.0f;
-constexpr float row_height = 56.0f;
-constexpr float row_gap = 6.0f;
-constexpr float row_padding = 13.0f;
-constexpr float row_padding_y = 8.0f;
-constexpr float name_height = 22.0f;
-constexpr float detail_gap = 2.0f;
-constexpr float detail_height = 18.0f;
-constexpr float latency_width = 130.0f;
-constexpr float players_width = 72.0f;
-constexpr float column_gap = 8.0f;
-constexpr float empty_line = 30.0f;
-constexpr float message_line = 22.0f;
-constexpr float message_gap = 10.0f;
-constexpr float double_click_window = 0.35f;
+constexpr float panel_gap = 12.0F;
+constexpr float panel_padding = 16.0F;
+constexpr float toolbar_height = 40.0F;
+constexpr float toolbar_gap = 12.0F;
+constexpr float action_gap = 8.0F;
+constexpr float row_height = 56.0F;
+constexpr float row_gap = 6.0F;
+constexpr float row_padding = 13.0F;
+constexpr float row_padding_y = 8.0F;
+constexpr float name_height = 22.0F;
+constexpr float detail_gap = 2.0F;
+constexpr float detail_height = 18.0F;
+constexpr float latency_width = 130.0F;
+constexpr float players_width = 72.0F;
+constexpr float column_gap = 8.0F;
+constexpr float empty_line = 30.0F;
+constexpr float message_line = 22.0F;
+constexpr float message_gap = 10.0F;
+constexpr float double_click_window = 0.35F;
 
 std::string unknown_value() {
     return std::string(engine::i18n::tr(engine::i18n::key::serverValueUnknown));
@@ -131,14 +131,14 @@ bool row_pressed(frame_state &frame, widget_id id, const rect &box,
     const float right_edge = box.right() - row_padding;
 
     const float players_column =
-        std::min(players_width, std::max(54.0f, box.w * 0.2f));
+        std::min(players_width, std::max(54.0F, box.w * 0.2F));
 
     const float latency_column =
-        std::min(latency_width, std::max(90.0f, box.w * 0.32f));
+        std::min(latency_width, std::max(90.0F, box.w * 0.32F));
 
     const float text_width =
-        std::max(48.0f, right_edge - latency_column - players_column -
-                            (column_gap * 2.0f) - (box.x + row_padding));
+        std::max(48.0F, right_edge - latency_column - players_column -
+                            (column_gap * 2.0F) - (box.x + row_padding));
 
     const rect name_box{
         .x = box.x + row_padding,
@@ -206,7 +206,7 @@ void open_add_dialog(join_state &view) {
     view.add_address.clear();
     view.add_error.clear();
     view.add_focus = true;
-    view.add_modal.target = 1.0f;
+    view.add_modal.target = 1.0F;
 }
 
 void open_delete_dialog(core::state &game, join_state &view) {
@@ -227,7 +227,7 @@ void open_delete_dialog(core::state &game, join_state &view) {
     view.delete_text =
         engine::i18n::format(engine::i18n::key::dialogDeleteServer, label);
 
-    view.delete_modal.target = 1.0f;
+    view.delete_modal.target = 1.0F;
 }
 
 void join_selected(core::state &game, join_state &view) {
@@ -396,7 +396,7 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
 
             const rect row{
                 .x = list_area.x,
-                .y = list_area.y + 1.0f - offset +
+                .y = list_area.y + 1.0F - offset +
                      (static_cast<float>(position) * step),
                 .w = row_width,
                 .h = row_height,
@@ -426,8 +426,8 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
                 continue;
             }
 
-            if (view.click_timer > 0.0f && view.click_index == index) {
-                view.click_timer = 0.0f;
+            if (view.click_timer > 0.0F && view.click_index == index) {
+                view.click_timer = 0.0F;
                 join_selected(game, view);
             } else {
                 view.selected = index;
@@ -443,11 +443,11 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
 
     draw_toolbar(game, area, opacity, interactive);
 
-    view.click_timer = std::max(0.0f, view.click_timer - frame.dt);
+    view.click_timer = std::max(0.0F, view.click_timer - frame.dt);
 }
 
 bool server_dialogs_open(const join_state &view) {
-    return view.add_modal.target > 0.0f || view.add_modal.current > 0.0f ||
-           view.delete_modal.target > 0.0f || view.delete_modal.current > 0.0f;
+    return view.add_modal.target > 0.0F || view.add_modal.current > 0.0F ||
+           view.delete_modal.target > 0.0F || view.delete_modal.current > 0.0F;
 }
 } // namespace manotete::game::ui

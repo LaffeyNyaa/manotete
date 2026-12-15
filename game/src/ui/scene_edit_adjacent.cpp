@@ -36,20 +36,20 @@ using engine::ui::widget_id;
 using engine::ui::widget_key;
 using engine::ui::widget_state;
 
-constexpr float adjacent_gap = 8.0f;
-constexpr float adjacent_height = 36.0f;
-constexpr float adjacent_padding = 12.0f;
-constexpr float remove_padding = 16.0f;
-constexpr float remove_gap = 8.0f;
+constexpr float adjacent_gap = 8.0F;
+constexpr float adjacent_height = 36.0F;
+constexpr float adjacent_padding = 12.0F;
+constexpr float remove_padding = 16.0F;
+constexpr float remove_gap = 8.0F;
 
-constexpr float dialog_width = 460.0f;
-constexpr float dialog_row_gap = 8.0f;
-constexpr float dialog_footer_gap = 16.0f;
+constexpr float dialog_width = 460.0F;
+constexpr float dialog_row_gap = 8.0F;
+constexpr float dialog_footer_gap = 16.0F;
 
 /** The margin the dialog keeps from every edge of the safe viewport, so a
     window narrower than the dialog clamps its dropdown instead of pushing the
     footer buttons off screen. */
-constexpr float dialog_margin = 12.0f;
+constexpr float dialog_margin = 12.0F;
 
 const color remove_face = engine::ui::theme::accent_press;
 const color remove_hover = engine::ui::theme::accent;
@@ -116,7 +116,7 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
     const rect name_text{
         .x = name_box.x + adjacent_padding + engine::ui::theme::stroke,
         .y = name_box.y,
-        .w = name_box.w - (adjacent_padding * 2.0f),
+        .w = name_box.w - (adjacent_padding * 2.0F),
         .h = name_box.h,
     };
 
@@ -148,8 +148,8 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
 /** The column widths of one adjacency row; bundled because two adjacent floats
     would pass silently in the wrong order. */
 struct adjacent_row_widths {
-    float name = 0.0f;
-    float remove = 0.0f;
+    float name = 0.0F;
+    float remove = 0.0F;
 };
 
 adjacent_row_result draw_adjacent_row(frame_state &frame, const rect &row_box,
@@ -193,9 +193,9 @@ adjacent_row_result draw_adjacent_row(frame_state &frame, const rect &row_box,
 
     const adjacent_face face{
         .name_hover = row_hover,
-        .name_press = name_state.press > 0.0f,
-        .remove_hover = remove_state.hover > 0.0f,
-        .remove_press = remove_state.press > 0.0f,
+        .name_press = name_state.press > 0.0F,
+        .remove_hover = remove_state.hover > 0.0F,
+        .remove_press = remove_state.press > 0.0F,
     };
 
     draw_adjacent_faces(frame, name_box, name, remove_box, face);
@@ -227,7 +227,7 @@ float adjacent_panel_height(frame_state &frame, const data::scene &item,
     const std::size_t adjacent_count = item.adjacent.size();
 
     const float rows_height =
-        adjacent_count > 0 ? ((static_cast<float>(adjacent_count) - 1.0f) *
+        adjacent_count > 0 ? ((static_cast<float>(adjacent_count) - 1.0F) *
                               (adjacent_height + adjacent_gap)) +
                                  adjacent_height
                            : empty_rows_height(frame, width);
@@ -335,7 +335,7 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
 
     const float add_width =
         frame.text->measure(add_label, body_style) +
-        ((remove_padding + engine::ui::theme::stroke) * 2.0f);
+        ((remove_padding + engine::ui::theme::stroke) * 2.0F);
 
     const rect add_box{
         .x = area.x,
@@ -358,7 +358,7 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
 
     const float remove_width =
         frame.text->measure(remove_label, body_style) +
-        ((remove_padding + engine::ui::theme::stroke) * 2.0f);
+        ((remove_padding + engine::ui::theme::stroke) * 2.0F);
 
     const float name_width = area.w - remove_width - remove_gap;
 
@@ -470,11 +470,11 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
     data::map *map_data = editor::current_map(game);
     const float opacity = engine::ui::modal_alpha(view.adjacent_modal.current);
 
-    if (map_data == nullptr || opacity <= 0.0f) {
+    if (map_data == nullptr || opacity <= 0.0F) {
         return;
     }
 
-    const bool ready = editor.adjacent_add_open && opacity >= 1.0f;
+    const bool ready = editor.adjacent_add_open && opacity >= 1.0F;
 
     const engine::ui::modal_scope guard{frame, opacity, !ready};
 

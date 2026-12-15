@@ -427,10 +427,10 @@ struct session : public play::room, public play::driver {
     stage current_stage = stage::Idle;
 
     loading_phase loading_step = loading_phase::StartServer;
-    float progress_shown = 0.0f;
-    float progress_target = 0.0f;
+    float progress_shown = 0.0F;
+    float progress_target = 0.0F;
     std::uint64_t last_ticks = 0;
-    float delta_time = 0.0f;
+    float delta_time = 0.0F;
     std::string loading_title;
     std::string loading_detail;
 
@@ -466,7 +466,7 @@ struct session : public play::room, public play::driver {
     std::uint64_t speed_received_bytes = 0;
 
     std::uint64_t speed_sent_bytes = 0;
-    float sync_speed = 0.0f;
+    float sync_speed = 0.0F;
 
     std::uint32_t load_task = 0;
     std::uint32_t load_tasks = 0;

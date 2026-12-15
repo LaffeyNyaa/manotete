@@ -163,13 +163,13 @@ bool bot_scenes_audible(const data::map &map, std::int32_t from,
 
     const engine::media::voice_listener at_listener = {
         .position = listener.position,
-        .yaw = 0.0f,
+        .yaw = 0.0F,
     };
 
     const engine::media::voice_gains gains =
-        play::compute_voice_gains(source.position, at_listener, 1.0f);
+        play::compute_voice_gains(source.position, at_listener, 1.0F);
 
-    return gains.left > 0.0f || gains.right > 0.0f;
+    return gains.left > 0.0F || gains.right > 0.0F;
 }
 
 bool bot_utterance_perceived(const data::map *map, std::int32_t scene,

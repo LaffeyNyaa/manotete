@@ -115,7 +115,7 @@ bool encoder_worker::impl::write_frame(engine::video::encoder &encoder,
                                        std::vector<std::int16_t> &audio,
                                        std::size_t frames,
                                        const std::vector<std::uint8_t> &frame) {
-    const std::size_t wanted = frames * 2u;
+    const std::size_t wanted = frames * 2U;
     std::size_t read = 0;
 
     if (pcm) {
@@ -143,7 +143,7 @@ bool encoder_worker::impl::drain_tail(engine::video::encoder &encoder,
                                       std::ifstream &pcm,
                                       std::vector<std::int16_t> &audio,
                                       std::size_t frames) {
-    const std::size_t wanted = frames * 2u;
+    const std::size_t wanted = frames * 2U;
 
     while (pcm) {
         pcm.read(
@@ -250,7 +250,7 @@ void encoder_worker::impl::run() {
         }
 
         std::vector<std::int16_t> audio(
-            static_cast<std::size_t>(samples_per_frame) * 2u);
+            static_cast<std::size_t>(samples_per_frame) * 2U);
 
         encode_frames(encoder, pcm, audio,
                       static_cast<std::size_t>(samples_per_frame));

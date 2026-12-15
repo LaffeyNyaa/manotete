@@ -77,7 +77,7 @@ void save_script(core::state &game) {
 
     if (!game.data->script_save(*script)) {
         if (game.script_view != nullptr) {
-            game.script_view->saved_hold = 0.0f;
+            game.script_view->saved_hold = 0.0F;
         }
 
         const std::string title(
@@ -99,7 +99,7 @@ void mark_script_saved(core::state &game) {
         return;
     }
 
-    game.script_view->saved_hold = 1.2f;
+    game.script_view->saved_hold = 1.2F;
 }
 
 void apply_actor_change(core::state &game, const speaker_field &target,
@@ -296,6 +296,6 @@ void open_script_delete(core::state &game, int target) {
     }
 
     game.script_view->delete_target = target;
-    game.script_view->delete_modal.target = 1.0f;
+    game.script_view->delete_modal.target = 1.0F;
 }
 } // namespace manotete::game::ui::script_edit

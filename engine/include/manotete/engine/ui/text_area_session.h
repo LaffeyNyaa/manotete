@@ -28,9 +28,9 @@ struct text_area_session {
     rect box{};
     text_style style{};
     rect content{};
-    float line = 0.0f;
-    float row_step = 0.0f;
-    float alpha = 1.0f;
+    float line = 0.0F;
+    float row_step = 0.0F;
+    float alpha = 1.0F;
 
     text_input_result result{};
 

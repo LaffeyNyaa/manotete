@@ -96,7 +96,7 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
         std::error_code error;
         const auto bytes = std::filesystem::file_size(plan.pcm_path, error);
 
-        REQUIRE(bytes == static_cast<std::size_t>(150u) * 1600u * 2u *
+        REQUIRE(bytes == static_cast<std::size_t>(150U) * 1600U * 2U *
                              sizeof(std::int16_t));
     }
 

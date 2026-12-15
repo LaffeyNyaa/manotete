@@ -15,14 +15,14 @@ using manotete::engine::ui::viewport_inset;
 
 constexpr int phone_width = 1080;
 constexpr int phone_height = 2280;
-constexpr float phone_scale = 2.0f;
+constexpr float phone_scale = 2.0F;
 constexpr int phone_margin = 40;
 
 /** The safe rectangle of the phone window with these depths protected at its
     top, bottom, left and right edges, so a case names only the edge it is
     about. */
-rect protected_area(float top, float bottom = 0.0f, float left = 0.0f,
-                    float right = 0.0f) {
+rect protected_area(float top, float bottom = 0.0F, float left = 0.0F,
+                    float right = 0.0F) {
     const auto width = static_cast<float>(phone_width);
     const auto height = static_cast<float>(phone_height);
 
@@ -55,14 +55,14 @@ TEST_CASE("target_ui_scale trades a boosted size for readable text", "[ui]") {
     }
 
     SECTION("a window with no pixels falls back to one") {
-        REQUIRE(target_ui_scale(0, 0) == 1.0f);
-        REQUIRE(target_ui_scale(-100, 400) == 1.0f);
+        REQUIRE(target_ui_scale(0, 0) == 1.0F);
+        REQUIRE(target_ui_scale(-100, 400) == 1.0F);
     }
 }
 
 TEST_CASE("target_viewport_inset guards the edges the system covers", "[ui]") {
     SECTION("a window the system covers nowhere keeps every edge") {
-        const viewport_inset inset = inset_of(protected_area(0.0f));
+        const viewport_inset inset = inset_of(protected_area(0.0F));
 
         REQUIRE(inset.left == 0);
         REQUIRE(inset.top == 0);
@@ -71,7 +71,7 @@ TEST_CASE("target_viewport_inset guards the edges the system covers", "[ui]") {
     }
 
     SECTION("a deeper notch wins over the margin and lifts the rest to it") {
-        const viewport_inset inset = inset_of(protected_area(90.0f, 60.0f));
+        const viewport_inset inset = inset_of(protected_area(90.0F, 60.0F));
 
         REQUIRE(inset.top == 90);
         REQUIRE(inset.bottom == 60);
@@ -80,7 +80,7 @@ TEST_CASE("target_viewport_inset guards the edges the system covers", "[ui]") {
     }
 
     SECTION("a shallower bar still keeps the margin") {
-        const viewport_inset inset = inset_of(protected_area(20.0f));
+        const viewport_inset inset = inset_of(protected_area(20.0F));
 
         REQUIRE(inset.top == phone_margin);
         REQUIRE(inset.bottom == phone_margin);
@@ -94,9 +94,9 @@ TEST_CASE("target_viewport_inset guards the edges the system covers", "[ui]") {
         REQUIRE(empty.bottom == 0);
 
         const rect outside{
-            .x = 0.0f,
-            .y = 0.0f,
-            .w = static_cast<float>(phone_width) + 10.0f,
+            .x = 0.0F,
+            .y = 0.0F,
+            .w = static_cast<float>(phone_width) + 10.0F,
             .h = static_cast<float>(phone_height),
         };
 
@@ -108,13 +108,13 @@ TEST_CASE("target_viewport_inset guards the edges the system covers", "[ui]") {
 
     SECTION("no axis loses more than a quarter of itself") {
         const rect sliver{
-            .x = 0.0f,
-            .y = 60.0f,
-            .w = 100.0f,
-            .h = 40.0f,
+            .x = 0.0F,
+            .y = 60.0F,
+            .w = 100.0F,
+            .h = 40.0F,
         };
 
-        const viewport_inset inset = inset_of(sliver, 100, 100, 1.0f);
+        const viewport_inset inset = inset_of(sliver, 100, 100, 1.0F);
 
         REQUIRE(inset.top == 25);
         REQUIRE(inset.left == 20);
@@ -124,7 +124,7 @@ TEST_CASE("target_viewport_inset guards the edges the system covers", "[ui]") {
 
     SECTION("a frame with no pixels keeps its edges") {
         const viewport_inset inset =
-            inset_of(protected_area(90.0f), 0, 0, 1.0f);
+            inset_of(protected_area(90.0F), 0, 0, 1.0F);
 
         REQUIRE(inset.left == 0);
         REQUIRE(inset.top == 0);

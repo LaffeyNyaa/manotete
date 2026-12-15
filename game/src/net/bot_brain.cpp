@@ -852,7 +852,7 @@ std::vector<std::int32_t> bot_path_to_scene(const data::map &map_data,
 }
 
 std::uint32_t bot_thinking_budget(std::string_view model) {
-    return model == "qwen4-max" ? 0u : 200000u;
+    return model == "qwen4-max" ? 0U : 200000U;
 }
 
 bool bot_context_needs_compression(const engine::online::chat_usage &usage) {

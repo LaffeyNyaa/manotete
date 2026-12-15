@@ -210,20 +210,20 @@ struct map_editor_state {
     /** Storey the canvas displays; empty before a floor is picked. */
     std::optional<float> floor_y;
 
-    float zoom = 1.0f;
-    float zoom_shown = 1.0f;
-    float zoom_anchor_x = 0.0f;
-    float zoom_anchor_y = 0.0f;
-    float pan_x = 40.0f;
-    float pan_y = 40.0f;
+    float zoom = 1.0F;
+    float zoom_shown = 1.0F;
+    float zoom_anchor_x = 0.0F;
+    float zoom_anchor_y = 0.0F;
+    float pan_x = 40.0F;
+    float pan_y = 40.0F;
     bool panning = false;
-    float drag_mouse_x = 0.0f;
-    float drag_mouse_y = 0.0f;
+    float drag_mouse_x = 0.0F;
+    float drag_mouse_y = 0.0F;
     bool context_menu_open = false;
-    float context_menu_x = 0.0f;
-    float context_menu_y = 0.0f;
-    float context_world_x = 0.0f;
-    float context_world_z = 0.0f;
+    float context_menu_x = 0.0F;
+    float context_menu_y = 0.0F;
+    float context_world_x = 0.0F;
+    float context_world_z = 0.0F;
 
     /** The scene the context menu opened on; empty for an empty canvas. */
     std::optional<int> context_scene_index;
@@ -415,20 +415,20 @@ struct state {
     struct settings settings;
     character_editor_state character_editor;
     engine::gpu::texture_id github_icon = engine::gpu::texture_none;
-    float return_menu_confirm_alpha = 0.0f;
+    float return_menu_confirm_alpha = 0.0F;
     screen current_screen = screen::Menu;
     screen pending_screen = screen::Menu;
-    float transition_alpha = 0.0f;
+    float transition_alpha = 0.0F;
     delete_kind delete_type = delete_kind::None;
-    float fps = 0.0f;
+    float fps = 0.0F;
     std::uint32_t fps_frame_count = 0;
     dialog_kind dialog_type = dialog_kind::None;
-    float import_phase = 0.0f;
+    float import_phase = 0.0F;
     package_modal package_modal_active = package_modal::None;
 
     /** The controller applies this cover to every screen, so a menu-only
         loading state must not darken a normal screen. */
-    float menu_cover = 0.0f;
+    float menu_cover = 0.0F;
 
     /** The replay timeline readout the play screen draws, refreshed from the
         playback engine every frame. */

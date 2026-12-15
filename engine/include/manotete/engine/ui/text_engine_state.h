@@ -43,7 +43,7 @@ struct text_engine_state {
     std::unordered_map<std::uint64_t, text_glyph> glyphs;
     std::unordered_map<std::uint64_t, layout_cache_entry> layouts;
     std::vector<std::uint32_t> prebake_codepoints;
-    float scale = 1.0f;
+    float scale = 1.0F;
     std::size_t prebake_total = 0;
     std::size_t prebake_done = 0;
     std::uint64_t layout_clock = 0;

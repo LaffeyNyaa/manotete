@@ -77,7 +77,7 @@ void draw_script_edit(core::state &game) {
         state.video_export.job != nullptr || state.video_export.cancelling;
 
     const bool modal_open =
-        state.message_modal.target > 0.0f || state.delete_modal.target > 0.0f ||
+        state.message_modal.target > 0.0F || state.delete_modal.target > 0.0F ||
         script_export::settings_open(game) ||
         online_api_dialog::is_open(state.online_api) || export_busy;
 
@@ -107,8 +107,8 @@ void draw_script_edit(core::state &game) {
 
     frame.interactive = interactive;
 
-    draw_script_delete(game, frame, state.delete_modal.target > 0.0f);
-    draw_script_message(game, frame, state.message_modal.target > 0.0f);
+    draw_script_delete(game, frame, state.delete_modal.target > 0.0F);
+    draw_script_message(game, frame, state.message_modal.target > 0.0F);
 
     script_export::draw_settings(game);
 

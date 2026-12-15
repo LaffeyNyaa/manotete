@@ -6,8 +6,8 @@ namespace manotete::engine::core {
     `approach` as a single value so a speed can never land in a target's
     slot. */
 struct glide {
-    float target = 0.0f;
-    float speed = 0.0f;
+    float target = 0.0F;
+    float speed = 0.0F;
 };
 
 /** Moves a value toward a target at a constant speed without overshooting. The
@@ -23,8 +23,8 @@ float ease(float current, float target, float delta_time, float rate);
     frequency. Bundled because both are floats, so a swapped pair would
     silently retune the curve instead of failing to compile. */
 struct spring_timing {
-    float delta_time = 0.0f;
-    float omega = 0.0f;
+    float delta_time = 0.0F;
+    float omega = 0.0F;
 };
 
 /** Advances a critically damped spring one frame and returns the new value.

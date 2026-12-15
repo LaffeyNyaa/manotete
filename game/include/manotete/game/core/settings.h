@@ -46,8 +46,8 @@ struct settings {
     std::string bots_key;
 
     int display_mode = 1;
-    float music_volume = 0.05f;
-    float voice_volume = 1.0f;
+    float music_volume = 0.05F;
+    float voice_volume = 1.0F;
     int lobby_capacity = 13;
     int lobby_port = 13131;
 

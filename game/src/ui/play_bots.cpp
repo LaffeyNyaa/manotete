@@ -34,14 +34,14 @@ using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
-constexpr float bots_window_width = 720.0f;
-constexpr float bots_window_height = 520.0f;
+constexpr float bots_window_width = 720.0F;
+constexpr float bots_window_height = 520.0F;
 
-constexpr float bots_list_width = 236.0f;
+constexpr float bots_list_width = 236.0F;
 
 /** Least width a conversation pane needs before its wrapped lines still read
     beside the roster; under it the window stacks its regions. */
-constexpr float bots_conversation_width = 220.0f;
+constexpr float bots_conversation_width = 220.0F;
 
 constexpr float bots_split_width =
     bots_list_width + bots_pane_gap + bots_conversation_width;
@@ -49,11 +49,11 @@ constexpr float bots_split_width =
 /** Four rows of the roster: enough to pick from when the window stacks, while
     the conversation keeps the rest of the body. */
 constexpr float bots_stacked_list_height =
-    (4.0f * (engine::ui::row_height + bots_row_gap)) - bots_row_gap;
+    (4.0F * (engine::ui::row_height + bots_row_gap)) - bots_row_gap;
 
 /** The gap between the list frame and the row of Add and Kick buttons under
     it, so the buttons read as their own row instead of hugging the frame. */
-constexpr float bots_list_actions_gap = 12.0f;
+constexpr float bots_list_actions_gap = 12.0F;
 
 constexpr int bots_status_size = 14;
 
@@ -65,19 +65,19 @@ constexpr std::size_t bots_view_limit = 2000;
     one decimal of K above, and a whole number of K without the decimal, so
     999 stays "999" while 1189 reads "1.2K" and 200000 reads "200K". */
 std::string bots_token_text(std::uint32_t tokens) {
-    if (tokens < 1000u) {
+    if (tokens < 1000U) {
         return std::to_string(tokens);
     }
 
     /** Tenths of a K, rounded half up in integers, so the readout never
         depends on the floating-point formatting locale. */
-    const std::uint32_t tenths = (tokens + 50u) / 100u;
+    const std::uint32_t tenths = (tokens + 50U) / 100U;
 
-    std::string text = std::to_string(tenths / 10u);
+    std::string text = std::to_string(tenths / 10U);
 
-    if (tenths % 10u != 0u) {
+    if (tenths % 10U != 0U) {
         text += '.';
-        text += static_cast<char>('0' + (tenths % 10u));
+        text += static_cast<char>('0' + (tenths % 10U));
     }
 
     text += 'K';
@@ -132,7 +132,7 @@ void merge_bot_lines(net::session &session_data, play_state &state,
                         : line.text;
 
         if (ready && view.newest_seen > 0 && line.ordinal > view.newest_seen) {
-            view.appear.try_emplace(line.ordinal, 0.0f);
+            view.appear.try_emplace(line.ordinal, 0.0F);
         }
 
         view.entries.insert(found, std::move(copy));
@@ -225,14 +225,14 @@ void draw_bots_list(frame_state &frame, play_state &state,
         name_style.ellipsis = true;
 
         const float text_left = row_box.x + bots_text_padding;
-        const float text_width = row_box.w - (bots_text_padding * 2.0f);
+        const float text_width = row_box.w - (bots_text_padding * 2.0F);
 
         frame.text->draw(
             *frame.draw, row.character_name,
             {
                 .x = text_left,
                 .y = row_box.y,
-                .w = std::max(1.0f, text_width - status_width - bots_row_gap),
+                .w = std::max(1.0F, text_width - status_width - bots_row_gap),
                 .h = row_box.h,
             },
             name_style);
@@ -400,7 +400,7 @@ void draw_bots_footer(frame_state &frame, play_state &state,
 
     const std::string context_text = bots_token_text(bot->context_tokens);
 
-    const std::string percent_text = std::to_string(bot->cache_permille / 10u);
+    const std::string percent_text = std::to_string(bot->cache_permille / 10U);
 
     const std::string stats =
         engine::i18n::format(key::botsStats, context_text, percent_text);
@@ -428,7 +428,7 @@ void draw_bots_footer(frame_state &frame, play_state &state,
     stacked once it is not. */
 struct bots_body_boxes {
     rect list;
-    float buttons_y = 0.0f;
+    float buttons_y = 0.0F;
     rect pane;
 };
 
@@ -458,7 +458,7 @@ bots_body_boxes bots_boxes_for(const rect &body) {
     }
 
     const float list_height =
-        std::min(bots_stacked_list_height, body.h * 0.45f);
+        std::min(bots_stacked_list_height, body.h * 0.45F);
 
     boxes.list = {
         .x = body.x,
@@ -475,7 +475,7 @@ bots_body_boxes bots_boxes_for(const rect &body) {
         .x = body.x,
         .y = pane_y,
         .w = body.w,
-        .h = std::max(0.0f, body.bottom() - pane_y),
+        .h = std::max(0.0F, body.bottom() - pane_y),
     };
 
     return boxes;
@@ -486,13 +486,13 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
     const float opacity = engine::ui::modal_alpha(state.bots.current);
 
     const bool ready =
-        open && state.bots.current >= 1.0f && state.bots.target >= 1.0f;
+        open && state.bots.current >= 1.0F && state.bots.target >= 1.0F;
 
     /** The add window draws above this one from the same popup pass, so it
         covers the roster while it is on screen, even while it fades out;
         leaving the rows live underneath lets a tap through its dim pick a
         different bot. */
-    const bool covered = state.bots_add.current > 0.0f;
+    const bool covered = state.bots_add.current > 0.0F;
 
     const engine::ui::modal_scope guard{frame, opacity, !ready || covered};
 

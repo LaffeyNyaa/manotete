@@ -3,7 +3,7 @@
 
 namespace manotete::game::ui {
 /** Gap a section keeps between its title and the controls below it. */
-inline constexpr float section_after = 4.0f;
+inline constexpr float section_after = 4.0F;
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCENE_EDIT_FORM_H

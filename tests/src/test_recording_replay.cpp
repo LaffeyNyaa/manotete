@@ -96,7 +96,7 @@ TEST_CASE("replay cursors, journal lookups and legacy voice pairing",
         const clip trimmed = recording::trim_voice(voice_clip, 25);
         REQUIRE(trimmed.sample_rate == 1000);
         REQUIRE(trimmed.samples.size() == 75);
-        REQUIRE(trimmed.samples.front() == 25.0f);
+        REQUIRE(trimmed.samples.front() == 25.0F);
         REQUIRE(recording::trim_voice(voice_clip, 100).samples.empty());
 
         std::vector<recording::event> events{

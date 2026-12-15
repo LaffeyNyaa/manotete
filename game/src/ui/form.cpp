@@ -45,21 +45,21 @@ void section_title(frame_state &frame, const rect &area, float top,
         engine::ui::text_align::Left, section_height,
         engine::ui::font_face::Title);
 
-    frame.draw->fill({.x = area.x, .y = top, .w = 3.0f, .h = section_height},
+    frame.draw->fill({.x = area.x, .y = top, .w = 3.0F, .h = section_height},
                      engine::ui::theme::accent);
 
     frame.text->draw(*frame.draw, text,
                      {
-                         .x = area.x + 13.0f,
+                         .x = area.x + 13.0F,
                          .y = top,
-                         .w = area.w - 13.0f,
+                         .w = area.w - 13.0F,
                          .h = section_height,
                      },
                      style);
 }
 
 rect contain_box(const rect &box, float aspect) {
-    if (aspect <= 0.0f || box.empty()) {
+    if (aspect <= 0.0F || box.empty()) {
         return box;
     }
 
@@ -69,7 +69,7 @@ rect contain_box(const rect &box, float aspect) {
         const float width = box.h * aspect;
 
         return {
-            .x = box.x + ((box.w - width) * 0.5f),
+            .x = box.x + ((box.w - width) * 0.5F),
             .y = box.y,
             .w = width,
             .h = box.h,
@@ -80,7 +80,7 @@ rect contain_box(const rect &box, float aspect) {
 
     return {
         .x = box.x,
-        .y = box.y + ((box.h - height) * 0.5f),
+        .y = box.y + ((box.h - height) * 0.5F),
         .w = box.w,
         .h = height,
     };
@@ -93,7 +93,7 @@ void elided_label(frame_state &frame, const rect &box, std::string_view text,
         engine::ui::make_text_style(size, tint, align, box.h);
 
     std::string elided;
-    frame.text->elide(text, style, std::max(0.0f, box.w), elided);
+    frame.text->elide(text, style, std::max(0.0F, box.w), elided);
 
     frame.text->draw(*frame.draw, elided, box, style);
 }
@@ -102,8 +102,8 @@ float dropdown_reveal(frame_state &frame, widget_id id, bool open) {
     engine::ui::widget_state &state = frame.state(id);
 
     frame.approach(state.reveal, engine::ui::glide{
-                                     .target = open ? 1.0f : 0.0f,
-                                     .speed = 14.0f,
+                                     .target = open ? 1.0F : 0.0F,
+                                     .speed = 14.0F,
                                  });
 
     return state.reveal;
@@ -219,7 +219,7 @@ rect dialog_panel(frame_state &frame, const rect &box, std::string_view title,
     const engine::ui::corners radius =
         engine::ui::uniform_corners(engine::ui::theme::panel_radius);
 
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
     frame.draw->fill_gradient(
         box, engine::ui::theme::dialog_top.scaled_alpha(alpha),
@@ -231,7 +231,7 @@ rect dialog_panel(frame_state &frame, const rect &box, std::string_view title,
 
     const float inset = dialog_padding + engine::ui::theme::stroke;
     const float content_x = box.x + inset;
-    const float content_w = box.w - (inset * 2.0f);
+    const float content_w = box.w - (inset * 2.0F);
     const float title_top = box.y + inset;
 
     engine::ui::text_style style = engine::ui::make_text_style(
@@ -273,9 +273,9 @@ rect dialog_panel(frame_state &frame, const rect &box, std::string_view title,
 dialog_action dialog_footer(frame_state &frame, const rect &area,
                             dialog_labels labels, dialog_look look,
                             widget_id confirm_id, widget_id cancel_id) {
-    const float gap = 8.0f;
+    const float gap = 8.0F;
 
-    const float width = (area.w - gap) * 0.5f;
+    const float width = (area.w - gap) * 0.5F;
 
     engine::ui::button_style primary;
     primary.primary = look.confirm_primary;

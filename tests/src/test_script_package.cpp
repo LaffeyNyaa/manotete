@@ -45,7 +45,7 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
             REQUIRE(map_rename(source, 0, "Campus").empty());
 
             bound_map.scene_add("hall",
-                                {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
+                                {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
 
             bound_map.scenes.at(0).image = "maps/Campus/hall.webp";
             music_track track;

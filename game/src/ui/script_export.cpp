@@ -76,13 +76,13 @@ constexpr std::array<std::array<int, 2>, resolution_count> resolutions{
 };
 
 constexpr std::array<int, frame_rate_count> frame_rates{{24, 30, 60}};
-constexpr float settings_width = 600.0f;
-constexpr float path_gap = 8.0f;
-constexpr float path_text_inset = 10.0f;
+constexpr float settings_width = 600.0F;
+constexpr float path_gap = 8.0F;
+constexpr float path_text_inset = 10.0F;
 
 /** Three control rows with one gap between each and above the footer. */
 const float settings_height =
-    dialog_content_top + row_gap + (3.0f * (engine::ui::row_height + row_gap)) +
+    dialog_content_top + row_gap + (3.0F * (engine::ui::row_height + row_gap)) +
     footer_gap + engine::ui::theme::modal_footer_height + dialog_padding +
     engine::ui::theme::stroke;
 
@@ -96,7 +96,7 @@ std::string sanitize_name(std::string_view name) {
             character == '/' || character == '\\' || character == ':' ||
             character == '*' || character == '?' || character == '"' ||
             character == '<' || character == '>' || character == '|' ||
-            static_cast<unsigned char>(character) < 0x20u;
+            static_cast<unsigned char>(character) < 0x20U;
 
         return bad ? '_' : character;
     });
@@ -187,7 +187,7 @@ bool target_exists(const std::string &path) {
 
 /** Fades the settings dialog out without touching a running job. */
 void dismiss_settings(video_export_session &session) {
-    session.settings.target = 0.0f;
+    session.settings.target = 0.0F;
     session.resolution_open = false;
     session.frame_rate_open = false;
     session.overwrite_pending = false;
@@ -208,9 +208,9 @@ void start_export(core::state &game, video_export_session &session) {
     chosen.height = resolutions.at(resolution_index).at(1);
     chosen.frame_rate = frame_rates.at(frame_rate_index);
     dismiss_settings(session);
-    session.progress.current = 0.0f;
-    session.progress.target = 1.0f;
-    session.shown = 0.0f;
+    session.progress.current = 0.0F;
+    session.progress.target = 1.0F;
+    session.shown = 0.0F;
     session.cancelling = false;
     session.progress_title.clear();
     session.job = std::make_shared<video::export_job>();
@@ -219,7 +219,7 @@ void start_export(core::state &game, video_export_session &session) {
         session.job->start(game, chosen);
     } catch (const std::exception &error) {
         session.job.reset();
-        session.progress.target = 0.0f;
+        session.progress.target = 0.0F;
 
         engine::core::log_error(key::logUnexpectedError, error.what());
         engine::core::log_error(key::logVideoExportFailed, chosen.path);
@@ -260,7 +260,7 @@ void draw_path_row(frame_state &frame, core::state &game, const rect &control,
     const std::string_view browse = engine::i18n::tr(key::videoExportBrowse);
 
     const float browse_width =
-        std::max(96.0f, button_width(frame, browse, {.size = 16}));
+        std::max(96.0F, button_width(frame, browse, {.size = 16}));
 
     const rect browse_box{
         .x = control.x + control.w - browse_width,
@@ -293,14 +293,14 @@ void draw_path_row(frame_state &frame, core::state &game, const rect &control,
         engine::ui::text_align::Left, control.h);
 
     frame.text->elide(session.path, style,
-                      path_box.w - (path_text_inset * 2.0f), shown,
+                      path_box.w - (path_text_inset * 2.0F), shown,
                       engine::ui::elide_side::Start);
 
     frame.text->draw(*frame.draw, shown,
                      {
                          .x = path_box.x + path_text_inset,
                          .y = path_box.y,
-                         .w = path_box.w - (path_text_inset * 2.0f),
+                         .w = path_box.w - (path_text_inset * 2.0F),
                          .h = path_box.h,
                      },
                      style);
@@ -367,14 +367,14 @@ void draw_setting_rows(frame_state &frame, core::state &game,
     fading out, so the overwrite prompt cannot outlive it. */
 void advance_export_dialogs(video_export_session &session, frame_state &frame) {
     if (!session.settings_open) {
-        session.settings.target = 0.0f;
+        session.settings.target = 0.0F;
     }
 
-    session.overwrite.target = session.overwrite_pending ? 1.0f : 0.0f;
+    session.overwrite.target = session.overwrite_pending ? 1.0F : 0.0F;
     advance_fade(frame, session.settings);
     advance_fade(frame, session.overwrite);
 
-    if (session.settings_open && session.settings.target <= 0.0f &&
+    if (session.settings_open && session.settings.target <= 0.0F &&
         session.settings.settled()) {
         session.settings_open = false;
     }
@@ -421,7 +421,7 @@ void draw_settings_footer(core::state &game, video_export_session &session,
 /** Confirms replacing the file the export would overwrite. */
 void draw_overwrite_prompt(core::state &game, video_export_session &session,
                            frame_state &frame) {
-    if (!session.overwrite_pending && session.overwrite.current <= 0.0f) {
+    if (!session.overwrite_pending && session.overwrite.current <= 0.0F) {
         return;
     }
 
@@ -473,9 +473,9 @@ void open_settings(core::state &game) {
     session.frame_rate_open = false;
     session.cancelling = false;
     session.overwrite_pending = false;
-    session.overwrite = {.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    session.settings.current = 0.0f;
-    session.settings.target = 1.0f;
+    session.overwrite = {.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    session.settings.current = 0.0F;
+    session.settings.target = 1.0F;
     session.settings_open = true;
 }
 
@@ -501,7 +501,7 @@ bool settings_open(const core::state &game) {
 
     const fade &value = game.script_view->video_export.settings;
 
-    return value.current > 0.0f || value.target > 0.0f;
+    return value.current > 0.0F || value.target > 0.0F;
 }
 
 void draw_settings(core::state &game) {
@@ -514,21 +514,21 @@ void draw_settings(core::state &game) {
 
     advance_export_dialogs(session, frame);
 
-    if (session.settings.current <= 0.0f) {
+    if (session.settings.current <= 0.0F) {
         return;
     }
 
-    const float opacity = std::min(session.settings.current, 1.0f);
+    const float opacity = std::min(session.settings.current, 1.0F);
 
     const bool prompt_shown =
-        session.overwrite_pending || session.overwrite.current > 0.0f;
+        session.overwrite_pending || session.overwrite.current > 0.0F;
 
     const bool interactive = session.settings.settled() &&
-                             session.settings.target > 0.0f && !prompt_shown;
+                             session.settings.target > 0.0F && !prompt_shown;
 
     const rect panel{
-        .x = (static_cast<float>(frame.dp_width) - settings_width) * 0.5f,
-        .y = (static_cast<float>(frame.dp_height) - settings_height) * 0.5f,
+        .x = (static_cast<float>(frame.dp_width) - settings_width) * 0.5F,
+        .y = (static_cast<float>(frame.dp_height) - settings_height) * 0.5F,
         .w = settings_width,
         .h = settings_height,
     };
@@ -574,7 +574,7 @@ void update(core::state &game) {
         return;
     }
 
-    session.progress.target = 0.0f;
+    session.progress.target = 0.0F;
 
     if (!session.progress.settled()) {
         return;

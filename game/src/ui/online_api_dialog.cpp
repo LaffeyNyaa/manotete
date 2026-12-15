@@ -15,14 +15,14 @@ using engine::ui::frame_state;
 
 namespace fields = online_config_fields;
 
-constexpr float fade_speed = 8.0f;
+constexpr float fade_speed = 8.0F;
 
 /** Advances the fade of one modal towards what its open and closing flags ask
     for. */
 void advance(frame_state &frame, online_config_modal &modal) {
     frame.approach(modal.fade,
                    engine::ui::glide{
-                       .target = modal.closing || !modal.open ? 0.0f : 1.0f,
+                       .target = modal.closing || !modal.open ? 0.0F : 1.0F,
                        .speed = fade_speed,
                    });
 }
@@ -30,13 +30,13 @@ void advance(frame_state &frame, online_config_modal &modal) {
 void advance(frame_state &frame, online_voices_modal &modal) {
     frame.approach(modal.fade,
                    engine::ui::glide{
-                       .target = modal.closing || !modal.open ? 0.0f : 1.0f,
+                       .target = modal.closing || !modal.open ? 0.0F : 1.0F,
                        .speed = fade_speed,
                    });
 
     frame.approach(modal.confirm_fade,
                    engine::ui::glide{
-                       .target = modal.confirm_open ? 1.0f : 0.0f,
+                       .target = modal.confirm_open ? 1.0F : 0.0F,
                        .speed = fade_speed,
                    });
 }
@@ -47,7 +47,7 @@ void advance(frame_state &frame, online_voices_modal &modal) {
 void release(online_config_modal &modal) {
     modal.open = false;
     modal.closing = false;
-    modal.fade = 0.0f;
+    modal.fade = 0.0F;
     modal.provider_open = false;
     modal.model_open = false;
     modal.focus_request = false;
@@ -69,9 +69,9 @@ void release(online_voices_modal &modal) {
 
     modal.open = false;
     modal.closing = false;
-    modal.fade = 0.0f;
+    modal.fade = 0.0F;
     modal.confirm_open = false;
-    modal.confirm_fade = 0.0f;
+    modal.confirm_fade = 0.0F;
     modal.api_key.clear();
     modal.ids.clear();
     modal.jobs.clear();
@@ -116,11 +116,11 @@ online_config_fields::voices voices_of(online_api_state &state,
 }
 
 bool settled(const online_config_modal &modal) {
-    return modal.fade >= 1.0f && !modal.closing;
+    return modal.fade >= 1.0F && !modal.closing;
 }
 
 bool settled(const online_voices_modal &modal) {
-    return modal.fade >= 1.0f && !modal.closing;
+    return modal.fade >= 1.0F && !modal.closing;
 }
 
 void begin_close(online_config_modal &modal) {
@@ -162,7 +162,7 @@ void online_api_dialog::open_config(core::state &game, online_api_state &state,
 
     modal.open = true;
     modal.closing = false;
-    modal.fade = 0.0f;
+    modal.fade = 0.0F;
     modal.provider_open = false;
     modal.model_open = false;
     modal.provider_index = 0;
@@ -307,14 +307,14 @@ void online_api_dialog::draw(core::state &game, online_api_state &state,
     for (online_config_modal *modal : {&state.tts, &state.mt, &state.bots}) {
         advance(frame, *modal);
 
-        if (modal->fade <= 0.0f && modal->closing) {
+        if (modal->fade <= 0.0F && modal->closing) {
             release(*modal);
         }
     }
 
     advance(frame, state.voices);
 
-    if (state.voices.fade <= 0.0f && state.voices.closing) {
+    if (state.voices.fade <= 0.0F && state.voices.closing) {
         release(state.voices);
     }
 
@@ -333,7 +333,7 @@ void online_api_dialog::draw(core::state &game, online_api_state &state,
                            voices_screen);
     }
 
-    if (state.voices.open || state.voices.confirm_fade > 0.0f) {
+    if (state.voices.open || state.voices.confirm_fade > 0.0F) {
         draw_voices_window(frame, game, state, voices_screen);
     }
 }

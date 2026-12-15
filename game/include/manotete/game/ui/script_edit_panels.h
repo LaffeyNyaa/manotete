@@ -19,14 +19,14 @@ inline constexpr std::size_t actor_fields = 3;
 
 /** The column padding and section spacing both side columns lay their content
     out with, in dp. */
-inline constexpr float panel_padding_x = 16.0f;
+inline constexpr float panel_padding_x = 16.0F;
 
-inline constexpr float panel_padding_y = 14.0f;
-inline constexpr float section_margin_top = 10.0f;
-inline constexpr float section_height = 26.0f;
-inline constexpr float section_line_height = 24.0f;
-inline constexpr float section_glyph_offset = 3.0f;
-inline constexpr float section_margin_bottom = 8.0f;
+inline constexpr float panel_padding_y = 14.0F;
+inline constexpr float section_margin_top = 10.0F;
+inline constexpr float section_height = 26.0F;
+inline constexpr float section_line_height = 24.0F;
+inline constexpr float section_glyph_offset = 3.0F;
+inline constexpr float section_margin_bottom = 8.0F;
 
 /** The scroll region the left column registers. The name lives here because a
     navigation hook outside the column has to reset the very id the column draws

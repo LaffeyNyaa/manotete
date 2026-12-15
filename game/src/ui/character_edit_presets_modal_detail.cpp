@@ -25,9 +25,9 @@ using engine::ui::rect;
 using engine::ui::text_style;
 using engine::ui::widget_key;
 
-constexpr float detail_label_max_share = 0.34f;
-constexpr float voice_label_gap = 10.0f;
-constexpr float voice_button_gap = 8.0f;
+constexpr float detail_label_max_share = 0.34F;
+constexpr float voice_label_gap = 10.0F;
+constexpr float voice_button_gap = 8.0F;
 
 /** The share the detail rows give their label, measured from the widest of
     their labels so the name and voice controls line up while the voice row
@@ -43,11 +43,11 @@ float detail_label_share(frame_state &frame, const rect &pane) {
                  frame.text->measure(
                      engine::i18n::tr(engine::i18n::key::presetsVoice), style));
 
-    if (pane.w <= 0.0f) {
-        return 0.0f;
+    if (pane.w <= 0.0F) {
+        return 0.0F;
     }
 
-    return std::clamp((widest + voice_label_gap) / pane.w, 0.0f,
+    return std::clamp((widest + voice_label_gap) / pane.w, 0.0F,
                       detail_label_max_share);
 }
 
@@ -75,7 +75,7 @@ struct preset_voice_boxes {
     rect import;
     rect remove;
     rect display;
-    float block_height = 0.0f;
+    float block_height = 0.0F;
 };
 
 preset_voice_boxes measure_preset_voice_boxes(frame_state &frame,
@@ -102,7 +102,7 @@ preset_voice_boxes measure_preset_voice_boxes(frame_state &frame,
     const float row_right = control.right();
 
     const float group =
-        play_width + import_width + remove_width + (voice_button_gap * 2.0f);
+        play_width + import_width + remove_width + (voice_button_gap * 2.0F);
 
     // A narrow pane cannot seat the three buttons and the file name in one
     // row, so the buttons drop to a second right-aligned row of their own.
@@ -114,7 +114,7 @@ preset_voice_boxes measure_preset_voice_boxes(frame_state &frame,
              : voice_top;
 
     const float block_height =
-        wrap ? (engine::ui::row_height * 2.0f) + voice_button_gap
+        wrap ? (engine::ui::row_height * 2.0F) + voice_button_gap
              : engine::ui::row_height;
 
     const rect play_box{
@@ -142,7 +142,7 @@ preset_voice_boxes measure_preset_voice_boxes(frame_state &frame,
         .x = row_left,
         .y = voice_top,
         .w = wrap ? control.w
-                  : std::max(0.0f, play_box.x - row_left - voice_button_gap),
+                  : std::max(0.0F, play_box.x - row_left - voice_button_gap),
         .h = engine::ui::row_height,
     };
 
@@ -157,7 +157,7 @@ preset_voice_boxes measure_preset_voice_boxes(frame_state &frame,
 
 void draw_preset_voice_display(frame_state &frame, const rect &display_box,
                                std::string_view voice, float alpha) {
-    if (display_box.w <= 0.0f) {
+    if (display_box.w <= 0.0F) {
         return;
     }
 
@@ -266,10 +266,10 @@ void draw_preset_detail(core::state &game, frame_state &frame,
           engine::i18n::tr(engine::i18n::key::presetsSpeech), caption_size,
           engine::ui::theme::secondary.scaled_alpha(alpha));
 
-    const row_boxes voice_probe = split_row(pane, 0.0f, {label_share});
+    const row_boxes voice_probe = split_row(pane, 0.0F, {label_share});
 
     const preset_voice_boxes probe =
-        measure_preset_voice_boxes(frame, voice_probe.control, 0.0f);
+        measure_preset_voice_boxes(frame, voice_probe.control, 0.0F);
 
     const float voice_top = body_bottom - probe.block_height;
     const float speech_top = speech_caption_top + line + field_gap;
@@ -278,7 +278,7 @@ void draw_preset_detail(core::state &game, frame_state &frame,
         .x = pane.x,
         .y = speech_top,
         .w = pane.w,
-        .h = std::max(0.0f, voice_top - speech_top - voice_gap),
+        .h = std::max(0.0F, voice_top - speech_top - voice_gap),
     };
 
     if (engine::ui::text_area(frame, widget_key("preset-speech"), speech_box,

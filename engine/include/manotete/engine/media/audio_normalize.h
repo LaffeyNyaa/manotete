@@ -14,17 +14,17 @@ inline constexpr float voice_target_rms = audio_reference_rms;
 
 /** Blocks quieter than this count as silence, so normalization never lifts a
     noise floor. */
-inline constexpr float voice_gate_rms = 0.02f;
+inline constexpr float voice_gate_rms = 0.02F;
 
 /** Loudest attenuation and boost the normalizer may apply. */
-inline constexpr float voice_min_gain = 0.30f;
+inline constexpr float voice_min_gain = 0.30F;
 
-inline constexpr float voice_max_gain = 16.0f;
+inline constexpr float voice_max_gain = 16.0F;
 
 /** Level above which a normalized sample is soft-clipped. A hard ceiling
     compressed the whole upper waveform and added harmonics, so only the slice
     that would exceed full scale is rounded off. */
-inline constexpr float voice_clip_knee = 0.95f;
+inline constexpr float voice_clip_knee = 0.95F;
 
 /** Non-silent audio an utterance must deliver before its gain locks. A single
     short chunk is usually a consonant blip, not representative loudness. */
@@ -32,13 +32,13 @@ inline constexpr std::uint32_t voice_lock_measure_ms = 50;
 
 /** Gain bounds of the per-utterance lock. Tighter than the music-wide clamp so
     one lock can never lift a quiet utterance's noise floor to a shout. */
-inline constexpr float voice_lock_min_gain = 0.25f;
+inline constexpr float voice_lock_min_gain = 0.25F;
 
-inline constexpr float voice_lock_max_gain = 4.0f;
+inline constexpr float voice_lock_max_gain = 4.0F;
 
 /** A locked gain is lowered to keep the measured peak under this level, so a
     loud onset cannot drive later samples into hard clipping. */
-inline constexpr float voice_lock_peak_ceiling = 0.99f;
+inline constexpr float voice_lock_peak_ceiling = 0.99F;
 
 /** The gain that pulls a whole block whose RMS is `rms` toward
     voice_target_rms, limited to [voice_min_gain, voice_max_gain]; 1.0 for a
@@ -73,7 +73,7 @@ struct voice_loudness_lock {
     double sum_squares = 0.0;
     double peak = 0.0;
     std::size_t measured = 0;
-    float gain = 1.0f;
+    float gain = 1.0F;
     bool locked = false;
 };
 

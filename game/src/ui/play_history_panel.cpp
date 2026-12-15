@@ -26,15 +26,15 @@
 
 namespace manotete::game::ui {
 namespace {
-constexpr float history_name_height = 28.0f;
+constexpr float history_name_height = 28.0F;
 constexpr int history_text_size = 20;
-constexpr float history_text_line = 26.0f;
-constexpr float history_entry_gap = 14.0f;
-constexpr float history_utterance_gap = 10.0f;
+constexpr float history_text_line = 26.0F;
+constexpr float history_entry_gap = 14.0F;
+constexpr float history_utterance_gap = 10.0F;
 
 constexpr int history_voice_button_size = 14;
-constexpr float history_voice_button_height = 26.0f;
-constexpr float history_voice_column_gap = 12.0f;
+constexpr float history_voice_button_height = 26.0F;
+constexpr float history_voice_column_gap = 12.0F;
 
 /** Restores the frame's interactivity when the scope exits, so a call that
     throws while a panel temporarily overrides the flag cannot leave every
@@ -110,7 +110,7 @@ history_layout_entry measure_history_entry(const play::history_line &entry,
 
     /** A broadcast line has no speaker, so it takes only its text's height;
         an empty name would leave a blank band above it. */
-    const float name_height = entry.name.empty() ? 0.0f : history_name_height;
+    const float name_height = entry.name.empty() ? 0.0F : history_name_height;
 
     const bool per_utterance =
         entry.voiced &&
@@ -145,7 +145,7 @@ history_layout_entry measure_history_entry(const play::history_line &entry,
         measured.blocks.back().text.append(notices.text);
     }
 
-    float text_height = 0.0f;
+    float text_height = 0.0F;
 
     for (std::size_t piece_index = 0; piece_index < measured.blocks.size();
          ++piece_index) {
@@ -293,7 +293,7 @@ void draw_history_block(play_state &state, frame_state &frame, const rect &body,
     const rect box{
         .x = body.x + paint.text_width + history_voice_column_gap +
              (paint.column_width - label_width),
-        .y = piece_y + std::max(0.0f, (block.height - button_height) * 0.5f),
+        .y = piece_y + std::max(0.0F, (block.height - button_height) * 0.5F),
         .w = label_width,
         .h = button_height,
     };
@@ -337,7 +337,7 @@ void draw_restored_voice(frame_state &frame, const rect &body,
     const rect box{
         .x = body.x + paint.text_width + history_voice_column_gap +
              (paint.column_width - paint.play_width),
-        .y = y + std::max(0.0f, (record_height - button_height) * 0.5f),
+        .y = y + std::max(0.0F, (record_height - button_height) * 0.5F),
         .w = paint.play_width,
         .h = button_height,
     };
@@ -358,7 +358,7 @@ void draw_history_row(play_state &state, frame_state &frame, const rect &body,
         return;
     }
 
-    const float name_height = entry.name.empty() ? 0.0f : history_name_height;
+    const float name_height = entry.name.empty() ? 0.0F : history_name_height;
 
     const engine::ui::color name_tint =
         entry.distant
@@ -453,7 +453,7 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
     const float column_width = std::max(play_width, stop_width);
 
     const float text_width =
-        std::max(1.0f, body.w - engine::ui::widget_detail::scroll_gutter -
+        std::max(1.0F, body.w - engine::ui::widget_detail::scroll_gutter -
                            column_width - history_voice_column_gap);
 
     /** The measured list survives between frames: the room's history revision
@@ -473,7 +473,7 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
                            });
 
     const float content_height =
-        std::accumulate(layout.entries.begin(), layout.entries.end(), 0.0f,
+        std::accumulate(layout.entries.begin(), layout.entries.end(), 0.0F,
                         [](float total, const history_layout_entry &measured) {
                             return total + measured.entry_height;
                         });
@@ -511,7 +511,7 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
         to the reveal is the one just painted, and the panel settles at its end
         within the fade's first frames; once the fade is over the player's own
         position is left alone. */
-    if (opacity < 1.0f && !layout.entries.empty()) {
+    if (opacity < 1.0F && !layout.entries.empty()) {
         const history_layout_entry &newest = layout.entries.back();
 
         engine::ui::scroll_reveal(frame, scroll_id, body, content_height,

@@ -34,7 +34,7 @@ using engine::ui::text_style;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 
-constexpr float thumb_size = 160.0f;
+constexpr float thumb_size = 160.0F;
 constexpr int thumb_image_radius = 9;
 
 constexpr float meta_name_top = row_gap;
@@ -52,12 +52,12 @@ constexpr float meta_thumb_top =
     meta_thumb_row_top + engine::ui::row_height + row_gap;
 
 constexpr float meta_music_top =
-    meta_thumb_top + thumb_size + (engine::ui::theme::stroke * 2.0f) + row_gap;
+    meta_thumb_top + thumb_size + (engine::ui::theme::stroke * 2.0F) + row_gap;
 
 constexpr float meta_spawn_top =
     meta_music_top + engine::ui::row_height + row_gap;
 
-constexpr float meta_empty_gap = 8.0f;
+constexpr float meta_empty_gap = 8.0F;
 
 /** Shows the localized reason a rename was rejected in the shared error dialog
     and clears the inline message, which remains for the editor's other
@@ -161,7 +161,7 @@ meta_heights measure_meta(frame_state &frame, const data::map &map_data,
          frame.text->line_height(background_style)) +
         (static_cast<float>(meta_background_lines - 1) *
          background_style.line_gap) +
-        (2.0f * engine::ui::text_box_padding_y);
+        (2.0F * engine::ui::text_box_padding_y);
 
     float background_top = meta_spawn_top + engine::ui::row_height + row_gap;
 
@@ -180,7 +180,7 @@ meta_heights measure_meta(frame_state &frame, const data::map &map_data,
 
     const float message_height =
         message.empty()
-            ? 0.0f
+            ? 0.0F
             : frame.text->measure_height(message, message_style, area.w);
 
     const float message_top = content_height + row_gap;
@@ -204,7 +204,7 @@ void draw_name_field(core::state &game, frame_state &frame, map_state &view,
                      data::map &map_data, const rect &area, float top) {
     const row_boxes name_row = split_row(area, top + meta_name_top);
 
-    field_label(frame, name_row.label, tr(engine::i18n::key::mapName), 1.0f,
+    field_label(frame, name_row.label, tr(engine::i18n::key::mapName), 1.0F,
                 field_caption_shift);
 
     const engine::ui::text_input_result name_result =
@@ -247,8 +247,8 @@ void draw_thumb_block(core::state &game, frame_state &frame, map_state &view,
     const rect thumb{
         .x = area.x,
         .y = top + meta_thumb_top,
-        .w = thumb_size + (engine::ui::theme::stroke * 2.0f),
-        .h = thumb_size + (engine::ui::theme::stroke * 2.0f),
+        .w = thumb_size + (engine::ui::theme::stroke * 2.0F),
+        .h = thumb_size + (engine::ui::theme::stroke * 2.0F),
     };
 
     frame.draw->fill_rounded(
@@ -323,7 +323,7 @@ void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
     const row_boxes spawn_row = split_row(area, top + meta_spawn_top);
 
     field_label(frame, spawn_row.label, tr(engine::i18n::key::mapSpawnPoint),
-                1.0f, field_caption_shift);
+                1.0F, field_caption_shift);
 
     const int scene_count = static_cast<int>(map_data.scenes.size());
     int selected = std::clamp(map_data.spawn_scene, 0, scene_count - 1);
@@ -334,7 +334,7 @@ void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
         map_data.scenes.at(static_cast<std::size_t>(selected)).name,
         view.spawn_open);
 
-    if (!view.spawn_open && frame.state(spawn_id).reveal <= 0.0f) {
+    if (!view.spawn_open && frame.state(spawn_id).reveal <= 0.0F) {
         return;
     }
 
@@ -415,7 +415,7 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
 
     const auto muted_height_for = [&](float width) {
         if (!map_data.scenes.empty()) {
-            return 0.0f;
+            return 0.0F;
         }
 
         text_style style = engine::ui::make_text_style(

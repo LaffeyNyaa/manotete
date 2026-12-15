@@ -8,7 +8,7 @@ namespace manotete::engine::media {
 /** One-pole low-pass state of a voice heard through a wall. Every utterance
     keeps its own so one voice's filter tail never leaks into another's. */
 struct wall_filter {
-    float state = 0.0f;
+    float state = 0.0F;
 };
 
 enum class reverb_send : std::uint8_t {
@@ -53,7 +53,7 @@ class voice_reverb {
         sample instead. `filter` belongs to that voice. `wet_gain` scales only
         the reverb send, leaving the returned dry sample unchanged. */
     float send(float sample, reverb_send mode, wall_filter &filter,
-               float wet_gain = 1.0f);
+               float wet_gain = 1.0F);
 
     /** Advances both units by one frame and adds their wet returns to
         `stereo`; call once per output frame, after every `send`. */

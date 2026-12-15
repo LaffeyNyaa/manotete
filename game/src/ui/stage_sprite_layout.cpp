@@ -8,8 +8,8 @@ engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
                                   const sprite_fit &fit, bool humanoid) {
     float aspect = fit.aspect;
 
-    if (aspect <= 0.0f) {
-        aspect = 1.0f;
+    if (aspect <= 0.0F) {
+        aspect = 1.0F;
     }
 
     float height = viewport.h * play::stage_motion::sprite_scale;
@@ -28,11 +28,11 @@ engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
     }
 
     if (!humanoid) {
-        top = viewport.y + ((viewport.h - height) * 0.5f);
+        top = viewport.y + ((viewport.h - height) * 0.5F);
     }
 
     return {
-        .x = viewport.x + (viewport.w * fit.center_x) - (width * 0.5f),
+        .x = viewport.x + (viewport.w * fit.center_x) - (width * 0.5F),
         .y = top,
         .w = width,
         .h = height,

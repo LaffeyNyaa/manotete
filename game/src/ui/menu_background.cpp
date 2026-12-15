@@ -43,7 +43,7 @@ constexpr double camera_interval_seconds = 5.0;
 
 /** The watched-scene switch fades through black over the same duration as the
     played game's scene transition. */
-constexpr float scene_fade_seconds = 0.35f;
+constexpr float scene_fade_seconds = 0.35F;
 
 /** Silence that has to follow an audible voice before the camera may leave the
     scene, so a line is never cut in the middle. */
@@ -79,7 +79,7 @@ struct menu_background::impl {
     double no_voice_elapsed = 0.0;
 
     scene_fade_phase scene_fade = scene_fade_phase::None;
-    float scene_fade_alpha = 0.0f;
+    float scene_fade_alpha = 0.0F;
     int pending_scene = -1;
 
     menu_subtitle subtitle;
@@ -233,7 +233,7 @@ struct menu_background::impl {
         pending_scene = next;
 
         scene_fade = scene_fade_phase::Out;
-        scene_fade_alpha = 0.0f;
+        scene_fade_alpha = 0.0F;
     }
 
     /** Fades the watched scene out, switches it at full black once the playback
@@ -246,10 +246,10 @@ struct menu_background::impl {
             break;
 
         case scene_fade_phase::Out:
-            scene_fade_alpha = std::min(1.0f, scene_fade_alpha + step);
+            scene_fade_alpha = std::min(1.0F, scene_fade_alpha + step);
 
-            if (scene_fade_alpha >= 1.0f) {
-                scene_fade_alpha = 1.0f;
+            if (scene_fade_alpha >= 1.0F) {
+                scene_fade_alpha = 1.0F;
                 scene_fade = scene_fade_phase::Black;
 
                 switch_ms = position_ms();
@@ -272,10 +272,10 @@ struct menu_background::impl {
             break;
 
         case scene_fade_phase::In:
-            scene_fade_alpha = std::max(0.0f, scene_fade_alpha - step);
+            scene_fade_alpha = std::max(0.0F, scene_fade_alpha - step);
 
-            if (scene_fade_alpha <= 0.0f) {
-                scene_fade_alpha = 0.0f;
+            if (scene_fade_alpha <= 0.0F) {
+                scene_fade_alpha = 0.0F;
                 scene_fade = scene_fade_phase::None;
             }
 

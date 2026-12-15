@@ -22,7 +22,7 @@ constexpr int import_thumbnail_edge = 640;
 constexpr double import_min_seconds = 5.0;
 constexpr double import_max_seconds = 60.0;
 constexpr int import_min_rate = 16000;
-constexpr float import_quality = 90.0f;
+constexpr float import_quality = 90.0F;
 
 /** Swaps a converted temporary file in as `target`, so a rejected conversion
     never truncates or deletes the file it would have replaced. */
@@ -115,7 +115,7 @@ void import_voice(import_job &job) {
 
     std::string_view reason;
 
-    if (!size.has_value() || *size == 0u) {
+    if (!size.has_value() || *size == 0U) {
         reason = engine::i18n::key::errSaveFailed;
     } else if (*size > max_voice_bytes) {
         reason = engine::i18n::key::errVoiceTooLarge;
@@ -166,9 +166,9 @@ void import_voice_custom(import_job &job) {
 
             for (std::size_t index = 0; index < frames; ++index) {
                 clip.samples.at(index) =
-                    (stereo.samples.at(index * 2u) +
-                     stereo.samples.at((index * 2u) + 1u)) *
-                    0.5f;
+                    (stereo.samples.at(index * 2U) +
+                     stereo.samples.at((index * 2U) + 1U)) *
+                    0.5F;
             }
         } else {
             clip = engine::media::decode(job.source);
@@ -205,7 +205,7 @@ void import_voice_custom(import_job &job) {
     const std::optional<std::size_t> size =
         engine::platform::file::size(staged);
 
-    if (!size.has_value() || *size == 0u) {
+    if (!size.has_value() || *size == 0U) {
         engine::platform::file::remove(staged);
         job.failure = engine::i18n::key::errSaveFailed;
         return;
@@ -240,7 +240,7 @@ void import_music(import_job &job) {
     const std::optional<std::size_t> size =
         engine::platform::file::size(job.source);
 
-    if (!size.has_value() || *size == 0u) {
+    if (!size.has_value() || *size == 0U) {
         job.failure = engine::i18n::key::errMusicSpec;
         return;
     }
@@ -280,7 +280,7 @@ void import_music(import_job &job) {
     }
 
     try {
-        engine::media::encode_ogg(staged, clip, 1u);
+        engine::media::encode_ogg(staged, clip, 1U);
     } catch (const std::exception &) {
         engine::platform::file::remove(staged);
         job.failure = engine::i18n::key::errSaveFailed;
@@ -310,7 +310,7 @@ std::string random_music_id() {
     id.reserve(16);
 
     for (int byte = 0; byte < 8; ++byte) {
-        id += std::format("{:02x}", device() & 0xFFu);
+        id += std::format("{:02x}", device() & 0xFFU);
     }
 
     return id;

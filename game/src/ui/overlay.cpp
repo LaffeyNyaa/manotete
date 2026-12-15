@@ -45,26 +45,26 @@ struct interactivity_scope {
     interactivity_scope &operator=(interactivity_scope &&) = delete;
 };
 
-constexpr float hud_margin = 16.0f;
-constexpr float hud_top = 18.0f;
-constexpr float hud_width = 240.0f;
+constexpr float hud_margin = 16.0F;
+constexpr float hud_top = 18.0F;
+constexpr float hud_width = 240.0F;
 constexpr int hud_size = 18;
 
-constexpr float panel_width = 380.0f;
-constexpr float modal_text_line = 24.0f;
-constexpr float modal_buttons_gap = 16.0f;
-constexpr float track_gap = 12.0f;
-constexpr float track_height = 26.0f;
-constexpr float import_flow_speed = 0.65f;
-constexpr float import_flow_fraction = 0.3f;
+constexpr float panel_width = 380.0F;
+constexpr float modal_text_line = 24.0F;
+constexpr float modal_buttons_gap = 16.0F;
+constexpr float track_gap = 12.0F;
+constexpr float track_height = 26.0F;
+constexpr float import_flow_speed = 0.65F;
+constexpr float import_flow_fraction = 0.3F;
 
 void draw_hud(core::state &game, overlay_state &state) {
     frame_state &frame = game.ui->frame();
 
-    state.hud_fade.target = game.settings.show_fps ? 1.0f : 0.0f;
+    state.hud_fade.target = game.settings.show_fps ? 1.0F : 0.0F;
     advance_fade(frame, state.hud_fade);
 
-    if (state.hud_fade.current <= 0.0f) {
+    if (state.hud_fade.current <= 0.0F) {
         return;
     }
 
@@ -77,7 +77,7 @@ void draw_hud(core::state &game, overlay_state &state) {
         .x = static_cast<float>(frame.dp_width) - hud_margin - hud_width,
         .y = hud_top,
         .w = hud_width,
-        .h = static_cast<float>(hud_size) * 1.3f,
+        .h = static_cast<float>(hud_size) * 1.3F,
     };
 
     label(frame, box, text, hud_size,
@@ -147,9 +147,9 @@ void draw_busy(core::state &game, overlay_state &state) {
                        radius, engine::ui::theme::stroke);
 
     game.import_phase =
-        std::fmod(game.import_phase + (frame.dt * import_flow_speed), 1.0f);
+        std::fmod(game.import_phase + (frame.dt * import_flow_speed), 1.0F);
 
-    const float sweep = 1.0f - std::fabs(1.0f - (2.0f * game.import_phase));
+    const float sweep = 1.0F - std::fabs(1.0F - (2.0F * game.import_phase));
     const float bar_width = track.w * import_flow_fraction;
 
     const rect bar{
@@ -176,9 +176,9 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
     const float footer_height = engine::ui::theme::modal_footer_height;
 
     const float probe_width = std::max(
-        1.0f, std::min(panel_width, static_cast<float>(frame.dp_width) -
-                                        (modal_margin * 2.0f)) -
-                  (inset * 2.0f));
+        1.0F, std::min(panel_width, static_cast<float>(frame.dp_width) -
+                                        (modal_margin * 2.0F)) -
+                  (inset * 2.0F));
 
     text_style style = engine::ui::make_text_style(
         engine::ui::theme::body_size,
@@ -201,7 +201,7 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
     const rect content = dialog_panel(frame, panel, state.error_title, alpha);
 
     if (content.w != text_width) {
-        text_width = std::max(1.0f, content.w);
+        text_width = std::max(1.0F, content.w);
 
         text_height =
             frame.text->measure_height(state.error_message, style, text_width);
@@ -214,7 +214,7 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
         .x = content.x,
         .y = content.y,
         .w = content.w,
-        .h = std::max(0.0f, content.bottom() - footer_height -
+        .h = std::max(0.0F, content.bottom() - footer_height -
                                 modal_buttons_gap - content.y),
     };
 
@@ -271,8 +271,8 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
 bool overlay_blocking(const core::state &game) {
     // A dialog that is still fading out keeps the screen below non-interactive
     // too, or a click would pass through the translucent panel.
-    if (game.overlays != nullptr && (game.overlays->busy.current > 0.0f ||
-                                     game.overlays->error.current > 0.0f)) {
+    if (game.overlays != nullptr && (game.overlays->busy.current > 0.0F ||
+                                     game.overlays->error.current > 0.0F)) {
         return true;
     }
 
@@ -308,8 +308,8 @@ void draw_overlays(core::state &game) {
 
     latch_busy_kind(state, busy, game.package_export_busy);
 
-    state.busy.target = busy ? 1.0f : 0.0f;
-    state.error.target = error ? 1.0f : 0.0f;
+    state.busy.target = busy ? 1.0F : 0.0F;
+    state.error.target = error ? 1.0F : 0.0F;
     advance_fade(frame, state.busy);
     advance_fade(frame, state.error);
 
@@ -327,9 +327,9 @@ void draw_overlays(core::state &game) {
         }
     }
 
-    if (state.busy.current > 0.0f) {
+    if (state.busy.current > 0.0F) {
         frame.popups.emplace_back([&game, &state] { draw_busy(game, state); });
-    } else if (state.error.current > 0.0f) {
+    } else if (state.error.current > 0.0F) {
         frame.popups.emplace_back([&game, &state, interactive = error] {
             draw_error(game, state, interactive);
         });
@@ -344,7 +344,7 @@ void draw_overlays(core::state &game) {
 
 void clear_departed_screen_dialogs(core::state &game) {
     game.return_menu_confirm_open = false;
-    game.return_menu_confirm_alpha = 0.0f;
+    game.return_menu_confirm_alpha = 0.0F;
 
     game.delete_confirm_open = false;
     game.delete_type = core::delete_kind::None;
@@ -361,8 +361,8 @@ void clear_departed_screen_dialogs(core::state &game) {
     }
 
     const auto reset_dialog = [](fade &value) {
-        value.current = 0.0f;
-        value.target = 0.0f;
+        value.current = 0.0F;
+        value.target = 0.0F;
     };
 
     if (game.editor_view != nullptr) {
@@ -416,7 +416,7 @@ void clear_departed_screen_dialogs(core::state &game) {
         view.delete_text.clear();
         view.refreshed = false;
         view.leave_pending = false;
-        view.click_timer = 0.0f;
+        view.click_timer = 0.0F;
         view.click_index = static_cast<std::size_t>(-1);
     }
 }

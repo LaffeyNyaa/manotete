@@ -60,17 +60,17 @@ audio_format detect_audio_format(const std::string &path) {
 
     const core::const_byte_span head = std::as_bytes(std::span{prefix});
 
-    if (starts_with(head, 0u, "RIFF") && starts_with(head, 8u, "WAVE")) {
+    if (starts_with(head, 0U, "RIFF") && starts_with(head, 8U, "WAVE")) {
         return audio_format::Wav;
     }
 
-    if (starts_with(head, 0u, "OggS")) {
+    if (starts_with(head, 0U, "OggS")) {
         return audio_format::Ogg;
     }
 
-    if (starts_with(head, 0u, "ID3") ||
-        (prefix.size() >= 2u && prefix.at(0) == 0xFFu &&
-         (prefix.at(1) & 0xE0u) == 0xE0u)) {
+    if (starts_with(head, 0U, "ID3") ||
+        (prefix.size() >= 2U && prefix.at(0) == 0xFFU &&
+         (prefix.at(1) & 0xE0U) == 0xE0U)) {
         return audio_format::Mp3;
     }
 

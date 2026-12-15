@@ -23,15 +23,15 @@ namespace manotete::engine::ui {
 namespace {
 constexpr int bake_pixels_per_em = 48;
 constexpr int spread_texels = 6;
-constexpr std::uint32_t missing_codepoint = 0x003Fu;
+constexpr std::uint32_t missing_codepoint = 0x003FU;
 } // namespace
 
 struct text_rasterizer::impl {
     /** One opened face with the vertical metrics read once at the bake size. */
     struct slot {
         FT_Face face = nullptr;
-        float ascent = 0.0f;
-        float descent = 0.0f;
+        float ascent = 0.0F;
+        float descent = 0.0F;
     };
 
     FT_Library library = nullptr;
@@ -101,10 +101,10 @@ struct text_rasterizer::impl {
         entry.face = face;
 
         entry.ascent =
-            static_cast<float>(face->size->metrics.ascender) / 64.0f / unit;
+            static_cast<float>(face->size->metrics.ascender) / 64.0F / unit;
 
         entry.descent =
-            -static_cast<float>(face->size->metrics.descender) / 64.0f / unit;
+            -static_cast<float>(face->size->metrics.descender) / 64.0F / unit;
 
         slots.push_back(entry);
         opened.push_back(blob.get());
@@ -184,12 +184,12 @@ text_rasterizer::operator=(text_rasterizer &&rasterizer) noexcept = default;
 
 float text_rasterizer::ascent_em(font_face face) const {
     const std::optional<std::size_t> selected = impl_->slot_for(face);
-    return selected.has_value() ? impl_->slots.at(*selected).ascent : 0.0f;
+    return selected.has_value() ? impl_->slots.at(*selected).ascent : 0.0F;
 }
 
 float text_rasterizer::descent_em(font_face face) const {
     const std::optional<std::size_t> selected = impl_->slot_for(face);
-    return selected.has_value() ? impl_->slots.at(*selected).descent : 0.0f;
+    return selected.has_value() ? impl_->slots.at(*selected).descent : 0.0F;
 }
 
 font_face text_rasterizer::canonical_face(font_face face) const {
@@ -223,7 +223,7 @@ bool text_rasterizer::bake(font_face face, std::uint32_t codepoint,
 
     if (index == 0) {
         if (codepoint == missing_codepoint) {
-            out.advance = 0.5f;
+            out.advance = 0.5F;
             return true;
         }
 
@@ -242,14 +242,14 @@ bool text_rasterizer::bake(font_face face, std::uint32_t codepoint,
 
     if (FT_Load_Glyph(selected, index, FT_LOAD_RENDER | FT_LOAD_NO_HINTING) !=
         0) {
-        out.advance = 0.5f;
+        out.advance = 0.5F;
         return true;
     }
 
     const FT_GlyphSlot slot = selected->glyph;
     const auto unit = static_cast<float>(bake_pixels_per_em);
 
-    out.advance = static_cast<float>(slot->advance.x) / 64.0f / unit;
+    out.advance = static_cast<float>(slot->advance.x) / 64.0F / unit;
 
     const FT_Bitmap &bitmap = slot->bitmap;
 
@@ -314,12 +314,12 @@ float text_rasterizer::advance_em(font_face face, std::uint32_t codepoint) {
         impl_->resolve(face, codepoint);
 
     if (!resolved.has_value()) {
-        return 0.5f;
+        return 0.5F;
     }
 
     if (resolved->index == 0) {
         if (codepoint == missing_codepoint) {
-            return 0.5f;
+            return 0.5F;
         }
 
         return advance_em(face, missing_codepoint);
@@ -327,10 +327,10 @@ float text_rasterizer::advance_em(font_face face, std::uint32_t codepoint) {
 
     if (FT_Load_Glyph(resolved->face, resolved->index, FT_LOAD_NO_HINTING) !=
         0) {
-        return 0.5f;
+        return 0.5F;
     }
 
-    return static_cast<float>(resolved->face->glyph->advance.x) / 64.0f /
+    return static_cast<float>(resolved->face->glyph->advance.x) / 64.0F /
            static_cast<float>(bake_pixels_per_em);
 }
 } // namespace manotete::engine::ui

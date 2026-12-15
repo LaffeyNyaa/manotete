@@ -29,7 +29,7 @@ struct export_line {
         line selects different music. */
     std::string music_path;
 
-    float music_gain = 1.0f;
+    float music_gain = 1.0F;
 
     /** Map scene the line is shown in, or -1 when it has none. */
     int scene = -1;
@@ -44,8 +44,8 @@ struct export_line {
 struct export_plan {
     std::vector<export_line> lines;
     int frame_rate = 30;
-    float voice_volume = 1.0f;
-    float music_volume = 0.05f;
+    float voice_volume = 1.0F;
+    float music_volume = 0.05F;
 
     /** Where the interleaved 48 kHz stereo 16-bit PCM is written. */
     std::string pcm_path;
@@ -99,7 +99,7 @@ struct audio_result {
         unlike the other fields it is read before the worker finishes. A plain
         float would race between those threads, while this single independent
         number needs no ordering beyond a relaxed atomic. */
-    std::atomic<float> progress{0.0f};
+    std::atomic<float> progress{0.0F};
 };
 
 /** Decodes every voice and music track, applies the scene indoor echo, and

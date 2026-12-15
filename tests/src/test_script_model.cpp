@@ -49,7 +49,7 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
         data::map &bound_map = user_store.map_create();
 
         const int hall = bound_map.scene_add(
-            "hall", {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
+            "hall", {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
 
         bound_map.scenes.at(hall).image = "scenes/hall.webp";
 

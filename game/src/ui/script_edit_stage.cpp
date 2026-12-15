@@ -165,10 +165,10 @@ void advance_export_fade(script_state &state, bool fading_in) {
         static_cast<float>(state.stage_fade.frames) / static_cast<float>(limit);
 
     if (fading_in) {
-        state.stage_fade.alpha = std::min(1.0f, progress);
+        state.stage_fade.alpha = std::min(1.0F, progress);
 
         if (state.stage_fade.frames >= limit) {
-            state.stage_fade.alpha = 1.0f;
+            state.stage_fade.alpha = 1.0F;
             state.stage_fade.phase = stage_fade_phase::Out;
             state.stage_fade.frames = 0;
         }
@@ -176,10 +176,10 @@ void advance_export_fade(script_state &state, bool fading_in) {
         return;
     }
 
-    state.stage_fade.alpha = std::max(0.0f, 1.0f - progress);
+    state.stage_fade.alpha = std::max(0.0F, 1.0F - progress);
 
     if (state.stage_fade.frames >= limit) {
-        state.stage_fade.alpha = 0.0f;
+        state.stage_fade.alpha = 0.0F;
         state.stage_fade.phase = stage_fade_phase::None;
         state.stage_fade.frames = 0;
     }
@@ -201,8 +201,8 @@ void advance_stage_fade(script_state &state, float dt) {
     if (fading_in) {
         state.stage_fade.alpha += dt / play::stage_motion::scene_fade_seconds;
 
-        if (state.stage_fade.alpha >= 1.0f) {
-            state.stage_fade.alpha = 1.0f;
+        if (state.stage_fade.alpha >= 1.0F) {
+            state.stage_fade.alpha = 1.0F;
             state.stage_fade.phase = stage_fade_phase::Out;
         }
 
@@ -211,8 +211,8 @@ void advance_stage_fade(script_state &state, float dt) {
 
     state.stage_fade.alpha -= dt / play::stage_motion::scene_fade_seconds;
 
-    if (state.stage_fade.alpha <= 0.0f) {
-        state.stage_fade.alpha = 0.0f;
+    if (state.stage_fade.alpha <= 0.0F) {
+        state.stage_fade.alpha = 0.0F;
         state.stage_fade.phase = stage_fade_phase::None;
     }
 }
@@ -300,7 +300,7 @@ void run_preview_flow(core::state &game, frame_state &frame,
     }
 
     if (!state.preview_typer.complete()) {
-        state.preview_timer = 0.0f;
+        state.preview_timer = 0.0F;
         return;
     }
 
@@ -401,14 +401,14 @@ void draw_script_edit_stage(core::state &game) {
     draw_stage_background(game, frame, state, draw_image);
 
     const float sprite_opacity =
-        fade_active ? 1.0f - state.stage_fade.alpha : 1.0f;
+        fade_active ? 1.0F - state.stage_fade.alpha : 1.0F;
 
     draw_stage_sprites(game, frame, state, draw_line, sprite_opacity);
 
-    if (fade_active && state.stage_fade.alpha > 0.0f) {
+    if (fade_active && state.stage_fade.alpha > 0.0F) {
         const engine::ui::rect screen{
-            .x = 0.0f,
-            .y = 0.0f,
+            .x = 0.0F,
+            .y = 0.0F,
             .w = static_cast<float>(frame.dp_width),
             .h = static_cast<float>(frame.dp_height),
         };
@@ -420,7 +420,7 @@ void draw_script_edit_stage(core::state &game) {
                 .g = 0,
                 .b = 0,
                 .a = static_cast<std::uint8_t>(
-                    std::clamp(state.stage_fade.alpha, 0.0f, 1.0f) * 255.0f),
+                    std::clamp(state.stage_fade.alpha, 0.0F, 1.0F) * 255.0F),
             });
     }
 

@@ -16,11 +16,11 @@ struct baked_glyph {
     font_face face = font_face::Body;
     std::uint32_t codepoint = 0;
     bool visible = false;
-    float advance = 0.0f;
-    float width = 0.0f;
-    float height = 0.0f;
-    float bearing_x = 0.0f;
-    float bearing_y = 0.0f;
+    float advance = 0.0F;
+    float width = 0.0F;
+    float height = 0.0F;
+    float bearing_x = 0.0F;
+    float bearing_y = 0.0F;
     int texel_width = 0;
     int texel_height = 0;
     std::vector<std::uint8_t> texels;

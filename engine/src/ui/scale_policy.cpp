@@ -6,7 +6,7 @@
 namespace manotete::engine::ui {
 float target_ui_scale(int pixel_width, int pixel_height) {
     if (pixel_width <= 0 || pixel_height <= 0) {
-        return 1.0f;
+        return 1.0F;
     }
 
     const float scale =
@@ -20,7 +20,7 @@ viewport_inset target_viewport_inset(const rect &safe_area, int pixel_width,
                                      int pixel_height, float scale) {
     viewport_inset result;
 
-    if (pixel_width <= 0 || pixel_height <= 0 || !(scale > 0.0f)) {
+    if (pixel_width <= 0 || pixel_height <= 0 || !(scale > 0.0F)) {
         return result;
     }
 
@@ -29,8 +29,8 @@ viewport_inset target_viewport_inset(const rect &safe_area, int pixel_width,
 
     // A rectangle that cannot be trusted says nothing about this window, so the
     // layout keeps the whole surface rather than inventing a protected edge.
-    if (safe_area.w <= 0.0f || safe_area.h <= 0.0f || safe_area.x < 0.0f ||
-        safe_area.y < 0.0f || safe_area.right() > width ||
+    if (safe_area.w <= 0.0F || safe_area.h <= 0.0F || safe_area.x < 0.0F ||
+        safe_area.y < 0.0F || safe_area.right() > width ||
         safe_area.bottom() > height) {
         return result;
     }

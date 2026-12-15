@@ -6,7 +6,7 @@ namespace manotete::game::ui {
 struct settings_state {
     int tab = 0;
     int pending_tab = -1;
-    float tab_fade = 1.0f;
+    float tab_fade = 1.0F;
     bool language_open = false;
     bool display_open = false;
 };

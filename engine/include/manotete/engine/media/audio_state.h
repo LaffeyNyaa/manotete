@@ -26,11 +26,11 @@ struct audio_state {
     SDL_Mutex *lock = nullptr;
     std::deque<voice_channel> channels;
     std::array<float, 3> listener_position{};
-    float listener_yaw = 0.0f;
+    float listener_yaw = 0.0F;
     std::uint64_t listener_context = 0;
     voice_rule rule;
-    float music_volume = 0.05f;
-    float voice_volume = 1.0f;
+    float music_volume = 0.05F;
+    float voice_volume = 1.0F;
     voice_reverb reverb;
     std::vector<float> mix_buffer;
     music_playback music;

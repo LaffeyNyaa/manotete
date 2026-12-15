@@ -37,8 +37,8 @@ using engine::ui::text_align;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 
-constexpr float preview_height = 220.0f;
-constexpr float expression_panel_width = 460.0f;
+constexpr float preview_height = 220.0F;
+constexpr float expression_panel_width = 460.0F;
 
 void open_expression_modal(core::state &game, character_state &view,
                            bool is_new, std::size_t index) {
@@ -116,9 +116,9 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
         engine::ui::make_text_style(18, engine::ui::theme::body_text);
 
     const float message_line = frame.text->line_height(message_style);
-    const float message_block = has_message ? body_gap + message_line : 0.0f;
+    const float message_block = has_message ? body_gap + message_line : 0.0F;
 
-    const float body_content = 8.0f + engine::ui::row_height + body_gap +
+    const float body_content = 8.0F + engine::ui::row_height + body_gap +
                                preview_height + body_gap +
                                engine::ui::row_height + message_block;
 
@@ -127,7 +127,7 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
                          dialog_padding + engine::ui::theme::stroke;
 
     const float alpha = engine::ui::modal_alpha(opacity);
-    const bool ready = interactive && alpha >= 1.0f;
+    const bool ready = interactive && alpha >= 1.0F;
 
     const rect box =
         engine::ui::panel_box(frame, {
@@ -152,7 +152,7 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
         .x = content.x,
         .y = content.y,
         .w = content.w,
-        .h = std::max(0.0f, footer_top - content.y),
+        .h = std::max(0.0F, footer_top - content.y),
     };
 
     const float offset = engine::ui::scroll_area(
@@ -168,7 +168,7 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
         .h = view.h,
     };
 
-    const float row_top = content.y + 8.0f - offset;
+    const float row_top = content.y + 8.0F - offset;
     const row_boxes row = split_row(track, row_top);
 
     field_label(frame, row.label,
@@ -208,7 +208,7 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
                     .r = 255,
                     .g = 255,
                     .b = 255,
-                    .a = static_cast<std::uint8_t>(alpha * 255.0f),
+                    .a = static_cast<std::uint8_t>(alpha * 255.0F),
                 };
 
                 frame.draw->image(texture, target, style, aspect);
@@ -292,10 +292,10 @@ void draw_expressions(core::state &game, frame_state &frame,
     };
 
     if (!assets_ready) {
-        view.expressions_fade.current = 0.0f;
-        view.expressions_fade.target = 0.0f;
+        view.expressions_fade.current = 0.0F;
+        view.expressions_fade.target = 0.0F;
     } else {
-        view.expressions_fade.target = 1.0f;
+        view.expressions_fade.target = 1.0F;
     }
 
     advance_fade(frame, view.expressions_fade);
@@ -306,9 +306,9 @@ void draw_expressions(core::state &game, frame_state &frame,
 
         label(frame,
               {
-                  .x = grid_area.x + 24.0f,
-                  .y = grid_area.y + 24.0f,
-                  .w = grid_area.w - 48.0f,
+                  .x = grid_area.x + 24.0F,
+                  .y = grid_area.y + 24.0F,
+                  .w = grid_area.w - 48.0F,
                   .h = line,
               },
               engine::i18n::tr(engine::i18n::key::loadingTitle), 18,
@@ -337,7 +337,7 @@ void draw_expressions(core::state &game, frame_state &frame,
                 card.image_aspect =
                     width > 0 && height > 0
                         ? static_cast<float>(width) / static_cast<float>(height)
-                        : 1.0f;
+                        : 1.0F;
 
                 card.fit = card_fit::Contain;
                 card.deletable = true;

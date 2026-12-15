@@ -88,7 +88,7 @@ TEST_CASE("resource accounting, cache trust and index lookups",
                                 std::as_bytes(cells.first(first)), &done));
 
     store.reset_download(idx);
-    REQUIRE(store.received_bytes() == 0u);
+    REQUIRE(store.received_bytes() == 0U);
 
     REQUIRE(store.receive_chunk(idx, {0, 2, sz}, 0,
                                 std::as_bytes(cells.first(first)), &done));

@@ -29,7 +29,7 @@ map test_map() {
     map level;
 
     for (const char *name : {"a", "b", "c", "d"}) {
-        level.scene_add(name, {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
+        level.scene_add(name, {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
     }
 
     level.scene_add_adjacent(0, 1);

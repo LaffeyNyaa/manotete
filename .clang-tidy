@@ -13,5 +13,4 @@ Checks: >-
   portability-*,
   concurrency-*
 CheckOptions:
-  readability-uppercase-literal-suffix.NewSuffixes: 'f;u'
   readability-function-cognitive-complexity.IgnoreMacros: 'true'

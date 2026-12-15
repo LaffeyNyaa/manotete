@@ -29,16 +29,16 @@ using engine::ui::button_style;
 using engine::ui::text_align;
 using engine::ui::text_style;
 
-constexpr float hud_side = 24.0f;
-constexpr float hud_top = 18.0f;
-constexpr float hud_height = 34.0f;
-constexpr float hud_gap = 8.0f;
-constexpr float hud_action_gap = 6.0f;
-constexpr float hud_top_minimum = 124.0f;
+constexpr float hud_side = 24.0F;
+constexpr float hud_top = 18.0F;
+constexpr float hud_height = 34.0F;
+constexpr float hud_gap = 8.0F;
+constexpr float hud_action_gap = 6.0F;
+constexpr float hud_top_minimum = 124.0F;
 constexpr int hud_size = 16;
 
-constexpr float text_shadow_offset = 1.0f;
-constexpr float time_shadow_alpha = 0.55f;
+constexpr float text_shadow_offset = 1.0F;
+constexpr float time_shadow_alpha = 0.55F;
 
 /** Paints the black offset copy that shadows the line drawn after it; the copy
     reuses the caller's box and style, so its glyphs land on the same pixels. */
@@ -101,13 +101,13 @@ void measure_hud(core::state &game, frame_state &frame, play_state &state) {
         });
 
     state.hud.pause.at(0) = std::max(
-        hud_height * 2.0f,
+        hud_height * 2.0F,
         button_width(frame,
                      engine::i18n::tr(engine::i18n::key::playButtonPause),
                      {.size = hud_size}));
 
     state.hud.pause.at(1) = std::max(
-        hud_height * 2.0f,
+        hud_height * 2.0F,
         button_width(frame,
                      engine::i18n::tr(engine::i18n::key::playButtonResume),
                      {.size = hud_size}));
@@ -153,7 +153,7 @@ std::array<float, 5> hud_action_lefts(const play_state &state,
     std::array<float, 5> lefts{};
 
     for (int row = 0; row < rows.count; ++row) {
-        float run = 0.0f;
+        float run = 0.0F;
         int items = 0;
 
         for (std::size_t index = 0; index < rows.row.size(); ++index) {
@@ -186,7 +186,7 @@ std::array<float, 5> hud_action_lefts(const play_state &state,
 void draw_replay_timeline(core::state &game, frame_state &frame,
                           play_state &state, const rect &dialog_box,
                           float actions_top) {
-    const float timeline_row_height = 30.0f;
+    const float timeline_row_height = 30.0F;
     const float timeline_top = actions_top - hud_gap - timeline_row_height;
 
     const rect row{
@@ -212,13 +212,13 @@ void draw_replay_timeline(core::state &game, frame_state &frame,
         core::request_replay_pause_toggle(game);
     }
 
-    const float time_width = 150.0f;
+    const float time_width = 150.0F;
 
     const rect bar{
         .x = row.x + pause_width + hud_gap,
-        .y = row.y + (row.h * 0.5f) - 4.0f,
-        .w = std::max(1.0f, row.w - pause_width - time_width - hud_gap * 2.0f),
-        .h = 8.0f,
+        .y = row.y + (row.h * 0.5F) - 4.0F,
+        .w = std::max(1.0F, row.w - pause_width - time_width - hud_gap * 2.0F),
+        .h = 8.0F,
     };
 
     const double duration = game.play_duration;
@@ -228,32 +228,32 @@ void draw_replay_timeline(core::state &game, frame_state &frame,
                    duration > 0.0 ? duration : 0.0);
 
     const float fraction =
-        duration > 0.0 ? static_cast<float>(shown / duration) : 0.0f;
+        duration > 0.0 ? static_cast<float>(shown / duration) : 0.0F;
 
     const widget_id timeline_id = widget_key("play-timeline");
 
     frame.draw->fill_rounded(bar, engine::ui::theme::control,
-                             engine::ui::uniform_corners(4.0f));
+                             engine::ui::uniform_corners(4.0F));
 
-    if (fraction > 0.0f) {
+    if (fraction > 0.0F) {
         frame.draw->fill_rounded(
             {
                 .x = bar.x,
                 .y = bar.y,
-                .w = std::max(2.0f, bar.w * fraction),
+                .w = std::max(2.0F, bar.w * fraction),
                 .h = bar.h,
             },
-            engine::ui::theme::accent, engine::ui::uniform_corners(4.0f));
+            engine::ui::theme::accent, engine::ui::uniform_corners(4.0F));
     }
 
     // The painted bar is only 8dp tall, which a fingertip never lands on, so
     // the area that starts a seek is the row's own height while the bar keeps
     // its authored look.
-    const float seek_height = std::max(32.0f, row.h);
+    const float seek_height = std::max(32.0F, row.h);
 
     const rect seek_area{
         .x = bar.x,
-        .y = bar.y + (bar.h * 0.5f) - (seek_height * 0.5f),
+        .y = bar.y + (bar.h * 0.5F) - (seek_height * 0.5F),
         .w = bar.w,
         .h = seek_height,
     };
@@ -272,16 +272,16 @@ void draw_replay_timeline(core::state &game, frame_state &frame,
 
     if (state.timeline_dragging) {
         const float pointer_fraction = std::clamp(
-            (frame.mouse.x - bar.x) / std::max(1.0f, bar.w), 0.0f, 1.0f);
+            (frame.mouse.x - bar.x) / std::max(1.0F, bar.w), 0.0F, 1.0F);
 
         frame.draw->fill_rounded(
             {
                 .x = bar.x,
                 .y = bar.y,
-                .w = std::max(2.0f, bar.w * pointer_fraction),
+                .w = std::max(2.0F, bar.w * pointer_fraction),
                 .h = bar.h,
             },
-            engine::ui::theme::accent_hover, engine::ui::uniform_corners(4.0f));
+            engine::ui::theme::accent_hover, engine::ui::uniform_corners(4.0F));
 
         core::request_replay_seek(game, static_cast<double>(pointer_fraction) *
                                             duration);
@@ -412,7 +412,7 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
     const float pitch_y = hud_height + hud_action_gap;
 
     const float rows_top = dialog_box.y - play_dialogue_top_gap - hud_height -
-                           ((static_cast<float>(rows.count) - 1.0f) * pitch_y);
+                           ((static_cast<float>(rows.count) - 1.0F) * pitch_y);
 
     /** The stack grows upward from the row nearest the dialog and stops short
         of the Back button rather than climbing over it. */

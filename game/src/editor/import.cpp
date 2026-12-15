@@ -520,7 +520,7 @@ void start_import(core::state &game, core::dialog_kind kind,
 
     job->target = std::move(target);
 
-    game.import_phase = 0.0f;
+    game.import_phase = 0.0F;
     import_job *raw = job.get();
 
     const bool submitted =

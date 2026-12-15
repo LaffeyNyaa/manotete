@@ -219,8 +219,8 @@ void playback::impl::adopt_room(replay_derive_result &result,
     for (play::player &member : room.players) {
         member.alpha = member.target_alpha;
         member.x = member.target_x;
-        member.x_velocity = 0.0f;
-        member.expression_fade = 1.0f;
+        member.x_velocity = 0.0F;
+        member.expression_fade = 1.0F;
         member.previous_expression.reset();
     }
 

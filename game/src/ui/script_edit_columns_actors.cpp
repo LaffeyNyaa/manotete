@@ -62,19 +62,19 @@ using engine::ui::text_style;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 
-constexpr float label_gap = 8.0f;
-constexpr float card_padding_x = 12.0f;
-constexpr float card_padding_top = 10.0f;
-constexpr float card_padding_bottom = 12.0f;
-constexpr float card_header_height = 38.0f;
-constexpr float card_header_gap = 8.0f;
-constexpr float card_field_height = 37.5f;
-constexpr float card_field_gap = 6.0f;
-constexpr float card_margin_bottom = 12.0f;
-constexpr float add_button_padding = 14.0f;
-constexpr float add_button_height = 36.0f;
-constexpr float add_button_margin_top = 8.0f;
-constexpr float left_padding_bottom = 14.0f;
+constexpr float label_gap = 8.0F;
+constexpr float card_padding_x = 12.0F;
+constexpr float card_padding_top = 10.0F;
+constexpr float card_padding_bottom = 12.0F;
+constexpr float card_header_height = 38.0F;
+constexpr float card_header_gap = 8.0F;
+constexpr float card_field_height = 37.5F;
+constexpr float card_field_gap = 6.0F;
+constexpr float card_margin_bottom = 12.0F;
+constexpr float add_button_padding = 14.0F;
+constexpr float add_button_height = 36.0F;
+constexpr float add_button_margin_top = 8.0F;
+constexpr float left_padding_bottom = 14.0F;
 
 /** How many characters' expression lists the speaker cards keep at once; the
     stage shows at most three speakers, so the cache survives a line that mixes
@@ -87,7 +87,7 @@ constexpr int lone_actor_position = 0;
 
 float actor_card_height() {
     return card_padding_top + card_padding_bottom + card_header_height +
-           card_header_gap + (engine::ui::theme::stroke * 2.0f) +
+           card_header_gap + (engine::ui::theme::stroke * 2.0F) +
            (static_cast<float>(actor_fields) * card_field_height) +
            (static_cast<float>(actor_fields - 1) * card_field_gap);
 }
@@ -336,8 +336,8 @@ void draw_speaker_field(core::state &game, frame_state &frame,
         },
         !position_field || actors > 1, true,
         {
-            .pad_left = 10.0f,
-            .pad_right = 26.0f,
+            .pad_left = 10.0F,
+            .pad_right = 26.0F,
             .arrow_right = arrow_margin_tight,
         },
         &state.dropdown_area);
@@ -361,7 +361,7 @@ bool draw_speaker_card(core::state &game, frame_state &frame,
         .h = actor_card_height(),
     };
 
-    const corners card_radius = engine::ui::uniform_corners(10.0f);
+    const corners card_radius = engine::ui::uniform_corners(10.0F);
 
     frame.draw->fill_rounded(
         card, engine::ui::theme::surface.scaled_alpha(style.alpha),
@@ -516,7 +516,7 @@ void draw_actors(core::state &game, frame_state &frame, const rect &view,
             text_align::Left, card_header_height, engine::ui::font_face::Title),
         .remove_label = remove_label,
         .remove_width =
-            button_width(frame, remove_label, {.size = 18, .padding = 10.0f}),
+            button_width(frame, remove_label, {.size = 18, .padding = 10.0F}),
 
         .alpha = alpha,
         .view = view,

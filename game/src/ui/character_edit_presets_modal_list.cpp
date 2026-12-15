@@ -26,11 +26,11 @@ using engine::ui::rect;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 
-constexpr float list_row_gap = 4.0f;
-constexpr float list_inset = 8.0f;
+constexpr float list_row_gap = 4.0F;
+constexpr float list_inset = 8.0F;
 constexpr float row_pitch = engine::ui::row_height + list_row_gap;
-constexpr float list_gap = 10.0f;
-constexpr float list_padding = 6.0f;
+constexpr float list_gap = 10.0F;
+constexpr float list_padding = 6.0F;
 
 /** The add and delete buttons that flank the name list; returns the box the
     delete button took, since the list frame ends one gap above it. */
@@ -123,7 +123,7 @@ bool draw_preset_row(frame_state &frame, const rect &row, std::size_t index,
           {
               .x = row.x + list_inset,
               .y = row.y,
-              .w = std::max(0.0f, row.w - list_inset * 2.0f),
+              .w = std::max(0.0F, row.w - list_inset * 2.0F),
               .h = row.h,
           },
           name, engine::ui::theme::body_size,
@@ -152,7 +152,7 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
         .x = content.x,
         .y = frame_top,
         .w = content.w,
-        .h = std::max(0.0f, delete_box.y - list_gap - frame_top),
+        .h = std::max(0.0F, delete_box.y - list_gap - frame_top),
     };
 
     const engine::ui::corners frame_radius =
@@ -167,8 +167,8 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
     const rect list_box{
         .x = frame_box.x + list_padding,
         .y = frame_box.y + list_padding,
-        .w = std::max(0.0f, frame_box.w - list_padding * 2.0f),
-        .h = std::max(0.0f, frame_box.h - list_padding * 2.0f),
+        .w = std::max(0.0F, frame_box.w - list_padding * 2.0F),
+        .h = std::max(0.0F, frame_box.h - list_padding * 2.0F),
     };
 
     if (count == 0) {
@@ -180,7 +180,7 @@ draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
               {
                   .x = list_box.x + list_inset,
                   .y = list_box.y,
-                  .w = std::max(0.0f, list_box.w - list_inset * 2.0f),
+                  .w = std::max(0.0F, list_box.w - list_inset * 2.0F),
                   .h = empty_line,
               },
               engine::i18n::tr(engine::i18n::key::presetsEmpty), caption_size,

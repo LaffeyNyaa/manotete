@@ -18,11 +18,11 @@ using engine::ui::frame_state;
 using engine::ui::rect;
 
 /** Width the props rows and the speaker cards give their field label. */
-inline constexpr float label_column = 56.0f;
+inline constexpr float label_column = 56.0F;
 
 /** Distance the dropdown arrow keeps from the panel edge of a narrow prop row;
     the speaker cards share it so their arrows line up with the rows above. */
-inline constexpr float arrow_margin_tight = 2.0f;
+inline constexpr float arrow_margin_tight = 2.0F;
 
 /** The cache key of a character list that opens with `first`, so the speaker
     menus share one recipe and a list is rebuilt only when the library, its
@@ -54,9 +54,9 @@ void draw_actors(core::state &game, frame_state &frame, const rect &view,
    edge, its width and the column bottom it rests on. A struct so the three
     distances cannot trade places at the call site. */
 struct add_actor_place {
-    float x = 0.0f;
-    float width = 0.0f;
-    float bottom = 0.0f;
+    float x = 0.0F;
+    float width = 0.0F;
+    float bottom = 0.0F;
 };
 
 void draw_add_actor(core::state &game, frame_state &frame, script_state &state,

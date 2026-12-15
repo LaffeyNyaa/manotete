@@ -20,20 +20,20 @@ using manotete::game::ui::stage_sprite_box;
 
 TEST_CASE("standing_x widens with the group size", "[play]") {
     SECTION("a lone character stands centred wherever it sits") {
-        REQUIRE(standing_x({0, 0}) == Approx(0.5f));
-        REQUIRE(standing_x({1, 0}) == Approx(0.5f));
-        REQUIRE(standing_x({1, 2}) == Approx(0.5f));
+        REQUIRE(standing_x({0, 0}) == Approx(0.5F));
+        REQUIRE(standing_x({1, 0}) == Approx(0.5F));
+        REQUIRE(standing_x({1, 2}) == Approx(0.5F));
     }
 
     SECTION("a pair stands at the quarter marks") {
-        REQUIRE(standing_x({2, 0}) == Approx(0.25f));
-        REQUIRE(standing_x({2, 1}) == Approx(0.75f));
+        REQUIRE(standing_x({2, 0}) == Approx(0.25F));
+        REQUIRE(standing_x({2, 1}) == Approx(0.75F));
     }
 
     SECTION("a trio stands left, centre and right") {
-        REQUIRE(standing_x({3, 0}) == Approx(0.15f));
-        REQUIRE(standing_x({3, 1}) == Approx(0.5f));
-        REQUIRE(standing_x({3, 2}) == Approx(0.85f));
+        REQUIRE(standing_x({3, 0}) == Approx(0.15F));
+        REQUIRE(standing_x({3, 1}) == Approx(0.5F));
+        REQUIRE(standing_x({3, 2}) == Approx(0.85F));
     }
 }
 
@@ -62,40 +62,40 @@ TEST_CASE("script_actor_slot names the side a script position stands on",
 TEST_CASE("stage_sprite_box keeps the authored ratio and centres the sprite",
           "[play]") {
     SECTION("a humanoid sprite fills the stage height at its ratio") {
-        const rect viewport{.x = 0.0f, .y = 0.0f, .w = 1920.0f, .h = 1080.0f};
+        const rect viewport{.x = 0.0F, .y = 0.0F, .w = 1920.0F, .h = 1080.0F};
 
-        for (const float ratio : {0.5f, 2.0f}) {
+        for (const float ratio : {0.5F, 2.0F}) {
             const rect box = stage_sprite_box(
-                viewport, {.center_x = 0.5f, .aspect = ratio}, true);
+                viewport, {.center_x = 0.5F, .aspect = ratio}, true);
 
-            REQUIRE(box.h == Approx(1080.0f * sprite_scale));
-            REQUIRE(box.y == Approx(1080.0f * sprite_top_gap));
+            REQUIRE(box.h == Approx(1080.0F * sprite_scale));
+            REQUIRE(box.y == Approx(1080.0F * sprite_top_gap));
             REQUIRE(box.w == Approx(box.h * ratio));
-            REQUIRE((box.x + (box.w * 0.5f)) == Approx(960.0f));
+            REQUIRE((box.x + (box.w * 0.5F)) == Approx(960.0F));
         }
     }
 
     SECTION("a narrow sprite is fitted instead of filling the stage") {
-        const rect viewport{.x = 0.0f, .y = 0.0f, .w = 1920.0f, .h = 1080.0f};
+        const rect viewport{.x = 0.0F, .y = 0.0F, .w = 1920.0F, .h = 1080.0F};
 
         const rect narrow = stage_sprite_box(
-            viewport, {.center_x = 0.5f, .aspect = 0.4f}, false);
+            viewport, {.center_x = 0.5F, .aspect = 0.4F}, false);
 
-        const float fitted = 1080.0f * sprite_non_humanoid_height;
+        const float fitted = 1080.0F * sprite_non_humanoid_height;
         REQUIRE(narrow.h == Approx(fitted));
-        REQUIRE(narrow.w == Approx(fitted * 0.4f));
-        REQUIRE(narrow.y == Approx((1080.0f - fitted) * 0.5f));
-        REQUIRE((narrow.x + (narrow.w * 0.5f)) == Approx(960.0f));
+        REQUIRE(narrow.w == Approx(fitted * 0.4F));
+        REQUIRE(narrow.y == Approx((1080.0F - fitted) * 0.5F));
+        REQUIRE((narrow.x + (narrow.w * 0.5F)) == Approx(960.0F));
     }
 
     SECTION("a wide sprite is bounded by the stage width") {
-        const rect viewport{.x = 0.0f, .y = 0.0f, .w = 1920.0f, .h = 1080.0f};
+        const rect viewport{.x = 0.0F, .y = 0.0F, .w = 1920.0F, .h = 1080.0F};
 
         const rect wide = stage_sprite_box(
-            viewport, {.center_x = 0.5f, .aspect = 4.0f}, false);
+            viewport, {.center_x = 0.5F, .aspect = 4.0F}, false);
 
-        REQUIRE(wide.w == Approx(1920.0f * sprite_non_humanoid_width));
-        REQUIRE(wide.h == Approx(wide.w / 4.0f));
-        REQUIRE(wide.y == Approx((1080.0f - wide.h) * 0.5f));
+        REQUIRE(wide.w == Approx(1920.0F * sprite_non_humanoid_width));
+        REQUIRE(wide.h == Approx(wide.w / 4.0F));
+        REQUIRE(wide.y == Approx((1080.0F - wide.h) * 0.5F));
     }
 }

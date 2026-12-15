@@ -14,26 +14,26 @@
 
 namespace manotete::game::ui {
 namespace {
-constexpr float link_gap = 14.0f;
+constexpr float link_gap = 14.0F;
 
 /** A detour needs room to read as a separate path, not as a card border. */
-constexpr float detour_gap = 24.0f;
+constexpr float detour_gap = 24.0F;
 
-float centre_y(const link_card &card) { return card.y + (card.height * 0.5f); }
+float centre_y(const link_card &card) { return card.y + (card.height * 0.5F); }
 
-float centre_x(const link_card &card) { return card.x + (card.width * 0.5f); }
+float centre_x(const link_card &card) { return card.x + (card.width * 0.5F); }
 
 float bottom(const link_card &card) { return card.y + card.height; }
 
 /** Negative when the two cards overlap vertically, i.e. share a row. */
 float vertical_gap(const link_card &a, const link_card &b) {
-    return std::abs(centre_y(a) - centre_y(b)) - ((a.height + b.height) * 0.5f);
+    return std::abs(centre_y(a) - centre_y(b)) - ((a.height + b.height) * 0.5F);
 }
 
 /** A same-row link passes under the cards drawn over it, so it stays straight
     instead of bending around a card that will hide that part of the line. */
 bool same_row_link(const link_card &from, const link_card &to) {
-    return vertical_gap(from, to) < 0.0f;
+    return vertical_gap(from, to) < 0.0F;
 }
 
 link_anchor centre_anchor(const link_card &card, float y) {
@@ -42,9 +42,9 @@ link_anchor centre_anchor(const link_card &card, float y) {
 
 struct row_state {
     int parent = 0;
-    float top = 0.0f;
-    float bottom = 0.0f;
-    float centre = 0.0f;
+    float top = 0.0F;
+    float bottom = 0.0F;
+    float centre = 0.0F;
 };
 
 int find_row(std::vector<row_state> &rows, int index) {
@@ -95,7 +95,7 @@ row_layout build_rows(const std::vector<link_card> &cards,
     for (std::size_t i = 0; i < indices.size(); ++i) {
         for (std::size_t j = i + 1; j < indices.size(); ++j) {
             if (vertical_gap(cards.at(indices.at(i)), cards.at(indices.at(j))) <
-                0.0f) {
+                0.0F) {
                 rows.at(find_row(rows, static_cast<int>(j))).parent =
                     find_row(rows, static_cast<int>(i));
             }
@@ -103,9 +103,9 @@ row_layout build_rows(const std::vector<link_card> &cards,
     }
 
     std::vector<int> counts(rows.size(), 0);
-    std::vector<float> tops(rows.size(), 0.0f);
-    std::vector<float> bottoms(rows.size(), 0.0f);
-    std::vector<float> centres(rows.size(), 0.0f);
+    std::vector<float> tops(rows.size(), 0.0F);
+    std::vector<float> bottoms(rows.size(), 0.0F);
+    std::vector<float> centres(rows.size(), 0.0F);
 
     for (std::size_t i = 0; i < indices.size(); ++i) {
         const link_card &card = cards.at(indices.at(i));
@@ -140,7 +140,7 @@ row_layout build_rows(const std::vector<link_card> &cards,
 
 link_route direct_route(const link_card &from, const link_card &to,
                         bool faint) {
-    if (vertical_gap(from, to) >= 0.0f) {
+    if (vertical_gap(from, to) >= 0.0F) {
         const bool downwards = centre_y(to) >= centre_y(from);
 
         const link_anchor start =
@@ -149,7 +149,7 @@ link_route direct_route(const link_card &from, const link_card &to,
         const link_anchor end =
             centre_anchor(to, downwards ? to.y : bottom(to));
 
-        const float trunk = (start.y + end.y) * 0.5f;
+        const float trunk = (start.y + end.y) * 0.5F;
 
         return {
             .points =
@@ -181,7 +181,7 @@ link_route direct_route(const link_card &from, const link_card &to,
         return {.points = {{start, end}}, .faint = faint};
     }
 
-    const float middle_x = (start.x + end.x) * 0.5f;
+    const float middle_x = (start.x + end.x) * 0.5F;
 
     return {
         .points =
@@ -297,11 +297,11 @@ void append_anchor(link_route &route, const link_anchor &point) {
 
         const bool vertical =
             previous.x == last.x && last.x == point.x &&
-            (point.y - last.y) * (last.y - previous.y) >= 0.0f;
+            (point.y - last.y) * (last.y - previous.y) >= 0.0F;
 
         const bool horizontal =
             previous.y == last.y && last.y == point.y &&
-            (point.x - last.x) * (last.x - previous.x) >= 0.0f;
+            (point.x - last.x) * (last.x - previous.x) >= 0.0F;
 
         if (vertical || horizontal) {
             route.points.back() = point;
@@ -359,7 +359,7 @@ detour_corner(const link_anchor &start, const link_anchor &corner,
             };
 
             for (const std::vector<link_anchor> &candidate : candidates) {
-                float cost = 0.0f;
+                float cost = 0.0F;
 
                 for (std::size_t i = 1; i < candidate.size(); ++i) {
                     cost +=
@@ -595,8 +595,8 @@ void avoid_cards(link_route &route, const std::vector<link_card> &cards,
 
         const bool horizontal = start.y == end.y;
         const float delta = horizontal ? end.x - start.x : end.y - start.y;
-        const float direction = delta >= 0.0f ? 1.0f : -1.0f;
-        const float lead = std::min(link_gap, std::abs(delta) * 0.25f);
+        const float direction = delta >= 0.0F ? 1.0F : -1.0F;
+        const float lead = std::min(link_gap, std::abs(delta) * 0.25F);
         const float shift = direction * lead;
 
         const bool early = !horizontal && i + 1 < original.size() &&
@@ -686,7 +686,7 @@ void collect_pair_stats(const std::vector<link_card> &cards,
 
     for (const auto &[pair, count] : stats.counts) {
         stats.trunks[pair] =
-            (rows.at(pair.first).bottom + rows.at(pair.second).top) * 0.5f;
+            (rows.at(pair.first).bottom + rows.at(pair.second).top) * 0.5F;
     }
 }
 

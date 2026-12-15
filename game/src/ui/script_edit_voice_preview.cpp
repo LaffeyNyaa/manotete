@@ -17,7 +17,7 @@
 
 namespace manotete::game::ui::script_edit {
 namespace {
-constexpr std::uint32_t preview_speaker = 0xFFFF0001u;
+constexpr std::uint32_t preview_speaker = 0xFFFF0001U;
 
 constexpr char preview_voice_owner = 0;
 
@@ -114,7 +114,7 @@ std::uint64_t request_voice_preview(core::state &game, script_state &state,
     ++state.voice_token;
     state.voice_pending = true;
     state.voice_finished = false;
-    state.voice_remaining = 0.0f;
+    state.voice_remaining = 0.0F;
 
     return state.voice_token;
 }
@@ -136,7 +136,7 @@ void update_voice_preview(core::state &game, script_state &state, float delta) {
                                 static_cast<float>(state.export_frame_rate);
 
         if (state.preview_voice_frames <= 0) {
-            state.voice_remaining = 0.0f;
+            state.voice_remaining = 0.0F;
             state.voice_finished = true;
         }
 
@@ -167,7 +167,7 @@ void update_voice_preview(core::state &game, script_state &state, float delta) {
                 static_cast<float>(job->clip.frame_count()) /
                 static_cast<float>(job->clip.sample_rate);
 
-            state.voice_finished = state.voice_remaining <= 0.0f;
+            state.voice_finished = state.voice_remaining <= 0.0F;
         } else {
             state.voice_mode = voice_preview_mode::None;
             state.voice_finished = false;
@@ -181,11 +181,11 @@ void update_voice_preview(core::state &game, script_state &state, float delta) {
 
     state.voice_remaining -= delta;
 
-    if (state.voice_remaining > 0.0f) {
+    if (state.voice_remaining > 0.0F) {
         return;
     }
 
-    state.voice_remaining = 0.0f;
+    state.voice_remaining = 0.0F;
     state.voice_finished = true;
 
     if (state.voice_mode == voice_preview_mode::Audition) {
@@ -200,7 +200,7 @@ void stop_voice_preview(core::state &game, script_state &state) {
     state.voice_pending = false;
     state.voice_mode = voice_preview_mode::None;
     state.voice_finished = false;
-    state.voice_remaining = 0.0f;
+    state.voice_remaining = 0.0F;
     state.voice_source_scene = -1;
 
     if (game.audio != nullptr && !state.export_mode) {

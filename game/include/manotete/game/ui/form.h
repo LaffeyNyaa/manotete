@@ -25,20 +25,20 @@ using engine::ui::rect;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 
-inline constexpr float row_gap = 12.0f;
+inline constexpr float row_gap = 12.0F;
 
-inline constexpr float section_height = 26.0f;
+inline constexpr float section_height = 26.0F;
 
-inline constexpr float dialog_padding = 20.0f;
-inline constexpr float dialog_title_height = 27.0f;
+inline constexpr float dialog_padding = 20.0F;
+inline constexpr float dialog_title_height = 27.0F;
 
 /** Gap between the title line and the accent line under it. */
-inline constexpr float dialog_title_padding = 10.0f;
+inline constexpr float dialog_title_padding = 10.0F;
 
 /** Distance from a modal panel's top edge to its content area. */
 inline constexpr float dialog_content_top =
     dialog_padding + dialog_title_height + dialog_title_padding +
-    (engine::ui::theme::stroke * 2.0f);
+    (engine::ui::theme::stroke * 2.0F);
 
 struct row_boxes {
     rect label;
@@ -48,7 +48,7 @@ struct row_boxes {
 /** The label's width share of a row; its own type so a call can never swap it
     with the row's `top` coordinate unnoticed. */
 struct row_share {
-    float value = 0.34f;
+    float value = 0.34F;
 };
 
 /** Splits the row starting at `top`; `share` is the width part the label
@@ -76,7 +76,7 @@ struct dropdown_state {
 engine::ui::text_input_result password_field(frame_state &frame, widget_id id,
                                              const rect &box, std::string &text,
                                              std::size_t max_length = 0,
-                                             float opacity = 1.0f);
+                                             float opacity = 1.0F);
 
 /** Advances the open animation and returns the reveal, 0 closed to 1 open. */
 float dropdown_reveal(frame_state &frame, widget_id id, bool open);
@@ -109,7 +109,7 @@ int animate(frame_state &frame, widget_id id, const rect &value_box,
     const float reveal = dropdown_reveal(frame, id, state.open);
     int picked = -1;
 
-    if (state.open && reveal >= 1.0f) {
+    if (state.open && reveal >= 1.0F) {
         picked =
             engine::ui::dropdown_panel_pick(frame, id, value_box, option_count);
 
@@ -119,7 +119,7 @@ int animate(frame_state &frame, widget_id id, const rect &value_box,
         }
     }
 
-    if (reveal > 0.0f) {
+    if (reveal > 0.0F) {
         std::forward<Queue>(queued)(reveal);
     }
 
@@ -137,32 +137,32 @@ void field_value(frame_state &frame, widget_id id, const rect &value_box,
 int dropdown_animated(
     frame_state &frame, widget_id id, const rect &value_box,
     const std::shared_ptr<const std::vector<std::string>> &options,
-    dropdown_state &state, float opacity = 1.0f);
+    dropdown_state &state, float opacity = 1.0F);
 
 /** The panel draws after the caller returned, so a borrowed list is copied into
     the popup and needs no lifetime of its own; the copy happens only on a frame
     the panel is visible, never on an idle frame. */
 int dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
                       const std::vector<std::string> &options,
-                      dropdown_state &state, float opacity = 1.0f);
+                      dropdown_state &state, float opacity = 1.0F);
 
 /** Draws a dropdown value button whose option panel is queued as a popup. */
 void dropdown_field(
     frame_state &frame, widget_id id, const rect &value_box,
     const std::shared_ptr<const std::vector<std::string>> &options,
     dropdown_state &state, const std::function<void(int)> &on_pick,
-    bool enabled = true, float opacity = 1.0f);
+    bool enabled = true, float opacity = 1.0F);
 
 void dropdown_field(frame_state &frame, widget_id id, const rect &value_box,
                     const std::vector<std::string> &options,
                     dropdown_state &state,
                     const std::function<void(int)> &on_pick,
-                    bool enabled = true, float opacity = 1.0f);
+                    bool enabled = true, float opacity = 1.0F);
 
 /** Draws a modal panel with its title bar and returns the area its content
     starts in; the first row begins one `row_gap` below the returned top. */
 rect dialog_panel(frame_state &frame, const rect &box, std::string_view title,
-                  float opacity = 1.0f);
+                  float opacity = 1.0F);
 
 enum class dialog_action : std::uint8_t { None, Confirm, Cancel };
 
@@ -177,7 +177,7 @@ struct dialog_labels {
 struct dialog_look {
     bool confirm_primary = false;
     bool confirm_enabled = true;
-    float opacity = 1.0f;
+    float opacity = 1.0F;
 };
 
 /** The footer look of a dialog with no custom accent or fade. */

@@ -75,7 +75,7 @@ void broadcast_voice(server_state &state, std::uint32_t speaker,
     message->sample_rate = sample_rate;
     message->frame_count = frame_count;
     message->utterance = utterance;
-    message->flags = last ? voice_flag_last : 0u;
+    message->flags = last ? voice_flag_last : 0U;
 
     if (payload > 0) {
         std::memcpy(std::span<std::uint8_t>{buffer}

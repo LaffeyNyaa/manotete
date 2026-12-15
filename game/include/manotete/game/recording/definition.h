@@ -15,7 +15,7 @@ struct scene_definition {
     std::string name;
     std::string image;
     std::array<float, 3> position{};
-    float yaw = 0.0f;
+    float yaw = 0.0F;
     bool indoor_echo = false;
     std::vector<int> adjacent;
     std::string music_id;
@@ -26,7 +26,7 @@ struct music_definition {
     std::string id;
     std::string name;
     std::string rel;
-    float gain = 1.0f;
+    float gain = 1.0F;
     bool global = false;
 };
 

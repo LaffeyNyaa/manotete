@@ -8,7 +8,7 @@
 namespace manotete::game::ui {
 void update_dialogs(core::state &game, frame_state &frame,
                     character_state &view) {
-    if (view.delete_modal.current > 0.0f) {
+    if (view.delete_modal.current > 0.0F) {
         const card_dialog_action action = draw_delete_modal(
             frame, view.delete_modal.current, game.delete_confirm_open,
             delete_confirm_text(game));
@@ -27,7 +27,7 @@ void update_dialogs(core::state &game, frame_state &frame,
         view.package_message_text = game.package_message;
     }
 
-    if (view.package_message_modal.current > 0.0f) {
+    if (view.package_message_modal.current > 0.0F) {
         const card_dialog_action action = draw_message_modal(
             frame, view.package_message_modal.current,
             game.package_modal_active == core::package_modal::Message,

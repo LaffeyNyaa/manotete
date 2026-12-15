@@ -44,13 +44,13 @@ using text_detail::word_at;
 constexpr std::size_t undo_limit = 50;
 
 /** Seconds within which a second press counts as a double click. */
-constexpr float double_click_window = 0.35f;
+constexpr float double_click_window = 0.35F;
 
 /** How fast the painted offset chases the wheel target, and how close it has to
     get before it snaps instead of easing a remaining sliver forever. */
-constexpr float scroll_rate = 22.0f;
+constexpr float scroll_rate = 22.0F;
 
-constexpr float scroll_snap = 0.05f;
+constexpr float scroll_snap = 0.05F;
 
 /** The source bytes one visual row covers. */
 struct row_byte_span {
@@ -260,7 +260,7 @@ void prepare_text_area(text_area_session &session) {
 
         state.anchor = state.caret;
         state.dragging = false;
-        state.click_timer = 0.0f;
+        state.click_timer = 0.0F;
     }
 
     drop_idle_selection(state, session.focused);
@@ -280,7 +280,7 @@ void handle_text_area_pointer(text_area_session &session) {
 
     if (session.enabled && session.hot && frame.mouse_pressed &&
         frame.pressed_id == 0) {
-        const bool double_click = state.click_timer > 0.0f;
+        const bool double_click = state.click_timer > 0.0F;
 
         state.click_timer = double_click_window;
 
@@ -332,7 +332,7 @@ void handle_text_area_pointer(text_area_session &session) {
     `dragging` means "caret selection drag", so the thumb must not share that
    flag or dragging the bar would rewrite the selection and dragging text would
    tug the bar. The offset it moves still lives on the area. */
-widget_id text_area_bar_id(widget_id id) { return (id * 31u) + 7u; }
+widget_id text_area_bar_id(widget_id id) { return (id * 31U) + 7U; }
 
 /** Grabs, drags and pages the vertical scrollbar an overflowing area paints.
    The bar answers whenever the pointer sits in its band and the frame takes
@@ -350,9 +350,9 @@ void handle_text_area_bar(text_area_session &session,
 
     widget_state &bar = frame.state(bar_id);
 
-    const float maximum = std::max(0.0f, layout->height - session.content.h);
+    const float maximum = std::max(0.0F, layout->height - session.content.h);
 
-    if (maximum <= 0.0f) {
+    if (maximum <= 0.0F) {
         bar.dragging = false;
         return;
     }
@@ -397,7 +397,7 @@ void handle_text_area_bar(text_area_session &session,
     if (bar.dragging) {
         frame.touch_capture = session.id;
 
-        if (metrics.range > 0.0f) {
+        if (metrics.range > 0.0F) {
             state.scroll = scroll_metrics_drag_target(
                 metrics, frame.mouse.y - bar.scroll_grab);
 
@@ -415,7 +415,7 @@ void handle_text_area_scroll(text_area_session &session,
     frame_state &frame = (*session.frame);
     widget_state &state = (*session.state);
 
-    const float maximum = std::max(0.0f, layout->height - session.content.h);
+    const float maximum = std::max(0.0F, layout->height - session.content.h);
 
     // While the scrollbar thumb is held, the bar itself drives the offset, so
     // the focus-gated wheel and pan must stand down: a finger dragging the
@@ -425,18 +425,18 @@ void handle_text_area_scroll(text_area_session &session,
         frame.state(text_area_bar_id(session.id)).dragging;
 
     if (session.focused && session.hot && !bar_dragging &&
-        frame.wheel != 0.0f && !frame.wheel_used && maximum > 0.0f) {
+        frame.wheel != 0.0F && !frame.wheel_used && maximum > 0.0F) {
         state.scroll -= frame.wheel * wheel_step;
         frame.wheel_used = true;
     }
 
     if (session.focused && session.hot && !bar_dragging &&
         frame.touch.panning && !finger_taken(frame, session.id) &&
-        maximum > 0.0f) {
+        maximum > 0.0F) {
         state.scroll -= frame.touch.pan_delta.y;
     }
 
-    if (session.focused && maximum > 0.0f) {
+    if (session.focused && maximum > 0.0F) {
         const rect box = session.box;
 
         // Publish now for any region drawn after this area in the same frame,
@@ -462,8 +462,8 @@ void handle_text_area_scroll(text_area_session &session,
         }
     }
 
-    state.scroll = std::clamp(state.scroll, 0.0f, maximum);
-    state.scroll_shown = std::clamp(state.scroll_shown, 0.0f, maximum);
+    state.scroll = std::clamp(state.scroll, 0.0F, maximum);
+    state.scroll_shown = std::clamp(state.scroll_shown, 0.0F, maximum);
 
     if (std::fabs(state.scroll_shown - state.scroll) < scroll_snap) {
         state.scroll_shown = state.scroll;
@@ -508,7 +508,7 @@ void draw_text_area_rows(text_area_session &session,
             const std::size_t row_begin = spans.at(row).begin;
             const std::size_t row_end = spans.at(row).end;
 
-            float from = 0.0f;
+            float from = 0.0F;
 
             if (begin > row_begin) {
                 from = begin <= row_end
@@ -518,7 +518,7 @@ void draw_text_area_rows(text_area_session &session,
                            : content.w;
             }
 
-            float to = 0.0f;
+            float to = 0.0F;
 
             if (end > row_end) {
                 to = content.w;
@@ -584,7 +584,7 @@ void draw_text_area_overlay(text_area_session &session,
     const rect caret_box{
         .x = content.x + spot.x,
         .y = spot.top,
-        .w = 1.0f,
+        .w = 1.0F,
         .h = session.row_step,
     };
 
@@ -614,10 +614,10 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
         make_text_style(theme::body_size, theme::body_text, text_align::Left);
 
     session.style.wrap = true;
-    session.alpha = std::clamp(opacity, 0.0f, 1.0f);
+    session.alpha = std::clamp(opacity, 0.0F, 1.0F);
 
     session.state->click_timer =
-        std::max(0.0f, session.state->click_timer - frame.dt);
+        std::max(0.0F, session.state->click_timer - frame.dt);
 
     clamp_text_offsets(text, (*session.state));
 
@@ -650,7 +650,7 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
     const scroll_metrics bar =
         scroll_metrics_for(session.content, layout->height);
 
-    if (bar.maximum > 0.0f) {
+    if (bar.maximum > 0.0F) {
         const bool bar_hot = frame.interactive && !frame.blocked &&
                              session.enabled &&
                              scrollbar_hit_rect(bar, frame.touch.finger_down)

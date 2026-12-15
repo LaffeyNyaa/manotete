@@ -31,16 +31,16 @@ struct stereo_hz {
 };
 
 std::vector<float> make_sine(const stereo_hz &hz) {
-    std::vector<float> samples(frames * 2u);
+    std::vector<float> samples(frames * 2U);
 
     for (std::size_t frame = 0; frame < frames; ++frame) {
         const double phase =
             2.0 * std::numbers::pi * static_cast<double>(frame) / rate;
 
-        samples.at(frame * 2u) =
+        samples.at(frame * 2U) =
             static_cast<float>(0.5 * std::sin(phase * hz.left));
 
-        samples.at((frame * 2u) + 1u) =
+        samples.at((frame * 2U) + 1U) =
             static_cast<float>(0.5 * std::sin(phase * hz.right));
     }
 
@@ -55,8 +55,8 @@ double correlation(const stereo_clip &decoded,
     double source_energy = 0.0;
 
     for (std::size_t frame = 0; frame < count; ++frame) {
-        const double decoded_value = decoded.samples.at(frame * 2u);
-        const double source_value = source.at(frame * 2u);
+        const double decoded_value = decoded.samples.at(frame * 2U);
+        const double source_value = source.at(frame * 2U);
         product += decoded_value * source_value;
         decoded_energy += decoded_value * decoded_value;
         source_energy += source_value * source_value;
@@ -68,18 +68,18 @@ double correlation(const stereo_clip &decoded,
 
 TEST_CASE("the loudness helpers scale to the playback reference",
           "[music_audio]") {
-    const std::array<float, 4> quiet{0.0001f, -0.0001f, 0.0001f, -0.0001f};
-    const std::array<float, 4> loud{1.0f, 1.0f, 1.0f, 1.0f};
-    const std::array<float, 4> mid{0.12f, -0.12f, 0.12f, -0.12f};
+    const std::array<float, 4> quiet{0.0001F, -0.0001F, 0.0001F, -0.0001F};
+    const std::array<float, 4> loud{1.0F, 1.0F, 1.0F, 1.0F};
+    const std::array<float, 4> mid{0.12F, -0.12F, 0.12F, -0.12F};
 
-    REQUIRE(loudness_gain(quiet.data(), quiet.size()) == 16.0f);
-    REQUIRE(loudness_gain(loud.data(), loud.size()) == Approx(0.30f));
+    REQUIRE(loudness_gain(quiet.data(), quiet.size()) == 16.0F);
+    REQUIRE(loudness_gain(loud.data(), loud.size()) == Approx(0.30F));
 
     REQUIRE(loudness_gain(mid.data(), mid.size()) ==
-            Approx(audio_reference_rms / 0.12f).margin(1e-5f));
+            Approx(audio_reference_rms / 0.12F).margin(1e-5F));
 
-    REQUIRE(music_playback_gain(2.0f, -0.5f) == 0.0f);
-    REQUIRE(music_playback_gain(2.0f, 1.5f) == Approx(2.0f));
+    REQUIRE(music_playback_gain(2.0F, -0.5F) == 0.0F);
+    REQUIRE(music_playback_gain(2.0F, 1.5F) == Approx(2.0F));
 }
 
 TEST_CASE("an encoded round trip keeps the source and its loudness",
@@ -98,15 +98,15 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
         encode_ogg(ogg, clip, serial);
         const stereo_clip decoded = decode_ogg_stereo(ogg, 0);
         REQUIRE(decoded.sample_rate == rate);
-        REQUIRE(decoded.frame_count() >= frames - 4u);
+        REQUIRE(decoded.frame_count() >= frames - 4U);
         REQUIRE(correlation(decoded, source) > 0.9);
 
         const std::size_t count = std::min(decoded.frame_count(), frames);
         double difference = 0.0;
 
         for (std::size_t frame = 0; frame < count; ++frame) {
-            difference += std::fabs(decoded.samples.at(frame * 2u) -
-                                    decoded.samples.at((frame * 2u) + 1u));
+            difference += std::fabs(decoded.samples.at(frame * 2U) -
+                                    decoded.samples.at((frame * 2U) + 1U));
         }
 
         REQUIRE(difference / static_cast<double>(count) > 0.01);
@@ -114,7 +114,7 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
         const double plain =
             loudness_gain(decoded.samples.data(), decoded.samples.size());
 
-        REQUIRE(ogg_loudness_gain(ogg) == Approx(plain).margin(1e-5f));
+        REQUIRE(ogg_loudness_gain(ogg) == Approx(plain).margin(1e-5F));
 
         REQUIRE(file::write_text(not_ogg, "not an ogg stream"));
         REQUIRE_THROWS_AS(decode_ogg_stereo(not_ogg, 0), std::runtime_error);
@@ -129,7 +129,7 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
         REQUIRE(compressed.sample_rate == rate);
 
         REQUIRE(loudness_gain(compressed.samples.data(),
-                              compressed.samples.size()) > 0.9f);
+                              compressed.samples.size()) > 0.9F);
 
         REQUIRE_THROWS_AS(decode_mp3_stereo(not_ogg, 0), std::runtime_error);
     }

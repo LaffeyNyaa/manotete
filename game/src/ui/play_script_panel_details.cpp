@@ -64,8 +64,8 @@ std::string_view script_counts(play_state &state,
 /** Where the detail lines start and how visible they are; a struct so the two
     floats cannot trade places. */
 struct details_lines {
-    float top = 0.0f;
-    float opacity = 1.0f;
+    float top = 0.0F;
+    float opacity = 1.0F;
 };
 
 /** The name, the counts and the status of the selected script, each one row
@@ -222,7 +222,7 @@ void draw_script_action_button(frame_state &frame, play_state &state,
         return;
     }
 
-    state.script_refresh_delay = 0.0f;
+    state.script_refresh_delay = 0.0F;
 
     if (!playing.empty()) {
         driver->submit_script_stop();
@@ -264,7 +264,7 @@ void draw_script_details_pane(frame_state &frame, play_state &state,
         .h = pane_inner.bottom() - section_height - row_gap - pane_inner.y,
     };
 
-    const float action_height = 56.0f;
+    const float action_height = 56.0F;
 
     const rect action_box{
         .x = pane_body.x,

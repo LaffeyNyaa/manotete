@@ -33,7 +33,7 @@ void refresh_password_mask(widget_state &state, const std::string &text) {
     }
 
     state.mask.clear();
-    state.mask.reserve(codepoints * 3u);
+    state.mask.reserve(codepoints * 3U);
 
     for (std::size_t index = 0; index < codepoints; ++index) {
         state.mask += "\xE2\x80\xA2";
@@ -51,7 +51,7 @@ std::size_t shown_offset(bool password, const std::string &text,
         return byte;
     }
 
-    return utf8_codepoints_before(text, byte) * 3u;
+    return utf8_codepoints_before(text, byte) * 3U;
 }
 
 /** The byte of the real text under one layout offset of the painted run. */
@@ -61,7 +61,7 @@ std::size_t text_offset(bool password, const std::string &text,
         return shown_byte;
     }
 
-    return utf8_byte_at(text, shown_byte / 3u);
+    return utf8_byte_at(text, shown_byte / 3U);
 }
 
 /** The caret byte the pointer landed on, resolved from the painted run back to
@@ -239,11 +239,11 @@ void follow_caret(widget_state &state, float caret_x, float width) {
         state.scroll = caret_x - width;
     }
 
-    if (caret_x - state.scroll < 0.0f) {
+    if (caret_x - state.scroll < 0.0F) {
         state.scroll = caret_x;
     }
 
-    state.scroll = std::max(state.scroll, 0.0f);
+    state.scroll = std::max(state.scroll, 0.0F);
 }
 
 /** Paints the selection highlight behind the text; the caller clipped the draw
@@ -263,9 +263,9 @@ void paint_selection(frame_state &frame, const widget_state &state,
     frame.draw->fill(
         {
             .x = content.x + from - state.scroll,
-            .y = content.y - 2.0f,
+            .y = content.y - 2.0F,
             .w = to - from,
-            .h = content.h + 4.0f,
+            .h = content.h + 4.0F,
         },
         theme::accent.scaled_alpha(alpha));
 }
@@ -352,7 +352,7 @@ void draw_field(frame_state &frame, widget_id id, const rect &box,
     const rect caret_box{
         .x = content.x + caret,
         .y = content.y,
-        .w = 1.0f,
+        .w = 1.0F,
         .h = content.h,
     };
 
@@ -410,7 +410,7 @@ text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
     // offsets have to be clamped before an erase relies on them.
     clamp_text_offsets(text, state);
 
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
     const text_style style =
         make_text_style(18, theme::body_text, text_align::Left);

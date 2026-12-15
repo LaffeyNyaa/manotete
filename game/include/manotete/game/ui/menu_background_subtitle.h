@@ -17,7 +17,7 @@ struct menu_subtitle {
     enum class phase : std::uint8_t { Hidden, FadeIn, Hold, FadeOut };
 
     phase state = phase::Hidden;
-    float alpha = 0.0f;
+    float alpha = 0.0F;
     bool shown = false;
     bool voiced = false;
     bool voice_seen = false;

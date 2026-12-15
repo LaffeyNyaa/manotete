@@ -12,7 +12,7 @@ float distance(point first, point second) {
 }
 
 point midpoint(point first, point second) {
-    return {.x = (first.x + second.x) * 0.5f, .y = (first.y + second.y) * 0.5f};
+    return {.x = (first.x + second.x) * 0.5F, .y = (first.y + second.y) * 0.5F};
 }
 
 std::size_t find_finger(const state &value, std::uint64_t id) {
@@ -43,7 +43,7 @@ void remove_finger(state &value, std::size_t index) {
 void update_pinch(state &value) {
     if (value.count < 2) {
         value.pinching = false;
-        value.pinch_distance = 0.0f;
+        value.pinch_distance = 0.0F;
         return;
     }
 
@@ -55,7 +55,7 @@ void update_pinch(state &value) {
 
     value.zoom_anchor = center;
 
-    if (value.pinching && value.pinch_distance > 0.0f && separation > 0.0f) {
+    if (value.pinching && value.pinch_distance > 0.0F && separation > 0.0F) {
         value.zoom_scale *= separation / value.pinch_distance;
     }
 
@@ -80,7 +80,7 @@ void begin_frame(state &value, std::uint64_t now_ms, touch_gesture &output) {
     value.released = false;
 
     value.pan_delta = {};
-    value.zoom_scale = 1.0f;
+    value.zoom_scale = 1.0F;
 
     if (value.count == 1 && !value.panning && !value.pinching &&
         !value.long_press_fired &&

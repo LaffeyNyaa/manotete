@@ -105,7 +105,7 @@ bool play_layer_open(const ui::play_state &state, const play_layer_rule &rule) {
 
 bool play_layer_visible(const ui::play_state &state,
                         const play_layer_rule &rule) {
-    return state.*rule.open || (state.*rule.visibility).current > 0.0f;
+    return state.*rule.open || (state.*rule.visibility).current > 0.0F;
 }
 
 bool any_play_layer_open(const ui::play_state &state) {

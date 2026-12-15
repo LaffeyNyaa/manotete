@@ -12,7 +12,7 @@
 #include "manotete/engine/core/bytes.h"
 
 namespace manotete::game::net {
-inline constexpr std::uint32_t protocol_version = 17u;
+inline constexpr std::uint32_t protocol_version = 17U;
 inline constexpr std::size_t max_players = 32;
 inline constexpr std::size_t max_roles = max_players;
 inline constexpr std::size_t name_capacity = 64;
@@ -25,12 +25,12 @@ inline constexpr std::size_t reason_capacity = 128;
 inline constexpr std::size_t hash_size = 32;
 inline constexpr std::size_t hash_hex_size = 65;
 inline constexpr std::size_t chunk_size = 16384;
-inline constexpr std::uint32_t max_transfer_chunks = 4096u;
+inline constexpr std::uint32_t max_transfer_chunks = 4096U;
 
 /** How many resources one peer may have in flight at once, so a small
     metadata file never waits behind a large scene and a slow read of one file
     cannot idle the whole sync. */
-inline constexpr std::uint32_t max_parallel_transfers = 4u;
+inline constexpr std::uint32_t max_parallel_transfers = 4U;
 
 inline constexpr std::uint64_t max_offer_bytes =
     static_cast<std::uint64_t>(chunk_size) * max_transfer_chunks;

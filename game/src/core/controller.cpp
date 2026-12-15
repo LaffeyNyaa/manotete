@@ -173,7 +173,7 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
 
     game.current_screen = screen::Menu;
     game.pending_screen = screen::Menu;
-    game.transition_alpha = 1.0f;
+    game.transition_alpha = 1.0F;
 
     game.fps_window_start_ns = SDL_GetTicksNS();
     game.last_frame_ns = game.fps_window_start_ns;
@@ -353,7 +353,7 @@ void controller::update(int width, int height, int pixel_width,
     const std::uint64_t frame_ns = SDL_GetTicksNS();
 
     const float delta =
-        static_cast<float>(frame_ns - game.last_frame_ns) / 1.0e9f;
+        static_cast<float>(frame_ns - game.last_frame_ns) / 1.0e9F;
 
     game.last_frame_ns = frame_ns;
 
@@ -366,8 +366,8 @@ void controller::update(int width, int height, int pixel_width,
 
     engine::ui::frame_state &frame = game.ui->frame();
 
-    frame.blocked = game.transition_pending || game.transition_alpha > 0.0f ||
-                    game.menu_cover > 0.0f || ui::overlay_blocking(game);
+    frame.blocked = game.transition_pending || game.transition_alpha > 0.0F ||
+                    game.menu_cover > 0.0F || ui::overlay_blocking(game);
 
     if (game.language_changed) {
         game.language_changed = false;
@@ -395,7 +395,7 @@ void controller::draw(const engine::platform::frame &frame) {
     const std::uint64_t elapsed = now - game.fps_window_start_ns;
 
     if (elapsed >= 1'000'000'000) {
-        float measured = static_cast<float>(game.fps_frame_count) * 1.0e9f /
+        float measured = static_cast<float>(game.fps_frame_count) * 1.0e9F /
                          static_cast<float>(elapsed);
 
         // A vsynced swap chain can queue presents faster than it shows them, so
@@ -405,7 +405,7 @@ void controller::draw(const engine::platform::frame &frame) {
 
         const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(display);
 
-        if (mode != nullptr && mode->refresh_rate > 1.0f) {
+        if (mode != nullptr && mode->refresh_rate > 1.0F) {
             measured = std::min(measured, mode->refresh_rate);
         }
 

@@ -75,7 +75,7 @@ rect voices_button_box(frame_state &frame, const rect &content, float top,
 
     const float width =
         frame.text->measure(voices_text, style) +
-        ((fields::voices_button_padding + theme::stroke) * 2.0f);
+        ((fields::voices_button_padding + theme::stroke) * 2.0F);
 
     model_trailing = width + fields::voices_button_gap;
 
@@ -93,9 +93,9 @@ void open_voices(core::state &game, online_api_state &state,
 
     modal.open = true;
     modal.closing = false;
-    modal.fade = 0.0f;
+    modal.fade = 0.0F;
     modal.confirm_open = false;
-    modal.confirm_fade = 0.0f;
+    modal.confirm_fade = 0.0F;
     ++modal.session;
 
     state.tts.provider_open = false;
@@ -270,7 +270,7 @@ void draw_config_window(frame_state &frame, core::state &game,
 
         const fields::form value = form_of(state, dialog);
 
-        float model_trailing = 0.0f;
+        float model_trailing = 0.0F;
         rect voices_box;
 
         const bool cloned_voices =

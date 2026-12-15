@@ -20,14 +20,14 @@
 namespace manotete::engine::ui {
 namespace {
 constexpr gpu::texture_id texture_none = gpu::texture_none;
-constexpr float maximum_frame_time = 0.1f;
-constexpr float minimum_loading_time = 0.35f;
-constexpr float keyboard_margin = 12.0f;
-constexpr float keyboard_pan_speed = 2600.0f;
+constexpr float maximum_frame_time = 0.1F;
+constexpr float minimum_loading_time = 0.35F;
+constexpr float keyboard_margin = 12.0F;
+constexpr float keyboard_pan_speed = 2600.0F;
 
 float clamp_delta(float delta_time) {
-    if (!(delta_time > 0.0f)) {
-        return 0.0f;
+    if (!(delta_time > 0.0F)) {
+        return 0.0F;
     }
 
     return std::min(delta_time, maximum_frame_time);
@@ -37,7 +37,7 @@ float clamp_delta(float delta_time) {
     the window reports no logical size at all. */
 float coordinate_factor(int logical, int pixels) {
     if (logical <= 0) {
-        return 1.0f;
+        return 1.0F;
     }
 
     return static_cast<float>(pixels) / static_cast<float>(logical);
@@ -51,8 +51,8 @@ struct context::impl {
     frame_state frame;
     gpu::texture_id white = texture_none;
 
-    float scale = 1.0f;
-    float delta_time = 0.0f;
+    float scale = 1.0F;
+    float delta_time = 0.0F;
     int dp_width = 0;
     int dp_height = 0;
 
@@ -73,7 +73,7 @@ struct context::impl {
     bool pending_left_up = false;
     bool pending_right_down = false;
     bool pending_middle_down = false;
-    float pending_wheel = 0.0f;
+    float pending_wheel = 0.0F;
     bool left_down = false;
     bool middle_down = false;
     std::vector<key_event> pending_keys;
@@ -87,8 +87,8 @@ struct context::impl {
 
     std::vector<std::function<void()>> readout_layer;
 
-    float cover = 0.0f;
-    float splash_alpha = 0.0f;
+    float cover = 0.0F;
+    float splash_alpha = 0.0F;
     std::uint64_t last_tick = 0;
     std::uint64_t loading_started = 0;
     SDL_Rect text_area{};
@@ -99,7 +99,7 @@ struct context::impl {
     rect focus_box{};
     rect focus_caret{};
     bool focus_active = false;
-    float pan = 0.0f;
+    float pan = 0.0F;
 
     /** The widget that holds the finger, carried from the previous frame so a
         surface drawn before the holder still refuses the pan it lost. */
@@ -131,8 +131,8 @@ struct context::impl {
 
         scale = target_ui_scale(pixel_width, pixel_height);
 
-        if (scale <= 0.0f) {
-            scale = 1.0f;
+        if (scale <= 0.0F) {
+            scale = 1.0F;
         }
 
         full_dp_width =
@@ -302,7 +302,7 @@ void context::handle_event(const SDL_Event &event) {
 
         touch_detail::down(
             state.touch, event.tfinger.fingerID, position,
-            static_cast<std::uint64_t>(event.tfinger.timestamp / 1000000u));
+            static_cast<std::uint64_t>(event.tfinger.timestamp / 1000000U));
 
         state.pending_mouse = {
             .x = event.tfinger.x * static_cast<float>(state.pixel_width),
@@ -425,13 +425,13 @@ void context::begin_frame(const dp_extent &logical, const pixel_extent &pixels,
     state.pending_composition.clear();
 
     frame.interactive = true;
-    frame.blocked = state.cover > 0.01f;
+    frame.blocked = state.cover > 0.01F;
     frame.popups.clear();
     frame.scroll_depth = 0;
     frame.focus_clicked = false;
     frame.text_focus_id = 0;
     frame.text_focus_box = {};
-    frame.text_focus_cursor = 0.0f;
+    frame.text_focus_cursor = 0.0F;
     frame.text_focus_caret = {};
 
     // A claim only lives as long as the finger that made it, so a screen that
@@ -451,7 +451,7 @@ void context::begin_frame(const dp_extent &logical, const pixel_extent &pixels,
     state.pending_left_up = false;
     state.pending_right_down = false;
     state.pending_middle_down = false;
-    state.pending_wheel = 0.0f;
+    state.pending_wheel = 0.0F;
 
     state.draw.begin(state.white);
 
@@ -497,10 +497,10 @@ void context::end_frame() {
         frame.focus_id = 0;
     }
 
-    if (state.cover > 0.0f) {
+    if (state.cover > 0.0F) {
         state.draw.fill(frame.viewport,
                         theme::backdrop.with_alpha(static_cast<std::uint8_t>(
-                            std::clamp(state.cover, 0.0f, 1.0f) * 255.0f)));
+                            std::clamp(state.cover, 0.0F, 1.0F) * 255.0F)));
     }
 
     // A readout only reports; taking pointer input here would let the frame
@@ -593,7 +593,7 @@ void context::impl::sync_text_input() {
 void context::impl::update_pan() {
     const int keyboard_pixels = platform::on_screen_keyboard_height();
 
-    float target = 0.0f;
+    float target = 0.0F;
 
     if (focus_active && keyboard_pixels > 0) {
         const float keyboard = static_cast<float>(keyboard_pixels) / scale;
@@ -609,7 +609,7 @@ void context::impl::update_pan() {
         const rect &anchor = focus_caret.empty() ? focus_box : focus_caret;
 
         target =
-            std::max(0.0f, anchor.bottom() + keyboard_margin - visible_bottom);
+            std::max(0.0F, anchor.bottom() + keyboard_margin - visible_bottom);
     }
 
     const float step = delta_time * keyboard_pan_speed;
@@ -694,7 +694,7 @@ bool context::splash_frame(int width, int height, int pixel_width,
     const std::uint64_t now = SDL_GetTicks();
 
     const float delta_time =
-        static_cast<float>(now - state.last_tick) / 1000.0f;
+        static_cast<float>(now - state.last_tick) / 1000.0F;
 
     state.last_tick = now;
 
@@ -706,7 +706,7 @@ bool context::splash_frame(int width, int height, int pixel_width,
                 {.width = pixel_width, .height = pixel_height}, delta_time);
 
     const float shown_time =
-        static_cast<float>(now - state.loading_started) / 1000.0f;
+        static_cast<float>(now - state.loading_started) / 1000.0F;
 
     advance_splash_fade(state.splash_alpha, state.delta_time,
                         !done || shown_time < minimum_loading_time);
@@ -718,11 +718,11 @@ bool context::splash_frame(int width, int height, int pixel_width,
     render();
     state.gpu->present();
 
-    return state.splash_alpha > 0.0f;
+    return state.splash_alpha > 0.0F;
 }
 
 void context::finish_splash() {
-    impl_->splash_alpha = 0.0f;
-    impl_->cover = 1.0f;
+    impl_->splash_alpha = 0.0F;
+    impl_->cover = 1.0F;
 }
 } // namespace manotete::engine::ui

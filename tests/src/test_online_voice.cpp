@@ -59,7 +59,7 @@ std::uint32_t read_uint(const std::string &bytes, const uint_field &field) {
 
 TEST_CASE("wav encoding, key resolution and tone support", "[online_voice]") {
     SECTION("the wav encoder writes a mono 16-bit pcm header and clamps") {
-        const std::array samples = {0.0f, 0.5f, -0.5f};
+        const std::array samples = {0.0F, 0.5F, -0.5F};
 
         const std::string bytes = encode_wav_pcm16(
             samples, {.sample_rate = 16000, .max_samples = 1000});
@@ -69,14 +69,14 @@ TEST_CASE("wav encoding, key resolution and tone support", "[online_voice]") {
         REQUIRE(read_uint(bytes, {24, 4}) == 16000);
         REQUIRE(read_uint(bytes, {46, 2}) == 16383);
 
-        const std::array clipped = {1.5f, -2.0f};
+        const std::array clipped = {1.5F, -2.0F};
 
         const std::string clamp = encode_wav_pcm16(
             clipped, {.sample_rate = 24000, .max_samples = 1000});
 
         REQUIRE(read_uint(clamp, {44, 2}) == 32767);
 
-        const std::vector<float> many(5000, 0.25f);
+        const std::vector<float> many(5000, 0.25F);
 
         const std::string truncated =
             encode_wav_pcm16(many, {.sample_rate = 16000, .max_samples = 1000});

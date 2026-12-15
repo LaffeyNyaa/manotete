@@ -62,19 +62,19 @@ TEST_CASE("the byte codecs round trip little-endian fields", "[core]") {
 
         std::span<std::uint8_t> cells{buffer};
 
-        put_u16_le(cells.data(), 0x1234u);
-        put_u32_le(cells.subspan(2).data(), 0x12345678u);
-        put_u64_le(cells.subspan(6).data(), 0x0123456789ABCDEFull);
+        put_u16_le(cells.data(), 0x1234U);
+        put_u32_le(cells.subspan(2).data(), 0x12345678U);
+        put_u64_le(cells.subspan(6).data(), 0x0123456789ABCDEFULL);
 
-        REQUIRE(buffer.at(0) == 0x34u);
-        REQUIRE(get_u16_le(cells.data()) == 0x1234u);
-        REQUIRE(get_u32_le(cells.subspan(2).data()) == 0x12345678u);
-        REQUIRE(get_u64_le(cells.subspan(6).data()) == 0x0123456789ABCDEFull);
+        REQUIRE(buffer.at(0) == 0x34U);
+        REQUIRE(get_u16_le(cells.data()) == 0x1234U);
+        REQUIRE(get_u32_le(cells.subspan(2).data()) == 0x12345678U);
+        REQUIRE(get_u64_le(cells.subspan(6).data()) == 0x0123456789ABCDEFULL);
 
         put_u64_le(buffer.data(), maximum);
 
         REQUIRE(get_u64_le(buffer.data()) == maximum);
-        REQUIRE(buffer.at(7) == 0xFFu);
+        REQUIRE(buffer.at(7) == 0xFFU);
     }
 }
 
@@ -86,43 +86,43 @@ TEST_CASE("fnv1a matches its reference vectors and chains", "[core]") {
 
 TEST_CASE("approach and ease converge without overshooting", "[core]") {
     SECTION("one step never passes the target") {
-        REQUIRE(approach(0.0f, {10.0f, 2.0f}, 0.5f) == Catch::Approx(1.0f));
-        REQUIRE(approach(0.0f, {10.0f, 2.0f}, 100.0f) == 10.0f);
-        REQUIRE(approach(10.0f, {0.0f, 2.0f}, 100.0f) == 0.0f);
-        REQUIRE(approach(5.0f, {9.0f, 100.0f}, 0.0f) == 5.0f);
+        REQUIRE(approach(0.0F, {10.0F, 2.0F}, 0.5F) == Catch::Approx(1.0F));
+        REQUIRE(approach(0.0F, {10.0F, 2.0F}, 100.0F) == 10.0F);
+        REQUIRE(approach(10.0F, {0.0F, 2.0F}, 100.0F) == 0.0F);
+        REQUIRE(approach(5.0F, {9.0F, 100.0F}, 0.0F) == 5.0F);
     }
 
     SECTION("approach lands on the target") {
-        float value = -3.0f;
+        float value = -3.0F;
         bool monotonic = true;
 
-        for (int step = 0; step < 100 && value != 7.5f; ++step) {
+        for (int step = 0; step < 100 && value != 7.5F; ++step) {
             const float next =
-                approach(value, {.target = 7.5f, .speed = 60.0f}, 0.016f);
+                approach(value, {.target = 7.5F, .speed = 60.0F}, 0.016F);
 
-            monotonic = monotonic && next >= value && next <= 7.5f;
+            monotonic = monotonic && next >= value && next <= 7.5F;
             value = next;
         }
 
         REQUIRE(monotonic);
-        REQUIRE(value == 7.5f);
+        REQUIRE(value == 7.5F);
     }
 
     SECTION("a zero step leaves the eased value where it is") {
-        REQUIRE(ease(3.0f, 10.0f, 0.0f, 5.0f) == 3.0f);
+        REQUIRE(ease(3.0F, 10.0F, 0.0F, 5.0F) == 3.0F);
     }
 
     SECTION("ease lands on the target") {
-        float value = 0.0f;
+        float value = 0.0F;
         bool monotonic = true;
 
-        for (int step = 0; step < 500 && value != 1.0f; ++step) {
-            const float next = ease(value, 1.0f, 0.016f, 4.0f);
-            monotonic = monotonic && next >= value && next <= 1.0f;
+        for (int step = 0; step < 500 && value != 1.0F; ++step) {
+            const float next = ease(value, 1.0F, 0.016F, 4.0F);
+            monotonic = monotonic && next >= value && next <= 1.0F;
             value = next;
         }
 
         REQUIRE(monotonic);
-        REQUIRE(value == 1.0f);
+        REQUIRE(value == 1.0F);
     }
 }

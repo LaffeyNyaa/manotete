@@ -17,7 +17,7 @@ namespace audio_detail {
 std::vector<float> resample_interleaved(const std::vector<float> &samples,
                                         std::size_t channels, int rate,
                                         int target_rate) {
-    if (samples.empty() || channels == 0u || rate <= 0 || target_rate <= 0) {
+    if (samples.empty() || channels == 0U || rate <= 0 || target_rate <= 0) {
         return samples;
     }
 
@@ -57,13 +57,13 @@ std::vector<float> resample_interleaved(const std::vector<float> &samples,
 }
 
 std::vector<float> downmix_stereo(const std::vector<float> &samples) {
-    const std::size_t frames = samples.size() / 2u;
+    const std::size_t frames = samples.size() / 2U;
 
     std::vector<float> out(frames);
 
     for (std::size_t index = 0; index < frames; ++index) {
         out.at(index) =
-            (samples.at(index * 2u) + samples.at((index * 2u) + 1u)) * 0.5f;
+            (samples.at(index * 2U) + samples.at((index * 2U) + 1U)) * 0.5F;
     }
 
     return out;
@@ -71,7 +71,7 @@ std::vector<float> downmix_stereo(const std::vector<float> &samples) {
 
 float gain_from_mean_square(double mean) {
     if (mean <= 0.0) {
-        return 1.0f;
+        return 1.0F;
     }
 
     const double rms = std::sqrt(mean);
@@ -82,12 +82,12 @@ float gain_from_mean_square(double mean) {
 } // namespace audio_detail
 
 float music_playback_gain(float source_gain, float volume) {
-    return source_gain * std::clamp(volume, 0.0f, 1.0f);
+    return source_gain * std::clamp(volume, 0.0F, 1.0F);
 }
 
 float loudness_gain(const float *samples, std::size_t count) {
-    if (samples == nullptr || count == 0u) {
-        return 1.0f;
+    if (samples == nullptr || count == 0U) {
+        return 1.0F;
     }
 
     double sum = 0.0;
@@ -114,7 +114,7 @@ clip from_pcm16(const std::int16_t *samples, std::size_t frame_count,
 
     std::ranges::transform(input, result.samples.begin(),
                            [](std::int16_t value) {
-                               return static_cast<float>(value) / 32768.0f;
+                               return static_cast<float>(value) / 32768.0F;
                            });
 
     result.sample_rate = sample_rate;
@@ -130,8 +130,8 @@ void to_pcm16(const float *samples, std::size_t count, std::int16_t *out) {
     const std::span<std::int16_t> output{out, count};
 
     std::ranges::transform(input, output.begin(), [](float value) {
-        const float clamped = std::clamp(value, -1.0f, 1.0f);
-        return static_cast<std::int16_t>(clamped * 32767.0f);
+        const float clamped = std::clamp(value, -1.0F, 1.0F);
+        return static_cast<std::int16_t>(clamped * 32767.0F);
     });
 }
 

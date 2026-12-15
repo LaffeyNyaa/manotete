@@ -29,14 +29,14 @@ using engine::ui::rect;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 
-inline constexpr float header_height = 40.0f;
+inline constexpr float header_height = 40.0F;
 
-inline constexpr float page_padding_x = 20.0f;
-inline constexpr float page_padding_y = 18.0f;
+inline constexpr float page_padding_x = 20.0F;
+inline constexpr float page_padding_y = 18.0F;
 
 /** Distance from the page's right edge to the right edge of a header action,
     keeping the frame rate readout of the corner clear. */
-inline constexpr float header_action_margin = 96.0f;
+inline constexpr float header_action_margin = 96.0F;
 
 rect page_area(const frame_state &frame);
 
@@ -56,8 +56,8 @@ struct page_boxes {
     content padding travel as a struct, so the two distances cannot trade
     places at a call site. */
 struct page_insets {
-    float gap = 0.0f;
-    float padding = 0.0f;
+    float gap = 0.0F;
+    float padding = 0.0F;
 };
 
 page_boxes page_panel_boxes(const frame_state &frame,
@@ -75,8 +75,8 @@ rect header_action_box(const frame_state &frame, float width);
     in the wrong slots; height is ignored when only a width is measured. */
 struct button_metrics {
     int size = 18;
-    float padding = 12.0f;
-    float height = 36.0f;
+    float padding = 12.0F;
+    float height = 36.0F;
 };
 
 /** The width a button needs for `label`, with the metrics' padding between the
@@ -95,7 +95,7 @@ bool draw_header_action(frame_state &frame, widget_id id,
 /** Returns whether the back button was pressed; Escape goes through the same
     path once the screen below has not consumed it. */
 bool page_header(frame_state &frame, std::string_view title,
-                 bool back_enabled = true, float alpha = 1.0f);
+                 bool back_enabled = true, float alpha = 1.0F);
 
 /** Draws one line of text and returns the height it used. */
 float label(frame_state &frame, const rect &box, std::string_view text,
@@ -113,10 +113,10 @@ float label_elided(frame_state &frame, const rect &box, std::string_view text,
 /** The toolkit centres a 16dp caption 2dp above the reference layout's block
     field row, so block rows nudge the caption box down while flex rows do
     not. */
-inline constexpr float field_caption_shift = 2.0f;
+inline constexpr float field_caption_shift = 2.0F;
 
 void field_label(frame_state &frame, const rect &box, std::string_view text,
-                 float alpha = 1.0f, float shift = 0.0f);
+                 float alpha = 1.0F, float shift = 0.0F);
 
 /** An uploaded asset texture together with the size of its image. */
 struct image {
@@ -173,7 +173,7 @@ engine::ui::text_input_result
 text_field(frame_state &frame, widget_id id, const rect &box,
            std::unordered_map<widget_id, std::string> &texts,
            std::array<char, N> &buffer, std::size_t max_length = N - 1,
-           float opacity = 1.0f,
+           float opacity = 1.0F,
            engine::ui::text_charset charset = engine::ui::text_charset::Any) {
     std::string &value = field_text(texts, id, buffer);
 

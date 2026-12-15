@@ -38,28 +38,28 @@ using engine::ui::widget_key;
 namespace i18n = engine::i18n;
 namespace theme = engine::ui::theme;
 
-constexpr float content_gap = 16.0f;
-constexpr float panel_gap = 20.0f;
-constexpr float panel_padding = 16.0f;
-constexpr float left_share = 0.42f;
-constexpr float wide_label_share = 0.56f;
-constexpr float start_width = 210.0f;
-constexpr float map_card_size = 148.0f;
-constexpr float map_card_gap = 12.0f;
-constexpr float map_grid_gap = 4.0f;
-constexpr float map_empty_height = 22.0f;
-constexpr float config_padding = 10.0f;
-constexpr float checkbox_inset = 6.0f;
-constexpr float control_gap = 8.0f;
+constexpr float content_gap = 16.0F;
+constexpr float panel_gap = 20.0F;
+constexpr float panel_padding = 16.0F;
+constexpr float left_share = 0.42F;
+constexpr float wide_label_share = 0.56F;
+constexpr float start_width = 210.0F;
+constexpr float map_card_size = 148.0F;
+constexpr float map_card_gap = 12.0F;
+constexpr float map_grid_gap = 4.0F;
+constexpr float map_empty_height = 22.0F;
+constexpr float config_padding = 10.0F;
+constexpr float checkbox_inset = 6.0F;
+constexpr float control_gap = 8.0F;
 constexpr int online_label_size = 14;
 constexpr int minimum_fitted_size = 11;
 
 /** How a label is fitted into its box: the available width, the preferred size
     and the horizontal padding, bundled so the floats cannot trade places. */
 struct font_fit {
-    float width = 0.0f;
+    float width = 0.0F;
     int preferred = 0;
-    float padding = 0.0f;
+    float padding = 0.0F;
 };
 
 int fitted_font_size(frame_state &frame, std::string_view text,
@@ -68,7 +68,7 @@ int fitted_font_size(frame_state &frame, std::string_view text,
         text_style style;
         style.size = size;
 
-        if (frame.text->measure(text, style) + (fit.padding * 2.0f) <=
+        if (frame.text->measure(text, style) + (fit.padding * 2.0F) <=
             fit.width) {
             return size;
         }
@@ -126,7 +126,7 @@ void draw_text_row(frame_state &frame, const rect &area, float top,
         password_field(frame, id, boxes.control, value, max_length);
     } else {
         engine::ui::text_input(frame, id, boxes.control, value, max_length,
-                               false, 1.0f, charset);
+                               false, 1.0F, charset);
     }
 }
 
@@ -177,11 +177,11 @@ void draw_voice_row(frame_state &frame, core::state &game,
     const rect online_label{
         .x = area.x + online_left,
         .y = top,
-        .w = std::max(0.0f, label_width - online_left - control_gap),
+        .w = std::max(0.0F, label_width - online_left - control_gap),
         .h = engine::ui::row_height,
     };
 
-    if (online_label.w > 0.0f) {
+    if (online_label.w > 0.0F) {
         frame.text->draw(*frame.draw, texts.online, online_label,
                          engine::ui::make_text_style(
                              online_label_size, theme::secondary,
@@ -202,8 +202,8 @@ void draw_voice_row(frame_state &frame, core::state &game,
     }
 
     const float config_x = area.x + label_width + checkbox_size + control_gap;
-    const float config_available = std::max(0.0f, area.right() - config_x);
-    const float config_padding_total = (config_padding + theme::stroke) * 2.0f;
+    const float config_available = std::max(0.0F, area.right() - config_x);
+    const float config_padding_total = (config_padding + theme::stroke) * 2.0F;
 
     const int config_size =
         fitted_font_size(frame, texts.config,
@@ -229,7 +229,7 @@ void draw_voice_row(frame_state &frame, core::state &game,
                            {
                                .x = config_x,
                                .y = top,
-                               .w = std::max(1.0f, config_width),
+                               .w = std::max(1.0F, config_width),
                                .h = engine::ui::row_height,
                            },
                            texts.config, style)) {
@@ -243,10 +243,10 @@ void draw_host_form(frame_state &frame, core::state &game,
     const rect interior = panel.inset(theme::stroke);
 
     const float form_height = section_height + row_gap +
-                              (8.0f * (engine::ui::row_height + row_gap)) -
+                              (8.0F * (engine::ui::row_height + row_gap)) -
                               row_gap;
 
-    const float scroll_height = form_height + (panel_padding * 2.0f);
+    const float scroll_height = form_height + (panel_padding * 2.0F);
 
     const rect base = interior.inset(panel_padding);
 
@@ -258,7 +258,7 @@ void draw_host_form(frame_state &frame, core::state &game,
     const rect inner{
         .x = base.x,
         .y = base.y,
-        .w = std::max(1.0f, usable_width - (panel_padding * 2.0f)),
+        .w = std::max(1.0F, usable_width - (panel_padding * 2.0F)),
         .h = base.h,
     };
 
@@ -373,7 +373,7 @@ void draw_host_form(frame_state &frame, core::state &game,
 
     const float list_width =
         frame.text->measure(i18n::tr(i18n::key::roomRoleList), button_text) +
-        ((wide_button_padding + theme::stroke) * 2.0f);
+        ((wide_button_padding + theme::stroke) * 2.0F);
 
     field_label(
         frame,
@@ -408,20 +408,20 @@ void draw_host_form(frame_state &frame, core::state &game,
 
     engine::ui::scroll_area_end(
         frame, widget_key("new-form"), interior,
-        {.content_height = scroll_height, .offset = offset}, 1.0f);
+        {.content_height = scroll_height, .offset = offset}, 1.0F);
 }
 
 /** How the map cards tile the grid band: the column count that fits a width
     and the resulting grid height. */
 struct map_grid {
     std::size_t columns = 1;
-    float height = 0.0f;
+    float height = 0.0F;
 };
 
 /** What a map grid is asked to fit: how many cards and in how wide a band. */
 struct map_grid_request {
     std::size_t count = 0;
-    float width = 0.0f;
+    float width = 0.0F;
 };
 
 map_grid layout_maps(const map_grid_request &request) {
@@ -436,7 +436,7 @@ map_grid layout_maps(const map_grid_request &request) {
 
     const float height =
         rows == 0
-            ? 0.0f
+            ? 0.0F
             : (static_cast<float>(rows) * (map_card_size + map_card_gap)) -
                   map_card_gap;
 
@@ -444,7 +444,7 @@ map_grid layout_maps(const map_grid_request &request) {
 }
 
 float maps_content_height(const map_grid &grid) {
-    return section_height + map_grid_gap + grid.height + (panel_padding * 2.0f);
+    return section_height + map_grid_gap + grid.height + (panel_padding * 2.0F);
 }
 
 void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
@@ -461,7 +461,7 @@ void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
     // the full width and its measured column count.
     if (engine::ui::widget_detail::scrolls(interior, content_height)) {
         const float usable_width =
-            std::max(1.0f, base.w - engine::ui::widget_detail::scroll_gutter);
+            std::max(1.0F, base.w - engine::ui::widget_detail::scroll_gutter);
 
         grid = layout_maps({.count = maps.size(), .width = usable_width});
         content_height = maps_content_height(grid);
@@ -473,7 +473,7 @@ void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
     const rect inner{
         .x = base.x,
         .y = base.y,
-        .w = std::max(1.0f, usable_width - (panel_padding * 2.0f)),
+        .w = std::max(1.0F, usable_width - (panel_padding * 2.0F)),
         .h = base.h,
     };
 
@@ -531,7 +531,7 @@ void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
 
     engine::ui::scroll_area_end(
         frame, widget_key("new-maps"), interior,
-        {.content_height = content_height, .offset = offset}, 1.0f);
+        {.content_height = content_height, .offset = offset}, 1.0F);
 }
 
 void draw_start_hint(frame_state &frame, const core::lobby_state &lobby,
@@ -559,10 +559,10 @@ void drop_role_modals(core::state &game, new_game_state &state) {
     state.role_add_open = false;
     state.role_add_index = 0;
     state.role_add_dropdown_open = false;
-    state.role_add_modal.current = 0.0f;
-    state.role_add_modal.target = 0.0f;
-    state.role_list_modal.current = 0.0f;
-    state.role_list_modal.target = 0.0f;
+    state.role_add_modal.current = 0.0F;
+    state.role_add_modal.target = 0.0F;
+    state.role_list_modal.current = 0.0F;
+    state.role_list_modal.target = 0.0F;
     state.role_list_cancelled = false;
     game.lobby.role_list_open = false;
 }
@@ -578,7 +578,7 @@ void draw_footer(frame_state &frame, core::state &game, const rect &footer,
     const rect hint_box{
         .x = footer.x,
         .y = footer.y,
-        .w = std::max(1.0f, footer.w - start_width - content_gap),
+        .w = std::max(1.0F, footer.w - start_width - content_gap),
         .h = footer.h,
     };
 
@@ -707,10 +707,10 @@ void draw_new(core::state &game) {
     }
 
     if (assets_ready) {
-        state.maps_fade.target = 1.0f;
+        state.maps_fade.target = 1.0F;
     } else {
-        state.maps_fade.current = 0.0f;
-        state.maps_fade.target = 0.0f;
+        state.maps_fade.current = 0.0F;
+        state.maps_fade.target = 0.0F;
     }
 
     advance_fade(frame, state.maps_fade);

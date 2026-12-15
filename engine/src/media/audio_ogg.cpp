@@ -174,7 +174,7 @@ struct ogg_planes {
     const float *right = nullptr;
 };
 
-constexpr std::size_t max_ogg_reserve_frames = 1u << 23u;
+constexpr std::size_t max_ogg_reserve_frames = 1U << 23U;
 
 template <typename Consumer>
 ogg_stream_info read_ogg_stereo(const std::string &path,
@@ -190,7 +190,7 @@ ogg_stream_info read_ogg_stereo(const std::string &path,
     }
 
     const int rate = info->rate;
-    const std::size_t right_channel = info->channels > 1 ? 1u : 0u;
+    const std::size_t right_channel = info->channels > 1 ? 1U : 0U;
 
     if (reserve_frames != nullptr) {
         const ogg_int64_t total = stream.frame_count();
@@ -236,7 +236,7 @@ ogg_stream_info read_ogg_stereo(const std::string &path,
         frames += count;
     }
 
-    if (frames == 0u) {
+    if (frames == 0U) {
         throw std::runtime_error("cannot decode " + path);
     }
 
@@ -245,33 +245,33 @@ ogg_stream_info read_ogg_stereo(const std::string &path,
 } // namespace
 
 stereo_clip decode_ogg_stereo(const std::string &path, int sample_rate) {
-    std::size_t reserve_frames = 0u;
+    std::size_t reserve_frames = 0U;
     std::vector<float> samples;
 
     const ogg_stream_info stream = read_ogg_stereo(
         path, &reserve_frames,
         [&](const ogg_planes &planes, std::size_t count) {
-            if (reserve_frames > 0u &&
-                samples.capacity() < reserve_frames * 2u) {
-                samples.reserve(reserve_frames * 2u);
+            if (reserve_frames > 0U &&
+                samples.capacity() < reserve_frames * 2U) {
+                samples.reserve(reserve_frames * 2U);
             }
             const std::size_t start = samples.size();
 
-            samples.resize(start + (count * 2u));
+            samples.resize(start + (count * 2U));
 
             const std::span<const float> left{planes.left, count};
             const std::span<const float> right{planes.right, count};
 
             for (std::size_t frame = 0; frame < count; ++frame) {
-                samples.at(start + (frame * 2u)) =
+                samples.at(start + (frame * 2U)) =
                     left.subspan(frame, 1).front();
-                samples.at(start + (frame * 2u) + 1u) =
+                samples.at(start + (frame * 2U) + 1U) =
                     right.subspan(frame, 1).front();
             }
         });
 
     if (sample_rate > 0 && stream.rate != sample_rate) {
-        samples = audio_detail::resample_interleaved(samples, 2u, stream.rate,
+        samples = audio_detail::resample_interleaved(samples, 2U, stream.rate,
                                                      sample_rate);
     }
 
@@ -283,7 +283,7 @@ stereo_clip decode_ogg_stereo(const std::string &path, int sample_rate) {
 
 float ogg_loudness_gain(const std::string &path) {
     double sum = 0.0;
-    std::size_t count = 0u;
+    std::size_t count = 0U;
 
     read_ogg_stereo(
         path, nullptr, [&](const ogg_planes &planes, std::size_t frames) {
@@ -295,7 +295,7 @@ float ogg_loudness_gain(const std::string &path) {
                 const double right_value = right.subspan(frame, 1).front();
                 sum += (left_value * left_value) + (right_value * right_value);
             }
-            count += frames * 2u;
+            count += frames * 2U;
         });
 
     return audio_detail::gain_from_mean_square(sum /
@@ -367,13 +367,13 @@ void encode_ogg(const std::string &path, const stereo_clip &source,
         throw std::runtime_error("invalid ogg input");
     }
 
-    const std::size_t frame_count = source.samples.size() / 2u;
+    const std::size_t frame_count = source.samples.size() / 2U;
 
     vorbis_info info;
     vorbis_info_init(&info);
     const scope_guard clear_info([&info] { vorbis_info_clear(&info); });
 
-    if (vorbis_encode_init_vbr(&info, 2, source.sample_rate, 0.4f) != 0) {
+    if (vorbis_encode_init_vbr(&info, 2, source.sample_rate, 0.4F) != 0) {
         throw std::runtime_error("cannot configure the ogg encoder");
     }
 
@@ -441,7 +441,7 @@ void encode_ogg(const std::string &path, const stereo_clip &source,
             throw std::runtime_error("ogg encoding failed");
         }
 
-        const std::span<float *> rows{buffer, 2u};
+        const std::span<float *> rows{buffer, 2U};
 
         const std::span<float> left{rows.front(),
                                     static_cast<std::size_t>(count)};
@@ -452,9 +452,9 @@ void encode_ogg(const std::string &path, const stereo_clip &source,
         const auto frames = static_cast<std::size_t>(count);
 
         for (std::size_t frame = 0; frame < frames; ++frame) {
-            const std::size_t base = (offset + frame) * 2u;
+            const std::size_t base = (offset + frame) * 2U;
             left.subspan(frame, 1).front() = source.samples.at(base);
-            right.subspan(frame, 1).front() = source.samples.at(base + 1u);
+            right.subspan(frame, 1).front() = source.samples.at(base + 1U);
         }
 
         if (vorbis_analysis_wrote(&dsp, count) != 0) {
@@ -500,9 +500,9 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
 
     stream->sample_rate.store(info->rate, std::memory_order_release);
 
-    const std::size_t right_channel = info->channels > 1 ? 1u : 0u;
+    const std::size_t right_channel = info->channels > 1 ? 1U : 0U;
     const std::size_t capacity = stream->capacity();
-    std::uint64_t write = 0u;
+    std::uint64_t write = 0U;
     float **planes = nullptr;
 
     while (!stream->cancel.load(std::memory_order_acquire)) {
@@ -556,8 +556,8 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
             const auto slot =
                 static_cast<std::size_t>((write + frame) % capacity);
 
-            stream->data.at(slot * 2u) = left.subspan(frame, 1).front();
-            stream->data.at((slot * 2u) + 1u) = right.subspan(frame, 1).front();
+            stream->data.at(slot * 2U) = left.subspan(frame, 1).front();
+            stream->data.at((slot * 2U) + 1U) = right.subspan(frame, 1).front();
         }
 
         write += count;

@@ -13,9 +13,9 @@ namespace manotete::game::ui {
 /** The table's row metrics: the kick window draws the same table as the server
     panel rather than a lookalike that could drift away from it, so both place
     their rows and their footer against one set of numbers. */
-inline constexpr float table_gap = 16.0f;
+inline constexpr float table_gap = 16.0F;
 
-inline constexpr float table_row_height = 30.0f;
+inline constexpr float table_row_height = 30.0F;
 inline constexpr int table_body_size = 18;
 
 /** One table's columns and how many of them sit left-aligned; bundled because a
@@ -30,7 +30,7 @@ struct table_columns {
     label never sits apart from the values under it. */
 void draw_table_head(engine::ui::frame_state &frame,
                      const engine::ui::rect &row, const table_columns &columns,
-                     float opacity = 1.0f);
+                     float opacity = 1.0F);
 
 /** A player's ping as localized text, written into the caller's buffer so a
     table builds every row without allocating a string per line. */

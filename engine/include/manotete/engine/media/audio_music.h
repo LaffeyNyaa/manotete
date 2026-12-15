@@ -18,9 +18,9 @@ inline constexpr std::size_t music_ring_frames = 65536;
 /** Decoded music shared by its decode thread and the mix callback; the
     atomics are the only synchronisation between the two. */
 struct music_ring {
-    explicit music_ring(std::size_t frames) : data(frames * 2u) {}
+    explicit music_ring(std::size_t frames) : data(frames * 2U) {}
 
-    std::size_t capacity() const { return data.size() / 2u; }
+    std::size_t capacity() const { return data.size() / 2U; }
 
     std::vector<float> data;
     std::atomic<std::uint64_t> read{0};
@@ -36,7 +36,7 @@ struct music_playback {
     std::shared_ptr<music_ring> stream;
     std::string path;
     double position = 0.0;
-    float source_gain = 1.0f;
+    float source_gain = 1.0F;
     bool finished = false;
 };
 
@@ -48,7 +48,7 @@ struct music_playback {
 struct music_request {
     std::shared_ptr<music_ring> stream;
     std::string path;
-    float source_gain = 1.0f;
+    float source_gain = 1.0F;
     float fade_seconds = music_fade_seconds;
 };
 
@@ -56,9 +56,9 @@ struct music_request {
     `target` by `step` per output frame, so a fade ramps sample by sample
     instead of stepping once per block and clicking. */
 struct music_fade {
-    float gain = 0.0f;
-    float target = 0.0f;
-    float step = 0.0f;
+    float gain = 0.0F;
+    float target = 0.0F;
+    float step = 0.0F;
 };
 
 /** Mixes the current music track into an interleaved stereo buffer; the caller

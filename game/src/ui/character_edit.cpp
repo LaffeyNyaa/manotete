@@ -33,12 +33,12 @@ using engine::ui::widget_id;
 using engine::ui::widget_key;
 using engine::ui::widget_state;
 
-constexpr float list_gap = 16.0f;
-constexpr float list_padding = 16.0f;
-constexpr float first_row_inset = 12.0f;
-constexpr float row_step = 48.0f;
-constexpr float section_margin = 20.0f;
-constexpr float section_gap = 4.0f;
+constexpr float list_gap = 16.0F;
+constexpr float list_padding = 16.0F;
+constexpr float first_row_inset = 12.0F;
+constexpr float row_step = 48.0F;
+constexpr float section_margin = 20.0F;
+constexpr float section_gap = 4.0F;
 
 constexpr int persona_box_lines = 7;
 constexpr std::size_t persona_capacity = 8192;
@@ -55,7 +55,7 @@ float persona_box_height(const frame_state &frame) {
 
     const float line = frame.text->line_height(style);
 
-    return (2.0f * engine::ui::text_box_padding_y) +
+    return (2.0F * engine::ui::text_box_padding_y) +
            (static_cast<float>(persona_box_lines) * line) +
            (static_cast<float>(persona_box_lines - 1) * style.line_gap);
 }
@@ -126,23 +126,23 @@ edit_metrics measure_edit(const frame_state &frame, const page_boxes &boxes,
 /** Freezes each dialog's fade target from this frame's open flags. */
 void latch_modal_targets(const core::character_editor_state &editor,
                          const core::state &game, character_state &view) {
-    view.expression_modal.target = editor.expression_modal_open ? 1.0f : 0.0f;
-    view.terms_modal.target = editor.terms_modal_open ? 1.0f : 0.0f;
-    view.presets_modal.target = editor.presets_modal_open ? 1.0f : 0.0f;
-    view.delete_modal.target = game.delete_confirm_open ? 1.0f : 0.0f;
+    view.expression_modal.target = editor.expression_modal_open ? 1.0F : 0.0F;
+    view.terms_modal.target = editor.terms_modal_open ? 1.0F : 0.0F;
+    view.presets_modal.target = editor.presets_modal_open ? 1.0F : 0.0F;
+    view.delete_modal.target = game.delete_confirm_open ? 1.0F : 0.0F;
 
     view.package_message_modal.target =
-        game.package_modal_active == core::package_modal::Message ? 1.0f : 0.0f;
+        game.package_modal_active == core::package_modal::Message ? 1.0F : 0.0F;
 }
 
 /** Whether any dialog still holds this screen's input: open, or fading out. */
 bool dialog_blocking(core::character_editor_state &editor, core::state &game,
                      const character_state &view) {
-    const bool fading = view.expression_modal.current > 0.0f ||
-                        view.terms_modal.current > 0.0f ||
-                        view.presets_modal.current > 0.0f ||
-                        view.delete_modal.current > 0.0f ||
-                        view.package_message_modal.current > 0.0f;
+    const bool fading = view.expression_modal.current > 0.0F ||
+                        view.terms_modal.current > 0.0F ||
+                        view.presets_modal.current > 0.0F ||
+                        view.delete_modal.current > 0.0F ||
+                        view.package_message_modal.current > 0.0F;
 
     return editor.expression_modal_open || editor.terms_modal_open ||
            editor.presets_modal_open || game.delete_confirm_open ||
@@ -240,7 +240,7 @@ void draw_character_edit(core::state &game) {
         .y = boxes.content.y,
         .w = engine::ui::widget_detail::scroll_content_width(
                  boxes.scroll, metrics.content_height) -
-             (list_padding * 2.0f),
+             (list_padding * 2.0F),
         .h = boxes.content.h,
     };
 
@@ -320,17 +320,17 @@ void draw_character_edit(core::state &game) {
 
     guard.reset();
 
-    if (view.expression_modal.current > 0.0f) {
+    if (view.expression_modal.current > 0.0F) {
         draw_expression_modal(game, frame, view.expression_modal.current,
                               editor.expression_modal_open && !overlay);
     }
 
-    if (view.terms_modal.current > 0.0f) {
+    if (view.terms_modal.current > 0.0F) {
         draw_terms_modal(game, frame, view.terms_modal.current,
                          editor.terms_modal_open && !overlay);
     }
 
-    if (view.presets_modal.current > 0.0f) {
+    if (view.presets_modal.current > 0.0F) {
         draw_presets_modal(game, frame, view.presets_modal.current,
                            editor.presets_modal_open && !overlay);
     }

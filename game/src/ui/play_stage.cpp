@@ -35,7 +35,7 @@ constexpr color sprite_tint{.r = 255, .g = 255, .b = 255, .a = 255};
 
 /** An actor below this opacity has not appeared yet, so it snaps to its place
     instead of sliding from wherever the previous line left it. */
-constexpr float script_actor_snap_opacity = 0.05f;
+constexpr float script_actor_snap_opacity = 0.05F;
 
 /** Resolves the image into `image`, asking the GPU for its size only when the
     texture changed; reports whether the image can be drawn. */
@@ -54,7 +54,7 @@ bool resolve_stage_image(core::state &game, std::string_view path,
     }
 
     if (image.texture == texture) {
-        return image.width > 0.0f && image.height > 0.0f;
+        return image.width > 0.0F && image.height > 0.0F;
     }
 
     const std::pair<int, int> size = game.gpu->texture_size(texture);
@@ -110,7 +110,7 @@ void draw_sprite(frame_state &frame, const stage_image &image,
     style.tint = sprite_tint.scaled_alpha(paint.opacity);
     style.cover = false;
 
-    frame.draw->image(image.texture, box, style, 0.0f);
+    frame.draw->image(image.texture, box, style, 0.0F);
 }
 
 void draw_player(core::state &game, frame_state &frame, play_state &state,
@@ -122,7 +122,7 @@ void draw_player(core::state &game, frame_state &frame, play_state &state,
         images.at(0));
 
     const bool has_previous =
-        player.previous_expression.has_value() && player.expression_fade < 1.0f;
+        player.previous_expression.has_value() && player.expression_fade < 1.0F;
 
     const float current_opacity =
         (has_previous ? player.alpha * player.expression_fade : player.alpha) *
@@ -139,7 +139,7 @@ void draw_player(core::state &game, frame_state &frame, play_state &state,
 
         const float previous_opacity =
             (show_current ? player.alpha
-                          : player.alpha * (1.0f - player.expression_fade)) *
+                          : player.alpha * (1.0F - player.expression_fade)) *
             opacity;
 
         if (previous_ready && previous_opacity > sprite_minimum_opacity) {
@@ -209,7 +209,7 @@ void stage_script_actors(core::state &game, play_state &state,
         play_script_actor &actor = state.script_actors.at(slot);
 
         if (slot >= members || line.actors.at(slot).sprite.empty()) {
-            actor.target_alpha = 0.0f;
+            actor.target_alpha = 0.0F;
             continue;
         }
 
@@ -219,14 +219,14 @@ void stage_script_actors(core::state &game, play_state &state,
             if (!actor.sprite.empty() && actor.image.texture != texture_none) {
                 actor.previous = actor.image;
                 actor.previous_humanoid = actor.humanoid;
-                actor.expression_fade = 0.0f;
+                actor.expression_fade = 0.0F;
             }
 
             actor.sprite = staged.sprite;
         }
 
         actor.humanoid = staged.humanoid;
-        actor.target_alpha = 1.0f;
+        actor.target_alpha = 1.0F;
 
         /** The script stores each actor's side, so the playback stands it where
             the editor previewed it instead of following the card order. */
@@ -242,7 +242,7 @@ void stage_script_actors(core::state &game, play_state &state,
             fades in where the line stages it instead of sliding there. */
         if (actor.alpha <= script_actor_snap_opacity) {
             actor.x = actor.target_x;
-            actor.x_velocity = 0.0f;
+            actor.x_velocity = 0.0F;
         }
 
         resolve_stage_image(game, actor.sprite, actor.image);
@@ -254,7 +254,7 @@ void stage_script_actors(core::state &game, play_state &state,
     stages it from the start. */
 void advance_script_actors(play_state &state, float dt) {
     for (play_script_actor &actor : state.script_actors) {
-        if (actor.sprite.empty() && actor.alpha <= 0.0f &&
+        if (actor.sprite.empty() && actor.alpha <= 0.0F &&
             !actor.previous.has_value()) {
             continue;
         }
@@ -278,13 +278,13 @@ void advance_script_actors(play_state &state, float dt) {
             actor.expression_fade +=
                 dt * play::stage_motion::sprite_expression_fade_rate;
 
-            if (actor.expression_fade >= 1.0f) {
-                actor.expression_fade = 1.0f;
+            if (actor.expression_fade >= 1.0F) {
+                actor.expression_fade = 1.0F;
                 actor.previous.reset();
             }
         }
 
-        if (actor.target_alpha <= 0.0f &&
+        if (actor.target_alpha <= 0.0F &&
             actor.alpha <= sprite_minimum_opacity) {
             actor = {};
         }
@@ -296,11 +296,11 @@ void advance_script_actors(play_state &state, float dt) {
 void draw_script_actors(frame_state &frame, play_state &state) {
     for (const play_script_actor &actor : state.script_actors) {
         const bool current_ready = actor.image.texture != texture_none &&
-                                   actor.image.width > 0.0f &&
-                                   actor.image.height > 0.0f;
+                                   actor.image.width > 0.0F &&
+                                   actor.image.height > 0.0F;
 
         const bool has_previous =
-            actor.previous.has_value() && actor.expression_fade < 1.0f;
+            actor.previous.has_value() && actor.expression_fade < 1.0F;
 
         const float current_opacity =
             (has_previous ? actor.alpha * actor.expression_fade : actor.alpha);
@@ -312,12 +312,12 @@ void draw_script_actors(frame_state &frame, play_state &state) {
             const stage_image &previous = actor.previous.value();
 
             const bool previous_ready = previous.texture != texture_none &&
-                                        previous.width > 0.0f &&
-                                        previous.height > 0.0f;
+                                        previous.width > 0.0F &&
+                                        previous.height > 0.0F;
 
             const float previous_opacity =
                 actor.alpha *
-                (show_current ? 1.0f - actor.expression_fade : 1.0f);
+                (show_current ? 1.0F - actor.expression_fade : 1.0F);
 
             if (previous_ready && previous_opacity > sprite_minimum_opacity) {
                 draw_sprite(frame, previous,
@@ -436,7 +436,7 @@ void draw_play_stage(core::state &game, frame_state &frame, play_state &state) {
         if (state.transition.phase == play_scene_fade::None) {
             state.transition.outgoing = std::move(state.stage_snapshot);
             state.transition.phase = play_scene_fade::In;
-            state.transition.alpha = 0.0f;
+            state.transition.alpha = 0.0F;
         }
 
         state.stage_scene = scene;
@@ -444,20 +444,20 @@ void draw_play_stage(core::state &game, frame_state &frame, play_state &state) {
 
     if (state.transition.phase == play_scene_fade::In) {
         draw_snapshot(game, frame, state.transition.outgoing,
-                      1.0f - state.transition.alpha);
+                      1.0F - state.transition.alpha);
 
         state.transition.alpha += frame.dt / scene_fade_seconds;
 
-        if (state.transition.alpha >= 1.0f) {
-            state.transition.alpha = 1.0f;
+        if (state.transition.alpha >= 1.0F) {
+            state.transition.alpha = 1.0F;
             state.transition.phase = play_scene_fade::Out;
         }
     } else {
         draw_background(game, frame, state, room, scene);
 
         const float opacity = state.transition.phase == play_scene_fade::Out
-                                  ? 1.0f - state.transition.alpha
-                                  : 1.0f;
+                                  ? 1.0F - state.transition.alpha
+                                  : 1.0F;
 
         for (const play::player &player : room.players) {
             if (player.info.in_game != 0 &&
@@ -471,8 +471,8 @@ void draw_play_stage(core::state &game, frame_state &frame, play_state &state) {
         if (state.transition.phase == play_scene_fade::Out) {
             state.transition.alpha -= frame.dt / scene_fade_seconds;
 
-            if (state.transition.alpha <= 0.0f) {
-                state.transition.alpha = 0.0f;
+            if (state.transition.alpha <= 0.0F) {
+                state.transition.alpha = 0.0F;
                 state.transition.phase = play_scene_fade::None;
             }
         }
@@ -486,7 +486,7 @@ void draw_play_stage(core::state &game, frame_state &frame, play_state &state) {
                 .g = 0,
                 .b = 0,
                 .a = static_cast<std::uint8_t>(
-                    std::clamp(state.transition.alpha, 0.0f, 1.0f) * 255.0f),
+                    std::clamp(state.transition.alpha, 0.0F, 1.0F) * 255.0F),
             });
     }
 }

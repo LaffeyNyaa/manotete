@@ -14,11 +14,11 @@
 
 namespace manotete::engine::ui {
 /** Height of a standard control row. */
-inline constexpr float row_height = 36.0f;
+inline constexpr float row_height = 36.0F;
 
 /** Card press feedback is slower than ordinary controls without changing their
     shared press speed. */
-inline constexpr float card_press_speed = 7.0f;
+inline constexpr float card_press_speed = 7.0F;
 
 /** Applies the hover and press animation of a control; reports whether it
     consumed the press started this frame. */
@@ -32,7 +32,7 @@ bool button(frame_state &frame, widget_id id, const rect &box,
 /** Draws a checkbox square in a 24x24 dp box and returns the new value;
     `opacity` fades it with the panel around it. */
 bool checkbox(frame_state &frame, widget_id id, const rect &box, bool checked,
-              bool enabled = true, float opacity = 1.0f);
+              bool enabled = true, float opacity = 1.0F);
 
 /** Draws a slider over the given value and writes the dragged value back. */
 bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
@@ -59,15 +59,15 @@ bool text_insert(std::string &text, std::size_t &caret, std::size_t &anchor,
     or pasted into it while never rewriting the text it already holds. */
 text_input_result text_input(frame_state &frame, widget_id id, const rect &box,
                              std::string &text, std::size_t max_length = 0,
-                             bool password = false, float opacity = 1.0f,
+                             bool password = false, float opacity = 1.0F,
                              text_charset charset = text_charset::Any);
 
 /** Padding shared by the text field and the text area, so a caller can size a
     box around a known number of text lines and measure the same content box
     the widgets lay out in. */
-inline constexpr float text_box_padding_x = 12.0f;
+inline constexpr float text_box_padding_x = 12.0F;
 
-inline constexpr float text_box_padding_y = 5.0f;
+inline constexpr float text_box_padding_y = 5.0F;
 
 /** Draws a multi-line text field that wraps the text into `box` and edits it
     in place: Enter starts a new line, and the caret, selection, click mapping,
@@ -84,7 +84,7 @@ inline constexpr float text_box_padding_y = 5.0f;
     character, not a submit. */
 text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
                             std::string &text, std::size_t max_length = 0,
-                            bool enabled = true, float opacity = 1.0f);
+                            bool enabled = true, float opacity = 1.0F);
 
 /** Advances the shared text caret fade and blink; input or a click restarts it
     fully visible, while an active selection holds it steady. */
@@ -104,14 +104,14 @@ bool tab(frame_state &frame, widget_id id, const rect &box,
     fades it with the panel around it. */
 bool dropdown_button(frame_state &frame, widget_id id, const rect &box,
                      std::string_view label, bool &open, bool enabled = true,
-                     float opacity = 1.0f);
+                     float opacity = 1.0F);
 
 /** Draws the option panel of a dropdown below its value button; `reveal` fades
     and slides the panel in from 0 (closed) to 1 (open) and `opacity` fades it
     with the chrome around it. */
 void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
                     const std::vector<std::string> &options, float reveal,
-                    float opacity = 1.0f);
+                    float opacity = 1.0F);
 
 /** Tracks presses on the fully open option panel and reports the picked index,
     or -1 while nothing was picked. */
@@ -121,13 +121,13 @@ int dropdown_panel_pick(frame_state &frame, widget_id id, const rect &value_box,
 /** The area the option panel of a dropdown takes; callers that block or
     dismiss it need the same box the panel is drawn in, slide included. */
 rect dropdown_panel_box(const frame_state &frame, const rect &value_box,
-                        std::size_t option_count, float reveal = 1.0f);
+                        std::size_t option_count, float reveal = 1.0F);
 
 void progress_bar(frame_state &frame, const rect &box, float fraction);
 
 struct card_style {
     gpu::texture_id image = gpu::texture_none;
-    float image_aspect = 0.0f;
+    float image_aspect = 0.0F;
     std::string_view name;
     bool selected = false;
     bool disabled = false;
@@ -137,7 +137,7 @@ struct card_style {
     /** Fades the whole card, hover and press feedback included; the card only
         takes input once it is fully opaque, so a card still fading in can
         neither be clicked nor look disabled. */
-    float opacity = 1.0f;
+    float opacity = 1.0F;
 };
 
 struct card_result {
@@ -150,7 +150,7 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
 
 /** Draws the dimmed backdrop of a modal dialog; `opacity` fades it with the
     dialog itself. */
-void modal_backdrop(frame_state &frame, float opacity = 1.0f);
+void modal_backdrop(frame_state &frame, float opacity = 1.0F);
 
 /** The opacity a modal paints itself with, clamped to the visible range, so the
     backdrop and every widget of the dialog fade together. */
@@ -181,14 +181,14 @@ float scroll_area(frame_state &frame, widget_id id, const rect &box,
 /** What a scrolling region holds and how far into it the view sits; one value
     so a region's content height and its offset can never be swapped. */
 struct scroll_view {
-    float content_height = 0.0f;
-    float offset = 0.0f;
+    float content_height = 0.0F;
+    float offset = 0.0F;
 };
 
 /** Ends a scrolling region and draws its scroll bar; `opacity` fades the bar
     with the panel around it. */
 void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
-                     const scroll_view &view, float opacity = 1.0f);
+                     const scroll_view &view, float opacity = 1.0F);
 
 /** Returns a scroll region to its top: clears both the wheel target and the
     eased offset, which is also safe while its thumb is grabbed. */
@@ -216,9 +216,9 @@ void scroll_reveal(frame_state &frame, widget_id id, const rect &view,
 /** The size a floating panel asks for; zero width or height fills the safe
     viewport instead. `margin` keeps every edge clear of the viewport border. */
 struct panel_request {
-    float width = 0.0f;
-    float height = 0.0f;
-    float margin = 0.0f;
+    float width = 0.0F;
+    float height = 0.0F;
+    float margin = 0.0F;
 };
 
 /** A panel box centered in the frame's safe viewport (`dp_width`/`dp_height`,

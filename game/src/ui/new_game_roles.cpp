@@ -35,17 +35,17 @@ using engine::ui::widget_key;
 namespace i18n = engine::i18n;
 namespace theme = engine::ui::theme;
 
-constexpr float role_panel_width = 560.0f;
-constexpr float role_add_width = 460.0f;
-constexpr float role_header_height = 36.0f;
-constexpr float role_row_height = 32.0f;
-constexpr float role_row_pitch = 40.0f;
-constexpr float role_empty_height = 29.0f;
-constexpr float role_action_width = 76.0f;
-constexpr float role_drop_width = 32.0f;
-constexpr float role_drop_height = 26.0f;
-constexpr float footer_gap = 16.0f;
-constexpr float role_first_gap = 8.0f;
+constexpr float role_panel_width = 560.0F;
+constexpr float role_add_width = 460.0F;
+constexpr float role_header_height = 36.0F;
+constexpr float role_row_height = 32.0F;
+constexpr float role_row_pitch = 40.0F;
+constexpr float role_empty_height = 29.0F;
+constexpr float role_action_width = 76.0F;
+constexpr float role_drop_width = 32.0F;
+constexpr float role_drop_height = 26.0F;
+constexpr float footer_gap = 16.0F;
+constexpr float role_first_gap = 8.0F;
 
 const data::character *find_character(core::state &game, std::string_view id) {
     for (const data::character &entry : game.data->characters()) {
@@ -99,17 +99,17 @@ float role_panel_height(std::size_t rows) {
 /** Whether a role window shows fully; a window that is still fading in or
     already fading out takes no input. */
 bool settled(const fade &value) {
-    return value.current >= 1.0f && value.target >= 1.0f;
+    return value.current >= 1.0F && value.target >= 1.0F;
 }
 
 void reset_fade(fade &value) {
-    value.current = 0.0f;
-    value.target = 0.0f;
+    value.current = 0.0F;
+    value.target = 0.0F;
 }
 
 void begin_close_role_add_modal(new_game_state &state) {
     state.role_add_dropdown_open = false;
-    state.role_add_modal.target = 0.0f;
+    state.role_add_modal.target = 0.0F;
 }
 
 void release_role_add_modal(new_game_state &state) {
@@ -136,8 +136,8 @@ void open_role_add(new_game_state &state) {
     state.role_add_open = true;
     state.role_add_index = 0;
     state.role_add_dropdown_open = false;
-    state.role_add_modal.current = 0.0f;
-    state.role_add_modal.target = 1.0f;
+    state.role_add_modal.current = 0.0F;
+    state.role_add_modal.target = 1.0F;
 }
 
 /** The shared column metrics one role row draws against. */
@@ -191,8 +191,8 @@ bool draw_role_row(core::state &game, frame_state &frame, const rect &content,
     }
 
     const rect unique_box{
-        .x = content.x + name_width + ((name_width - checkbox_size) * 0.5f),
-        .y = row.y + ((role_row_height - checkbox_size) * 0.5f),
+        .x = content.x + name_width + ((name_width - checkbox_size) * 0.5F),
+        .y = row.y + ((role_row_height - checkbox_size) * 0.5F),
         .w = checkbox_size,
         .h = checkbox_size,
     };
@@ -214,7 +214,7 @@ bool draw_role_row(core::state &game, frame_state &frame, const rect &content,
         frame, widget_key("role-drop", index),
         {
             .x = row.right() - role_drop_width,
-            .y = row.y + ((role_row_height - role_drop_height) * 0.5f),
+            .y = row.y + ((role_row_height - role_drop_height) * 0.5F),
             .w = role_drop_width,
             .h = role_drop_height,
         },
@@ -264,8 +264,8 @@ void open_role_modal(core::state &game, new_game_state &state) {
     state.role_add_index = 0;
     state.role_add_dropdown_open = false;
     reset_fade(state.role_add_modal);
-    state.role_list_modal.current = 0.0f;
-    state.role_list_modal.target = 1.0f;
+    state.role_list_modal.current = 0.0F;
+    state.role_list_modal.target = 1.0F;
     game.lobby.role_list_open = true;
 }
 
@@ -286,12 +286,12 @@ void draw_role_modal(frame_state &frame, core::state &game,
         return;
     }
 
-    const float opacity = std::clamp(state.role_list_modal.current, 0.0f, 1.0f);
+    const float opacity = std::clamp(state.role_list_modal.current, 0.0F, 1.0F);
 
     const bool ready = settled(state.role_list_modal);
 
-    if (opacity <= 0.0f) {
-        if (state.role_list_modal.target <= 0.0f) {
+    if (opacity <= 0.0F) {
+        if (state.role_list_modal.target <= 0.0F) {
             release_role_list_modal(game, state);
         }
 
@@ -332,14 +332,14 @@ void draw_role_modal(frame_state &frame, core::state &game,
             .x = content.x,
             .y = rows_top,
             .w = content.w,
-            .h = std::max(0.0f, footer_top - footer_gap - rows_top),
+            .h = std::max(0.0F, footer_top - footer_gap - rows_top),
         };
 
         const float list_width =
             engine::ui::widget_detail::scroll_content_width(list_view,
                                                             rows_height);
 
-        const float name_width = (list_width - role_action_width) * 0.5f;
+        const float name_width = (list_width - role_action_width) * 0.5F;
 
         frame.text->draw(
             *frame.draw, i18n::tr(i18n::key::roleListCharacter),
@@ -371,7 +371,7 @@ void draw_role_modal(frame_state &frame, core::state &game,
 
         const float add_width =
             frame.text->measure(i18n::tr(i18n::key::commonAdd), add_text) +
-            ((wide_button_padding + theme::stroke) * 2.0f);
+            ((wide_button_padding + theme::stroke) * 2.0F);
 
         button_style add_style;
         add_style.disabled = !has_role_candidate(game);
@@ -454,11 +454,11 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
         return;
     }
 
-    const float opacity = std::clamp(state.role_add_modal.current, 0.0f, 1.0f);
+    const float opacity = std::clamp(state.role_add_modal.current, 0.0F, 1.0F);
     const bool ready = settled(state.role_add_modal);
 
-    if (opacity <= 0.0f) {
-        if (state.role_add_modal.target <= 0.0f) {
+    if (opacity <= 0.0F) {
+        if (state.role_add_modal.target <= 0.0F) {
             release_role_add_modal(state);
         }
 
@@ -589,13 +589,13 @@ void cancel_role_modal(core::state &game) {
         return;
     }
 
-    if (state->role_list_modal.target <= 0.0f) {
+    if (state->role_list_modal.target <= 0.0F) {
         return;
     }
 
     state->role_list_cancelled = true;
     begin_close_role_add_modal(*state);
-    state->role_list_modal.target = 0.0f;
+    state->role_list_modal.target = 0.0F;
 }
 
 void confirm_role_modal(core::state &game) {
@@ -605,7 +605,7 @@ void confirm_role_modal(core::state &game) {
 
     if (game.new_view) {
         begin_close_role_add_modal(*game.new_view);
-        game.new_view->role_list_modal.target = 0.0f;
+        game.new_view->role_list_modal.target = 0.0F;
     } else {
         game.lobby.role_list_open = false;
     }

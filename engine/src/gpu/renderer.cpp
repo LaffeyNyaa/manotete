@@ -95,7 +95,7 @@ texture_id renderer::create_texture(texture_format format,
         return texture_none;
     }
 
-    const std::uint64_t texel_size = format == texture_format::R8 ? 1u : 4u;
+    const std::uint64_t texel_size = format == texture_format::R8 ? 1U : 4U;
 
     const std::uint64_t byte_count = static_cast<std::uint64_t>(width) *
                                      static_cast<std::uint64_t>(height) *

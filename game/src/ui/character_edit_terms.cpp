@@ -33,11 +33,11 @@ using engine::ui::widget_id;
 using engine::ui::widget_key;
 using engine::ui::widget_state;
 
-constexpr float term_row_gap = 8.0f;
-constexpr float terms_panel_width = 640.0f;
-constexpr float side_button_extra = 8.0f;
-constexpr float hover_speed = 8.0f;
-constexpr float press_speed = 14.0f;
+constexpr float term_row_gap = 8.0F;
+constexpr float terms_panel_width = 640.0F;
+constexpr float side_button_extra = 8.0F;
+constexpr float hover_speed = 8.0F;
+constexpr float press_speed = 14.0F;
 constexpr int label_size = 16;
 
 const color delete_background = engine::ui::rgb(0xA61C28);
@@ -51,18 +51,18 @@ bool danger_button(frame_state &frame, widget_id id, const rect &box,
     const bool hot = frame.hot(box);
 
     frame.approach(state.hover, engine::ui::glide{
-                                    .target = hot ? 1.0f : 0.0f,
+                                    .target = hot ? 1.0F : 0.0F,
                                     .speed = hover_speed,
                                 });
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
     frame.approach(state.press, engine::ui::glide{
-                                    .target = held ? 1.0f : 0.0f,
+                                    .target = held ? 1.0F : 0.0F,
                                     .speed = press_speed,
                                 });
 
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
     const color face =
         engine::ui::mix(engine::ui::mix(delete_background,
@@ -115,7 +115,7 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     const float line = frame.text->line_height(
         engine::ui::make_text_style(18, engine::ui::theme::secondary));
 
-    const float notice_height = has_notice ? term_row_gap + line : 0.0f;
+    const float notice_height = has_notice ? term_row_gap + line : 0.0F;
 
     const float header_row_height = engine::ui::row_height;
     const float row_pitch = term_row_gap + engine::ui::row_height;
@@ -125,7 +125,7 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
                              engine::ui::theme::modal_footer_height;
 
     const float max_list_height = std::max(
-        0.0f, static_cast<float>(frame.dp_height) - (page_padding_y * 2.0f) -
+        0.0F, static_cast<float>(frame.dp_height) - (page_padding_y * 2.0F) -
                   dialog_content_top - dialog_padding -
                   engine::ui::theme::stroke - fixed_body);
 
@@ -135,7 +135,7 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
                          dialog_padding + engine::ui::theme::stroke;
 
     const float alpha = engine::ui::modal_alpha(opacity);
-    const bool ready = interactive && alpha >= 1.0f;
+    const bool ready = interactive && alpha >= 1.0F;
 
     const rect box =
         engine::ui::panel_box(frame, {
@@ -185,7 +185,7 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
         engine::ui::widget_detail::scroll_content_width(list_box, rows_height);
 
     const float input_width =
-        (row_width - delete_width - (body_gap * 2.0f)) * 0.5f;
+        (row_width - delete_width - (body_gap * 2.0F)) * 0.5F;
 
     label(frame,
           {
@@ -215,7 +215,7 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
         engine::ui::scroll_reset(frame, widget_key("terms-scroll"));
     }
 
-    float offset = 0.0f;
+    float offset = 0.0F;
 
     if (count > 0) {
         offset = engine::ui::scroll_area(frame, widget_key("terms-scroll"),
@@ -251,7 +251,7 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
                                entry->terms.at(index).target, 0, false, alpha);
 
         const rect remove_box{
-            .x = row.x + ((input_width + body_gap) * 2.0f),
+            .x = row.x + ((input_width + body_gap) * 2.0F),
             .y = row.y,
             .w = delete_width,
             .h = row.h,

@@ -32,7 +32,7 @@ struct export_job_state {
     audio_result audio;
     export_phase phase = export_phase::Idle;
     export_error failure = export_error::None;
-    float progress = 0.0f;
+    float progress = 0.0F;
     int capture_width = 0;
     int capture_height = 0;
     int output_width = 0;

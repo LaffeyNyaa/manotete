@@ -27,10 +27,10 @@ namespace {
 using engine::ui::text_align;
 namespace theme = engine::ui::theme;
 
-constexpr float dialog_width = 460.0f;
-constexpr float dialog_error_height = 22.0f;
-constexpr float dialog_field_gap = 10.0f;
-constexpr float dialog_footer_gap = 16.0f;
+constexpr float dialog_width = 460.0F;
+constexpr float dialog_error_height = 22.0F;
+constexpr float dialog_field_gap = 10.0F;
+constexpr float dialog_footer_gap = 16.0F;
 
 /** The localized message for a key; its `{}` takes `name` when present. */
 std::string localized_message(std::string_view key,
@@ -87,13 +87,13 @@ void confirm_create(core::state &game, script_state &state) {
 
     std::ignore = game.data->script_save(created);
     game.script_editor.script_index = game.data->scripts().size() - 1;
-    state.create_modal.target = 0.0f;
+    state.create_modal.target = 0.0F;
     state.create_map_open = false;
 }
 
 void confirm_rename(core::state &game, script_state &state) {
     if (state.rename_index >= game.data->scripts().size()) {
-        state.rename_modal.target = 0.0f;
+        state.rename_modal.target = 0.0F;
         return;
     }
 
@@ -108,16 +108,16 @@ void confirm_rename(core::state &game, script_state &state) {
     }
 
     game.script_editor.script_index = state.rename_index;
-    state.rename_modal.target = 0.0f;
+    state.rename_modal.target = 0.0F;
 }
 
 float name_dialog_height(bool has_error, bool has_map_row) {
     const float error_block =
-        has_error ? dialog_error_height + dialog_field_gap : 0.0f;
+        has_error ? dialog_error_height + dialog_field_gap : 0.0F;
 
-    const float rows = engine::ui::row_height * (has_map_row ? 2.0f : 1.0f);
+    const float rows = engine::ui::row_height * (has_map_row ? 2.0F : 1.0F);
 
-    const float row_spacing = row_gap * (has_map_row ? 2.0f : 1.0f);
+    const float row_spacing = row_gap * (has_map_row ? 2.0F : 1.0F);
 
     return dialog_content_top + row_spacing + rows + error_block +
            dialog_footer_gap + theme::modal_footer_height + dialog_padding +
@@ -145,7 +145,7 @@ void request_create(script_state &state) {
     state.create_map_open = false;
     state.create_error.clear();
     state.create_focus = true;
-    state.create_modal.target = 1.0f;
+    state.create_modal.target = 1.0F;
 }
 
 void draw_create(core::state &game, frame_state &frame, script_state &state,
@@ -157,13 +157,13 @@ void draw_create(core::state &game, frame_state &frame, script_state &state,
                      : state.create_error;
 
     const float alpha = engine::ui::modal_alpha(opacity);
-    const bool ready = interactive && alpha >= 1.0f;
+    const bool ready = interactive && alpha >= 1.0F;
 
     const float height = name_dialog_height(!error.empty(), true);
 
     const rect box{
-        .x = (static_cast<float>(frame.dp_width) - dialog_width) * 0.5f,
-        .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
+        .x = (static_cast<float>(frame.dp_width) - dialog_width) * 0.5F,
+        .y = (static_cast<float>(frame.dp_height) - height) * 0.5F,
         .w = dialog_width,
         .h = height,
     };
@@ -270,7 +270,7 @@ void draw_create(core::state &game, frame_state &frame, script_state &state,
     }
 
     if (action == dialog_action::Cancel) {
-        state.create_modal.target = 0.0f;
+        state.create_modal.target = 0.0F;
         state.create_map_open = false;
     } else if (action == dialog_action::Confirm) {
         confirm_create(game, state);
@@ -281,7 +281,7 @@ void draw_delete(core::state &game, frame_state &frame, script_state &state,
                  bool interactive) {
     advance_fade(frame, state.delete_modal);
 
-    if (state.delete_modal.current <= 0.0f) {
+    if (state.delete_modal.current <= 0.0F) {
         return;
     }
 
@@ -295,7 +295,7 @@ void draw_delete(core::state &game, frame_state &frame, script_state &state,
         return;
     }
 
-    state.delete_modal.target = 0.0f;
+    state.delete_modal.target = 0.0F;
 
     if (action != card_dialog_action::Confirm) {
         return;
@@ -328,19 +328,19 @@ void request_rename(core::state &game, script_state &state) {
 
     store_text(state.rename_name, scripts.at(index).name);
 
-    state.rename_modal.target = 1.0f;
+    state.rename_modal.target = 1.0F;
 }
 
 void draw_rename(core::state &game, frame_state &frame, script_state &state,
                  float opacity, bool interactive) {
     const float alpha = engine::ui::modal_alpha(opacity);
-    const bool ready = interactive && alpha >= 1.0f;
+    const bool ready = interactive && alpha >= 1.0F;
 
     const float height = name_dialog_height(!state.rename_error.empty(), false);
 
     const rect box{
-        .x = (static_cast<float>(frame.dp_width) - dialog_width) * 0.5f,
-        .y = (static_cast<float>(frame.dp_height) - height) * 0.5f,
+        .x = (static_cast<float>(frame.dp_width) - dialog_width) * 0.5F,
+        .y = (static_cast<float>(frame.dp_height) - height) * 0.5F,
         .w = dialog_width,
         .h = height,
     };
@@ -405,7 +405,7 @@ void draw_rename(core::state &game, frame_state &frame, script_state &state,
     }
 
     if (action == dialog_action::Cancel) {
-        state.rename_modal.target = 0.0f;
+        state.rename_modal.target = 0.0F;
     } else if (action == dialog_action::Confirm) {
         confirm_rename(game, state);
     }

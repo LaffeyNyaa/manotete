@@ -31,14 +31,14 @@ struct card_list_state {
 
     std::size_t asset_paths_revision = 0;
 
-    fade assets_fade{.current = 0.0f, .target = 0.0f, .speed = 3.0f};
+    fade assets_fade{.current = 0.0F, .target = 0.0F, .speed = 3.0F};
 
-    fade delete_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade import_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade overwrite_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade message_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade delete_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade import_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade overwrite_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade message_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
     std::size_t package_revision_seen = 0;
-    float scroll = 0.0f;
+    float scroll = 0.0F;
 
     /** The texts latched when their dialog opened, so a panel that is still
         fading out keeps the message it was opened with instead of reading the
@@ -55,8 +55,8 @@ struct reorder_list_view {
     bool moved = false;
     std::size_t dragged = 0;
     std::size_t drop = 0;
-    float press_x = 0.0f;
-    float press_y = 0.0f;
+    float press_x = 0.0F;
+    float press_y = 0.0F;
 
     /** True while the running drag was started by a touch long press, so it
         ends on finger release and never reports the original click. */
@@ -77,14 +77,14 @@ struct character_state {
     bool expressions_ready = false;
 
     /** Reveals the expression grid once its images finish loading. */
-    fade expressions_fade{.current = 0.0f, .target = 0.0f, .speed = 7.0f};
+    fade expressions_fade{.current = 0.0F, .target = 0.0F, .speed = 7.0F};
 
     reorder_list_view expressions;
-    fade expression_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade terms_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade presets_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade delete_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade package_message_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade expression_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade terms_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade presets_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade delete_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade package_message_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
 
     /** Latched while the message dialog is shown, so its fade-out keeps the
         text it opened with; see `card_list_state`. */
@@ -109,7 +109,7 @@ struct map_state {
     /** The map thumbnail and every scene image have finished loading. */
     bool canvas_ready = false;
 
-    fade canvas_fade{.current = 0.0f, .target = 0.0f, .speed = 3.0f};
+    fade canvas_fade{.current = 0.0F, .target = 0.0F, .speed = 3.0F};
 
     std::vector<bool> ghosts;
     std::vector<link_card> places;
@@ -117,12 +117,12 @@ struct map_state {
     /** One faded scene card and one faded link of the canvas. */
     struct card_fade {
         link_card place;
-        fade value{.current = 0.0f, .target = 0.0f, .speed = 5.0f};
+        fade value{.current = 0.0F, .target = 0.0F, .speed = 5.0F};
     };
 
     struct link_fade {
         link_segment shape;
-        fade value{.current = 0.0f, .target = 0.0f, .speed = 5.0f};
+        fade value{.current = 0.0F, .target = 0.0F, .speed = 5.0F};
     };
 
     std::array<char, data::name_capacity> name{};
@@ -163,10 +163,10 @@ struct map_state {
     bool floor_open = false;
     std::vector<card_fade> cards;
     std::vector<link_fade> lines;
-    fade context_menu{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade delete_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade music_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade package_message_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade context_menu{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade delete_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade music_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade package_message_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
 
     /** Latched while the message dialog is shown, so its fade-out keeps the
         text it opened with; see `card_list_state`. */
@@ -180,9 +180,9 @@ struct scene_state {
     /** The scene image of this visit has finished loading. */
     bool preview_ready = false;
 
-    fade preview_fade{.current = 0.0f, .target = 0.0f, .speed = 5.0f};
+    fade preview_fade{.current = 0.0F, .target = 0.0F, .speed = 5.0F};
 
-    fade adjacent_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade adjacent_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
 
     std::array<char, data::name_capacity> name{};
     std::array<char, 32> x{};

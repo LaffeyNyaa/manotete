@@ -49,7 +49,7 @@ std::uint32_t chunk_frames(const preset_voice &voice) {
     }
 
     const std::uint32_t frames =
-        voice.sample_rate / (1000u / preset_voice_chunk_ms);
+        voice.sample_rate / (1000U / preset_voice_chunk_ms);
 
     return std::max<std::uint32_t>(frames, 1);
 }
@@ -418,10 +418,10 @@ void voice_stream_note_chunk(server_state &state, const voice_stream_id &line,
         lets the bot speak over its last words. */
     const std::uint64_t duration =
         chunk.sample_rate != 0
-            ? ((static_cast<std::uint64_t>(chunk.frame_count) * 1000u) +
-               chunk.sample_rate - 1u) /
+            ? ((static_cast<std::uint64_t>(chunk.frame_count) * 1000U) +
+               chunk.sample_rate - 1U) /
                   chunk.sample_rate
-            : 0u;
+            : 0U;
 
     /** The client queues a speaker's chunks in arrival order, so a chunk that
         arrives ahead of the projected end extends it by its own duration and

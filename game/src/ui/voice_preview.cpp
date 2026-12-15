@@ -24,7 +24,7 @@ struct voice_preview::impl {
     std::shared_ptr<preview_decode> decode;
     engine::media::audio *audio = nullptr;
     std::string source;
-    float remaining = 0.0f;
+    float remaining = 0.0F;
     bool audible = false;
     bool failure = false;
 };
@@ -78,7 +78,7 @@ void voice_preview::update(float delta) {
             impl_->remaining = static_cast<float>(job->clip.frame_count()) /
                                static_cast<float>(job->clip.sample_rate);
 
-            impl_->audible = impl_->remaining > 0.0f;
+            impl_->audible = impl_->remaining > 0.0F;
 
             if (!impl_->audible) {
                 impl_->source.clear();
@@ -97,11 +97,11 @@ void voice_preview::update(float delta) {
 
     impl_->remaining -= delta;
 
-    if (impl_->remaining > 0.0f) {
+    if (impl_->remaining > 0.0F) {
         return;
     }
 
-    impl_->remaining = 0.0f;
+    impl_->remaining = 0.0F;
     impl_->audible = false;
     impl_->source.clear();
     impl_->audio = nullptr;
@@ -120,7 +120,7 @@ void voice_preview::stop() {
     impl_->decode.reset();
     impl_->audio = nullptr;
     impl_->source.clear();
-    impl_->remaining = 0.0f;
+    impl_->remaining = 0.0F;
     impl_->audible = false;
     impl_->failure = false;
 }

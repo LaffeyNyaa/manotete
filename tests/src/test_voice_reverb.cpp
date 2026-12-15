@@ -24,14 +24,14 @@ using manotete::game::play::unpack_voice_context;
 using manotete::game::play::voice_acoustics_for;
 using manotete::game::play::voice_context;
 constexpr std::size_t reverb_rate = 48000;
-constexpr std::size_t indoor_echo_delay = 3360u;
+constexpr std::size_t indoor_echo_delay = 3360U;
 
 std::vector<float> render(voice_reverb &reverb, std::size_t frames) {
     std::vector<float> wet(frames);
 
     std::ranges::generate(wet, [&reverb] {
-        float left = 0.0f;
-        float right = 0.0f;
+        float left = 0.0F;
+        float right = 0.0F;
         reverb.frame({.left = &left, .right = &right});
         return left;
     });
@@ -54,7 +54,7 @@ double energy(const std::vector<float> &wet, std::size_t begin,
 } // namespace
 
 TEST_CASE("reverb sends, tails and the indoor echo", "[voice_reverb]") {
-    const std::array samples{0.0f, 0.25f, -0.5f, 0.75f, -1.0f, 0.125f};
+    const std::array samples{0.0F, 0.25F, -0.5F, 0.75F, -1.0F, 0.125F};
 
     SECTION("a dry send and a reset leave no wet tail") {
         voice_reverb reverb;
@@ -68,8 +68,8 @@ TEST_CASE("reverb sends, tails and the indoor echo", "[voice_reverb]") {
 
         const std::vector<float> dry = render(reverb, reverb_rate / 10);
         REQUIRE(energy(dry, 0, dry.size()) == 0.0);
-        reverb.send(1.0f, reverb_send::Wall, wall_state);
-        reverb.send(1.0f, reverb_send::Indoor, indoor_state);
+        reverb.send(1.0F, reverb_send::Wall, wall_state);
+        reverb.send(1.0F, reverb_send::Indoor, indoor_state);
         const std::vector<float> before = render(reverb, reverb_rate / 4);
         REQUIRE(energy(before, 0, before.size()) > 0.0);
         reverb.reset();
@@ -85,9 +85,9 @@ TEST_CASE("reverb sends, tails and the indoor echo", "[voice_reverb]") {
         wall_filter quiet_filter;
         wall_filter muted_filter;
         const auto kind = reverb_send::Indoor;
-        REQUIRE(loud.send(0.75f, kind, loud_filter) == 0.75f);
-        REQUIRE(quiet.send(0.75f, kind, quiet_filter, 0.25f) == 0.75f);
-        REQUIRE(muted.send(0.75f, kind, muted_filter, 0.0f) == 0.75f);
+        REQUIRE(loud.send(0.75F, kind, loud_filter) == 0.75F);
+        REQUIRE(quiet.send(0.75F, kind, quiet_filter, 0.25F) == 0.75F);
+        REQUIRE(muted.send(0.75F, kind, muted_filter, 0.0F) == 0.75F);
         const std::vector<float> quiet_wet = render(quiet, reverb_rate / 2);
         const double quiet_energy = energy(quiet_wet, 0, quiet_wet.size());
         const std::vector<float> loud_wet = render(loud, reverb_rate / 2);
@@ -112,7 +112,7 @@ TEST_CASE("reverb sends, tails and the indoor echo", "[voice_reverb]") {
                     wall.send(sample, reverb_send::Wall, wall_state));
         }
 
-        REQUIRE(indoor.send(1.0f, reverb_send::Indoor, indoor_state) == 1.0f);
+        REQUIRE(indoor.send(1.0F, reverb_send::Indoor, indoor_state) == 1.0F);
         const std::vector<float> wall_wet = render(wall, reverb_rate);
 
         REQUIRE(energy(wall_wet, 0, reverb_rate / 4) >
@@ -123,7 +123,7 @@ TEST_CASE("reverb sends, tails and the indoor echo", "[voice_reverb]") {
         REQUIRE(energy(both_wet, 0, indoor_echo_delay) ==
                 energy(wall_wet, 0, indoor_echo_delay));
 
-        const std::size_t later = indoor_echo_delay + 256u;
+        const std::size_t later = indoor_echo_delay + 256U;
 
         REQUIRE(energy(both_wet, indoor_echo_delay, later) >
                 energy(wall_wet, indoor_echo_delay, later) * 100.0);
@@ -132,7 +132,7 @@ TEST_CASE("reverb sends, tails and the indoor echo", "[voice_reverb]") {
         REQUIRE(energy(indoor_wet, 0, indoor_echo_delay) == 0.0);
 
         REQUIRE(energy(indoor_wet, reverb_rate * 3 / 4, reverb_rate) <
-                energy(indoor_wet, indoor_echo_delay, indoor_echo_delay + 64u) *
+                energy(indoor_wet, indoor_echo_delay, indoor_echo_delay + 64U) *
                     1.0e-3);
     }
 }
@@ -164,20 +164,20 @@ TEST_CASE("the voice rule chooses a send from two scenes", "[voice_reverb]") {
 
     SECTION("a blocked voice loses its gains but not its scene") {
         const voice_pose source = {
-            .position = {0.0f, 1.6f, 0.0f},
+            .position = {0.0F, 1.6F, 0.0F},
             .context = pack_voice_context({.scene = 1, .indoor_echo = false}),
         };
 
         const voice_listener listener = {
-            .position = {0.0f, 0.0f, 0.0f},
+            .position = {0.0F, 0.0F, 0.0F},
             .context = pack_voice_context({.scene = 0, .indoor_echo = false}),
         };
 
         const voice_acoustics through_a_ceiling =
             voice_acoustics_for(source, listener);
 
-        REQUIRE(through_a_ceiling.gains.left == 0.0f);
-        REQUIRE(through_a_ceiling.gains.right == 0.0f);
+        REQUIRE(through_a_ceiling.gains.left == 0.0F);
+        REQUIRE(through_a_ceiling.gains.right == 0.0F);
         REQUIRE(through_a_ceiling.send == reverb_send::Wall);
     }
 }

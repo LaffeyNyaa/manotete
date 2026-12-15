@@ -32,7 +32,7 @@ bool reserved_device(std::string_view name) {
 char repair_char(char value) {
     const auto byte = static_cast<unsigned char>(value);
 
-    if (byte < 0x20u || byte == 0x7Fu) {
+    if (byte < 0x20U || byte == 0x7FU) {
         return '_';
     }
 
@@ -62,7 +62,7 @@ bool name_usable(std::string_view name) {
     const bool plain = std::ranges::none_of(name, [](char value) {
         const auto byte = static_cast<unsigned char>(value);
 
-        return byte < 0x20u || byte == 0x7Fu ||
+        return byte < 0x20U || byte == 0x7FU ||
                forbidden.find(value) != std::string_view::npos;
     });
 

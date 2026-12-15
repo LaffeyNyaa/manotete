@@ -65,7 +65,7 @@ enum class unit_kind : std::uint8_t { Narrow, Space, Wide, LineBreak };
 struct line_unit {
     std::size_t offset = 0;
     std::size_t length = 0;
-    float advance = 0.0f;
+    float advance = 0.0F;
     unit_kind kind = unit_kind::Narrow;
 };
 
@@ -73,7 +73,7 @@ struct line_unit {
     an ideographic space still offers a break after itself rather than before,
     which is where a reader expects a row to end. */
 unit_kind unit_kind_of(std::uint32_t codepoint) {
-    if (codepoint == 0x20u) {
+    if (codepoint == 0x20U) {
         return unit_kind::Space;
     }
 
@@ -99,16 +99,16 @@ struct line_builder {
     std::string_view text;
     text_layout *out;
     font_face face;
-    float size = 0.0f;
-    float limit = 0.0f;
+    float size = 0.0F;
+    float limit = 0.0F;
     bool wrap = false;
     bool ellipsis = false;
     std::size_t cursor = 0;
     std::size_t consumed = 0;
     std::size_t line_begin = 0;
     std::size_t line_start = 0;
-    float line_width = 0.0f;
-    float break_width = 0.0f;
+    float line_width = 0.0F;
+    float break_width = 0.0F;
     std::size_t last_break = std::string_view::npos;
 };
 
@@ -118,8 +118,8 @@ line_builder make_line_builder(text_engine_state &state, std::string_view text,
     out.lines.clear();
     out.line_widths.clear();
     out.line_starts.clear();
-    out.width = 0.0f;
-    out.height = 0.0f;
+    out.width = 0.0F;
+    out.height = 0.0F;
 
     line_builder builder{
         .state = &state,
@@ -128,7 +128,7 @@ line_builder make_line_builder(text_engine_state &state, std::string_view text,
         .out = &out,
         .face = state.rasterizer.canonical_face(style.face),
         .size = static_cast<float>(style.size),
-        .limit = width > 0.0f ? width : 0.0f,
+        .limit = width > 0.0F ? width : 0.0F,
         .wrap = wrap,
         .ellipsis = ellipsis,
     };
@@ -156,7 +156,7 @@ void builder_break_line(line_builder &builder) {
     builder.line_begin = builder.cursor;
     builder.consumed += 1;
     builder.line_start = builder.consumed;
-    builder.line_width = 0.0f;
+    builder.line_width = 0.0F;
     builder.last_break = std::string_view::npos;
 }
 
@@ -199,7 +199,7 @@ void builder_soft_break(line_builder &builder) {
 
     builder.cursor = builder.line_begin;
     builder.line_start = builder.consumed;
-    builder.line_width = 0.0f;
+    builder.line_width = 0.0F;
     builder.last_break = std::string_view::npos;
 }
 
@@ -213,7 +213,7 @@ void builder_push_unit(line_builder &builder, const line_unit &unit) {
         return;
     }
 
-    if (builder.wrap && builder.limit > 0.0f &&
+    if (builder.wrap && builder.limit > 0.0F &&
         builder.line_width + unit.advance > builder.limit &&
         builder.cursor > builder.line_begin) {
         builder_soft_break(builder);
@@ -246,7 +246,7 @@ bool builder_next_unit(line_builder &builder, line_unit &unit) {
         unit = line_unit{
             .offset = builder.cursor,
             .length = 1,
-            .advance = 0.0f,
+            .advance = 0.0F,
             .kind = unit_kind::LineBreak,
         };
 
@@ -272,7 +272,7 @@ bool builder_next_unit(line_builder &builder, line_unit &unit) {
     zero falls back to the face's natural height, which is the value the
     caller's stack of rows must use to match the glyphs it paints. */
 float builder_line_height(const line_builder &builder) {
-    return builder.style->line_height > 0.0f
+    return builder.style->line_height > 0.0F
                ? builder.style->line_height
                : natural_line_height((*builder.state), builder.face,
                                      builder.size);
@@ -284,11 +284,11 @@ float builder_line_height(const line_builder &builder) {
 void builder_finish(line_builder &builder) {
     builder_emit_line(builder, builder.text.size(), builder.line_width);
 
-    if (builder.ellipsis && !builder.wrap && builder.limit > 0.0f) {
+    if (builder.ellipsis && !builder.wrap && builder.limit > 0.0F) {
         std::string &line = builder.out->lines.back();
 
         if (builder.out->line_widths.back() > builder.limit && !line.empty()) {
-            float visible = 0.0f;
+            float visible = 0.0F;
             std::size_t end = 0;
 
             const float ellipsis_width =
@@ -325,7 +325,7 @@ void builder_finish(line_builder &builder) {
     const auto line_count = static_cast<float>(builder.out->lines.size());
 
     builder.out->height =
-        (line_count * line_height) + (gap * std::max(0.0f, line_count - 1.0f));
+        (line_count * line_height) + (gap * std::max(0.0F, line_count - 1.0F));
 }
 
 void build_lines(text_engine_state &state, std::string_view text,
@@ -353,9 +353,9 @@ get_layout(text_engine_state &state, std::string_view text,
         static_cast<std::int32_t>(style.align),
         wrap ? 1 : 0,
         ellipsis ? 1 : 0,
-        static_cast<std::int32_t>(std::lround(style.line_height * 4.0f)),
-        static_cast<std::int32_t>(std::lround(style.line_gap * 4.0f)),
-        static_cast<std::int32_t>(std::lround(width * 4.0f)),
+        static_cast<std::int32_t>(std::lround(style.line_height * 4.0F)),
+        static_cast<std::int32_t>(std::lround(style.line_gap * 4.0F)),
+        static_cast<std::int32_t>(std::lround(width * 4.0F)),
     };
 
     const std::uint64_t key = layout_key(text, fields);
@@ -401,7 +401,7 @@ text_row_position text_row_at(const text_layout &layout, std::string_view text,
     const std::size_t found_row = static_cast<std::size_t>(
         std::distance(layout.line_starts.begin(), found));
 
-    const std::size_t row = found_row - 1u;
+    const std::size_t row = found_row - 1U;
 
     const std::string_view line = layout.lines.at(row);
     const std::size_t start = layout.line_starts.at(row);

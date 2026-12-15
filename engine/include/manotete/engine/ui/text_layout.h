@@ -17,11 +17,11 @@ inline constexpr int maximum_cache_entries = 1024;
 
 /** Floor for the natural line height: full-width glyphs fill the em, so a font
     whose ascent plus descent falls short would overlap the next line. */
-inline constexpr float wide_line_ratio = 1.2f;
+inline constexpr float wide_line_ratio = 1.2F;
 
 /** The ellipsis that marks a shortened run; the layout and `elide` both append
     it, so the code point and the encoded bytes live along the layout itself. */
-inline constexpr std::uint32_t ellipsis_codepoint = 0x2026u;
+inline constexpr std::uint32_t ellipsis_codepoint = 0x2026U;
 
 inline constexpr std::string_view ellipsis_text = "\xE2\x80\xA6";
 
@@ -35,8 +35,8 @@ struct text_layout {
         the text even where a wrap dropped a space or a line break sits. */
     std::vector<std::size_t> line_starts;
 
-    float width = 0.0f;
-    float height = 0.0f;
+    float width = 0.0F;
+    float height = 0.0F;
 };
 
 /** A caret position in the laid-out text: the visual row and the byte offset

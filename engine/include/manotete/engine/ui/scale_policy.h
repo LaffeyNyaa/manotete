@@ -4,22 +4,22 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
-inline constexpr float ui_reference_width = 1280.0f;
-inline constexpr float ui_reference_height = 720.0f;
-inline constexpr float ui_scale_min = 0.6f;
+inline constexpr float ui_reference_width = 1280.0F;
+inline constexpr float ui_reference_height = 720.0F;
+inline constexpr float ui_scale_min = 0.6F;
 
 /** The phone's smallest side is far below the reference, so a plain fit would
     render this interface as if it were projected on a wall; the boost trades
     the area it costs for text a player can read at arm's length, and the
     ceiling rises with it so a tall portrait window is not capped short. */
-inline constexpr float ui_scale_boost = 1.15f;
+inline constexpr float ui_scale_boost = 1.15F;
 
-inline constexpr float ui_scale_max = 3.5f;
+inline constexpr float ui_scale_max = 3.5F;
 
 /** The gap the interface keeps from every edge of a window the system covers
     somewhere, so a control is never flush against a phone's bezel, rounded
     corner or notch. */
-inline constexpr float ui_safe_margin_dp = 20.0f;
+inline constexpr float ui_safe_margin_dp = 20.0F;
 
 /** Returns the UI scale a window of the given pixel size should use: how much
     larger the UI is than it would be on the 1280x720 reference. */

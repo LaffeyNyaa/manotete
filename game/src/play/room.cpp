@@ -55,7 +55,7 @@ void copy_player_runtime(player &member,
         if (old.info.expression != member.info.expression &&
             member.character.loaded && !member.character.expressions.empty()) {
             member.previous_expression = old.info.expression;
-            member.expression_fade = 0.0f;
+            member.expression_fade = 0.0F;
         }
 
         return;
@@ -203,13 +203,13 @@ bool audible(const room &target, std::int32_t source_scene,
 
     const engine::media::voice_listener at_listener = {
         .position = listener.position,
-        .yaw = 0.0f,
+        .yaw = 0.0F,
     };
 
     const engine::media::voice_gains gains =
-        compute_voice_gains(source.position, at_listener, 1.0f);
+        compute_voice_gains(source.position, at_listener, 1.0F);
 
-    return gains.left > 0.0f || gains.right > 0.0f;
+    return gains.left > 0.0F || gains.right > 0.0F;
 }
 
 /** Whether a ceiling separates the two scenes, which makes an utterance
@@ -377,24 +377,24 @@ void update_sprite_targets(room &target) {
     for (player &member : target.players) {
         if (member.info.scene != target.shown.scene ||
             member.info.in_game == 0) {
-            member.target_alpha = 0.0f;
+            member.target_alpha = 0.0F;
             continue;
         }
 
         if (!member_of_shown(target, member)) {
-            member.target_alpha = 0.0f;
+            member.target_alpha = 0.0F;
             continue;
         }
 
         const float position = standing_x({.members = members, .slot = slot});
 
-        if (member.alpha <= 0.05f) {
+        if (member.alpha <= 0.05F) {
             member.x = position;
-            member.x_velocity = 0.0f;
+            member.x_velocity = 0.0F;
         }
 
         member.target_x = position;
-        member.target_alpha = 1.0f;
+        member.target_alpha = 1.0F;
         ++slot;
     }
 }
@@ -419,8 +419,8 @@ void update_animations(room &target, float delta) {
             member.expression_fade +=
                 delta * stage_motion::sprite_expression_fade_rate;
 
-            if (member.expression_fade >= 1.0f) {
-                member.expression_fade = 1.0f;
+            if (member.expression_fade >= 1.0F) {
+                member.expression_fade = 1.0F;
                 member.previous_expression.reset();
             }
         }

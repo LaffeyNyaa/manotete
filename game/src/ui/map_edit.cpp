@@ -42,16 +42,16 @@ using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::widget_key;
 
-constexpr float body_top_gap = 16.0f;
-constexpr float meta_share = 0.33f;
-constexpr float canvas_gap = 12.0f;
+constexpr float body_top_gap = 16.0F;
+constexpr float meta_share = 0.33F;
+constexpr float canvas_gap = 12.0F;
 
 /** The narrowest page that still fits the metadata column beside the canvas;
     below it the two stack, because a third-width column cannot hold its own
     buttons, thumbnail and text rows. */
-constexpr float split_min_width = 560.0f;
+constexpr float split_min_width = 560.0F;
 
-constexpr float meta_vertical_share = 0.46f;
+constexpr float meta_vertical_share = 0.46F;
 
 map_layout measure_layout(const frame_state &frame) {
     const rect area = page_body(frame, body_top_gap);
@@ -120,7 +120,7 @@ bool sync_canvas_assets(core::state &game, frame_state &frame,
         view.canvas_ready = assets_ready;
     }
 
-    view.canvas_fade.target = assets_ready ? 1.0f : 0.0f;
+    view.canvas_fade.target = assets_ready ? 1.0F : 0.0F;
     advance_fade(frame, view.canvas_fade);
 
     return assets_ready;
@@ -165,18 +165,18 @@ bool advance_modals(core::state &game, frame_state &frame,
     const bool message_open =
         game.package_modal_active == core::package_modal::Message;
 
-    view.context_menu.target = editor.context_menu_open ? 1.0f : 0.0f;
-    view.delete_modal.target = delete_open ? 1.0f : 0.0f;
-    view.music_modal.target = editor.music_modal_open ? 1.0f : 0.0f;
-    view.package_message_modal.target = message_open ? 1.0f : 0.0f;
+    view.context_menu.target = editor.context_menu_open ? 1.0F : 0.0F;
+    view.delete_modal.target = delete_open ? 1.0F : 0.0F;
+    view.music_modal.target = editor.music_modal_open ? 1.0F : 0.0F;
+    view.package_message_modal.target = message_open ? 1.0F : 0.0F;
     advance_fade(frame, view.context_menu);
     advance_fade(frame, view.delete_modal);
     advance_fade(frame, view.music_modal);
     advance_fade(frame, view.package_message_modal);
 
-    return delete_open || view.delete_modal.current > 0.0f ||
-           editor.music_modal_open || view.music_modal.current > 0.0f ||
-           message_open || view.package_message_modal.current > 0.0f;
+    return delete_open || view.delete_modal.current > 0.0F ||
+           editor.music_modal_open || view.music_modal.current > 0.0F ||
+           message_open || view.package_message_modal.current > 0.0F;
 }
 
 /** Escape closes the topmost layer, and the last layer leaves the screen. */
@@ -191,7 +191,7 @@ void handle_escape(core::state &game, frame_state &frame,
         game.delete_confirm_open = false;
     } else if (game.package_modal_active != core::package_modal::None) {
         core::close_package_modal(game);
-    } else if (editor.music_modal_open || view.music_modal.current > 0.0f) {
+    } else if (editor.music_modal_open || view.music_modal.current > 0.0F) {
         editor.music_modal_open = false;
     } else if (editor.context_menu_open) {
         editor.context_menu_open = false;
@@ -282,7 +282,7 @@ void apply_zoom(frame_state &frame, core::map_editor_state &editor,
     const float previous_zoom = editor.zoom_shown;
 
     if (hover.area && !editor.context_menu_open && frame.touch.pinching &&
-        frame.touch.zoom_scale > 0.0f) {
+        frame.touch.zoom_scale > 0.0F) {
         const float target = std::clamp(editor.zoom * frame.touch.zoom_scale,
                                         editor::zoom_min, editor::zoom_max);
 
@@ -298,7 +298,7 @@ void apply_zoom(frame_state &frame, core::map_editor_state &editor,
     }
 
     if (hover.area && !editor.context_menu_open && !frame.wheel_used &&
-        frame.wheel != 0.0f) {
+        frame.wheel != 0.0F) {
         const float target =
             std::clamp(editor.zoom * std::pow(editor::zoom_step, frame.wheel),
                        editor::zoom_min, editor::zoom_max);
@@ -317,7 +317,7 @@ void apply_zoom(frame_state &frame, core::map_editor_state &editor,
     editor.zoom_shown = engine::core::ease(editor.zoom_shown, editor.zoom,
                                            frame.dt, editor::zoom_ease_rate);
 
-    if (editor.zoom_shown != previous_zoom && previous_zoom > 0.0f) {
+    if (editor.zoom_shown != previous_zoom && previous_zoom > 0.0F) {
         const float zoom_ratio = editor.zoom_shown / previous_zoom;
 
         editor.pan_x = editor.zoom_anchor_x -
@@ -455,14 +455,14 @@ rect floor_overlay_box(const rect &canvas_inner) {
         .y = canvas_inner.y + floor_top,
         .w = std::min(
             floor_width,
-            std::max(canvas_inner.w - (floor_left + floor_right_gap), 0.0f)),
+            std::max(canvas_inner.w - (floor_left + floor_right_gap), 0.0F)),
         .h = engine::ui::row_height,
     };
 }
 
 rect coordinates_overlay_box(const rect &canvas_inner) {
     const float width = std::min(
-        coordinates_width, std::max(canvas_inner.w - coordinates_right, 0.0f));
+        coordinates_width, std::max(canvas_inner.w - coordinates_right, 0.0F));
 
     return {
         .x = canvas_inner.right() - coordinates_right - width,

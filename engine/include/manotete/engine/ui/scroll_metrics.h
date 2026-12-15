@@ -8,42 +8,42 @@ class draw_list;
 }
 
 namespace manotete::engine::ui::widget_detail {
-inline constexpr float scrollbar_width = 10.0f;
-inline constexpr float scrollbar_bar = 4.0f;
-inline constexpr float scrollbar_minimum = 24.0f;
+inline constexpr float scrollbar_width = 10.0F;
+inline constexpr float scrollbar_bar = 4.0F;
+inline constexpr float scrollbar_minimum = 24.0F;
 
 /** The engine draws its scroll bar inside the region it scrolls, so a view that
     scrolls keeps this much clear on its right for the text and the columns that
     must not slide under the bar. A content that honors it (see
     `scroll_content_width`) never sits under the bar, so the touch hit band must
     not reach inward past it either. */
-inline constexpr float scroll_gutter = 10.0f;
+inline constexpr float scroll_gutter = 10.0F;
 
 /** The total width of the touch hit band. A finger gets this much at the
     region's right edge because the drawn thumb is only `scrollbar_bar` wide and
     a fingertip lands beside it more often than on it; a mouse keeps the narrow
     band over the bar itself. */
-inline constexpr float scrollbar_touch_width = 24.0f;
+inline constexpr float scrollbar_touch_width = 24.0F;
 
 /** How far past the region's right edge the touch band reaches. The band spans
     `scrollbar_touch_width` dp in total, and it only reaches inward as far as
     `scrollbar_width` so content that already cleared the gutter is never stolen
     from a press; the remaining reach spills outward, keeping a thumb held
    against the screen edge findable. */
-inline constexpr float scrollbar_touch_overhang = 14.0f;
+inline constexpr float scrollbar_touch_overhang = 14.0F;
 
 /** The geometry every vertical scrollbar shares: how far its view can scroll,
     where its track sits and how tall its thumb is. */
 struct scroll_metrics {
-    float maximum = 0.0f;
+    float maximum = 0.0F;
 
     /** The region the bar scrolls, kept so the touch band is measured from its
         edge instead of guessing where the bar sits inside it. */
     rect view;
 
     rect track;
-    float bar_height = 0.0f;
-    float range = 0.0f;
+    float bar_height = 0.0F;
+    float range = 0.0F;
 };
 
 /** Whether a `view` showing `content_height` dp of content overflows and so
@@ -81,8 +81,8 @@ float scroll_metrics_bar_y(const scroll_metrics &metrics, float offset);
     is, and whether the pointer owns it, bundled so a caller can never hand the
     fade to the offset slot or the hover flag to the dragging one. */
 struct scrollbar_paint {
-    float offset = 0.0f;
-    float alpha = 1.0f;
+    float offset = 0.0F;
+    float alpha = 1.0F;
     bool hot = false;
     bool dragging = false;
 };

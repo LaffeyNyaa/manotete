@@ -285,7 +285,7 @@ void parse_scene_entry(const json &item, map &map_data,
         scene_name != item.end() && scene_name->is_string()
             ? scene_name->get<std::string>()
             : std::string(engine::i18n::tr(engine::i18n::key::labelScene)),
-        {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
+        {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
 
     if (scene_index < 0) {
         return;
@@ -304,7 +304,7 @@ void parse_scene_entry(const json &item, map &map_data,
 
             scene_data.position.at(axis) =
                 value.is_number() ? static_cast<float>(value.get<double>())
-                                  : 0.0f;
+                                  : 0.0F;
         }
     }
 

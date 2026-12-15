@@ -26,22 +26,22 @@ using manotete::engine::ui::widget_detail::scrollbar_touch_overhang;
 using manotete::engine::ui::widget_detail::scrollbar_touch_width;
 using manotete::engine::ui::widget_detail::scrollbar_width;
 
-constexpr rect view_box{.x = 0.0f, .y = 0.0f, .w = 200.0f, .h = 300.0f};
-constexpr float rows_height = 900.0f;
+constexpr rect view_box{.x = 0.0F, .y = 0.0F, .w = 200.0F, .h = 300.0F};
+constexpr float rows_height = 900.0F;
 
 /** One dp past the view's right edge: inside the band a finger gets and outside
     the one a mouse keeps. */
-constexpr point past_edge{.x = 201.0f, .y = 150.0f};
+constexpr point past_edge{.x = 201.0F, .y = 150.0F};
 
 /** A pointer over the drawn thumb, and one deep inside the scrolled rows. */
-constexpr point over_thumb{.x = 195.0f, .y = 150.0f};
+constexpr point over_thumb{.x = 195.0F, .y = 150.0F};
 
-constexpr point over_rows{.x = 100.0f, .y = 150.0f};
-constexpr point lower_thumb{.x = 195.0f, .y = 220.0f};
+constexpr point over_rows{.x = 100.0F, .y = 150.0F};
+constexpr point lower_thumb{.x = 195.0F, .y = 220.0F};
 
 /** Near the top of the thumb as it sits at offset 300: a press here must hold
     that grip, not slide the thumb's center down to the pointer. */
-constexpr point thumb_grip{.x = 195.0f, .y = 120.0f};
+constexpr point thumb_grip{.x = 195.0F, .y = 120.0F};
 
 /** Gives the frame the recorder every scrolling surface clips its rows into, so
     a test drives a widget without a window behind it. */
@@ -75,7 +75,7 @@ TEST_CASE("scrollbar geometry aligns its hit band with the view it guards",
 
         REQUIRE(band.w == scrollbar_width);
         REQUIRE(band.right() == view_box.right());
-        REQUIRE(band.x == metrics.track.x - 3.0f);
+        REQUIRE(band.x == metrics.track.x - 3.0F);
         REQUIRE(band.y == metrics.track.y);
         REQUIRE(band.h == metrics.track.h);
     }
@@ -91,10 +91,10 @@ TEST_CASE("scrollbar geometry aligns its hit band with the view it guards",
     }
 
     SECTION("the drag target inverts the thumb's painted position") {
-        const float bar_top = scroll_metrics_bar_y(metrics, 120.0f);
+        const float bar_top = scroll_metrics_bar_y(metrics, 120.0F);
 
         REQUIRE(scroll_metrics_drag_target(metrics, bar_top) ==
-                Catch::Approx(120.0f).margin(0.5));
+                Catch::Approx(120.0F).margin(0.5));
     }
 }
 
@@ -111,37 +111,37 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
         scroll_once(frame, id, past_edge);
 
         REQUIRE_FALSE(frame.state(id).dragging);
-        REQUIRE(frame.state(id).scroll == Catch::Approx(300.0f).margin(0.5));
+        REQUIRE(frame.state(id).scroll == Catch::Approx(300.0F).margin(0.5));
     }
 
     SECTION("a press inside the thumb keeps its grip instead of jumping") {
         attach_recorder(frame, draw);
         widget_state &state = frame.state(id);
 
-        state.scroll = 300.0f;
-        state.scroll_shown = 300.0f;
+        state.scroll = 300.0F;
+        state.scroll_shown = 300.0F;
 
         frame.mouse_pressed = true;
 
         const float held = scroll_once(frame, id, thumb_grip);
 
         REQUIRE(state.dragging);
-        REQUIRE(held == Catch::Approx(300.0f).margin(0.5));
+        REQUIRE(held == Catch::Approx(300.0F).margin(0.5));
     }
 
     SECTION("a press on the track above the thumb pages up") {
         attach_recorder(frame, draw);
         widget_state &state = frame.state(id);
 
-        state.scroll = 600.0f;
-        state.scroll_shown = 600.0f;
+        state.scroll = 600.0F;
+        state.scroll_shown = 600.0F;
 
         frame.mouse_pressed = true;
 
-        scroll_once(frame, id, point{.x = 195.0f, .y = 80.0f});
+        scroll_once(frame, id, point{.x = 195.0F, .y = 80.0F});
 
         REQUIRE_FALSE(state.dragging);
-        REQUIRE(state.scroll == Catch::Approx(300.0f).margin(0.5));
+        REQUIRE(state.scroll == Catch::Approx(300.0F).margin(0.5));
     }
 
     SECTION("the same spot stays out of reach for a mouse") {
@@ -151,15 +151,15 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
         const float missed = scroll_once(frame, id, past_edge);
 
         REQUIRE_FALSE(frame.state(id).dragging);
-        REQUIRE(missed == 0.0f);
+        REQUIRE(missed == 0.0F);
     }
 
     SECTION("a held thumb ignores the pan the same finger makes") {
         attach_recorder(frame, draw);
         widget_state &state = frame.state(id);
 
-        state.scroll = 300.0f;
-        state.scroll_shown = 300.0f;
+        state.scroll = 300.0F;
+        state.scroll_shown = 300.0F;
 
         frame.mouse_pressed = true;
         frame.touch.finger_down = true;
@@ -168,7 +168,7 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
 
         frame.mouse_pressed = false;
         frame.touch.panning = true;
-        frame.touch.pan_delta = {.x = 0.0f, .y = -80.0f};
+        frame.touch.pan_delta = {.x = 0.0F, .y = -80.0F};
 
         const float dragged = scroll_once(frame, id, over_thumb);
 
@@ -181,8 +181,8 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
         attach_recorder(frame, draw);
         widget_state &state = frame.state(id);
 
-        state.scroll = 300.0f;
-        state.scroll_shown = 300.0f;
+        state.scroll = 300.0F;
+        state.scroll_shown = 300.0F;
 
         frame.mouse_pressed = true;
         frame.touch.finger_down = true;
@@ -198,15 +198,15 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
 
         REQUIRE(frame.state(id).dragging);
         REQUIRE(frame.touch_capture == id);
-        REQUIRE(held > 300.0f);
+        REQUIRE(held > 300.0F);
     }
 
     SECTION("the lift ends the drag and frees the finger") {
         attach_recorder(frame, draw);
         widget_state &state = frame.state(id);
 
-        state.scroll = 300.0f;
-        state.scroll_shown = 300.0f;
+        state.scroll = 300.0F;
+        state.scroll_shown = 300.0F;
 
         frame.mouse_pressed = true;
         frame.touch.finger_down = true;
@@ -230,17 +230,17 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
         attach_recorder(frame, draw);
         frame.touch.finger_down = true;
         frame.touch.panning = true;
-        frame.touch.pan_delta = {.x = 0.0f, .y = -40.0f};
+        frame.touch.pan_delta = {.x = 0.0F, .y = -40.0F};
         frame.touch_capture = widget_key("test-holder");
 
         const float refused = scroll_once(frame, id, over_rows);
 
-        REQUIRE(refused == 0.0f);
+        REQUIRE(refused == 0.0F);
 
         frame.touch_capture = 0;
 
         const float scrolled = scroll_once(frame, id, over_rows);
 
-        REQUIRE(scrolled == Catch::Approx(40.0f).margin(0.5));
+        REQUIRE(scrolled == Catch::Approx(40.0F).margin(0.5));
     }
 }

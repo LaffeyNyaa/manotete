@@ -19,13 +19,13 @@ struct progress_bar_style {
     color text;
 
     /** Inset of the percentage label; the line height shrinks by twice this. */
-    float label_inset = 0.0f;
+    float label_inset = 0.0F;
 
     /** The narrowest fill that still reads as a rounded nub. */
-    float fill_floor = 0.0f;
+    float fill_floor = 0.0F;
 
     /** Fades the whole bar; a bar outside a fade leaves this at one. */
-    float opacity = 1.0f;
+    float opacity = 1.0F;
 
     /** The percentage label the caller already formatted, so a screen whose
         label comes from its locale keeps that text; empty derives it here. */

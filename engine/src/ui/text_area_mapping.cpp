@@ -92,13 +92,13 @@ std::pair<std::size_t, std::size_t> word_bounds(std::string_view line,
         return {probe, probe + clicked.length};
     }
 
-    if (clicked.code == 0x20u) {
+    if (clicked.code == 0x20U) {
         return scan_run(line, probe,
-                        [](char32_t code) { return code != 0x20u; });
+                        [](char32_t code) { return code != 0x20U; });
     }
 
     return scan_run(line, probe, [](char32_t code) {
-        return code == 0x20u || is_wide(static_cast<std::uint32_t>(code));
+        return code == 0x20U || is_wide(static_cast<std::uint32_t>(code));
     });
 }
 } // namespace

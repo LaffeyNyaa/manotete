@@ -30,10 +30,10 @@ constexpr std::size_t room_text_limit = 8 * net::chat_capacity;
     rather than dropped: the whole utterance stays readable either way. */
 constexpr std::size_t room_line_limit = 96;
 
-constexpr std::uint32_t line_feed = 0x0Au;
-constexpr std::uint32_t horizontal_tab = 0x09u;
-constexpr std::uint32_t carriage_return = 0x0Du;
-constexpr std::uint32_t replacement_code = 0xFFFDu;
+constexpr std::uint32_t line_feed = 0x0AU;
+constexpr std::uint32_t horizontal_tab = 0x09U;
+constexpr std::uint32_t carriage_return = 0x0DU;
+constexpr std::uint32_t replacement_code = 0xFFFDU;
 
 /** The UTF-8 encoding of U+FFFD, emitted in place of a byte that was not valid
     UTF-8 so the room never holds a split sequence to draw. */
@@ -46,19 +46,19 @@ constexpr std::string_view replacement_text = "\xEF\xBF\xBD";
    at once, so they are dropped where the text enters the room instead of at
    each site. */
 bool invisible_code(std::uint32_t code) {
-    if (code < 0x20u || (code >= 0x7Fu && code <= 0x9Fu)) {
+    if (code < 0x20U || (code >= 0x7FU && code <= 0x9FU)) {
         return true;
     }
 
-    return (code >= 0x200Bu && code <= 0x200Fu) ||
-           (code >= 0x202Au && code <= 0x202Eu) ||
-           (code >= 0x2060u && code <= 0x2064u) || code == 0xFEFFu;
+    return (code >= 0x200BU && code <= 0x200FU) ||
+           (code >= 0x202AU && code <= 0x202EU) ||
+           (code >= 0x2060U && code <= 0x2064U) || code == 0xFEFFU;
 }
 
 /** Whether a code point separates lines without being a line feed, so it is
     folded into one instead of dropping. */
 bool break_code(std::uint32_t code) {
-    return code == carriage_return || code == 0x2028u || code == 0x2029u;
+    return code == carriage_return || code == 0x2028U || code == 0x2029U;
 }
 
 /** A room seeds itself from the clock only when no caller carried a revision
@@ -133,7 +133,7 @@ std::string sanitize_room_text(std::string_view text) {
             line = 0;
         }
 
-        if (code == replacement_code && unit.length == 1u) {
+        if (code == replacement_code && unit.length == 1U) {
             out.append(replacement_text);
         } else {
             out.append(text.substr(offset - unit.length, unit.length));

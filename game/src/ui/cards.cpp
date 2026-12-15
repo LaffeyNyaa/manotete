@@ -23,12 +23,12 @@ using engine::ui::widget_id;
 using engine::ui::widget_key;
 using engine::ui::widget_state;
 
-constexpr float hover_speed = 8.0f;
-constexpr float delete_margin = 6.0f;
-constexpr float delete_size = 26.0f;
-constexpr float name_bar_height = 28.0f;
-constexpr float name_bar_inset = 4.0f;
-constexpr float plus_mark_size = 56.0f;
+constexpr float hover_speed = 8.0F;
+constexpr float delete_margin = 6.0F;
+constexpr float delete_size = 26.0F;
+constexpr float name_bar_height = 28.0F;
+constexpr float name_bar_inset = 4.0F;
+constexpr float plus_mark_size = 56.0F;
 constexpr int card_name_size = 18;
 
 const color plus_mark_color = engine::ui::rgb(0xB23A46);
@@ -74,7 +74,7 @@ text_style name_style(const color &tint) {
 }
 
 rect contain_rect(const rect &content, float aspect) {
-    if (aspect <= 0.0f) {
+    if (aspect <= 0.0F) {
         return content;
     }
 
@@ -86,12 +86,12 @@ rect contain_rect(const rect &content, float aspect) {
         width = content.h * aspect;
     }
 
-    width = std::max(1.0f, std::floor(width));
-    height = std::max(1.0f, std::floor(height));
+    width = std::max(1.0F, std::floor(width));
+    height = std::max(1.0F, std::floor(height));
 
     return {
-        .x = content.x + ((content.w - width) * 0.5f),
-        .y = content.y + ((content.h - height) * 0.5f),
+        .x = content.x + ((content.w - width) * 0.5F),
+        .y = content.y + ((content.h - height) * 0.5F),
         .w = width,
         .h = height,
     };
@@ -112,7 +112,7 @@ void draw_image(frame_state &frame, const rect &content, const card_view &card,
         .r = 255,
         .g = 255,
         .b = 255,
-        .a = static_cast<std::uint8_t>(opacity * 255.0f),
+        .a = static_cast<std::uint8_t>(opacity * 255.0F),
     };
 
     if (card.fit == card_fit::Cover) {
@@ -139,30 +139,30 @@ void draw_name_bar(frame_state &frame, const rect &box, const card_view &card,
     }
 
     const rect content = box.inset(engine::ui::theme::stroke);
-    const float line_y = content.bottom() - name_bar_height - 1.0f;
+    const float line_y = content.bottom() - name_bar_height - 1.0F;
 
     const rect bar{
         .x = content.x,
-        .y = line_y + 1.0f,
+        .y = line_y + 1.0F,
         .w = content.w,
         .h = name_bar_height,
     };
 
     const corners radius{
-        .top_left = 0.0f,
-        .top_right = 0.0f,
-        .bottom_right = engine::ui::theme::card_radius - 1.0f,
-        .bottom_left = engine::ui::theme::card_radius - 1.0f,
+        .top_left = 0.0F,
+        .top_right = 0.0F,
+        .bottom_right = engine::ui::theme::card_radius - 1.0F,
+        .bottom_left = engine::ui::theme::card_radius - 1.0F,
     };
 
     frame.draw->fill_rounded(
         bar, engine::ui::theme::card_bar.scaled_alpha(opacity), radius);
 
-    frame.draw->fill({.x = bar.x, .y = line_y, .w = bar.w, .h = 1.0f},
+    frame.draw->fill({.x = bar.x, .y = line_y, .w = bar.w, .h = 1.0F},
                      engine::ui::theme::card_bar_line.scaled_alpha(opacity));
 
     frame.text->draw(*frame.draw, card.name,
-                     bar.inset(name_bar_inset, 0.0f, name_bar_inset, 0.0f),
+                     bar.inset(name_bar_inset, 0.0F, name_bar_inset, 0.0F),
                      name_style(card.name_tint.scaled_alpha(opacity)));
 }
 
@@ -178,14 +178,14 @@ void draw_delete_button(frame_state &frame, widget_id id, const rect &content,
     const bool hot = enabled && frame.hot(box);
 
     frame.approach(state.hover, engine::ui::glide{
-                                    .target = hot ? 1.0f : 0.0f,
+                                    .target = hot ? 1.0F : 0.0F,
                                     .speed = hover_speed,
                                 });
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
     frame.approach(state.press, engine::ui::glide{
-                                    .target = held && enabled ? 1.0f : 0.0f,
+                                    .target = held && enabled ? 1.0F : 0.0F,
                                     .speed = engine::ui::card_press_speed,
                                 });
 
@@ -219,13 +219,13 @@ void draw_card_frame(frame_state &frame, const rect &box, const card_view &card,
     const rect content = box.inset(engine::ui::theme::stroke);
 
     const corners inner =
-        engine::ui::uniform_corners(engine::ui::theme::card_radius - 1.0f);
+        engine::ui::uniform_corners(engine::ui::theme::card_radius - 1.0F);
 
     color line = engine::ui::theme::border;
 
     if (card.selected) {
         line = engine::ui::theme::accent;
-    } else if (state.press > 0.0f) {
+    } else if (state.press > 0.0F) {
         line =
             engine::ui::mix(line, engine::ui::theme::accent_deep, state.press);
     } else {
@@ -241,29 +241,29 @@ void draw_card_frame(frame_state &frame, const rect &box, const card_view &card,
         box, engine::ui::theme::card_top.scaled_alpha(opacity),
         engine::ui::theme::surface.scaled_alpha(opacity), radius);
 
-    draw_image(frame, content, card, card.disabled ? opacity * 0.45f : opacity);
+    draw_image(frame, content, card, card.disabled ? opacity * 0.45F : opacity);
 
-    if (state.hover > 0.0f) {
+    if (state.hover > 0.0F) {
         frame.draw->fill_rounded(
             content,
             color{
                 .r = 255,
                 .g = 255,
                 .b = 255,
-                .a = static_cast<std::uint8_t>(state.hover * 0.16f * 255.0f *
+                .a = static_cast<std::uint8_t>(state.hover * 0.16F * 255.0F *
                                                opacity),
             },
             inner);
     }
 
-    if (state.press > 0.0f) {
+    if (state.press > 0.0F) {
         frame.draw->fill_rounded(
             content,
             color{
                 .r = 0,
                 .g = 0,
                 .b = 0,
-                .a = static_cast<std::uint8_t>(state.press * 0.24f * 255.0f *
+                .a = static_cast<std::uint8_t>(state.press * 0.24F * 255.0F *
                                                opacity),
             },
             inner);
@@ -369,14 +369,14 @@ void draw_grid_card(frame_state &frame, std::string_view family,
     handle_delete_press(frame, delete_id, over_delete, dragging, index, result);
 
     frame.approach(body.hover, engine::ui::glide{
-                                   .target = hot && !over_delete ? 1.0f : 0.0f,
+                                   .target = hot && !over_delete ? 1.0F : 0.0F,
                                    .speed = hover_speed,
                                });
 
     const bool held = frame.mouse_down && frame.pressed_id == body_id;
 
     frame.approach(body.press, engine::ui::glide{
-                                   .target = held ? 1.0f : 0.0f,
+                                   .target = held ? 1.0F : 0.0F,
                                    .speed = engine::ui::card_press_speed,
                                });
 
@@ -428,14 +428,14 @@ void draw_plus_card(frame_state &frame, std::string_view family,
     const bool hot = frame.hot(box);
 
     frame.approach(state.hover, engine::ui::glide{
-                                    .target = hot ? 1.0f : 0.0f,
+                                    .target = hot ? 1.0F : 0.0F,
                                     .speed = hover_speed,
                                 });
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
     frame.approach(state.press, engine::ui::glide{
-                                    .target = held ? 1.0f : 0.0f,
+                                    .target = held ? 1.0F : 0.0F,
                                     .speed = engine::ui::card_press_speed,
                                 });
 
@@ -464,7 +464,7 @@ void draw_dragged_card(frame_state &frame, std::string_view family,
     widget_state &state = frame.state(body_id);
 
     const rect box = drag_list_box(
-        reorder, {.x = 0.0f, .y = 0.0f, .w = style.width, .h = style.height},
+        reorder, {.x = 0.0F, .y = 0.0F, .w = style.width, .h = style.height},
         frame.mouse);
 
     draw_card_frame(frame, box, card, state, opacity, false);
@@ -503,7 +503,7 @@ void apply_drop_result(reorder_list_view &reorder,
 } // namespace
 
 bool message_modal_closed(const fade &modal) {
-    return modal.target <= 0.0f && modal.settled();
+    return modal.target <= 0.0F && modal.settled();
 }
 
 card_grid_layout measure_card_grid(const rect &area, std::size_t count,
@@ -511,12 +511,12 @@ card_grid_layout measure_card_grid(const rect &area, std::size_t count,
     card_grid_layout layout;
     const float stride = style.width + style.gap;
 
-    if (stride > 0.0f) {
+    if (stride > 0.0F) {
         layout.columns = static_cast<std::size_t>(std::max(
             1, static_cast<int>(std::floor((area.w + style.gap) / stride))));
     }
 
-    const std::size_t total = count + (plus ? 1u : 0u);
+    const std::size_t total = count + (plus ? 1U : 0U);
 
     layout.rows =
         layout.columns > 0 ? (total + layout.columns - 1) / layout.columns : 0;

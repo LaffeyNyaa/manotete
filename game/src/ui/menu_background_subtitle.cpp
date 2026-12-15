@@ -20,23 +20,23 @@ using engine::ui::rect;
 using engine::ui::text_align;
 using engine::ui::text_style;
 
-constexpr float subtitle_fade_in_seconds = 0.25f;
-constexpr float subtitle_fade_out_seconds = 0.3f;
+constexpr float subtitle_fade_in_seconds = 0.25F;
+constexpr float subtitle_fade_out_seconds = 0.3F;
 
 /** A text-only line has no audio end to follow, so it keeps the subtitle up for
     a fixed reading time; a voiced line whose clip never arrives falls back to
     the same time instead of staying up forever. */
 constexpr double subtitle_text_hold_ms = 6500.0;
 
-constexpr float subtitle_width_share = 0.72f;
-constexpr float subtitle_bottom_margin = 56.0f;
+constexpr float subtitle_width_share = 0.72F;
+constexpr float subtitle_bottom_margin = 56.0F;
 constexpr int subtitle_text_size = 24;
 
 /** The shadow fades with the subtitle but stays dimmer than the text, so it
     reads as depth instead of a second line. */
-constexpr float subtitle_shadow_alpha_share = 0.65f;
+constexpr float subtitle_shadow_alpha_share = 0.65F;
 
-constexpr float text_shadow_offset = 1.0f;
+constexpr float text_shadow_offset = 1.0F;
 
 /** Formats the localized speaker and line; a line with no speaker, such as a
     broadcast, shows as bare text instead of an empty name before the
@@ -91,7 +91,7 @@ int dialog_scene(const play::room &room) {
 
 void reset_menu_subtitle(menu_subtitle &subtitle, std::uint64_t playhead_ms) {
     subtitle.state = menu_subtitle::phase::Hidden;
-    subtitle.alpha = 0.0f;
+    subtitle.alpha = 0.0F;
     subtitle.shown = false;
     subtitle.voiced = false;
     subtitle.voice_seen = false;
@@ -120,7 +120,7 @@ void advance_menu_subtitle(menu_subtitle &subtitle,
         subtitle.line =
             format_subtitle(room.dialog_speaker_name, room.dialog_text);
 
-        subtitle.alpha = 0.0f;
+        subtitle.alpha = 0.0F;
         subtitle.state = menu_subtitle::phase::FadeIn;
     }
 
@@ -137,11 +137,11 @@ void advance_menu_subtitle(menu_subtitle &subtitle,
     case menu_subtitle::phase::FadeIn:
         subtitle.alpha = engine::core::approach(
             subtitle.alpha,
-            {.target = 1.0f, .speed = 1.0f / subtitle_fade_in_seconds},
+            {.target = 1.0F, .speed = 1.0F / subtitle_fade_in_seconds},
             static_cast<float>(delta));
 
-        if (subtitle.alpha >= 1.0f) {
-            subtitle.alpha = 1.0f;
+        if (subtitle.alpha >= 1.0F) {
+            subtitle.alpha = 1.0F;
             subtitle.state = menu_subtitle::phase::Hold;
         }
 
@@ -164,11 +164,11 @@ void advance_menu_subtitle(menu_subtitle &subtitle,
     case menu_subtitle::phase::FadeOut:
         subtitle.alpha = engine::core::approach(
             subtitle.alpha,
-            {.target = 0.0f, .speed = 1.0f / subtitle_fade_out_seconds},
+            {.target = 0.0F, .speed = 1.0F / subtitle_fade_out_seconds},
             static_cast<float>(delta));
 
-        if (subtitle.alpha <= 0.0f) {
-            subtitle.alpha = 0.0f;
+        if (subtitle.alpha <= 0.0F) {
+            subtitle.alpha = 0.0F;
             subtitle.state = menu_subtitle::phase::Hidden;
         }
 
@@ -188,7 +188,7 @@ int menu_subtitle_scene(const menu_subtitle &subtitle) {
 void draw_menu_subtitle(engine::ui::frame_state &frame,
                         const menu_subtitle &subtitle) {
     if (subtitle.state == menu_subtitle::phase::Hidden ||
-        subtitle.alpha <= 0.0f || subtitle.line.empty()) {
+        subtitle.alpha <= 0.0F || subtitle.line.empty()) {
         return;
     }
 
@@ -211,7 +211,7 @@ void draw_menu_subtitle(engine::ui::frame_state &frame,
         frame.text->measure_height(subtitle.line, style, width);
 
     const rect box{
-        .x = (safe_width * 0.5f) - (width * 0.5f),
+        .x = (safe_width * 0.5F) - (width * 0.5F),
         .y = safe_bottom - subtitle_bottom_margin - height,
         .w = width,
         .h = height,

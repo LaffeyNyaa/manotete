@@ -21,8 +21,8 @@ using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::widget_key;
 
-constexpr float channel_gap = 8.0f;
-constexpr float side_button_extra = 8.0f;
+constexpr float channel_gap = 8.0F;
+constexpr float side_button_extra = 8.0F;
 constexpr int label_size = 16;
 
 std::string_view file_name(std::string_view path) {

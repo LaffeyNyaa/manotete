@@ -8,23 +8,23 @@
 
 namespace manotete::engine::ui {
 struct point {
-    float x = 0.0f;
-    float y = 0.0f;
+    float x = 0.0F;
+    float y = 0.0F;
 };
 
 struct rect {
-    float x = 0.0f;
-    float y = 0.0f;
-    float w = 0.0f;
-    float h = 0.0f;
+    float x = 0.0F;
+    float y = 0.0F;
+    float w = 0.0F;
+    float h = 0.0F;
 
     [[nodiscard]] float right() const { return x + w; }
 
     [[nodiscard]] float bottom() const { return y + h; }
 
-    [[nodiscard]] float center_x() const { return x + (w * 0.5f); }
+    [[nodiscard]] float center_x() const { return x + (w * 0.5F); }
 
-    [[nodiscard]] float center_y() const { return y + (h * 0.5f); }
+    [[nodiscard]] float center_y() const { return y + (h * 0.5F); }
 
     [[nodiscard]] bool contains(float px, float py) const {
         return px >= x && px < x + w && py >= y && py < y + h;
@@ -34,14 +34,14 @@ struct rect {
         return contains(at.x, at.y);
     }
 
-    [[nodiscard]] bool empty() const { return w <= 0.0f || h <= 0.0f; }
+    [[nodiscard]] bool empty() const { return w <= 0.0F || h <= 0.0F; }
 
     [[nodiscard]] rect inset(float amount) const {
         return {
             .x = x + amount,
             .y = y + amount,
-            .w = w - (amount * 2.0f),
-            .h = h - (amount * 2.0f),
+            .w = w - (amount * 2.0F),
+            .h = h - (amount * 2.0F),
         };
     }
 
@@ -109,10 +109,10 @@ struct color {
     [[nodiscard]] color scaled_alpha(float factor) const noexcept {
         float value = static_cast<float>(a) * factor;
 
-        if (value < 0.0f) {
-            value = 0.0f;
-        } else if (value > 255.0f) {
-            value = 255.0f;
+        if (value < 0.0F) {
+            value = 0.0F;
+        } else if (value > 255.0F) {
+            value = 255.0F;
         }
 
         return {
@@ -142,33 +142,33 @@ struct text_style {
     text_align align = text_align::Left;
     bool wrap = false;
     bool ellipsis = false;
-    float line_gap = 0.0f;
+    float line_gap = 0.0F;
 
     /** Line box height in dp; zero derives it from the font size. */
-    float line_height = 0.0f;
+    float line_height = 0.0F;
 
     bool center_vertical = false;
 
     /** Code points already revealed by a typewriter effect; the fractional
         part fades the newest glyph in, and a negative value shows all. */
-    float reveal = -1.0f;
+    float reveal = -1.0F;
 };
 
 /** The style the toolkit's rows share: size and tint are the usual decisions,
     and the line box follows the font size unless the caller overrides it. */
 text_style make_text_style(int size, const color &tint,
                            text_align align = text_align::Left,
-                           float line_height = 0.0f,
+                           float line_height = 0.0F,
                            font_face face = font_face::Body) noexcept;
 
 /** An aggregate so every corner radius is spelled at the call site; the struct
     keeps no converting constructor, and the uniform case comes from a factory
     instead. */
 struct corners {
-    float top_left = 0.0f;
-    float top_right = 0.0f;
-    float bottom_right = 0.0f;
-    float bottom_left = 0.0f;
+    float top_left = 0.0F;
+    float top_right = 0.0F;
+    float bottom_right = 0.0F;
+    float bottom_left = 0.0F;
 };
 
 /** The radius of a box rounded the same on all four corners; spelled out at

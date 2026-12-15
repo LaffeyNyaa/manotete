@@ -25,7 +25,7 @@ void play_line_music(core::state &game, script_state &state,
     }
 
     std::string wanted;
-    float gain = 1.0f;
+    float gain = 1.0F;
 
     if (map != nullptr && line != nullptr) {
         const std::optional<std::size_t> music =
@@ -59,11 +59,11 @@ void start_preview_line(core::state &game, script_state &state,
                         const data::script_line *line) {
     stop_voice_preview(game, state);
 
-    state.preview_timer = 0.0f;
+    state.preview_timer = 0.0F;
     state.voice_mode = voice_preview_mode::None;
     state.voice_pending = false;
     state.voice_finished = false;
-    state.voice_remaining = 0.0f;
+    state.voice_remaining = 0.0F;
     state.preview_delay_frames = 0;
     state.preview_typer_frames = 0;
     state.preview_voice_frames = 0;

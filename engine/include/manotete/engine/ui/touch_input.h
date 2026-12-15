@@ -9,7 +9,7 @@
 
 namespace manotete::engine::ui::touch_detail {
 inline constexpr std::size_t maximum_fingers = 5;
-inline constexpr float drag_threshold = 8.0f;
+inline constexpr float drag_threshold = 8.0F;
 inline constexpr std::uint64_t long_press_ms = 500;
 
 struct finger {
@@ -23,9 +23,9 @@ struct state {
     std::array<finger, maximum_fingers> fingers{};
     std::size_t count = 0;
     point pan_delta{};
-    float zoom_scale = 1.0f;
+    float zoom_scale = 1.0F;
     point zoom_anchor{};
-    float pinch_distance = 0.0f;
+    float pinch_distance = 0.0F;
     bool panning = false;
     bool pinching = false;
     bool long_press_fired = false;

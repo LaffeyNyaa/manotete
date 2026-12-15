@@ -49,7 +49,7 @@ void append_folded(std::string &out, std::string_view text) {
         const engine::core::utf8_codepoint decoded =
             engine::core::utf8_decode(text, offset);
 
-        if (decoded.code < 0x80u) {
+        if (decoded.code < 0x80U) {
             out.push_back(static_cast<char>(decoded.code));
         } else {
             const auto found = std::ranges::find_if(

@@ -23,25 +23,25 @@ namespace manotete::game::ui {
 namespace {
 using engine::ui::button_style;
 
-constexpr float login_modal_width = 460.0f;
-constexpr float login_modal_height = 184.0f;
-constexpr float modal_footer_gap = 16.0f;
-constexpr float kick_modal_width = 640.0f;
+constexpr float login_modal_width = 460.0F;
+constexpr float login_modal_height = 184.0F;
+constexpr float modal_footer_gap = 16.0F;
+constexpr float kick_modal_width = 640.0F;
 
-constexpr float kick_button_padding = 10.0f;
+constexpr float kick_button_padding = 10.0F;
 constexpr int kick_button_size = 14;
-constexpr float kick_button_height = 26.0f;
+constexpr float kick_button_height = 26.0F;
 
-constexpr float broadcast_modal_width = 460.0f;
-constexpr float broadcast_modal_height = 184.0f;
+constexpr float broadcast_modal_width = 460.0F;
+constexpr float broadcast_modal_height = 184.0F;
 } // namespace
 
 void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
                       bool open, bool focus_input) {
     const float opacity = engine::ui::modal_alpha(state.admin_login.current);
 
-    const bool ready = open && state.admin_login.current >= 1.0f &&
-                       state.admin_login.target >= 1.0f;
+    const bool ready = open && state.admin_login.current >= 1.0F &&
+                       state.admin_login.target >= 1.0F;
 
     const engine::ui::modal_scope guard{frame, opacity, !ready};
 
@@ -111,8 +111,8 @@ void draw_broadcast_modal(core::state &game, frame_state &frame,
                           play_state &state, bool open) {
     const float opacity = engine::ui::modal_alpha(state.broadcast.current);
 
-    const bool ready = open && state.broadcast.current >= 1.0f &&
-                       state.broadcast.target >= 1.0f;
+    const bool ready = open && state.broadcast.current >= 1.0F &&
+                       state.broadcast.target >= 1.0F;
 
     const engine::ui::modal_scope guard{frame, opacity, !ready};
 
@@ -185,7 +185,7 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
     const float opacity = engine::ui::modal_alpha(state.kick.current);
 
     const bool ready =
-        open && state.kick.current >= 1.0f && state.kick.target >= 1.0f;
+        open && state.kick.current >= 1.0F && state.kick.target >= 1.0F;
 
     const engine::ui::modal_scope guard{frame, opacity, !ready};
 
@@ -208,10 +208,10 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
                                dialog_padding + engine::ui::theme::stroke;
 
     const float max_height =
-        static_cast<float>(frame.dp_height) - (play_modal_margin * 2.0f);
+        static_cast<float>(frame.dp_height) - (play_modal_margin * 2.0F);
 
     const float list_height =
-        std::min(rows_height, std::max(0.0f, max_height - fixed_height));
+        std::min(rows_height, std::max(0.0F, max_height - fixed_height));
 
     const float height = fixed_height + list_height;
 
@@ -248,17 +248,17 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
         frame.text->measure(kick_label,
                             engine::ui::make_text_style(
                                 kick_button_size, engine::ui::theme::body_text,
-                                text_align::Left, 0.0f)) +
-        ((kick_button_padding + engine::ui::theme::stroke) * 2.0f);
+                                text_align::Left, 0.0F)) +
+        ((kick_button_padding + engine::ui::theme::stroke) * 2.0F);
 
     /** The action column never shrinks under the button it holds: a narrow
         panel pays for it out of the text columns, which elide. */
-    const float action_width = std::max(kick_width, content_width * 0.16f);
+    const float action_width = std::max(kick_width, content_width * 0.16F);
 
     const float text_width = content_width - action_width;
 
-    const float player_width = text_width * 0.4286f;
-    const float character_width = text_width * 0.3810f;
+    const float player_width = text_width * 0.4286F;
+    const float character_width = text_width * 0.3810F;
     const float ping_width = text_width - player_width - character_width;
 
     const std::array<float, 4> widths{
@@ -300,7 +300,7 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
     const float offset =
         listed > 0
             ? engine::ui::scroll_area(frame, scroll_id, list_box, rows_height)
-            : 0.0f;
+            : 0.0F;
 
     float y = list_box.y - offset;
 
@@ -345,7 +345,7 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
 
         const rect kick_box{
             .x = row.x + content_width - kick_width,
-            .y = row.y + ((table_row_height - kick_button_height) * 0.5f),
+            .y = row.y + ((table_row_height - kick_button_height) * 0.5F),
             .w = kick_width,
             .h = kick_button_height,
         };

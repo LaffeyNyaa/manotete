@@ -10,7 +10,7 @@
 namespace manotete::game::ui {
 /** Inset the map metadata column keeps inside its frame; the column's own
     layout is measured from it before the panel is drawn. */
-inline constexpr float meta_padding = 16.0f;
+inline constexpr float meta_padding = 16.0F;
 
 /** Draws the map metadata column: its name, thumbnail, music, spawn point and
     background prose, all scrolling inside the column. */

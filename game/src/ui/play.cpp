@@ -21,7 +21,7 @@
 
 namespace manotete::game::ui {
 namespace {
-constexpr float return_menu_confirm_speed = 5.0f;
+constexpr float return_menu_confirm_speed = 5.0F;
 
 bool consume_enter(frame_state &frame) {
     const bool enter = frame.consume_key(SDLK_RETURN);
@@ -35,8 +35,8 @@ bool overlay_layer_visible(const core::state &game) {
         return true;
     }
 
-    return game.overlays != nullptr && (game.overlays->busy.current > 0.0f ||
-                                        game.overlays->error.current > 0.0f);
+    return game.overlays != nullptr && (game.overlays->busy.current > 0.0F ||
+                                        game.overlays->error.current > 0.0F);
 }
 
 bool native_dialog_open(const core::state &game) {
@@ -159,7 +159,7 @@ void open_return_menu_confirmation(core::state &game, frame_state &frame) {
     next recording the player opens. */
 void close_return_menu_confirmation(core::state &game) {
     game.return_menu_confirm_open = false;
-    game.return_menu_confirm_alpha = 0.0f;
+    game.return_menu_confirm_alpha = 0.0F;
 }
 
 void clear_text_focus(frame_state &frame) {
@@ -183,7 +183,7 @@ void leave_play(core::state &game) {
 
 void draw_return_menu_confirmation(core::state &game, frame_state &frame,
                                    bool interactive) {
-    const float target = game.return_menu_confirm_open ? 1.0f : 0.0f;
+    const float target = game.return_menu_confirm_open ? 1.0F : 0.0F;
     const float step = frame.dt * return_menu_confirm_speed;
 
     if (game.return_menu_confirm_alpha < target) {
@@ -194,7 +194,7 @@ void draw_return_menu_confirmation(core::state &game, frame_state &frame,
             std::max(target, game.return_menu_confirm_alpha - step);
     }
 
-    if (game.return_menu_confirm_alpha <= 0.0f || overlay_layer_visible(game)) {
+    if (game.return_menu_confirm_alpha <= 0.0F || overlay_layer_visible(game)) {
         return;
     }
 
@@ -236,10 +236,10 @@ void draw_play_loading(frame_state &frame) {
 
     label(frame,
           {
-              .x = 0.0f,
-              .y = (static_cast<float>(frame.dp_height) * 0.5f) - 20.0f,
+              .x = 0.0F,
+              .y = (static_cast<float>(frame.dp_height) * 0.5F) - 20.0F,
               .w = static_cast<float>(frame.dp_width),
-              .h = 40.0f,
+              .h = 40.0F,
           },
           engine::i18n::tr(engine::i18n::key::loadingTitle), 20,
           engine::ui::theme::secondary, engine::ui::text_align::Center);
@@ -251,7 +251,7 @@ void draw_play_loading(frame_state &frame) {
     confirmation leaves the game. */
 void handle_play_keys(core::state &game, frame_state &frame, bool blocked) {
     const bool confirmation_visible =
-        game.return_menu_confirm_open || game.return_menu_confirm_alpha > 0.0f;
+        game.return_menu_confirm_open || game.return_menu_confirm_alpha > 0.0F;
 
     if (!blocked && game.return_menu_confirm_open) {
         if (consume_escape(frame)) {
@@ -338,7 +338,7 @@ void draw_play(core::state &game) {
 
     const auto confirmation_visible = [&game] {
         return game.return_menu_confirm_open ||
-               game.return_menu_confirm_alpha > 0.0f;
+               game.return_menu_confirm_alpha > 0.0F;
     };
 
     std::optional<input_block> scene_guard;

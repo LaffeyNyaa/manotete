@@ -15,13 +15,13 @@
 
 namespace manotete::game::ui::script_edit {
 namespace {
-constexpr float top_height = 64.0f;
-constexpr float bars_top = 64.0f;
-constexpr float bars_height = 112.0f;
-constexpr float columns_top = 180.0f;
-constexpr float columns_padding_x = 20.0f;
-constexpr float columns_padding_y = 16.0f;
-constexpr float chrome_speed = 5.0f;
+constexpr float top_height = 64.0F;
+constexpr float bars_top = 64.0F;
+constexpr float bars_height = 112.0F;
+constexpr float columns_top = 180.0F;
+constexpr float columns_padding_x = 20.0F;
+constexpr float columns_padding_y = 16.0F;
+constexpr float chrome_speed = 5.0F;
 
 void sync_line_text(script_state &state, data::script_line *line) {
     if (state.text_scene != state.scene_index ||
@@ -59,8 +59,8 @@ bool close_dropdowns(script_state &state, const bool *keep) {
 
 rect editor_top_bar(const frame_state &frame) {
     return {
-        .x = 0.0f,
-        .y = 0.0f,
+        .x = 0.0F,
+        .y = 0.0F,
         .w = static_cast<float>(frame.dp_width),
         .h = top_height,
     };
@@ -68,7 +68,7 @@ rect editor_top_bar(const frame_state &frame) {
 
 rect editor_bars(const frame_state &frame) {
     return {
-        .x = 0.0f,
+        .x = 0.0F,
         .y = bars_top,
         .w = static_cast<float>(frame.dp_width),
         .h = bars_height,
@@ -80,10 +80,10 @@ rect editor_stage(const frame_state &frame) {
     // a negative height would invert every rect derived from it instead of
     // simply going away.
     return {
-        .x = 0.0f,
+        .x = 0.0F,
         .y = bars_top + bars_height,
         .w = static_cast<float>(frame.dp_width),
-        .h = std::max(0.0f, static_cast<float>(frame.dp_height) - bars_top -
+        .h = std::max(0.0F, static_cast<float>(frame.dp_height) - bars_top -
                                 bars_height),
     };
 }
@@ -92,29 +92,29 @@ rect editor_left_column(const frame_state &frame) {
     // Clamped like every other editor extent: a viewport narrower than the page
     // margins would hand the column an inverted rect instead of an empty one.
     const float content_width = std::max(
-        0.0f, static_cast<float>(frame.dp_width) - (columns_padding_x * 2.0f));
+        0.0F, static_cast<float>(frame.dp_width) - (columns_padding_x * 2.0F));
 
     return {
         .x = columns_padding_x,
         .y = columns_top + columns_padding_y,
-        .w = content_width * 0.30f,
-        .h = std::max(0.0f, static_cast<float>(frame.dp_height) - columns_top -
-                                (columns_padding_y * 2.0f)),
+        .w = content_width * 0.30F,
+        .h = std::max(0.0F, static_cast<float>(frame.dp_height) - columns_top -
+                                (columns_padding_y * 2.0F)),
     };
 }
 
 rect editor_right_column(const frame_state &frame) {
     const float content_width = std::max(
-        0.0f, static_cast<float>(frame.dp_width) - (columns_padding_x * 2.0f));
+        0.0F, static_cast<float>(frame.dp_width) - (columns_padding_x * 2.0F));
 
-    const float width = content_width * 0.26f;
+    const float width = content_width * 0.26F;
 
     return {
         .x = static_cast<float>(frame.dp_width) - columns_padding_x - width,
         .y = columns_top + columns_padding_y,
         .w = width,
-        .h = std::max(0.0f, static_cast<float>(frame.dp_height) - columns_top -
-                                (columns_padding_y * 2.0f)),
+        .h = std::max(0.0F, static_cast<float>(frame.dp_height) - columns_top -
+                                (columns_padding_y * 2.0F)),
     };
 }
 
@@ -140,15 +140,15 @@ void draw_script_edit_panels(core::state &game) {
 
     sync_line_text(state, selected_line(game));
 
-    if (state.saved_hold > 0.0f) {
+    if (state.saved_hold > 0.0F) {
         state.saved_hold -= frame.dt;
     }
 
-    state.saved.target = state.saved_hold > 0.0f ? 1.0f : 0.0f;
+    state.saved.target = state.saved_hold > 0.0F ? 1.0F : 0.0F;
     advance_fade(frame, state.saved);
 
     const bool modal_open =
-        state.message_modal.target > 0.0f || state.delete_modal.target > 0.0f;
+        state.message_modal.target > 0.0F || state.delete_modal.target > 0.0F;
 
     const rect left_column = editor_left_column(frame);
     const rect right_column = editor_right_column(frame);
@@ -156,8 +156,8 @@ void draw_script_edit_panels(core::state &game) {
     // The strip between the operation bars and the columns counts as chrome:
     // crossing it must not hide the panels the pointer is heading toward.
     const rect chrome_bridge{
-        .x = 0.0f,
-        .y = 0.0f,
+        .x = 0.0F,
+        .y = 0.0F,
         .w = static_cast<float>(frame.dp_width),
         .h = left_column.y,
     };
@@ -177,8 +177,8 @@ void draw_script_edit_panels(core::state &game) {
     }
 
     state.chrome.target =
-        state.chrome_visible && !modal_open && !state.preview_active ? 1.0f
-                                                                     : 0.0f;
+        state.chrome_visible && !modal_open && !state.preview_active ? 1.0F
+                                                                     : 0.0F;
 
     state.chrome.speed = chrome_speed;
     advance_fade(frame, state.chrome);
@@ -191,13 +191,13 @@ void draw_script_edit_panels(core::state &game) {
 
     const float alpha = state.chrome.current;
 
-    if (alpha > 0.0f) {
+    if (alpha > 0.0F) {
         std::optional<input_block> guard;
 
         // The chrome also stops taking input while it is still fading: an
         // unfinished fade is mid-motion, and a control the pointer has not
         // settled on must not react to a click that merely crossed it.
-        if (state.preview_active || alpha < 1.0f ||
+        if (state.preview_active || alpha < 1.0F ||
             block_area.contains(frame.mouse)) {
             guard.emplace(frame);
         }

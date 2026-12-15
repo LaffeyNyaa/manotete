@@ -157,23 +157,23 @@ void format_sync_stats(const session &session_data, char *detail,
         engine::i18n::format(
             engine::i18n::key::netSyncStats, label,
             static_cast<double>(session_data.sync_speed),
-            static_cast<double>(static_cast<float>(available) / 1048576.0f),
-            static_cast<double>(static_cast<float>(total) / 1048576.0f)));
+            static_cast<double>(static_cast<float>(available) / 1048576.0F),
+            static_cast<double>(static_cast<float>(total) / 1048576.0F)));
 }
 
 /** The load-phase bar: near-done once textures still upload, else the share
     of the per-player load tasks this machine has run. */
 float load_phase_target(std::uint32_t pending, const session &session_data) {
     if (pending > 0) {
-        return 0.97f;
+        return 0.97F;
     }
 
     const float fraction = session_data.load_tasks > 0
                                ? static_cast<float>(session_data.load_task) /
                                      static_cast<float>(session_data.load_tasks)
-                               : 1.0f;
+                               : 1.0F;
 
-    return 0.78f + (0.20f * fraction);
+    return 0.78F + (0.20F * fraction);
 }
 
 std::string_view load_phase_key(std::uint32_t pending,
@@ -249,7 +249,7 @@ void note_voice_failure(session &session_data) {
 void update_progress(session &session_data) {
     session_data.loading_sync_detail.clear();
 
-    float target = 0.0f;
+    float target = 0.0F;
     std::string_view title = engine::i18n::key::loadingTitle;
     std::array<char, reason_capacity * 2> detail{};
 
@@ -281,16 +281,16 @@ void update_progress(session &session_data) {
         const float fraction =
             total > 0 ? static_cast<float>(static_cast<double>(available) /
                                            static_cast<double>(total))
-                      : 1.0f;
+                      : 1.0F;
 
-        target = 0.40f + (0.35f * fraction);
+        target = 0.40F + (0.35F * fraction);
         title = engine::i18n::key::loadingSyncResources;
 
         format_sync_stats(session_data, detail.data(), detail.size());
 
         if (session_data.catalog_complete &&
             session_data.resources->missing_count() == 0) {
-            target = 0.75f;
+            target = 0.75F;
 
             const std::string text(
                 engine::i18n::tr(engine::i18n::key::netSyncDone));
@@ -323,9 +323,9 @@ void update_progress(session &session_data) {
         const float fraction =
             prep.total > 0
                 ? static_cast<float>(prep.done) / static_cast<float>(prep.total)
-                : 1.0f;
+                : 1.0F;
 
-        target = 0.97f + (0.02f * fraction);
+        target = 0.97F + (0.02F * fraction);
 
         voice_progress_text(prep, title, detail.data(), detail.size());
 
@@ -333,7 +333,7 @@ void update_progress(session &session_data) {
     }
 
     case loading_phase::Wait: {
-        target = 0.99f;
+        target = 0.99F;
         wait_progress(session_data, title, detail.data(), detail.size());
         break;
     }
@@ -341,7 +341,7 @@ void update_progress(session &session_data) {
         break;
     }
 
-    session_data.progress_target = SDL_clamp(target, 0.0f, 1.0f);
+    session_data.progress_target = SDL_clamp(target, 0.0F, 1.0F);
     session_data.loading_title = engine::i18n::tr(title);
     session_data.loading_detail = detail.data();
 
@@ -349,14 +349,14 @@ void update_progress(session &session_data) {
 
     note_voice_failure(session_data);
 
-    const float step = session_data.delta_time * 6.0f;
+    const float step = session_data.delta_time * 6.0F;
 
     session_data.progress_shown +=
         (session_data.progress_target - session_data.progress_shown) *
-        SDL_min(1.0f, step);
+        SDL_min(1.0F, step);
 
     if (std::fabs(session_data.progress_target - session_data.progress_shown) <
-        0.002f) {
+        0.002F) {
         session_data.progress_shown = session_data.progress_target;
     }
 }
@@ -382,7 +382,7 @@ void update_speed(session &session_data, std::uint64_t now) {
     session_data.sync_speed =
         static_cast<float>(static_cast<double>(bytes) * 1000.0 /
                            static_cast<double>(elapsed)) /
-        1048576.0f;
+        1048576.0F;
 
     session_data.speed_received_bytes = 0;
     session_data.speed_sent_bytes = 0;

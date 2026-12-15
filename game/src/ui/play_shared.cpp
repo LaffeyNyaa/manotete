@@ -32,7 +32,7 @@ std::string_view elided(frame_state &frame, std::string_view text, int size,
 
 void scroll_reset_when_hidden(frame_state &frame, const fade &value, bool open,
                               widget_id id) {
-    if (!open && value.current <= 0.0f) {
+    if (!open && value.current <= 0.0F) {
         engine::ui::scroll_reset(frame, id);
     }
 }
@@ -82,16 +82,16 @@ bool draw_row_face(frame_state &frame, const widget_id &id, const rect &box,
 
 float bots_appear_offset(float age) {
     if (age >= bots_appear_seconds) {
-        return 0.0f;
+        return 0.0F;
     }
 
     const float decay = std::exp(-bots_spring_omega * age);
 
-    return bots_appear_slide * (1.0f + (bots_spring_omega * age)) * decay;
+    return bots_appear_slide * (1.0F + (bots_spring_omega * age)) * decay;
 }
 
 float bots_appear_alpha(float age) {
-    return std::min(1.0f, age / bots_appear_fade_seconds);
+    return std::min(1.0F, age / bots_appear_fade_seconds);
 }
 
 bool play_chat_blocked(const play_state &state) {

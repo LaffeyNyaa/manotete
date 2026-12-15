@@ -28,13 +28,13 @@
 
 namespace manotete::game::ui {
 namespace {
-constexpr float column_width = 220.0f;
-constexpr float column_margin = 20.0f;
-constexpr float button_height = 46.0f;
-constexpr float button_step = 56.0f;
-constexpr float version_height = 19.0f;
-constexpr float first_row_margin = 10.0f;
-constexpr float version_gap = 8.0f;
+constexpr float column_width = 220.0F;
+constexpr float column_margin = 20.0F;
+constexpr float button_height = 46.0F;
+constexpr float button_step = 56.0F;
+constexpr float version_height = 19.0F;
+constexpr float first_row_margin = 10.0F;
+constexpr float version_gap = 8.0F;
 constexpr int menu_font = 20;
 
 void enter_settings(core::state &game) {
@@ -155,7 +155,7 @@ void draw_column(core::state &game, engine::ui::widget_id id,
 
     const float content_height = bottom - natural;
 
-    const float top = std::max(0.0f, natural);
+    const float top = std::max(0.0F, natural);
 
     const float offset =
         engine::ui::scroll_area(frame, id, view, content_height);
@@ -163,7 +163,7 @@ void draw_column(core::state &game, engine::ui::widget_id id,
     const float width =
         engine::ui::widget_detail::scroll_content_width(view, content_height);
 
-    float row_offset = 0.0f;
+    float row_offset = 0.0F;
 
     for (const menu_entry &entry : rows) {
         const rect box{
@@ -186,11 +186,11 @@ void draw_column(core::state &game, engine::ui::widget_id id,
 
     engine::ui::scroll_area_end(
         frame, id, view, {.content_height = content_height, .offset = offset},
-        1.0f);
+        1.0F);
 }
 
-constexpr float icon_size = 20.0f;
-constexpr float icon_gap = 8.0f;
+constexpr float icon_size = 20.0F;
+constexpr float icon_gap = 8.0F;
 
 constexpr std::string_view repository_url =
     "https://github.com/LaffeyNyaa/manotete";
@@ -227,7 +227,7 @@ void draw_repository_link(core::state &game, std::string_view version,
 
     const rect box{
         .x = right - frame.text->measure(version, style) - icon_gap - icon_size,
-        .y = version_top + ((version_height - icon_size) * 0.5f),
+        .y = version_top + ((version_height - icon_size) * 0.5F),
         .w = icon_size,
         .h = icon_size,
     };
@@ -241,14 +241,14 @@ void draw_repository_link(core::state &game, std::string_view version,
 
     icon_style.tint = engine::ui::mix(engine::ui::rgb(0x6F6F7C),
                                       engine::ui::theme::body_text, state.hover)
-                          .scaled_alpha(1.0f - (state.press * 0.35f));
+                          .scaled_alpha(1.0F - (state.press * 0.35F));
 
     icon_style.cover = false;
 
     const engine::gpu::texture_id texture = repository_icon(game);
 
     if (texture != engine::gpu::texture_none) {
-        frame.draw->image(texture, box, icon_style, 1.0f);
+        frame.draw->image(texture, box, icon_style, 1.0F);
     }
 
     // The constant is literal-backed, so SDL's C string stays terminated.
@@ -282,18 +282,18 @@ void draw_menu(core::state &game) {
 
     const rect left_view{
         .x = column_margin,
-        .y = 0.0f,
+        .y = 0.0F,
         .w = column_width,
-        .h = std::max(0.0f, column_bottom),
+        .h = std::max(0.0F, column_bottom),
     };
 
     draw_column(game, widget_key("menu-column-left"), left_view, left_rows);
 
     const rect right_view{
         .x = width - column_margin - column_width,
-        .y = 0.0f,
+        .y = 0.0F,
         .w = column_width,
-        .h = std::max(0.0f, version_top - version_gap),
+        .h = std::max(0.0F, version_top - version_gap),
     };
 
     draw_column(game, widget_key("menu-column-right"), right_view, right_rows);

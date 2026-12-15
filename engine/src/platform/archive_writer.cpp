@@ -23,8 +23,8 @@ constexpr std::uint16_t flag_data_descriptor = 0x0008;
 
 constexpr std::uint32_t descriptor_signature = 0x08074b50;
 
-constexpr std::uint32_t max_u16 = 0xFFFFu;
-constexpr std::uint32_t max_u32 = 0xFFFFFFFFu;
+constexpr std::uint32_t max_u16 = 0xFFFFU;
+constexpr std::uint32_t max_u32 = 0xFFFFFFFFU;
 
 void append_u16(std::vector<std::uint8_t> &bytes, std::uint16_t value) {
     const std::size_t offset = bytes.size();

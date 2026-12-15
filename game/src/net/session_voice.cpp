@@ -83,7 +83,7 @@ bool start_history_clip(session &session_data) {
     session_data.game->audio->append_dry_voice(clip, &voice.owner);
 
     const std::uint64_t duration =
-        static_cast<std::uint64_t>(entry->samples.size()) * 1000u /
+        static_cast<std::uint64_t>(entry->samples.size()) * 1000U /
         static_cast<std::uint64_t>(entry->sample_rate);
 
     voice.loading = false;

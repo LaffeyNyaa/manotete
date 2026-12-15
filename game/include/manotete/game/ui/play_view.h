@@ -23,8 +23,8 @@ namespace manotete::game::ui {
     that did not change is not measured again. */
 struct stage_image {
     engine::gpu::texture_id texture = engine::gpu::texture_none;
-    float width = 0.0f;
-    float height = 0.0f;
+    float width = 0.0F;
+    float height = 0.0F;
 };
 
 /** The staged actors of a running script, kept between frames and between
@@ -39,12 +39,12 @@ struct play_script_actor {
         cross-fade finished, so no stale texture can be drawn. */
     std::optional<stage_image> previous;
 
-    float expression_fade = 1.0f;
-    float x = 0.5f;
-    float target_x = 0.5f;
-    float x_velocity = 0.0f;
-    float alpha = 0.0f;
-    float target_alpha = 0.0f;
+    float expression_fade = 1.0F;
+    float x = 0.5F;
+    float target_x = 0.5F;
+    float x_velocity = 0.0F;
+    float alpha = 0.0F;
+    float target_alpha = 0.0F;
     bool humanoid = true;
     bool previous_humanoid = true;
 };
@@ -53,8 +53,8 @@ struct play_script_actor {
     framing and opacity it had on the last frame before the switch. */
 struct play_sprite_snapshot {
     std::string path;
-    float x = 0.5f;
-    float alpha = 1.0f;
+    float x = 0.5F;
+    float alpha = 1.0F;
     bool humanoid = true;
 };
 
@@ -72,15 +72,15 @@ enum class play_scene_fade : std::uint8_t { None, In, Out };
     only covers the background and sprites, never the interface. */
 struct play_scene_transition {
     play_scene_fade phase = play_scene_fade::None;
-    float alpha = 0.0f;
+    float alpha = 0.0F;
     play_stage_snapshot outgoing;
 };
 
 /** Seconds a play option menu fades in and out, matched to the scene switch
     mask so the options stay visible for the whole move transition. */
-inline constexpr float menu_fade_seconds = 0.35f;
+inline constexpr float menu_fade_seconds = 0.35F;
 
-inline constexpr float menu_fade_speed = 1.0f / menu_fade_seconds;
+inline constexpr float menu_fade_speed = 1.0F / menu_fade_seconds;
 
 /** What activating one option menu row does. */
 enum class menu_option_kind : std::uint8_t {
@@ -104,7 +104,7 @@ struct menu_option_row {
 
     /** Width the label measured when the row was captured, so the draw pass
         does not measure every row again. */
-    float text_width = 0.0f;
+    float text_width = 0.0F;
 };
 
 /** A top-screen notice; its row survives between frames so the stack glides
@@ -114,8 +114,8 @@ struct play_notice {
     enum class phase : std::uint8_t { FadeIn, Hold, FadeOut, Done };
 
     std::string text;
-    float alpha = 0.0f;
-    float hold = 0.0f;
+    float alpha = 0.0F;
+    float hold = 0.0F;
 
     /** Where the stack last placed the notice; empty until it is laid out for
         the first time, so a newcomer takes its slot instead of sliding down
@@ -149,7 +149,7 @@ struct bot_window_view {
         keeps the view pinned there instead of jumping off older history. */
     std::uint32_t newest_seen = 0;
 
-    float maximum_seen = 0.0f;
+    float maximum_seen = 0.0F;
 
     /** The pane's logical scroll target, the offset the pane paints and the
         paint offset's velocity: the paint value follows the target on the
@@ -157,10 +157,10 @@ struct bot_window_view {
         three stay per bot, so selecting another computer player resumes each
         conversation where it was left instead of bleeding one pane's scroll
         into another's. */
-    float scroll_target = 0.0f;
+    float scroll_target = 0.0F;
 
-    float scroll_offset = 0.0f;
-    float scroll_velocity = 0.0f;
+    float scroll_offset = 0.0F;
+    float scroll_velocity = 0.0F;
 
     /** Seconds since each line still playing its appear animation first
         arrived, by ordinal. Only a line that arrived live while the window
@@ -173,8 +173,8 @@ struct bot_window_view {
 /** Label widths of the play HUD buttons, measured once because the labels and
     the font do not change while one room is shown. */
 struct hud_metrics {
-    float back = 0.0f;
-    float admin = 0.0f;
+    float back = 0.0F;
+    float admin = 0.0F;
     std::array<float, 5> actions{};
     std::array<float, 2> pause{};
 };
@@ -185,8 +185,8 @@ struct hud_metrics {
     instead of summing the heights again. */
 struct history_block {
     std::string text;
-    float height = 0.0f;
-    float offset = 0.0f;
+    float height = 0.0F;
+    float offset = 0.0F;
     std::uint32_t utterance = 0;
 };
 
@@ -196,7 +196,7 @@ struct history_block {
 struct history_layout_entry {
     std::uint64_t id = 0;
     std::uint64_t source_hash = 0;
-    float entry_height = 0.0f;
+    float entry_height = 0.0F;
     std::vector<history_block> blocks;
 };
 
@@ -205,8 +205,8 @@ struct history_layout_entry {
     and scale changes re-measure the whole list because they move the wrap and
     the localized annotations. */
 struct history_layout_view {
-    float width = 0.0f;
-    float scale = 0.0f;
+    float width = 0.0F;
+    float scale = 0.0F;
     std::string language;
     std::uint64_t revision = 0;
     std::vector<history_layout_entry> entries;
@@ -300,14 +300,14 @@ struct play_state {
 
     /** Seconds left until the cached reads are taken again; a submitted action
         sets it to zero so the next frame reflects the room at once. */
-    float script_refresh_delay = 0.0f;
+    float script_refresh_delay = 0.0F;
 
     /** The option menu kept on screen while its fade runs out, so closing a
         menu fades its buttons instead of dropping them at once. */
     menu_option_kind menus_kind = menu_option_kind::None;
 
     /** Width of the widest row label, captured with the rows. */
-    float menu_rows_width = 0.0f;
+    float menu_rows_width = 0.0F;
 
     /** The expressive delivery the local player's next line asks from the
         online speech model, kept for the room like the typed text that
@@ -332,21 +332,21 @@ struct play_state {
         between frames so only an actor that really changed moves or fades. */
     stage_image script_background;
 
-    fade history{.current = 0.0f, .target = 0.0f, .speed = 5.0f};
-    fade characters{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade server{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade admin{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade admin_login{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade kick{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade bots{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade bots_add{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade broadcast{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade script{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade script_add{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade script_delete{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade menus{.current = 0.0f, .target = 0.0f, .speed = menu_fade_speed};
-    fade voice_status{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade moderation_notice{.current = 0.0f, .target = 0.0f, .speed = 6.0f};
+    fade history{.current = 0.0F, .target = 0.0F, .speed = 5.0F};
+    fade characters{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade server{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade admin{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade admin_login{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade kick{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade bots{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade bots_add{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade broadcast{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade script{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade script_add{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade script_delete{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade menus{.current = 0.0F, .target = 0.0F, .speed = menu_fade_speed};
+    fade voice_status{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade moderation_notice{.current = 0.0F, .target = 0.0F, .speed = 6.0F};
 
     /** The HUD button widths and whether they were measured yet. */
     hud_metrics hud;

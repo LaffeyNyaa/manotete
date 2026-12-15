@@ -219,7 +219,7 @@ struct timeline_walk {
             return walk_step::Repeat;
         }
 
-        if (line_index + 1u >= plan->lines.size()) {
+        if (line_index + 1U >= plan->lines.size()) {
             return walk_step::Last;
         }
 
@@ -235,7 +235,7 @@ struct timeline_walk {
             return walk_step::Repeat;
         }
 
-        if (line_index + 1u >= plan->lines.size()) {
+        if (line_index + 1U >= plan->lines.size()) {
             return walk_step::Last;
         }
 

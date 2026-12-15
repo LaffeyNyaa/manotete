@@ -20,13 +20,13 @@ using engine::ui::rect;
 using engine::ui::text_style;
 using engine::ui::widget_key;
 
-constexpr float dialog_panel_width = 460.0f;
-constexpr float dialog_text_gap = 8.0f;
-constexpr float dialog_footer_gap = 16.0f;
+constexpr float dialog_panel_width = 460.0F;
+constexpr float dialog_text_gap = 8.0F;
+constexpr float dialog_footer_gap = 16.0F;
 
 text_style dialog_text_style() {
     text_style style = engine::ui::make_text_style(
-        18, engine::ui::theme::body_text, engine::ui::text_align::Left, 24.0f);
+        18, engine::ui::theme::body_text, engine::ui::text_align::Left, 24.0F);
 
     style.wrap = true;
 
@@ -35,7 +35,7 @@ text_style dialog_text_style() {
 
 float dialog_panel_height(frame_state &frame, std::string_view text) {
     const float inset = dialog_padding + engine::ui::theme::stroke;
-    const float content_width = dialog_panel_width - (inset * 2.0f);
+    const float content_width = dialog_panel_width - (inset * 2.0F);
 
     const float text_height =
         frame.text->measure_height(text, dialog_text_style(), content_width);
@@ -75,7 +75,7 @@ card_dialog_action draw_dialog(frame_state &frame, float opacity,
         .x = content.x,
         .y = content.y,
         .w = content.w,
-        .h = std::max(0.0f, content.h - dialog_footer_gap -
+        .h = std::max(0.0F, content.h - dialog_footer_gap -
                                 engine::ui::theme::modal_footer_height),
     };
 

@@ -34,15 +34,15 @@ using engine::ui::text_style;
 
 constexpr int table_head_size = 16;
 
-constexpr float server_thumb_size = 202.0f;
-constexpr float server_info_gap = 20.0f;
-constexpr float server_line_height = 44.0f;
-constexpr float server_label_width = 76.0f;
+constexpr float server_thumb_size = 202.0F;
+constexpr float server_info_gap = 20.0F;
+constexpr float server_line_height = 44.0F;
+constexpr float server_label_width = 76.0F;
 
-constexpr float admin_button_height = 64.0f;
-constexpr float admin_button_gap = 12.0f;
-constexpr float admin_status_gap = 8.0f;
-constexpr float admin_status_height = 26.0f;
+constexpr float admin_button_height = 64.0F;
+constexpr float admin_button_gap = 12.0F;
+constexpr float admin_status_gap = 8.0F;
+constexpr float admin_status_height = 26.0F;
 constexpr int admin_button_size = 20;
 
 void draw_server_thumb(core::state &game, frame_state &frame, const rect &box,
@@ -61,8 +61,8 @@ void draw_server_thumb(core::state &game, frame_state &frame, const rect &box,
     const rect content{
         .x = box.x + engine::ui::theme::stroke,
         .y = box.y + engine::ui::theme::stroke,
-        .w = box.w - (engine::ui::theme::stroke * 2.0f),
-        .h = box.h - (engine::ui::theme::stroke * 2.0f),
+        .w = box.w - (engine::ui::theme::stroke * 2.0F),
+        .h = box.h - (engine::ui::theme::stroke * 2.0F),
     };
 
     const engine::gpu::texture_id texture =
@@ -81,13 +81,13 @@ void draw_server_thumb(core::state &game, frame_state &frame, const rect &box,
     engine::ui::image_style style;
 
     style.radius =
-        engine::ui::uniform_corners(engine::ui::theme::card_radius - 1.0f);
+        engine::ui::uniform_corners(engine::ui::theme::card_radius - 1.0F);
 
     style.tint =
         engine::ui::color{.r = 255, .g = 255, .b = 255, .a = 255}.scaled_alpha(
             opacity);
 
-    frame.draw->image(texture, content, style, 0.0f);
+    frame.draw->image(texture, content, style, 0.0F);
 }
 
 void draw_server_summary(core::state &game, frame_state &frame,
@@ -103,10 +103,10 @@ void draw_server_summary(core::state &game, frame_state &frame,
 
     draw_server_thumb(game, frame, thumb, opacity);
 
-    const float lines_height = server_line_height * 3.0f;
+    const float lines_height = server_line_height * 3.0F;
     const float info_x = thumb.right() + server_info_gap;
     const float info_width = body.right() - info_x;
-    float y = body.y + ((server_thumb_size - lines_height) * 0.5f);
+    float y = body.y + ((server_thumb_size - lines_height) * 0.5F);
 
     const std::string players_text =
         format_room_count(static_cast<unsigned>(room.people_count()),
@@ -174,7 +174,7 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
         .x = body.x,
         .y = top + table_row_height,
         .w = body.w,
-        .h = std::max(0.0f, body.bottom() - (top + table_row_height)),
+        .h = std::max(0.0F, body.bottom() - (top + table_row_height)),
     };
 
     const float content_height = table_row_height * static_cast<float>(listed);
@@ -189,9 +189,9 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
     const float row_width =
         engine::ui::widget_detail::scroll_content_width(rows, content_height);
 
-    const float player_width = row_width * 0.4f;
-    const float character_width = row_width * 0.4f;
-    const float ping_width = row_width * 0.2f;
+    const float player_width = row_width * 0.4F;
+    const float character_width = row_width * 0.4F;
+    const float ping_width = row_width * 0.2F;
 
     const std::array<float, 3> widths{
         player_width,
@@ -317,9 +317,9 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
     // panel, so the panel must stay quiet while any of them is still visible.
     std::optional<input_block> modal_guard;
 
-    if (state.admin_login.current > 0.0f || state.kick.current > 0.0f ||
-        state.broadcast.current > 0.0f || state.bots.current > 0.0f ||
-        state.bots_add.current > 0.0f || state.script.current > 0.0f) {
+    if (state.admin_login.current > 0.0F || state.kick.current > 0.0F ||
+        state.broadcast.current > 0.0F || state.bots.current > 0.0F ||
+        state.bots_add.current > 0.0F || state.script.current > 0.0F) {
         modal_guard.emplace(frame);
     }
 
@@ -340,13 +340,13 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
     const bool bots_entry = driver != nullptr && driver->bots_available();
 
     const float entry_count =
-        3.0f + (script_entry ? 1.0f : 0.0f) + (bots_entry ? 1.0f : 0.0f);
+        3.0F + (script_entry ? 1.0F : 0.0F) + (bots_entry ? 1.0F : 0.0F);
 
     const float status_height =
-        room.admin_logged ? admin_status_height + admin_status_gap : 0.0f;
+        room.admin_logged ? admin_status_height + admin_status_gap : 0.0F;
 
     const float content_height = (entry_count * admin_button_height) +
-                                 ((entry_count - 1.0f) * admin_button_gap) +
+                                 ((entry_count - 1.0F) * admin_button_gap) +
                                  admin_status_gap + status_height;
 
     const widget_id scroll_id = widget_key("play-admin-scroll");

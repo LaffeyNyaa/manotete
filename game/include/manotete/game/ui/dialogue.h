@@ -10,14 +10,14 @@
 
 namespace manotete::game::ui {
 /** The typing speed both dialogue views share, in code points per second. */
-inline constexpr float dialogue_typing_speed = 32.0f;
+inline constexpr float dialogue_typing_speed = 32.0F;
 
 /** Typewriter progress of one dialogue line. Characters appear at a fixed rate
     and the newest one fades in, so the preview and the played game reveal a
     line exactly the same way. */
 struct typewriter {
     /** Code points shown so far; the fractional part fades the edge glyph. */
-    float shown = 0.0f;
+    float shown = 0.0F;
 
     std::size_t length = 0;
 
@@ -33,42 +33,42 @@ struct typewriter {
 /** The played game's dialogue box geometry. Hud labels around the box anchor
     to it, so resizing the box moves them along instead of stranding them at
     stale screen offsets. */
-inline constexpr float play_dialogue_side = 24.0f;
+inline constexpr float play_dialogue_side = 24.0F;
 
-inline constexpr float play_dialogue_bottom = 20.0f;
-inline constexpr float play_dialogue_height = 270.0f;
+inline constexpr float play_dialogue_bottom = 20.0F;
+inline constexpr float play_dialogue_height = 270.0F;
 
 /** The distance the hud labels and the action row keep above the played
     dialogue box. */
-inline constexpr float play_dialogue_top_gap = 10.0f;
+inline constexpr float play_dialogue_top_gap = 10.0F;
 
 engine::ui::rect play_dialogue_box(const engine::ui::frame_state &frame);
 
 /** The geometry and colors of one dialogue panel, so screens with different
     box sizes still draw the shared surface and text. */
 struct dialogue_style {
-    float radius = 0.0f;
-    float padding_x = 20.0f;
-    float padding_top = 12.0f;
-    float padding_bottom = 16.0f;
-    float name_gap = 8.0f;
+    float radius = 0.0F;
+    float padding_x = 20.0F;
+    float padding_top = 12.0F;
+    float padding_bottom = 16.0F;
+    float name_gap = 8.0F;
 
     /** The smallest band the speaker name keeps, so a line without a name does
         not move the body up. */
-    float name_height = 0.0f;
+    float name_height = 0.0F;
 
     int name_size = 22;
     int text_size = 20;
-    float text_line_height = 28.0f;
+    float text_line_height = 28.0F;
 
     /** Line box height of the speaker name; zero derives it from the font. */
-    float name_line_height = 0.0f;
+    float name_line_height = 0.0F;
 
     float scroll_gutter = engine::ui::widget_detail::scroll_gutter;
     engine::ui::color fill{};
     engine::ui::color border{};
     engine::ui::color speaker_tint{};
-    float opacity = 1.0f;
+    float opacity = 1.0F;
 };
 
 /** Draws the rounded surface and returns the box left for its content. */

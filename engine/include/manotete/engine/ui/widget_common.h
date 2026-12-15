@@ -12,13 +12,13 @@
 namespace manotete::engine::ui {
 /** The distance one wheel notch scrolls a region, shared by every scrolling
     surface. */
-inline constexpr float wheel_step = 56.0f;
+inline constexpr float wheel_step = 56.0F;
 
 namespace widget_detail {
-inline constexpr float hover_speed = 8.0f;
-inline constexpr float press_speed = 14.0f;
-inline constexpr float delete_size = 26.0f;
-inline constexpr float delete_margin = 6.0f;
+inline constexpr float hover_speed = 8.0F;
+inline constexpr float press_speed = 14.0F;
+inline constexpr float delete_size = 26.0F;
+inline constexpr float delete_margin = 6.0F;
 
 color with_state(const color &base, const color &hover, const color &press,
                  float hover_amount, float press_amount);
@@ -115,7 +115,7 @@ void release_pointer_edit(frame_state &frame, widget_id id,
     feed the shared blink the same signals, so the two never drift apart. */
 struct caret_paint {
     bool selecting = false;
-    float blink = 0.0f;
+    float blink = 0.0F;
 };
 
 caret_paint caret_paint_of(frame_state &frame, widget_state &state,

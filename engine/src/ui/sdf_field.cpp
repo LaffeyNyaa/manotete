@@ -7,7 +7,7 @@
 
 namespace manotete::engine::ui {
 namespace {
-constexpr float far_away = 1.0e9f;
+constexpr float far_away = 1.0e9F;
 
 struct edit_scratch {
     std::vector<float> line;
@@ -52,14 +52,14 @@ void transform_line(std::vector<float> &values, const line_stride &line,
 
         const float candidate = state.line.at(cursor) + (position * position);
 
-        float boundary = 0.0f;
+        float boundary = 0.0F;
 
         while (true) {
             const auto anchor = static_cast<float>(state.hull.at(last));
 
             boundary = (candidate - (state.line.at(state.hull.at(last)) +
                                      (anchor * anchor))) /
-                       ((2.0f * position) - (2.0f * anchor));
+                       ((2.0F * position) - (2.0F * anchor));
 
             if (boundary > state.bounds.at(last) || last == 0) {
                 break;
@@ -98,7 +98,7 @@ void transform_plane(std::vector<float> &values, int width, int height) {
                        {
                            .from = static_cast<std::size_t>(row) *
                                    static_cast<std::size_t>(width),
-                           .step = 1u,
+                           .step = 1U,
                            .count = static_cast<std::size_t>(width),
                        },
                        state);
@@ -139,30 +139,30 @@ build_distance_field(const std::span<const std::uint8_t> coverage,
     std::vector<float> to_uncovered(count);
 
     for (std::size_t index = 0; index < count; ++index) {
-        const bool covered = coverage.subspan(index, 1).front() >= 128u;
-        to_covered.at(index) = covered ? 0.0f : far_away;
-        to_uncovered.at(index) = covered ? far_away : 0.0f;
+        const bool covered = coverage.subspan(index, 1).front() >= 128U;
+        to_covered.at(index) = covered ? 0.0F : far_away;
+        to_uncovered.at(index) = covered ? far_away : 0.0F;
     }
 
     transform_plane(to_covered, width, height);
     transform_plane(to_uncovered, width, height);
 
-    const float unit = 127.0f / static_cast<float>(spread);
+    const float unit = 127.0F / static_cast<float>(spread);
 
     for (std::size_t index = 0; index < count; ++index) {
         const std::uint8_t value = coverage.subspan(index, 1).front();
 
-        float distance = value >= 128u ? std::sqrt(to_uncovered.at(index))
+        float distance = value >= 128U ? std::sqrt(to_uncovered.at(index))
                                        : -std::sqrt(to_covered.at(index));
 
-        if (value > 0u && value < 255u) {
+        if (value > 0U && value < 255U) {
             // Coverage tells where the outline crosses this texel far more
             // precisely than the binary distance transform can.
-            distance = (static_cast<float>(value) / 255.0f) - 0.5f;
+            distance = (static_cast<float>(value) / 255.0F) - 0.5F;
         }
 
         const float alpha =
-            std::clamp(128.0f + (distance * unit), 0.0f, 255.0f);
+            std::clamp(128.0F + (distance * unit), 0.0F, 255.0F);
 
         const auto texel = static_cast<std::uint8_t>(std::lround(alpha));
 

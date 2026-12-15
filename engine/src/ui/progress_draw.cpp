@@ -13,15 +13,15 @@
 namespace manotete::engine::ui::widget_detail {
 void draw_progress_bar(draw_list &draw, text_engine &text, const rect &box,
                        float fraction, const progress_bar_style &style) {
-    const float amount = std::clamp(fraction, 0.0f, 1.0f);
-    const float opacity = std::clamp(style.opacity, 0.0f, 1.0f);
+    const float amount = std::clamp(fraction, 0.0F, 1.0F);
+    const float opacity = std::clamp(style.opacity, 0.0F, 1.0F);
 
     draw.fill_rounded(box, style.track.scaled_alpha(opacity), style.radius);
 
     draw.stroke(box, style.border.scaled_alpha(opacity), style.radius,
                 theme::stroke);
 
-    if (amount > 0.0f) {
+    if (amount > 0.0F) {
         const float width = std::max(style.fill_floor, box.w * amount);
 
         draw.fill_gradient({.x = box.x, .y = box.y, .w = width, .h = box.h},
@@ -34,7 +34,7 @@ void draw_progress_bar(draw_list &draw, text_engine &text, const rect &box,
     std::string_view caption = style.percent_text;
 
     if (caption.empty()) {
-        const float scaled = amount * 100.0f;
+        const float scaled = amount * 100.0F;
 
         percent = std::to_string(style.round_percent
                                      ? static_cast<int>(std::lround(scaled))
@@ -47,7 +47,7 @@ void draw_progress_bar(draw_list &draw, text_engine &text, const rect &box,
     text_style label = make_text_style(14, style.text.scaled_alpha(opacity),
                                        text_align::Center);
 
-    label.line_height = box.h - (style.label_inset * 2.0f);
+    label.line_height = box.h - (style.label_inset * 2.0F);
     text.draw(draw, caption, box.inset(style.label_inset), label);
 }
 } // namespace manotete::engine::ui::widget_detail

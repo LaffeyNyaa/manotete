@@ -35,7 +35,7 @@ std::string export_level(const level_ref &spec, const std::string &package) {
     map &level = source.map_create();
     REQUIRE(map_rename(source, source.maps().size() - 1, spec.name).empty());
     level.thumbnail = "maps/" + spec.name + "/thumbnail.webp";
-    level.scene_add("hall", {.position = {1.0f, 2.0f, 3.0f}, .yaw = 0.5f});
+    level.scene_add("hall", {.position = {1.0F, 2.0F, 3.0F}, .yaw = 0.5F});
     level.scenes.at(0).image = "maps/" + spec.name + "/hall.webp";
 
     level.music_add(music_track{

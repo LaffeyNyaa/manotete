@@ -19,11 +19,11 @@ error_admission admit_error(bool visible, bool fading, std::size_t queued) {
 }
 
 bool error_dialog_idle(bool open, const fade &error) {
-    return !open && error.target <= 0.0f && error.current <= 0.0f;
+    return !open && error.target <= 0.0F && error.current <= 0.0F;
 }
 
 bool dialog_released(const fade &value) {
-    return value.target <= 0.0f && value.current <= 0.0f;
+    return value.target <= 0.0F && value.current <= 0.0F;
 }
 
 void latch_busy_kind(overlay_state &state, bool busy, bool exporting) {

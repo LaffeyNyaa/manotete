@@ -16,7 +16,7 @@ constexpr std::uint64_t font_bake_budget_microseconds = 1500;
 
 /* The shader warm-up is a short fixed stage, so it owns only a small first
    slice of the one axis both stages share and the bar never restarts. */
-constexpr float shader_progress_share = 0.15f;
+constexpr float shader_progress_share = 0.15F;
 
 float loading_progress(manotete::engine::gpu::renderer &gpu, bool shader_phase,
                        float font_fraction) {
@@ -24,7 +24,7 @@ float loading_progress(manotete::engine::gpu::renderer &gpu, bool shader_phase,
         return font_fraction;
     }
 
-    float shader_fraction = 1.0f;
+    float shader_fraction = 1.0F;
 
     if (gpu.shader_cache_pending()) {
         const manotete::engine::gpu::shader_cache_status counts =
@@ -37,7 +37,7 @@ float loading_progress(manotete::engine::gpu::renderer &gpu, bool shader_phase,
     }
 
     return (shader_progress_share * shader_fraction) +
-           ((1.0f - shader_progress_share) * font_fraction);
+           ((1.0F - shader_progress_share) * font_fraction);
 }
 } // namespace
 

@@ -19,11 +19,11 @@
 namespace manotete::game::ui::script_edit {
 namespace {
 /** Seconds each direction of the preview's black mask takes. */
-constexpr float preview_black_fade = 0.5f;
+constexpr float preview_black_fade = 0.5F;
 
 /** Minimum time the mask stays fully black, so both ends of a preview read as a
     deliberate transition rather than a flash. */
-constexpr float preview_black_hold = 1.0f;
+constexpr float preview_black_hold = 1.0F;
 
 std::size_t total_lines(const data::script_document &script) {
     return std::accumulate(
@@ -34,7 +34,7 @@ std::size_t total_lines(const data::script_document &script) {
 }
 
 float preview_black_alpha(const preview_black &black) {
-    return std::clamp(black.alpha, 0.0f, 1.0f);
+    return std::clamp(black.alpha, 0.0F, 1.0F);
 }
 
 void begin_preview_closing(core::state &game, script_state &state) {
@@ -44,7 +44,7 @@ void begin_preview_closing(core::state &game, script_state &state) {
 
     state.black.closing = true;
     state.black.phase = preview_black_phase::Cover;
-    state.black.held = 0.0f;
+    state.black.held = 0.0F;
 
     stop_voice_preview(game, state);
     state.preview_music_path.clear();
@@ -59,7 +59,7 @@ void finish_preview_content(core::state &game, script_state &state) {
 
     state.preview_active = false;
     state.preview_scene_only = false;
-    state.preview_timer = 0.0f;
+    state.preview_timer = 0.0F;
     state.preview_end = 0;
     state.preview_shown_scene = std::nullopt;
     state.preview_shown_line = std::nullopt;
@@ -136,7 +136,7 @@ void begin_script_preview(core::state &game, bool scene_only) {
 
     state.preview_line = start;
     state.preview_end = end;
-    state.preview_timer = 0.0f;
+    state.preview_timer = 0.0F;
     state.black = preview_black{};
     state.preview_shown_scene = std::nullopt;
     state.preview_shown_line = std::nullopt;
@@ -146,7 +146,7 @@ void begin_script_preview(core::state &game, bool scene_only) {
     state.voice_mode = voice_preview_mode::None;
     state.voice_pending = false;
     state.voice_finished = false;
-    state.voice_remaining = 0.0f;
+    state.voice_remaining = 0.0F;
     state.played_token = std::nullopt;
     state.preview_active = true;
     state.preview_scene_only = scene_only;
@@ -209,12 +209,12 @@ void advance_script_preview(core::state &game) {
     stop_voice_preview(game, state);
 
     ++state.preview_line;
-    state.preview_timer = 0.0f;
+    state.preview_timer = 0.0F;
     state.played_token = std::nullopt;
     state.voice_mode = voice_preview_mode::None;
     state.voice_pending = false;
     state.voice_finished = false;
-    state.voice_remaining = 0.0f;
+    state.voice_remaining = 0.0F;
     state.preview_typer_frames = 0;
     state.preview_voice_frames = 0;
     state.preview_delay_frames = 0;
@@ -228,7 +228,7 @@ void draw_script_preview_black(core::state &game) {
     script_state &state = *game.script_view;
     const float alpha = preview_black_alpha(state.black);
 
-    if (alpha <= 0.0f) {
+    if (alpha <= 0.0F) {
         return;
     }
 
@@ -240,7 +240,7 @@ void draw_script_preview_black(core::state &game) {
                          .g = 0,
                          .b = 0,
                          .a = static_cast<std::uint8_t>(
-                             std::clamp(alpha, 0.0f, 1.0f) * 255.0f),
+                             std::clamp(alpha, 0.0F, 1.0F) * 255.0F),
                      });
 }
 
@@ -251,13 +251,13 @@ void update_preview_black(core::state &game, script_state &state, float delta) {
     case preview_black_phase::Cover:
         black.alpha += delta / preview_black_fade;
 
-        if (black.alpha < 1.0f) {
+        if (black.alpha < 1.0F) {
             break;
         }
 
-        black.alpha = 1.0f;
+        black.alpha = 1.0F;
         black.phase = preview_black_phase::Hold;
-        black.held = 0.0f;
+        black.held = 0.0F;
 
         if (black.closing) {
             finish_preview_content(game, state);
@@ -281,11 +281,11 @@ void update_preview_black(core::state &game, script_state &state, float delta) {
     case preview_black_phase::Reveal:
         black.alpha -= delta / preview_black_fade;
 
-        if (black.alpha > 0.0f) {
+        if (black.alpha > 0.0F) {
             break;
         }
 
-        black.alpha = 0.0f;
+        black.alpha = 0.0F;
         black.phase = preview_black_phase::None;
         black.closing = false;
 
@@ -299,7 +299,7 @@ void start_stage_fade(script_state &state, const stage_fade_from &from,
                       std::string_view background) {
     state.stage_fade.phase = stage_fade_phase::In;
     state.stage_fade.frames = 0;
-    state.stage_fade.alpha = 0.0f;
+    state.stage_fade.alpha = 0.0F;
     state.stage_fade.scene = from.scene;
     state.stage_fade.line = from.line;
     state.stage_fade.background.assign(background);

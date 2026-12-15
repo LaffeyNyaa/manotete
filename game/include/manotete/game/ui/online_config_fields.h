@@ -23,42 +23,42 @@
 namespace manotete::game::ui::online_config_fields {
 /** Width of the online config panel, shared so both screens' modals present the
     same measure. */
-inline constexpr float panel_width = 760.0f;
+inline constexpr float panel_width = 760.0F;
 
 /** Width of the cloned voice modal both screens open. */
-inline constexpr float voice_panel_width = 560.0f;
+inline constexpr float voice_panel_width = 560.0F;
 
 /** Height of the three rows of one online form, without the gap above it. */
 inline constexpr float form_height =
-    (3.0f * (engine::ui::row_height + row_gap)) - row_gap;
+    (3.0F * (engine::ui::row_height + row_gap)) - row_gap;
 
 /** Horizontal room the action buttons of the online rows reserve for their
     text, so a button never clips its label. */
-inline constexpr float voices_button_padding = 16.0f;
+inline constexpr float voices_button_padding = 16.0F;
 
-inline constexpr float voice_delete_padding = 24.0f;
-inline constexpr float voice_cancel_padding = 32.0f;
+inline constexpr float voice_delete_padding = 24.0F;
+inline constexpr float voice_cancel_padding = 32.0F;
 
 /** Gap between the model box of the speech form and the cloned voice button
     beside it. */
-inline constexpr float voices_button_gap = 8.0f;
+inline constexpr float voices_button_gap = 8.0F;
 
 /** Gap between the last form row and the footer of an online modal. */
-inline constexpr float footer_gap = 16.0f;
+inline constexpr float footer_gap = 16.0F;
 
 /** Gap above the cloned voice list. */
-inline constexpr float voice_list_gap = 8.0f;
+inline constexpr float voice_list_gap = 8.0F;
 
 /** Height of one cloned voice row, the distance between two of them and the
     box the empty hint takes. */
-inline constexpr float voice_row_height = 32.0f;
+inline constexpr float voice_row_height = 32.0F;
 
-inline constexpr float voice_row_pitch = 40.0f;
-inline constexpr float voice_empty_height = 30.0f;
+inline constexpr float voice_row_pitch = 40.0F;
+inline constexpr float voice_empty_height = 30.0F;
 
 /** Height over which the cloned voice modal scrolls its rows instead of growing
     past the screen. */
-inline constexpr float voice_list_max = 320.0f;
+inline constexpr float voice_list_max = 320.0F;
 
 /** Provider ids of the speech stage in the order of their dropdown. */
 inline constexpr std::array tts_provider_ids = {
@@ -177,7 +177,7 @@ struct form_result {
 /** Width the model row keeps free for a screen specific button; its own type so
     a call cannot trade it for the row's top coordinate or fade. */
 struct trailing_space {
-    float value = 0.0f;
+    float value = 0.0F;
 };
 
 /** A model row that reserves no room for a screen specific button. */
@@ -186,7 +186,7 @@ inline constexpr trailing_space no_trailing_space{};
 /** Where the form stopped, the two value boxes its panels open from and what it
     changed; the boxes let the caller block input under an open panel. */
 struct form_draw {
-    float bottom = 0.0f;
+    float bottom = 0.0F;
     engine::ui::rect provider_box;
     engine::ui::rect model_box;
     form_result result;
@@ -204,7 +204,7 @@ form_draw draw_form(engine::ui::frame_state &frame, const labels &options,
                     stage which, form value, const engine::ui::rect &content,
                     float top,
                     trailing_space model_trailing = no_trailing_space,
-                    float opacity = 1.0f);
+                    float opacity = 1.0F);
 
 /** Draws the dropdown option panels of one form and returns the picked
     options; call it after the footer press was handled. */
@@ -212,7 +212,7 @@ form_result draw_panels(engine::ui::frame_state &frame, const labels &options,
                         stage which, form value,
                         const engine::ui::rect &content, float top,
                         trailing_space model_trailing = no_trailing_space,
-                        float opacity = 1.0f);
+                        float opacity = 1.0F);
 
 /** The cloned voice list of the account and the operations still in flight;
     `screen` tags the operations of one screen and `session` of one opening of
@@ -271,7 +271,7 @@ struct voice_list_names {
     unique per screen because the two screens share the same widget registry. */
 void draw_voice_list(engine::ui::frame_state &frame, core::state &game,
                      voices value, voice_list_names names,
-                     const engine::ui::rect &box, float opacity = 1.0f);
+                     const engine::ui::rect &box, float opacity = 1.0F);
 } // namespace manotete::game::ui::online_config_fields
 
 #endif // MANOTETE_GAME_UI_ONLINE_CONFIG_FIELDS_H

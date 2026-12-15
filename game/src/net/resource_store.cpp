@@ -24,7 +24,7 @@
 namespace manotete::game::net {
 namespace {
 constexpr std::size_t max_extension_length = 16;
-constexpr std::uint32_t max_resource_chunks = 4096u;
+constexpr std::uint32_t max_resource_chunks = 4096U;
 
 constexpr std::uint64_t max_resource_bytes =
     static_cast<std::uint64_t>(chunk_size) * max_resource_chunks;

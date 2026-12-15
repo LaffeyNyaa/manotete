@@ -27,28 +27,28 @@ using engine::ui::text_style;
 
 using notice_phase = play_notice::phase;
 
-constexpr float notice_fade_in_seconds = 0.25f;
-constexpr float notice_hold_seconds = 3.0f;
-constexpr float notice_fade_out_seconds = 0.3f;
+constexpr float notice_fade_in_seconds = 0.25F;
+constexpr float notice_hold_seconds = 3.0F;
+constexpr float notice_fade_out_seconds = 0.3F;
 
-constexpr float notice_fade_in_speed = 1.0f / notice_fade_in_seconds;
-constexpr float notice_fade_out_speed = 1.0f / notice_fade_out_seconds;
+constexpr float notice_fade_in_speed = 1.0F / notice_fade_in_seconds;
+constexpr float notice_fade_out_speed = 1.0F / notice_fade_out_seconds;
 
-constexpr float notice_y_rate = 12.0f;
+constexpr float notice_y_rate = 12.0F;
 
-constexpr float notice_top_margin = 12.0f;
-constexpr float notice_gap = 8.0f;
-constexpr float notice_padding_x = 12.0f;
-constexpr float notice_padding_y = 8.0f;
+constexpr float notice_top_margin = 12.0F;
+constexpr float notice_gap = 8.0F;
+constexpr float notice_padding_x = 12.0F;
+constexpr float notice_padding_y = 8.0F;
 
-constexpr float notice_width_share = 0.70f;
+constexpr float notice_width_share = 0.70F;
 constexpr std::size_t notice_limit = 5;
 constexpr int notice_text_size = 16;
 
 /** The band the stack may take out of the screen: a notice names something that
     happened while the player watches the stage, and a wall of them buries the
     dialog box and the chat row and says nothing anyone can act on. */
-constexpr float notice_height_share = 0.30f;
+constexpr float notice_height_share = 0.30F;
 
 void consume_notices(core::state &game, play_state &state) {
     play::room *room = core::active_play_room(game);
@@ -82,11 +82,11 @@ void advance_notice(play_notice &notice, float dt) {
     switch (notice.current_phase) {
     case notice_phase::FadeIn:
         notice.alpha = engine::core::approach(
-            notice.alpha, {.target = 1.0f, .speed = notice_fade_in_speed}, dt);
+            notice.alpha, {.target = 1.0F, .speed = notice_fade_in_speed}, dt);
 
-        if (notice.alpha >= 1.0f) {
+        if (notice.alpha >= 1.0F) {
             notice.current_phase = notice_phase::Hold;
-            notice.hold = 0.0f;
+            notice.hold = 0.0F;
         }
 
         break;
@@ -102,9 +102,9 @@ void advance_notice(play_notice &notice, float dt) {
 
     case notice_phase::FadeOut:
         notice.alpha = engine::core::approach(
-            notice.alpha, {.target = 0.0f, .speed = notice_fade_out_speed}, dt);
+            notice.alpha, {.target = 0.0F, .speed = notice_fade_out_speed}, dt);
 
-        if (notice.alpha <= 0.0f) {
+        if (notice.alpha <= 0.0F) {
             notice.current_phase = notice_phase::Done;
         }
 
@@ -144,10 +144,10 @@ text_style notice_style(float alpha) {
 /** A notice's box, measured before any of them is placed: the stack can only be
     trimmed against heights that are already known. */
 struct notice_measure {
-    float inner_width = 0.0f;
-    float text_height = 0.0f;
-    float box_width = 0.0f;
-    float box_height = 0.0f;
+    float inner_width = 0.0F;
+    float text_height = 0.0F;
+    float box_width = 0.0F;
+    float box_height = 0.0F;
 };
 
 notice_measure measure_notice(frame_state &frame, const play_notice &notice) {
@@ -159,15 +159,15 @@ notice_measure measure_notice(frame_state &frame, const play_notice &notice) {
 
     measure.box_width =
         std::min(static_cast<float>(frame.dp_width) * notice_width_share,
-                 text_width + (notice_padding_x * 2.0f));
+                 text_width + (notice_padding_x * 2.0F));
 
     measure.inner_width =
-        std::max(1.0f, measure.box_width - (notice_padding_x * 2.0f));
+        std::max(1.0F, measure.box_width - (notice_padding_x * 2.0F));
 
     measure.text_height =
         frame.text->measure_height(notice.text, style, measure.inner_width);
 
-    measure.box_height = measure.text_height + (notice_padding_y * 2.0f);
+    measure.box_height = measure.text_height + (notice_padding_y * 2.0F);
 
     return measure;
 }
@@ -236,14 +236,14 @@ void layout_notice(frame_state &frame, play_notice &notice,
     next_y += measure.box_height + notice_gap;
 
     const rect box{
-        .x = (static_cast<float>(frame.dp_width) - measure.box_width) * 0.5f,
+        .x = (static_cast<float>(frame.dp_width) - measure.box_width) * 0.5F,
         .y = row_y,
         .w = measure.box_width,
         .h = measure.box_height,
     };
 
     frame.draw->fill_rounded(
-        box, engine::ui::theme::panel.scaled_alpha(notice.alpha * 0.92f),
+        box, engine::ui::theme::panel.scaled_alpha(notice.alpha * 0.92F),
         engine::ui::uniform_corners(engine::ui::theme::card_radius));
 
     frame.draw->stroke(

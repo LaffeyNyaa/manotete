@@ -33,14 +33,14 @@ namespace manotete::game::ui {
 namespace {
 using engine::ui::button_style;
 
-constexpr float option_height = 48.0f;
-constexpr float option_pitch = 56.0f;
-constexpr float option_margin = 8.0f;
-constexpr float option_padding = 28.0f;
-constexpr float option_label_padding = 24.0f;
-constexpr float options_minimum_share = 0.32f;
-constexpr float options_maximum_share = 0.60f;
-constexpr float options_maximum_height_share = 0.68f;
+constexpr float option_height = 48.0F;
+constexpr float option_pitch = 56.0F;
+constexpr float option_margin = 8.0F;
+constexpr float option_padding = 28.0F;
+constexpr float option_label_padding = 24.0F;
+constexpr float options_minimum_share = 0.32F;
+constexpr float options_maximum_share = 0.60F;
+constexpr float options_maximum_height_share = 0.68F;
 constexpr int option_label_size = 18;
 
 /** The character name a stand option shows, copied because the cached row
@@ -348,7 +348,7 @@ void capture_rows(core::state &game, frame_state &frame, play_state &state,
         .id = widget_key("play-option-close"),
     });
 
-    float widest = 0.0f;
+    float widest = 0.0F;
 
     for (menu_option_row &row : state.menu_rows) {
         row.text_width =
@@ -368,7 +368,7 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
         old menu and opens its own in the same frame: the list belongs to the
         kind the player asked for, and its offset to the kind that just left. */
     const bool fresh = kind != menu_option_kind::None &&
-                       (state.menus.target == 0.0f || kind != state.menus_kind);
+                       (state.menus.target == 0.0F || kind != state.menus_kind);
 
     if (kind != menu_option_kind::None) {
         state.menus_kind = kind;
@@ -379,12 +379,12 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
         engine::ui::scroll_reset(frame, widget_key("play-options-scroll"));
     }
 
-    state.menus.target = kind != menu_option_kind::None ? 1.0f : 0.0f;
+    state.menus.target = kind != menu_option_kind::None ? 1.0F : 0.0F;
     advance_fade(frame, state.menus);
 
-    const float opacity = std::clamp(state.menus.current, 0.0f, 1.0f);
+    const float opacity = std::clamp(state.menus.current, 0.0F, 1.0F);
 
-    if (opacity <= 0.0f) {
+    if (opacity <= 0.0F) {
         state.menus_kind = menu_option_kind::None;
         state.menu_rows.clear();
         return;
@@ -395,7 +395,7 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
 
     std::optional<input_block> guard;
 
-    if (kind == menu_option_kind::None || opacity < 1.0f) {
+    if (kind == menu_option_kind::None || opacity < 1.0F) {
         guard.emplace(frame);
     }
 
@@ -420,8 +420,8 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
         std::min(content_height, screen_height * options_maximum_height_share);
 
     const rect container{
-        .x = (screen_width - width) * 0.5f,
-        .y = (screen_height - height) * 0.5f,
+        .x = (screen_width - width) * 0.5F,
+        .y = (screen_height - height) * 0.5F,
         .w = width,
         .h = height,
     };
@@ -433,7 +433,7 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
         container, content_height);
 
     const float label_width =
-        row_width - (engine::ui::theme::stroke * 2.0f) - option_label_padding;
+        row_width - (engine::ui::theme::stroke * 2.0F) - option_label_padding;
 
     const widget_id scroll_id = widget_key("play-options-scroll");
 

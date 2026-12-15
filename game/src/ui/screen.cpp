@@ -20,20 +20,20 @@ std::size_t buffer_length(std::span<const char> buffer) {
     return terminator == std::string_view::npos ? text.size() : terminator;
 }
 
-constexpr float back_minimum_width = 146.0f;
-constexpr float title_gap = 12.0f;
-constexpr float title_padding = 10.0f;
-constexpr float title_bar_width = 3.0f;
+constexpr float back_minimum_width = 146.0F;
+constexpr float title_gap = 12.0F;
+constexpr float title_padding = 10.0F;
+constexpr float title_bar_width = 3.0F;
 constexpr float title_size = 26;
-constexpr float header_action_height = 38.0f;
+constexpr float header_action_height = 38.0F;
 } // namespace
 
 rect page_area(const frame_state &frame) {
     return rect{
         .x = page_padding_x,
         .y = page_padding_y,
-        .w = static_cast<float>(frame.dp_width) - (page_padding_x * 2.0f),
-        .h = static_cast<float>(frame.dp_height) - (page_padding_y * 2.0f),
+        .w = static_cast<float>(frame.dp_width) - (page_padding_x * 2.0F),
+        .h = static_cast<float>(frame.dp_height) - (page_padding_y * 2.0F),
     };
 }
 
@@ -62,8 +62,8 @@ page_boxes page_panel_boxes(const frame_state &frame,
             {
                 .x = scroll.x + padding,
                 .y = scroll.y + padding,
-                .w = scroll.w - (padding * 2.0f),
-                .h = scroll.h - (padding * 2.0f),
+                .w = scroll.w - (padding * 2.0F),
+                .h = scroll.h - (padding * 2.0F),
             },
     };
 }
@@ -94,7 +94,7 @@ float button_width(const frame_state &frame, std::string_view label,
                                     engine::ui::text_align::Left);
 
     return frame.text->measure(label, style) +
-           ((metrics.padding + engine::ui::theme::stroke) * 2.0f);
+           ((metrics.padding + engine::ui::theme::stroke) * 2.0F);
 }
 
 rect button_box(const frame_state &frame, engine::ui::point at,
@@ -112,7 +112,7 @@ bool draw_header_action(frame_state &frame, widget_id id,
 bool page_header(frame_state &frame, std::string_view title, bool back_enabled,
                  float alpha) {
     const rect body = page_area(frame);
-    const float opacity = std::clamp(alpha, 0.0f, 1.0f);
+    const float opacity = std::clamp(alpha, 0.0F, 1.0F);
 
     const std::string_view back =
         engine::i18n::tr(engine::i18n::key::commonBack);
@@ -208,7 +208,7 @@ void field_label(frame_state &frame, const rect &box, std::string_view text,
 
 float image::aspect() const {
     if (width <= 0 || height <= 0) {
-        return 1.0f;
+        return 1.0F;
     }
 
     return static_cast<float>(width) / static_cast<float>(height);

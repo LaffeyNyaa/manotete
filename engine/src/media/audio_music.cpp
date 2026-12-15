@@ -17,8 +17,8 @@ namespace manotete::engine::media::audio_detail {
 namespace {
 /** One resampled stereo frame from the ring. */
 struct stereo_frame {
-    float left = 0.0f;
-    float right = 0.0f;
+    float left = 0.0F;
+    float right = 0.0F;
 };
 
 stereo_frame sample_ring(const music_ring &stream, std::uint64_t frame,
@@ -28,7 +28,7 @@ stereo_frame sample_ring(const music_ring &stream, std::uint64_t frame,
     const auto value = [&stream, capacity](std::uint64_t index,
                                            std::size_t channel) {
         const auto slot = static_cast<std::size_t>(index % capacity);
-        return stream.data.at((slot * 2u) + channel);
+        return stream.data.at((slot * 2U) + channel);
     };
 
     const auto linear = [&value, frame, available,
@@ -36,22 +36,22 @@ stereo_frame sample_ring(const music_ring &stream, std::uint64_t frame,
         const float first = value(frame, channel);
 
         const float second =
-            frame + 1u < available ? value(frame + 1u, channel) : first;
+            frame + 1U < available ? value(frame + 1U, channel) : first;
 
         const auto weight = static_cast<float>(fraction);
 
-        return (first * (1.0f - weight)) + (second * weight);
+        return (first * (1.0F - weight)) + (second * weight);
     };
 
-    return stereo_frame{.left = linear(0u), .right = linear(1u)};
+    return stereo_frame{.left = linear(0U), .right = linear(1U)};
 }
 
 /** The start, the end and the seconds of one fade; bundled because three
     adjacent floats invite passing them in the wrong order. */
 struct fade_request {
-    float from_gain = 0.0f;
-    float to_gain = 0.0f;
-    float seconds = 0.0f;
+    float from_gain = 0.0F;
+    float to_gain = 0.0F;
+    float seconds = 0.0F;
 };
 
 /** The envelope that moves across exactly `request.seconds`; a zero length
@@ -60,7 +60,7 @@ music_fade envelope_to(const fade_request &request) {
     const float distance = std::fabs(request.to_gain - request.from_gain);
 
     const float step =
-        request.seconds > 0.0f
+        request.seconds > 0.0F
             ? distance / (request.seconds * static_cast<float>(audio_rate))
             : distance;
 
@@ -149,8 +149,8 @@ void start_music(audio_state &state, music_request request) {
     state.music.source_gain = request.source_gain;
 
     state.music_envelope = envelope_to(fade_request{
-        .from_gain = 0.0f,
-        .to_gain = 1.0f,
+        .from_gain = 0.0F,
+        .to_gain = 1.0F,
         .seconds = request.fade_seconds,
     });
 }
@@ -167,8 +167,8 @@ bool music_silent(const audio_state &state) {
         return true;
     }
 
-    return state.music_envelope.target <= 0.0f &&
-           state.music_envelope.gain <= 0.0f;
+    return state.music_envelope.target <= 0.0F &&
+           state.music_envelope.gain <= 0.0F;
 }
 
 enum class music_action : std::uint8_t { Keep, Resume, Switch };
@@ -187,7 +187,7 @@ std::size_t mix_music_block(audio_state &state, std::span<float> block) {
     if (ring->failed.load(std::memory_order_acquire)) {
         music.finished = true;
 
-        if (state.music_envelope.target > 0.0f) {
+        if (state.music_envelope.target > 0.0F) {
             state.music_fail_flag.store(true, std::memory_order_relaxed);
         }
 
@@ -224,7 +224,7 @@ std::size_t mix_music_block(audio_state &state, std::span<float> block) {
             music.position - static_cast<double>(source_frame);
 
         if (source_frame < first || source_frame >= available ||
-            (fraction > 0.0 && source_frame + 1u >= available &&
+            (fraction > 0.0 && source_frame + 1U >= available &&
              !ring->ended.load(std::memory_order_acquire))) {
             break;
         }
@@ -250,11 +250,11 @@ std::size_t mix_music_block(audio_state &state, std::span<float> block) {
     }
 
     if (frame < count && ring->ended.load(std::memory_order_acquire) &&
-        static_cast<std::uint64_t>(music.position) + 1u >=
+        static_cast<std::uint64_t>(music.position) + 1U >=
             ring->write.load(std::memory_order_acquire)) {
         music.finished = true;
 
-        if (state.music_envelope.target > 0.0f) {
+        if (state.music_envelope.target > 0.0F) {
             if (ring->failed.load(std::memory_order_acquire)) {
                 state.music_fail_flag.store(true, std::memory_order_relaxed);
             } else {
@@ -297,7 +297,7 @@ bool advance_music_transition(audio_state &state) {
 
 void set_music_volume(audio_state &state, float volume) {
     const state_guard guard = lock_state(state);
-    state.music_volume = SDL_clamp(volume, 0.0f, 1.0f);
+    state.music_volume = SDL_clamp(volume, 0.0F, 1.0F);
 }
 
 void play_music(audio_state &state, const std::string &path, float gain,
@@ -337,7 +337,7 @@ void play_music(audio_state &state, const std::string &path, float gain,
 
             state.music_envelope = envelope_to(fade_request{
                 .from_gain = state.music_envelope.gain,
-                .to_gain = 1.0f,
+                .to_gain = 1.0F,
                 .seconds = fade_seconds,
             });
 
@@ -368,7 +368,7 @@ void play_music(audio_state &state, const std::string &path, float gain,
         clear_flags(state);
         state.music_stopping = false;
 
-        if (music_silent(state) || fade_seconds <= 0.0f) {
+        if (music_silent(state) || fade_seconds <= 0.0F) {
             release_music(state);
             start_music(state, std::move(request));
         } else {
@@ -376,7 +376,7 @@ void play_music(audio_state &state, const std::string &path, float gain,
 
             state.music_envelope = envelope_to(fade_request{
                 .from_gain = state.music_envelope.gain,
-                .to_gain = 0.0f,
+                .to_gain = 0.0F,
                 .seconds = fade_seconds,
             });
         }
@@ -389,7 +389,7 @@ void stop_music(audio_state &state, float fade_seconds) {
     cancel_request(state);
     clear_flags(state);
 
-    if (music_silent(state) || fade_seconds <= 0.0f) {
+    if (music_silent(state) || fade_seconds <= 0.0F) {
         release_music(state);
         state.music_stopping = false;
         state.music_envelope = music_fade{};
@@ -398,7 +398,7 @@ void stop_music(audio_state &state, float fade_seconds) {
 
         state.music_envelope = envelope_to(fade_request{
             .from_gain = state.music_envelope.gain,
-            .to_gain = 0.0f,
+            .to_gain = 0.0F,
             .seconds = fade_seconds,
         });
     }
@@ -406,7 +406,7 @@ void stop_music(audio_state &state, float fade_seconds) {
 
 void set_music_loop(audio_state &state, bool loop) {
     std::string path;
-    float gain = 1.0f;
+    float gain = 1.0F;
     bool restart = false;
 
     {
@@ -460,7 +460,7 @@ void set_music_loop(audio_state &state, bool loop) {
 
         state.music_envelope = envelope_to(fade_request{
             .from_gain = state.music_envelope.gain,
-            .to_gain = 0.0f,
+            .to_gain = 0.0F,
             .seconds = music_fade_seconds,
         });
     }

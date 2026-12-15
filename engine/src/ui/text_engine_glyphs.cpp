@@ -41,7 +41,7 @@ text_engine_state make_text_engine_state(gpu::renderer &target) {
         .layouts = {},
         .prebake_codepoints = {},
 
-        .scale = 1.0f,
+        .scale = 1.0F,
         .prebake_total = 0,
         .prebake_done = 0,
         .layout_clock = 0,
@@ -151,7 +151,7 @@ text_glyph &bake_glyph_now(text_engine_state &state, font_face face,
 
     baked.face = face;
     baked.codepoint = codepoint;
-    baked.advance = 0.5f;
+    baked.advance = 0.5F;
 
     if (!state.rasterizer.bake(face, codepoint, baked)) {
         baked.visible = false;
@@ -214,7 +214,7 @@ void drain_glyphs(text_engine_state &state, std::uint64_t budget_microseconds) {
 void queue_prebake(text_engine_state &state) {
     std::vector<std::uint32_t> queue = state.prebake_codepoints;
 
-    std::ranges::copy(std::views::iota(0x20u, 0x7Fu),
+    std::ranges::copy(std::views::iota(0x20U, 0x7FU),
                       std::back_inserter(queue));
 
     for (std::size_t offset = 0; offset < interface_symbols.size();) {

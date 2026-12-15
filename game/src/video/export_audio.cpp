@@ -18,12 +18,12 @@
 namespace manotete::game::video {
 namespace {
 constexpr int export_audio_rate = 48000;
-constexpr std::size_t export_block_frames = 4800u;
-constexpr float export_pcm_scale = 32767.0f;
+constexpr std::size_t export_block_frames = 4800U;
+constexpr float export_pcm_scale = 32767.0F;
 
 /** The duration pass decodes every voice up front, so it owns a fixed small
     share of the preparation bar and the streaming mix owns the rest. */
-constexpr float export_decode_progress_share = 0.30f;
+constexpr float export_decode_progress_share = 0.30F;
 
 enum class mix_status : std::uint8_t {
     Finished,
@@ -45,7 +45,7 @@ struct soundtrack_mixer {
 
     engine::media::stereo_clip music_clip;
     std::string music_path;
-    float music_gain = 0.0f;
+    float music_gain = 0.0F;
     std::size_t music_position = 0;
     bool music_active = false;
 };
@@ -102,7 +102,7 @@ void start_line(soundtrack_mixer &mixer, const export_plan &plan,
             mixer.music_gain = engine::media::music_playback_gain(
                 line.music_gain, plan.music_volume);
 
-            mixer.music_active = mixer.music_clip.frame_count() > 0u;
+            mixer.music_active = mixer.music_clip.frame_count() > 0U;
         }
     }
 }
@@ -125,8 +125,8 @@ void mix_voice_frame(soundtrack_mixer &mixer,
 
     const float first = mixer.voice_clip.samples.at(source);
 
-    const float second = source + 1u < mixer.voice_clip.samples.size()
-                             ? mixer.voice_clip.samples.at(source + 1u)
+    const float second = source + 1U < mixer.voice_clip.samples.size()
+                             ? mixer.voice_clip.samples.at(source + 1U)
                              : first;
 
     const auto fraction =
@@ -134,7 +134,7 @@ void mix_voice_frame(soundtrack_mixer &mixer,
 
     const float value = first + ((second - first) * fraction);
 
-    const float mono_gain = 0.5f * (gains.left + gains.right);
+    const float mono_gain = 0.5F * (gains.left + gains.right);
 
     const float mixed =
         reverb.send(value, mixer.voice_mode, mixer.voice_filter, mono_gain);
@@ -153,11 +153,11 @@ void mix_music_frame(soundtrack_mixer &mixer,
 
     const std::size_t music_frames = mixer.music_clip.frame_count();
 
-    *levels.left += mixer.music_clip.samples.at(mixer.music_position * 2u) *
+    *levels.left += mixer.music_clip.samples.at(mixer.music_position * 2U) *
                     mixer.music_gain;
 
     *levels.right +=
-        mixer.music_clip.samples.at((mixer.music_position * 2u) + 1u) *
+        mixer.music_clip.samples.at((mixer.music_position * 2U) + 1U) *
         mixer.music_gain;
 
     ++mixer.music_position;
@@ -171,7 +171,7 @@ void mix_music_frame(soundtrack_mixer &mixer,
 void quantize_block(const std::vector<float> &mix,
                     std::vector<std::int16_t> &pcm, std::size_t block_samples) {
     for (std::size_t index = 0; index < block_samples; ++index) {
-        const float clamped = std::clamp(mix.at(index), -1.0f, 1.0f);
+        const float clamped = std::clamp(mix.at(index), -1.0F, 1.0F);
 
         pcm.at(index) =
             static_cast<std::int16_t>(std::lround(clamped * export_pcm_scale));
@@ -208,13 +208,13 @@ mix_status mix_soundtrack(const export_plan &plan,
         static_cast<std::size_t>(timeline.frame_count) * frames_per_video_frame;
 
     const engine::media::voice_gains gains = play::compute_voice_gains(
-        {0.0f, 0.0f, 0.0f}, {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f},
+        {0.0F, 0.0F, 0.0F}, {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F},
         plan.voice_volume);
 
     engine::media::voice_reverb reverb;
 
-    std::vector<float> mix(export_block_frames * 2u, 0.0f);
-    std::vector<std::int16_t> pcm(export_block_frames * 2u, 0);
+    std::vector<float> mix(export_block_frames * 2U, 0.0F);
+    std::vector<std::int16_t> pcm(export_block_frames * 2U, 0);
 
     soundtrack_mixer mixer;
 
@@ -226,11 +226,11 @@ mix_status mix_soundtrack(const export_plan &plan,
         const std::size_t block_frames =
             std::min(export_block_frames, total_frames - mixer.sample);
 
-        const std::size_t block_samples = block_frames * 2u;
+        const std::size_t block_samples = block_frames * 2U;
 
         std::fill(mix.begin(),
                   mix.begin() + static_cast<std::ptrdiff_t>(block_samples),
-                  0.0f);
+                  0.0F);
 
         for (std::size_t offset = 0; offset < block_frames; ++offset) {
             const std::size_t index = mixer.sample + offset;
@@ -244,8 +244,8 @@ mix_status mix_soundtrack(const export_plan &plan,
                 ++mixer.next_line;
             }
 
-            float left = 0.0f;
-            float right = 0.0f;
+            float left = 0.0F;
+            float right = 0.0F;
 
             engine::media::stereo_frame levels{.left = &left, .right = &right};
 
@@ -254,8 +254,8 @@ mix_status mix_soundtrack(const export_plan &plan,
 
             reverb.frame(levels);
 
-            mix.at(offset * 2u) = *levels.left;
-            mix.at((offset * 2u) + 1u) = *levels.right;
+            mix.at(offset * 2U) = *levels.left;
+            mix.at((offset * 2U) + 1U) = *levels.right;
         }
 
         quantize_block(mix, pcm, block_samples);
@@ -263,7 +263,7 @@ mix_status mix_soundtrack(const export_plan &plan,
 
         mixer.sample += block_frames;
 
-        progress.store(progress_base + ((1.0f - progress_base) *
+        progress.store(progress_base + ((1.0F - progress_base) *
                                         static_cast<float>(mixer.sample) /
                                         static_cast<float>(total_frames)),
                        std::memory_order_relaxed);
@@ -280,7 +280,7 @@ void render_export_audio(const export_plan &plan, audio_result &result,
     result.cancelled = false;
     result.write_failed = false;
     result.error.clear();
-    result.progress.store(0.0f, std::memory_order_relaxed);
+    result.progress.store(0.0F, std::memory_order_relaxed);
 
     if (cancel.load()) {
         result.cancelled = true;
@@ -300,9 +300,9 @@ void render_export_audio(const export_plan &plan, audio_result &result,
                 return !line.voice_path.empty();
             }));
 
-        float progress_base = 0.0f;
+        float progress_base = 0.0F;
 
-        if (voices_to_decode > 0u) {
+        if (voices_to_decode > 0U) {
             progress_base = export_decode_progress_share;
             std::size_t decoded_voices = 0;
 
@@ -370,7 +370,7 @@ void render_export_audio(const export_plan &plan, audio_result &result,
             return;
         }
 
-        result.progress.store(1.0f, std::memory_order_relaxed);
+        result.progress.store(1.0F, std::memory_order_relaxed);
 
         output.flush();
 

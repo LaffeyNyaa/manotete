@@ -35,50 +35,50 @@ DXGI_FORMAT dxgi_format(texture_format format) {
 }
 
 UINT texel_bytes(texture_format format) {
-    return format == texture_format::R8 ? 1u : 4u;
+    return format == texture_format::R8 ? 1U : 4U;
 }
 
 const std::array<vertex, 4> warmup_vertices = {
     {
         {
-            .x = 0.0f,
-            .y = 0.0f,
-            .u = 0.0f,
-            .v = 0.0f,
+            .x = 0.0F,
+            .y = 0.0F,
+            .u = 0.0F,
+            .v = 0.0F,
             .rgba = {255, 255, 255, 0},
-            .shape = {0.0f, 0.0f, 0.0f, 0.0f},
-            .radii = {0.0f, 0.0f, 0.0f, 0.0f},
-            .stroke = 0.0f,
+            .shape = {0.0F, 0.0F, 0.0F, 0.0F},
+            .radii = {0.0F, 0.0F, 0.0F, 0.0F},
+            .stroke = 0.0F,
         },
         {
-            .x = 800.0f,
-            .y = 0.0f,
-            .u = 1.0f,
-            .v = 0.0f,
+            .x = 800.0F,
+            .y = 0.0F,
+            .u = 1.0F,
+            .v = 0.0F,
             .rgba = {255, 255, 255, 0},
-            .shape = {0.0f, 0.0f, 0.0f, 0.0f},
-            .radii = {0.0f, 0.0f, 0.0f, 0.0f},
-            .stroke = 0.0f,
+            .shape = {0.0F, 0.0F, 0.0F, 0.0F},
+            .radii = {0.0F, 0.0F, 0.0F, 0.0F},
+            .stroke = 0.0F,
         },
         {
-            .x = 800.0f,
-            .y = 600.0f,
-            .u = 1.0f,
-            .v = 1.0f,
+            .x = 800.0F,
+            .y = 600.0F,
+            .u = 1.0F,
+            .v = 1.0F,
             .rgba = {255, 255, 255, 0},
-            .shape = {0.0f, 0.0f, 0.0f, 0.0f},
-            .radii = {0.0f, 0.0f, 0.0f, 0.0f},
-            .stroke = 0.0f,
+            .shape = {0.0F, 0.0F, 0.0F, 0.0F},
+            .radii = {0.0F, 0.0F, 0.0F, 0.0F},
+            .stroke = 0.0F,
         },
         {
-            .x = 0.0f,
-            .y = 600.0f,
-            .u = 0.0f,
-            .v = 1.0f,
+            .x = 0.0F,
+            .y = 600.0F,
+            .u = 0.0F,
+            .v = 1.0F,
             .rgba = {255, 255, 255, 0},
-            .shape = {0.0f, 0.0f, 0.0f, 0.0f},
-            .radii = {0.0f, 0.0f, 0.0f, 0.0f},
-            .stroke = 0.0f,
+            .shape = {0.0F, 0.0F, 0.0F, 0.0F},
+            .radii = {0.0F, 0.0F, 0.0F, 0.0F},
+            .stroke = 0.0F,
         },
     },
 };
@@ -108,7 +108,7 @@ struct d3d11_states::impl {
 
     pipeline current_pipeline = pipeline::None;
 
-    std::array<float, 4> clip_rect = {0.0f, 0.0f, 0.0f, 0.0f};
+    std::array<float, 4> clip_rect = {0.0F, 0.0F, 0.0F, 0.0F};
     bool clip_set = false;
     bool text_mode = false;
 
@@ -125,10 +125,10 @@ struct d3d11_states::impl {
             clip_rect.at(1),
             clip_rect.at(2),
             clip_rect.at(3),
-            text_mode ? 1.0f : 0.0f,
-            0.0f,
-            0.0f,
-            0.0f,
+            text_mode ? 1.0F : 0.0F,
+            0.0F,
+            0.0F,
+            0.0F,
         };
 
         update_uniforms(fragment_uniforms, values.data());
@@ -252,8 +252,8 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
         .CullMode = D3D11_CULL_NONE,
         .FrontCounterClockwise = FALSE,
         .DepthBias = 0,
-        .DepthBiasClamp = 0.0f,
-        .SlopeScaledDepthBias = 0.0f,
+        .DepthBiasClamp = 0.0F,
+        .SlopeScaledDepthBias = 0.0F,
         .DepthClipEnable = TRUE,
         .ScissorEnable = FALSE,
         .MultisampleEnable = FALSE,
@@ -271,12 +271,12 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
         .AddressU = D3D11_TEXTURE_ADDRESS_CLAMP,
         .AddressV = D3D11_TEXTURE_ADDRESS_CLAMP,
         .AddressW = D3D11_TEXTURE_ADDRESS_CLAMP,
-        .MipLODBias = 0.0f,
+        .MipLODBias = 0.0F,
         .MaxAnisotropy = 0,
         .ComparisonFunc = D3D11_COMPARISON_NEVER,
-        .BorderColor = {0.0f, 0.0f, 0.0f, 0.0f},
+        .BorderColor = {0.0F, 0.0F, 0.0F, 0.0F},
 
-        .MinLOD = 0.0f,
+        .MinLOD = 0.0F,
         .MaxLOD = D3D11_FLOAT32_MAX,
     };
 
@@ -498,19 +498,19 @@ void d3d11_states::apply_frame(ID3D11RenderTargetView *target,
                                ID3D11DepthStencilView *depth_stencil_view,
                                int pixel_width, int pixel_height) {
     const D3D11_VIEWPORT viewport = {
-        .TopLeftX = 0.0f,
-        .TopLeftY = 0.0f,
+        .TopLeftX = 0.0F,
+        .TopLeftY = 0.0F,
         .Width = static_cast<float>(pixel_width),
         .Height = static_cast<float>(pixel_height),
-        .MinDepth = 0.0f,
-        .MaxDepth = 1.0f,
+        .MinDepth = 0.0F,
+        .MaxDepth = 1.0F,
     };
 
     impl_->context->RSSetViewports(1, &viewport);
     impl_->context->RSSetState(impl_->rasterizer);
     impl_->context->OMSetRenderTargets(1, &target, depth_stencil_view);
-    impl_->context->OMSetBlendState(impl_->blend, nullptr, 0xFFFFFFFFu);
-    impl_->context->OMSetDepthStencilState(impl_->depth_state_off, 0u);
+    impl_->context->OMSetBlendState(impl_->blend, nullptr, 0xFFFFFFFFU);
+    impl_->context->OMSetDepthStencilState(impl_->depth_state_off, 0U);
     impl_->context->PSSetSamplers(0, 1, &impl_->sampler);
 
     impl_->context->IASetPrimitiveTopology(
@@ -574,8 +574,8 @@ void d3d11_states::use_pipeline(pipeline kind, int width, int height) {
     const std::array<float, 4> screen = {
         static_cast<float>(width),
         static_cast<float>(height),
-        0.0f,
-        0.0f,
+        0.0F,
+        0.0F,
     };
 
     impl_->update_uniforms(impl_->vertex_uniforms, screen.data());
@@ -630,15 +630,15 @@ void d3d11_states::warmup_step(state &frame_state, std::uint32_t step) {
         return;
     }
 
-    const std::array<float, 4> clip = {0.0f, 0.0f, 800.0f, 600.0f};
+    const std::array<float, 4> clip = {0.0F, 0.0F, 800.0F, 600.0F};
 
     upload_stream(warmup_vertices.data(), sizeof(warmup_vertices),
                   warmup_indices.data(), sizeof(warmup_indices));
 
     use_pipeline(pipeline::Ui, 800, 600);
     set_clip(clip);
-    impl_->context->OMSetBlendState(impl_->blend, nullptr, 0xFFFFFFFFu);
-    impl_->context->OMSetDepthStencilState(impl_->depth_state_off, 0u);
+    impl_->context->OMSetBlendState(impl_->blend, nullptr, 0xFFFFFFFFU);
+    impl_->context->OMSetDepthStencilState(impl_->depth_state_off, 0U);
     draw(frame_state, 0, 6);
 }
 

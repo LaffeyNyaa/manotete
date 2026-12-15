@@ -28,7 +28,7 @@ baked_glyph unusable_glyph(const bake_request &request) {
 
     result.face = request.face;
     result.codepoint = request.codepoint;
-    result.advance = 0.5f;
+    result.advance = 0.5F;
 
     return result;
 }

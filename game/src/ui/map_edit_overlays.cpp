@@ -36,16 +36,16 @@ using engine::ui::widget_id;
 using engine::ui::widget_key;
 using engine::ui::widget_state;
 
-constexpr float floor_arrow_top = 9.0f;
-constexpr float floor_arrow_right = 14.0f;
-constexpr float floor_arrow_size = 18.0f;
+constexpr float floor_arrow_top = 9.0F;
+constexpr float floor_arrow_right = 14.0F;
+constexpr float floor_arrow_size = 18.0F;
 
-constexpr float menu_width = 192.0f;
-constexpr float menu_padding = 6.0f;
-constexpr float menu_item_height = 38.0f;
-constexpr float menu_item_gap = 6.0f;
-constexpr float menu_border = 1.0f;
-constexpr float menu_body = (menu_padding * 2.0f) + (menu_border * 2.0f);
+constexpr float menu_width = 192.0F;
+constexpr float menu_padding = 6.0F;
+constexpr float menu_item_height = 38.0F;
+constexpr float menu_item_gap = 6.0F;
+constexpr float menu_border = 1.0F;
+constexpr float menu_body = (menu_padding * 2.0F) + (menu_border * 2.0F);
 
 const color floor_face = rgb(0x0B0B10);
 const color floor_face_press = rgb(0x0D0D12);
@@ -63,12 +63,12 @@ bool menu_item(frame_state &frame, widget_id id, const rect &area,
     color line = engine::ui::theme::border.scaled_alpha(opacity);
     const color tint = engine::ui::theme::body_text.scaled_alpha(opacity);
 
-    if (state.hover > 0.0f) {
+    if (state.hover > 0.0F) {
         face = engine::ui::theme::control_hover.scaled_alpha(opacity);
         line = engine::ui::theme::border_hover.scaled_alpha(opacity);
     }
 
-    if (state.press > 0.0f) {
+    if (state.press > 0.0F) {
         face = engine::ui::theme::control_press.scaled_alpha(opacity);
         line = engine::ui::theme::border_press.scaled_alpha(opacity);
     }
@@ -100,10 +100,10 @@ void add_scene_from_menu(core::state &game, data::map &target,
                              .position =
                                  {
                                      editor.context_world_x,
-                                     editor.floor_y.value_or(0.0f),
+                                     editor.floor_y.value_or(0.0F),
                                      editor.context_world_z,
                                  },
-                             .yaw = 0.0f,
+                             .yaw = 0.0F,
                          });
 
     if (index >= 0) {
@@ -153,12 +153,12 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
     color face = floor_face;
     color line = engine::ui::theme::border_strong;
 
-    if (state.hover > 0.0f) {
+    if (state.hover > 0.0F) {
         face = engine::ui::theme::control_hover;
         line = engine::ui::theme::border_hover;
     }
 
-    if (state.press > 0.0f) {
+    if (state.press > 0.0F) {
         face = floor_face_press;
     }
 
@@ -175,7 +175,7 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
 
     for (std::size_t index = 0; index < floors.size(); ++index) {
         if (editor.floor_y &&
-            std::fabs(floors.at(index) - *editor.floor_y) < 0.01f) {
+            std::fabs(floors.at(index) - *editor.floor_y) < 0.01F) {
             selected = static_cast<int>(index);
         }
     }
@@ -205,7 +205,7 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
         return;
     }
 
-    if (!view.floor_open && state.reveal <= 0.0f) {
+    if (!view.floor_open && state.reveal <= 0.0F) {
         return;
     }
 
@@ -256,7 +256,7 @@ void draw_coordinates(frame_state &frame, const map_layout &layout,
 void draw_context_menu(core::state &game, frame_state &frame,
                        core::map_editor_state &editor, map_state &view,
                        data::map &map_data, const map_layout &layout) {
-    if (!editor.context_menu_open && view.context_menu.current <= 0.0f) {
+    if (!editor.context_menu_open && view.context_menu.current <= 0.0F) {
         return;
     }
 
@@ -264,15 +264,15 @@ void draw_context_menu(core::state &game, frame_state &frame,
 
     const float menu_height =
         menu_body + menu_item_height +
-        (has_delete ? menu_item_gap + menu_item_height : 0.0f);
+        (has_delete ? menu_item_gap + menu_item_height : 0.0F);
 
     const float menu_left =
-        std::clamp(editor.context_menu_x, 0.0f,
-                   std::max(layout.canvas_inner.w - menu_width, 0.0f));
+        std::clamp(editor.context_menu_x, 0.0F,
+                   std::max(layout.canvas_inner.w - menu_width, 0.0F));
 
     const float menu_top =
-        std::clamp(editor.context_menu_y, 0.0f,
-                   std::max(layout.canvas_inner.h - menu_height, 0.0f));
+        std::clamp(editor.context_menu_y, 0.0F,
+                   std::max(layout.canvas_inner.h - menu_height, 0.0F));
 
     const rect box{
         .x = layout.canvas_inner.x + menu_left,
@@ -286,7 +286,7 @@ void draw_context_menu(core::state &game, frame_state &frame,
         editor.context_menu_open = false;
     }
 
-    if (!editor.context_menu_open && view.context_menu.current <= 0.0f) {
+    if (!editor.context_menu_open && view.context_menu.current <= 0.0F) {
         return;
     }
 
@@ -296,7 +296,7 @@ void draw_context_menu(core::state &game, frame_state &frame,
     const rect new_item{
         .x = box.x + menu_padding + menu_border,
         .y = box.y + menu_padding + menu_border,
-        .w = menu_width - ((menu_padding + menu_border) * 2.0f),
+        .w = menu_width - ((menu_padding + menu_border) * 2.0F),
         .h = menu_item_height,
     };
 
@@ -341,11 +341,11 @@ void draw_context_menu(core::state &game, frame_state &frame,
 }
 
 void draw_modals(core::state &game, frame_state &frame, map_state &view) {
-    if (view.music_modal.current > 0.0f) {
+    if (view.music_modal.current > 0.0F) {
         draw_map_music_modal(game, frame, view);
     }
 
-    if (game.delete_confirm_open || view.delete_modal.current > 0.0f) {
+    if (game.delete_confirm_open || view.delete_modal.current > 0.0F) {
         const card_dialog_action action = draw_delete_modal(
             frame, view.delete_modal.current, game.delete_confirm_open,
             delete_confirm_text(game));
@@ -367,7 +367,7 @@ void draw_modals(core::state &game, frame_state &frame, map_state &view) {
         view.package_message_text = game.package_message;
     }
 
-    if (message_open || view.package_message_modal.current > 0.0f) {
+    if (message_open || view.package_message_modal.current > 0.0F) {
         const card_dialog_action action = draw_message_modal(
             frame, view.package_message_modal.current, message_open,
             tr(engine::i18n::key::dialogExportTitle),

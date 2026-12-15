@@ -44,35 +44,35 @@ bool frame_state::consume_key(std::uint32_t keycode) {
 
 float caret_opacity(frame_state &frame, widget_state &state, bool focused,
                     bool selecting, bool restart) {
-    const float period = 1.0f;
-    const float fade_speed = 5.0f;
-    const float tau = 2.0f * std::numbers::pi_v<float>;
+    const float period = 1.0F;
+    const float fade_speed = 5.0F;
+    const float tau = 2.0F * std::numbers::pi_v<float>;
 
     if (!focused) {
         state.caret_focused = false;
-        state.caret_phase = 0.0f;
+        state.caret_phase = 0.0F;
 
         frame.approach(state.caret_opacity,
-                       {.target = 0.0f, .speed = fade_speed});
+                       {.target = 0.0F, .speed = fade_speed});
 
         return state.caret_opacity;
     }
 
     if (!state.caret_focused) {
-        state.caret_phase = 0.0f;
+        state.caret_phase = 0.0F;
     }
 
     state.caret_focused = true;
 
     if (selecting || restart) {
-        state.caret_phase = 0.0f;
-        state.caret_opacity = 1.0f;
-        return 1.0f;
+        state.caret_phase = 0.0F;
+        state.caret_opacity = 1.0F;
+        return 1.0F;
     }
 
     state.caret_phase = std::fmod(state.caret_phase + frame.dt, period);
 
-    const float target = 0.5f + (0.5f * std::cos(tau * state.caret_phase));
+    const float target = 0.5F + (0.5F * std::cos(tau * state.caret_phase));
 
     state.caret_opacity = target;
 
@@ -104,22 +104,22 @@ bool caret_restart(const frame_state &frame) {
 bool pressable(frame_state &frame, widget_id id, const rect &box,
                widget_state &state, bool enabled) {
     if (!state.enabled_known) {
-        state.enabled = enabled ? 1.0f : 0.0f;
+        state.enabled = enabled ? 1.0F : 0.0F;
         state.enabled_known = true;
     }
 
     frame.approach(state.enabled,
-                   {.target = enabled ? 1.0f : 0.0f, .speed = 6.5f});
+                   {.target = enabled ? 1.0F : 0.0F, .speed = 6.5F});
 
     const bool hot = frame.hot(box) && enabled;
 
     frame.approach(state.hover,
-                   {.target = hot ? 1.0f : 0.0f, .speed = hover_speed});
+                   {.target = hot ? 1.0F : 0.0F, .speed = hover_speed});
 
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
     frame.approach(state.press, {
-                                    .target = held && enabled ? 1.0f : 0.0f,
+                                    .target = held && enabled ? 1.0F : 0.0F,
                                     .speed = press_speed,
                                 });
 
@@ -178,20 +178,20 @@ bool button(frame_state &frame, widget_id id, const rect &box,
         text = mix(theme::body_text, theme::body_text_hover, state.hover);
     }
 
-    const float on = std::clamp(state.enabled, 0.0f, 1.0f);
+    const float on = std::clamp(state.enabled, 0.0F, 1.0F);
 
     face = mix(theme::control_disabled, face, on);
     line = mix(theme::border_disabled, line, on);
     text = mix(theme::disabled_text, text, on);
 
-    const float alpha = std::clamp(style.alpha, 0.0f, 1.0f);
+    const float alpha = std::clamp(style.alpha, 0.0F, 1.0F);
 
     const corners radius = uniform_corners(theme::control_radius);
 
     frame.draw->fill_rounded(box, face.scaled_alpha(alpha), radius);
     frame.draw->stroke(box, line.scaled_alpha(alpha), radius, theme::stroke);
 
-    label_centered(frame, box.inset(theme::stroke, 0.0f, theme::stroke, 0.0f),
+    label_centered(frame, box.inset(theme::stroke, 0.0F, theme::stroke, 0.0F),
                    label, style.font_size, text.scaled_alpha(alpha));
 
     return activated;
@@ -223,23 +223,23 @@ bool checkbox(frame_state &frame, widget_id id, const rect &box, bool checked,
         line = face;
     }
 
-    if (state.hover > 0.0f && !checked) {
+    if (state.hover > 0.0F && !checked) {
         line = mix(theme::border, theme::border_hover, state.hover);
     }
 
-    const float on = std::clamp(state.enabled, 0.0f, 1.0f);
+    const float on = std::clamp(state.enabled, 0.0F, 1.0F);
 
     face = mix(theme::control_disabled, face, on);
     line = mix(theme::border_disabled, line, on);
 
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
     frame.draw->fill_rounded(box, face.scaled_alpha(alpha), radius);
     frame.draw->stroke(box, line.scaled_alpha(alpha), radius, theme::stroke);
 
     if (checked) {
         label_centered(frame, box, "\xE2\x88\x9A",
-                       static_cast<int>(box.h * 0.66f),
+                       static_cast<int>(box.h * 0.66F),
                        mix(theme::disabled_text, theme::on_accent, on)
                            .scaled_alpha(alpha));
     }
@@ -251,28 +251,28 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
             float minimum, float maximum) {
     widget_state &state = frame.state(id);
     const bool hot = frame.hot(box);
-    const float track_height = 4.0f;
-    const float thumb_size = 18.0f;
-    const float thumb_radius = thumb_size * 0.5f;
+    const float track_height = 4.0F;
+    const float thumb_size = 18.0F;
+    const float thumb_radius = thumb_size * 0.5F;
 
     // The track spans the thumb centres, so the thumb stays inside the box at
     // both ends instead of overhanging the next control.
     const rect track{
         .x = box.x + thumb_radius,
-        .y = box.y + ((box.h - track_height) * 0.5f),
-        .w = std::max(0.0f, box.w - thumb_size),
+        .y = box.y + ((box.h - track_height) * 0.5F),
+        .w = std::max(0.0F, box.w - thumb_size),
         .h = track_height,
     };
 
     const float span = maximum - minimum;
 
     const float fraction =
-        span > 0.0f ? std::clamp((value - minimum) / span, 0.0f, 1.0f) : 0.0f;
+        span > 0.0F ? std::clamp((value - minimum) / span, 0.0F, 1.0F) : 0.0F;
 
     const float thumb_x = track.x + (fraction * track.w);
 
     frame.approach(state.hover,
-                   {.target = hot ? 1.0f : 0.0f, .speed = hover_speed});
+                   {.target = hot ? 1.0F : 0.0F, .speed = hover_speed});
 
     // The thumb is grabbed for as long as the pointer is held rather than while
     // a click is still pending: a finger dragging the thumb moves far enough to
@@ -291,7 +291,7 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
     const bool held = state.dragging;
 
     frame.approach(state.press,
-                   {.target = held ? 1.0f : 0.0f, .speed = press_speed});
+                   {.target = held ? 1.0F : 0.0F, .speed = press_speed});
 
     bool changed = false;
 
@@ -299,9 +299,9 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
         frame.touch_capture = id;
     }
 
-    if (state.dragging && track.w > 0.0f) {
+    if (state.dragging && track.w > 0.0F) {
         const float position =
-            std::clamp((frame.mouse.x - track.x) / track.w, 0.0f, 1.0f);
+            std::clamp((frame.mouse.x - track.x) / track.w, 0.0F, 1.0F);
 
         const float candidate = minimum + (position * span);
 
@@ -327,27 +327,27 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
                    state.hover, state.press);
 
     frame.draw->fill_rounded(track, track_color,
-                             uniform_corners(track_height * 0.5f));
+                             uniform_corners(track_height * 0.5F));
 
     frame.draw->fill_rounded(
         {
             .x = track.x,
             .y = track.y,
-            .w = std::max(0.0f, thumb_x - track.x - 1.0f),
+            .w = std::max(0.0F, thumb_x - track.x - 1.0F),
             .h = track_height,
         },
-        filled, uniform_corners(track_height * 0.5f));
+        filled, uniform_corners(track_height * 0.5F));
 
     frame.draw->fill_rounded(
         {
             .x = thumb_x - thumb_radius,
-            .y = box.y + ((box.h - thumb_size) * 0.5f),
+            .y = box.y + ((box.h - thumb_size) * 0.5F),
             .w = thumb_size,
             .h = thumb_size,
         },
         with_state(rgb(0xE6E6EE), rgb(0xFFFFFF), rgb(0xB4B4C0), state.hover,
                    state.press),
-        uniform_corners(thumb_size * 0.5f));
+        uniform_corners(thumb_size * 0.5F));
 
     return changed;
 }
@@ -376,25 +376,25 @@ bool tab(frame_state &frame, widget_id id, const rect &box,
     frame.draw->stroke(box, line, radius, theme::stroke);
 
     label_centered(
-        frame, box.inset(theme::stroke, 0.0f, theme::stroke, 0.0f), label, 18,
+        frame, box.inset(theme::stroke, 0.0F, theme::stroke, 0.0F), label, 18,
         selected ? theme::body_text_hover
                  : mix(theme::body_text, theme::body_text_hover, state.hover));
 
     if (selected) {
         frame.draw->fill_rounded(
             {
-                .x = box.x + 8.0f,
-                .y = box.bottom() - 3.0f,
-                .w = box.w - 16.0f,
-                .h = 3.0f,
+                .x = box.x + 8.0F,
+                .y = box.bottom() - 3.0F,
+                .w = box.w - 16.0F,
+                .h = 3.0F,
             },
-            theme::accent, uniform_corners(1.5f));
+            theme::accent, uniform_corners(1.5F));
     }
 
     return activated;
 }
 
-float modal_alpha(float opacity) { return std::clamp(opacity, 0.0f, 1.0f); }
+float modal_alpha(float opacity) { return std::clamp(opacity, 0.0F, 1.0F); }
 
 struct modal_scope::impl {
     frame_state *frame;
@@ -429,18 +429,18 @@ modal_scope::modal_scope(frame_state &frame, float opacity, bool block_input)
 modal_scope::~modal_scope() = default;
 
 namespace {
-constexpr float panel_minimum_width = 240.0f;
-constexpr float panel_minimum_height = 120.0f;
+constexpr float panel_minimum_width = 240.0F;
+constexpr float panel_minimum_height = 120.0F;
 } // namespace
 
 rect panel_box(const frame_state &frame, const panel_request &request) {
-    const float margin = std::max(0.0f, request.margin);
+    const float margin = std::max(0.0F, request.margin);
 
     const float room_w =
-        std::max(0.0f, static_cast<float>(frame.dp_width) - (margin * 2.0f));
+        std::max(0.0F, static_cast<float>(frame.dp_width) - (margin * 2.0F));
 
     const float room_h =
-        std::max(0.0f, static_cast<float>(frame.dp_height) - (margin * 2.0f));
+        std::max(0.0F, static_cast<float>(frame.dp_height) - (margin * 2.0F));
 
     // A panel asks for a size; zero fills the room the margin leaves. Either
     // way it stays inside that room but keeps a floor, so an unusually narrow
@@ -449,16 +449,16 @@ rect panel_box(const frame_state &frame, const panel_request &request) {
     const float floor_h = std::min(panel_minimum_height, room_h);
 
     const float wanted_w =
-        request.width > 0.0f ? std::min(request.width, room_w) : room_w;
+        request.width > 0.0F ? std::min(request.width, room_w) : room_w;
 
     const float wanted_h =
-        request.height > 0.0f ? std::min(request.height, room_h) : room_h;
+        request.height > 0.0F ? std::min(request.height, room_h) : room_h;
 
     const float width = std::max(wanted_w, floor_w);
     const float height = std::max(wanted_h, floor_h);
 
-    const float x = (static_cast<float>(frame.dp_width) - width) * 0.5f;
-    const float y = (static_cast<float>(frame.dp_height) - height) * 0.5f;
+    const float x = (static_cast<float>(frame.dp_width) - width) * 0.5F;
+    const float y = (static_cast<float>(frame.dp_height) - height) * 0.5F;
 
     return {.x = x, .y = y, .w = width, .h = height};
 }

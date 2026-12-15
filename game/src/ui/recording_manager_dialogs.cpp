@@ -44,12 +44,12 @@ std::string trim_space(std::string_view text) {
 
 void draw_rename_dialog(core::state &game, frame_state &frame,
                         recording_manager_state &state) {
-    state.rename_modal.target = state.rename_open ? 1.0f : 0.0f;
+    state.rename_modal.target = state.rename_open ? 1.0F : 0.0F;
 
     const float alpha = engine::ui::modal_alpha(state.rename_modal.current);
 
     const bool ready = !frame.blocked && state.rename_open &&
-                       state.rename_modal.current >= 1.0f;
+                       state.rename_modal.current >= 1.0F;
 
     const float height = dialog_content_top + row_gap + engine::ui::row_height +
                          dialog_footer_gap + theme::modal_footer_height +
@@ -114,7 +114,7 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
 
     if (dialog_cancelled(frame, resolved == dialog_action::Cancel)) {
         state.rename_open = false;
-        state.rename_modal.target = 0.0f;
+        state.rename_modal.target = 0.0F;
         frame.focus_id = 0;
 
         return;
@@ -133,17 +133,17 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
     }
 
     state.rename_open = false;
-    state.rename_modal.target = 0.0f;
+    state.rename_modal.target = 0.0F;
 }
 
 void draw_delete_dialog(core::state &game, frame_state &frame,
                         recording_manager_state &state) {
-    state.delete_modal.target = state.delete_open ? 1.0f : 0.0f;
+    state.delete_modal.target = state.delete_open ? 1.0F : 0.0F;
 
-    const float alpha = std::clamp(state.delete_modal.current, 0.0f, 1.0f);
+    const float alpha = std::clamp(state.delete_modal.current, 0.0F, 1.0F);
 
     const bool ready = !frame.blocked && state.delete_open &&
-                       state.delete_modal.current >= 1.0f;
+                       state.delete_modal.current >= 1.0F;
 
     const std::vector<recording::recording_info> &entries =
         game.recordings->entries();
@@ -167,10 +167,10 @@ void draw_delete_dialog(core::state &game, frame_state &frame,
         core::sync_menu_background_library(game);
 
         state.delete_open = false;
-        state.delete_modal.target = 0.0f;
+        state.delete_modal.target = 0.0F;
     } else if (action == card_dialog_action::Cancel) {
         state.delete_open = false;
-        state.delete_modal.target = 0.0f;
+        state.delete_modal.target = 0.0F;
     }
 }
 } // namespace manotete::game::ui

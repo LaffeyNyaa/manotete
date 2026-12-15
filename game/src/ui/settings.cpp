@@ -24,12 +24,12 @@ namespace theme = engine::ui::theme;
 
 constexpr int tab_count = 3;
 constexpr int display_mode_count = 2;
-constexpr float tab_gap = 6.0f;
-constexpr float tab_row_gap = 12.0f;
-constexpr float content_gap = 28.0f;
-constexpr float tab_fade_speed = 9.0f;
-constexpr float volume_max = 1.0f;
-constexpr float checkbox_size = 24.0f;
+constexpr float tab_gap = 6.0F;
+constexpr float tab_row_gap = 12.0F;
+constexpr float content_gap = 28.0F;
+constexpr float tab_fade_speed = 9.0F;
+constexpr float volume_max = 1.0F;
+constexpr float checkbox_size = 24.0F;
 
 constexpr std::array<std::string_view, 3> tab_keys = {
     engine::i18n::key::tabVideo,
@@ -96,7 +96,7 @@ const localized_labels &dropdown_labels() {
 std::string volume_label(std::string_view key, float value) {
     return engine::i18n::format(engine::i18n::key::settingsVolumeValue,
                                 engine::i18n::tr(key),
-                                static_cast<int>(std::lround(value * 100.0f)));
+                                static_cast<int>(std::lround(value * 100.0F)));
 }
 
 rect tab_row_box(const frame_state &frame) {
@@ -134,11 +134,11 @@ rect content_box(const frame_state &frame) {
 float tab_row_count(const settings_state &state) {
     switch (state.tab) {
     case 1:
-        return 2.0f;
+        return 2.0F;
     case 2:
-        return 3.0f;
+        return 3.0F;
     default:
-        return 1.0f;
+        return 1.0F;
     }
 }
 
@@ -165,14 +165,14 @@ void advance_tab_fade(frame_state &frame, settings_state &state) {
     const float step = frame.dt * tab_fade_speed;
 
     if (state.pending_tab >= 0) {
-        state.tab_fade = std::max(0.0f, state.tab_fade - step);
+        state.tab_fade = std::max(0.0F, state.tab_fade - step);
 
-        if (state.tab_fade <= 0.0f) {
+        if (state.tab_fade <= 0.0F) {
             state.tab = state.pending_tab;
             state.pending_tab = -1;
         }
-    } else if (state.tab_fade < 1.0f) {
-        state.tab_fade = std::min(1.0f, state.tab_fade + step);
+    } else if (state.tab_fade < 1.0F) {
+        state.tab_fade = std::min(1.0F, state.tab_fade + step);
     }
 }
 
@@ -225,7 +225,7 @@ void draw_audio(core::state &game, const rect &content) {
                              game.settings.music_volume));
 
     if (engine::ui::slider(frame, widget_key("settings-music-volume"),
-                           row.control, game.settings.music_volume, 0.0f,
+                           row.control, game.settings.music_volume, 0.0F,
                            volume_max)) {
         game.audio->set_music_volume(game.settings.music_volume);
         core::save_settings(game);
@@ -238,7 +238,7 @@ void draw_audio(core::state &game, const rect &content) {
                              game.settings.voice_volume));
 
     if (engine::ui::slider(frame, widget_key("settings-voice-volume"),
-                           row.control, game.settings.voice_volume, 0.0f,
+                           row.control, game.settings.voice_volume, 0.0F,
                            volume_max)) {
         game.audio->set_voice_volume(game.settings.voice_volume);
         core::save_settings(game);
@@ -310,7 +310,7 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
 
     const rect box{
         .x = rows.fps.control.x,
-        .y = rows.fps.control.y + ((rows.fps.control.h - checkbox_size) * 0.5f),
+        .y = rows.fps.control.y + ((rows.fps.control.h - checkbox_size) * 0.5F),
         .w = checkbox_size,
         .h = checkbox_size,
     };
@@ -362,7 +362,7 @@ void draw_settings(core::state &game) {
 
     advance_tab_fade(frame, state);
 
-    const bool settled = state.pending_tab < 0 && state.tab_fade >= 1.0f;
+    const bool settled = state.pending_tab < 0 && state.tab_fade >= 1.0F;
 
     if (!settled) {
         frame.interactive = false;
@@ -424,12 +424,12 @@ void draw_settings(core::state &game) {
 
     engine::ui::scroll_area_end(
         frame, scroll_id, content,
-        {.content_height = page_height, .offset = offset}, 1.0f);
+        {.content_height = page_height, .offset = offset}, 1.0F);
 
-    if (state.tab_fade < 1.0f) {
+    if (state.tab_fade < 1.0F) {
         frame.draw->fill(content,
                          theme::backdrop.with_alpha(static_cast<std::uint8_t>(
-                             (1.0f - state.tab_fade) * 255.0f)));
+                             (1.0F - state.tab_fade) * 255.0F)));
     }
 }
 } // namespace manotete::game::ui

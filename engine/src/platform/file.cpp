@@ -280,7 +280,7 @@ std::vector<std::uint8_t> read(const std::string &path) {
 
 std::vector<std::uint8_t> read_prefix(const std::string &path,
                                       std::size_t max_bytes) {
-    if (max_bytes == 0u) {
+    if (max_bytes == 0U) {
         return {};
     }
 
@@ -424,7 +424,7 @@ std::string temp_path(const std::string &path) {
                                    : std::string_view(path).substr(slash + 1);
 
     std::string result;
-    result.reserve(directory.size() + name.size() + 24u);
+    result.reserve(directory.size() + name.size() + 24U);
     result.append(directory).push_back('.');
     result.append(name);
     result.append(".tmp_");
@@ -472,7 +472,7 @@ bool has_extension(const std::string &path, std::string_view extension) {
     const std::size_t start = name.size() - extension.size();
     const std::string_view tail = name.substr(start);
 
-    return name.at(start - 1u) == '.' &&
+    return name.at(start - 1U) == '.' &&
            equals_ignore_case({.tail = tail, .extension = extension});
 }
 

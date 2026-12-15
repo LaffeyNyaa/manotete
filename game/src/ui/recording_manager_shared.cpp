@@ -70,7 +70,7 @@ void clamp_selection(core::state &game, recording_manager_state &state) {
 void reset_scroll(engine::ui::frame_state &frame,
                   recording_manager_state &state) {
     engine::ui::scroll_reset(frame, engine::ui::widget_key("recording-list"));
-    state.list_scroll = 0.0f;
+    state.list_scroll = 0.0F;
 }
 
 void reveal_selection(engine::ui::frame_state &frame,

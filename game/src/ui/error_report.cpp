@@ -49,7 +49,7 @@ void show_error(core::state &game, std::string title, std::string message) {
 
     overlay_state &state = *game.overlays;
 
-    switch (admit_error(game.error_open, state.error.current > 0.0f,
+    switch (admit_error(game.error_open, state.error.current > 0.0F,
                         state.error_queue.size())) {
     case error_admission::Drop:
         return;

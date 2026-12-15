@@ -110,7 +110,7 @@ void export_job::start(core::state &game, const settings &chosen) {
     job.preview = std::make_unique<ui::script_state>();
     job.preview->export_mode = true;
     job.phase = export_phase::Preparing;
-    job.progress = 0.0f;
+    job.progress = 0.0F;
 
     {
         export_detail::view_swap swap(game, job.preview);
@@ -151,14 +151,14 @@ float export_job::audio_progress() const {
     const export_detail::export_job_state &job = impl_->state;
 
     if (job.phase != export_phase::Preparing) {
-        return 1.0f;
+        return 1.0F;
     }
 
     const float mixed = job.audio.progress.load(std::memory_order_relaxed);
 
     // The preview textures upload between the mix and the first captured frame,
     // so the last tenth of the share waits for that upload to finish.
-    return job.assets_ready ? mixed : std::min(mixed, 0.9f);
+    return job.assets_ready ? mixed : std::min(mixed, 0.9F);
 }
 
 float export_job::progress() const { return impl_->state.progress; }

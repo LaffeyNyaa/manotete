@@ -37,16 +37,16 @@ namespace theme = engine::ui::theme;
     the left, the messages it heard on the right, and the tool traffic and
     the room events the bot observed between them become centered gray lines
     instead of bubbles. */
-constexpr float bots_line_gap = 12.0f;
+constexpr float bots_line_gap = 12.0F;
 
 constexpr std::size_t bots_page_size = 20;
 
 /** A bubble reaches at most this share of the lines area across. */
-constexpr float bots_bubble_share = 0.7f;
+constexpr float bots_bubble_share = 0.7F;
 
-constexpr float bots_bubble_padding_x = 12.0f;
-constexpr float bots_bubble_padding_y = 8.0f;
-constexpr float bots_bubble_name_gap = 2.0f;
+constexpr float bots_bubble_padding_x = 12.0F;
+constexpr float bots_bubble_padding_y = 8.0F;
+constexpr float bots_bubble_name_gap = 2.0F;
 
 /** How close to the pane bottom the scroll still counts as reading the newest
     page, so a line that arrives keeps the view pinned there. */
@@ -67,31 +67,31 @@ bot_row_styles bot_row_styles_for(float opacity) {
 
     styles.reply = engine::ui::make_text_style(
         theme::body_size, theme::body_text.scaled_alpha(opacity),
-        text_align::Left, 0.0f);
+        text_align::Left, 0.0F);
 
     styles.reply.wrap = true;
 
     styles.heard = engine::ui::make_text_style(
         theme::body_size, theme::on_accent.scaled_alpha(opacity),
-        text_align::Left, 0.0f);
+        text_align::Left, 0.0F);
 
     styles.heard.wrap = true;
 
     styles.notice = engine::ui::make_text_style(
         theme::small_size, theme::on_accent.scaled_alpha(opacity),
-        text_align::Center, 0.0f);
+        text_align::Center, 0.0F);
 
     styles.notice.wrap = true;
 
     styles.name = engine::ui::make_text_style(
         theme::small_size, theme::secondary.scaled_alpha(opacity),
-        text_align::Left, 0.0f);
+        text_align::Left, 0.0F);
 
     styles.name.ellipsis = true;
 
     styles.system = engine::ui::make_text_style(
         theme::small_size, theme::secondary.scaled_alpha(opacity),
-        text_align::Center, 0.0f);
+        text_align::Center, 0.0F);
 
     styles.system.wrap = true;
 
@@ -105,16 +105,16 @@ struct bot_row_layout {
     net::bot_entry_kind kind = net::bot_entry_kind::Situational;
     std::string_view name;
     std::string_view text;
-    float width = 0.0f;
-    float text_height = 0.0f;
-    float name_height = 0.0f;
-    float height = 0.0f;
+    float width = 0.0F;
+    float text_height = 0.0F;
+    float name_height = 0.0F;
+    float height = 0.0F;
 
     /** The opacity the row still fades in with and how far below its place it
         still sits; settled rows read 1 and 0. */
-    float appear_alpha = 1.0f;
+    float appear_alpha = 1.0F;
 
-    float appear_slide = 0.0f;
+    float appear_slide = 0.0F;
 };
 
 /** Whether a row renders as a plain centered gray line instead of a bubble:
@@ -157,8 +157,8 @@ const text_style &bot_bubble_style(const bot_row_layout &row,
 /** The pane width a row fits in and how young its fade-in is; bundled so a
     fresh age can never be passed as the width. */
 struct bot_row_placement {
-    float area_width = 0.0f;
-    float appear_age = 0.0f;
+    float area_width = 0.0F;
+    float appear_age = 0.0F;
 };
 
 /** Lays out one conversation row: a reply becomes a left bubble, the messages
@@ -204,18 +204,18 @@ bot_row_layout bot_layout_row(frame_state &frame, const bot_view_entry &entry,
     const text_style &style = bot_bubble_style(row, styles);
 
     const float max_width =
-        (area_width * bots_bubble_share) - (bots_bubble_padding_x * 2.0f);
+        (area_width * bots_bubble_share) - (bots_bubble_padding_x * 2.0F);
 
     const float single = frame.text->measure(row.text, style);
 
     /** A point of slack keeps the measured height and the drawn box on the
         same line count when the text fills the bubble exactly. */
-    row.width = single <= max_width ? single + 1.0f : max_width;
+    row.width = single <= max_width ? single + 1.0F : max_width;
 
     row.text_height = frame.text->measure_height(row.text, style, row.width);
 
     row.height =
-        row.text_height + (bots_bubble_padding_y * 2.0f) + bots_line_gap;
+        row.text_height + (bots_bubble_padding_y * 2.0F) + bots_line_gap;
 
     if (!row.name.empty()) {
         row.name_height =
@@ -267,13 +267,13 @@ void bot_draw_row(frame_state &frame, const bot_row_layout &row,
         y += row.name_height + bots_bubble_name_gap;
     }
 
-    const float bubble_width = row.width + (bots_bubble_padding_x * 2.0f);
+    const float bubble_width = row.width + (bots_bubble_padding_x * 2.0F);
 
     const rect bubble{
         .x = left ? area.x : area.right() - bubble_width,
         .y = y,
         .w = bubble_width,
-        .h = row.text_height + (bots_bubble_padding_y * 2.0f),
+        .h = row.text_height + (bots_bubble_padding_y * 2.0F),
     };
 
     if (left) {
@@ -329,8 +329,8 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
     const rect log_box{
         .x = pane.x + bots_text_padding,
         .y = pane.y + bots_text_padding,
-        .w = pane.w - (bots_text_padding * 2.0f),
-        .h = pane.h - (bots_text_padding * 2.0f),
+        .w = pane.w - (bots_text_padding * 2.0F),
+        .h = pane.h - (bots_text_padding * 2.0F),
     };
 
     float y = log_box.y;
@@ -393,17 +393,17 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
         view pinned there; the older pages "view more" prepends must not yank
         the admin away from the newest lines. */
     bool follow = view.entries.back().ordinal != view.newest_seen &&
-                  (view.maximum_seen <= 0.0f ||
+                  (view.maximum_seen <= 0.0F ||
                    view.scroll_target + bots_bottom_slack >= view.maximum_seen);
 
     /** The pane owns the wheel over its bubbles even while the lines fit, or
         the page underneath the modal would scroll through it. */
     if (frame.interactive && !frame.blocked && frame.hot(lines_box) &&
-        frame.wheel != 0.0f && !frame.wheel_used) {
+        frame.wheel != 0.0F && !frame.wheel_used) {
         view.scroll_target -= frame.wheel * engine::ui::wheel_step;
         frame.wheel_used = true;
 
-        if (frame.wheel > 0.0f) {
+        if (frame.wheel > 0.0F) {
             follow = false;
         }
     }
@@ -436,14 +436,14 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
         });
 
     const float content_height =
-        std::accumulate(rows.begin(), rows.end(), 0.0f,
+        std::accumulate(rows.begin(), rows.end(), 0.0F,
                         [](float total, const bot_row_layout &row) {
                             return total + row.height;
                         });
 
-    const float maximum = std::max(0.0f, content_height - lines_box.h);
+    const float maximum = std::max(0.0F, content_height - lines_box.h);
 
-    view.scroll_target = std::clamp(view.scroll_target, 0.0f, maximum);
+    view.scroll_target = std::clamp(view.scroll_target, 0.0F, maximum);
 
     if (follow) {
         view.scroll_target = maximum;
@@ -451,15 +451,15 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
 
     /** A pane that has not laid its content out yet snaps to its target
         instead of gliding through the whole conversation when it opens. */
-    if (view.maximum_seen <= 0.0f) {
+    if (view.maximum_seen <= 0.0F) {
         view.scroll_offset = view.scroll_target;
-        view.scroll_velocity = 0.0f;
+        view.scroll_velocity = 0.0F;
     } else {
         view.scroll_offset = spring_step(
             view.scroll_offset, view.scroll_velocity, view.scroll_target,
             {.delta_time = frame.dt, .omega = bots_spring_omega});
 
-        view.scroll_offset = std::clamp(view.scroll_offset, 0.0f, maximum);
+        view.scroll_offset = std::clamp(view.scroll_offset, 0.0F, maximum);
     }
 
     view.newest_seen = view.entries.back().ordinal;

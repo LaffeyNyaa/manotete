@@ -13,19 +13,19 @@
 
 namespace manotete::engine::network {
 namespace {
-constexpr std::uint32_t max_packet_payload = 4u * 1024u * 1024u;
+constexpr std::uint32_t max_packet_payload = 4U * 1024U * 1024U;
 constexpr std::size_t channel_count = 2;
 
 /** ENet derives its reliable window from the bandwidth given to
     enet_host_create and never allows more than 64 KiB, which is far below what
     a content sync needs. The window is therefore raised through the peer
     struct, ENet's only writable path for it. */
-constexpr std::uint32_t reliable_window_bytes = 1024u * 1024u;
+constexpr std::uint32_t reliable_window_bytes = 1024U * 1024U;
 
 /** ENet's own buffers hold 256 KiB, so a frame's worth of raised-window bulk
     data overflows them and is silently dropped until a retransmission timeout
     fires; the sockets must hold a whole frame burst. */
-constexpr std::uint32_t socket_buffer_bytes = 4u * 1024u * 1024u;
+constexpr std::uint32_t socket_buffer_bytes = 4U * 1024U * 1024U;
 
 /** A frozen packet throttle keeps ENet's RTT-based congestion control from
     collapsing the window to a single fragment: the game services the hosts
@@ -129,7 +129,7 @@ bool host::listen(listen_limits limits) {
     address.host = ENET_HOST_ANY;
     address.port = limits.port;
 
-    impl_->host = enet_host_create(&address, limits.max_clients + 2u,
+    impl_->host = enet_host_create(&address, limits.max_clients + 2U,
                                    channel_count, 0, 0);
 
     if (impl_->host == nullptr) {
@@ -173,7 +173,7 @@ bool host::connect(const std::string &remote_address, std::uint16_t port) {
     }
 
     impl_->client_peer->data =
-        std::bit_cast<void *>(static_cast<std::uintptr_t>(1u));
+        std::bit_cast<void *>(static_cast<std::uintptr_t>(1U));
 
     impl_->is_server = false;
     impl_->connected = false;

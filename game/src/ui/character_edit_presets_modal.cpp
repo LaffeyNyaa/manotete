@@ -27,12 +27,12 @@ using engine::ui::rect;
 using engine::ui::text_style;
 using engine::ui::widget_key;
 
-constexpr float presets_panel_width = 760.0f;
-constexpr float list_share = 0.34f;
-constexpr float column_gap = 20.0f;
+constexpr float presets_panel_width = 760.0F;
+constexpr float list_share = 0.34F;
+constexpr float column_gap = 20.0F;
 constexpr std::size_t speech_lines = 8;
 constexpr std::size_t speech_min_lines = 3;
-constexpr float dialog_body_gap = 14.0f;
+constexpr float dialog_body_gap = 14.0F;
 
 /** Keeps the selected preset inside the list, which the rows themselves can
     shrink below the stored selection. */
@@ -49,9 +49,9 @@ void clamp_preset_index(data::character &entry, character_state &view) {
 /** The heights the modal's body is laid out from; the speech box shrinks before
     the dialog itself does, so the footer never leaves the screen. */
 struct presets_modal_metrics {
-    float line = 0.0f;
-    float height = 0.0f;
-    float detail_min = 0.0f;
+    float line = 0.0F;
+    float height = 0.0F;
+    float detail_min = 0.0F;
 };
 
 presets_modal_metrics measure_presets_modal(frame_state &frame, float ceiling) {
@@ -63,15 +63,15 @@ presets_modal_metrics measure_presets_modal(frame_state &frame, float ceiling) {
     text_style wrap_style = body_style;
     wrap_style.wrap = true;
     const float wrapped_line = frame.text->line_height(wrap_style);
-    const float wrap_gap = std::max(0.0f, wrap_style.line_gap);
+    const float wrap_gap = std::max(0.0F, wrap_style.line_gap);
 
     const float default_speech =
-        (2.0f * engine::ui::text_box_padding_y) +
+        (2.0F * engine::ui::text_box_padding_y) +
         (static_cast<float>(speech_lines) * wrapped_line) +
         (static_cast<float>(speech_lines - 1) * wrap_gap);
 
     const float min_speech =
-        (2.0f * engine::ui::text_box_padding_y) +
+        (2.0F * engine::ui::text_box_padding_y) +
         (static_cast<float>(speech_min_lines) * wrapped_line) +
         (static_cast<float>(speech_min_lines - 1) * wrap_gap);
 
@@ -109,14 +109,14 @@ void draw_presets_body(core::state &game, frame_state &frame,
         .x = content.x,
         .y = body_top,
         .w = list_width,
-        .h = std::max(0.0f, body_bottom - body_top),
+        .h = std::max(0.0F, body_bottom - body_top),
     };
 
     const rect pane{
         .x = content.x + list_width + column_gap,
         .y = body_top,
-        .w = std::max(0.0f, content.w - list_width - column_gap),
-        .h = std::max(0.0f, body_bottom - body_top),
+        .w = std::max(0.0F, content.w - list_width - column_gap),
+        .h = std::max(0.0F, body_bottom - body_top),
     };
 
     if (const std::optional<std::size_t> picked = draw_preset_names(
@@ -134,7 +134,7 @@ void draw_presets_body(core::state &game, frame_state &frame,
     clamp_preset_index(entry, view);
     sync_preset_preview(game, entry, view, ready);
 
-    if (!entry.presets.empty() && pane.w > 0.0f && detail_room) {
+    if (!entry.presets.empty() && pane.w > 0.0F && detail_room) {
         draw_preset_detail(game, frame, entry, view, pane, body_bottom, ready,
                            alpha);
     }
@@ -143,9 +143,9 @@ void draw_presets_body(core::state &game, frame_state &frame,
 /** Where the footer sits and where its optional message line sits above
     it. */
 struct footer_place {
-    float top = 0.0f;
-    float message_top = 0.0f;
-    float line = 0.0f;
+    float top = 0.0F;
+    float message_top = 0.0F;
+    float line = 0.0F;
 };
 
 void draw_presets_footer(core::state &game, frame_state &frame,
@@ -215,12 +215,12 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
 
     character_state &view = *game.character_view;
     const float alpha = engine::ui::modal_alpha(opacity);
-    const bool ready = interactive && alpha >= 1.0f;
+    const bool ready = interactive && alpha >= 1.0F;
 
     clamp_preset_index(*entry, view);
 
     const presets_modal_metrics metrics = measure_presets_modal(
-        frame, static_cast<float>(frame.dp_height) - (page_padding_y * 2.0f));
+        frame, static_cast<float>(frame.dp_height) - (page_padding_y * 2.0F));
 
     const rect box =
         engine::ui::panel_box(frame, {

@@ -14,9 +14,9 @@ namespace manotete::game::ui {
     detail pane share, so a change lands in both instead of drifting apart. */
 inline constexpr int caption_size = 16;
 
-inline constexpr float field_gap = 6.0f;
-inline constexpr float caption_gap = 14.0f;
-inline constexpr float voice_gap = 14.0f;
+inline constexpr float field_gap = 6.0F;
+inline constexpr float caption_gap = 14.0F;
+inline constexpr float voice_gap = 14.0F;
 
 /** Lays out the left preset-name column inside its framed panel and reports the
     pressed row, or null. */

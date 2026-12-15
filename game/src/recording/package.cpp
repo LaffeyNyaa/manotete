@@ -32,11 +32,11 @@ using json = nlohmann::ordered_json;
 using archive_entry = engine::platform::archive::entry;
 using engine::platform::file::native_path;
 
-constexpr std::size_t manifest_limit = std::size_t{1} << 20u;
+constexpr std::size_t manifest_limit = std::size_t{1} << 20U;
 
 /** A hostile package must not exhaust memory, so the importer refuses one
     larger than this before reading it; the limit lives in docs/RECORDING.md. */
-constexpr std::uint64_t max_package_bytes = 512ull * 1024ull * 1024ull;
+constexpr std::uint64_t max_package_bytes = 512ULL * 1024ULL * 1024ULL;
 
 class temp_file {
   public:

@@ -41,7 +41,7 @@ void snapshot_plan(export_job_state &state, core::state &game) {
 
     // A script usually repeats one track across many lines, so a track's
     // resolved path is built once per track rather than once per line.
-    const std::size_t music_count = map != nullptr ? map->musics.size() : 0u;
+    const std::size_t music_count = map != nullptr ? map->musics.size() : 0U;
 
     std::vector<std::string> music_paths(music_count);
     std::vector<float> music_gains(music_count);

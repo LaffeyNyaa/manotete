@@ -26,7 +26,7 @@ inline constexpr std::size_t path_capacity = 512;
 inline constexpr std::size_t term_capacity = 32;
 
 /** Vertical distance in metres covered by one storey of a map. */
-inline constexpr float floor_height = 3.0f;
+inline constexpr float floor_height = 3.0F;
 
 enum class gender_kind : std::uint8_t { Male, Female, Other };
 
@@ -118,7 +118,7 @@ struct music_track {
     std::string id;
     std::string name;
     std::string rel;
-    float gain = 1.0f;
+    float gain = 1.0F;
     bool global = false;
 };
 
@@ -126,7 +126,7 @@ struct scene {
     std::string name;
     std::string image;
     std::array<float, 3> position{};
-    float yaw = 0.0f;
+    float yaw = 0.0F;
 
     /** Whether voices spoken inside this scene carry a short indoor echo. */
     bool indoor_echo = false;
@@ -144,7 +144,7 @@ struct scene {
     any order. */
 struct scene_placement {
     std::array<float, 3> position{};
-    float yaw = 0.0f;
+    float yaw = 0.0F;
 };
 
 struct map {

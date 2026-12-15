@@ -267,7 +267,7 @@ bool windows_encoder::write_video(const std::uint8_t *rgba) {
     const std::size_t pixel_count =
         static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_);
 
-    const auto byte_count = static_cast<DWORD>(pixel_count * 4u);
+    const auto byte_count = static_cast<DWORD>(pixel_count * 4U);
 
     com_ptr<IMFMediaBuffer> buffer;
     BYTE *destination = nullptr;
@@ -484,7 +484,7 @@ bool windows_encoder::create_video_stream() {
         input.get(), MFVideoFormat_RGB32,
         {.width = width_, .height = height_, .frame_rate = frame_rate_});
 
-    input->SetUINT32(MF_MT_DEFAULT_STRIDE, static_cast<UINT32>(width_) * 4u);
+    input->SetUINT32(MF_MT_DEFAULT_STRIDE, static_cast<UINT32>(width_) * 4U);
 
     if (FAILED(
             writer_->SetInputMediaType(video_stream_, input.get(), nullptr))) {

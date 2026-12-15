@@ -69,7 +69,7 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
                                             frames * channel_count};
 
         for (std::size_t frame = 0; frame < frames; ++frame) {
-            float value = 0.0f;
+            float value = 0.0F;
 
             for (const float cell :
                  source.subspan(frame * channel_count, channel_count)) {
@@ -88,7 +88,7 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
             pcm_view<std::int16_t>(wav_data.get()), frames * channel_count};
 
         for (std::size_t frame = 0; frame < frames; ++frame) {
-            float value = 0.0f;
+            float value = 0.0F;
 
             for (const std::int16_t cell :
                  source.subspan(frame * channel_count, channel_count)) {
@@ -96,7 +96,7 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
             }
 
             samples.at(frame) =
-                value / static_cast<float>(spec.channels) / 32768.0f;
+                value / static_cast<float>(spec.channels) / 32768.0F;
         }
     } else if (spec.format == SDL_AUDIO_U8) {
         const std::size_t frames = wav_size / channel_count;
@@ -107,12 +107,12 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
                                                    frames * channel_count};
 
         for (std::size_t frame = 0; frame < frames; ++frame) {
-            float value = 0.0f;
+            float value = 0.0F;
 
             for (const std::uint8_t cell :
                  source.subspan(frame * channel_count, channel_count)) {
                 const auto sample = static_cast<float>(cell);
-                value += (sample - 128.0f) / 128.0f;
+                value += (sample - 128.0F) / 128.0F;
             }
 
             samples.at(frame) = value / static_cast<float>(spec.channels);
@@ -167,7 +167,7 @@ clip decode(const std::string &path, int sample_rate) {
     }
 
     if (sample_rate > 0 && rate != sample_rate) {
-        result.samples = audio_detail::resample_interleaved(result.samples, 1u,
+        result.samples = audio_detail::resample_interleaved(result.samples, 1U,
                                                             rate, sample_rate);
 
         rate = sample_rate;

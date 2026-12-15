@@ -74,14 +74,14 @@ const color card_bar = rgb(0x050507, 0xA6);
 
 const color card_bar_line = rgb(0xFFFFFF, 0x14);
 
-inline constexpr float control_radius = 6.0f;
-inline constexpr float input_radius = 8.0f;
-inline constexpr float card_radius = 10.0f;
-inline constexpr float panel_radius = 12.0f;
-inline constexpr float stroke = 1.0f;
+inline constexpr float control_radius = 6.0F;
+inline constexpr float input_radius = 8.0F;
+inline constexpr float card_radius = 10.0F;
+inline constexpr float panel_radius = 12.0F;
+inline constexpr float stroke = 1.0F;
 
 /** Height of the Confirm/Cancel row every modal shares. */
-inline constexpr float modal_footer_height = 40.0f;
+inline constexpr float modal_footer_height = 40.0F;
 
 inline constexpr int body_size = 18;
 inline constexpr int small_size = 16;

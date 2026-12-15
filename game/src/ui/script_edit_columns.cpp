@@ -37,20 +37,20 @@ using engine::ui::text_style;
 using engine::ui::widget_key;
 using engine::ui::widget_detail::scroll_content_width;
 
-constexpr float prop_row_gap = 6.0f;
-constexpr float prop_rows = 3.0f;
-constexpr float props_margin_top = 6.0f;
-constexpr float props_margin_bottom = 8.0f;
-constexpr float text_label_height = 22.0f;
-constexpr float text_label_gap = 5.0f;
-constexpr float text_area_height = 96.0f;
+constexpr float prop_row_gap = 6.0F;
+constexpr float prop_rows = 3.0F;
+constexpr float props_margin_top = 6.0F;
+constexpr float props_margin_bottom = 8.0F;
+constexpr float text_label_height = 22.0F;
+constexpr float text_label_gap = 5.0F;
+constexpr float text_area_height = 96.0F;
 
 float left_content_height(core::state &game) {
     const data::script_line *line = selected_line(game);
     const std::size_t actors = line == nullptr ? 0 : line->actors.size();
 
     return props_margin_top + (prop_rows * row_height) +
-           ((prop_rows - 1.0f) * prop_row_gap) + props_margin_bottom +
+           ((prop_rows - 1.0F) * prop_row_gap) + props_margin_bottom +
            text_label_height + text_label_gap + text_area_height +
            props_margin_bottom + section_margin_top + section_line_height +
            section_margin_bottom +
@@ -221,7 +221,7 @@ struct props_row {
 };
 
 props_row props_row_boxes(const rect &content, float y) {
-    const float dropdown_x = content.x + 64.0f;
+    const float dropdown_x = content.x + 64.0F;
 
     return {
         .label = {.x = content.x, .y = y, .w = label_column, .h = row_height},
@@ -274,8 +274,8 @@ void draw_music_row(core::state &game, frame_state &frame, const rect &view,
         },
         true, true,
         {
-            .pad_left = 10.0f,
-            .pad_right = 26.0f,
+            .pad_left = 10.0F,
+            .pad_right = 26.0F,
             .arrow_right = arrow_margin_tight,
         },
         &state.dropdown_area);
@@ -320,8 +320,8 @@ void draw_scene_row(core::state &game, frame_state &frame, const rect &view,
         },
         scene_pickable, true,
         {
-            .pad_left = 10.0f,
-            .pad_right = 26.0f,
+            .pad_left = 10.0F,
+            .pad_right = 26.0F,
             .arrow_right = arrow_margin_tight,
         },
         &state.dropdown_area);
@@ -369,8 +369,8 @@ void draw_speaker_row(core::state &game, frame_state &frame, const rect &view,
         },
         true, true,
         {
-            .pad_left = 10.0f,
-            .pad_right = 26.0f,
+            .pad_left = 10.0F,
+            .pad_right = 26.0F,
             .arrow_right = arrow_margin_tight,
         },
         &state.dropdown_area);
@@ -461,19 +461,19 @@ void draw_left_column(core::state &game, frame_state &frame,
         .x = view.x,
         .y = view.y,
         .w = view.w,
-        .h = std::max(0.0f, view.h - reserved),
+        .h = std::max(0.0F, view.h - reserved),
     };
 
     const float height = panel_padding_y + left_content_height(game);
 
     const float inner_width =
-        scroll_content_width(scroll_view, height) - (panel_padding_x * 2.0f);
+        scroll_content_width(scroll_view, height) - (panel_padding_x * 2.0F);
 
     const rect content{
         .x = scroll_view.x + panel_padding_x,
         .y = scroll_view.y + panel_padding_y,
-        .w = std::max(0.0f, inner_width),
-        .h = 0.0f,
+        .w = std::max(0.0F, inner_width),
+        .h = 0.0F,
     };
 
     const float offset =

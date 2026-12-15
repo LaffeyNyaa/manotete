@@ -34,16 +34,16 @@ using engine::ui::text_align;
 
 namespace theme = engine::ui::theme;
 
-constexpr float panel_padding = 20.0f;
-constexpr float top_gap = 12.0f;
-constexpr float buttons_gap = 16.0f;
-constexpr float button_gap = 10.0f;
-constexpr float button_height = 40.0f;
-constexpr float status_padding = 16.0f;
-constexpr float line_height = 22.0f;
-constexpr float thumbnail_size = 200.0f;
-constexpr float thumbnail_gap = 20.0f;
-constexpr float thumbnail_radius = 10.0f;
+constexpr float panel_padding = 20.0F;
+constexpr float top_gap = 12.0F;
+constexpr float buttons_gap = 16.0F;
+constexpr float button_gap = 10.0F;
+constexpr float button_height = 40.0F;
+constexpr float status_padding = 16.0F;
+constexpr float line_height = 22.0F;
+constexpr float thumbnail_size = 200.0F;
+constexpr float thumbnail_gap = 20.0F;
+constexpr float thumbnail_radius = 10.0F;
 constexpr int preview_row_count = 3;
 
 /** The join screen shows the server list or a panel over a pending session. */
@@ -60,11 +60,11 @@ enum class join_variant : std::uint8_t {
     or failed panel left behind would otherwise read a session that is gone. */
 void reset_join_view(join_state &view) {
     view.variant = static_cast<int>(join_variant::Form);
-    view.fade.current = 1.0f;
-    view.fade.target = 1.0f;
+    view.fade.current = 1.0F;
+    view.fade.target = 1.0F;
     view.leave_pending = false;
     view.refreshed = false;
-    view.click_timer = 0.0f;
+    view.click_timer = 0.0F;
     view.click_index = static_cast<std::size_t>(-1);
 }
 
@@ -90,11 +90,11 @@ join_variant desired_variant(const core::state &game) {
 /** The height the content of a join variant needs, panel padding excluded. */
 float variant_height(join_variant variant) {
     if (variant == join_variant::Connecting) {
-        return (status_padding * 2.0f) + line_height;
+        return (status_padding * 2.0F) + line_height;
     }
 
     if (variant == join_variant::Failed) {
-        return (status_padding * 2.0f) + line_height + buttons_gap +
+        return (status_padding * 2.0F) + line_height + buttons_gap +
                button_height;
     }
 
@@ -102,7 +102,7 @@ float variant_height(join_variant variant) {
         return thumbnail_size + buttons_gap + button_height;
     }
 
-    return 0.0f;
+    return 0.0F;
 }
 
 struct button_pair {
@@ -111,7 +111,7 @@ struct button_pair {
 };
 
 button_pair split_buttons(const rect &content, float top) {
-    const float width = (content.w - button_gap) * 0.5f;
+    const float width = (content.w - button_gap) * 0.5F;
 
     return {
         .first = {.x = content.x, .y = top, .w = width, .h = button_height},
@@ -158,7 +158,7 @@ void draw_failed(core::state &game, join_state &view,
                  text_align::Center);
 
     const float top =
-        content.y + (status_padding * 2.0f) + line_height + buttons_gap;
+        content.y + (status_padding * 2.0F) + line_height + buttons_gap;
 
     engine::ui::button_style back_style;
     back_style.alpha = opacity;
@@ -215,7 +215,7 @@ void draw_thumbnail(core::state &game, const net::session &current,
         style.tint = engine::ui::color{.r = 255, .g = 255, .b = 255, .a = 255}
                          .scaled_alpha(opacity);
 
-        frame.draw->image(asset.texture, box, style, 0.0f);
+        frame.draw->image(asset.texture, box, style, 0.0F);
     }
 
     frame.draw->stroke(box, theme::border.scaled_alpha(opacity), radius,
@@ -241,7 +241,7 @@ void draw_preview(core::state &game, join_state &view,
 
     const rect info{
         .x = thumbnail.right() + thumbnail_gap,
-        .y = thumbnail.y + ((thumbnail_size - info_height) * 0.5f),
+        .y = thumbnail.y + ((thumbnail_size - info_height) * 0.5F),
         .w = content.w - thumbnail_size - thumbnail_gap,
         .h = info_height,
     };
@@ -312,26 +312,26 @@ void advance_join_view(core::state &game, frame_state &frame, join_state &view,
     }
 
     if (view.leave_pending) {
-        view.fade.target = 0.0f;
+        view.fade.target = 0.0F;
     } else {
-        view.fade.target = view.variant == wanted ? 1.0f : 0.0f;
+        view.fade.target = view.variant == wanted ? 1.0F : 0.0F;
     }
 
     advance_fade(frame, view.fade);
 
-    if (view.leave_pending && view.fade.current <= 0.0f) {
+    if (view.leave_pending && view.fade.current <= 0.0F) {
         net::lobby_leave(game);
         game.lobby.message.at(0) = '\0';
         view.leave_pending = false;
         view.variant = static_cast<int>(join_variant::Form);
-        view.fade.current = 0.0f;
-        view.fade.target = 1.0f;
+        view.fade.current = 0.0F;
+        view.fade.target = 1.0F;
         view.refreshed = false;
     } else if (!view.leave_pending && view.variant != wanted &&
-               view.fade.current <= 0.0f) {
+               view.fade.current <= 0.0F) {
         view.variant = wanted;
-        view.fade.current = 0.0f;
-        view.fade.target = 1.0f;
+        view.fade.current = 0.0F;
+        view.fade.target = 1.0F;
     }
 }
 
@@ -362,17 +362,17 @@ void draw_joined_panel(core::state &game, join_state &view, frame_state &frame,
 /** The saved-server add and delete dialogs with their interactive windows. */
 void draw_server_dialogs(core::state &game, frame_state &frame,
                          join_state &view) {
-    if (view.add_modal.target > 0.0f || view.add_modal.current > 0.0f) {
+    if (view.add_modal.target > 0.0F || view.add_modal.current > 0.0F) {
         draw_server_add_dialog(game, frame, view.add_modal.current,
-                               !frame.blocked && view.add_modal.target > 0.0f &&
-                                   view.add_modal.current >= 1.0f);
+                               !frame.blocked && view.add_modal.target > 0.0F &&
+                                   view.add_modal.current >= 1.0F);
     }
 
-    if (view.delete_modal.target > 0.0f || view.delete_modal.current > 0.0f) {
+    if (view.delete_modal.target > 0.0F || view.delete_modal.current > 0.0F) {
         draw_server_delete_dialog(game, frame, view.delete_modal.current,
                                   !frame.blocked &&
-                                      view.delete_modal.target > 0.0f &&
-                                      view.delete_modal.current >= 1.0f);
+                                      view.delete_modal.target > 0.0F &&
+                                      view.delete_modal.current >= 1.0F);
     }
 }
 } // namespace
@@ -412,10 +412,10 @@ void draw_join(core::state &game) {
     advance_join_view(game, frame, view, wanted);
 
     const auto shown = static_cast<join_variant>(view.variant);
-    const float opacity = std::clamp(view.fade.current, 0.0f, 1.0f);
+    const float opacity = std::clamp(view.fade.current, 0.0F, 1.0F);
 
     const bool ready = !dialog_open && !view.leave_pending &&
-                       view.variant == wanted && view.fade.current >= 1.0f;
+                       view.variant == wanted && view.fade.current >= 1.0F;
 
     if (shown == join_variant::Form && !view.refreshed) {
         view.refreshed = true;

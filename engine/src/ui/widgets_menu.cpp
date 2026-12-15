@@ -20,7 +20,7 @@ bool dropdown_button(frame_state &frame, widget_id id, const rect &box,
                      float opacity) {
     widget_state &state = frame.state(id);
     const bool activated = pressable(frame, id, box, state, enabled);
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
     if (activated) {
         open = !open;
@@ -28,7 +28,7 @@ bool dropdown_button(frame_state &frame, widget_id id, const rect &box,
 
     const corners radius = uniform_corners(theme::control_radius);
 
-    const float on = std::clamp(state.enabled, 0.0f, 1.0f);
+    const float on = std::clamp(state.enabled, 0.0F, 1.0F);
 
     color face = with_state(theme::control, theme::control_hover,
                             theme::control_press, state.hover, state.press);
@@ -50,7 +50,7 @@ bool dropdown_button(frame_state &frame, widget_id id, const rect &box,
     frame.draw->fill_rounded(box, face.scaled_alpha(alpha), radius);
     frame.draw->stroke(box, line.scaled_alpha(alpha), radius, theme::stroke);
 
-    label_centered(frame, box.inset(theme::stroke, 0.0f, theme::stroke, 0.0f),
+    label_centered(frame, box.inset(theme::stroke, 0.0F, theme::stroke, 0.0F),
                    label, 18, text.scaled_alpha(alpha));
 
     text_style arrow = make_text_style(
@@ -61,44 +61,44 @@ bool dropdown_button(frame_state &frame, widget_id id, const rect &box,
 
     frame.text->draw(
         *frame.draw, "\xE2\x96\xBC",
-        {.x = box.right() - 40.0f, .y = box.y, .w = 30.0f, .h = box.h}, arrow);
+        {.x = box.right() - 40.0F, .y = box.y, .w = 30.0F, .h = box.h}, arrow);
 
     return activated;
 }
 
 namespace {
-constexpr float dropdown_item_height = 38.0f;
-constexpr float dropdown_radius = 8.0f;
+constexpr float dropdown_item_height = 38.0F;
+constexpr float dropdown_radius = 8.0F;
 
 /** The wheel and the pan scroll every scrollable panel to its target with the
     same glide, so the dropdown and a generic scroll area never feel different.
  */
-constexpr float scroll_rate = 22.0f;
+constexpr float scroll_rate = 22.0F;
 
-constexpr float scroll_snap = 0.05f;
+constexpr float scroll_snap = 0.05F;
 
 /** Rows a panel must still show below before flipping above the button is worth
     the change of side, so a panel that comfortably fits downward never jumps.
  */
-constexpr float dropdown_flip_minimum_rows = 3.0f;
+constexpr float dropdown_flip_minimum_rows = 3.0F;
 
 rect dropdown_panel_rect(const frame_state &frame, float shown,
                          const rect &value_box, std::size_t option_count) {
     const auto dp_height = static_cast<float>(frame.dp_height);
 
     const float desired = std::min(
-        320.0f,
-        (static_cast<float>(option_count) * dropdown_item_height) + 2.0f);
+        320.0F,
+        (static_cast<float>(option_count) * dropdown_item_height) + 2.0F);
 
-    const float slide = (1.0f - shown) * 6.0f;
+    const float slide = (1.0F - shown) * 6.0F;
 
     // The panel is anchored to the safe area rather than to the window, so a
     // phone's navigation bar never covers its last option.
-    const float below_top = value_box.y + 40.0f + slide;
+    const float below_top = value_box.y + 40.0F + slide;
 
-    const float below_room = std::max(0.0f, dp_height - below_top - 8.0f);
+    const float below_room = std::max(0.0F, dp_height - below_top - 8.0F);
 
-    const float above_room = std::max(0.0f, value_box.y - 8.0f);
+    const float above_room = std::max(0.0F, value_box.y - 8.0F);
 
     // A button near the bottom of a short screen has barely any room below, so
     // the panel opens upward with its bottom resting on the button top, capped
@@ -111,7 +111,7 @@ rect dropdown_panel_rect(const frame_state &frame, float shown,
 
         return {
             .x = value_box.x,
-            .y = value_box.y - height - 2.0f + slide,
+            .y = value_box.y - height - 2.0F + slide,
             .w = value_box.w,
             .h = height,
         };
@@ -133,8 +133,8 @@ struct visible_rows {
 /** How far a list is scrolled and how much of it shows; one value so a scroll
     offset never shares an argument group with the option count. */
 struct scroll_window {
-    float offset = 0.0f;
-    float height = 0.0f;
+    float offset = 0.0F;
+    float height = 0.0F;
 };
 
 /** The half-open row range a panel of `height` shows at `offset`, so a long
@@ -214,16 +214,16 @@ float update_scroll(frame_state &frame, widget_id id, widget_state &state,
                     scroll_scope scope) {
     const float maximum = metrics.maximum;
 
-    if (maximum <= 0.0f) {
+    if (maximum <= 0.0F) {
         if (scope == scroll_scope::Popup && frame.interactive &&
             !frame.blocked && area.contains(frame.mouse) &&
-            frame.wheel != 0.0f) {
+            frame.wheel != 0.0F) {
             frame.wheel_used = true;
         }
 
-        state.scroll = 0.0f;
-        state.scroll_shown = 0.0f;
-        return 0.0f;
+        state.scroll = 0.0F;
+        state.scroll_shown = 0.0F;
+        return 0.0F;
     }
 
     bool owns_input = false;
@@ -246,7 +246,7 @@ float update_scroll(frame_state &frame, widget_id id, widget_state &state,
 
     bool follow_pointer = false;
 
-    if (owns_input && frame.wheel != 0.0f && !frame.wheel_used) {
+    if (owns_input && frame.wheel != 0.0F && !frame.wheel_used) {
         state.scroll -= frame.wheel * wheel_step;
         frame.wheel_used = true;
     }
@@ -274,16 +274,16 @@ float update_scroll(frame_state &frame, widget_id id, widget_state &state,
         frame.touch_capture = id;
     }
 
-    if (state.dragging && metrics.range > 0.0f) {
+    if (state.dragging && metrics.range > 0.0F) {
         state.scroll = scroll_metrics_drag_target(
             metrics, frame.mouse.y - state.scroll_grab);
 
         follow_pointer = true;
     }
 
-    state.scroll = std::clamp(state.scroll, 0.0f, maximum);
+    state.scroll = std::clamp(state.scroll, 0.0F, maximum);
 
-    state.scroll_shown = std::clamp(state.scroll_shown, 0.0f, maximum);
+    state.scroll_shown = std::clamp(state.scroll_shown, 0.0F, maximum);
 
     if (follow_pointer ||
         std::fabs(state.scroll_shown - state.scroll) < scroll_snap) {
@@ -299,15 +299,15 @@ float update_scroll(frame_state &frame, widget_id id, widget_state &state,
 
 rect dropdown_panel_box(const frame_state &frame, const rect &value_box,
                         std::size_t option_count, float reveal) {
-    return dropdown_panel_rect(frame, std::clamp(reveal, 0.0f, 1.0f), value_box,
+    return dropdown_panel_rect(frame, std::clamp(reveal, 0.0F, 1.0F), value_box,
                                option_count);
 }
 
 void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
                     const std::vector<std::string> &options, float reveal,
                     float opacity) {
-    const float shown = std::clamp(reveal, 0.0f, 1.0f);
-    const float tone = std::clamp(opacity, 0.0f, 1.0f);
+    const float shown = std::clamp(reveal, 0.0F, 1.0F);
+    const float tone = std::clamp(opacity, 0.0F, 1.0F);
     const float alpha = shown * tone;
 
     const rect panel =
@@ -359,7 +359,7 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
         const bool hot = !frame.blocked && visible_row.contains(frame.mouse);
 
         const widget_id item_id =
-            (id * 31u) + static_cast<widget_id>(index) + 1u;
+            (id * 31U) + static_cast<widget_id>(index) + 1U;
 
         widget_state &item_state = frame.state(item_id);
 
@@ -367,18 +367,18 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
             hot && frame.mouse_down && frame.pressed_id == item_id;
 
         frame.approach(item_state.press, {
-                                             .target = held ? 1.0f : 0.0f,
+                                             .target = held ? 1.0F : 0.0F,
                                              .speed = card_press_speed,
                                          });
 
-        if (hot || item_state.press > 0.0f) {
+        if (hot || item_state.press > 0.0F) {
             const float corner = dropdown_radius - theme::stroke;
 
             const corners highlight_radius{
-                .top_left = index == rows.begin ? corner : 0.0f,
-                .top_right = index == rows.begin ? corner : 0.0f,
-                .bottom_right = index + 1 == rows.end ? corner : 0.0f,
-                .bottom_left = index + 1 == rows.end ? corner : 0.0f,
+                .top_left = index == rows.begin ? corner : 0.0F,
+                .top_right = index == rows.begin ? corner : 0.0F,
+                .bottom_right = index + 1 == rows.end ? corner : 0.0F,
+                .bottom_left = index + 1 == rows.end ? corner : 0.0F,
             };
 
             const color highlight = mix(theme::control_hover,
@@ -388,7 +388,7 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
                                      highlight_radius);
         }
 
-        label_centered(frame, row.inset(12.0f, 0.0f, 12.0f, 0.0f),
+        label_centered(frame, row.inset(12.0F, 0.0F, 12.0F, 0.0F),
                        options.at(index), 18,
                        fade(hot ? theme::body_text_hover : theme::body_text));
     }
@@ -398,7 +398,7 @@ void dropdown_panel(frame_state &frame, widget_id id, const rect &value_box,
     // depth untouched.
     frame.draw->pop_clip();
 
-    if (maximum > 0.0f) {
+    if (maximum > 0.0F) {
         const bool bar_hot =
             frame.interactive && !frame.blocked &&
             scrollbar_hit_rect(metrics, frame.touch.finger_down)
@@ -421,7 +421,7 @@ int dropdown_panel_pick(frame_state &frame, widget_id id, const rect &value_box,
     }
 
     const rect panel =
-        dropdown_panel_rect(frame, 1.0f, value_box, option_count);
+        dropdown_panel_rect(frame, 1.0F, value_box, option_count);
 
     // The panel claims the wheel here, in the screen pass, so a region drawn
     // after this pick yields in the same frame; `dropdown_panel` republishes it
@@ -436,10 +436,10 @@ int dropdown_panel_pick(frame_state &frame, widget_id id, const rect &value_box,
     const float content =
         static_cast<float>(option_count) * dropdown_item_height;
 
-    const float maximum = std::max(0.0f, content - inner.h);
+    const float maximum = std::max(0.0F, content - inner.h);
 
     const float scroll =
-        std::clamp(frame.state(id).scroll_shown, 0.0f, maximum);
+        std::clamp(frame.state(id).scroll_shown, 0.0F, maximum);
 
     const float row_width = scroll_content_width(inner, content);
 
@@ -459,7 +459,7 @@ int dropdown_panel_pick(frame_state &frame, widget_id id, const rect &value_box,
         }
 
         const widget_id item_id =
-            (id * 31u) + static_cast<widget_id>(index) + 1u;
+            (id * 31U) + static_cast<widget_id>(index) + 1U;
 
         // The row already stops short of the scrollbar gutter, so a press in
         // the bar's band is never taken as a pick of the option behind it.
@@ -484,7 +484,7 @@ int dropdown_panel_pick(frame_state &frame, widget_id id, const rect &value_box,
 
 void progress_bar(frame_state &frame, const rect &box, float fraction) {
     progress_bar_style style;
-    style.radius = uniform_corners(box.h * 0.5f);
+    style.radius = uniform_corners(box.h * 0.5F);
     style.track = theme::input;
     style.border = theme::border;
     style.fill_top = theme::accent_gradient_top;
@@ -508,9 +508,9 @@ card_feedback update_card_interaction(frame_state &frame, widget_state &state,
                                       widget_id id, const rect &box,
                                       const card_style &style,
                                       card_result &result) {
-    const float opacity = std::clamp(style.opacity, 0.0f, 1.0f);
+    const float opacity = std::clamp(style.opacity, 0.0F, 1.0F);
     const bool enabled = !style.disabled;
-    const bool interactive = enabled && opacity >= 1.0f;
+    const bool interactive = enabled && opacity >= 1.0F;
 
     const rect delete_box = {
         .x = box.right() - delete_margin - delete_size,
@@ -553,7 +553,7 @@ card_feedback update_card_interaction(frame_state &frame, widget_state &state,
     const bool hot = interactive && frame.hot(box);
 
     frame.approach(state.hover, {
-                                    .target = hot && !over_delete ? 1.0f : 0.0f,
+                                    .target = hot && !over_delete ? 1.0F : 0.0F,
                                     .speed = hover_speed,
                                 });
 
@@ -561,7 +561,7 @@ card_feedback update_card_interaction(frame_state &frame, widget_state &state,
                       frame.pressed_id == id && !over_delete;
 
     frame.approach(state.press,
-                   {.target = held ? 1.0f : 0.0f, .speed = card_press_speed});
+                   {.target = held ? 1.0F : 0.0F, .speed = card_press_speed});
 
     if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
         frame.pressed_id = id;
@@ -576,7 +576,7 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
                  const card_style &style) {
     widget_state &state = frame.state(id);
     card_result result;
-    const float opacity = std::clamp(style.opacity, 0.0f, 1.0f);
+    const float opacity = std::clamp(style.opacity, 0.0F, 1.0F);
     const bool enabled = !style.disabled;
 
     const auto fade = [opacity](const color &value) {
@@ -594,7 +594,7 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
 
     if (style.selected) {
         line = theme::accent;
-    } else if (state.press > 0.0f) {
+    } else if (state.press > 0.0F) {
         line = mix(line, theme::accent_deep, state.press);
     } else {
         line = mix(line, theme::border_hover, state.hover);
@@ -619,45 +619,45 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
         frame.draw->image(style.image, box, picture, style.image_aspect);
     }
 
-    if (state.hover > 0.0f) {
+    if (state.hover > 0.0F) {
         frame.draw->fill_rounded(
             box.inset(theme::stroke),
             color{
                 .r = 255,
                 .g = 255,
                 .b = 255,
-                .a = static_cast<std::uint8_t>(state.hover * 0.16f * 255.0f *
+                .a = static_cast<std::uint8_t>(state.hover * 0.16F * 255.0F *
                                                opacity),
             },
             uniform_corners(theme::card_radius - theme::stroke));
     }
 
-    if (state.press > 0.0f) {
+    if (state.press > 0.0F) {
         frame.draw->fill_rounded(
             box.inset(theme::stroke),
             color{
                 .r = 0,
                 .g = 0,
                 .b = 0,
-                .a = static_cast<std::uint8_t>(state.press * 0.24f * 255.0f *
+                .a = static_cast<std::uint8_t>(state.press * 0.24F * 255.0F *
                                                opacity),
             },
             uniform_corners(theme::card_radius - theme::stroke));
     }
 
     if (!style.name.empty()) {
-        const float bar_height = 28.0f;
+        const float bar_height = 28.0F;
 
         const rect bar{
             .x = box.x + theme::stroke,
             .y = box.bottom() - theme::stroke - bar_height,
-            .w = box.w - (theme::stroke * 2.0f),
+            .w = box.w - (theme::stroke * 2.0F),
             .h = bar_height,
         };
 
         const corners bar_radius{
-            .top_left = 0.0f,
-            .top_right = 0.0f,
+            .top_left = 0.0F,
+            .top_right = 0.0F,
             .bottom_right = theme::card_radius - theme::stroke,
             .bottom_left = theme::card_radius - theme::stroke,
         };
@@ -674,7 +674,7 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
         name_style.line_height = bar_height;
 
         frame.text->draw(*frame.draw, style.name,
-                         bar.inset(4.0f, 0.0f, 4.0f, 0.0f), name_style);
+                         bar.inset(4.0F, 0.0F, 4.0F, 0.0F), name_style);
     }
 
     if (style.plus) {
@@ -710,7 +710,7 @@ card_result card(frame_state &frame, widget_id id, const rect &box,
 
 void modal_backdrop(frame_state &frame, float opacity) {
     frame.draw->fill(frame.viewport,
-                     theme::dim.scaled_alpha(std::clamp(opacity, 0.0f, 1.0f)));
+                     theme::dim.scaled_alpha(std::clamp(opacity, 0.0F, 1.0F)));
 }
 
 float scroll_area(frame_state &frame, widget_id id, const rect &box,
@@ -739,11 +739,11 @@ void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
         --frame.scroll_depth;
     }
 
-    const float alpha = std::clamp(opacity, 0.0f, 1.0f);
+    const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
     const scroll_metrics metrics = scroll_metrics_for(box, view.content_height);
 
-    if (metrics.maximum <= 0.0f) {
+    if (metrics.maximum <= 0.0F) {
         return;
     }
 
@@ -765,14 +765,14 @@ void scroll_area_end(frame_state &frame, widget_id id, const rect &box,
 void scroll_reset(frame_state &frame, widget_id id) {
     widget_state &state = frame.state(id);
 
-    state.scroll = 0.0f;
-    state.scroll_shown = 0.0f;
+    state.scroll = 0.0F;
+    state.scroll_shown = 0.0F;
 
     // A window can close the instant its scrollbar thumb is grabbed: dropping
     // the drag and its grip here stops a stale thumb from following a pointer
     // that no longer scrolls anything once the region is gone.
     state.dragging = false;
-    state.scroll_grab = 0.0f;
+    state.scroll_grab = 0.0F;
 }
 
 void text_reset(frame_state &frame, widget_id id) {
@@ -797,11 +797,11 @@ void scroll_reveal(frame_state &frame, widget_id id, const rect &view,
                    float content_height, const rect &item) {
     widget_state &state = frame.state(id);
 
-    const float maximum = std::max(0.0f, content_height - view.h);
+    const float maximum = std::max(0.0F, content_height - view.h);
 
-    if (maximum <= 0.0f) {
-        state.scroll = 0.0f;
-        state.scroll_shown = 0.0f;
+    if (maximum <= 0.0F) {
+        state.scroll = 0.0F;
+        state.scroll_shown = 0.0F;
         return;
     }
 
@@ -810,7 +810,7 @@ void scroll_reveal(frame_state &frame, widget_id id, const rect &view,
     // above the view and short of the bottom when its bottom runs past it. Each
     // case moves by exactly the overlap; nothing eases, so the reveal lands in
     // one frame and reads only this widget's own state.
-    float offset = std::clamp(state.scroll_shown, 0.0f, maximum);
+    float offset = std::clamp(state.scroll_shown, 0.0F, maximum);
 
     if (item.y < view.y) {
         offset -= view.y - item.y;
@@ -818,7 +818,7 @@ void scroll_reveal(frame_state &frame, widget_id id, const rect &view,
         offset += item.bottom() - view.bottom();
     }
 
-    offset = std::clamp(offset, 0.0f, maximum);
+    offset = std::clamp(offset, 0.0F, maximum);
 
     state.scroll = offset;
     state.scroll_shown = offset;

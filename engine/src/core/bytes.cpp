@@ -10,8 +10,8 @@ void put_u16_le(std::uint8_t *out, std::uint16_t value) {
     const std::uint32_t word = value;
 
     const std::array<std::uint8_t, 2> bytes = {
-        static_cast<std::uint8_t>(word & 0xFFu),
-        static_cast<std::uint8_t>((word >> 8u) & 0xFFu),
+        static_cast<std::uint8_t>(word & 0xFFU),
+        static_cast<std::uint8_t>((word >> 8U) & 0xFFU),
     };
 
     std::ranges::copy(bytes,
@@ -20,10 +20,10 @@ void put_u16_le(std::uint8_t *out, std::uint16_t value) {
 
 void put_u32_le(std::uint8_t *out, std::uint32_t value) {
     const std::array<std::uint8_t, 4> bytes = {
-        static_cast<std::uint8_t>(value & 0xFFu),
-        static_cast<std::uint8_t>((value >> 8u) & 0xFFu),
-        static_cast<std::uint8_t>((value >> 16u) & 0xFFu),
-        static_cast<std::uint8_t>((value >> 24u) & 0xFFu),
+        static_cast<std::uint8_t>(value & 0xFFU),
+        static_cast<std::uint8_t>((value >> 8U) & 0xFFU),
+        static_cast<std::uint8_t>((value >> 16U) & 0xFFU),
+        static_cast<std::uint8_t>((value >> 24U) & 0xFFU),
     };
 
     std::ranges::copy(bytes,
@@ -34,7 +34,7 @@ void put_u64_le(std::uint8_t *out, std::uint64_t value) {
     std::size_t index = 0;
 
     for (std::uint8_t &byte : std::span<std::uint8_t, 8>(out, 8)) {
-        byte = static_cast<std::uint8_t>((value >> (index * 8u)) & 0xFFu);
+        byte = static_cast<std::uint8_t>((value >> (index * 8U)) & 0xFFU);
         ++index;
     }
 }
@@ -44,7 +44,7 @@ std::uint16_t get_u16_le(const std::uint8_t *in) {
     std::size_t index = 0;
 
     for (const std::uint8_t byte : std::span<const std::uint8_t, 2>(in, 2)) {
-        value |= static_cast<std::uint32_t>(byte) << (index * 8u);
+        value |= static_cast<std::uint32_t>(byte) << (index * 8U);
         ++index;
     }
 
@@ -56,7 +56,7 @@ std::uint32_t get_u32_le(const std::uint8_t *in) {
     std::size_t index = 0;
 
     for (const std::uint8_t byte : std::span<const std::uint8_t, 4>(in, 4)) {
-        value |= static_cast<std::uint32_t>(byte) << (index * 8u);
+        value |= static_cast<std::uint32_t>(byte) << (index * 8U);
         ++index;
     }
 
@@ -68,7 +68,7 @@ std::uint64_t get_u64_le(const std::uint8_t *in) {
     std::size_t index = 0;
 
     for (const std::uint8_t byte : std::span<const std::uint8_t, 8>(in, 8)) {
-        value |= static_cast<std::uint64_t>(byte) << (index * 8u);
+        value |= static_cast<std::uint64_t>(byte) << (index * 8U);
         ++index;
     }
 

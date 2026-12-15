@@ -55,7 +55,7 @@ void draw_voices_window(frame_state &frame, core::state &game,
                                screen] {
         online_voices_modal &voices = state.voices;
 
-        if (voices.fade <= 0.0f) {
+        if (voices.fade <= 0.0F) {
             return;
         }
 
@@ -63,7 +63,7 @@ void draw_voices_window(frame_state &frame, core::state &game,
         const fields::voices voice_fields = voices_of(state, screen);
 
         const bool confirm_active =
-            voices.confirm_open || voices.confirm_fade > 0.0f;
+            voices.confirm_open || voices.confirm_fade > 0.0F;
 
         std::optional<engine::ui::modal_scope> guard;
 
@@ -89,7 +89,7 @@ void draw_voices_window(frame_state &frame, core::state &game,
 
         const float delete_all_width =
             frame.text->measure(delete_all_text, delete_all_style) +
-            ((fields::voice_delete_padding + theme::stroke) * 2.0f);
+            ((fields::voice_delete_padding + theme::stroke) * 2.0F);
 
         button_style delete_all_button;
         delete_all_button.danger = true;
@@ -156,7 +156,7 @@ void draw_voices_window(frame_state &frame, core::state &game,
 
         const float cancel_width =
             frame.text->measure(cancel_text, cancel_style) +
-            ((fields::voice_cancel_padding + theme::stroke) * 2.0f);
+            ((fields::voice_cancel_padding + theme::stroke) * 2.0F);
 
         button_style cancel_button;
         cancel_button.font_size = theme::small_size;
@@ -177,12 +177,12 @@ void draw_voices_window(frame_state &frame, core::state &game,
 
         guard.reset();
 
-        if (voices.confirm_fade <= 0.0f) {
+        if (voices.confirm_fade <= 0.0F) {
             return;
         }
 
         const bool interactive = voices.confirm_open &&
-                                 voices.confirm_fade >= 1.0f && settled(voices);
+                                 voices.confirm_fade >= 1.0F && settled(voices);
 
         const card_dialog_action action =
             draw_package_modal(frame, voices.confirm_fade, interactive,

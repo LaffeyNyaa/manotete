@@ -311,7 +311,7 @@ music_update_result music_director::update(const play::map &map, int scene,
     if (advance_at_end &&
         impl_->host_should_advance(map, playlist, position, result.index, ended,
                                    failed_now)) {
-        position = (position + 1u) % playlist.size();
+        position = (position + 1U) % playlist.size();
         result.index = static_cast<std::uint32_t>(position);
         result.advanced = true;
     }

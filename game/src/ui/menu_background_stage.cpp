@@ -45,7 +45,7 @@ bool resolve_image(core::state &game, std::string_view path,
     }
 
     if (image.texture == texture) {
-        return image.width > 0.0f && image.height > 0.0f;
+        return image.width > 0.0F && image.height > 0.0F;
     }
 
     const std::pair<int, int> size = game.gpu->texture_size(texture);
@@ -104,7 +104,7 @@ void draw_sprite(engine::ui::frame_state &frame, const stage_image &image,
     style.tint = sprite_tint.scaled_alpha(paint.opacity);
     style.cover = false;
 
-    frame.draw->image(image.texture, box, style, 0.0f);
+    frame.draw->image(image.texture, box, style, 0.0F);
 }
 
 void draw_sprites(core::state &game, engine::ui::frame_state &frame,
@@ -123,7 +123,7 @@ void draw_sprites(core::state &game, engine::ui::frame_state &frame,
             slots.at(0));
 
         const bool has_previous = member.previous_expression.has_value() &&
-                                  member.expression_fade < 1.0f;
+                                  member.expression_fade < 1.0F;
 
         const float current_opacity =
             (has_previous ? member.alpha * member.expression_fade
@@ -167,9 +167,9 @@ void draw_menu_stage(core::state &game, engine::ui::frame_state &frame,
 }
 
 void draw_menu_stage_mask(engine::ui::frame_state &frame, float alpha) {
-    const float clamped = std::clamp(alpha, 0.0f, 1.0f);
+    const float clamped = std::clamp(alpha, 0.0F, 1.0F);
 
-    if (clamped <= 0.0f) {
+    if (clamped <= 0.0F) {
         return;
     }
 
@@ -178,7 +178,7 @@ void draw_menu_stage_mask(engine::ui::frame_state &frame, float alpha) {
                          .r = 0,
                          .g = 0,
                          .b = 0,
-                         .a = static_cast<std::uint8_t>(clamped * 255.0f),
+                         .a = static_cast<std::uint8_t>(clamped * 255.0F),
                      });
 }
 } // namespace manotete::game::ui

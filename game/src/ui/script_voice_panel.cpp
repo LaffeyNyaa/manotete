@@ -35,33 +35,33 @@ namespace {
 using engine::ui::corners;
 using engine::ui::row_height;
 
-constexpr float online_check_size = 24.0f;
-constexpr float online_row_gap = 10.0f;
+constexpr float online_check_size = 24.0F;
+constexpr float online_row_gap = 10.0F;
 
 constexpr float online_row_height =
-    online_check_size + 6.0f + row_height + online_row_gap;
+    online_check_size + 6.0F + row_height + online_row_gap;
 
-constexpr float tone_label_column = 56.0f;
-constexpr float tone_label_gap = 8.0f;
-constexpr float tone_row_gap = 9.0f;
-constexpr float tone_arrow_margin = 2.0f;
+constexpr float tone_label_column = 56.0F;
+constexpr float tone_label_gap = 8.0F;
+constexpr float tone_row_gap = 9.0F;
+constexpr float tone_arrow_margin = 2.0F;
 
-constexpr float voice_button_gap = 8.0f;
+constexpr float voice_button_gap = 8.0F;
 
 /** One generation button plus the gap below it. The measured height of the
     block is this step times the button count, so a button added to the drawing
     changes the scroll height through the numbers the cursor steps with. */
 constexpr float voice_button_step = row_height + voice_button_gap;
 
-constexpr float voice_button_rows = 4.0f;
+constexpr float voice_button_rows = 4.0F;
 
 /** The language readout is not a full row: it is a caption line plus the
     spacing that separates it from the tone row, kept as one band because the
     tone row can be absent while this spacing stays. */
-constexpr float language_line_height = 22.0f;
+constexpr float language_line_height = 22.0F;
 
-constexpr float language_line_gap = 12.0f;
-constexpr float language_section_gap = 9.0f;
+constexpr float language_line_gap = 12.0F;
+constexpr float language_section_gap = 9.0F;
 
 constexpr float language_band_height =
     language_line_height + language_line_gap + language_section_gap;
@@ -69,13 +69,13 @@ constexpr float language_band_height =
 struct online_row_fit {
     int label_size = 11;
     int caption_size = 11;
-    float label_width = 0.0f;
-    float caption_width = 0.0f;
+    float label_width = 0.0F;
+    float caption_width = 0.0F;
 };
 
 struct button_fit {
     int size = 11;
-    float width = 0.0f;
+    float width = 0.0F;
 };
 
 /** What one online row measures: its name and caption against the row width at
@@ -84,8 +84,8 @@ struct button_fit {
 struct online_row_inputs {
     std::string_view label;
     std::string_view caption;
-    float width = 0.0f;
-    float alpha = 0.0f;
+    float width = 0.0F;
+    float alpha = 0.0F;
 };
 
 /** The widget ids of one online row, bundled so the checkbox and the config
@@ -116,7 +116,7 @@ online_row_fit fit_online_row(frame_state &frame,
                 caption_size, engine::ui::theme::secondary.scaled_alpha(alpha),
                 text_align::Left, online_check_size));
 
-        if (online_check_size + 16.0f + label_width + caption_width <= width) {
+        if (online_check_size + 16.0F + label_width + caption_width <= width) {
             return {
                 .label_size = size,
                 .caption_size = caption_size,
@@ -149,7 +149,7 @@ button_fit fit_config_button(frame_state &frame, std::string_view label,
                              float width) {
     for (int size = 16; size > 11; --size) {
         const float measured =
-            button_width(frame, label, {.size = size, .padding = 8.0f});
+            button_width(frame, label, {.size = size, .padding = 8.0F});
 
         if (measured <= width) {
             return {.size = size, .width = measured};
@@ -159,7 +159,7 @@ button_fit fit_config_button(frame_state &frame, std::string_view label,
     return {
         .size = 11,
         .width = std::min(
-            width, button_width(frame, label, {.size = 11, .padding = 8.0f})),
+            width, button_width(frame, label, {.size = 11, .padding = 8.0F})),
     };
 }
 
@@ -198,7 +198,7 @@ void draw_online_row(frame_state &frame, core::state &game, float alpha,
 
     frame.text->draw(*frame.draw, caption,
                      {
-                         .x = check_box.right() + 8.0f,
+                         .x = check_box.right() + 8.0F,
                          .y = top,
                          .w = fit.caption_width,
                          .h = online_check_size,
@@ -222,7 +222,7 @@ void draw_online_row(frame_state &frame, core::state &game, float alpha,
 
     const rect config_box{
         .x = content.right() - config.width,
-        .y = top + online_check_size + 6.0f,
+        .y = top + online_check_size + 6.0F,
         .w = config.width,
         .h = row_height,
     };
@@ -401,21 +401,21 @@ bool tone_supported(const core::state &game) {
     is their sum and the drawing cursor steps by these same fields, so a row the
     panel draws is necessarily inside the region it was measured into. */
 struct voice_bands {
-    float header = 0.0f;
-    float online = 0.0f;
-    float language = 0.0f;
-    float tone = 0.0f;
-    float buttons = 0.0f;
-    float actions = 0.0f;
+    float header = 0.0F;
+    float online = 0.0F;
+    float language = 0.0F;
+    float tone = 0.0F;
+    float buttons = 0.0F;
+    float actions = 0.0F;
 };
 
 voice_bands measure_voice_bands(const core::state &game) {
     return {
         .header =
             section_margin_top + section_line_height + section_margin_bottom,
-        .online = online_row_height * 2.0f,
+        .online = online_row_height * 2.0F,
         .language = language_band_height,
-        .tone = tone_supported(game) ? row_height + tone_row_gap : 0.0f,
+        .tone = tone_supported(game) ? row_height + tone_row_gap : 0.0F,
         .buttons = voice_button_step * voice_button_rows,
         .actions = voice_actions_height(),
     };
@@ -426,7 +426,7 @@ voice_bands measure_voice_bands(const core::state &game) {
     the panel padding is needed on both ends or that line touches the border
     when the panel is scrolled all the way out. */
 float voice_content_height(const voice_bands &bands) {
-    return (panel_padding_y * 2.0f) + bands.header + bands.online +
+    return (panel_padding_y * 2.0F) + bands.header + bands.online +
            bands.language + bands.tone + bands.buttons + bands.actions;
 }
 
@@ -477,8 +477,8 @@ void draw_tone_row(core::state &game, frame_state &frame, const rect &view,
         },
         line != nullptr, true,
         {
-            .pad_left = 10.0f,
-            .pad_right = 26.0f,
+            .pad_left = 10.0F,
+            .pad_right = 26.0F,
             .arrow_right = tone_arrow_margin,
         },
         &state.dropdown_area);
@@ -510,13 +510,13 @@ void draw_right_column(core::state &game, frame_state &frame,
 
     const float inner_width =
         engine::ui::widget_detail::scroll_content_width(view, height) -
-        (panel_padding_x * 2.0f);
+        (panel_padding_x * 2.0F);
 
     const rect content{
         .x = view.x + panel_padding_x,
         .y = view.y + panel_padding_y,
-        .w = std::max(0.0f, inner_width),
-        .h = 0.0f,
+        .w = std::max(0.0F, inner_width),
+        .h = 0.0F,
     };
 
     const float offset = engine::ui::scroll_area(
@@ -551,7 +551,7 @@ void draw_right_column(core::state &game, frame_state &frame,
 
     y += bands.language;
 
-    if (bands.tone > 0.0f) {
+    if (bands.tone > 0.0F) {
         draw_tone_row(game, frame, view, state, line, content, y, alpha);
         y += bands.tone;
     } else {

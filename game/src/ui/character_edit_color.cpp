@@ -28,9 +28,9 @@ using engine::ui::text_align;
 using engine::ui::text_style;
 using engine::ui::widget_key;
 
-constexpr float channel_label_width = 24.0f;
-constexpr float channel_input_width = 76.0f;
-constexpr float channel_gap = 8.0f;
+constexpr float channel_label_width = 24.0F;
+constexpr float channel_input_width = 76.0F;
+constexpr float channel_gap = 8.0F;
 constexpr int label_size = 16;
 
 /** Draws centered text that may overflow its narrow column, so it must be
@@ -40,10 +40,10 @@ void centered_label(frame_state &frame, float center_x, const rect &row,
     const text_style style =
         engine::ui::make_text_style(size, engine::ui::theme::body_text);
 
-    const float width = frame.text->measure(text, style) + 4.0f;
+    const float width = frame.text->measure(text, style) + 4.0F;
 
     label(frame,
-          {.x = center_x - (width * 0.5f), .y = row.y, .w = width, .h = row.h},
+          {.x = center_x - (width * 0.5F), .y = row.y, .w = width, .h = row.h},
           text, size, tint, text_align::Center);
 }
 } // namespace
@@ -92,7 +92,7 @@ void draw_color_channels(core::state &game, frame_state &frame,
                            .h = engine::ui::row_height,
                        },
                        game.field_texts, *item.buffer, item.buffer->size() - 1,
-                       1.0f, engine::ui::text_charset::Digits)
+                       1.0F, engine::ui::text_charset::Digits)
                 .changed;
 
         if (changed) {
@@ -131,7 +131,7 @@ void draw_color_channels(core::state &game, frame_state &frame,
     x = control.x;
 
     for (const auto &channel : channels) {
-        centered_label(frame, x + (channel_label_width * 0.5f),
+        centered_label(frame, x + (channel_label_width * 0.5F),
                        {
                            .x = x,
                            .y = top,

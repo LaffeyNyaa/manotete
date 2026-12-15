@@ -9,10 +9,10 @@
 namespace manotete::game::ui {
 /** A scene card's rectangle and its state in the current view. */
 struct link_card {
-    float x = 0.0f;
-    float y = 0.0f;
-    float width = 0.0f;
-    float height = 0.0f;
+    float x = 0.0F;
+    float y = 0.0F;
+    float width = 0.0F;
+    float height = 0.0F;
     bool visible = false;
     bool ghost = false;
 };
@@ -26,8 +26,8 @@ struct link_request {
 
 /** A point on a link path. */
 struct link_anchor {
-    float x = 0.0f;
-    float y = 0.0f;
+    float x = 0.0F;
+    float y = 0.0F;
 };
 
 /** An axis-aligned link path. Consecutive points alternate axes. */

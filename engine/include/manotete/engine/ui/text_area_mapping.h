@@ -13,8 +13,8 @@ namespace manotete::engine::ui::text_detail {
     and the step between rows travel as one value, so neither can be swapped
     for the other or for a raw y coordinate. */
 struct row_grid {
-    float first_top = 0.0f;
-    float row_step = 0.0f;
+    float first_top = 0.0F;
+    float row_step = 0.0F;
 };
 
 /** The visual row whose band holds `y`, taken from the row tops the area
@@ -48,8 +48,8 @@ std::pair<std::size_t, std::size_t> word_at(const text_layout &layout,
 struct caret_spot {
     std::size_t row = 0;
     std::size_t column = 0;
-    float x = 0.0f;
-    float top = 0.0f;
+    float x = 0.0F;
+    float top = 0.0F;
 };
 
 caret_spot caret_spot_of(text_engine &engine, const text_layout &layout,

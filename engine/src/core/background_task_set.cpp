@@ -43,7 +43,7 @@ bool background_task_set::start(job work) {
     const std::scoped_lock lock(impl_->guard);
 
     try {
-        impl_->entries.reserve(impl_->entries.size() + 1u);
+        impl_->entries.reserve(impl_->entries.size() + 1U);
     } catch (...) {
         return false;
     }

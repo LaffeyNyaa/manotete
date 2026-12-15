@@ -17,7 +17,7 @@ using engine::ui::color;
 using engine::ui::corners;
 using engine::ui::widget_state;
 
-constexpr float arrow_width = 30.0f;
+constexpr float arrow_width = 30.0F;
 
 color with_state(const color &base, const color &hover, const color &press,
                  float hover_amount, float press_amount) {
@@ -60,7 +60,7 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
         open = !open;
     }
 
-    const float on = std::clamp(state.enabled, 0.0f, 1.0f);
+    const float on = std::clamp(state.enabled, 0.0F, 1.0F);
 
     color face =
         with_state(engine::ui::theme::control, engine::ui::theme::control_hover,
@@ -94,11 +94,11 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
     frame.draw->stroke(box, line.scaled_alpha(alpha), radius,
                        engine::ui::theme::stroke);
 
-    const rect label_box = box.inset(engine::ui::theme::stroke, 0.0f,
-                                     engine::ui::theme::stroke, 0.0f);
+    const rect label_box = box.inset(engine::ui::theme::stroke, 0.0F,
+                                     engine::ui::theme::stroke, 0.0F);
 
-    const rect text_box = centered ? label_box.inset(insets.pad_left, 0.0f,
-                                                     insets.pad_right, 0.0f)
+    const rect text_box = centered ? label_box.inset(insets.pad_left, 0.0F,
+                                                     insets.pad_right, 0.0F)
                                    : label_box;
 
     const text_align align = centered ? text_align::Center : text_align::Left;
@@ -125,11 +125,11 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
 
     const float reveal = frame.state(id).reveal;
 
-    if (panel_area != nullptr && (open || reveal > 0.0f)) {
+    if (panel_area != nullptr && (open || reveal > 0.0F)) {
         *panel_area = engine::ui::dropdown_panel_box(frame, box, count, reveal);
     }
 
-    if (!open && reveal <= 0.0f) {
+    if (!open && reveal <= 0.0F) {
         engine::ui::scroll_reset(frame, id);
     }
 }
@@ -208,9 +208,9 @@ void close_scrolled_dropdown(const dropdown_clip &clip, bool &open) {
 
 float chrome_section_title(frame_state &frame, const rect &box,
                            std::string_view title, float alpha) {
-    const float offset = (box.h - 20.0f) * 0.5f;
+    const float offset = (box.h - 20.0F) * 0.5F;
 
-    frame.draw->fill({.x = box.x, .y = box.y + offset, .w = 3.0f, .h = 24.0f},
+    frame.draw->fill({.x = box.x, .y = box.y + offset, .w = 3.0F, .h = 24.0F},
                      engine::ui::theme::accent.scaled_alpha(alpha));
 
     text_style style = engine::ui::make_text_style(
@@ -219,7 +219,7 @@ float chrome_section_title(frame_state &frame, const rect &box,
 
     frame.text->draw(
         *frame.draw, title,
-        {.x = box.x + 13.0f, .y = box.y, .w = box.w - 13.0f, .h = box.h},
+        {.x = box.x + 13.0F, .y = box.y, .w = box.w - 13.0F, .h = box.h},
         style);
 
     return box.h;

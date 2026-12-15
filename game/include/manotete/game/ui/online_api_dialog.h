@@ -28,7 +28,7 @@ enum class online_config_dialog : std::uint8_t { Tts, Mt, Bots };
 struct online_config_modal {
     bool open = false;
     bool closing = false;
-    float fade = 0.0f;
+    float fade = 0.0F;
     bool provider_open = false;
     int provider_index = 0;
     bool model_open = false;
@@ -41,9 +41,9 @@ struct online_config_modal {
 struct online_voices_modal {
     bool open = false;
     bool closing = false;
-    float fade = 0.0f;
+    float fade = 0.0F;
     bool confirm_open = false;
-    float confirm_fade = 0.0f;
+    float confirm_fade = 0.0F;
     std::string api_key;
     std::vector<std::string> ids;
     std::vector<std::unique_ptr<online_voice_job>> jobs;

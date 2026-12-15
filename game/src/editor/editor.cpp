@@ -68,7 +68,7 @@ void set_message(char *message, std::string_view text) {
         return;
     }
 
-    engine::core::utf8_prefix(text, core::message_capacity - 1u, message,
+    engine::core::utf8_prefix(text, core::message_capacity - 1U, message,
                               core::message_capacity);
 }
 

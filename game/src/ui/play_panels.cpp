@@ -47,18 +47,18 @@ using engine::ui::corners;
 using engine::ui::text_align;
 using engine::ui::text_style;
 
-constexpr float overlay_body_gap = 12.0f;
+constexpr float overlay_body_gap = 12.0F;
 
-constexpr float empty_line_height = 28.0f;
+constexpr float empty_line_height = 28.0F;
 
-constexpr float character_column_width = 160.0f;
-constexpr float character_column_margin = 12.0f;
-constexpr float character_row_margin = 16.0f;
-constexpr float character_card_height = 242.0f;
-constexpr float character_fit_width = 158.0f;
-constexpr float character_fit_height = 238.0f;
-constexpr float character_bar_height = 28.0f;
-constexpr float character_nickname_height = 24.0f;
+constexpr float character_column_width = 160.0F;
+constexpr float character_column_margin = 12.0F;
+constexpr float character_row_margin = 16.0F;
+constexpr float character_card_height = 242.0F;
+constexpr float character_fit_width = 158.0F;
+constexpr float character_fit_height = 238.0F;
+constexpr float character_bar_height = 28.0F;
+constexpr float character_nickname_height = 24.0F;
 
 /** How many cards of `character_column_width` fit across `available`, never
     fewer than one column. */
@@ -70,7 +70,7 @@ int character_columns(float available) {
 }
 
 void draw_dim(frame_state &frame, float opacity) {
-    if (opacity <= 0.0f) {
+    if (opacity <= 0.0F) {
         return;
     }
 
@@ -158,19 +158,19 @@ void draw_portrait(core::state &game, frame_state &frame, play_state &state,
         };
     }
 
-    if (image.width <= 0.0f || image.height <= 0.0f) {
+    if (image.width <= 0.0F || image.height <= 0.0F) {
         return;
     }
 
     const float scale = std::min(character_fit_width / image.width,
                                  character_fit_height / image.height);
 
-    const float width = std::max(1.0f, std::floor(image.width * scale));
-    const float height = std::max(1.0f, std::floor(image.height * scale));
+    const float width = std::max(1.0F, std::floor(image.width * scale));
+    const float height = std::max(1.0F, std::floor(image.height * scale));
 
     const rect image_box{
-        .x = content.x + std::round((content.w - width) * 0.5f),
-        .y = content.y + std::round((content.h - height) * 0.5f),
+        .x = content.x + std::round((content.w - width) * 0.5F),
+        .y = content.y + std::round((content.h - height) * 0.5F),
         .w = width,
         .h = height,
     };
@@ -181,7 +181,7 @@ void draw_portrait(core::state &game, frame_state &frame, play_state &state,
         engine::ui::color{.r = 255, .g = 255, .b = 255, .a = 255}.scaled_alpha(
             opacity);
 
-    frame.draw->image(image.texture, image_box, picture, 0.0f);
+    frame.draw->image(image.texture, image_box, picture, 0.0F);
 }
 
 void draw_characters(core::state &game, frame_state &frame, play_state &state,
@@ -272,8 +272,8 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
         const rect content{
             .x = card.x + engine::ui::theme::stroke,
             .y = card.y + engine::ui::theme::stroke,
-            .w = card.w - (engine::ui::theme::stroke * 2.0f),
-            .h = card.h - (engine::ui::theme::stroke * 2.0f),
+            .w = card.w - (engine::ui::theme::stroke * 2.0F),
+            .h = card.h - (engine::ui::theme::stroke * 2.0F),
         };
 
         draw_portrait(game, frame, state, player, content, opacity);
@@ -286,10 +286,10 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
         };
 
         const corners bar_radius{
-            .top_left = 0.0f,
-            .top_right = 0.0f,
-            .bottom_right = engine::ui::theme::card_radius - 1.0f,
-            .bottom_left = engine::ui::theme::card_radius - 1.0f,
+            .top_left = 0.0F,
+            .top_right = 0.0F,
+            .bottom_right = engine::ui::theme::card_radius - 1.0F,
+            .bottom_left = engine::ui::theme::card_radius - 1.0F,
         };
 
         frame.draw->fill_rounded(
@@ -429,14 +429,14 @@ void reset_hidden_modals(play::room &room, play_state &state) {
 /** The admin panel, guarded against the modals that stack above it. */
 void draw_admin_layer(core::state &game, frame_state &frame, play_state &state,
                       const panel_flags &flags) {
-    if (state.admin.current <= 0.0f) {
+    if (state.admin.current <= 0.0F) {
         return;
     }
 
     std::optional<input_block> modal_guard;
 
     if (flags.login || flags.kick || flags.broadcast || flags.bots ||
-        flags.bots_add || state.script.current > 0.0f) {
+        flags.bots_add || state.script.current > 0.0F) {
         modal_guard.emplace(frame);
     }
 
@@ -586,7 +586,7 @@ void draw_play_panels(core::state &game, frame_state &frame,
     };
 
     for (const overlay_entry &entry : overlays) {
-        entry.value->target = *entry.open ? 1.0f : 0.0f;
+        entry.value->target = *entry.open ? 1.0F : 0.0F;
     }
 
     for (const overlay_entry &entry : overlays) {
@@ -617,7 +617,7 @@ void draw_play_panels(core::state &game, frame_state &frame,
     };
 
     for (const panel_entry &entry : panels) {
-        if (entry.value->current <= 0.0f) {
+        if (entry.value->current <= 0.0F) {
             continue;
         }
 
@@ -627,7 +627,7 @@ void draw_play_panels(core::state &game, frame_state &frame,
 
     draw_admin_layer(game, frame, state, flags);
 
-    if (state.admin_login.current > 0.0f) {
+    if (state.admin_login.current > 0.0F) {
         frame.popups.emplace_back([&game, &frame, &state, login_open,
                                    focus = login_open && !login_was_open] {
             draw_login_modal(game, frame, state, login_open, focus);
@@ -671,7 +671,7 @@ void draw_play_panels(core::state &game, frame_state &frame,
     };
 
     for (const modal_entry &entry : modals) {
-        if (entry.value->current <= 0.0f) {
+        if (entry.value->current <= 0.0F) {
             continue;
         }
 

@@ -14,7 +14,7 @@ namespace {
     represents the utterance rather than one consonant blip. */
 std::size_t measure_span_samples(std::uint32_t sample_rate,
                                  std::uint32_t milliseconds) {
-    return static_cast<std::size_t>(sample_rate) * milliseconds / 1000u;
+    return static_cast<std::size_t>(sample_rate) * milliseconds / 1000U;
 }
 
 /** Turns the accumulated measurement into the utterance's one gain: target
@@ -41,7 +41,7 @@ double lock_measured_gain(const voice_loudness_lock &state) {
 float normalize_voice_chunk(voice_loudness_lock &lock,
                             std::span<std::int16_t> pcm,
                             std::uint32_t sample_rate, bool closing) {
-    if (pcm.empty() || sample_rate == 0u) {
+    if (pcm.empty() || sample_rate == 0U) {
         return lock.gain;
     }
 

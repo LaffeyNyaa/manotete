@@ -44,24 +44,24 @@ using engine::ui::widget_key;
 
 constexpr float pi = std::numbers::pi_v<float>;
 
-constexpr float body_top_gap = 16.0f;
-constexpr float panel_padding = 16.0f;
+constexpr float body_top_gap = 16.0F;
+constexpr float panel_padding = 16.0F;
 
-constexpr float preview_width = 384.0f;
-constexpr float preview_height = 216.0f;
-constexpr float preview_radius = 10.0f;
-constexpr float import_height = 38.0f;
-constexpr float checkbox_size = 24.0f;
+constexpr float preview_width = 384.0F;
+constexpr float preview_height = 216.0F;
+constexpr float preview_radius = 10.0F;
+constexpr float import_height = 38.0F;
+constexpr float checkbox_size = 24.0F;
 
-constexpr float section_gap = 20.0f;
+constexpr float section_gap = 20.0F;
 
 struct scene_layout {
     rect panel;
     rect inner;
     rect scroll;
-    float content_x = 0.0f;
-    float content_w = 0.0f;
-    float content_top = 0.0f;
+    float content_x = 0.0F;
+    float content_w = 0.0F;
+    float content_top = 0.0F;
 };
 
 scene_layout measure_layout(const frame_state &frame) {
@@ -70,15 +70,15 @@ scene_layout measure_layout(const frame_state &frame) {
     layout.inner = layout.panel.inset(engine::ui::theme::stroke);
     layout.content_x = layout.inner.x + panel_padding;
 
-    layout.content_w = layout.inner.w - (panel_padding * 2.0f);
+    layout.content_w = layout.inner.w - (panel_padding * 2.0F);
 
     layout.content_top = layout.inner.y + panel_padding;
 
     layout.scroll = {
         .x = layout.content_x,
-        .y = layout.inner.y - 2.0f,
+        .y = layout.inner.y - 2.0F,
         .w = layout.inner.right() - layout.content_x,
-        .h = layout.inner.h + 1.0f,
+        .h = layout.inner.h + 1.0F,
     };
 
     return layout;
@@ -97,7 +97,7 @@ void sync_fields(scene_state &view, const data::scene &item) {
     store_formatted(view.z, "{:.2f}", static_cast<double>(item.position.at(2)));
 
     store_formatted(view.yaw, "{:.1f}",
-                    static_cast<double>(item.yaw * 180.0f / pi));
+                    static_cast<double>(item.yaw * 180.0F / pi));
 }
 
 void apply_position(core::state &game, data::map &map_data, data::scene &item,
@@ -105,7 +105,7 @@ void apply_position(core::state &game, data::map &map_data, data::scene &item,
     const std::optional<float> value = editor::parse_finite_float(text);
 
     if (!value.has_value() ||
-        !(std::fabs(*value - item.position.at(axis)) > 0.0001f)) {
+        !(std::fabs(*value - item.position.at(axis)) > 0.0001F)) {
         return;
     }
 
@@ -119,11 +119,11 @@ void apply_yaw(core::state &game, data::map &map_data, data::scene &item,
     const std::optional<float> degrees = editor::parse_finite_float(text);
 
     if (!degrees.has_value() ||
-        !(std::fabs(*degrees - (item.yaw * 180.0f / pi)) > 0.0001f)) {
+        !(std::fabs(*degrees - (item.yaw * 180.0F / pi)) > 0.0001F)) {
         return;
     }
 
-    item.yaw = *degrees * pi / 180.0f;
+    item.yaw = *degrees * pi / 180.0F;
     std::ignore = game.data->map_save(map_data);
 }
 
@@ -241,12 +241,12 @@ void draw_preview(core::state &game, frame_state &frame, scene_state &view,
     const float scale =
         std::min(fit_area.w / fit_width, fit_area.h / fit_height);
 
-    const float image_w = std::max(1.0f, std::round(fit_width * scale));
-    const float image_h = std::max(1.0f, std::round(fit_height * scale));
+    const float image_w = std::max(1.0F, std::round(fit_width * scale));
+    const float image_h = std::max(1.0F, std::round(fit_height * scale));
 
     const rect target{
-        .x = inner.x + std::round((inner.w - image_w) * 0.5f),
-        .y = inner.y + std::round((inner.h - image_h) * 0.5f),
+        .x = inner.x + std::round((inner.w - image_w) * 0.5F),
+        .y = inner.y + std::round((inner.h - image_h) * 0.5F),
         .w = image_w,
         .h = image_h,
     };
@@ -258,7 +258,7 @@ void draw_preview(core::state &game, frame_state &frame, scene_state &view,
         .r = 255,
         .g = 255,
         .b = 255,
-        .a = static_cast<std::uint8_t>(view.preview_fade.current * 255.0f),
+        .a = static_cast<std::uint8_t>(view.preview_fade.current * 255.0F),
     };
 
     frame.draw->image(texture, target, style, aspect);
@@ -269,13 +269,13 @@ void draw_music_row(core::state &game, frame_state &frame, scene_state &view,
                     float top, panel_block &covered) {
     const row_boxes row = split_row(area, top);
 
-    field_label(frame, row.label, tr(engine::i18n::key::sceneMusic), 1.0f,
+    field_label(frame, row.label, tr(engine::i18n::key::sceneMusic), 1.0F,
                 field_caption_shift);
 
     const widget_id id = widget_key("dd-music");
 
     // The option labels are only needed while the panel is open or fading.
-    if (!view.music_open && frame.state(id).reveal <= 0.0f) {
+    if (!view.music_open && frame.state(id).reveal <= 0.0F) {
         engine::ui::dropdown_button(frame, id, row.control,
                                     music_label(map_data, item),
                                     view.music_open);
@@ -310,7 +310,7 @@ void draw_echo_row(core::state &game, frame_state &frame, data::map &map_data,
                    data::scene &item, const rect &area, float top) {
     const row_boxes row = split_row(area, top);
 
-    field_label(frame, row.label, tr(engine::i18n::key::sceneIndoorEcho), 1.0f,
+    field_label(frame, row.label, tr(engine::i18n::key::sceneIndoorEcho), 1.0F,
                 field_caption_shift);
 
     const rect row_box{
@@ -330,7 +330,7 @@ void draw_echo_row(core::state &game, frame_state &frame, data::map &map_data,
 
     const rect box{
         .x = row.control.x,
-        .y = row.control.y + ((row.control.h - checkbox_size) * 0.5f),
+        .y = row.control.y + ((row.control.h - checkbox_size) * 0.5F),
         .w = checkbox_size,
         .h = checkbox_size,
     };
@@ -353,8 +353,8 @@ void sync_scene_switch(core::state &game, frame_state &frame, scene_state &view,
 
         view.synced_scene = editor.scene_index;
         view.preview_ready = false;
-        view.preview_fade.current = 0.0f;
-        view.preview_fade.target = 0.0f;
+        view.preview_fade.current = 0.0F;
+        view.preview_fade.target = 0.0F;
         view.adjacent = {};
         view.adjacent_open = false;
         sync_fields(view, item);
@@ -375,7 +375,7 @@ void handle_scene_escape(core::state &game, frame_state &frame,
 
     if (blocking) {
         // A dialog that is still fading in or out takes no input.
-        if (editor.adjacent_add_open && view.adjacent_modal.current >= 1.0f) {
+        if (editor.adjacent_add_open && view.adjacent_modal.current >= 1.0F) {
             close_adjacent_dialog(game, view);
         }
 
@@ -422,14 +422,14 @@ void draw_scene_edit(core::state &game) {
 
     sync_scene_switch(game, frame, view, editor, *item);
 
-    view.preview_fade.target = view.preview_ready ? 1.0f : 0.0f;
+    view.preview_fade.target = view.preview_ready ? 1.0F : 0.0F;
     advance_fade(frame, view.preview_fade);
 
-    view.adjacent_modal.target = editor.adjacent_add_open ? 1.0f : 0.0f;
+    view.adjacent_modal.target = editor.adjacent_add_open ? 1.0F : 0.0F;
     advance_fade(frame, view.adjacent_modal);
 
     const bool blocking =
-        editor.adjacent_add_open || view.adjacent_modal.current > 0.0f;
+        editor.adjacent_add_open || view.adjacent_modal.current > 0.0F;
 
     handle_scene_escape(game, frame, editor, view, blocking);
 
@@ -475,7 +475,7 @@ void draw_scene_edit(core::state &game) {
         image_section_top + section_height + std::max(section_after, row_gap);
 
     const float preview_box_height =
-        preview_height + (engine::ui::theme::stroke * 2.0f);
+        preview_height + (engine::ui::theme::stroke * 2.0F);
 
     const float import_top = preview_top + preview_box_height + row_gap;
 
@@ -503,7 +503,7 @@ void draw_scene_edit(core::state &game) {
     const float initial_height =
         adjacent_section_top +
         adjacent_panel_height(frame, *item, content_full) +
-        (panel_padding * 2.0f);
+        (panel_padding * 2.0F);
 
     // The rows clear the scrollbar gutter only while the bar actually exists,
     // so a list that fits keeps its full width instead of a dead right band.
@@ -514,7 +514,7 @@ void draw_scene_edit(core::state &game) {
 
     const float content_height =
         adjacent_section_top + adjacent_panel_height(frame, *item, content_w) +
-        (panel_padding * 2.0f);
+        (panel_padding * 2.0F);
 
     if (view.adjacent.dragging && view.adjacent.touch_drag) {
         frame.touch.panning = false;
@@ -526,16 +526,16 @@ void draw_scene_edit(core::state &game) {
 
     const rect area{
         .x = layout.content_x,
-        .y = 0.0f,
+        .y = 0.0F,
         .w = content_w,
-        .h = 0.0f,
+        .h = 0.0F,
     };
 
     const float origin = layout.content_top - offset;
 
     const row_boxes name_row = split_row(area, origin + name_top);
 
-    field_label(frame, name_row.label, tr(engine::i18n::key::sceneName), 1.0f,
+    field_label(frame, name_row.label, tr(engine::i18n::key::sceneName), 1.0F,
                 field_caption_shift);
 
     const engine::ui::text_input_result name_result =
@@ -561,8 +561,8 @@ void draw_scene_edit(core::state &game) {
     const rect preview_box{
         .x = layout.content_x,
         .y = origin + preview_top,
-        .w = preview_w + (engine::ui::theme::stroke * 2.0f),
-        .h = preview_h + (engine::ui::theme::stroke * 2.0f),
+        .w = preview_w + (engine::ui::theme::stroke * 2.0F),
+        .h = preview_h + (engine::ui::theme::stroke * 2.0F),
     };
 
     draw_preview(game, frame, view, preview_box, *item);
@@ -603,7 +603,7 @@ void draw_scene_edit(core::state &game) {
 
     const row_boxes x_row = split_row(area, origin + x_top);
 
-    field_label(frame, x_row.label, tr(engine::i18n::key::scenePositionX), 1.0f,
+    field_label(frame, x_row.label, tr(engine::i18n::key::scenePositionX), 1.0F,
                 field_caption_shift);
 
     const engine::ui::text_input_result x_result = text_field(
@@ -611,7 +611,7 @@ void draw_scene_edit(core::state &game) {
 
     const row_boxes y_row = split_row(area, origin + y_top);
 
-    field_label(frame, y_row.label, tr(engine::i18n::key::scenePositionY), 1.0f,
+    field_label(frame, y_row.label, tr(engine::i18n::key::scenePositionY), 1.0F,
                 field_caption_shift);
 
     const engine::ui::text_input_result y_result = text_field(
@@ -619,7 +619,7 @@ void draw_scene_edit(core::state &game) {
 
     const row_boxes z_row = split_row(area, origin + z_top);
 
-    field_label(frame, z_row.label, tr(engine::i18n::key::scenePositionZ), 1.0f,
+    field_label(frame, z_row.label, tr(engine::i18n::key::scenePositionZ), 1.0F,
                 field_caption_shift);
 
     const engine::ui::text_input_result z_result = text_field(
@@ -627,7 +627,7 @@ void draw_scene_edit(core::state &game) {
 
     const row_boxes yaw_row = split_row(area, origin + yaw_top);
 
-    field_label(frame, yaw_row.label, tr(engine::i18n::key::sceneFacing), 1.0f,
+    field_label(frame, yaw_row.label, tr(engine::i18n::key::sceneFacing), 1.0F,
                 field_caption_shift);
 
     const engine::ui::text_input_result yaw_result =
@@ -672,7 +672,7 @@ void draw_scene_edit(core::state &game) {
     outside.reset();
     guard.reset();
 
-    if (view.adjacent_modal.current > 0.0f) {
+    if (view.adjacent_modal.current > 0.0F) {
         draw_adjacent_modal(game, frame, view);
     }
 }

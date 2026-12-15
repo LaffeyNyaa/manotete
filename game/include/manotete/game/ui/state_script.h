@@ -38,11 +38,11 @@ enum class preview_black_phase : std::uint8_t { None, Cover, Hold, Reveal };
 
 struct preview_black {
     preview_black_phase phase = preview_black_phase::None;
-    float alpha = 0.0f;
+    float alpha = 0.0F;
 
     /** Seconds spent fully black; the mask never reveals earlier, so both ends
         of a preview hold black for at least a second. */
-    float held = 0.0f;
+    float held = 0.0F;
 
     /** Set once the preview is leaving, so the mask closes and reveals the
         editor again before the preview resets itself. */
@@ -60,7 +60,7 @@ enum class stage_fade_phase : std::uint8_t { None, In, Out };
 /** The outgoing scene kept visible while a stage fade reaches black. */
 struct stage_fade {
     stage_fade_phase phase = stage_fade_phase::None;
-    float alpha = 0.0f;
+    float alpha = 0.0F;
 
     /** Frames elapsed in the current direction of the export render, so the
         offscreen preview fades on the same frame counts as the timeline. */
@@ -95,12 +95,12 @@ struct script_stage_actor {
         out with it. */
     bool previous_same_character = false;
 
-    float expression_fade = 1.0f;
-    float alpha = 0.0f;
-    float target_alpha = 0.0f;
-    float x = 0.5f;
-    float x_velocity = 0.0f;
-    float target_x = 0.5f;
+    float expression_fade = 1.0F;
+    float alpha = 0.0F;
+    float target_alpha = 0.0F;
+    float x = 0.5F;
+    float x_velocity = 0.0F;
+    float target_x = 0.5F;
     int width = 0;
     int height = 0;
     int previous_width = 0;
@@ -135,9 +135,9 @@ struct video_export_session {
 
     /** Settings dialog and progress overlay opacity: both fade in when they
         appear and fade out before they close, so neither pops. */
-    fade settings{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade settings{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
 
-    fade progress{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade progress{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
 
     /** The title the progress dialog shows, held from its last running phase
         so the closing fade keeps its wording instead of following the phase a
@@ -147,14 +147,14 @@ struct video_export_session {
     /** Highest fraction the progress bar has shown, so a cancel or failure
         holds it where the job stopped while the dialog fades out instead of
         snapping back to zero. */
-    float shown = 0.0f;
+    float shown = 0.0F;
 
     /** Set while the chosen path already exists and the export waits for the
         overwrite confirmation, so the prompt survives frames and fades with
         the settings dialog. */
     bool overwrite_pending = false;
 
-    fade overwrite{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade overwrite{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
 };
 
 /** The speaker cards' dropdown labels, rebuilt only when their source changed:
@@ -293,36 +293,36 @@ struct script_state {
     int preview_typer_frames = 0;
     int preview_voice_frames = 0;
     int preview_delay_frames = 0;
-    float preview_timer = 0.0f;
+    float preview_timer = 0.0F;
 
     /** The script scene the preview voice is treated as spoken in, so its
         reverberation matches the played stage. */
     int voice_source_scene = -1;
 
     voice_preview_mode voice_mode = voice_preview_mode::None;
-    float voice_remaining = 0.0f;
+    float voice_remaining = 0.0F;
     engine::gpu::texture_id background_texture = engine::gpu::texture_none;
     int background_width = 0;
     int background_height = 0;
-    float saved_hold = 0.0f;
+    float saved_hold = 0.0F;
     int delete_target = 0;
 
     /** The pointer position that last changed the chrome visibility. */
-    float chrome_mouse_x = 0.0f;
+    float chrome_mouse_x = 0.0F;
 
-    float chrome_mouse_y = 0.0f;
-    fade chrome{.current = 1.0f, .target = 1.0f, .speed = 8.0f};
-    fade message_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
-    fade delete_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    float chrome_mouse_y = 0.0F;
+    fade chrome{.current = 1.0F, .target = 1.0F, .speed = 8.0F};
+    fade message_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade delete_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
 
     /** The script list's creation dialog, map binding and edit buffer. */
-    fade create_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade create_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
 
     /** The script list's rename dialog and its edit buffer. */
-    fade rename_modal{.current = 0.0f, .target = 0.0f, .speed = 8.0f};
+    fade rename_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
 
     /** The "saved" readout and the pending delete confirmation. */
-    fade saved{.current = 0.0f, .target = 0.0f, .speed = 6.0f};
+    fade saved{.current = 0.0F, .target = 0.0F, .speed = 6.0F};
 
     preview_black black;
 

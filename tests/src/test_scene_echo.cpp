@@ -32,10 +32,10 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
             map &created = user_store.map_create();
 
             created.scene_add("quiet",
-                              {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
+                              {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
 
             created.scene_add("hall",
-                              {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
+                              {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
 
             created.scenes.at(0).indoor_echo = true;
             std::ignore = user_store.map_save(created);
@@ -72,10 +72,10 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
             map &level = source.map_create();
 
             level.scene_add("quiet",
-                            {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
+                            {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
 
             level.scene_add("hall",
-                            {.position = {0.0f, 0.0f, 0.0f}, .yaw = 0.0f});
+                            {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
 
             level.scenes.at(0).indoor_echo = true;
             std::ignore = source.map_save(level);

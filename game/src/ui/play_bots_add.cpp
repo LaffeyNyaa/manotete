@@ -34,18 +34,18 @@ using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
-constexpr float bots_add_window_width = 520.0f;
+constexpr float bots_add_window_width = 520.0F;
 
 /** The add window grew past the unframed list's height so the framed role list
     keeps the old visible row count once the top gap and the frame's padding
     moved in. */
-constexpr float bots_add_window_height = 456.0f;
+constexpr float bots_add_window_height = 456.0F;
 
-constexpr float bots_dot_size = 12.0f;
+constexpr float bots_dot_size = 12.0F;
 
 /** The gap between the framed role list and the denial line below it in the
     add window. */
-constexpr float bots_list_denial_gap = 12.0f;
+constexpr float bots_list_denial_gap = 12.0F;
 
 std::string_view bot_denial_label(net::bot_add_reason reason) {
     switch (reason) {
@@ -134,7 +134,7 @@ void draw_role_rows(frame_state &frame, play_state &state,
 
         const rect dot{
             .x = row_box.x + bots_text_padding,
-            .y = row_box.y + ((engine::ui::row_height - bots_dot_size) * 0.5f),
+            .y = row_box.y + ((engine::ui::row_height - bots_dot_size) * 0.5F),
             .w = bots_dot_size,
             .h = bots_dot_size,
         };
@@ -202,7 +202,7 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
     const float opacity = engine::ui::modal_alpha(state.bots_add.current);
 
     const bool ready =
-        open && state.bots_add.current >= 1.0f && state.bots_add.target >= 1.0f;
+        open && state.bots_add.current >= 1.0F && state.bots_add.target >= 1.0F;
 
     const engine::ui::modal_scope guard{frame, opacity, !ready};
 
@@ -252,12 +252,12 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
 
     text_style denial_style;
 
-    float denial_height = 0.0f;
+    float denial_height = 0.0F;
 
     if (!denial.empty()) {
         denial_style = engine::ui::make_text_style(
             theme::small_size, theme::secondary.scaled_alpha(opacity),
-            text_align::Left, 0.0f);
+            text_align::Left, 0.0F);
 
         denial_style.wrap = true;
 
@@ -266,7 +266,7 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
     }
 
     const float denial_block =
-        denial.empty() ? 0.0f : denial_height + bots_list_denial_gap;
+        denial.empty() ? 0.0F : denial_height + bots_list_denial_gap;
 
     const rect list_box{
         .x = body.x,

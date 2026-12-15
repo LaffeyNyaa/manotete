@@ -35,33 +35,33 @@ namespace theme = engine::ui::theme;
 
 /** The document pane takes the remaining width, so the list keeps a fixed share
     and long lines can never squeeze it to an unreadable width. */
-constexpr float left_share = 0.3f;
+constexpr float left_share = 0.3F;
 
-constexpr float body_gap = 16.0f;
-constexpr float column_gap = 16.0f;
-constexpr float panel_padding = 16.0f;
+constexpr float body_gap = 16.0F;
+constexpr float column_gap = 16.0F;
+constexpr float panel_padding = 16.0F;
 
-constexpr float row_height = 38.0f;
-constexpr float list_row_gap = 4.0f;
-constexpr float row_text_padding = 12.0f;
-constexpr float version_height = 20.0f;
-constexpr float version_gap = 12.0f;
-constexpr float version_label_gap = 8.0f;
-constexpr float document_title_height = 30.0f;
-constexpr float document_title_gap = 10.0f;
-constexpr float document_rule_gap = 10.0f;
-constexpr float document_rule_width = 1.0f;
-constexpr float document_spdx_gap = 16.0f;
+constexpr float row_height = 38.0F;
+constexpr float list_row_gap = 4.0F;
+constexpr float row_text_padding = 12.0F;
+constexpr float version_height = 20.0F;
+constexpr float version_gap = 12.0F;
+constexpr float version_label_gap = 8.0F;
+constexpr float document_title_height = 30.0F;
+constexpr float document_title_gap = 10.0F;
+constexpr float document_rule_gap = 10.0F;
+constexpr float document_rule_width = 1.0F;
+constexpr float document_spdx_gap = 16.0F;
 
 /** Upper bound on the share of the title row the license identifier may take,
     so a long expression can never push the component name off the pane. */
-constexpr float document_spdx_share = 0.55f;
+constexpr float document_spdx_share = 0.55F;
 
-constexpr float body_line_gap = 3.0f;
+constexpr float body_line_gap = 3.0F;
 
 /** 1.45 times the body size, which keeps license prose readable without letting
     a single document grow to a screen and a half. */
-constexpr float body_line_height = 27.5f;
+constexpr float body_line_height = 27.5F;
 
 constexpr int row_font = 18;
 constexpr int body_font = 19;
@@ -231,7 +231,7 @@ bool draw_row(frame_state &frame, widget_id id, const rect &box,
     style.ellipsis = true;
 
     frame.text->draw(*frame.draw, label,
-                     box.inset(row_text_padding, 0.0f, row_text_padding, 0.0f),
+                     box.inset(row_text_padding, 0.0F, row_text_padding, 0.0F),
                      style);
 
     return pressed;
@@ -242,7 +242,7 @@ bool draw_row(frame_state &frame, widget_id id, const rect &box,
     text. */
 void reset_text_scroll(frame_state &frame, about_state &state) {
     engine::ui::scroll_reset(frame, widget_key("about-text"));
-    state.text_scroll = 0.0f;
+    state.text_scroll = 0.0F;
 }
 
 void draw_version(frame_state &frame, const rect &box,
@@ -275,24 +275,24 @@ void update_document(about_state &state) {
         state.document = wanted;
         state.document_ready = false;
         state.document_phase = about_document_phase::In;
-        state.document_fade.target = 1.0f;
-        state.document_fade.speed = 1.0f / about_document_fade_in_seconds;
+        state.document_fade.target = 1.0F;
+        state.document_fade.speed = 1.0F / about_document_fade_in_seconds;
     } else if (wanted != state.document) {
-        if (state.document_fade.current <= 0.0f) {
+        if (state.document_fade.current <= 0.0F) {
             state.document = wanted;
             state.document_ready = false;
             state.document_phase = about_document_phase::In;
-            state.document_fade.target = 1.0f;
-            state.document_fade.speed = 1.0f / about_document_fade_in_seconds;
+            state.document_fade.target = 1.0F;
+            state.document_fade.speed = 1.0F / about_document_fade_in_seconds;
         } else {
             state.document_phase = about_document_phase::Out;
-            state.document_fade.target = 0.0f;
-            state.document_fade.speed = 1.0f / about_document_fade_out_seconds;
+            state.document_fade.target = 0.0F;
+            state.document_fade.speed = 1.0F / about_document_fade_out_seconds;
         }
     } else if (state.document_phase == about_document_phase::Out) {
         state.document_phase = about_document_phase::In;
-        state.document_fade.target = 1.0f;
-        state.document_fade.speed = 1.0f / about_document_fade_in_seconds;
+        state.document_fade.target = 1.0F;
+        state.document_fade.speed = 1.0F / about_document_fade_in_seconds;
     }
 
     if (state.document_phase == about_document_phase::In &&
@@ -311,7 +311,7 @@ void build_document(about_state &state) {
                                        : about::format_license(body);
 
     state.document_ready = true;
-    state.document_text_width = 0.0f;
+    state.document_text_width = 0.0F;
 }
 
 /** Names the document and its license, so the prose below is attributable
@@ -334,19 +334,19 @@ void draw_document_header(frame_state &frame, const rect &box,
     spdx_style.ellipsis = true;
 
     const float spdx_width =
-        row.spdx.empty() ? 0.0f
+        row.spdx.empty() ? 0.0F
                          : std::min(frame.text->measure(row.spdx, spdx_style),
                                     box.w * document_spdx_share);
 
-    const float gap = spdx_width > 0.0f ? document_spdx_gap : 0.0f;
+    const float gap = spdx_width > 0.0F ? document_spdx_gap : 0.0F;
 
-    const float name_width = std::max(box.w - spdx_width - gap, 0.0f);
+    const float name_width = std::max(box.w - spdx_width - gap, 0.0F);
 
     frame.text->draw(*frame.draw, i18n::tr(row.key),
                      {.x = box.x, .y = box.y, .w = name_width, .h = box.h},
                      name_style);
 
-    if (spdx_width <= 0.0f) {
+    if (spdx_width <= 0.0F) {
         return;
     }
 
@@ -374,13 +374,13 @@ void draw_document_body(frame_state &frame, const rect &box, about_state &state,
     // A column only pays for its bar once the text actually scrolls it, so a
     // short document wraps at the full width and the width stays stable:
     // narrowing can only grow the text, never shrink it back out of scrolling.
-    float width = std::max(1.0f, box.w);
+    float width = std::max(1.0F, box.w);
 
     float height = measured_document(frame, state, text, style, width);
 
     if (engine::ui::widget_detail::scrolls(box, height)) {
         const float scrolled_width =
-            std::max(1.0f, box.w - engine::ui::widget_detail::scroll_gutter);
+            std::max(1.0F, box.w - engine::ui::widget_detail::scroll_gutter);
 
         height = measured_document(frame, state, text, style, scrolled_width);
         width = scrolled_width;
@@ -389,7 +389,7 @@ void draw_document_body(frame_state &frame, const rect &box, about_state &state,
     state.text_scroll =
         engine::ui::scroll_area(frame, widget_key("about-text"), box, height);
 
-    if (alpha > 0.0f) {
+    if (alpha > 0.0F) {
         const rect text_box{
             .x = box.x,
             .y = box.y - state.text_scroll,
@@ -418,7 +418,7 @@ void draw_about(core::state &game) {
 
     const rect body = page_body(frame, body_gap);
     const float top = body.y;
-    const float height = std::max(0.0f, body.h);
+    const float height = std::max(0.0F, body.h);
 
     const float left_width = std::round(body.w * left_share);
 
@@ -449,7 +449,7 @@ void draw_about(core::state &game) {
         .x = left_inner.x,
         .y = left_inner.y,
         .w = left_inner.w,
-        .h = std::max(0.0f, left_inner.bottom() - version_height - version_gap -
+        .h = std::max(0.0F, left_inner.bottom() - version_height - version_gap -
                                 left_inner.y),
     };
 
@@ -491,7 +491,7 @@ void draw_about(core::state &game) {
 
     engine::ui::scroll_area_end(
         frame, widget_key("about-list"), list_region,
-        {.content_height = list_height, .offset = state.list_scroll}, 1.0f);
+        {.content_height = list_height, .offset = state.list_scroll}, 1.0F);
 
     draw_version(frame, version_box, game.version);
 
@@ -503,7 +503,7 @@ void draw_about(core::state &game) {
         reset_text_scroll(frame, state);
     }
 
-    const float alpha = std::clamp(state.document_fade.current, 0.0f, 1.0f);
+    const float alpha = std::clamp(state.document_fade.current, 0.0F, 1.0F);
 
     const license_row &row =
         license_rows.at(static_cast<std::size_t>(state.document));
@@ -536,7 +536,7 @@ void draw_about(core::state &game) {
         .x = right_inner.x,
         .y = body_top,
         .w = right_inner.w,
-        .h = std::max(0.0f, right_inner.bottom() - body_top),
+        .h = std::max(0.0F, right_inner.bottom() - body_top),
     };
 
     draw_document_body(frame, document_region, state, alpha);

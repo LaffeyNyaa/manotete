@@ -33,7 +33,7 @@ namespace file = engine::platform::file;
 namespace keys = engine::i18n::key;
 
 constexpr std::size_t max_pending_events = 256;
-constexpr std::size_t max_pending_bytes = std::size_t{64} * 1024u;
+constexpr std::size_t max_pending_bytes = std::size_t{64} * 1024U;
 
 /** How often one character batch is rewritten before the recording gives up on
     it, so a permanently failing disk cannot keep the worker retrying forever.

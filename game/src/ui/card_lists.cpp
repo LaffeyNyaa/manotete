@@ -31,8 +31,8 @@ using engine::ui::rect;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
 
-constexpr float list_gap = 16.0f;
-constexpr float list_padding = 16.0f;
+constexpr float list_gap = 16.0F;
+constexpr float list_padding = 16.0F;
 
 void draw_loading(frame_state &frame, const page_boxes &boxes) {
     const engine::ui::text_style style = engine::ui::make_text_style(
@@ -42,9 +42,9 @@ void draw_loading(frame_state &frame, const page_boxes &boxes) {
 
     label(frame,
           {
-              .x = boxes.content.x + 24.0f,
-              .y = boxes.content.y + 24.0f,
-              .w = boxes.content.w - 48.0f,
+              .x = boxes.content.x + 24.0F,
+              .y = boxes.content.y + 24.0F,
+              .w = boxes.content.w - 48.0F,
               .h = height,
           },
           engine::i18n::tr(engine::i18n::key::loadingTitle), 18,
@@ -69,13 +69,13 @@ void enter_map_edit(core::state &game, std::size_t index) {
 
 float image_aspect(core::state &game, engine::gpu::texture_id id) {
     if (id == engine::gpu::texture_none) {
-        return 1.0f;
+        return 1.0F;
     }
 
     const auto [width, height] = game.gpu->texture_size(id);
 
     if (width <= 0 || height <= 0) {
-        return 1.0f;
+        return 1.0F;
     }
 
     return static_cast<float>(width) / static_cast<float>(height);
@@ -86,16 +86,16 @@ bool update_modal_fades(core::state &game, frame_state &frame,
                         card_list_state &view) {
     const core::package_modal active = game.package_modal_active;
 
-    view.delete_modal.target = game.delete_confirm_open ? 1.0f : 0.0f;
+    view.delete_modal.target = game.delete_confirm_open ? 1.0F : 0.0F;
 
     view.import_modal.target =
-        active == core::package_modal::Import ? 1.0f : 0.0f;
+        active == core::package_modal::Import ? 1.0F : 0.0F;
 
     view.overwrite_modal.target =
-        active == core::package_modal::Overwrite ? 1.0f : 0.0f;
+        active == core::package_modal::Overwrite ? 1.0F : 0.0F;
 
     view.message_modal.target =
-        active == core::package_modal::Message ? 1.0f : 0.0f;
+        active == core::package_modal::Message ? 1.0F : 0.0F;
 
     advance_fade(frame, view.delete_modal);
     advance_fade(frame, view.import_modal);
@@ -103,15 +103,15 @@ bool update_modal_fades(core::state &game, frame_state &frame,
     advance_fade(frame, view.message_modal);
 
     return active != core::package_modal::None ||
-           view.delete_modal.current > 0.0f ||
-           view.import_modal.current > 0.0f ||
-           view.overwrite_modal.current > 0.0f ||
-           view.message_modal.current > 0.0f;
+           view.delete_modal.current > 0.0F ||
+           view.import_modal.current > 0.0F ||
+           view.overwrite_modal.current > 0.0F ||
+           view.message_modal.current > 0.0F;
 }
 
 void update_delete_modal(core::state &game, frame_state &frame,
                          card_list_state &view) {
-    if (view.delete_modal.current > 0.0f) {
+    if (view.delete_modal.current > 0.0F) {
         const card_dialog_action action = draw_delete_modal(
             frame, view.delete_modal.current, game.delete_confirm_open,
             delete_confirm_text(game));
@@ -137,7 +137,7 @@ void update_package_modals(core::state &game, frame_state &frame,
         view.message_text = game.package_message;
     }
 
-    if (view.import_modal.current > 0.0f) {
+    if (view.import_modal.current > 0.0F) {
         const card_dialog_action action = draw_package_modal(
             frame, view.import_modal.current,
             active == core::package_modal::Import,
@@ -150,7 +150,7 @@ void update_package_modals(core::state &game, frame_state &frame,
         }
     }
 
-    if (view.overwrite_modal.current > 0.0f) {
+    if (view.overwrite_modal.current > 0.0F) {
         const card_dialog_action action = draw_package_modal(
             frame, view.overwrite_modal.current,
             active == core::package_modal::Overwrite,
@@ -165,7 +165,7 @@ void update_package_modals(core::state &game, frame_state &frame,
         }
     }
 
-    if (view.message_modal.current > 0.0f) {
+    if (view.message_modal.current > 0.0F) {
         const card_dialog_action action = draw_message_modal(
             frame, view.message_modal.current,
             active == core::package_modal::Message,
@@ -288,7 +288,7 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
         view.assets_ready = ready;
     }
 
-    view.assets_fade.target = ready ? 1.0f : 0.0f;
+    view.assets_fade.target = ready ? 1.0F : 0.0F;
     advance_fade(frame, view.assets_fade);
 
     std::optional<input_block> guard;
@@ -321,7 +321,7 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
             draw_loading(frame, boxes);
         } else {
             const card_grid_layout probe = measure_card_grid(
-                {.x = 0.0f, .y = 0.0f, .w = boxes.content.w, .h = 0.0f},
+                {.x = 0.0F, .y = 0.0F, .w = boxes.content.w, .h = 0.0F},
                 cards.size(), true, spec.style);
 
             // The scrollbar paints inside the panel's content, so a grid that
@@ -330,12 +330,12 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
             const float grid_width =
                 engine::ui::widget_detail::scroll_content_width(boxes.scroll,
                                                                 probe.height) -
-                (list_padding * 2.0f);
+                (list_padding * 2.0F);
 
             const card_grid_layout layout =
                 grid_width < boxes.content.w
                     ? measure_card_grid(
-                          {.x = 0.0f, .y = 0.0f, .w = grid_width, .h = 0.0f},
+                          {.x = 0.0F, .y = 0.0F, .w = grid_width, .h = 0.0F},
                           cards.size(), true, spec.style)
                     : probe;
 
@@ -398,7 +398,7 @@ void draw_character_list(core::state &game) {
                   .import_id = widget_key("char-import"),
                   .card_family = "char-card",
                   .scroll_id = widget_key("char-list-scroll"),
-                  .style = {.width = 162.0f, .height = 242.0f, .gap = 12.0f},
+                  .style = {.width = 162.0F, .height = 242.0F, .gap = 12.0F},
 
                   .delete_kind = core::delete_kind::Character,
                   .collect = collect_character_cards,
@@ -419,7 +419,7 @@ void draw_map_list(core::state &game) {
                   .import_id = widget_key("map-import"),
                   .card_family = "map-card",
                   .scroll_id = widget_key("map-list-scroll"),
-                  .style = {.width = 162.0f, .height = 162.0f, .gap = 12.0f},
+                  .style = {.width = 162.0F, .height = 162.0F, .gap = 12.0F},
 
                   .delete_kind = core::delete_kind::Map,
                   .collect = collect_map_cards,

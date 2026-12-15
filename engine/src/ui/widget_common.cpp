@@ -19,7 +19,7 @@ namespace manotete::engine::ui::widget_detail {
 namespace {
 /** How far the pointer must travel from where it went down before a press
     becomes a drag, so a plain click never extends a selection. */
-constexpr float drag_threshold = 2.0f;
+constexpr float drag_threshold = 2.0F;
 } // namespace
 
 color with_state(const color &base, const color &hover, const color &press,
@@ -193,7 +193,7 @@ caret_paint caret_paint_of(frame_state &frame, widget_state &state,
 void text_field_frame(frame_state &frame, const rect &box, widget_state &state,
                       bool focused, bool enabled, float alpha) {
     frame.approach(state.focus,
-                   {.target = focused ? 1.0f : 0.0f, .speed = hover_speed});
+                   {.target = focused ? 1.0F : 0.0F, .speed = hover_speed});
 
     frame.draw->fill_rounded(
         box,
@@ -219,12 +219,12 @@ void publish_text_focus(frame_state &frame, widget_id id, const rect &box,
 
 void draw_caret(frame_state &frame, const rect &caret_box, float blink,
                 float alpha) {
-    if (blink <= 0.0f) {
+    if (blink <= 0.0F) {
         return;
     }
 
     const auto level =
-        static_cast<std::uint8_t>(std::lround(blink * 255.0f * alpha));
+        static_cast<std::uint8_t>(std::lround(blink * 255.0F * alpha));
 
     frame.draw->fill(caret_box, theme::body_text.with_alpha(level));
 }

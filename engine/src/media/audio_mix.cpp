@@ -61,7 +61,7 @@ void SDLCALL mix_audio(void *userdata, SDL_AudioStream *stream,
         const std::size_t chunk = std::min(frames - mixed, capacity);
 
         std::fill_n(buffer, chunk * static_cast<std::size_t>(audio_channels),
-                    0.0f);
+                    0.0F);
 
         {
             const state_guard guard = lock_state(*state);
@@ -73,7 +73,7 @@ void SDLCALL mix_audio(void *userdata, SDL_AudioStream *stream,
             buffer, chunk * static_cast<std::size_t>(audio_channels)};
 
         for (float &sample : channels) {
-            sample = SDL_clamp(sample, -1.0f, 1.0f);
+            sample = SDL_clamp(sample, -1.0F, 1.0F);
         }
 
         SDL_PutAudioStreamData(stream, buffer,

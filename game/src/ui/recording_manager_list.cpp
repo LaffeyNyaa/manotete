@@ -54,10 +54,10 @@ bool draw_list_row(frame_state &frame, const widget_id &id, const rect &box,
     frame.draw->stroke(box, line, radius, theme::stroke);
 
     const float line_top =
-        box.y + ((list_row_height - row_first_line - row_second_line) * 0.5f);
+        box.y + ((list_row_height - row_first_line - row_second_line) * 0.5F);
 
-    const float text_width = box.w - (row_text_padding * 2.0f);
-    const float map_width = text_width * 0.42f;
+    const float text_width = box.w - (row_text_padding * 2.0F);
+    const float map_width = text_width * 0.42F;
     const float room_width = text_width - map_width - action_gap;
 
     const std::string_view room = entry.meta.room_name.empty()
@@ -121,9 +121,9 @@ std::array<std::string_view, 4> action_labels() {
     when grown labels no longer fit the column the group folds instead of
     spilling under the detail panel drawn on top of the overflow. */
 struct action_group {
-    float width = 0.0f;
+    float width = 0.0F;
     std::size_t columns = 4;
-    float top = 0.0f;
+    float top = 0.0F;
 };
 
 action_group measure_actions(frame_state &frame, const rect &content,
@@ -133,13 +133,13 @@ action_group measure_actions(frame_state &frame, const rect &content,
             return button_width(frame, text);
         }));
 
-    const float shared = (content.w - (action_gap * 3.0f)) / 4.0f;
+    const float shared = (content.w - (action_gap * 3.0F)) / 4.0F;
 
     if (measured <= shared) {
         return {.width = shared, .columns = 4};
     }
 
-    const float half = (content.w - action_gap) / 2.0f;
+    const float half = (content.w - action_gap) / 2.0F;
 
     if (measured <= half) {
         return {.width = half, .columns = 2};
@@ -150,8 +150,8 @@ action_group measure_actions(frame_state &frame, const rect &content,
 
 /** The vertical space the folded action group needs. */
 float action_band(const action_group &group) {
-    const float rows = 4.0f / static_cast<float>(group.columns);
-    return (rows * engine::ui::row_height) + ((rows - 1.0f) * action_gap);
+    const float rows = 4.0F / static_cast<float>(group.columns);
+    return (rows * engine::ui::row_height) + ((rows - 1.0F) * action_gap);
 }
 
 /** Draws the library actions with one shared width per fold row; `opacity`
@@ -215,12 +215,12 @@ void draw_actions(core::state &game, frame_state &frame,
 
             state.name_focus = true;
             state.rename_open = true;
-            state.rename_modal.target = 1.0f;
+            state.rename_modal.target = 1.0F;
 
             break;
         case 1:
             state.delete_open = true;
-            state.delete_modal.target = 1.0f;
+            state.delete_modal.target = 1.0F;
             break;
         case 2:
             state.pending_action = recording_manager_state::action::Import;
@@ -280,7 +280,7 @@ void draw_list_column(core::state &game, frame_state &frame,
         .x = boxes.list.x,
         .y = boxes.list.y,
         .w = boxes.list.w,
-        .h = std::max(0.0f, group.top - actions_gap - boxes.list.y),
+        .h = std::max(0.0F, group.top - actions_gap - boxes.list.y),
     };
 
     if (scanning || count == 0) {
@@ -327,9 +327,9 @@ void draw_list_column(core::state &game, frame_state &frame,
 
         engine::ui::scroll_area_end(
             frame, widget_key("recording-list"), list_box,
-            {.content_height = content_height, .offset = offset}, 1.0f);
+            {.content_height = content_height, .offset = offset}, 1.0F);
     }
 
-    draw_actions(game, frame, state, boxes.left_content, group, 1.0f);
+    draw_actions(game, frame, state, boxes.left_content, group, 1.0F);
 }
 } // namespace manotete::game::ui

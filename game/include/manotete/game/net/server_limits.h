@@ -67,11 +67,11 @@ inline constexpr std::uint64_t server_upload_timeout_ms = 10000;
 
 /** Ids at or above this belong to a room-owned role presence instead of a
     connected peer. */
-inline constexpr std::uint32_t virtual_role_id_base = 0x80000000u;
+inline constexpr std::uint32_t virtual_role_id_base = 0x80000000U;
 
 /** Preset utterances take ids from the top of the range, so a recorded preset
     voice never reuses an id the speech synthesizer queued for the same room. */
-inline constexpr std::uint32_t preset_utterance_base = 0x80000000u;
+inline constexpr std::uint32_t preset_utterance_base = 0x80000000U;
 
 /** How much audio one paced preset chunk carries: the room sends a recorded
     preset voice at the clip's own pace instead of as fast as it can. */

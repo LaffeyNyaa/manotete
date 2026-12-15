@@ -16,11 +16,11 @@ std::uint8_t lerp_channel(std::uint8_t from, std::uint8_t to,
         static_cast<float>(from) +
         ((static_cast<float>(to) - static_cast<float>(from)) * t);
 
-    if (value <= 0.0f) {
+    if (value <= 0.0F) {
         return 0;
     }
 
-    if (value >= 255.0f) {
+    if (value >= 255.0F) {
         return 255;
     }
 
@@ -30,15 +30,15 @@ std::uint8_t lerp_channel(std::uint8_t from, std::uint8_t to,
 
 color rgb(std::uint32_t value, std::uint8_t alpha) noexcept {
     return {
-        .r = static_cast<std::uint8_t>((value >> 16u) & 0xFFu),
-        .g = static_cast<std::uint8_t>((value >> 8u) & 0xFFu),
-        .b = static_cast<std::uint8_t>(value & 0xFFu),
+        .r = static_cast<std::uint8_t>((value >> 16U) & 0xFFU),
+        .g = static_cast<std::uint8_t>((value >> 8U) & 0xFFU),
+        .b = static_cast<std::uint8_t>(value & 0xFFU),
         .a = alpha,
     };
 }
 
 color mix(const color &from, const color &to, float t) noexcept {
-    const float amount = std::clamp(t, 0.0f, 1.0f);
+    const float amount = std::clamp(t, 0.0F, 1.0F);
 
     return {
         .r = lerp_channel(from.r, to.r, amount),

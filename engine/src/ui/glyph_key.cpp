@@ -6,7 +6,7 @@
 
 namespace manotete::engine::ui {
 std::uint64_t glyph_key(font_face face, std::uint32_t codepoint) {
-    return (static_cast<std::uint64_t>(face) & 0xFFu) << 32u |
+    return (static_cast<std::uint64_t>(face) & 0xFFU) << 32U |
            static_cast<std::uint64_t>(codepoint);
 }
 } // namespace manotete::engine::ui

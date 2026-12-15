@@ -24,7 +24,7 @@
 namespace manotete::game::assets {
 namespace {
 constexpr std::size_t clone_prefix_length = 10;
-constexpr float clone_min_seconds = 10.0f;
+constexpr float clone_min_seconds = 10.0F;
 constexpr std::size_t clone_max_seconds = 20;
 constexpr std::chrono::seconds clone_poll_interval{1};
 constexpr std::chrono::seconds clone_deploy_limit{15};

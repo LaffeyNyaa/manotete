@@ -19,19 +19,19 @@ namespace {
 /** The int16 and float voice normalizers share this so their loudness rules
     cannot drift apart. */
 float limit_voice_sample(float value) {
-    const float headroom = 1.0f - voice_clip_knee;
+    const float headroom = 1.0F - voice_clip_knee;
 
     const float magnitude = std::fabs(value);
 
     if (magnitude > voice_clip_knee) {
-        const float sign = value < 0.0f ? -1.0f : 1.0f;
+        const float sign = value < 0.0F ? -1.0F : 1.0F;
         const float excess = magnitude - voice_clip_knee;
 
         value = sign *
                 (voice_clip_knee + (headroom * std::tanh(excess / headroom)));
     }
 
-    return std::clamp(value, -1.0f, 1.0f);
+    return std::clamp(value, -1.0F, 1.0F);
 }
 } // namespace
 
@@ -41,11 +41,11 @@ float voice_loudness_gain(float rms) {
 }
 
 float pcm16_rms(const std::int16_t *samples, std::size_t count) {
-    if (samples == nullptr || count == 0u) {
-        return 0.0f;
+    if (samples == nullptr || count == 0U) {
+        return 0.0F;
     }
 
-    const float scale = 32767.0f;
+    const float scale = 32767.0F;
     const std::span<const std::int16_t> view{samples, count};
     double sum_squares = 0.0;
 
@@ -59,7 +59,7 @@ float pcm16_rms(const std::int16_t *samples, std::size_t count) {
 }
 
 void apply_loudness_gain(std::span<std::int16_t> samples, float gain) {
-    const float scale = 32767.0f;
+    const float scale = 32767.0F;
 
     for (std::int16_t &sample : samples) {
         const float value =
@@ -73,7 +73,7 @@ float normalize_voice_clip(std::int16_t *samples, std::size_t count) {
     const float rms = pcm16_rms(samples, count);
 
     if (rms <= voice_gate_rms) {
-        return 1.0f;
+        return 1.0F;
     }
 
     const float gain = voice_loudness_gain(rms);
@@ -82,7 +82,7 @@ float normalize_voice_clip(std::int16_t *samples, std::size_t count) {
 }
 
 void normalize_voice_clip(float *samples, std::size_t count) {
-    if (samples == nullptr || count == 0u) {
+    if (samples == nullptr || count == 0U) {
         return;
     }
 
@@ -130,7 +130,7 @@ voice_acoustics acoustic_for(const audio_state &state, const voice_pose &source,
     if (state.rule != nullptr) {
         acoustics = state.rule(source, listener);
     } else {
-        const float centre = std::sqrt(0.5f);
+        const float centre = std::sqrt(0.5F);
 
         acoustics = voice_acoustics{
             .gains = {.left = centre, .right = centre},
@@ -158,7 +158,7 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
             continue;
         }
 
-        if (!utterance.ended && source_frame + 1u >= available) {
+        if (!utterance.ended && source_frame + 1U >= available) {
             return false;
         }
 
@@ -172,24 +172,24 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
         const double ratio = static_cast<double>(utterance.sample_rate) /
                              static_cast<double>(audio_rate);
 
-        float sample = 0.0f;
+        float sample = 0.0F;
         bool closing = false;
 
-        if (source_frame + 1u >= available) {
+        if (source_frame + 1U >= available) {
             sample = utterance.samples.at(source_frame);
             closing = true;
         } else {
             // Linear interpolation muffled speech resampled from below 48 kHz;
             // cubic is bit-identical at a 1:1 rate and fixes that case.
             const float s1 = utterance.samples.at(source_frame);
-            const float s2 = utterance.samples.at(source_frame + 1u);
+            const float s2 = utterance.samples.at(source_frame + 1U);
 
-            const float s0 = source_frame > 0u
-                                 ? utterance.samples.at(source_frame - 1u)
+            const float s0 = source_frame > 0U
+                                 ? utterance.samples.at(source_frame - 1U)
                                  : s1;
 
-            const float s3 = source_frame + 2u < available
-                                 ? utterance.samples.at(source_frame + 2u)
+            const float s3 = source_frame + 2U < available
+                                 ? utterance.samples.at(source_frame + 2U)
                                  : s2;
 
             const auto t = static_cast<float>(
@@ -199,9 +199,9 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
             const float t3 = t2 * t;
 
             sample =
-                0.5f * ((2.0f * s1) + ((-s0 + s2) * t) +
-                        (((2.0f * s0) - (5.0f * s1) + (4.0f * s2) - s3) * t2) +
-                        ((-s0 + (3.0f * s1) - (3.0f * s2) + s3) * t3));
+                0.5F * ((2.0F * s1) + ((-s0 + s2) * t) +
+                        (((2.0F * s0) - (5.0F * s1) + (4.0F * s2) - s3) * t2) +
+                        ((-s0 + (3.0F * s1) - (3.0F * s2) + s3) * t3));
         }
 
         utterance.position += ratio;
@@ -210,7 +210,7 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
             utterance.dry ? reverb_send::Dry : utterance.send;
 
         const float mono_gain =
-            0.5f * (utterance.gain_left + utterance.gain_right);
+            0.5F * (utterance.gain_left + utterance.gain_right);
 
         const float mixed =
             state.reverb.send(sample, mode, utterance.filter, mono_gain);
@@ -231,7 +231,7 @@ bool render_voice_frame(audio_state &state, voice_channel &channel,
 
 void set_voice_volume(audio_state &state, float volume) {
     const state_guard guard = lock_state(state);
-    state.voice_volume = SDL_clamp(volume, 0.0f, 1.0f);
+    state.voice_volume = SDL_clamp(volume, 0.0F, 1.0F);
 }
 
 void set_rule(audio_state &state, voice_rule rule) {
@@ -337,7 +337,7 @@ void append_dry_voice(audio_state &state, const clip &chunk,
         return;
     }
 
-    const float gain = std::sqrt(0.5f) * state.voice_volume;
+    const float gain = std::sqrt(0.5F) * state.voice_volume;
 
     created.target = {.left = gain, .right = gain};
     created.gain_left = gain;
@@ -383,7 +383,7 @@ void mix_voices(audio_state &state, float *buffer, std::size_t frames) {
     for (voice_channel &channel : state.channels) {
         for (voice_utterance &utterance : channel.utterances) {
             if (utterance.dry) {
-                const float gain = std::sqrt(0.5f) * state.voice_volume;
+                const float gain = std::sqrt(0.5F) * state.voice_volume;
                 utterance.target = {.left = gain, .right = gain};
                 continue;
             }

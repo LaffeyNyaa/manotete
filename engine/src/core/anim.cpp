@@ -7,9 +7,9 @@ namespace {
 /** A critically damped spring only approaches its target asymptotically, so an
     animation would never settle on the exact value that other code compares
     against; below these two thresholds distance and speed read as rest. */
-constexpr float settle_distance = 0.0005f;
+constexpr float settle_distance = 0.0005F;
 
-constexpr float settle_velocity = 0.005f;
+constexpr float settle_velocity = 0.005F;
 } // namespace
 
 float approach(float current, const glide &goal, float delta_time) {
@@ -30,14 +30,14 @@ float approach(float current, const glide &goal, float delta_time) {
 }
 
 float ease(float current, float target, float delta_time, float rate) {
-    if (delta_time <= 0.0f) {
+    if (delta_time <= 0.0F) {
         return current;
     }
 
     const float next =
         target + ((current - target) * std::exp(-rate * delta_time));
 
-    return std::fabs(next - target) < 0.0001f ? target : next;
+    return std::fabs(next - target) < 0.0001F ? target : next;
 }
 
 float spring_step(float &value, float &velocity, float target,
@@ -55,7 +55,7 @@ float spring_step(float &value, float &velocity, float target,
     if (std::fabs(value - target) < settle_distance &&
         std::fabs(velocity) < settle_velocity) {
         value = target;
-        velocity = 0.0f;
+        velocity = 0.0F;
     }
 
     return value;

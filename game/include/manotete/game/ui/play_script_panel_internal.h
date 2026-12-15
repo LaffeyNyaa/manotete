@@ -11,9 +11,9 @@
 namespace manotete::game::ui {
 /** The gaps and the status size the window's two panes share, so the list and
     the details keep one spacing instead of drifting apart. */
-inline constexpr float script_pane_gap = 16.0f;
+inline constexpr float script_pane_gap = 16.0F;
 
-inline constexpr float script_row_gap = 4.0f;
+inline constexpr float script_row_gap = 4.0F;
 inline constexpr int script_status_size = 14;
 
 /** The status one script row shows: whether every player already holds it. */

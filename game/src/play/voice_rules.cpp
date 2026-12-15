@@ -17,7 +17,7 @@ using engine::media::voice_pose;
 using engine::media::voice_rule;
 
 namespace {
-constexpr std::uint64_t scene_shift = 32u;
+constexpr std::uint64_t scene_shift = 32U;
 
 constexpr std::uint64_t indoor_echo_bit = 1ULL << scene_shift;
 } // namespace
@@ -60,14 +60,14 @@ voice_gains compute_voice_gains(const std::array<float, 3> &source_position,
     const float distance = std::sqrt((dx * dx) + (dy * dy) + (dz * dz));
 
     const float attenuation =
-        std::clamp(1.0f - (distance / voice_max_distance), 0.0f, 1.0f);
+        std::clamp(1.0F - (distance / voice_max_distance), 0.0F, 1.0F);
 
     const float pan =
-        std::clamp(right / (std::fabs(right) + 1.5f), -1.0f, 1.0f);
+        std::clamp(right / (std::fabs(right) + 1.5F), -1.0F, 1.0F);
 
     return voice_gains{
-        .left = std::sqrt((1.0f - pan) * 0.5f) * attenuation * volume,
-        .right = std::sqrt((1.0f + pan) * 0.5f) * attenuation * volume,
+        .left = std::sqrt((1.0F - pan) * 0.5F) * attenuation * volume,
+        .right = std::sqrt((1.0F + pan) * 0.5F) * attenuation * volume,
     };
 }
 
@@ -90,7 +90,7 @@ voice_acoustics voice_acoustics_for(const voice_pose &source,
     const voice_context to = unpack_voice_context(listener.context);
 
     return voice_acoustics{
-        .gains = compute_voice_gains(source.position, listener, 1.0f),
+        .gains = compute_voice_gains(source.position, listener, 1.0F),
         .send = select_reverb(from, to),
     };
 }

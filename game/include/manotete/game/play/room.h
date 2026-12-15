@@ -54,7 +54,7 @@ struct music {
     std::string id;
     std::string name;
     std::string path;
-    float gain = 1.0f;
+    float gain = 1.0F;
     bool global = false;
 };
 
@@ -63,7 +63,7 @@ struct scene {
     std::string name;
     std::string image;
     std::array<float, 3> position{};
-    float yaw = 0.0f;
+    float yaw = 0.0F;
     bool indoor_echo = false;
     std::vector<int> adjacent;
     std::string music_id;
@@ -83,12 +83,12 @@ struct map {
 struct player {
     net::message_player info{};
     struct character character;
-    float alpha = 0.0f;
-    float target_alpha = 0.0f;
-    float x = 0.0f;
-    float target_x = 0.0f;
-    float x_velocity = 0.0f;
-    float expression_fade = 0.0f;
+    float alpha = 0.0F;
+    float target_alpha = 0.0F;
+    float x = 0.0F;
+    float target_x = 0.0F;
+    float x_velocity = 0.0F;
+    float expression_fade = 0.0F;
     std::optional<std::uint32_t> previous_expression;
 };
 

@@ -28,7 +28,7 @@ std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
     const int height = to.height;
 
     std::vector<std::uint8_t> target(static_cast<std::size_t>(width) *
-                                     static_cast<std::size_t>(height) * 4u);
+                                     static_cast<std::size_t>(height) * 4U);
 
     const std::span<std::uint8_t> surface{target};
 
@@ -40,10 +40,10 @@ std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
 
     for (int y = 0; y < height; ++y) {
         const float source_y =
-            ((static_cast<float>(y) + 0.5f) * y_ratio) - 0.5f;
+            ((static_cast<float>(y) + 0.5F) * y_ratio) - 0.5F;
 
         const float clamped_y =
-            std::clamp(source_y, 0.0f, static_cast<float>(source_height - 1));
+            std::clamp(source_y, 0.0F, static_cast<float>(source_height - 1));
 
         const int top = static_cast<int>(clamped_y);
         const int bottom = std::min(top + 1, source_height - 1);
@@ -51,10 +51,10 @@ std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
 
         for (int x = 0; x < width; ++x) {
             const float source_x =
-                ((static_cast<float>(x) + 0.5f) * x_ratio) - 0.5f;
+                ((static_cast<float>(x) + 0.5F) * x_ratio) - 0.5F;
 
             const float clamped_x = std::clamp(
-                source_x, 0.0f, static_cast<float>(source_width - 1));
+                source_x, 0.0F, static_cast<float>(source_width - 1));
 
             const int left = static_cast<int>(clamped_x);
             const int right = std::min(left + 1, source_width - 1);
@@ -64,49 +64,49 @@ std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
                 ((static_cast<std::size_t>(top) *
                   static_cast<std::size_t>(source_width)) +
                  static_cast<std::size_t>(left)) *
-                4u;
+                4U;
 
             const std::size_t top_right =
                 ((static_cast<std::size_t>(top) *
                   static_cast<std::size_t>(source_width)) +
                  static_cast<std::size_t>(right)) *
-                4u;
+                4U;
 
             const std::size_t bottom_left =
                 ((static_cast<std::size_t>(bottom) *
                   static_cast<std::size_t>(source_width)) +
                  static_cast<std::size_t>(left)) *
-                4u;
+                4U;
 
             const std::size_t bottom_right =
                 ((static_cast<std::size_t>(bottom) *
                   static_cast<std::size_t>(source_width)) +
                  static_cast<std::size_t>(right)) *
-                4u;
+                4U;
 
             const std::size_t pixel_base = ((static_cast<std::size_t>(y) *
                                              static_cast<std::size_t>(width)) +
                                             static_cast<std::size_t>(x)) *
-                                           4u;
+                                           4U;
 
             const std::span<std::uint8_t> pixel =
-                surface.subspan(pixel_base, 4u);
+                surface.subspan(pixel_base, 4U);
 
-            for (std::size_t channel = 0; channel < 4u; ++channel) {
+            for (std::size_t channel = 0; channel < 4U; ++channel) {
                 const float top_value =
                     (static_cast<float>(source.at(top_left + channel)) *
-                     (1.0f - blend_x)) +
+                     (1.0F - blend_x)) +
                     (static_cast<float>(source.at(top_right + channel)) *
                      blend_x);
 
                 const float bottom_value =
                     (static_cast<float>(source.at(bottom_left + channel)) *
-                     (1.0f - blend_x)) +
+                     (1.0F - blend_x)) +
                     (static_cast<float>(source.at(bottom_right + channel)) *
                      blend_x);
 
                 pixel.subspan(channel, 1).front() = static_cast<std::uint8_t>(
-                    (top_value * (1.0f - blend_y)) + (bottom_value * blend_y));
+                    (top_value * (1.0F - blend_y)) + (bottom_value * blend_y));
             }
         }
     }
@@ -127,7 +127,7 @@ bool render_frame(export_job_state &state, core::state &game) {
             view_swap swap(game, state.preview);
 
             engine::ui::context &ui = *game.ui;
-            const float delta = 1.0f / static_cast<float>(state.frame_rate);
+            const float delta = 1.0F / static_cast<float>(state.frame_rate);
 
             ui.begin_frame(
                 {.width = state.capture_width, .height = state.capture_height},
@@ -151,7 +151,7 @@ bool render_frame(export_job_state &state, core::state &game) {
 
         const std::size_t expected =
             static_cast<std::size_t>(state.capture_width) *
-            static_cast<std::size_t>(state.capture_height) * 4u;
+            static_cast<std::size_t>(state.capture_height) * 4U;
 
         ok = game.gpu->capture_read(state.captured, width, height) &&
              width == state.capture_width && height == state.capture_height &&

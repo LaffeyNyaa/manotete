@@ -40,7 +40,7 @@ void reserve_mix_buffer(audio_detail::audio_state &state) {
     try {
         state.mix_buffer.assign(static_cast<std::size_t>(frames) *
                                     audio_detail::audio_channels,
-                                0.0f);
+                                0.0F);
     } catch (...) {
         state.mix_buffer.clear();
     }
@@ -98,7 +98,7 @@ audio::audio() : impl_(std::make_unique<impl>()) {
 }
 
 audio::~audio() {
-    audio_detail::stop_music(impl_->state, 0.0f);
+    audio_detail::stop_music(impl_->state, 0.0F);
     audio_detail::stop_voices(impl_->state, nullptr);
 
     // Stopping the music already cancelled those rings, so the decoders leave

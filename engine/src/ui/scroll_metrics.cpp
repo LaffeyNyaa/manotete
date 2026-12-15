@@ -11,31 +11,31 @@ bool scrolls(const rect &view, float content_height) {
 }
 
 float scroll_gutter_for(const rect &view, float content_height) {
-    return scrolls(view, content_height) ? scroll_gutter : 0.0f;
+    return scrolls(view, content_height) ? scroll_gutter : 0.0F;
 }
 
 float scroll_content_width(const rect &view, float content_height) {
-    return std::max(0.0f, view.w - scroll_gutter_for(view, content_height));
+    return std::max(0.0F, view.w - scroll_gutter_for(view, content_height));
 }
 
 scroll_metrics scroll_metrics_for(const rect &view, float content_height) {
     scroll_metrics metrics;
 
-    metrics.maximum = std::max(0.0f, content_height - view.h);
+    metrics.maximum = std::max(0.0F, content_height - view.h);
     metrics.view = view;
 
     metrics.track = {
-        .x = view.right() - scrollbar_width + 3.0f,
-        .y = view.y + 2.0f,
+        .x = view.right() - scrollbar_width + 3.0F,
+        .y = view.y + 2.0F,
         .w = scrollbar_bar,
-        .h = view.h - 4.0f,
+        .h = view.h - 4.0F,
     };
 
     metrics.bar_height =
         std::max(scrollbar_minimum,
-                 metrics.track.h * (view.h / std::max(content_height, 1.0f)));
+                 metrics.track.h * (view.h / std::max(content_height, 1.0F)));
 
-    metrics.range = std::max(metrics.track.h - metrics.bar_height, 0.0f);
+    metrics.range = std::max(metrics.track.h - metrics.bar_height, 0.0F);
 
     return metrics;
 }
@@ -46,7 +46,7 @@ rect scrollbar_hit_rect(const scroll_metrics &metrics, bool touch) {
     // screen edge stays grabbable; a mouse keeps the narrow band over the
     // painted bar.
     const float inner =
-        touch ? metrics.view.right() - scrollbar_width : metrics.track.x - 3.0f;
+        touch ? metrics.view.right() - scrollbar_width : metrics.track.x - 3.0F;
 
     const float outer = touch ? metrics.view.right() + scrollbar_touch_overhang
                               : metrics.view.right();
@@ -54,19 +54,19 @@ rect scrollbar_hit_rect(const scroll_metrics &metrics, bool touch) {
     return {
         .x = inner,
         .y = metrics.track.y,
-        .w = std::max(0.0f, outer - inner),
+        .w = std::max(0.0F, outer - inner),
         .h = metrics.track.h,
     };
 }
 
 float scroll_metrics_drag_target(const scroll_metrics &metrics, float bar_top) {
     const float local = bar_top - metrics.track.y;
-    return std::clamp(local / metrics.range, 0.0f, 1.0f) * metrics.maximum;
+    return std::clamp(local / metrics.range, 0.0F, 1.0F) * metrics.maximum;
 }
 
 float scroll_metrics_bar_y(const scroll_metrics &metrics, float offset) {
     const float position =
-        metrics.maximum > 0.0f ? offset / metrics.maximum : 0.0f;
+        metrics.maximum > 0.0F ? offset / metrics.maximum : 0.0F;
 
     return metrics.track.y + (position * metrics.range);
 }
@@ -91,9 +91,9 @@ void paint_scrollbar(draw_list &draw, const scroll_metrics &metrics,
     }
 
     draw.fill_rounded(track, theme::scroll_track.scaled_alpha(paint.alpha),
-                      uniform_corners(scrollbar_bar * 0.5f));
+                      uniform_corners(scrollbar_bar * 0.5F));
 
     draw.fill_rounded(bar, bar_color.scaled_alpha(paint.alpha),
-                      uniform_corners(scrollbar_bar * 0.5f));
+                      uniform_corners(scrollbar_bar * 0.5F));
 }
 } // namespace manotete::engine::ui::widget_detail

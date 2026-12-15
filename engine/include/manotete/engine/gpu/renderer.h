@@ -25,7 +25,7 @@ enum class pipeline : std::uint8_t {
 };
 
 inline constexpr texture_id texture_none = 0;
-inline constexpr std::uint64_t max_texture_bytes = 256ull * 1024ull * 1024ull;
+inline constexpr std::uint64_t max_texture_bytes = 256ULL * 1024ULL * 1024ULL;
 
 /** One interface vertex. The shape fields carry the rounded rectangle a pixel
     is masked against; they stay zero for text and for plain quads. */

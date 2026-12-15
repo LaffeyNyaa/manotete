@@ -27,11 +27,11 @@ TEST_CASE("editor text input rejects malformed values", "[editor][input]") {
         // value_or is the checked access the tidy guard analysis accepts; a
         // Catch macro never proves the optional filled. The sentinel differs
         // from every expected value, so a missing parse still fails.
-        REQUIRE(parse_finite_float("1.5").value_or(0.0f) ==
-                Catch::Approx(1.5f));
+        REQUIRE(parse_finite_float("1.5").value_or(0.0F) ==
+                Catch::Approx(1.5F));
 
-        REQUIRE(parse_finite_float(" -2e2 ").value_or(0.0f) ==
-                Catch::Approx(-200.0f));
+        REQUIRE(parse_finite_float(" -2e2 ").value_or(0.0F) ==
+                Catch::Approx(-200.0F));
 
         REQUIRE_FALSE(parse_finite_float("").has_value());
         REQUIRE_FALSE(parse_finite_float("1e999").has_value());

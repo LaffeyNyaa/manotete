@@ -34,7 +34,7 @@ struct stereo_clip {
     int sample_rate = 0;
 
     [[nodiscard]] std::size_t frame_count() const {
-        return samples.size() / 2u;
+        return samples.size() / 2U;
     }
 };
 
@@ -66,14 +66,14 @@ void encode_ogg(const std::string &path, const stereo_clip &source,
                 unsigned int serial);
 
 /** Reference RMS used for both music and voice loudness normalization. */
-inline constexpr float audio_reference_rms = 0.24f;
+inline constexpr float audio_reference_rms = 0.24F;
 
 /** Applies the same clamped Music volume to a track's source gain in live
     playback and video export. */
 float music_playback_gain(float source_gain, float volume);
 
 /** Default crossfade for music, so every caller fades instead of cutting. */
-inline constexpr float music_fade_seconds = 0.5f;
+inline constexpr float music_fade_seconds = 0.5F;
 
 /** Returns the gain that maps the RMS of `samples` to audio_reference_rms,
     clamped to [0.30, 16.0]; returns 1.0 for silence. */
@@ -98,8 +98,8 @@ void encode_mp3(const std::string &path, const float *samples,
 
 /** Left and right channel gains for one voice source. */
 struct voice_gains {
-    float left = 0.0f;
-    float right = 0.0f;
+    float left = 0.0F;
+    float right = 0.0F;
 };
 
 /** Where a listener stands and which way it faces. The two travel together to
@@ -110,7 +110,7 @@ struct voice_gains {
     naming them. */
 struct voice_listener {
     std::array<float, 3> position = {};
-    float yaw = 0.0f;
+    float yaw = 0.0F;
     std::uint64_t context = 0;
 };
 

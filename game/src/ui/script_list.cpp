@@ -30,14 +30,14 @@ using engine::ui::text_align;
 using engine::ui::widget_detail::scroll_content_width;
 namespace theme = engine::ui::theme;
 
-constexpr float panel_gap = 16.0f;
-constexpr float actions_gap = 12.0f;
-constexpr float actions_height = 34.0f;
-constexpr float action_gap = 8.0f;
-constexpr float row_height = 34.0f;
-constexpr float list_row_gap = 6.0f;
-constexpr float panel_padding = 16.0f;
-constexpr float empty_line = 30.0f;
+constexpr float panel_gap = 16.0F;
+constexpr float actions_gap = 12.0F;
+constexpr float actions_height = 34.0F;
+constexpr float action_gap = 8.0F;
+constexpr float row_height = 34.0F;
+constexpr float list_row_gap = 6.0F;
+constexpr float panel_padding = 16.0F;
+constexpr float empty_line = 30.0F;
 
 bool list_row(frame_state &frame, const widget_id &id, const rect &box,
               std::string_view text, bool selected) {
@@ -69,7 +69,7 @@ bool list_row(frame_state &frame, const widget_id &id, const rect &box,
 
     frame.text->draw(
         *frame.draw, text,
-        {.x = box.x + 13.0f, .y = box.y, .w = box.w - 26.0f, .h = box.h},
+        {.x = box.x + 13.0F, .y = box.y, .w = box.w - 26.0F, .h = box.h},
         engine::ui::make_text_style(theme::body_size, theme::body_text,
                                     text_align::Left, box.h));
 
@@ -147,7 +147,7 @@ void draw_actions(core::state &game, frame_state &frame, script_state &state) {
     const bool available = !game.data->scripts().empty();
 
     const float width =
-        (area.w - (action_gap * 6.0f)) / static_cast<float>(labels.size());
+        (area.w - (action_gap * 6.0F)) / static_cast<float>(labels.size());
 
     const float top = area.bottom() - total;
 
@@ -175,7 +175,7 @@ void draw_actions(core::state &game, frame_state &frame, script_state &state) {
             break;
         case 1:
             if (available) {
-                state.delete_modal.target = 1.0f;
+                state.delete_modal.target = 1.0F;
             }
 
             break;
@@ -229,11 +229,11 @@ void draw_script_list(core::state &game) {
     script_state &state = *game.script_view;
 
     const bool modal_open =
-        state.delete_modal.target > 0.0f || state.delete_modal.current > 0.0f ||
-        state.message_modal.target > 0.0f ||
-        state.message_modal.current > 0.0f ||
-        state.create_modal.target > 0.0f || state.create_modal.current > 0.0f ||
-        state.rename_modal.target > 0.0f || state.rename_modal.current > 0.0f;
+        state.delete_modal.target > 0.0F || state.delete_modal.current > 0.0F ||
+        state.message_modal.target > 0.0F ||
+        state.message_modal.current > 0.0F ||
+        state.create_modal.target > 0.0F || state.create_modal.current > 0.0F ||
+        state.rename_modal.target > 0.0F || state.rename_modal.current > 0.0F;
 
     if (!modal_open && frame.interactive && consume_escape(frame)) {
         script_flow::escape(game);
@@ -287,7 +287,7 @@ void draw_script_list(core::state &game) {
         for (std::size_t index = 0; index < scripts.size(); ++index) {
             const rect row{
                 .x = content.x,
-                .y = content.y + 1.0f - offset +
+                .y = content.y + 1.0F - offset +
                      (static_cast<float>(index) * step),
                 .w = rows_width,
                 .h = row_height,
@@ -317,23 +317,23 @@ void draw_script_list(core::state &game) {
     guard.reset();
 
     script_list::draw_delete(
-        game, frame, state, !frame.blocked && state.delete_modal.target > 0.0f);
+        game, frame, state, !frame.blocked && state.delete_modal.target > 0.0F);
 
     draw_script_message(game, frame,
-                        !frame.blocked && state.message_modal.target > 0.0f);
+                        !frame.blocked && state.message_modal.target > 0.0F);
 
-    if (state.create_modal.target > 0.0f || state.create_modal.current > 0.0f) {
+    if (state.create_modal.target > 0.0F || state.create_modal.current > 0.0F) {
         script_list::draw_create(game, frame, state, state.create_modal.current,
                                  !frame.blocked &&
-                                     state.create_modal.target > 0.0f &&
-                                     state.create_modal.current >= 1.0f);
+                                     state.create_modal.target > 0.0F &&
+                                     state.create_modal.current >= 1.0F);
     }
 
-    if (state.rename_modal.target > 0.0f || state.rename_modal.current > 0.0f) {
+    if (state.rename_modal.target > 0.0F || state.rename_modal.current > 0.0F) {
         script_list::draw_rename(game, frame, state, state.rename_modal.current,
                                  !frame.blocked &&
-                                     state.rename_modal.target > 0.0f &&
-                                     state.rename_modal.current >= 1.0f);
+                                     state.rename_modal.target > 0.0F &&
+                                     state.rename_modal.current >= 1.0F);
     }
 
     advance_fade(frame, state.create_modal);
