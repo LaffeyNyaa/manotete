@@ -41,7 +41,7 @@ const color border_hover = rgb(0x4A5060);
 const color border_press = rgb(0x3A3F4C);
 
 /** Stroke for a control that must read as raised above the rest: an open
-    dropdown, a selected tab. */
+    dropdown, a selected row. */
 const color border_strong = rgb(0x565D6E);
 
 /** The one step border_strong lifts to while a primary control is hovered. */
@@ -79,7 +79,7 @@ const color blue = rgb(0x3D7BF7);
 const color blue_hover = rgb(0x5C90FF);
 const color blue_press = rgb(0x2E62D6);
 
-/** Background tint of a selected row, tab or panel, and the resting track a
+/** Background tint of a selected row or panel, and the resting track a
     progress bar fills. */
 const color selected = rgb(0x22252E);
 

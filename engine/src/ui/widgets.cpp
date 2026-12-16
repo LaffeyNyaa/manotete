@@ -4,8 +4,12 @@
 #include <cmath>
 #include <memory>
 #include <numbers>
+#include <span>
 #include <string_view>
+#include <utility>
+#include <vector>
 
+#include "manotete/engine/core/anim.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/widget_common.h"
 
@@ -351,45 +355,135 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
     return changed;
 }
 
-bool tab(frame_state &frame, widget_id id, const rect &box,
-         std::string_view label, bool selected) {
-    widget_state &state = frame.state(id);
-    const bool activated = pressable(frame, id, box, state, true);
-    const corners radius = uniform_corners(theme::control_radius);
-    const float blend = approach_select(frame, state, selected);
+namespace {
+/** How far a tab reaches past its glyphs. The strip paints no face and no
+    stroke, so this padding is the only thing keeping a fingertip off the
+    neighbouring tab; the underline tracks the text rather than the box. */
+constexpr float tab_padding_x = 12.0F;
 
-    const color idle_face =
-        with_state(theme::control, theme::control_hover, theme::control_press,
-                   state.hover, state.press);
+constexpr float tab_indicator_height = 2.0F;
 
-    const color face = mix(idle_face, theme::selected, blend);
+/** How fast the underline chases the selected label. Position and width share
+    one rate so the bar eases as one shape instead of letting one edge run ahead
+    of the other. */
+constexpr float tab_indicator_rate = 16.0F;
 
-    const color idle_line =
-        with_state(theme::border, theme::border_hover, theme::border_press,
-                   state.hover, state.press);
+/** How close to its goal the underline counts as arrived. core::ease settles
+    only far below one pixel, so the chase drags a visible tail; snapping the
+    last sliver reads as the same place on screen. */
+constexpr float tab_indicator_snap = 0.05F;
+} // namespace
 
-    const color line = mix(idle_line, theme::border_strong, blend);
+int tab_strip(frame_state &frame, widget_id id, const rect &row, int selected,
+              std::span<const std::string_view> labels, float gap) {
+    if (labels.empty()) {
+        return -1;
+    }
 
-    frame.draw->fill_rounded(box, face, radius);
-    frame.draw->stroke(box, line, radius, theme::stroke);
+    widget_state &strip = frame.state(id);
 
-    const color idle_text =
-        mix(theme::body_text, theme::body_text_hover, state.hover);
+    const auto count = static_cast<float>(labels.size());
 
-    label_centered(frame, box.inset(theme::stroke, 0.0F, theme::stroke, 0.0F),
-                   label, theme::body_size,
-                   mix(idle_text, theme::body_text_hover, blend));
+    const text_style style =
+        make_text_style(theme::body_size, theme::body_text, text_align::Left);
 
-    frame.draw->fill_rounded(
-        {
-            .x = box.x + 8.0F,
-            .y = box.bottom() - 3.0F,
-            .w = box.w - 16.0F,
-            .h = 3.0F,
-        },
-        theme::body_text.scaled_alpha(blend), uniform_corners(1.5F));
+    std::vector<float> text_widths(labels.size());
 
-    return activated;
+    float wanted = gap * (count - 1.0F);
+
+    for (std::size_t index = 0; index < labels.size(); ++index) {
+        text_widths.at(index) =
+            frame.text->measure(labels.subspan(index, 1).front(), style);
+
+        wanted += text_widths.at(index) + (tab_padding_x * 2.0F);
+    }
+
+    const float equal = (row.w - (gap * (count - 1.0F))) / count;
+
+    const bool fitted = wanted <= row.w || equal <= 0.0F;
+
+    const float slice = fitted ? 0.0F : equal;
+
+    float goal_x = row.x;
+    float goal_w = 0.0F;
+    float x = row.x;
+    int picked = -1;
+
+    for (std::size_t index = 0; index < labels.size(); ++index) {
+        const float text_width = text_widths.at(index);
+
+        const rect box{
+            .x = x,
+            .y = row.y,
+            .w = fitted ? text_width + (tab_padding_x * 2.0F) : slice,
+            .h = row.h,
+        };
+
+        const widget_id item_id =
+            (id * 31U) + static_cast<widget_id>(index) + 1U;
+
+        widget_state &state = frame.state(item_id);
+
+        const bool chosen = std::cmp_equal(selected, index);
+
+        const bool activated = pressable(frame, item_id, box, state, true);
+
+        const float blend = approach_select(frame, state, chosen);
+
+        if (chosen) {
+            goal_x = box.x + ((box.w - text_width) * 0.5F);
+            goal_w = text_width;
+        }
+
+        const color idle_text =
+            with_state(theme::secondary, theme::body_text, theme::secondary,
+                       state.hover, state.press);
+
+        const color lit = mix(idle_text, theme::body_text_hover, blend);
+
+        label_centered(frame, box, labels.subspan(index, 1).front(),
+                       theme::body_size,
+                       mix(lit, theme::body_text, state.press));
+
+        if (activated && picked < 0) {
+            picked = static_cast<int>(index);
+        }
+
+        x = box.right() + gap;
+    }
+
+    if (!strip.indicator_known) {
+        strip.indicator_x = goal_x;
+        strip.indicator_w = goal_w;
+        strip.indicator_known = true;
+    } else {
+        strip.indicator_x = engine::core::ease(strip.indicator_x, goal_x,
+                                               frame.dt, tab_indicator_rate);
+
+        if (std::fabs(strip.indicator_x - goal_x) < tab_indicator_snap) {
+            strip.indicator_x = goal_x;
+        }
+
+        strip.indicator_w = engine::core::ease(strip.indicator_w, goal_w,
+                                               frame.dt, tab_indicator_rate);
+
+        if (std::fabs(strip.indicator_w - goal_w) < tab_indicator_snap) {
+            strip.indicator_w = goal_w;
+        }
+    }
+
+    if (strip.indicator_w > 0.0F) {
+        frame.draw->fill_rounded(
+            {
+                .x = strip.indicator_x,
+                .y = row.bottom() - tab_indicator_height,
+                .w = strip.indicator_w,
+                .h = tab_indicator_height,
+            },
+            theme::body_text, uniform_corners(tab_indicator_height * 0.5F));
+    }
+
+    return picked;
 }
 
 float modal_alpha(float opacity) { return std::clamp(opacity, 0.0F, 1.0F); }

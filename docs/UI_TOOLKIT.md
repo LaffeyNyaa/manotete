@@ -113,12 +113,22 @@ the same field instead of rasterizing again.
 ## Widgets
 
 `widgets.h` provides the pressable animation, buttons, checkboxes, sliders, text
-input and its caret, the multi-line text area, tabs, dropdown value and option
-panel, progress bars, the modal backdrop and the scroll area. Every
-widget takes a `widget_id` built
-with `widget_key(name)` or `widget_key(name, index)`; the id keeps the hover,
-press, scroll, drag, caret and open state of that widget between frames. Ids must
-stay stable for the whole life of a screen.
+input and its caret, the multi-line text area, the underline tab strip, dropdown
+value and option panel, progress bars, the modal backdrop and the scroll area.
+Every widget takes a `widget_id` built with `widget_key(name)` or
+`widget_key(name, index)`; the id keeps the hover, press, scroll, drag, caret and
+open state of that widget between frames. Ids must stay stable for the whole life
+of a screen.
+
+`tab_strip(frame, id, row, selected, labels, gap)` measures every label and lays
+the tabs out at their own content width, left aligned in `row`; the row only falls
+back to equal slices of itself when it cannot hold the measured strip, so a
+narrow window shrinks all the tabs together instead of pushing the last one out
+of reach. It returns the index whose press completed this frame, or -1. The strip
+takes one id for its own state and derives a slot per tab from it, so each label
+animates its hover, press and selection apart while the underline that marks the
+selection glides in position and width toward the chosen label, seeded on the
+strip's first frame so a screen that just opened never flies the bar in.
 
 A control completes a press only when the release lands inside its own box, so a
 control in a layer below that shares the id cannot consume the popup's click;
@@ -142,11 +152,11 @@ raw pointer instead of calling `hot`.
 Hover, press, focus, selection, caret and dropdown reveal are per-widget
 animation values that the widgets advance themselves, so a screen only stores
 the logical state (open, selected, focused) and never an alpha. A
-`widget_state` carries a `select` glide next to hover and press, so a tab, a
-current dropdown option, a checkbox or a game list row eases between its idle
-and its selected or checked color set instead of switching on the frame the
-flag flips. The caret breathes through a
-one-second blink cycle instead of blinking on and off; typing, pasting, a click
+`widget_state` carries a `select` glide next to hover and press, so a tab label,
+a current dropdown option, a checkbox or a game list row eases between its idle
+and its selected or checked color set instead of switching on the frame the flag
+flips. The caret breathes through a one-second blink cycle instead of blinking on
+and off; typing, pasting, a click
 or an active selection restarts it fully visible, and losing the focus fades it
 out over a few frames, so a field never reads as if the cursor went missing. A
 dropdown separates the two jobs that used to be one call: `dropdown_panel_pick` runs

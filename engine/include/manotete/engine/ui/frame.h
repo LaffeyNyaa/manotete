@@ -42,6 +42,16 @@ struct widget_state {
         of switching hard on the frame the flag flips. */
     float select = 0.0F;
 
+    /** Where a tab strip's underline indicator paints. Position and width both
+        ease toward the selected label, so a pick slides the bar instead of
+        teleporting it; the flag records that the pair was seeded once, so the
+        first frame lands on the goal rather than flying in from its edge. */
+    float indicator_x = 0.0F;
+
+    float indicator_w = 0.0F;
+
+    bool indicator_known = false;
+
     /** Eased shares of the scrollbar thumb's hover and drag tints; the painted
         color interpolates through them instead of snapping. */
     float bar_hover = 0.0F;

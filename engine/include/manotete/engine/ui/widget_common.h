@@ -23,7 +23,7 @@ color with_state(const color &base, const color &hover, const color &press,
                  float hover_amount, float press_amount);
 
 /** Blends a widget's idle look into its selected or checked look by driving the
-    widget's own glide slot and returning the eased share; a tab face, a list
+    widget's own glide slot and returning the eased share; a tab label, a list
     row or a checkbox mixes through it, so no selection ever switches hard. */
 float approach_select(frame_state &frame, widget_state &state, bool selected,
                       float speed = hover_speed);

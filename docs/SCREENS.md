@@ -71,7 +71,7 @@
 
 ## Settings
 
-- Tabs: `Video`, `Audio`, `Game`.
+- Tabs: `Video`, `Audio`, `Game`, drawn as a text-only strip with no faces or strokes, where a `body_text` underline slides from label to label when the tab changes.
 - `Video` has `Display mode`, a dropdown offering `Fullscreen` and `Windowed`, defaulting to `Windowed`.
 - `Audio` has `Music volume` and `Voice volume` sliders, defaulting to `5%` and `100%`.
 - `Game` has a `Player nickname` input and a `Show FPS` checkbox, default off, which shows a once-per-second frame rate near the top-right corner, blocking no input and fading in and out.

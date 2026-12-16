@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -96,10 +97,25 @@ float caret_opacity(frame_state &frame, widget_state &state, bool focused,
     key or a bare modifier press does not count as typing. */
 bool caret_restart(const frame_state &frame);
 
-/** Draws one tab header of equal width; the selected tab is tinted and gets
-    the primary underline. */
-bool tab(frame_state &frame, widget_id id, const rect &box,
-         std::string_view label, bool selected);
+/** Space left between two tabs of a strip, part of the widget's own layout so a
+    screen binding it never re-derives the distance. */
+inline constexpr float tab_strip_gap = 14.0F;
+
+/** Draws a strip of underline tabs and returns the index whose press completed
+    inside its own box this frame, or -1 when nothing was picked. A tab wears no
+    fill and no stroke, so the strip reads as text: each tab takes its measured
+    label plus padding, left aligned in `row`, and the row falls back to equal
+    slices of itself only when it cannot hold the measured strip and the slices
+    still leave each tab something to press on, which keeps every tab reachable
+    in a narrow window instead of pushing the last one out; a row shorter than
+    its own gaps has no honest layout, so the tabs keep their content widths and
+    overflow rather than collapsing into boxes that answer nothing.
+    The selected tab's underline eases between labels in position and width, and
+    that glide lives in `frame.state(id)`, so the whole strip shares one stable
+    `id` while each tab keeps its own hover and press under it. */
+int tab_strip(frame_state &frame, widget_id id, const rect &row, int selected,
+              std::span<const std::string_view> labels,
+              float gap = tab_strip_gap);
 
 /** Draws the value button of a dropdown and toggles its open flag; `opacity`
     fades it with the panel around it. */

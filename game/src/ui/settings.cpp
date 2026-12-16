@@ -22,9 +22,7 @@ using engine::ui::rect;
 
 namespace theme = engine::ui::theme;
 
-constexpr int tab_count = 3;
 constexpr int display_mode_count = 2;
-constexpr float tab_gap = 6.0F;
 constexpr float tab_row_gap = 12.0F;
 constexpr float content_gap = 28.0F;
 constexpr float tab_fade_speed = 9.0F;
@@ -104,18 +102,6 @@ rect tab_row_box(const frame_state &frame) {
     return {.x = body.x, .y = body.y, .w = body.w, .h = header_height};
 }
 
-rect tab_box(const frame_state &frame, int index) {
-    const rect row = tab_row_box(frame);
-    const float width = (row.w - (tab_gap * (tab_count - 1))) / tab_count;
-
-    return {
-        .x = row.x + (static_cast<float>(index) * (width + tab_gap)),
-        .y = row.y,
-        .w = width,
-        .h = row.h,
-    };
-}
-
 /** The area a tab page draws its rows into. */
 rect content_box(const frame_state &frame) {
     const rect row = tab_row_box(frame);
@@ -145,19 +131,24 @@ float tab_row_count(const settings_state &state) {
 void draw_tabs(core::state &game, settings_state &state, bool enabled) {
     frame_state &frame = game.ui->frame();
 
-    for (int index = 0; index < tab_count; ++index) {
-        const bool selected = index == state.tab;
+    std::array<std::string_view, tab_keys.size()> labels;
 
-        if (engine::ui::tab(frame, widget_key("settings-tab", index),
-                            tab_box(frame, index),
-                            engine::i18n::tr(tab_keys.at(index)), selected) &&
-            !selected && enabled) {
-            state.pending_tab = index;
-            state.display_open = false;
-            state.language_open = false;
-            engine::ui::scroll_reset(frame, widget_key("settings-page"));
-        }
+    std::ranges::transform(tab_keys, labels.begin(), [](std::string_view key) {
+        return engine::i18n::tr(key);
+    });
+
+    const int picked =
+        engine::ui::tab_strip(frame, widget_key("settings-tabs"),
+                              tab_row_box(frame), state.tab, labels);
+
+    if (picked < 0 || picked == state.tab || !enabled) {
+        return;
     }
+
+    state.pending_tab = picked;
+    state.display_open = false;
+    state.language_open = false;
+    engine::ui::scroll_reset(frame, widget_key("settings-page"));
 }
 
 /** Fades the current page out, swaps to the pending tab, then fades it in. */
