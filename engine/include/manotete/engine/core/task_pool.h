@@ -1,5 +1,5 @@
-#ifndef MANOTETE_ENGINE_CORE_TASK_H
-#define MANOTETE_ENGINE_CORE_TASK_H
+#ifndef MANOTETE_ENGINE_CORE_TASK_POOL_H
+#define MANOTETE_ENGINE_CORE_TASK_POOL_H
 
 #include <cstddef>
 #include <functional>
@@ -42,4 +42,4 @@ class task_pool {
 };
 } // namespace manotete::engine::core
 
-#endif // MANOTETE_ENGINE_CORE_TASK_H
+#endif // MANOTETE_ENGINE_CORE_TASK_POOL_H

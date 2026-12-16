@@ -1,5 +1,5 @@
-#ifndef MANOTETE_GAME_VIDEO_EXPORT_ENCODER_WORKER_H
-#define MANOTETE_GAME_VIDEO_EXPORT_ENCODER_WORKER_H
+#ifndef MANOTETE_GAME_VIDEO_ENCODER_WORKER_H
+#define MANOTETE_GAME_VIDEO_ENCODER_WORKER_H
 
 #include <cstddef>
 #include <cstdint>
@@ -65,4 +65,4 @@ class encoder_worker {
 };
 } // namespace manotete::game::video
 
-#endif // MANOTETE_GAME_VIDEO_EXPORT_ENCODER_WORKER_H
+#endif // MANOTETE_GAME_VIDEO_ENCODER_WORKER_H

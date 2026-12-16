@@ -26,19 +26,19 @@ struct dialog_shape {
     panel. It owns that input scope for its lifetime, so the body and footer a
     site draws while it lives stay cut off from the page underneath exactly as
    the inline `modal_scope` plus `panel_box` plus `dialog_panel` triple did. */
-class dialog_shell {
+class dialog_window {
   public:
     /** `opacity` is the dialog's live fade value; `ready` is the caller's own
         gate for whether the dialog may take input this frame, which the shell
         does not second-guess so each screen keeps its existing rule. */
-    dialog_shell(frame_state &frame, const dialog_shape &shape,
-                 std::string_view title, float opacity, bool ready);
+    dialog_window(frame_state &frame, const dialog_shape &shape,
+                  std::string_view title, float opacity, bool ready);
 
-    dialog_shell(const dialog_shell &) = delete;
-    dialog_shell &operator=(const dialog_shell &) = delete;
-    dialog_shell(dialog_shell &&) = delete;
-    dialog_shell &operator=(dialog_shell &&) = delete;
-    ~dialog_shell() = default;
+    dialog_window(const dialog_window &) = delete;
+    dialog_window &operator=(const dialog_window &) = delete;
+    dialog_window(dialog_window &&) = delete;
+    dialog_window &operator=(dialog_window &&) = delete;
+    ~dialog_window() = default;
 
     /** The clamped alpha the panel and every widget inside it paint with. */
     [[nodiscard]] float alpha() const { return alpha_; }

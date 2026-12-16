@@ -10,7 +10,7 @@
 #include <utility>
 
 #include "manotete/engine/core/log.h"
-#include "manotete/engine/core/task.h"
+#include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/recording/replay_state.h"

@@ -69,14 +69,14 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
     const float height = dialog_content_top + fixed_body + list_height +
                          dialog_padding + engine::ui::theme::stroke;
 
-    const dialog_shell shell(frame,
-                             {
-                                 .width = terms_panel_width,
-                                 .height = height,
-                                 .margin = page_padding_y,
-                             },
-                             engine::i18n::tr(engine::i18n::key::termsTitle),
-                             opacity, interactive && opacity >= 1.0F);
+    const dialog_window shell(frame,
+                              {
+                                  .width = terms_panel_width,
+                                  .height = height,
+                                  .margin = page_padding_y,
+                              },
+                              engine::i18n::tr(engine::i18n::key::termsTitle),
+                              opacity, interactive && opacity >= 1.0F);
 
     const float alpha = shell.alpha();
     const rect content = shell.content();

@@ -12,7 +12,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/engine/core/sha256.h"
-#include "manotete/engine/core/task.h"
+#include "manotete/engine/core/task_pool.h"
 #include "manotete/game/data/library_index.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/tests/test_files.h"

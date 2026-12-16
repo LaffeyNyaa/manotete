@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include "manotete/engine/video/encoder_platform.h"
+#include "manotete/engine/video/platform_encoder.h"
 
 namespace manotete::engine::video {
 struct encoder::impl {

@@ -23,7 +23,7 @@
 #include "manotete/engine/online/pcm.h"
 #include "manotete/engine/online/request.h"
 #include "manotete/engine/online/sse.h"
-#include "manotete/engine/online/tokenhub.h"
+#include "manotete/engine/online/tokenhub_client.h"
 #include "manotete/engine/platform/env.h"
 
 namespace manotete::engine::online {

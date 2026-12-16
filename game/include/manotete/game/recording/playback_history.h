@@ -23,18 +23,18 @@ namespace manotete::game::recording::playback_detail {
 /** One history utterance of a replay: it decodes the recorded clip on the
     worker pool and sounds it centered and dry, owning a separate engine token
     from the timeline so stopping one never touches the other. */
-class replay_history {
+class playback_history {
   public:
-    replay_history(engine::core::task_pool &workers,
-                   engine::media::audio *audio, std::string directory,
-                   std::shared_ptr<voice_decode_sink> sink);
+    playback_history(engine::core::task_pool &workers,
+                     engine::media::audio *audio, std::string directory,
+                     std::shared_ptr<voice_decode_sink> sink);
 
-    ~replay_history();
+    ~playback_history();
 
-    replay_history(const replay_history &) = delete;
-    replay_history &operator=(const replay_history &) = delete;
-    replay_history(replay_history &&) = delete;
-    replay_history &operator=(replay_history &&) = delete;
+    playback_history(const playback_history &) = delete;
+    playback_history &operator=(const playback_history &) = delete;
+    playback_history(playback_history &&) = delete;
+    playback_history &operator=(playback_history &&) = delete;
 
     /** Indexes the recorded voice of every utterance in the loaded recording.
      */

@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "manotete/engine/core/bytes.h"
-#include "manotete/engine/core/task.h"
+#include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/net/boot_digests.h"
 #include "manotete/game/net/protocol.h"

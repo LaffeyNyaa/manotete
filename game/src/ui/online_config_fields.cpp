@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-#include "manotete/engine/core/task.h"
+#include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/engine/ui/frame.h"

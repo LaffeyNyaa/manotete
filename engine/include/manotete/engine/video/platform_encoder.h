@@ -1,5 +1,5 @@
-#ifndef MANOTETE_ENGINE_VIDEO_ENCODER_PLATFORM_H
-#define MANOTETE_ENGINE_VIDEO_ENCODER_PLATFORM_H
+#ifndef MANOTETE_ENGINE_VIDEO_PLATFORM_ENCODER_H
+#define MANOTETE_ENGINE_VIDEO_PLATFORM_ENCODER_H
 
 #include <cstddef>
 #include <cstdint>
@@ -36,4 +36,4 @@ std::unique_ptr<platform_encoder> create_platform_encoder();
 bool platform_encoder_available();
 } // namespace manotete::engine::video::video_detail
 
-#endif // MANOTETE_ENGINE_VIDEO_ENCODER_PLATFORM_H
+#endif // MANOTETE_ENGINE_VIDEO_PLATFORM_ENCODER_H

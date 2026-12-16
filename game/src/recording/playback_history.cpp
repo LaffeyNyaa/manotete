@@ -11,7 +11,7 @@
 
 #include <SDL3/SDL.h>
 
-#include "manotete/engine/core/task.h"
+#include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/play/driver.h"
 #include "manotete/game/recording/definition.h"
@@ -20,7 +20,7 @@
 #include "manotete/game/recording/replay_state.h"
 
 namespace manotete::game::recording::playback_detail {
-struct replay_history::impl {
+struct playback_history::impl {
     engine::core::task_pool *workers = nullptr;
     engine::media::audio *audio = nullptr;
     std::string directory;
@@ -47,8 +47,8 @@ struct replay_history::impl {
     void finish();
 };
 
-bool replay_history::impl::start_clip(const engine::media::clip &clip,
-                                      std::uint64_t now) {
+bool playback_history::impl::start_clip(const engine::media::clip &clip,
+                                        std::uint64_t now) {
     if (!append_history_voice(audio, clip, &history.owner)) {
         return false;
     }
@@ -63,15 +63,15 @@ bool replay_history::impl::start_clip(const engine::media::clip &clip,
     return true;
 }
 
-bool replay_history::impl::request(std::uint32_t utterance,
-                                   const std::string &path) const {
+bool playback_history::impl::request(std::uint32_t utterance,
+                                     const std::string &path) const {
     const std::uint64_t current_epoch = epoch;
 
     return submit_voice_decode(*workers, sink, 0, current_epoch, path, false, 0,
                                true, utterance);
 }
 
-void replay_history::impl::finish() {
+void playback_history::impl::finish() {
     const bool active =
         history.playing || history.loading || history.utterance != 0;
 
@@ -87,10 +87,10 @@ void replay_history::impl::finish() {
     }
 }
 
-replay_history::replay_history(engine::core::task_pool &workers,
-                               engine::media::audio *audio,
-                               std::string directory,
-                               std::shared_ptr<voice_decode_sink> sink)
+playback_history::playback_history(engine::core::task_pool &workers,
+                                   engine::media::audio *audio,
+                                   std::string directory,
+                                   std::shared_ptr<voice_decode_sink> sink)
     : impl_(std::make_unique<impl>()) {
     impl_->workers = &workers;
     impl_->audio = audio;
@@ -98,9 +98,9 @@ replay_history::replay_history(engine::core::task_pool &workers,
     impl_->sink = std::move(sink);
 }
 
-replay_history::~replay_history() = default;
+playback_history::~playback_history() = default;
 
-void replay_history::attach(std::shared_ptr<const replay_source> source) {
+void playback_history::attach(std::shared_ptr<const replay_source> source) {
     impl_->source = std::move(source);
 
     impl_->events = impl_->source != nullptr
@@ -108,7 +108,7 @@ void replay_history::attach(std::shared_ptr<const replay_source> source) {
                         : nullptr;
 }
 
-bool replay_history::available(std::uint32_t utterance) const {
+bool playback_history::available(std::uint32_t utterance) const {
     if (utterance == 0 || impl_->source == nullptr ||
         impl_->events == nullptr) {
         return false;
@@ -127,7 +127,7 @@ bool replay_history::available(std::uint32_t utterance) const {
     return std::ranges::binary_search(playable, utterance);
 }
 
-void replay_history::play(std::uint32_t utterance) {
+void playback_history::play(std::uint32_t utterance) {
     stop();
 
     if (!available(utterance)) {
@@ -161,11 +161,11 @@ void replay_history::play(std::uint32_t utterance) {
     }
 }
 
-void replay_history::stop() { impl_->finish(); }
+void playback_history::stop() { impl_->finish(); }
 
-bool replay_history::playing() const { return impl_->history.playing; }
+bool playback_history::playing() const { return impl_->history.playing; }
 
-void replay_history::accept(voice_decode_result &result) {
+void playback_history::accept(voice_decode_result &result) {
     if (result.epoch != impl_->epoch || !impl_->history.playing ||
         !impl_->history.loading ||
         result.utterance != impl_->history.utterance) {
@@ -181,7 +181,7 @@ void replay_history::accept(voice_decode_result &result) {
     }
 }
 
-void replay_history::advance(std::uint64_t now) {
+void playback_history::advance(std::uint64_t now) {
     if (!impl_->history.playing || impl_->history.loading ||
         impl_->history.end_ms == 0) {
         return;

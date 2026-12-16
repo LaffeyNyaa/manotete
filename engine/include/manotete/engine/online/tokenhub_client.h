@@ -1,5 +1,5 @@
-#ifndef MANOTETE_ENGINE_ONLINE_TOKENHUB_H
-#define MANOTETE_ENGINE_ONLINE_TOKENHUB_H
+#ifndef MANOTETE_ENGINE_ONLINE_TOKENHUB_CLIENT_H
+#define MANOTETE_ENGINE_ONLINE_TOKENHUB_CLIENT_H
 
 #include <array>
 #include <cstddef>
@@ -51,4 +51,4 @@ class tokenhub_client {
 };
 } // namespace manotete::engine::online
 
-#endif // MANOTETE_ENGINE_ONLINE_TOKENHUB_H
+#endif // MANOTETE_ENGINE_ONLINE_TOKENHUB_CLIENT_H

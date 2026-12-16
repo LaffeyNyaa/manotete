@@ -15,7 +15,7 @@
 
 #include "manotete/engine/video/android_muxer.h"
 #include "manotete/engine/video/codec_input_layout.h"
-#include "manotete/engine/video/encoder_platform.h"
+#include "manotete/engine/video/platform_encoder.h"
 #include "manotete/engine/video/video_bitrate.h"
 #include "manotete/engine/video/yuv420.h"
 

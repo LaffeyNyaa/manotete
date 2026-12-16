@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "manotete/engine/media/audio.h"
-#include "manotete/engine/media/reverb.h"
+#include "manotete/engine/media/voice_reverb.h"
 
 namespace manotete::engine::media::audio_detail {
 struct audio_state;

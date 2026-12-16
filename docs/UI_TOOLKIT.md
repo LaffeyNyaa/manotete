@@ -381,7 +381,7 @@ hands back the blend its caller tints the row's own text with.
 
 `game/include/manotete/game/ui/dialog_window.h` wraps the modal frame every
 dialog repeats — dimmed backdrop, shared modal input scope, panel clamped to the
-safe viewport, titled dialog panel — in a `dialog_shell` that owns that scope for
+safe viewport, titled dialog panel — in a `dialog_window` that owns that scope for
 its lifetime, so body and footer drawn while it lives stay cut off from the page
 underneath.
 

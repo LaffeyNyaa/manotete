@@ -32,7 +32,7 @@
 - Always include project headers as `#include "<project>/<module>/<submodule if any>/<header>.h"`.
 - Stateful types are classes; PODs are structs.
 - Bundle two or more adjacent same-typed function parameters into a named POD argument, so a swapped call can never compile; only a signature pinned by an external C ABI may stay unpacked, with a `NOLINTNEXTLINE` naming the check it suppresses.
-- At most one class per header; multiple PODs are allowed.
+- At most one class per header; multiple PODs are allowed. A header that defines a class and exists for it is named after that class, and so is its source file; a module header of free functions and PODs keeps the module name.
 - Class headers expose no private details. Use single-TU Pimpl uniformly: the `impl` struct is defined in exactly one source file, and no `::impl` type appears in the header.
 - When a class implementation genuinely spans several source files, split it into internal classes (each still single-TU Pimpl), or switch to a POD state struct plus free functions.
 - Internal types shared across source files get their own header by responsibility. Do not stuff them into an existing header, and do not use `_impl.h` naming.

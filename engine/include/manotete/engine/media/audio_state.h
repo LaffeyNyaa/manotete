@@ -14,7 +14,7 @@
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_music.h"
 #include "manotete/engine/media/audio_voice.h"
-#include "manotete/engine/media/reverb.h"
+#include "manotete/engine/media/voice_reverb.h"
 
 namespace manotete::engine::media::audio_detail {
 inline constexpr int audio_rate = 48000;
@@ -53,7 +53,8 @@ void SDLCALL mix_audio(void *userdata, SDL_AudioStream *stream,
     heap-free, and the destructor unlocks so a throwing queue append cannot
     strand the device callback; a null mutex skips locking because the device
     never opened and no callback can race. */
-struct state_guard {
+class state_guard {
+  public:
     explicit state_guard(SDL_Mutex *mutex) : lock(mutex) {}
     ~state_guard();
 

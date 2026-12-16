@@ -17,7 +17,7 @@
 #include "manotete/game/ui/script_export.h"
 #include "manotete/game/ui/script_export_layout.h"
 #include "manotete/game/ui/state.h"
-#include "manotete/game/video/export.h"
+#include "manotete/game/video/export_job.h"
 
 namespace manotete::game::ui::script_export {
 namespace {

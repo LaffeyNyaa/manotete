@@ -1,4 +1,4 @@
-#include "manotete/engine/platform/file_failure.h"
+#include "manotete/engine/platform/failure_queue.h"
 
 #include <deque>
 #include <mutex>

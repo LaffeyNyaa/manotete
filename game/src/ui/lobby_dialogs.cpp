@@ -90,7 +90,7 @@ void draw_server_add_dialog(core::state &game, frame_state &frame,
 
     const float height = address_dialog_height();
 
-    const dialog_shell shell(
+    const dialog_window shell(
         frame,
         {
             .width = dialog_width,

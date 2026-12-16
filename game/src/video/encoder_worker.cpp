@@ -1,3 +1,5 @@
+#include "manotete/game/video/encoder_worker.h"
+
 #include <algorithm>
 #include <atomic>
 #include <bit>
@@ -12,7 +14,6 @@
 #include <vector>
 
 #include "manotete/engine/platform/file.h"
-#include "manotete/game/video/export_encoder_worker.h"
 
 namespace manotete::game::video {
 namespace {

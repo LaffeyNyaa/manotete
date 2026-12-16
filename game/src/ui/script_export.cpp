@@ -27,11 +27,12 @@
 #include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/export_result.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/interactivity_scope.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_export_layout.h"
 #include "manotete/game/ui/state.h"
-#include "manotete/game/video/export.h"
+#include "manotete/game/video/export_job.h"
 
 namespace manotete::game::ui::script_export {
 namespace {
@@ -40,26 +41,6 @@ using engine::ui::rect;
 using engine::ui::widget_key;
 
 namespace key = engine::i18n::key;
-
-/** Restores the frame's interactivity when the scope exits, so a call that
-    throws while the export dialog temporarily overrides the flag cannot leave
-    every later frame non-interactive. */
-struct interactivity_scope {
-    engine::ui::frame_state &frame;
-    bool restore;
-
-    interactivity_scope(engine::ui::frame_state &target, bool value)
-        : frame(target), restore(target.interactive) {
-        frame.interactive = value;
-    }
-
-    ~interactivity_scope() { frame.interactive = restore; }
-
-    interactivity_scope(const interactivity_scope &) = delete;
-    interactivity_scope &operator=(const interactivity_scope &) = delete;
-    interactivity_scope(interactivity_scope &&) = delete;
-    interactivity_scope &operator=(interactivity_scope &&) = delete;
-};
 
 constexpr int resolution_count = 6;
 constexpr int frame_rate_count = 3;

@@ -1,5 +1,5 @@
-#ifndef MANOTETE_GAME_VIDEO_EXPORT_H
-#define MANOTETE_GAME_VIDEO_EXPORT_H
+#ifndef MANOTETE_GAME_VIDEO_EXPORT_JOB_H
+#define MANOTETE_GAME_VIDEO_EXPORT_JOB_H
 
 #include <cstdint>
 #include <memory>
@@ -93,4 +93,4 @@ class export_job {
 };
 } // namespace manotete::game::video
 
-#endif // MANOTETE_GAME_VIDEO_EXPORT_H
+#endif // MANOTETE_GAME_VIDEO_EXPORT_JOB_H

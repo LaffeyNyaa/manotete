@@ -12,7 +12,7 @@
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/core/sha256.h"
-#include "manotete/engine/core/task.h"
+#include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/network/host.h"
 #include "manotete/engine/online/fishaudio.h"

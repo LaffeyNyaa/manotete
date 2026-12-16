@@ -225,15 +225,15 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/core/hash.cpp
     engine/src/core/log.cpp
     engine/src/core/sha256.cpp
-    engine/src/core/task.cpp
+    engine/src/core/task_pool.cpp
     engine/src/core/utf8.cpp
     engine/src/platform/app.cpp
     engine/src/platform/archive.cpp
     engine/src/platform/archive_reader.cpp
     engine/src/platform/archive_writer.cpp
     engine/src/platform/env.cpp
+    engine/src/platform/failure_queue.cpp
     engine/src/platform/file.cpp
-    engine/src/platform/file_failure.cpp
     engine/src/platform/keyboard.cpp
     engine/src/platform/memory.cpp
     engine/src/platform/paths.cpp
@@ -246,7 +246,7 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/online/pcm.cpp
     engine/src/online/request.cpp
     engine/src/online/sse.cpp
-    engine/src/online/tokenhub.cpp
+    engine/src/online/tokenhub_client.cpp
     engine/src/media/audio.cpp
     engine/src/media/audio_decode.cpp
     engine/src/media/audio_format.cpp
@@ -256,9 +256,9 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/media/audio_normalize.cpp
     engine/src/media/audio_ogg.cpp
     engine/src/media/audio_pcm.cpp
-    engine/src/media/audio_reverb.cpp
     engine/src/media/audio_voice.cpp
     engine/src/media/image.cpp
+    engine/src/media/voice_reverb.cpp
     engine/src/media/wav.cpp
     engine/src/gpu/renderer.cpp
     engine/src/gpu/shader_cache.cpp
@@ -597,15 +597,15 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/script_export_progress.cpp
     game/src/ui/settings.cpp
     game/src/ui/voice_preview.cpp
-    game/src/video/export.cpp
+    game/src/video/encoder_worker.cpp
     game/src/video/export_advance.cpp
     game/src/video/export_audio.cpp
     game/src/video/export_capture.cpp
-    game/src/video/export_encoder.cpp
+    game/src/video/export_job.cpp
     game/src/video/export_snapshot.cpp
     game/src/video/export_teardown.cpp
     game/src/video/export_timeline.cpp
-    game/src/video/export_view_swap.cpp
+    game/src/video/view_swap.cpp
     ${MANOTETE_GAME_GENERATED_SOURCES})
 
 add_library(manotete_game STATIC ${MANOTETE_GAME_SOURCES})

@@ -10,7 +10,7 @@
 #include <span>
 #include <string>
 
-#include "manotete/engine/video/encoder_platform.h"
+#include "manotete/engine/video/platform_encoder.h"
 
 #define NOMINMAX
 #include <mfapi.h>

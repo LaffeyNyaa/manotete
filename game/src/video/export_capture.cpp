@@ -15,7 +15,7 @@
 #include "manotete/game/ui/script_edit_preview.h"
 #include "manotete/game/ui/script_edit_stage.h"
 #include "manotete/game/video/export_job_state.h"
-#include "manotete/game/video/export_view_swap.h"
+#include "manotete/game/video/view_swap.h"
 
 namespace manotete::game::video::export_detail {
 namespace {

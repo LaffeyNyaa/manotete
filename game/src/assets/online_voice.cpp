@@ -19,7 +19,7 @@
 #include "manotete/engine/media/wav.h"
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/engine/online/fishaudio.h"
-#include "manotete/engine/online/tokenhub.h"
+#include "manotete/engine/online/tokenhub_client.h"
 
 namespace manotete::game::assets {
 namespace {

@@ -1,4 +1,4 @@
-#include "manotete/game/video/export.h"
+#include "manotete/game/video/export_job.h"
 
 #include <algorithm>
 #include <atomic>
@@ -16,8 +16,8 @@
 #include "manotete/game/video/export_job_state.h"
 #include "manotete/game/video/export_snapshot.h"
 #include "manotete/game/video/export_teardown.h"
-#include "manotete/game/video/export_view_swap.h"
 #include "manotete/game/video/timeline.h"
+#include "manotete/game/video/view_swap.h"
 
 namespace manotete::game::video {
 namespace {

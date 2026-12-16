@@ -5,7 +5,7 @@
 
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/engine/online/fishaudio.h"
-#include "manotete/engine/online/tokenhub.h"
+#include "manotete/engine/online/tokenhub_client.h"
 #include "manotete/game/core/settings.h"
 #include "manotete/tests/test_files.h"
 #include "manotete/tests/test_temp_dir.h"

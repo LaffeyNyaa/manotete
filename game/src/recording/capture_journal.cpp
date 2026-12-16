@@ -17,7 +17,7 @@
 #include <vector>
 
 #include "manotete/engine/core/log.h"
-#include "manotete/engine/core/task.h"
+#include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/recording/definition.h"
@@ -76,7 +76,8 @@ struct capture_journal::impl {
 
     /** Runs one job, settles its ticket once the job ends or unwinds, and runs
         the save on the thread that settles the last outstanding job. */
-    struct settle_guard {
+    class settle_guard {
+      public:
         impl *owner = nullptr;
         std::shared_ptr<job_ticket> ticket;
 

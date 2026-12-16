@@ -13,8 +13,8 @@
 #include "manotete/engine/core/bytes.h"
 #include "manotete/engine/platform/archive.h"
 #include "manotete/engine/platform/archive_format.h"
+#include "manotete/engine/platform/failure_queue.h"
 #include "manotete/engine/platform/file.h"
-#include "manotete/engine/platform/file_failure.h"
 
 namespace manotete::engine::platform::archive::detail {
 namespace {

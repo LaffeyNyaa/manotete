@@ -5,7 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "manotete/engine/core/task.h"
+#include "manotete/engine/core/task_pool.h"
 
 namespace {
 using manotete::engine::core::task_pool;

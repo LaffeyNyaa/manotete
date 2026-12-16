@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-#include "manotete/engine/core/task.h"
+#include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/play/room.h"
@@ -42,7 +42,7 @@ struct voice_start {
 };
 } // namespace
 
-struct replay_timeline::impl {
+struct playback_timeline::impl {
     engine::core::task_pool *workers = nullptr;
     engine::media::audio *audio = nullptr;
     std::string directory;
@@ -85,9 +85,9 @@ struct replay_timeline::impl {
                 std::uint64_t offset_ms);
 };
 
-void replay_timeline::impl::accept_result(voice_decode_result &result,
-                                          const play::room &room,
-                                          std::uint64_t time_ms) {
+void playback_timeline::impl::accept_result(voice_decode_result &result,
+                                            const play::room &room,
+                                            std::uint64_t time_ms) {
     if (result.for_seek) {
         if (result.epoch != epoch) {
             return;
@@ -154,7 +154,7 @@ void replay_timeline::impl::accept_result(voice_decode_result &result,
     start_clip(room, result.event, *result.clip, offset);
 }
 
-void replay_timeline::impl::reset_cursors(std::uint64_t time_ms) {
+void playback_timeline::impl::reset_cursors(std::uint64_t time_ms) {
     const auto first = std::ranges::upper_bound(
         schedule, time_ms, [this](std::uint64_t value, std::size_t index) {
             return value < start_of(index);
@@ -164,12 +164,12 @@ void replay_timeline::impl::reset_cursors(std::uint64_t time_ms) {
     start_cursor = preload_cursor;
 }
 
-std::uint64_t replay_timeline::impl::start_of(std::size_t event_index) const {
+std::uint64_t playback_timeline::impl::start_of(std::size_t event_index) const {
     return source->events.at(event_index).voice.start_ms;
 }
 
-void replay_timeline::impl::preload(const play::room &room,
-                                    std::size_t event_index) {
+void playback_timeline::impl::preload(const play::room &room,
+                                      std::size_t event_index) {
     if (ready.contains(event_index) || due.contains(event_index) ||
         std::ranges::find(pending, event_index) != pending.end()) {
         return;
@@ -190,8 +190,8 @@ void replay_timeline::impl::preload(const play::room &room,
     submit(event_index, path, false, 0);
 }
 
-void replay_timeline::impl::start_voice(const play::room &room,
-                                        const voice_start &start) {
+void playback_timeline::impl::start_voice(const play::room &room,
+                                          const voice_start &start) {
     const std::size_t event_index = start.event;
     const std::uint64_t time_ms = start.time_ms;
 
@@ -237,10 +237,10 @@ void replay_timeline::impl::start_voice(const play::room &room,
     }
 }
 
-void replay_timeline::impl::start_clip(const play::room &room,
-                                       std::size_t event_index,
-                                       const engine::media::clip &clip,
-                                       std::uint64_t offset_ms) const {
+void playback_timeline::impl::start_clip(const play::room &room,
+                                         std::size_t event_index,
+                                         const engine::media::clip &clip,
+                                         std::uint64_t offset_ms) const {
     const event &value = source->events.at(event_index);
 
     if (value.kind != event_kind::Voice) {
@@ -250,8 +250,8 @@ void replay_timeline::impl::start_clip(const play::room &room,
     append_timeline_voice(audio, room, value.voice, clip, offset_ms, owner);
 }
 
-bool replay_timeline::impl::submit(std::size_t event, const std::string &path,
-                                   bool for_seek, std::uint64_t offset_ms) {
+bool playback_timeline::impl::submit(std::size_t event, const std::string &path,
+                                     bool for_seek, std::uint64_t offset_ms) {
     const std::uint64_t current_epoch = epoch;
 
     const bool queued = submit_voice_decode(
@@ -270,11 +270,11 @@ bool replay_timeline::impl::submit(std::size_t event, const std::string &path,
     return true;
 }
 
-replay_timeline::replay_timeline(engine::core::task_pool &workers,
-                                 engine::media::audio *audio,
-                                 std::string directory,
-                                 std::shared_ptr<voice_decode_sink> sink,
-                                 const void *owner)
+playback_timeline::playback_timeline(engine::core::task_pool &workers,
+                                     engine::media::audio *audio,
+                                     std::string directory,
+                                     std::shared_ptr<voice_decode_sink> sink,
+                                     const void *owner)
     : impl_(std::make_unique<impl>()) {
     impl_->workers = &workers;
     impl_->audio = audio;
@@ -283,9 +283,9 @@ replay_timeline::replay_timeline(engine::core::task_pool &workers,
     impl_->owner = owner;
 }
 
-replay_timeline::~replay_timeline() = default;
+playback_timeline::~playback_timeline() = default;
 
-void replay_timeline::attach(std::shared_ptr<const replay_source> source) {
+void playback_timeline::attach(std::shared_ptr<const replay_source> source) {
     impl_->source = std::move(source);
 
     impl_->schedule.clear();
@@ -297,7 +297,7 @@ void replay_timeline::attach(std::shared_ptr<const replay_source> source) {
     }
 }
 
-void replay_timeline::update(const play::room &room, std::uint64_t time_ms) {
+void playback_timeline::update(const play::room &room, std::uint64_t time_ms) {
     if (impl_->source == nullptr) {
         return;
     }
@@ -329,8 +329,8 @@ void replay_timeline::update(const play::room &room, std::uint64_t time_ms) {
         impl_->voice_ends.end());
 }
 
-void replay_timeline::resume(const play::room &room, std::uint64_t time_ms,
-                             const std::vector<std::size_t> &voices) {
+void playback_timeline::resume(const play::room &room, std::uint64_t time_ms,
+                               const std::vector<std::size_t> &voices) {
     if (impl_->source == nullptr) {
         return;
     }
@@ -374,12 +374,12 @@ void replay_timeline::resume(const play::room &room, std::uint64_t time_ms,
     }
 }
 
-void replay_timeline::accept(voice_decode_result &result,
-                             const play::room &room, std::uint64_t time_ms) {
+void playback_timeline::accept(voice_decode_result &result,
+                               const play::room &room, std::uint64_t time_ms) {
     impl_->accept_result(result, room, time_ms);
 }
 
-void replay_timeline::stop() {
+void playback_timeline::stop() {
     ++impl_->epoch;
     impl_->ready.clear();
     impl_->due.clear();
@@ -388,9 +388,9 @@ void replay_timeline::stop() {
     impl_->seek_decodes = 0;
 }
 
-bool replay_timeline::busy() const { return impl_->seek_decodes > 0; }
+bool playback_timeline::busy() const { return impl_->seek_decodes > 0; }
 
-bool replay_timeline::active(std::uint64_t time_ms) const {
+bool playback_timeline::active(std::uint64_t time_ms) const {
     return std::ranges::any_of(impl_->voice_ends, [time_ms](std::uint64_t end) {
         return time_ms < end;
     });

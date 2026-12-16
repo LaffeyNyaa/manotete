@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "manotete/engine/media/audio.h"
-#include "manotete/engine/media/reverb.h"
+#include "manotete/engine/media/voice_reverb.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/play/voice_rules.h"
 #include "manotete/game/video/timeline.h"

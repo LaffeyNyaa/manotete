@@ -2,7 +2,7 @@
 #define MANOTETE_GAME_VIDEO_EXPORT_ADVANCE_H
 
 #include "manotete/game/core/state.h"
-#include "manotete/game/video/export.h"
+#include "manotete/game/video/export_job.h"
 #include "manotete/game/video/export_job_state.h"
 
 namespace manotete::game::video::export_detail {

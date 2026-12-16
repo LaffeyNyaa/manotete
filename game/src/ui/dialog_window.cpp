@@ -10,8 +10,8 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-dialog_shell::dialog_shell(frame_state &frame, const dialog_shape &shape,
-                           std::string_view title, float opacity, bool ready)
+dialog_window::dialog_window(frame_state &frame, const dialog_shape &shape,
+                             std::string_view title, float opacity, bool ready)
     : alpha_(engine::ui::modal_alpha(opacity)), ready_(ready),
       scope_(frame, alpha_, !ready) {
     const engine::ui::rect box =
@@ -24,7 +24,7 @@ dialog_shell::dialog_shell(frame_state &frame, const dialog_shape &shape,
     content_ = dialog_panel(frame, box, title, alpha_);
 }
 
-rect dialog_shell::footer_box() const {
+rect dialog_window::footer_box() const {
     return {
         .x = content_.x,
         .y = content_.bottom() - engine::ui::theme::modal_footer_height,

@@ -11,6 +11,7 @@
 #include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/interactivity_scope.h"
 #include "manotete/game/ui/menu_background.h"
 #include "manotete/game/ui/menu_background_subtitle.h"
 #include "manotete/game/ui/modal_metrics.h"
@@ -24,26 +25,6 @@ namespace {
 using engine::ui::corners;
 using engine::ui::text_align;
 using engine::ui::text_style;
-
-/** Restores the frame's interactivity when the scope exits, so a call that
-    throws while an overlay temporarily overrides the flag cannot leave every
-    later frame non-interactive. */
-struct interactivity_scope {
-    engine::ui::frame_state &frame;
-    bool restore;
-
-    interactivity_scope(engine::ui::frame_state &target, bool value)
-        : frame(target), restore(target.interactive) {
-        frame.interactive = value;
-    }
-
-    ~interactivity_scope() { frame.interactive = restore; }
-
-    interactivity_scope(const interactivity_scope &) = delete;
-    interactivity_scope &operator=(const interactivity_scope &) = delete;
-    interactivity_scope(interactivity_scope &&) = delete;
-    interactivity_scope &operator=(interactivity_scope &&) = delete;
-};
 
 constexpr float hud_margin = 16.0F;
 constexpr float hud_top = 18.0F;

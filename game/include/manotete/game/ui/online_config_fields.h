@@ -11,7 +11,7 @@
 
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/engine/online/fishaudio.h"
-#include "manotete/engine/online/tokenhub.h"
+#include "manotete/engine/online/tokenhub_client.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/types.h"

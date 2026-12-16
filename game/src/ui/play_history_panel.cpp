@@ -20,6 +20,7 @@
 #include "manotete/game/core/state.h"
 #include "manotete/game/play/driver.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/ui/interactivity_scope.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/play_view.h"
 #include "manotete/game/ui/screen.h"
@@ -35,26 +36,6 @@ constexpr float history_utterance_gap = 10.0F;
 constexpr int history_voice_button_size = 14;
 constexpr float history_voice_button_height = 26.0F;
 constexpr float history_voice_column_gap = 12.0F;
-
-/** Restores the frame's interactivity when the scope exits, so a call that
-    throws while a panel temporarily overrides the flag cannot leave every
-    later frame non-interactive. */
-struct interactivity_scope {
-    engine::ui::frame_state &frame;
-    bool restore;
-
-    interactivity_scope(engine::ui::frame_state &target, bool value)
-        : frame(target), restore(target.interactive) {
-        frame.interactive = value;
-    }
-
-    ~interactivity_scope() { frame.interactive = restore; }
-
-    interactivity_scope(const interactivity_scope &) = delete;
-    interactivity_scope &operator=(const interactivity_scope &) = delete;
-    interactivity_scope(interactivity_scope &&) = delete;
-    interactivity_scope &operator=(interactivity_scope &&) = delete;
-};
 
 /** Folds every field a history line's measured blocks depend on, so a line
     rewritten in place is re-measured while its untouched neighbours are not. */

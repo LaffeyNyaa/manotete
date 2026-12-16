@@ -20,7 +20,7 @@
 #include "manotete/game/ui/script_export.h"
 #include "manotete/game/ui/script_flow.h"
 #include "manotete/game/ui/state.h"
-#include "manotete/game/video/export.h"
+#include "manotete/game/video/export_job.h"
 
 namespace manotete::game::ui::script_edit {
 namespace {

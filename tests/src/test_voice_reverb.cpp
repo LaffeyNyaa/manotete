@@ -8,7 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "manotete/engine/media/reverb.h"
+#include "manotete/engine/media/voice_reverb.h"
 #include "manotete/game/play/voice_rules.h"
 
 namespace {

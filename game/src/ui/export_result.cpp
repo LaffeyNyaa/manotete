@@ -8,7 +8,7 @@
 #include "manotete/game/core/state.h"
 #include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/state.h"
-#include "manotete/game/video/export.h"
+#include "manotete/game/video/export_job.h"
 
 namespace manotete::game::ui::script_export {
 namespace {

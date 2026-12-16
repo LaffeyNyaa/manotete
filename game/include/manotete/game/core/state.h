@@ -15,7 +15,7 @@
 
 #include <SDL3/SDL.h>
 
-#include "manotete/engine/core/task.h"
+#include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/platform/app.h"

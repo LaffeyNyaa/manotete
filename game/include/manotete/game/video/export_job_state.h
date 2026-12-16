@@ -11,8 +11,8 @@
 
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/game/ui/state.h"
-#include "manotete/game/video/export.h"
-#include "manotete/game/video/export_encoder_worker.h"
+#include "manotete/game/video/encoder_worker.h"
+#include "manotete/game/video/export_job.h"
 #include "manotete/game/video/timeline.h"
 
 namespace manotete::game::video::export_detail {

@@ -1,5 +1,5 @@
-#ifndef MANOTETE_ENGINE_PLATFORM_FILE_FAILURE_H
-#define MANOTETE_ENGINE_PLATFORM_FILE_FAILURE_H
+#ifndef MANOTETE_ENGINE_PLATFORM_FAILURE_QUEUE_H
+#define MANOTETE_ENGINE_PLATFORM_FAILURE_QUEUE_H
 
 #include <memory>
 #include <optional>
@@ -45,4 +45,4 @@ void record_failure(file_operation operation, const std::string &path,
                     const std::string &detail);
 } // namespace manotete::engine::platform::file
 
-#endif // MANOTETE_ENGINE_PLATFORM_FILE_FAILURE_H
+#endif // MANOTETE_ENGINE_PLATFORM_FAILURE_QUEUE_H

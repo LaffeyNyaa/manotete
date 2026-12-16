@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "manotete/engine/core/task.h"
+#include "manotete/engine/core/task_pool.h"
 #include "manotete/game/recording/manifest.h"
 
 namespace manotete::game::recording {

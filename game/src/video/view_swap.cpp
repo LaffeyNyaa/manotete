@@ -1,4 +1,4 @@
-#include "manotete/game/video/export_view_swap.h"
+#include "manotete/game/video/view_swap.h"
 
 #include <utility>
 

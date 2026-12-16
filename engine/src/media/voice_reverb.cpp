@@ -1,11 +1,11 @@
+#include "manotete/engine/media/voice_reverb.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <memory>
 #include <vector>
-
-#include "manotete/engine/media/reverb.h"
 
 namespace manotete::engine::media {
 namespace {

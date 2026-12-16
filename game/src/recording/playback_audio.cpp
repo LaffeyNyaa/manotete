@@ -23,8 +23,8 @@ struct playback_audio::impl {
     engine::media::audio *audio = nullptr;
     std::shared_ptr<const replay_source> source;
     std::shared_ptr<playback_detail::voice_decode_sink> sink;
-    std::unique_ptr<playback_detail::replay_timeline> timeline;
-    std::unique_ptr<playback_detail::replay_history> history;
+    std::unique_ptr<playback_detail::playback_timeline> timeline;
+    std::unique_ptr<playback_detail::playback_history> history;
 
     void collect(const play::room &room, std::uint64_t time_ms) const;
 
@@ -72,10 +72,10 @@ playback_audio::playback_audio(engine::core::task_pool &workers,
     impl_->sink = std::make_shared<playback_detail::voice_decode_sink>();
     impl_->sink->cache = std::make_shared<playback_detail::voice_clip_cache>();
 
-    impl_->timeline = std::make_unique<playback_detail::replay_timeline>(
+    impl_->timeline = std::make_unique<playback_detail::playback_timeline>(
         workers, audio, directory, impl_->sink, impl_.get());
 
-    impl_->history = std::make_unique<playback_detail::replay_history>(
+    impl_->history = std::make_unique<playback_detail::playback_history>(
         workers, audio, std::move(directory), impl_->sink);
 }
 

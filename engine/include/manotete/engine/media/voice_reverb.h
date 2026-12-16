@@ -1,5 +1,5 @@
-#ifndef MANOTETE_ENGINE_MEDIA_REVERB_H
-#define MANOTETE_ENGINE_MEDIA_REVERB_H
+#ifndef MANOTETE_ENGINE_MEDIA_VOICE_REVERB_H
+#define MANOTETE_ENGINE_MEDIA_VOICE_REVERB_H
 
 #include <cstdint>
 #include <memory>
@@ -65,4 +65,4 @@ class voice_reverb {
 };
 } // namespace manotete::engine::media
 
-#endif // MANOTETE_ENGINE_MEDIA_REVERB_H
+#endif // MANOTETE_ENGINE_MEDIA_VOICE_REVERB_H

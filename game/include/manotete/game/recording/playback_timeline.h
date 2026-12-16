@@ -29,20 +29,21 @@ namespace manotete::game::recording::playback_detail {
 /** Schedules the recorded voices of one timeline: it decodes ahead of the
     playhead on the worker pool, keeps finished clips until their recorded
     start, and starts them on the main thread. */
-class replay_timeline {
+class playback_timeline {
   public:
     /** `workers` must outlive the object; `owner` is the token that stops the
         voices this track started. */
-    replay_timeline(engine::core::task_pool &workers,
-                    engine::media::audio *audio, std::string directory,
-                    std::shared_ptr<voice_decode_sink> sink, const void *owner);
+    playback_timeline(engine::core::task_pool &workers,
+                      engine::media::audio *audio, std::string directory,
+                      std::shared_ptr<voice_decode_sink> sink,
+                      const void *owner);
 
-    ~replay_timeline();
+    ~playback_timeline();
 
-    replay_timeline(const replay_timeline &) = delete;
-    replay_timeline &operator=(const replay_timeline &) = delete;
-    replay_timeline(replay_timeline &&) = delete;
-    replay_timeline &operator=(replay_timeline &&) = delete;
+    playback_timeline(const playback_timeline &) = delete;
+    playback_timeline &operator=(const playback_timeline &) = delete;
+    playback_timeline(playback_timeline &&) = delete;
+    playback_timeline &operator=(playback_timeline &&) = delete;
 
     /** Hands over the loaded recording; from then on the voices follow the
         start times the recording stored, never a later journal stamp. */

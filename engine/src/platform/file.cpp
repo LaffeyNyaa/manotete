@@ -23,7 +23,7 @@
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
-#include "manotete/engine/platform/file_failure.h"
+#include "manotete/engine/platform/failure_queue.h"
 
 namespace manotete::engine::platform::file {
 namespace {

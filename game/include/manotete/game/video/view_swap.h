@@ -1,5 +1,5 @@
-#ifndef MANOTETE_GAME_VIDEO_EXPORT_VIEW_SWAP_H
-#define MANOTETE_GAME_VIDEO_EXPORT_VIEW_SWAP_H
+#ifndef MANOTETE_GAME_VIDEO_VIEW_SWAP_H
+#define MANOTETE_GAME_VIDEO_VIEW_SWAP_H
 
 #include <memory>
 
@@ -32,4 +32,4 @@ class view_swap {
 };
 } // namespace manotete::game::video::export_detail
 
-#endif // MANOTETE_GAME_VIDEO_EXPORT_VIEW_SWAP_H
+#endif // MANOTETE_GAME_VIDEO_VIEW_SWAP_H

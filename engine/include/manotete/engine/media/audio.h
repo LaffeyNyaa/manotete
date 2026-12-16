@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "manotete/engine/media/reverb.h"
+#include "manotete/engine/media/voice_reverb.h"
 
 namespace manotete::engine::media {
 /** A decoded mono audio clip; samples run at sample_rate. */

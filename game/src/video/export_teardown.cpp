@@ -1,4 +1,4 @@
-﻿#include "manotete/game/video/export_teardown.h"
+#include "manotete/game/video/export_teardown.h"
 
 #include <string>
 #include <utility>
@@ -7,8 +7,8 @@
 #include "manotete/engine/platform/paths.h"
 #include "manotete/game/ui/script_edit_preview.h"
 #include "manotete/game/ui/state.h"
-#include "manotete/game/video/export.h"
-#include "manotete/game/video/export_view_swap.h"
+#include "manotete/game/video/export_job.h"
+#include "manotete/game/video/view_swap.h"
 
 namespace manotete::game::video::export_detail {
 namespace {
