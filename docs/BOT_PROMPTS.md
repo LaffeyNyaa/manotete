@@ -10,22 +10,37 @@ this document in sync when those change.
 
 ## One call
 
-Every call sends one OpenAI-compatible chat completion with:
+Every call is one non-streaming OpenAI-compatible POST:
+`chat_client::complete(options, messages, tools, cancelled)` reads the whole
+answer before it returns. The request body carries `model` and `messages`, an
+always explicit `enable_thinking`, `thinking_budget` only when it is greater
+than zero, and `tools` when the round offers any; it carries neither `stream`
+nor `stream_options`, because a provider rejects a `stream_options` object once
+`stream` is false. The messages of one call are:
 
-- one `system` message: the standing instruction plus the character's gender,
+- a `system` message: the standing instruction plus the character's gender,
   the persona, and the world background when the map carries one,
-- one `user` message bundling everything the bot experienced since its last
-  call: the heard utterances, the observed events, the not-spoken notice and
-  the situational prompt of this round, one line per entry joined by newlines
-  (a single entry yields that line alone),
+- a `user` message bundling everything the bot experienced since its last
+  call: the heard utterances, the observed events, the not-spoken and
+  moderation-refused notices, and the situational prompt of this round, one
+  line per entry joined by newlines (a single entry yields that line alone),
 - the tool list of this round.
 
-Thinking is always requested at maximum (`thinking: true`, budget `200000`;
-`qwen4-max` alone rejects an explicit budget and gets the provider default).
-Streaming is on with `stream_options.include_usage`, so the token accounting
-in the admin window comes from the provider's usage fields, never from a local
-count. When the reported context passes 200 000 total tokens the next call is
-a compression call instead (see below).
+The answer is read from `choices[0].message` — `content`,
+`reasoning_content` (or `reasoning`) and `tool_calls` — while
+`choices[0].finish_reason` names why it ended, and the token accounting in the
+admin window comes from the response's `usage`, never from a local count.
+Because a non-streaming provider sends nothing until the whole message is
+generated, the HTTP layer turns its low-speed watchdog off and bounds the call
+with a 10-minute total timeout (`chat_timeout_ms = 600000`) instead, and caps
+the response body at 8 MiB. Thinking is always requested at maximum
+(`enable_thinking: true`, budget `200000`; `qwen4-max` alone rejects an
+explicit budget, so it receives only the enable flag and gets the provider
+default). A response whose `content` and `tool_calls` are both empty is an
+error rather than a silent turn: the round counts as a failed call with a
+`WARN` naming the bot and the `finish_reason` in the message, and the
+heartbeat tries again. When the reported prompt passes 200 000 tokens the next
+call is a compression call instead (see below).
 
 ## System prompt
 
@@ -77,49 +92,56 @@ same prompt bytes and the provider prefix cache survives unchanged.
 ## Situational prompt
 
 Every round ends its bundled user message with one fresh situational line,
-built by `bot_situational_prompt(scene_name, present_names, nearby_listeners,
-memo)`:
+built by `bot_situational_prompt(const bot_situation &)`. A `bot_situation`
+bundles everything the bot knows of the room and of itself right now:
+`scene_name`, the gender-labelled `present_names`, the `adjacent_names` it may
+walk to, `nearby_listeners`, the `expression` it currently shows, the delivery
+`tone` it carries and its `memo`. The line starts with the scene and its
+company, then appends one line per optional fact:
 
 ```text
 Current scene: <scene>. Present here: <name>, <name>.
-```
-
-When the bot keeps a memo, the same entry carries one more line after the scene
-line:
-
-```text
+Adjacent scenes: <scene>, <scene>.
+Your current expression: <expression>.
+Your current delivery tone: <tone>.
 Your memo: <memo>. This note is yours alone: nobody else can see it, and it stays
 until you change it.
 ```
 
-With nobody perceiving the bot in its scene it reads
-`Current scene: <scene>. Nobody is in this scene, but people nearby can hear you.`
-when the room synthesizes voices and someone in another scene is within earshot,
-and `Current scene: <scene>. You are alone.` otherwise.
+An optional line appears only when it carries something: a bot standing nowhere
+to walk, a character with no expression, the default tone and an empty memo each
+add no line at all, so such a bot keeps byte-identical prompts.
+
+With nobody perceiving the bot in its scene the company sentence reads
+`Nobody is in this scene, but people nearby can hear you.` when the room
+synthesizes voices and someone in another scene is within earshot, and
+`You are alone.` otherwise.
 
 The present list names exactly the others who can perceive the bot where it
 stands: players whose character is in that scene and in the game, and other
 bots there. It excludes the calling bot itself, observers, players who have not
 entered the game, and unplayed unique roles, because none of them can perceive
 an utterance. A player's entry uses their character name, or their nickname
-before they picked one; another bot's display name is the localized bots label
-followed by the character name (`电脑玩家 <character>` or `Bot <character>`),
-and a held unique role is named through the player holding it. Every entry
-carries its gender word in parentheses, e.g. `Present here: 橘雪莉 (female),
-电脑玩家 樱羽艾玛 (female).`, so the model can address each character correctly.
-A peer's gender comes from the character it plays, another bot's from its own
-character, and `other` is the fallback when one is not loaded.
+before they picked one; another bot's entry uses its character name as well,
+with no localized bots label prefixed to it, and a held unique role is named
+through the player holding it. Every entry carries its gender word in
+parentheses, e.g. `Present here: 橘雪莉 (female), 樱羽艾玛 (female).`, so the
+model can address each character correctly. A peer's gender comes from the
+character it plays, another bot's from its own character, and `other` is the
+fallback when one is not loaded.
 
-The memo rides on this per-round line instead of the system prompt for two
-reasons: the persona prefix the provider caches survives every change of the note,
-and a rebuilt transcript cannot drop the note the way it can drop an entry. A bot
-writes it with `set_memo`, it survives compression, and an empty note adds no line
-at all, so a bot that never used the tool keeps byte-identical prompts.
+The adjacent scenes, the expression and the tone ride on this per-round line
+instead of the system prompt or the tool list for two reasons: the bytes the
+provider caches (the persona prefix and the fixed tool descriptions) survive
+every change of them, and a rebuilt transcript after a compression cannot drop
+what the bot can still see, show and sound like, because this line is rebuilt
+from the bot's own state each round. The memo rides here for the same reasons: a
+bot writes it with `set_memo`, it survives compression, and an empty note adds
+no line at all, so a bot that never used the tool keeps byte-identical prompts.
 
 ## Tools
 
-`bot_tools(adjacent_scenes, expressions, tone_available, presets)` offers, in
-order:
+`bot_tools(can_move, expressions, tone_available, presets)` offers, in order:
 
 | Tool                     | Purpose                                            | Parameters                                                                                |
 | ------------------------ | -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -127,8 +149,8 @@ order:
 | `query_path_to_scene`    | List the scenes on the route to any scene          | `scene` (string, required)                                                                |
 | `switch_expression`      | Show one of the character's expressions            | `expression` (string, required)                                                           |
 | `speak_preset`           | Deliver one of the character's own preset lines    | `preset` (string, required, one of the character's preset names)                          |
-| `set_memo`               | Keep one private note every later round reads back | `memo` (string, optional; empty or omitted clears it)                                     |
 | `set_delivery_tone`      | Change the tone every later reply is spoken in     | `tone` (string, optional, one of `happy`, `sad`, `angry`, `gentle`, `excited`, `fearful`) |
+| `set_memo`               | Keep one private note every later round reads back | `memo` (string, optional; empty or omitted clears it)                                     |
 | `do_nothing`             | Stay put, keep the expression, say nothing         | none                                                                                      |
 
 `move_to_adjacent_scene` disappears entirely when the scene the bot stands in
@@ -143,12 +165,15 @@ set: speech synthesis is on and the speech model is one that supports a
 delivery tone. The tone is sticky — it stays in effect for every
 later utterance until the tool changes it again — and calling the tool without
 `tone` clears it back to the default. The descriptions are fixed English
-strings; `move_to_adjacent_scene` appends `Adjacent scenes: <a>, <b>, ...`,
-`switch_expression` appends `Available expressions: <a>, <b>, ...` and
+strings; `switch_expression` appends `Available expressions: <a>, <b>, ...`,
 `set_delivery_tone` appends `Available tones: happy, sad, angry, gentle,
 excited, fearful` and `speak_preset` appends `Available presets: <a>, <b>, ...`,
 listing the character's own preset names in the order the character editor lists
-them. The JSON schemas verbatim:
+them. `move_to_adjacent_scene` alone names no scene: its description is one
+fixed sentence, `Walk from the scene you are in to a scene adjacent to it. The
+adjacent scenes are listed in your current situation.`, because the adjacent
+names are the situational line's job and changing the tool bytes on every move
+would cost the provider its cached prefix. The JSON schemas verbatim:
 
 ```json
 {"type":"object","properties":{"scene":{"type":"string","description":"The name of the adjacent scene to walk to"}},"required":["scene"]}
@@ -180,15 +205,24 @@ ordinal order (`bot_fold_entries`). All user-bound entries since the last
 fold bundle into one `user` message, one line per entry joined by newlines,
 empty lines skipped; a single entry yields that line as the whole content:
 
-| Entry kind                | Line in the bundled user message                                                            |
-| ------------------------- | ------------------------------------------------------------------------------------------- |
-| `Heard`                   | `<speaker>: <text>` — the speaker prefix lets the bot tell who said what                    |
-| `Situational`             | verbatim                                                                                    |
-| `Observed`                | verbatim — the room pushes the display sentence of a move, join or leave the bot saw        |
-| `Notice` (nobody)         | `Your utterance was not spoken: nobody can hear it.`                                        |
-| `Notice` (other)          | not folded — admin-window only                                                              |
-| `ToolCall` / `ToolResult` | not folded here — the brain appends the real provider messages itself when a call completes |
-| `Reply`                   | `assistant`, content verbatim — in practice the call finish appends replies directly        |
+| Entry kind                | Line in the bundled user message                                                                   |
+| ------------------------- | -------------------------------------------------------------------------------------------------- |
+| `Heard`                   | `<character name>: <text>` — the speaker prefix lets the bot tell who said what                    |
+| `Situational`             | verbatim                                                                                           |
+| `Observed`                | verbatim — the fixed English sentence of a join, leave, move or broadcast, named by character name |
+| `Notice` (nobody)         | `Your utterance was not spoken: nobody can hear it.`                                               |
+| `Notice` (refused)        | `Your utterance was refused by the room's moderation and was not spoken.`                          |
+| `Notice` (other)          | not folded — admin-window only                                                                     |
+| `ToolCall` / `ToolResult` | not folded here — the brain appends the real provider messages itself when a call completes        |
+| `Reply`                   | `assistant`, content verbatim — in practice the call finish appends replies directly               |
+
+The observed lines are fixed English and name their actor by bare character
+name, the same name its heard line carries, so one character reads alike
+whatever the room's interface language is: `<name> joined the room.`,
+`<name> left the room.`, `<name> moved to <scene>.` and
+`Administration broadcast: <text>`. The localized bots label survives only
+where a person sees it — the admin window's roster nickname and the log lines
+(`电脑玩家 <character>` or `Bot <character>`) — never in what the model reads.
 
 The real provider traffic of a finished call is appended directly: the
 `assistant` message (content plus `tool_calls`), then one `tool` message per
@@ -311,6 +345,15 @@ expression switch and the move apply exactly as they would have on a delivered
 reply. The scene's cooldown still runs its full 5 s from the last published
 utterance, and the ordinary heartbeat brings the bot back for another try.
 
+A reply the room's moderation blocks follows that same rollback — the finish
+drops the assistant message the same way, keeping its `tool_calls`, and drops
+the `Reply` context entry — but unlike the cooldown it leaves a notice that the
+fold turns into `Your utterance was refused by the room's moderation and was
+not spoken.`, so the model learns its line reached nobody and can say something
+else instead of repeating it. The round's tool calls still apply, a refused
+utterance starts no cooldown, and the ordinary heartbeat brings the bot back
+for another try.
+
 ## When a call happens
 
 - Heartbeat: 10 s after every finished call. A round whose tool calls include
@@ -352,14 +395,21 @@ utterance, and the ordinary heartbeat brings the bot back for another try.
   playback ends. See [PLAY_SCRIPT.md](PLAY_SCRIPT.md).
 - A reply attempted while the scene is still cooling down is dropped, reported
   to nobody, and rolled back from the bot's context; the tool calls of that
-  same round still apply.
+  same round still apply. A reply the room's moderation blocks is rolled back
+  the same way, except that the model is told its line was refused and never
+  spoken, and no cooldown starts.
 
 ## Compression
 
-When the usage of a normal call reports more than 200 000 total tokens, the
-brain immediately starts a compression call: the same model, same options and
-maximum thinking, but no tools, so a summarizer cannot answer with a tool
-call. The two messages (`bot_compression_messages`):
+When a normal call reports a prompt occupancy over 200 000 tokens
+(`bot_context_needs_compression(usage.prompt_tokens)`), the brain starts a
+compression call at once; `bot_brain_update` also checks the last reported
+occupancy before it opens the next ordinary call, so an oversized prompt is
+summarized instead of being sent as a normal request, and a compression that
+failed is retried on a later heartbeat rather than replayed forever. The call
+is the same model, same options and maximum thinking, but no tools, so a
+summarizer cannot answer with a tool call. The two messages
+(`bot_compression_messages`):
 
 - `system`: `You summarize roleplay conversations. Write a compact
 third-person summary that keeps every fact another character would notice:
@@ -371,22 +421,41 @@ happened. Keep the language the conversation used.`
   replies, `You called <name>(<arguments>)` per tool call, and
   `Tool result: <content>` per tool message.
 
-The summary replaces the transcript: fresh system prompt (persona and world
-background, identical to a normal call), one user message
-`Conversation summary: <summary>`, then the last four provider messages of
-the old transcript. The admin window shows a localization-keyed notice that
-the context was compressed; that notice never enters the provider messages,
-while utterances heard while the compression call ran stay unfolded and
-bundle into the first user message of the next normal call.
+The summary is scrubbed of the model's thinking markers
+(`bot_sanitize_content`) and must stay non-empty and valid UTF-8: a summary
+that fails either test leaves the conversation untouched, logs one `WARN`
+(`logBotsCompressionEmpty`) and counts as a compression failure, because a
+summary of nothing would silently erase the conversation. A transport failure
+counts the same way. Two failures in a row mean the conversation can no longer
+be summarized, so it is discarded instead of paying for its full prompt on
+every heartbeat: the transcript returns to the bare system prompt, the fold
+watermark stays where the last fold left it so the lines that arrived meanwhile
+are still folded into the rebuilt transcript, and one `WARN`
+(`logBotsContextDiscarded`) names the bot.
+
+A successful summary replaces the transcript: fresh system prompt (persona and
+world background, identical to a normal call), one user message
+`Conversation summary: <summary>`, then the old transcript from its last
+`user` message on — the whole round that message opened, so an `assistant`
+message carrying tool calls and its `tool` results always travel together;
+without any `user` message only the system prompt and the summary survive. The
+admin window shows a localization-keyed notice that the context was
+compressed; that notice never enters the provider messages, while utterances
+heard while the compression call ran stay unfolded and bundle into the first
+user message of the next normal call. After success `context_tokens` and
+`cache_permille` return to zero, because the compression request itself
+described the conversation just replaced.
 
 A memo survives the compression untouched: it is not part of the transcript but a
 field of the bot, and the next round's situational prompt quotes it again in full.
 
 ## Usage accounting
 
-`context_tokens` is the provider's `usage.total_tokens`, falling back to
-`prompt_tokens` when a provider reports no total. `cache_permille` is the
-cached share of the prompt tokens, taken from the usage's cached-token fields
+`context_tokens` is the prompt occupancy of the latest normal call — the
+provider's `usage.prompt_tokens`, falling back to `usage.total_tokens` when a
+provider reports no prompt count — because that is the context the next call
+pays for again. `cache_permille` is the cached share of the prompt tokens,
+taken from the usage's cached-token fields
 (`prompt_tokens_details.cached_tokens`, or DeepSeek's
 `prompt_cache_hit_tokens`). The admin window footer shows both; nothing is
 computed locally.
@@ -414,20 +483,24 @@ then sends:
   },
   {
     "role": "user",
-    "content": "橘雪莉: 艾玛？你也醒了吗？\nCurrent scene: 牢房过道. Present here: 橘雪莉 (female)."
+    "content": "橘雪莉: 艾玛？你也醒了吗？\nCurrent scene: 牢房过道. Present here: 橘雪莉 (female).\nAdjacent scenes: 牢房1, 牢房2, 牢房3, 牢房4, 牢房5, 牢房6, 牢房7, 楼梯.\nYour current expression: 正常."
   }
 ]
 ```
 
-with the tools attached — `query_path_to_scene` and `do_nothing` always, plus
-`move_to_adjacent_scene` when the bot's scene has a neighbour,
-`switch_expression` when the character has expressions, and
-`set_delivery_tone` when the room's speech model supports a delivery tone. The
-heard line and the situational prompt of this round share the one bundled user
-message. The model answers `我们得先离开这条过道。`, which the room publishes as
+with the tools attached — `query_path_to_scene`, `set_memo` and `do_nothing`
+always, plus `move_to_adjacent_scene` when the bot's scene has a neighbour,
+`switch_expression` when the character has expressions, `speak_preset` when the
+character owns preset lines, and `set_delivery_tone` when the room's speech
+model supports a delivery tone. The heard line and the situational prompt share
+the one bundled user message; the prompt's `Adjacent scenes` line lists this
+map's own neighbours of `牢房过道` in map order, `牢房1`–`牢房7` then `楼梯`,
+and its expression line names the first expression the character shows, `正常`
+(the default tone adds no line). The model
+answers `我们得先离开这条过道。`, which the room publishes as
 the bot's utterance once moderation, cooldown and synthesis accept it. That
 delivered utterance then schedules the bot's own next round, so the following
-call bundles the fresh situational prompt as a one-line user message and the
+call bundles the fresh situational prompt as the whole user message and the
 model continues, for example with a tool call:
 
 ```json

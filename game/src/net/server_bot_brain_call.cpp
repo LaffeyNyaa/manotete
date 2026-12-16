@@ -33,16 +33,14 @@ constexpr std::uint64_t bot_noop_interval_ms = 30000;
     bounded excerpt. */
 constexpr std::size_t bot_error_log_limit = 200;
 
-/** The transcript tail a compression keeps beside its summary. */
-constexpr std::size_t bot_compression_keep = 4;
-
-/** Records one finished call's token accounting; the occupancy falls back to
-    the prompt size when the provider never reports a total, and the cache
-    share stays zero when the provider never reports cached tokens. */
+/** Records one finished call's token accounting; the occupancy is the prompt
+    size the provider will charge for again on the next call, falling back to
+    the total when the provider reports no prompt field, and the cache share
+    stays zero when the provider never reports cached tokens. */
 void bot_record_usage(server_bot &bot,
                       const engine::online::chat_usage &usage) {
     bot.context_tokens =
-        usage.total_tokens != 0 ? usage.total_tokens : usage.prompt_tokens;
+        usage.prompt_tokens != 0 ? usage.prompt_tokens : usage.total_tokens;
 
     bot.cache_permille =
         usage.has_cached_tokens
@@ -82,10 +80,36 @@ std::vector<std::string> bot_preset_names(const server_bot &bot) {
     return names;
 }
 
-/** Bundles everything the bot sees right now into one situational prompt and
-    folds it into the transcript, so the call that follows starts from the
-    room's present state; a bot standing nowhere with no loaded map has nothing
-    to describe and tells the caller to stay out of this round. */
+/** The scenes adjacent to where the bot stands, in map order; an unloaded map
+    or a bot standing nowhere has none. The move tool's presence and the
+    situational line alike read this one source. */
+std::vector<std::string> bot_adjacent_scene_names(const server_state &state,
+                                                  const server_bot &bot) {
+    const data::map *map_data = server_map(state);
+
+    if (map_data == nullptr || bot.info.scene < 0 ||
+        static_cast<std::size_t>(bot.info.scene) >= map_data->scenes.size()) {
+        return {};
+    }
+
+    std::vector<std::string> names;
+
+    std::ranges::transform(
+        map_data->scenes.at(static_cast<std::size_t>(bot.info.scene)).adjacent |
+            std::views::filter([map_data](int next) {
+                return next >= 0 &&
+                       static_cast<std::size_t>(next) < map_data->scenes.size();
+            }),
+        std::back_inserter(names), [map_data](int next) {
+            return map_data->scenes.at(static_cast<std::size_t>(next)).name;
+        });
+
+    return names;
+}
+
+/** Bundles everything the bot sees and is into one situational prompt and
+    folds it into the transcript, so the call starts from the room's present
+    state; a bot standing nowhere with no loaded map stays out of this round. */
 bool bot_note_situation(server_state &state, server_bot &bot) {
     const data::map *map_data = server_map(state);
 
@@ -122,9 +146,26 @@ bool bot_note_situation(server_state &state, server_bot &bot) {
                 return bot_scenes_audible(*map_data, bot.info.scene, scene);
             });
 
-    const std::string situational = bot_situational_prompt(
-        map_data->scenes.at(static_cast<std::size_t>(bot.info.scene)).name,
-        present_names, nearby_listeners, bot.memo);
+    bot_situation situation{
+        .scene_name =
+            map_data->scenes.at(static_cast<std::size_t>(bot.info.scene)).name,
+        .present_names = std::move(present_names),
+        .adjacent_names = bot_adjacent_scene_names(state, bot),
+        .nearby_listeners = nearby_listeners,
+        .expression = {},
+        .tone = {},
+        .memo = bot.memo,
+    };
+
+    if (std::cmp_less(bot.info.expression, bot.expressions.size())) {
+        situation.expression = bot.expressions.at(bot.info.expression);
+    }
+
+    if (bot.tone != data::tts_tone::Default) {
+        situation.tone = bot_tone_token(bot.tone);
+    }
+
+    const std::string situational = bot_situational_prompt(situation);
 
     bot_push_entry(state, bot, bot_entry_kind::Situational,
                    {.speaker = std::string_view{}, .text = situational});
@@ -134,9 +175,9 @@ bool bot_note_situation(server_state &state, server_bot &bot) {
     return true;
 }
 
-/** The tools one round may call: the scenes adjacent to where the bot stands,
-    named only when the room holds the map it stands on, plus the tone tool
-    when the room's speech model accepts a delivery tone. */
+/** The tools one round may call: the move tool only while the room holds a
+    scene the bot can walk to, plus the tone tool when the room's speech model
+    accepts a delivery tone. */
 std::vector<engine::online::chat_tool> bot_round_tools(server_state &state,
                                                        server_bot &bot) {
     bool tone_available = false;
@@ -150,28 +191,8 @@ std::vector<engine::online::chat_tool> bot_round_tools(server_state &state,
             });
     }
 
-    std::vector<std::string> adjacent_scenes;
-
-    const data::map *map_data = server_map(state);
-
-    if (map_data != nullptr && bot.info.scene >= 0 &&
-        static_cast<std::size_t>(bot.info.scene) < map_data->scenes.size()) {
-        const data::scene &current =
-            map_data->scenes.at(static_cast<std::size_t>(bot.info.scene));
-
-        std::ranges::transform(
-            current.adjacent | std::views::filter([map_data](int next) {
-                return next >= 0 &&
-                       static_cast<std::size_t>(next) < map_data->scenes.size();
-            }),
-            std::back_inserter(adjacent_scenes), [map_data](int next) {
-                const auto index = static_cast<std::size_t>(next);
-                return map_data->scenes.at(index).name;
-            });
-    }
-
-    return bot_tools(adjacent_scenes, bot.expressions, tone_available,
-                     bot_preset_names(bot));
+    return bot_tools(!bot_adjacent_scene_names(state, bot).empty(),
+                     bot.expressions, tone_available, bot_preset_names(bot));
 }
 } // namespace
 
@@ -226,8 +247,7 @@ void bot_start_call(server_state &state, server_bot &bot, bool compression,
         [chat, pending, messages = std::move(messages),
          tools = std::move(tools), options = std::move(options)]() mutable {
             try {
-                pending->result =
-                    chat->complete(options, messages, tools, {}, {}, {});
+                pending->result = chat->complete(options, messages, tools, {});
             } catch (const std::exception &error) {
                 pending->failed = true;
                 pending->error = error.what();
@@ -481,10 +501,13 @@ void bot_drop_refused_reply(server_bot &bot, std::size_t assistant_index) {
     anything else moves, and a move the reply asked for defers until the
     utterance's audio has really finished playing, so a walk never cuts the
     speech off. A reply the scene's cooldown refuses leaves neither its content
-    nor its Reply entry behind, while the round's tools still apply.
+    nor its Reply entry behind, while the round's tools still apply. A reply the
+    room's moderation refuses undoes the same way and additionally leaves a
+    notice the fold turns into a user line, because nothing reached the room
+    and the transcript must not make the model believe it spoke.
 
     The reply's text is settled before a single message or entry is written,
-   because what the transcript keeps must be what the room broadcast: a model
+    because what the transcript keeps must be what the room broadcast: a model
    that published its own reasoning loses that dump first, a preset the reply
    chose replaces the text beside it, and a body the fixed-length chat field
    cannot carry whole is refused instead of reaching the clients split. */
@@ -557,8 +580,18 @@ void bot_finish_normal(server_state &state, server_bot &bot,
                             speech.preset_index);
     }
 
-    if (outcome == bot_speak_outcome::Cooldown) {
+    if (outcome == bot_speak_outcome::Cooldown ||
+        outcome == bot_speak_outcome::Blocked) {
         bot_drop_refused_reply(bot, assistant_index);
+    }
+
+    /** Only the moderation refusal is reported: the cooldown says nothing to
+        the bot or anybody by design, while a refused line must be explained
+        so the model can say something else instead of repeating it. */
+    if (outcome == bot_speak_outcome::Blocked) {
+        bot_push_entry(
+            state, bot, bot_entry_kind::Notice,
+            {.speaker = std::string_view{}, .text = "botsNoticeRefused"});
     }
 
     if (action.move) {
@@ -577,12 +610,66 @@ void bot_finish_normal(server_state &state, server_bot &bot,
     bot_release_call_result(result);
 }
 
+/** Counts one compression that produced nothing usable. Two in a row mean the
+    conversation can no longer be summarized, so it is dropped instead of
+    paying for another full-size prompt every heartbeat: the transcript returns
+    to the bare system prompt and the stale occupancy is cleared too, while the
+    entries the bot experienced meanwhile stay unfolded for the next fold. */
+void bot_note_compression_failure(server_bot &bot) {
+    ++bot.compression_failures;
+
+    if (bot.compression_failures < 2) {
+        return;
+    }
+
+    engine::online::chat_message system;
+    system.role = "system";
+
+    system.content = bot_system_prompt(bot.character_name, bot.persona,
+                                       bot.character.gender, bot.background);
+
+    bot.messages.clear();
+    bot.messages.push_back(std::move(system));
+
+    /** The watermark stays where the last fold left it: the lines the bot
+        experienced while the compression call ran are still unfolded, and the
+        next fold must hand them to the rebuilt transcript instead of skipping
+        them. */
+    bot.context_tokens = 0;
+
+    bot.compression_failures = 0;
+
+    engine::core::log_warning(engine::i18n::key::logBotsContextDiscarded,
+                              bot.character_name);
+}
+
 /** Replaces the transcript with the fresh system prompt, the summary and the
-    last few messages, so the provider prefix starts small again; the summary
+    last whole turn, so the provider prefix starts small again; the summary
     request went out before the replacement, so it saw the whole conversation.
- */
+
+    The summary is scrubbed of thinking markers and must stay non-empty and
+    valid UTF-8, because the provider's encoder throws on a broken body and a
+    summary of nothing would silently erase the conversation; a compression
+    yielding nothing usable keeps the transcript and counts as a failure.
+
+    The cut keeps the transcript from its last `user` message on, because an
+    assistant message carrying tool calls and its tool results must travel
+    together and a fixed trailing count can start inside that group; without
+    any user message only the system prompt and the summary survive. */
 void bot_finish_compression(server_state &state, server_bot &bot,
                             bot_call_result &result) {
+    const bot_content_cleaning cleaning =
+        bot_sanitize_content(result.result.content);
+
+    if (cleaning.text.empty() || !bot_text_valid_utf8(cleaning.text)) {
+        engine::core::log_warning(engine::i18n::key::logBotsCompressionEmpty,
+                                  bot.character_name);
+
+        bot_note_compression_failure(bot);
+        bot_release_call_result(result);
+        return;
+    }
+
     engine::online::chat_message system;
     system.role = "system";
 
@@ -591,17 +678,24 @@ void bot_finish_compression(server_state &state, server_bot &bot,
 
     engine::online::chat_message summary;
     summary.role = "user";
-    summary.content = "Conversation summary: " + result.result.content;
+    summary.content = "Conversation summary: " + cleaning.text;
 
     std::vector<engine::online::chat_message> old = std::move(bot.messages);
+
+    /** The last user message opens the one round that must survive whole; the
+        system prompt at index zero is no turn and is rebuilt below. */
+    std::size_t first = old.size();
+
+    for (std::size_t index = old.size(); index > 1; --index) {
+        if (old.at(index - 1).role == "user") {
+            first = index - 1;
+            break;
+        }
+    }
 
     bot.messages.clear();
     bot.messages.push_back(std::move(system));
     bot.messages.push_back(std::move(summary));
-
-    const std::size_t first = old.size() > bot_compression_keep
-                                  ? old.size() - bot_compression_keep
-                                  : 0;
 
     std::ranges::move(old.begin() + static_cast<std::ptrdiff_t>(first),
                       old.end(), std::back_inserter(bot.messages));
@@ -617,7 +711,15 @@ void bot_finish_compression(server_state &state, server_bot &bot,
         transcript never held; they bundle into the first user message of the
         next normal call. */
 
-    bot_record_usage(bot, result.result.usage);
+    bot.compression_failures = 0;
+
+    /** The compression prompt was the oversized transcript itself, so its
+        reported occupancy describes the conversation just replaced and would
+        make the next update compress again; the next normal call reports the
+        rebuilt size. */
+    bot.context_tokens = 0;
+
+    bot.cache_permille = 0;
 
     bot_release_call_result(result);
 }
@@ -661,6 +763,13 @@ void bot_collect_call(server_state &state, server_bot &bot, std::uint64_t now) {
 
     if (failed) {
         bot_log_call_failure(bot, finished->error);
+
+        if (compression) {
+            /** A transport failure counts like an empty summary: one retry is
+                worth a heartbeat, but twice in a row means it never will. */
+            bot_note_compression_failure(bot);
+        }
+
         bot_release_call_result(*finished);
     } else if (compression) {
         bot_finish_compression(state, bot, *finished);
@@ -671,7 +780,8 @@ void bot_collect_call(server_state &state, server_bot &bot, std::uint64_t now) {
     bot.status = bot_status::Joined;
     bot_announce(state, bot);
 
-    if (!failed && !compression && bot_context_needs_compression(usage)) {
+    if (!failed && !compression &&
+        bot_context_needs_compression(usage.prompt_tokens)) {
         bot_start_call(state, bot, true, now);
     }
 }

@@ -13,7 +13,6 @@
 namespace manotete::engine::online {
 namespace {
 constexpr long low_speed_limit_bytes_per_second = 1;
-constexpr long low_speed_time_seconds = 60;
 
 /** The single libcurl seam: the options and info APIs are variadic by design,
     so every call funnels through these typed wrappers. */
@@ -186,7 +185,13 @@ http_result http_client::send(
     set_option(curl.get(), CURLOPT_LOW_SPEED_LIMIT,
                low_speed_limit_bytes_per_second);
 
-    set_option(curl.get(), CURLOPT_LOW_SPEED_TIME, low_speed_time_seconds);
+    set_option(curl.get(), CURLOPT_LOW_SPEED_TIME,
+               static_cast<long>(req.stall_timeout_seconds));
+
+    if (req.timeout_ms > 0) {
+        set_option(curl.get(), CURLOPT_TIMEOUT_MS,
+                   static_cast<long>(req.timeout_ms));
+    }
 
     set_option(curl.get(), CURLOPT_WRITEFUNCTION, write_body);
     set_option(curl.get(), CURLOPT_WRITEDATA, &context);

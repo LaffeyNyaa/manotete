@@ -165,7 +165,7 @@ void bot_remove(server_state &state, std::uint32_t player_id) {
     /** A bot removed while still waiting for its character never stood in the
         room, so the others never saw it join and must not see it leave. */
     if (bot_in_room(bot->status)) {
-        bot_observe_leave(state, display, bot->player_id);
+        bot_observe_leave(state, bot->character_name, bot->player_id);
     }
 
     if (held_role) {

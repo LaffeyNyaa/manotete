@@ -443,7 +443,7 @@ bool bot_enter(server_state &state, server_bot &bot) {
     broadcast_room(state);
     bot_announce(state, bot);
     bot_brain_prepare(bot);
-    bot_observe_join(state, bot_display_name(bot), bot.player_id);
+    bot_observe_join(state, bot.character_name, bot.player_id);
 
     return true;
 }

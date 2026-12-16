@@ -45,17 +45,19 @@ void bot_trim_context(server_bot &bot) {
 
 /** Copies every context entry the transcript does not hold yet into it, in
     ordinal order: all lines the bot experienced since the last fold --heard
-    utterances, observed events, the situational prompt and the not-spoken
-    notice --bundle into one user message, so a round starts from a single
-    message carrying everything it saw, while a reply folds as the assistant
-    message it already was. Tool traffic is skipped because the brain appends
-    its real provider messages itself when the call completes. Only the
-    not-spoken notice folds as a user line: the model must learn its line
-    reached nobody, while every other notice stays admin-window-only. A
-    cooldown-rejected reply never reaches the context at all, so it needs no
-    line here. Once the watermark covers the entries, the host-side copy drops
-    the oldest folded ones if it outgrew its budget, so only the admin window's
-    retained history shrinks. */
+    utterances, observed events, the situational prompt, the not-spoken notice
+    and the moderation-refused notice --bundle into one user message, so a
+    round starts from a single message carrying everything it saw, while a
+    reply folds as the assistant message it already was. Tool traffic is
+    skipped because the brain appends its real provider messages itself when
+    the call completes. Only the two notices that report a line never spoken
+    fold as user lines: the model must learn what it said reached nobody or was
+    refused, so it neither assumes it spoke nor repeats a refused line, while
+    every other notice stays admin-window-only. A cooldown-rejected reply never
+    reaches the context at all because the room says nothing about it to
+    anybody, so it needs no line here. Once the watermark covers the entries,
+    the host-side copy drops the oldest folded ones if it outgrew its budget,
+    so only the admin window's retained history shrinks. */
 void bot_fold_entries(server_bot &bot) {
     std::string lines;
 
@@ -90,12 +92,19 @@ void bot_fold_entries(server_bot &bot) {
             break;
 
         case bot_entry_kind::Notice:
-            if (entry.text != "botsNoticeNobody") {
-                continue;
+            if (entry.text == "botsNoticeNobody") {
+                line = "Your utterance was not spoken: nobody can hear it.";
+                break;
             }
 
-            line = "Your utterance was not spoken: nobody can hear it.";
-            break;
+            if (entry.text == "botsNoticeRefused") {
+                line = "Your utterance was refused by the room's moderation "
+                       "and was not spoken.";
+
+                break;
+            }
+
+            continue;
 
         case bot_entry_kind::Reply: {
             flush_lines();

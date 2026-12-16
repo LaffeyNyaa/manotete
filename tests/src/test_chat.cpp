@@ -1,97 +1,47 @@
-﻿#include <cstddef>
-#include <initializer_list>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
 #include "manotete/engine/online/chat.h"
-#include "manotete/engine/online/chat_accumulator.h"
 #include "manotete/engine/online/chat_client.h"
 
 namespace {
-using manotete::engine::online::chat_accumulator;
 using manotete::engine::online::chat_client;
 using manotete::engine::online::chat_message;
 using manotete::engine::online::chat_options;
+using manotete::engine::online::chat_request_body;
 using manotete::engine::online::chat_result;
 using manotete::engine::online::chat_tool;
 using manotete::engine::online::chat_tool_call;
+using manotete::engine::online::parse_chat_completion;
 using nlohmann::json;
-
-std::string frame(const std::string &data) { return "data: " + data + "\n\n"; }
-
-std::string frames(std::initializer_list<std::string> values) {
-    std::string text;
-
-    for (const std::string &value : values) {
-        text += value;
-    }
-
-    return text;
-}
-
-std::string completed_stream() {
-    return frames({
-        frame(R"({"choices":[{"delta":{"reasoning_content":"Thinking..."}}]})"),
-        frame(R"({"choices":[{"delta":{"content":"Hello world"}}]})"),
-        frame(R"({"choices":[{"delta":{"tool_calls":[{"index":0,"id":)"
-              R"("call_dice","function":{"name":"roll_dice",)"
-              R"("arguments":"{\"sides\""}}]}}]})"),
-        frame(R"({"choices":[{"delta":{"tool_calls":[{"index":0,)"
-              R"("function":{"arguments":":12}"}}]}}]})"),
-        frame(R"({"choices":[{"delta":{},"finish_reason":"tool_calls"}]})"),
-        frame(R"({"choices":[],"usage":{"prompt_tokens":8,)"
-              R"("completion_tokens":2,"total_tokens":10}})"),
-        std::string("data: [DONE]\n\n"),
-    });
-}
 } // namespace
 
-TEST_CASE("chat streaming, request bodies and provider validation", "[chat]") {
-    SECTION("the chat accumulator merges one streamed completion") {
-        const std::string stream = completed_stream();
-        chat_accumulator accumulator;
-        accumulator.feed(stream);
-        const chat_result &result = accumulator.result();
-        REQUIRE(result.reasoning == "Thinking...");
-        REQUIRE(result.content == "Hello world");
-        REQUIRE(result.finish_reason == "tool_calls");
-        REQUIRE(result.tool_calls.size() == 1);
-        REQUIRE(result.tool_calls.at(0).name == "roll_dice");
-        REQUIRE(result.tool_calls.at(0).arguments == "{\"sides\":12}");
-        REQUIRE(result.usage.total_tokens == 10);
-        REQUIRE(accumulator.done());
-        chat_accumulator split;
-
-        for (std::size_t offset = 0; offset < stream.size(); offset += 3) {
-            split.feed(std::string_view(stream).substr(offset, 3));
-        }
-
-        REQUIRE(split.done());
-        REQUIRE(split.result().content == "Hello world");
-    }
-
-    SECTION("the chat request body keeps the OpenAI wire shape") {
+TEST_CASE("chat request bodies, response parsing and provider validation",
+          "[chat]") {
+    SECTION("the request body is non-streaming with explicit thinking flags") {
         chat_options options;
         options.provider = "deepseek";
         options.model = "deepseek-chat";
         const json body = json::parse(chat_request_body(options, {}, {}));
         REQUIRE(body.at("model") == "deepseek-chat");
-        REQUIRE(body.at("stream_options").at("include_usage") == true);
+        REQUIRE_FALSE(body.contains("stream"));
+        REQUIRE_FALSE(body.contains("stream_options"));
+        REQUIRE(body.at("enable_thinking") == true);
+        REQUIRE_FALSE(body.contains("thinking_budget"));
+        options.thinking_budget = 200000;
+        const json budgeted = json::parse(chat_request_body(options, {}, {}));
+        REQUIRE(budgeted.at("thinking_budget") == 200000);
+    }
+
+    SECTION("the request body keeps the messages and tools wire shape") {
+        chat_options options;
+        options.model = "deepseek-chat";
         chat_tool tool;
         tool.name = "roll_dice";
         tool.parameters_json = "not-json";
-        const json tooled = json::parse(chat_request_body(options, {}, {tool}));
-
-        REQUIRE(tooled.at("tools").at(0).at("function").at("name") ==
-                "roll_dice");
-
-        REQUIRE(
-            tooled.at("tools").at(0).at("function").at("parameters").empty());
-
         chat_tool_call call;
         call.id = "call_1";
         call.name = "roll_dice";
@@ -99,17 +49,70 @@ TEST_CASE("chat streaming, request bodies and provider validation", "[chat]") {
         chat_message turn;
         turn.role = "assistant";
         turn.tool_calls.push_back(call);
-        const json wire = json::parse(chat_request_body(options, {turn}, {}));
+
+        const json body =
+            json::parse(chat_request_body(options, {turn}, {tool}));
+
+        REQUIRE(body.at("tools").at(0).at("function").at("name") ==
+                "roll_dice");
+
+        REQUIRE(body.at("tools").at(0).at("function").at("parameters").empty());
 
         REQUIRE(
-            wire.at("messages").at(0).at("content").get<std::string>().empty());
+            body.at("messages").at(0).at("content").get<std::string>().empty());
 
-        REQUIRE(wire.at("messages")
+        REQUIRE(body.at("messages")
                     .at(0)
                     .at("tool_calls")
                     .at(0)
                     .at("function")
                     .at("arguments") == "{\"sides\":12}");
+    }
+
+    SECTION("parse_chat_completion reads content, reasoning, tools and usage") {
+        const chat_result result = parse_chat_completion(R"({
+            "choices": [{
+                "finish_reason": "tool_calls",
+                "message": {
+                    "content": "Hello",
+                    "reasoning_content": "Thinking",
+                    "tool_calls": [{
+                        "id": "call_dice",
+                        "function": {
+                            "name": "roll_dice",
+                            "arguments": "{\"sides\":12}"
+                        }
+                    }]
+                }
+            }],
+            "usage": {
+                "prompt_tokens": 8,
+                "completion_tokens": 2,
+                "total_tokens": 10,
+                "prompt_tokens_details": {"cached_tokens": 4}
+            }
+        })");
+
+        REQUIRE(result.content == "Hello");
+        REQUIRE(result.reasoning == "Thinking");
+        REQUIRE(result.finish_reason == "tool_calls");
+        REQUIRE(result.tool_calls.size() == 1);
+        REQUIRE(result.tool_calls.at(0).name == "roll_dice");
+        REQUIRE(result.tool_calls.at(0).arguments == "{\"sides\":12}");
+        REQUIRE(result.usage.total_tokens == 10);
+        REQUIRE(result.usage.has_cached_tokens);
+        REQUIRE(result.usage.cached_tokens == 4);
+    }
+
+    SECTION("parse_chat_completion rejects empty, error and malformed bodies") {
+        REQUIRE_THROWS(parse_chat_completion(
+            R"({"choices": [{"message": {"content": ""}}]})"));
+
+        REQUIRE_THROWS(
+            parse_chat_completion(R"({"error": {"message": "bad key"}})"));
+
+        REQUIRE_THROWS(parse_chat_completion("not-json"));
+        REQUIRE_THROWS(parse_chat_completion(R"({"choices": []})"));
     }
 
     SECTION("the chat client rejects an unknown provider") {
@@ -120,7 +123,7 @@ TEST_CASE("chat streaming, request bodies and provider validation", "[chat]") {
         options.api_key = "key";
 
         REQUIRE_THROWS_AS(
-            client.complete(options, {}, {}, [] { return false; }, {}, {}),
+            client.complete(options, {}, {}, [] { return false; }),
             std::invalid_argument);
     }
 }

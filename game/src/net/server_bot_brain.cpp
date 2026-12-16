@@ -29,6 +29,13 @@ void bot_brain_prepare(server_bot &bot) {
         prompt. */
     bot.folded_ordinal = 0;
 
+    /** A fresh brain has called nobody yet, so the admin window reports an
+        empty context, no cache share and no compression debt. */
+    bot.context_tokens = 0;
+
+    bot.cache_permille = 0;
+    bot.compression_failures = 0;
+
     bot.pending.reset();
     bot.call_running = false;
     bot.next_call_ticks = SDL_GetTicks() + bot_call_interval_ms;
@@ -55,7 +62,11 @@ void bot_brain_update(server_state &state, server_bot &bot) {
     if (!bot.call_running && bot.status == bot_status::Joined &&
         state.bot_tasks != nullptr && now >= bot.next_call_ticks &&
         bot.voice_wait_count == 0) {
-        bot_start_call(state, bot, false, now);
+        /** A context the last call already reported as over the window must be
+            summarized before it is sent again, because an ordinary call would
+            hand the provider an oversized prompt it can only reject. */
+        bot_start_call(state, bot,
+                       bot_context_needs_compression(bot.context_tokens), now);
     }
 }
 

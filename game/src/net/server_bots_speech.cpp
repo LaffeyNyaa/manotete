@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <random>
 #include <string>
@@ -241,7 +242,7 @@ std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
         if (bot_in_room(bot.status) && bot.player_id != exclude_id) {
             presences.push_back({
                 .scene = bot.info.scene,
-                .name = bot_display_name(bot),
+                .name = bot.character_name,
                 .gender = bot.character.gender,
                 .perceives = true,
             });
@@ -538,7 +539,7 @@ void bot_move(server_state &state, server_bot &bot, std::int32_t scene) {
     bot_mirror_role(state, bot);
     broadcast_room(state);
 
-    bot_observe_move(state, bot.player_id, bot_display_name(bot), from_scene,
+    bot_observe_move(state, bot.player_id, bot.character_name, from_scene,
                      scene);
 }
 
@@ -554,8 +555,7 @@ void bot_set_expression(server_state &state, server_bot &bot,
 }
 
 void bot_hear_broadcast(server_state &state, std::string_view text) {
-    const std::string heard =
-        engine::i18n::format(engine::i18n::key::botsBroadcastHeard, text);
+    const std::string heard = std::format("Administration broadcast: {}", text);
 
     /** A broadcast opens the same cooldown in every scene as soon as it is
         handled, so an answer scheduled inside that window would be dropped as
@@ -623,8 +623,8 @@ void bot_observe_move(server_state &state, std::uint32_t mover_id,
     const std::string destination =
         map_data->scenes.at(static_cast<std::size_t>(to_scene)).name;
 
-    const std::string observed = engine::i18n::format(
-        engine::i18n::key::botsObservedMoved, mover_name, destination);
+    const std::string observed =
+        std::format("{} moved to {}.", mover_name, destination);
 
     for (server_bot &bot : state.bots) {
         if (!bot_in_room(bot.status) || bot.player_id == mover_id) {
@@ -642,8 +642,7 @@ void bot_observe_move(server_state &state, std::uint32_t mover_id,
 
 void bot_observe_join(server_state &state, std::string_view name,
                       std::uint32_t exclude_id) {
-    const std::string observed =
-        engine::i18n::format(engine::i18n::key::botsObservedJoined, name);
+    const std::string observed = std::format("{} joined the room.", name);
 
     for (server_bot &bot : state.bots) {
         if (bot_in_room(bot.status) && bot.player_id != exclude_id) {
@@ -655,8 +654,7 @@ void bot_observe_join(server_state &state, std::string_view name,
 
 void bot_observe_leave(server_state &state, std::string_view name,
                        std::uint32_t exclude_id) {
-    const std::string observed =
-        engine::i18n::format(engine::i18n::key::botsObservedLeft, name);
+    const std::string observed = std::format("{} left the room.", name);
 
     for (server_bot &bot : state.bots) {
         if (bot_in_room(bot.status) && bot.player_id != exclude_id) {

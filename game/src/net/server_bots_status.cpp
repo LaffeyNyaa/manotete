@@ -119,7 +119,7 @@ void bot_send_history(server_state &state, std::uint32_t to_peer,
         return;
     }
 
-    const std::vector<bot_context_entry> &context = bot->context;
+    const auto &context = bot->context;
 
     std::size_t end = context.size();
 

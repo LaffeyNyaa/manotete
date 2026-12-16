@@ -1,4 +1,4 @@
-﻿#include "manotete/game/net/bot_brain.h"
+#include "manotete/game/net/bot_brain.h"
 
 #include <algorithm>
 #include <array>
@@ -18,6 +18,11 @@
 namespace manotete::game::net {
 namespace {
 using nlohmann::json;
+
+/** The prompt occupancy at which a conversation must be summarized before it
+    is sent again: the provider's window holds 200K tokens, and a prompt that
+    already reached it fails the call instead of answering. */
+constexpr std::uint32_t bot_context_token_limit = 200000;
 
 /** The scene index whose folded display name matches `name`, or nothing; an
     empty name never resolves, so a missing argument reads as unknown. */
@@ -265,30 +270,46 @@ std::string bot_system_prompt(std::string_view character_name,
     return prompt;
 }
 
-std::string
-bot_situational_prompt(std::string_view scene_name,
-                       const std::vector<std::string> &present_names,
-                       bool nearby_listeners, std::string_view memo) {
+std::string bot_situational_prompt(const bot_situation &situation) {
     std::string prompt = "Current scene: ";
-    prompt += scene_name;
+    prompt += situation.scene_name;
     prompt += ". ";
 
-    if (!present_names.empty()) {
+    if (!situation.present_names.empty()) {
         prompt += "Present here: ";
-        prompt += join_names(present_names);
+        prompt += join_names(situation.present_names);
         prompt += '.';
-    } else if (nearby_listeners) {
+    } else if (situation.nearby_listeners) {
         prompt += "Nobody is in this scene, but people nearby can hear you.";
     } else {
         prompt += "You are alone.";
     }
 
-    /** The memo rides on the situational prompt rather than the system prompt
-       so the cached prefix of the persona stays intact when the note changes,
-       and so a rebuilt transcript cannot lose the note the way an entry can. */
-    if (!memo.empty()) {
+    /** The adjacent scenes, the expression and the tone ride here instead of
+       the tool or system prompts because those are the bytes the provider
+       caches, and because a rebuilt transcript must not forget what the bot
+       can still see, show and sound like. */
+    if (!situation.adjacent_names.empty()) {
+        prompt += "\nAdjacent scenes: ";
+        prompt += join_names(situation.adjacent_names);
+        prompt += '.';
+    }
+
+    if (!situation.expression.empty()) {
+        prompt += "\nYour current expression: ";
+        prompt += situation.expression;
+        prompt += '.';
+    }
+
+    if (!situation.tone.empty()) {
+        prompt += "\nYour current delivery tone: ";
+        prompt += situation.tone;
+        prompt += '.';
+    }
+
+    if (!situation.memo.empty()) {
         prompt += "\nYour memo: ";
-        prompt += memo;
+        prompt += situation.memo;
 
         prompt += ". This note is yours alone: nobody else can see it, and it "
                   "stays until you change it.";
@@ -306,18 +327,16 @@ std::string bot_heard_text(std::string_view speaker, std::string_view text) {
 }
 
 std::vector<engine::online::chat_tool>
-bot_tools(const std::vector<std::string> &adjacent_scenes,
-          const std::vector<std::string> &expressions, bool tone_available,
-          const std::vector<std::string> &presets) {
+bot_tools(bool can_move, const std::vector<std::string> &expressions,
+          bool tone_available, const std::vector<std::string> &presets) {
     std::vector<engine::online::chat_tool> tools;
     tools.reserve(7);
 
-    if (!adjacent_scenes.empty()) {
+    if (can_move) {
         tools.push_back(make_tool(
             "move_to_adjacent_scene",
-            "Walk from the scene you are in to one of the scenes adjacent to "
-            "it.\n\nAdjacent scenes: " +
-                join_names(adjacent_scenes),
+            "Walk from the scene you are in to a scene adjacent to it. The "
+            "adjacent scenes are listed in your current situation.",
             R"({"type":"object","properties":{"scene":{"type":"string","description":"The name of the adjacent scene to walk to"}},"required":["scene"]})"));
     }
 
@@ -397,6 +416,16 @@ std::string bot_tool_argument(std::string_view arguments,
 data::tts_tone bot_tone_from_token(std::string_view token) {
     const tone_token_entry *entry = tone_token_find(token);
     return entry != nullptr ? entry->tone : data::tts_tone::Default;
+}
+
+std::string_view bot_tone_token(data::tts_tone tone) {
+    for (const tone_token_entry &entry : tone_tokens) {
+        if (entry.tone == tone) {
+            return entry.token;
+        }
+    }
+
+    return {};
 }
 
 /** Records one outcome the model reads back without naming a value for the
@@ -855,8 +884,8 @@ std::uint32_t bot_thinking_budget(std::string_view model) {
     return model == "qwen4-max" ? 0U : 200000U;
 }
 
-bool bot_context_needs_compression(const engine::online::chat_usage &usage) {
-    return usage.total_tokens > 200000;
+bool bot_context_needs_compression(std::uint32_t prompt_tokens) {
+    return prompt_tokens > bot_context_token_limit;
 }
 
 std::string bot_transcript_text(

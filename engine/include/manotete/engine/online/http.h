@@ -15,6 +15,17 @@ struct http_request {
     std::vector<std::pair<std::string, std::string>> headers;
     std::string body;
     long connect_timeout_ms = 10000;
+
+    /** Low-speed watchdog window in seconds: the transfer aborts when its
+        throughput stays under one byte per second for this long. Zero disables
+        the watchdog, which a non-streaming call needs because it receives no
+        bytes until the whole message is generated. */
+    long stall_timeout_seconds = 60;
+
+    /** Overall transfer timeout in milliseconds; zero means no total timeout,
+        so a caller that expects no bytes for a long time can still bound a
+        dead provider. */
+    long timeout_ms = 0;
 };
 
 /** Headers known before any response body is delivered. */

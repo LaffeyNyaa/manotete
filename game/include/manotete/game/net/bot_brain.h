@@ -51,37 +51,64 @@ std::string bot_system_prompt(std::string_view character_name,
                               data::gender_kind gender,
                               std::string_view background = {});
 
-/** What a bot sees right now: where it stands and who else shares the scene,
-    so a round starts from the room's present state instead of stale memory.
-    `present_names` lists the other presences in the scene; `nearby_listeners`
-    marks that no listener stands here but synthesized speech will reach people
-    in other scenes within earshot, so the prompt never tells the bot it is
-    alone while they can hear it. `memo` is the note the bot last kept through
-    its own tool; it rides along here because this prompt is rebuilt every
-    round, so the note survives a context compression and a fresh brain alike.
- */
-std::string bot_situational_prompt(
-    std::string_view scene_name, const std::vector<std::string> &present_names,
-    bool nearby_listeners = false, std::string_view memo = {});
+/** What a bot sees of the room and of itself right now, bundled so the prompt
+    builder can never be handed two same-typed lists in each other's place:
+    where it stands, who shares the scene, which scenes it may walk to, the
+    expression and the delivery tone it currently carries, and the note it
+    keeps for itself. */
+struct bot_situation {
+    std::string scene_name;
+
+    /** The other presences in the scene, already labelled with their gender. */
+    std::vector<std::string> present_names;
+
+    /** The scenes adjacent to the one the bot stands in, named in map order;
+        empty when the bot stands nowhere it could leave. */
+    std::vector<std::string> adjacent_names;
+
+    /** No listener stands in the scene, but synthesized speech still reaches
+        people in other scenes within earshot. */
+    bool nearby_listeners = false;
+
+    /** The expression the character currently shows, empty when it has none. */
+    std::string expression;
+
+    /** The delivery tone token the bot currently speaks in, empty for the
+        default tone. */
+    std::string tone;
+
+    std::string memo;
+};
+
+/** The per-round situational line of one bot: the scene it stands in, who
+    shares it, the scenes it may walk to, the expression and tone it currently
+    carries, and its memo. Everything here is rebuilt each round, so a fact
+    quoted here survives a compression that dropped the entry first recording
+    it. The adjacent scenes ride on this line rather than on the move tool's
+    description because the tool list has to stay byte-identical across a move
+    for the provider to keep the prompt prefix it cached; the same holds for
+    the memo, whose note would otherwise rewrite the system prompt. */
+std::string bot_situational_prompt(const bot_situation &situation);
 
 /** One heard utterance as the model reads it: the speaker prefixed to the
     text, so a bot can tell who said what when several people share the
     scene; an unknown speaker leaves the text bare. */
 std::string bot_heard_text(std::string_view speaker, std::string_view text);
 
-/** The tools one bot may call this round. The move tool names the scenes
-    adjacent to where the bot stands and disappears entirely when it stands
-    nowhere with a neighbour, because a tool the model can never satisfy only
-    wastes its round; the expression switcher likewise lists the character's
+/** The tools one bot may call this round. `can_move` offers the move tool and
+    disappears when the bot stands nowhere with a neighbour, because a tool the
+    model can never satisfy only wastes its round; the tool's own description
+    is fixed and names no scene, so walking never changes the tool bytes the
+    provider cached, and the adjacent scenes are carried by the situational
+    prompt instead. The expression switcher likewise lists the character's
     expressions and disappears when it has none, and the tone tool disappears
     when the room's speech model accepts no tone. `presets` names the
     character's preset lines and the preset tool disappears with them, since a
     preset is a recorded line the character owns rather than something the
     model writes. */
 std::vector<engine::online::chat_tool>
-bot_tools(const std::vector<std::string> &adjacent_scenes,
-          const std::vector<std::string> &expressions, bool tone_available,
-          const std::vector<std::string> &presets = {});
+bot_tools(bool can_move, const std::vector<std::string> &expressions,
+          bool tone_available, const std::vector<std::string> &presets = {});
 
 /** The one string argument a tool call carries, or empty when the arguments
     do not hold it; the server uses it to name a call in the window's
@@ -92,6 +119,11 @@ std::string bot_tool_argument(std::string_view arguments,
 /** The delivery tone a model-facing `set_delivery_tone` token names, or
     `Default` when the token is empty or not one the tool offers. */
 data::tts_tone bot_tone_from_token(std::string_view token);
+
+/** The tool token that selects `tone`, or empty for the default tone; the
+    situational prompt quotes it back so the model still knows how its next
+    line is delivered once a compression dropped the entry that set it. */
+std::string_view bot_tone_token(data::tts_tone tone);
 
 /** What one tool call outcome was. The English result text goes to the model,
     while the admin window names the same outcome in its own language, so the
@@ -234,9 +266,10 @@ std::vector<std::int32_t> bot_path_to_scene(const data::map &map,
     budget, so it alone asks for the provider default. */
 std::uint32_t bot_thinking_budget(std::string_view model);
 
-/** Whether a reported context occupancy has outgrown the compression
-    threshold, so the next call should summarize instead of playing on. */
-bool bot_context_needs_compression(const engine::online::chat_usage &usage);
+/** Whether a reported prompt occupancy has outgrown the provider's context
+    window, so the next call must summarize instead of sending an oversized
+    prompt the provider can only reject. */
+bool bot_context_needs_compression(std::uint32_t prompt_tokens);
 
 /** Serializes a transcript into the plain lines the summarizer reads, in
     provider order; heard lines already carry their speaker prefix. */

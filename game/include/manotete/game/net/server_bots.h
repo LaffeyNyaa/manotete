@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -85,6 +86,7 @@ struct bot_character_data {
     by concern, so the ownership boundary stays a rule and not a position:
     the brain loop state (the chat client, the call bookkeeping, the context
     and the message transcript) is touched only by the brain sources. */
+// NOLINTNEXTLINE(bugprone-exception-escape) -- MSVC deque proxy allocation
 struct server_bot {
     /** The unique role this bot plays, or null for a shared role or a room
         without its own role list; the room's role history feeds the bot. */
@@ -119,8 +121,10 @@ struct server_bot {
         fold, ordered by `ordinal`; the situational prompts of past calls are
         entries like the replies they produced. The brain drops the oldest
         entries once they are folded into `messages`, so this is a retained
-        window, not an unbounded copy of the conversation. */
-    std::vector<bot_context_entry> context;
+        window, not an unbounded copy of the conversation; it is a deque
+        because that trim always runs from the front and must not move the
+        entries the next fold still has to read. */
+    std::deque<bot_context_entry> context;
 
     /** The exact conversation the brain feeds the online model: the system
         prompt, the lines the bot heard, the situational prompts, the assistant
@@ -175,6 +179,11 @@ struct server_bot {
     std::uint32_t context_tokens = 0;
 
     std::uint32_t cache_permille = 0;
+
+    /** How many compression calls in a row produced nothing usable; the second
+        one drops the conversation, because a window that cannot be summarized
+        would otherwise pay for another full-size prompt every heartbeat. */
+    std::uint32_t compression_failures = 0;
 
     /** The smallest context ordinal not yet copied into `messages`, so a line
         the bot heard enters the model's transcript exactly once. */

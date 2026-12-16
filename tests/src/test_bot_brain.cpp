@@ -12,7 +12,6 @@
 namespace {
 using manotete::engine::online::chat_message;
 using manotete::engine::online::chat_tool_call;
-using manotete::engine::online::chat_usage;
 using namespace manotete::game::data;
 using namespace manotete::game::net;
 using kinds = std::vector<bot_tool_result_kind>;
@@ -58,24 +57,46 @@ TEST_CASE("bot prompts, tools and tool call application", "[net][bots]") {
                 plain + "\n\nThe world background is as follows:\n\n---\nA "
                         "shrine.\n---");
 
-        REQUIRE(bot_tools({"b", "c"}, {"Happy", "Angry"}, true).size() == 6);
+        REQUIRE(bot_tools(true, {"Happy", "Angry"}, true).size() == 6);
 
-        REQUIRE(bot_tools({"b", "c"}, {"Happy", "Angry"}, true, {"Greeting"})
-                    .size() == 7);
+        REQUIRE(
+            bot_tools(true, {"Happy", "Angry"}, true, {"Greeting"}).size() ==
+            7);
 
-        REQUIRE(bot_tools({}, {}, false).size() == 3);
+        REQUIRE(bot_tools(false, {}, false).size() == 3);
     }
 
-    SECTION("the situational prompt names the scene and the company") {
-        REQUIRE(bot_situational_prompt("Hall", {}) ==
+    SECTION("the situational prompt names the scene, the company and itself") {
+        bot_situation situation;
+        situation.scene_name = "Hall";
+
+        REQUIRE(bot_situational_prompt(situation) ==
                 "Current scene: Hall. You are alone.");
 
-        REQUIRE(bot_situational_prompt("Hall", {"Alice", "Bob"}) ==
+        situation.present_names = {"Alice", "Bob"};
+
+        REQUIRE(bot_situational_prompt(situation) ==
                 "Current scene: Hall. Present here: Alice, Bob.");
 
-        REQUIRE(bot_situational_prompt("Hall", {}, true) ==
+        situation.present_names.clear();
+        situation.nearby_listeners = true;
+
+        REQUIRE(bot_situational_prompt(situation) ==
                 "Current scene: Hall. Nobody is in this scene, but people "
                 "nearby can hear you.");
+
+        situation.nearby_listeners = false;
+        situation.adjacent_names = {"Garden", "Attic"};
+        situation.expression = "Happy";
+        situation.tone = "gentle";
+        situation.memo = "Remember the key";
+
+        REQUIRE(bot_situational_prompt(situation) ==
+                "Current scene: Hall. You are alone.\nAdjacent scenes: "
+                "Garden, Attic.\nYour current expression: Happy.\nYour "
+                "current delivery tone: gentle.\nYour memo: Remember the "
+                "key. This note is yours alone: nobody else can see it, and "
+                "it stays until you change it.");
     }
 
     SECTION("tool calls apply the room actions they ask for") {
@@ -112,6 +133,10 @@ TEST_CASE("bot prompts, tools and tool call application", "[net][bots]") {
         REQUIRE(apply("set_delivery_tone", "{}", level).tone ==
                 tts_tone::Default);
 
+        REQUIRE(bot_tone_from_token("sad") == tts_tone::Sad);
+        REQUIRE(bot_tone_token(tts_tone::Gentle) == "gentle");
+        REQUIRE(bot_tone_token(tts_tone::Default).empty());
+
         REQUIRE(bot_tool_argument(R"({"scene":"b"})", "scene") == "b");
 
         REQUIRE(bot_path_to_scene(level, 0, 2) ==
@@ -119,7 +144,9 @@ TEST_CASE("bot prompts, tools and tool call application", "[net][bots]") {
 
         REQUIRE(bot_thinking_budget("qwen4-max") == 0);
         REQUIRE(bot_thinking_budget("deepseek-chat") == 200000);
-        REQUIRE(bot_context_needs_compression(chat_usage{0, 0, 200001}));
+
+        REQUIRE(!bot_context_needs_compression(200000));
+        REQUIRE(bot_context_needs_compression(200001));
 
         const chat_message heard{
             .role = "user",

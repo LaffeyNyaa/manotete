@@ -3,7 +3,6 @@
 
 #include <functional>
 #include <memory>
-#include <string_view>
 #include <vector>
 
 #include "manotete/engine/online/chat.h"
@@ -21,18 +20,15 @@ class chat_client {
     chat_client(chat_client &&) = delete;
     chat_client &operator=(chat_client &&) = delete;
 
-    /** Runs one streaming chat completion to the end and returns the result.
-        Throws std::runtime_error when the provider refuses the request or the
-        transport fails; the message holds the technical detail (status and a
-        short body excerpt). `cancelled` is polled during the call and aborts
-        it with a std::runtime_error. */
-    chat_result
-    complete(const chat_options &options,
-             const std::vector<chat_message> &messages,
-             const std::vector<chat_tool> &tools,
-             const std::function<bool()> &cancelled,
-             const std::function<void(std::string_view)> &on_reasoning,
-             const std::function<void(std::string_view)> &on_content);
+    /** Runs one non-streaming chat completion to the end and returns the
+        parsed result. Throws std::runtime_error when the provider refuses the
+        request or the transport fails; the message holds the technical detail
+        (status and a short body excerpt). `cancelled` is polled during the
+        call and aborts it with a std::runtime_error. */
+    chat_result complete(const chat_options &options,
+                         const std::vector<chat_message> &messages,
+                         const std::vector<chat_tool> &tools,
+                         const std::function<bool()> &cancelled);
 
   private:
     struct impl;

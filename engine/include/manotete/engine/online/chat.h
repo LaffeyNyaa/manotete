@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "manotete/engine/online/online_providers.h"
@@ -64,12 +65,22 @@ struct chat_options {
     std::uint32_t thinking_budget = 0;
 };
 
-/** Builds the JSON request body: stream true, stream_options include_usage,
-    the thinking flags, and the tools as OpenAI function tool objects whose
-    parameters come from parsing `parameters_json`. */
+/** Builds the non-streaming JSON request body: the model, messages, the
+    explicit thinking flags, and the tools as OpenAI function tool objects
+    whose parameters come from parsing `parameters_json`. `stream` and
+    `stream_options` stay absent because a provider rejects a
+    `stream_options` object once `stream` is false. */
 std::string chat_request_body(const chat_options &options,
                               const std::vector<chat_message> &messages,
                               const std::vector<chat_tool> &tools);
+
+/** Parses one non-streaming completion response: `choices[0]`'s
+    `finish_reason` and `message` (content, reasoning_content or reasoning,
+    tool calls) plus the usage object. Throws std::runtime_error for a body
+    that is not a JSON object, a top-level `error` object, missing or empty
+    `choices`, and an answer carrying neither content nor tool calls, so a
+    silent empty turn never goes unnoticed. */
+chat_result parse_chat_completion(std::string_view body);
 } // namespace manotete::engine::online
 
 #endif // MANOTETE_ENGINE_ONLINE_CHAT_H
