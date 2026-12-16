@@ -236,6 +236,7 @@ std::vector<recording_info> scan_root(const std::string &root) {
             if (left.meta.start_ms != right.meta.start_ms) {
                 return left.meta.start_ms > right.meta.start_ms;
             }
+
             return left.name < right.name;
         });
 

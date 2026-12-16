@@ -383,13 +383,11 @@ int attention_kv(const kv_cache &cache, const float *q, int n_q_head, int seq_q,
                         const float *v_head, int kv_len, float *out_row) {
             attention_row(
                 attention_qkv_rows{.q = q_row, .k = k_head, .v = v_head},
-
                 attention_kv_view{
                     .kv_row_stride = static_cast<std::size_t>(plan.head_dim),
                     .kv_len = kv_len,
                     .head_dim = plan.head_dim,
                 },
-
                 plan.scale,
                 attention_row_writes{.out = out_row, .scores = scores});
         });
@@ -416,13 +414,11 @@ int attention_kv_fa(const kv_cache &cache, const float *q, int n_q_head,
                     const float *v_head, int kv_len, float *out_row) {
             attention_row_fa(
                 attention_qkv_rows{.q = q_row, .k = k_head, .v = v_head},
-
                 attention_kv_view{
                     .kv_row_stride = static_cast<std::size_t>(plan.head_dim),
                     .kv_len = kv_len,
                     .head_dim = plan.head_dim,
                 },
-
                 plan.scale, attention_fa_writes{.qs = qs, .out = out_row});
         });
 

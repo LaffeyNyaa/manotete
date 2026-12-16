@@ -324,7 +324,6 @@ void draw_context_menu(core::state &game, frame_state &frame,
         frame.draw->stroke(
             box, engine::ui::theme::border_strong.scaled_alpha(opacity),
             engine::ui::uniform_corners(engine::ui::theme::control_radius),
-
             engine::ui::theme::stroke);
 
         if (menu_item(frame, widget_key("menu-new-scene"), new_item,

@@ -175,6 +175,7 @@ void apply_upload_request(session &session_data,
         } catch (const std::exception &) {
             job->data.clear();
         }
+
         job->read = !job->data.empty();
 
         if (job->read) {
@@ -183,6 +184,7 @@ void apply_upload_request(session &session_data,
 
             std::memcpy(job->digest.data(), digest.data(), hash_size);
         }
+
         const std::scoped_lock lock(owner->upload_mutex);
 
         owner->upload_done.push_back(job);

@@ -68,6 +68,7 @@ void import_script_package(core::state &game, const std::string &path) {
                 raw->error = std::string(engine::i18n::tr(
                     engine::i18n::key::scriptErrorInvalidPackage));
             }
+
             raw->finished.store(true, std::memory_order_release);
         },
         [] {});
@@ -120,6 +121,7 @@ void export_script_package(core::state &game, const std::string &path) {
                 raw->error = std::string(
                     engine::i18n::tr(engine::i18n::key::scriptErrorSave));
             }
+
             raw->finished.store(true, std::memory_order_release);
         },
         [] {});

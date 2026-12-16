@@ -119,6 +119,7 @@ struct capture_journal::impl {
                     if (!ticket->settled.load(std::memory_order_acquire)) {
                         report_failure(localized(keys::errSaveFailed));
                     }
+
                     settle(ticket);
                 });
         } catch (const std::exception &) {
@@ -406,6 +407,7 @@ struct capture_journal::impl {
                 for (journal_line &line : *snapshot) {
                     lines.push_back(std::move(line.line));
                 }
+
                 worker_result result;
 
                 result.type = worker_result::kind::Flush;

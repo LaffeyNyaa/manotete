@@ -273,6 +273,7 @@ void pump_offers(session &session_data) {
                 } catch (const std::exception &) {
                     raw->ok = false;
                 }
+
                 const std::scoped_lock lock(session_ptr->offer_mutex);
 
                 session_ptr->offer_done.push_back(std::move(owned_job));

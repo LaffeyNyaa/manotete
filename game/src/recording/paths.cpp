@@ -361,6 +361,7 @@ bool recording_locked(const std::string &directory) {
             if (!stamp.has_value() || activity_recent(clock, *stamp)) {
                 return true;
             }
+
             /* A lock nobody rewrote belongs to a window
                that died without releasing it, and taking
                it away here keeps a crash from littering

@@ -101,6 +101,7 @@ void submit_boot_hash(session &session_data, std::string_view path) {
         } catch (const std::exception &) {
             slot->ok = false;
         }
+
         const std::scoped_lock lock(owner->boot_mutex);
 
         owner->boot_done.push_back(slot);

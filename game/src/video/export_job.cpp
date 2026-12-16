@@ -58,6 +58,7 @@ void export_job::impl::start_audio() {
             state.audio.error =
                 std::string(engine::i18n::tr(key::exportAudioWorkerFailed));
         }
+
         state.audio_finished.store(true);
     });
 }

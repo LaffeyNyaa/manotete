@@ -206,6 +206,7 @@ void draw_video(core::state &game, settings_state &state, const rect &content,
             if (index == game.settings.display_mode) {
                 return;
             }
+
             game.settings.display_mode = index;
 
             core::apply_display_mode(game, index);
@@ -331,12 +332,14 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
                 static_cast<std::size_t>(index) >= options.size()) {
                 return;
             }
+
             const std::string &code =
                 options.at(static_cast<std::size_t>(index)).code;
 
             if (code == game.settings.language) {
                 return;
             }
+
             game.settings.language = code;
 
             engine::i18n::set_language(code);

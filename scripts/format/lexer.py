@@ -270,6 +270,24 @@ def _block_close_edge(
     return blocks.closes.get(index) == format.constants.STATEMENT_BLOCK
 
 
+def _statement_gap(
+    state: format.model._FileState,
+    blocks: format.model._Blocks,
+    rules: format.model._Rules,
+    first: int,
+    second: int,
+) -> bool:
+    """Return True when the blank between ``first`` and ``second`` tears a statement.
+
+    A blank may only separate statements, so the pass never leaves one where a
+    delimiter is still open and never adds one there either. The format's own hook
+    decides the sole exception, because only it can tell a data list's row spacing
+    from a torn statement.
+    """
+    protected = rules.row_gap(state, blocks, first, second)
+    return first in blocks.expr_edges and not protected
+
+
 def _plan_blank_lines(
     state: format.model._FileState,
     units: list[format.model._Unit],
@@ -291,6 +309,7 @@ def _plan_blank_lines(
             and not _locked_between(state, above, unit.head)
             and not rules.top(state, blocks, above)
             and not rules.list_gap(state, blocks, above, unit.head)
+            and not _statement_gap(state, blocks, rules, above, unit.head)
         ):
             inserts.add(unit.head)
 
@@ -300,6 +319,7 @@ def _plan_blank_lines(
             and not rules.tail(state, blocks, below)
             and not rules.top(state, blocks, unit.end)
             and not rules.list_gap(state, blocks, unit.end, below)
+            and not _statement_gap(state, blocks, rules, unit.end, below)
         ):
             inserts.add(below)
 

@@ -52,6 +52,7 @@ void voice_preview::play(engine::media::audio *audio, std::string source,
         } catch (...) {
             job->ok = false;
         }
+
         job->done.store(true, std::memory_order_release);
     });
 

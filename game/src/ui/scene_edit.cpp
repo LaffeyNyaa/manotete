@@ -292,7 +292,6 @@ void draw_music_row(core::state &game, frame_state &frame, scene_state &view,
                 std::ignore = game.data->map_save(map_data);
             }
         },
-
         &covered,
         {
             .shown = [&map_data,

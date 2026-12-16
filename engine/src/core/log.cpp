@@ -141,6 +141,7 @@ void prune_logs(const std::string &directory, const std::string &current) {
                               if (name == current) {
                                   return;
                               }
+
                               platform::file::remove_quiet(
                                   platform::file::join(directory, name));
                           });

@@ -198,6 +198,7 @@ void start_preset_voice(server_state &state, const voice_stream_id &line,
                     utterance while recording and export inherit the broadcast
                     bytes unchanged. */
                 engine::media::voice_loudness_lock loudness;
+
                 engine::media::normalize_voice_chunk(loudness, samples,
                                                      voice->sample_rate, true);
 

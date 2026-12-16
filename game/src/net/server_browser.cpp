@@ -394,11 +394,13 @@ rank_server_rows(const std::vector<server_rank> &rows) {
             if (left_group != right_group) {
                 return left_group < right_group;
             }
+
             if (rows.at(left).reach == server_reach::Online &&
                 rows.at(right).reach == server_reach::Online &&
                 rows.at(left).latency_ms != rows.at(right).latency_ms) {
                 return rows.at(left).latency_ms < rows.at(right).latency_ms;
             }
+
             return false;
         });
 

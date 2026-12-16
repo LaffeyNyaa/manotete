@@ -84,6 +84,7 @@ bool caret_restart(const frame_state &frame) {
         if (key.repeat) {
             return false;
         }
+
         switch (key.keycode) {
         case SDLK_LCTRL:
         case SDLK_RCTRL:

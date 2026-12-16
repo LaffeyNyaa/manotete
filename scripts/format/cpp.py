@@ -218,12 +218,32 @@ def _cpp_list_gap(
     if span is None or _in_hosted_body(blocks, span, previous, following):
         return False
 
-    if any(start < span[0] and span[1] < end for start, end in blocks.braces):
-        return True
+    return not _cpp_row_gap(state, blocks, previous, following)
 
-    return not (
-        _is_list_row(state, blocks, span, previous)
-        and _is_list_row(state, blocks, span, following)
+
+def _cpp_row_gap(
+    state: format.model._FileState,
+    blocks: format.model._Blocks,
+    previous: int,
+    following: int,
+) -> bool:
+    """Return True when the blank is the row spacing an author chose in a data list.
+
+    This is the one seam inside a statement's continuation that the format keeps, and
+    every other rule defers to it. A list wrapped in a deeper list is a single element
+    of that deeper one rather than a table of its own, and a body the list hosts is
+    code, so neither earns the exemption.
+    """
+    span = _enclosing_list(blocks, previous, following)
+
+    if span is None or _in_hosted_body(blocks, span, previous, following):
+        return False
+
+    if any(start < span[0] and span[1] < end for start, end in blocks.braces):
+        return False
+
+    return _is_list_row(state, blocks, span, previous) and _is_list_row(
+        state, blocks, span, following
     )
 
 
@@ -383,19 +403,44 @@ def _scan_code_line(
     if _line_continues(code, cursor):
         cursor.blocks.continuations.add(index)
 
+    tail = cursor.delims
+
+    if tail and tail[-1] != format.constants.BLOCK_BRACE:
+        cursor.blocks.expr_edges.add(index)
+
+
+def _body_tail(cursor: format.model._Cursor) -> list[str]:
+    """Return the delimiters opened inside the innermost block body.
+
+    Only those say where the current statement stands. An outer call's parenthesis
+    belongs to the enclosing statement, so letting it into the decision hides a
+    lambda header that clang-format wrapped over two lines and makes every later
+    statement of the file look like one torn continuation.
+    """
+    depth = len(cursor.delims)
+
+    while depth and cursor.delims[depth - 1] != format.constants.BLOCK_BRACE:
+        depth -= 1
+
+    return cursor.delims[depth:]
+
 
 def _line_continues(code: str, cursor: format.model._Cursor) -> bool:
     """Return True when the line leaves its statement open on the next line."""
     if cursor.pending[-1] is None:
         return False
 
+    tail = _body_tail(cursor)
+
     # A braced list's own blanks are row separators the author chose, not a torn
     # statement: treating them as continuations would delete every one of them
-    # here, before _cpp_list_gap can tell the blanks that stay from the rest.
-    if any(d in format.constants.EXPR_BRACES for d in cursor.delims):
+    # here, before _cpp_list_gap can tell the blanks that stay from the rest. The
+    # innermost body bounds the question, because a list nested in an outer call is
+    # still that list, while the call's own parentheses are a real continuation.
+    if any(d in format.constants.EXPR_BRACES for d in tail):
         return False
 
-    if any(d != format.constants.BLOCK_BRACE for d in cursor.delims):
+    if any(d != format.constants.BLOCK_BRACE for d in tail):
         return True
 
     return code.rstrip().endswith(format.constants.CONTINUATION_TOKENS)
@@ -491,6 +536,14 @@ def _is_block_brace(
     A line-final brace glued to what it initialises is the exception: that shape is
     a braced value, so treating it as a body would split one data declaration into
     several scope blocks and let the body rules space its rows like statements.
+
+    A line-final brace whose own line already ends a body header opens that body
+    even while an outer call stays open: a long lambda capture list wraps, so the
+    header's closing bracket and the brace can sit on a line the lambda pattern
+    cannot see. Requiring the whole stack to hold nothing but block braces instead
+    reads such a body as an argument list and loses every statement after it.
+    The same wrap can strand a trailing qualifier after that bracket, so the
+    lead-in is judged only once every qualifier token is off.
     """
     code = state.codes[index]
     raw = code[:position]
@@ -502,9 +555,13 @@ def _is_block_brace(
     if _is_braced_list_lead(raw):
         return False
 
-    return all(d == format.constants.BLOCK_BRACE for d in cursor.delims) or bool(
-        format.constants.LAMBDA_PATTERN.search(code)
-    )
+    if before and (
+        format.constants.BRACE_BODY_BEFORE.search(_drop_qualifiers(before))
+        or format.constants.LAMBDA_PATTERN.search(code)
+    ):
+        return True
+
+    return all(d == format.constants.BLOCK_BRACE for d in _body_tail(cursor))
 
 
 def _is_list_brace(
@@ -557,13 +614,16 @@ def _is_braced_list_lead(raw: str) -> bool:
 
 
 def _drop_qualifiers(before: str) -> str:
-    """Strip the trailing ref/const/noexcept tokens of a function signature."""
+    """Strip every trailing ref/const/noexcept token of a function signature."""
     while True:
         match = format.constants.BRACE_QUALIFIER.search(before)
 
         if match is None:
             return before
 
+        # One pass is not enough: clang-format wraps a long lambda header, so the
+        # brace's own line can end on `mutable` while the delimiter naming the body
+        # sits higher, and a single strip would leave that qualifier in the way.
         before = before[: match.start()].rstrip()
 
 
@@ -610,7 +670,10 @@ def _scan_closer(
     if rest.lstrip().startswith(format.constants.CHAIN_KEYWORDS):
         return
 
-    if any(d != format.constants.BLOCK_BRACE for d in cursor.delims):
+    # Only the delimiters this body opened can keep the closing brace inside one
+    # statement: an outer call's parenthesis is the enclosing statement's business,
+    # while a parenthesis the body itself opened means its own statement is torn.
+    if any(d != format.constants.BLOCK_BRACE for d in _body_tail(cursor)):
         return
 
     _close_statement(len(cursor.pending) - 1, index, cursor, mark=True)

@@ -115,6 +115,7 @@ void server_state::reclaim_resources() {
         if (resource.uploading_peer != 0 || !resource.incoming.empty()) {
             return false;
         }
+
         return hash_unreferenced(*this,
                                  std::as_bytes(std::span(resource.hash)));
     });

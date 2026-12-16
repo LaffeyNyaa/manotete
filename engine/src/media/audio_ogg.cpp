@@ -255,6 +255,7 @@ stereo_clip decode_ogg_stereo(const std::string &path, int sample_rate) {
                 samples.capacity() < reserve_frames * 2U) {
                 samples.reserve(reserve_frames * 2U);
             }
+
             const std::size_t start = samples.size();
 
             samples.resize(start + (count * 2U));
@@ -265,6 +266,7 @@ stereo_clip decode_ogg_stereo(const std::string &path, int sample_rate) {
             for (std::size_t frame = 0; frame < count; ++frame) {
                 samples.at(start + (frame * 2U)) =
                     left.subspan(frame, 1).front();
+
                 samples.at(start + (frame * 2U) + 1U) =
                     right.subspan(frame, 1).front();
             }
@@ -295,6 +297,7 @@ float ogg_loudness_gain(const std::string &path) {
                 const double right_value = right.subspan(frame, 1).front();
                 sum += (left_value * left_value) + (right_value * right_value);
             }
+
             count += frames * 2U;
         });
 

@@ -50,6 +50,10 @@ class _Blocks:
     ``braces`` holds the spans of braced lists and ``wraps`` the lines where any
     expression delimiter opens or closes across lines; together they tell a data
     list's rows apart from its multi-line elements.
+
+    ``expr_edges`` records the lines after which a delimiter is still open, so the
+    blank sitting inside one statement's continuation can be judged illegal without
+    the planner having to infer it from the statement-tear set.
     """
 
     opens: dict[int, str] = dataclasses.field(default_factory=dict)
@@ -59,6 +63,7 @@ class _Blocks:
     tight: dict[int, int] = dataclasses.field(default_factory=dict)
     braces: set[tuple[int, int]] = dataclasses.field(default_factory=set)
     wraps: set[int] = dataclasses.field(default_factory=set)
+    expr_edges: set[int] = dataclasses.field(default_factory=set)
 
 
 def _no_list_gap(
@@ -68,6 +73,18 @@ def _no_list_gap(
 
     Python and CMake lose blanks inside their brackets in their own external
     formatter, so a gap rule there would only fight it.
+    """
+    return False
+
+
+def _no_row_gap(
+    _state: _FileState, _blocks: _Blocks, _previous: int, _following: int
+) -> bool:
+    """Default: the format never protects a blank inside a statement's continuation.
+
+    Only a braced data list keeps an author's blank between two rows, and neither
+    Python nor CMake has one: their own external formatter already decides the
+    spacing inside their brackets, so this must not claim any gap as protected.
     """
     return False
 
@@ -85,6 +102,10 @@ class _Rules:
 
     list_gap: collections.abc.Callable[[_FileState, _Blocks, int, int], bool] = (
         _no_list_gap
+    )
+
+    row_gap: collections.abc.Callable[[_FileState, _Blocks, int, int], bool] = (
+        _no_row_gap
     )
 
 

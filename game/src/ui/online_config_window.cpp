@@ -323,12 +323,10 @@ void draw_config_window(frame_state &frame, core::state &game,
 
             action =
                 dialog_footer(frame, footer,
-
                               {
                                   .confirm = i18n::tr(i18n::key::commonOk),
                                   .cancel = i18n::tr(i18n::key::commonCancel),
                               },
-
                               {
                                   .confirm_primary = false,
                                   .confirm_enabled = true,
@@ -344,7 +342,6 @@ void draw_config_window(frame_state &frame, core::state &game,
         if (!state.voices.open) {
             fields::draw_panels(frame, options, which, value, content, top,
                                 fields::trailing_space{model_trailing},
-
                                 opacity);
         }
     });

@@ -129,6 +129,7 @@ void request_probe(server_state &state, std::size_t map_index) {
             } catch (const std::exception &) {
                 milliseconds = 0;
             }
+
             slot->store(milliseconds, std::memory_order_release);
         });
     }

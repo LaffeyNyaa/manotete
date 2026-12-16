@@ -68,6 +68,7 @@ bool background_task_set::start(job work) {
             } catch (...) {
                 log_warning(i18n::key::logUnexpectedErrorUnknown);
             }
+
             mark->finished.store(true, std::memory_order_release);
         });
     } catch (...) {

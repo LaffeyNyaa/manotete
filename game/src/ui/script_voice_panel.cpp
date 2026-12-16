@@ -472,6 +472,7 @@ void draw_tone_row(core::state &game, frame_state &frame, const rect &view,
             if (current == nullptr) {
                 return;
             }
+
             current->tone = static_cast<data::tts_tone>(index);
 
             save_script(game);

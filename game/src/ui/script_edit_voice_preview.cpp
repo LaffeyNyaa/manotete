@@ -91,6 +91,7 @@ std::uint64_t request_voice_preview(core::state &game, script_state &state,
         } catch (...) {
             job->ok = false;
         }
+
         job->done.store(true, std::memory_order_release);
     });
 

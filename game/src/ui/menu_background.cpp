@@ -392,6 +392,7 @@ struct menu_background::impl {
                     member.alpha <= sprite_minimum_opacity) {
                     return true;
                 }
+
                 const std::string &path = play::expression_path(
                     member, play::current_expression(member));
 

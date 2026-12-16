@@ -263,6 +263,7 @@ void draw_music_row(core::state &game, frame_state &frame, const rect &view,
             if (current == nullptr || map == nullptr) {
                 return;
             }
+
             current->music_id =
                 index <= 0 ||
                         static_cast<std::size_t>(index) > map->musics.size()
@@ -314,6 +315,7 @@ void draw_scene_row(core::state &game, frame_state &frame, const rect &view,
             if (entry == nullptr) {
                 return;
             }
+
             entry->map_scene = index;
 
             save_script(game);
@@ -356,6 +358,7 @@ void draw_speaker_row(core::state &game, frame_state &frame, const rect &view,
             if (current == nullptr) {
                 return;
             }
+
             const std::vector<data::character> &characters =
                 game.data->characters();
 

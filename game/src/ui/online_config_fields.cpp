@@ -212,7 +212,6 @@ void submit_voice_job(core::state &game, voices value, voice_call call,
                                        pending->dropped = true;
                                    }
                                },
-
                                [] {})) {
         return;
     }

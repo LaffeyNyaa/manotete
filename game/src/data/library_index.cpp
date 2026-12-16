@@ -166,6 +166,7 @@ void library_index::start() {
                                     : engine::core::sha256_file(path);
 
                 const std::scoped_lock lock(sink->mutex);
+
                 sink->done.push_back(
                     {.digest = engine::core::sha256_hex(digest), .path = path});
             } catch (const std::exception &error) {

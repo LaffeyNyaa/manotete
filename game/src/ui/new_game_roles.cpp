@@ -305,6 +305,7 @@ void draw_role_modal(frame_state &frame, core::state &game,
         if (!game.lobby.role_list_open) {
             engine::ui::scroll_reset(frame, widget_key("role-list-scroll"));
         }
+
         // The add dialog draws above this one, so the list must not take the
         // clicks meant for it.
         const engine::ui::modal_scope blocked{frame, opacity,
@@ -389,6 +390,7 @@ void draw_role_modal(frame_state &frame, core::state &game,
                                i18n::tr(i18n::key::commonAdd), add_style)) {
             open_role_add(state);
         }
+
         std::size_t removed = SIZE_MAX;
 
         const float offset = engine::ui::scroll_area(
@@ -402,7 +404,6 @@ void draw_role_modal(frame_state &frame, core::state &game,
                             .w = list_width,
                             .h = role_empty_height,
                         },
-
                         i18n::tr(i18n::key::roleListEmpty), opacity);
         } else {
             for (std::size_t index = 0; index < roles.size(); ++index) {
@@ -418,6 +419,7 @@ void draw_role_modal(frame_state &frame, core::state &game,
                 }
             }
         }
+
         engine::ui::scroll_area_end(
             frame, widget_key("role-list-scroll"), list_view,
             {.content_height = rows_height, .offset = offset}, opacity);
@@ -561,10 +563,10 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
 
                             return false;
                         }
+
                         if (ready && action == dialog_action::Cancel) {
                             begin_close_role_add_modal(state);
                             close_requested = true;
-
                             return false;
                         }
 

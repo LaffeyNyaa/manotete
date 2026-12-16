@@ -101,14 +101,12 @@ void draw_voices_window(frame_state &frame, core::state &game,
                               dialog_title_padding - theme::stroke;
 
         if (engine::ui::button(frame, widget_key("roomVoiceDeleteAll"),
-
                                {
                                    .x = content.right() - delete_all_width,
                                    .y = title_y,
                                    .w = delete_all_width,
                                    .h = dialog_title_height,
                                },
-
                                delete_all_text, delete_all_button)) {
             voices.confirm_open = true;
         }
@@ -133,12 +131,10 @@ void draw_voices_window(frame_state &frame, core::state &game,
 
         fields::draw_voice_list(
             frame, game, voice_fields,
-
             {
                 .scroll = new_game ? "new-voice-rows" : "script-voice-rows",
                 .remove = new_game ? "new-voice-delete" : "script-voice-delete",
             },
-
             list_box, opacity);
 
         const rect footer{
@@ -163,14 +159,12 @@ void draw_voices_window(frame_state &frame, core::state &game,
         cancel_button.alpha = opacity;
 
         if (engine::ui::button(frame, widget_key("voice-cancel"),
-
                                {
                                    .x = footer.right() - cancel_width,
                                    .y = footer.y,
                                    .w = cancel_width,
                                    .h = footer.h,
                                },
-
                                cancel_text, cancel_button)) {
             begin_close(voices);
         }

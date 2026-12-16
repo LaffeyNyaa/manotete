@@ -222,6 +222,7 @@ void collect_character_cards(core::state &game, std::vector<card_view> &cards) {
                                    card.image_aspect =
                                        image_aspect(game, card.image);
                                }
+
                                card.deletable = true;
 
                                return card;

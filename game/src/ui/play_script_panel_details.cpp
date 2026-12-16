@@ -175,6 +175,7 @@ void draw_script_teleport(frame_state &frame, play_state &state,
             if (!teleport_enabled) {
                 return;
             }
+
             state.script_teleport = picked - 1;
         },
         teleport_enabled, opacity);
