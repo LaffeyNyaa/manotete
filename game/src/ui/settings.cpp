@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -12,6 +13,7 @@
 #include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
 
@@ -137,9 +139,10 @@ void draw_tabs(core::state &game, settings_state &state, bool enabled) {
         return engine::i18n::tr(key);
     });
 
-    const int picked =
-        engine::ui::tab_strip(frame, widget_key("settings-tabs"),
-                              tab_row_box(frame), state.tab, labels);
+    const int shown = state.pending_tab >= 0 ? state.pending_tab : state.tab;
+
+    const int picked = engine::ui::tab_strip(frame, widget_key("settings-tabs"),
+                                             tab_row_box(frame), shown, labels);
 
     if (picked < 0 || picked == state.tab || !enabled) {
         return;
@@ -358,11 +361,7 @@ void draw_settings(core::state &game) {
 
     const bool settled = state.pending_tab < 0 && state.tab_fade >= 1.0F;
 
-    if (!settled) {
-        frame.interactive = false;
-    }
-
-    if (frame.interactive && escape_pressed(frame)) {
+    if (settled && escape_pressed(frame)) {
         if (frame.focus_id != 0) {
             consume_escape(frame);
             frame.focus_id = 0;
@@ -373,12 +372,21 @@ void draw_settings(core::state &game) {
         }
     }
 
-    if (page_header(frame, engine::i18n::tr(engine::i18n::key::menuSettings))) {
+    const bool back =
+        page_header(frame, engine::i18n::tr(engine::i18n::key::menuSettings));
+
+    if (settled && back) {
         core::save_settings(game);
         core::set_screen(game, core::screen::Menu);
     }
 
     draw_tabs(game, state, settled);
+
+    std::optional<input_block> page_lock;
+
+    if (!settled) {
+        page_lock.emplace(frame);
+    }
 
     const rect content = content_box(frame);
     panel_block panels(frame);

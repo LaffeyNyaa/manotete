@@ -121,16 +121,16 @@ bool pressable(frame_state &frame, widget_id id, const rect &box,
     frame.approach(state.hover,
                    {.target = hot ? 1.0F : 0.0F, .speed = hover_speed});
 
+    if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
+        frame.pressed_id = id;
+    }
+
     const bool held = frame.mouse_down && frame.pressed_id == id;
 
     frame.approach(state.press, {
                                     .target = held && enabled ? 1.0F : 0.0F,
                                     .speed = press_speed,
                                 });
-
-    if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
-        frame.pressed_id = id;
-    }
 
     if (frame.mouse_released && frame.pressed_id == id) {
         // Only the control under the release may finish the click: a control in
@@ -158,25 +158,55 @@ bool button(frame_state &frame, widget_id id, const rect &box,
     color text = theme::body_text;
 
     if (style.primary) {
-        face = with_state(theme::primary, theme::primary_hover,
-                          theme::primary_press, state.hover, state.press);
+        face = face_color(
+            {
+                .rest = theme::primary,
+                .hover = theme::primary_hover,
+                .lit = theme::primary,
+                .press = theme::primary_press,
+            },
+            {.hover = state.hover, .press = state.press});
 
-        line = with_state(theme::border_strong, theme::border_primary_hover,
-                          theme::border_strong, state.hover, state.press);
+        line = face_color(
+            {
+                .rest = theme::border_strong,
+                .hover = theme::border_primary_hover,
+                .lit = theme::border_strong,
+                .press = theme::border_strong,
+            },
+            {.hover = state.hover, .press = state.press});
 
         text = theme::on_primary;
     } else if (style.danger) {
-        face = with_state(theme::danger, theme::danger_hover,
-                          theme::danger_press, state.hover, state.press);
+        face = face_color(
+            {
+                .rest = theme::danger,
+                .hover = theme::danger_hover,
+                .lit = theme::danger,
+                .press = theme::danger_press,
+            },
+            {.hover = state.hover, .press = state.press});
 
         line = face;
         text = theme::on_danger;
     } else {
-        face = with_state(theme::control, theme::control_hover,
-                          theme::control_press, state.hover, state.press);
+        face = face_color(
+            {
+                .rest = theme::control,
+                .hover = theme::control_hover,
+                .lit = theme::control,
+                .press = theme::control_press,
+            },
+            {.hover = state.hover, .press = state.press});
 
-        line = with_state(theme::border, theme::border_hover,
-                          theme::border_press, state.hover, state.press);
+        line = face_color(
+            {
+                .rest = theme::border,
+                .hover = theme::border_hover,
+                .lit = theme::border,
+                .press = theme::border_press,
+            },
+            {.hover = state.hover, .press = state.press});
 
         text = mix(theme::body_text, theme::body_text_hover, state.hover);
     }
@@ -211,22 +241,37 @@ bool checkbox(frame_state &frame, widget_id id, const rect &box, bool checked,
     const corners radius = uniform_corners(theme::control_radius);
     const float blend = approach_select(frame, state, checked);
 
-    const color idle_face =
-        with_state(theme::control, theme::control_hover, theme::control_press,
-                   state.hover, state.press);
+    const color idle_face = face_color(
+        {
+            .rest = theme::control,
+            .hover = theme::control_hover,
+            .lit = theme::control,
+            .press = theme::control_press,
+        },
+        {.hover = state.hover, .press = state.press});
 
-    const color on_face =
-        with_state(theme::primary, theme::primary_hover, theme::primary_press,
-                   state.hover, state.press);
+    const color on_face = face_color(
+        {
+            .rest = theme::primary,
+            .hover = theme::primary_hover,
+            .lit = theme::primary,
+            .press = theme::primary_press,
+        },
+        {.hover = state.hover, .press = state.press});
 
     color face = mix(idle_face, on_face, blend);
 
     const color idle_line =
         mix(theme::border, theme::border_hover, state.hover);
 
-    const color on_line =
-        with_state(theme::border_strong, theme::border_primary_hover,
-                   theme::border_strong, state.hover, state.press);
+    const color on_line = face_color(
+        {
+            .rest = theme::border_strong,
+            .hover = theme::border_primary_hover,
+            .lit = theme::border_strong,
+            .press = theme::border_strong,
+        },
+        {.hover = state.hover, .press = state.press});
 
     color line = mix(idle_line, on_line, blend);
 
@@ -435,15 +480,16 @@ int tab_strip(frame_state &frame, widget_id id, const rect &row, int selected,
             goal_w = text_width;
         }
 
-        const color idle_text =
-            with_state(theme::secondary, theme::body_text, theme::secondary,
-                       state.hover, state.press);
-
-        const color lit = mix(idle_text, theme::body_text_hover, blend);
+        const color label = text_color(
+            {
+                .rest = theme::secondary,
+                .hover = theme::body_text,
+                .lit = theme::body_text_hover,
+            },
+            {.hover = state.hover, .select = blend, .press = state.press});
 
         label_centered(frame, box, labels.subspan(index, 1).front(),
-                       theme::body_size,
-                       mix(lit, theme::body_text, state.press));
+                       theme::body_size, label);
 
         if (activated && picked < 0) {
             picked = static_cast<int>(index);

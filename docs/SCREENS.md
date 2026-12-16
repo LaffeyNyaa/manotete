@@ -71,11 +71,11 @@
 
 ## Settings
 
-- Tabs: `Video`, `Audio`, `Game`, drawn as a text-only strip with no faces or strokes, where a `body_text` underline slides from label to label when the tab changes.
+- Tabs: `Video`, `Audio`, `Game`, drawn as a text-only strip with no faces or strokes, where a `body_text` underline marks the tab the click chose rather than the page still showing: it starts sliding from label to label, and the label climbs to its selected step, on the very frame of the click, ahead of the page cross-fade.
 - `Video` has `Display mode`, a dropdown offering `Fullscreen` and `Windowed`, defaulting to `Windowed`.
 - `Audio` has `Music volume` and `Voice volume` sliders, defaulting to `5%` and `100%`.
 - `Game` has a `Player nickname` input and a `Show FPS` checkbox, default off, which shows a once-per-second frame rate near the top-right corner, blocking no input and fading in and out.
-- Switching tabs fades the current page below the tab row to black, swaps the tab when the fade reaches the bottom and fades the new page in; the tabs and page title stay put and input is blocked until the fade settles. A tab's page scrolls as its own region when the window is too short for its rows, and the incoming page starts scrolled to its top.
+- Switching tabs fades the current page below the tab row to black, swaps the page when the fade reaches the bottom and fades the new page in. The input block during the cross-fade covers only the page area the mask paints over — the tab row and the page title stay put and keep their hover and press animation all the way through, instead of sinking back to rest and brightening again — while a further tab click, the back button and Escape are still refused until the fade settles. A tab's page scrolls as its own region when the window is too short for its rows, and the incoming page starts scrolled to its top.
 - Dropdown panels animate open and closed with a short slide and fade, and accept a pick only once fully open.
 
 ## Join game

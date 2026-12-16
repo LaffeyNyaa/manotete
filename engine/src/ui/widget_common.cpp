@@ -22,9 +22,42 @@ namespace {
 constexpr float drag_threshold = 2.0F;
 } // namespace
 
+color text_color(const text_steps &steps, const state_shares &shares) {
+    const float hovered = std::clamp(shares.hover, 0.0F, 1.0F);
+    const float selected = std::clamp(shares.select, 0.0F, 1.0F);
+    const float held = std::clamp(shares.press, 0.0F, 1.0F);
+
+    const float level = std::max(hovered, selected * 2.0F);
+
+    const auto step = [steps](float reached) {
+        return reached <= 1.0F ? mix(steps.rest, steps.hover, reached)
+                               : mix(steps.hover, steps.lit, reached - 1.0F);
+    };
+
+    return mix(step(level), step(std::max(level - 1.0F, 0.0F)), held);
+}
+
+color face_color(const face_steps &steps, const state_shares &shares) {
+    const float hovered = std::clamp(shares.hover, 0.0F, 1.0F);
+    const float selected = std::clamp(shares.select, 0.0F, 1.0F);
+    const float held = std::clamp(shares.press, 0.0F, 1.0F);
+
+    const color raised =
+        mix(mix(steps.rest, steps.hover, hovered), steps.lit, selected);
+
+    return mix(raised, steps.press, held);
+}
+
 color with_state(const color &base, const color &hover, const color &press,
                  float hover_amount, float press_amount) {
-    return mix(mix(base, hover, hover_amount), press, press_amount);
+    const face_steps steps{
+        .rest = base,
+        .hover = hover,
+        .lit = base,
+        .press = press,
+    };
+
+    return face_color(steps, {.hover = hover_amount, .press = press_amount});
 }
 
 float approach_select(frame_state &frame, widget_state &state, bool selected,

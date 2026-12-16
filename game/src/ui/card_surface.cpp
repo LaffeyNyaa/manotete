@@ -20,6 +20,7 @@ using engine::ui::text_align;
 using engine::ui::text_style;
 using engine::ui::widget_id;
 using engine::ui::widget_state;
+using engine::ui::widget_detail::with_state;
 
 namespace theme = engine::ui::theme;
 
@@ -40,12 +41,6 @@ const color plus_mark_color = theme::secondary;
 const color cross_background = theme::danger_press;
 const color cross_hover = theme::danger;
 const color cross_active = theme::danger_deep;
-
-color with_state(const color &base, const color &hover, const color &press,
-                 float hover_amount, float press_amount) {
-    const color value = engine::ui::mix(base, hover, hover_amount);
-    return engine::ui::mix(value, press, press_amount);
-}
 
 /** The face's corner is always one stroke tighter than the box's, floored so a
     deeply zoomed card still rounds. */

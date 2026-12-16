@@ -100,6 +100,7 @@
 - One finger drives exactly one surface: a scrollbar thumb or slider knob grabs the finger on press, the pan yields to the holder, and only pointer release ends the drag. A vertical scrollbar answers a touch through a wide hit band, not its thin painted bar.
 - The on-screen keyboard never resizes the game: the toolkit pans the whole frame up until the focused caret clears it, and shifts the pointer by the same pan, so no screen relayouts and controls stay under the finger.
 - Hit-testing follows draw order: draw interactive widgets in the order they stack, and clear `frame.interactive` for content under a modal or popup, which is drawn from `frame.popups` afterwards. A scroll region clips its content: a control scrolled outside the visible box neither paints a hover state nor takes clicks.
+- A transition that dims only part of the screen blocks input only over that part: a frame-wide guard over a partial mask strips the hover and press state off every control the mask never covered. Controls outside the mask keep animating and merely refuse to act until the transition settles.
 - A list that reorders while dragging draws the held item last, so it floats above the remaining rows.
 - Draw an image into a rectangle whose corners follow the surrounding card or bar radius, so no square corner shows over the filled shape.
 
@@ -141,6 +142,7 @@
 - Express hierarchy only through color steps and 1dp strokes; every screen and widget fills flat, and no gradient fill, box shadow, text shadow, filter or other decoration is available. The sole exception is text over uncontrolled footage: the menu backdrop subtitle and the replay clock paint a 1dp black offset copy at a share of the line's opacity.
 - Every screen draws on the pure-black backdrop with no vignette, glow or other decoration on top; the main game has no page backdrop.
 - Interpolate between two opaque colors on hover, press, focus and selection: every state change that changes color animates, never a hard switch. Clickable controls keep the system default arrow cursor, never `pointer`.
+- Mix each state share exactly once and land the pressed step last, so a control still sinks while selected; a second blend in the opposite direction, or the selected step landing after the press, erases the press.
 - Disabled controls stop hover and press animation uniformly inside the widgets; do not add separate graying styles at the screen layer.
 - The text input owns its caret and focus; use vertical padding so the content box equals the line height and the caret does not touch the border. Typing and pasting replace the selection before the length limit is checked, and a digits field filters only the incoming characters.
 - One control has one implementation: bind the toolkit widget instead of drawing a copy. In particular the toolkit owns the only multi-line text editor (`text_area`), so a screen with wrapped text binds it and never implements its own caret, selection, scrolling or undo.

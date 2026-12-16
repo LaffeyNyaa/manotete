@@ -17,14 +17,9 @@ namespace {
 using engine::ui::color;
 using engine::ui::corners;
 using engine::ui::widget_state;
+using engine::ui::widget_detail::with_state;
 
 constexpr float arrow_width = 30.0F;
-
-color with_state(const color &base, const color &hover, const color &press,
-                 float hover_amount, float press_amount) {
-    return engine::ui::mix(engine::ui::mix(base, hover, hover_amount), press,
-                           press_amount);
-}
 } // namespace
 
 bool chrome_button(frame_state &frame, widget_id id, const rect &box,

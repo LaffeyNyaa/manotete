@@ -124,7 +124,7 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
     elided_label(frame, name_text, name, engine::ui::theme::body_size,
                  engine::ui::theme::body_text, text_align::Left);
 
-    const color face_color = engine::ui::widget_detail::with_state(
+    const color remove_face = engine::ui::widget_detail::with_state(
         remove_idle, remove_hover_face, remove_press_face, face.remove_hover,
         face.remove_press);
 
@@ -132,7 +132,7 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
         remove_press_face, remove_hover_face, remove_press_face,
         face.remove_hover, face.remove_press);
 
-    frame.draw->fill_rounded(remove_box, face_color, radius);
+    frame.draw->fill_rounded(remove_box, remove_face, radius);
 
     frame.draw->stroke(remove_box, line_color, radius,
                        engine::ui::theme::stroke);

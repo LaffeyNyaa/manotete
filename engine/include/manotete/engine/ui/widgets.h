@@ -23,7 +23,9 @@ inline constexpr float row_height = 36.0F;
 inline constexpr float card_press_speed = 7.0F;
 
 /** Applies the hover and press animation of a control; reports whether it
-    consumed the press started this frame. */
+    consumed the press started this frame. It claims the press before easing it,
+    so a hold starts animating on the frame the pointer went down instead of
+    losing its first frame to the claim. */
 bool pressable(frame_state &frame, widget_id id, const rect &box,
                widget_state &state, bool enabled);
 
@@ -110,6 +112,13 @@ inline constexpr float tab_strip_gap = 14.0F;
     in a narrow window instead of pushing the last one out; a row shorter than
     its own gaps has no honest layout, so the tabs keep their content widths and
     overflow rather than collapsing into boxes that answer nothing.
+    A tab paints no face and no stroke, so its label carries every state: it
+    climbs the shared text ladder through `widget_detail::text_color`, from
+    `theme::secondary` at rest through `theme::body_text` on hover up to
+    `theme::body_text_hover` for the selected tab, so `selected` sets the
+    brightness instead of tinting over it and a hover can only ever climb. A
+    press sinks the label one step back down that ladder, which is what lets a
+    hold read on a tab that is already hovered, and every step interpolates.
     The selected tab's underline eases between labels in position and width, and
     that glide lives in `frame.state(id)`, so the whole strip shares one stable
     `id` while each tab keeps its own hover and press under it. */

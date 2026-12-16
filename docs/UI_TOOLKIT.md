@@ -129,12 +129,22 @@ takes one id for its own state and derives a slot per tab from it, so each label
 animates its hover, press and selection apart while the underline that marks the
 selection glides in position and width toward the chosen label, seeded on the
 strip's first frame so a screen that just opened never flies the bar in.
+The strip paints no face and no stroke, so the label carries every state: it
+climbs one text ladder through `widget_detail::text_color`, from
+`theme::secondary` at rest through `theme::body_text` on hover up to
+`theme::body_text_hover` for the selected tab, which makes `selected` the source
+of brightness instead of an extra tint, so hovering can only ever climb and
+holding a tab sinks it one step back down the same ladder instead of cancelling
+its hover. Every step interpolates, and the underline keeps its own constant
+tint.
 
 A control completes a press only when the release lands inside its own box, so a
 control in a layer below that shares the id cannot consume the popup's click;
 popups and dialogs drawn above a screen that already shows the shared footer ids
 pass their own ids through `dialog_footer`, so the hidden footer neither
 animates nor eats the popup's press.
+`pressable` claims the press before it eases the hold, so a hold starts animating
+on the frame the pointer went down rather than losing its first frame.
 
 Widgets report interaction through their return value. A button returns true on
 the frame it was clicked, a card grid returns its pressed and deleted indices, a text
@@ -155,14 +165,22 @@ the logical state (open, selected, focused) and never an alpha. A
 `widget_state` carries a `select` glide next to hover and press, so a tab label,
 a current dropdown option, a checkbox or a game list row eases between its idle
 and its selected or checked color set instead of switching on the frame the flag
-flips. The caret breathes through a one-second blink cycle instead of blinking on
-and off; typing, pasting, a click
-or an active selection restarts it fully visible, and losing the focus fades it
-out over a few frames, so a field never reads as if the cursor went missing. A
-dropdown separates the two jobs that used to be one call: `dropdown_panel_pick` runs
-while the screen is drawn, so the picked index reaches the screen with its own
-state still valid, and `dropdown_panel` only paints the panel from a popup, so
-a capture-free copy is enough and the panel still lands above later rows.
+flips. `widget_detail::text_color` and `widget_detail::face_color` are the two
+shared entries that turn those eased shares into colors, both fed one
+`state_shares` bundle: a text ladder takes `text_steps` and lets selection own
+the top step, so it outranks hover instead of adding to it and a press sinks the
+result one step, while a filled control takes `face_steps` and mixes its pressed
+step last, so a press still reads on a control that is already hovered or
+selected. `widget_detail::with_state` stays the plain three-color blend over
+`face_color` for a control with no selected step of its own. The caret breathes
+through a one-second blink cycle instead of blinking on and off; typing, pasting,
+a click or an active selection restarts it fully visible, and losing the focus
+fades it out over a few frames, so a field never reads as if the cursor went
+missing. A dropdown separates the two jobs that used to be one call:
+`dropdown_panel_pick` runs while the screen is drawn, so the picked index reaches
+the screen with its own state still valid, and `dropdown_panel` only paints the
+panel from a popup, so a capture-free copy is enough and the panel still lands
+above later rows.
 
 A dropdown panel scrolls when its options do not fit: the wheel, a one-finger
 pan over the panel and its draggable scrollbar all move it, and a scroll area
@@ -455,5 +473,8 @@ reordering, the plus card, the delete cross and its confirmation dialogs.
 ## Verification
 
 `tests/src/test_ui_widgets.cpp` covers the toolkit's layout, wrapping and
-hit-testing logic. Screens were ported against reference captures of the old UI
-at 1280x720, kept locally in `build/ui-shots/baseline`.
+hit-testing logic. `tests/src/test_ui_state_colors.cpp` covers the two shared
+state-color entries: a text ladder that climbs on hover, lets selection own
+its top step and sinks one step on a press, and a face blend that still shows
+its press once selected. Screens were ported against reference captures of the
+old UI at 1280x720, kept locally in `build/ui-shots/baseline`.

@@ -17,17 +17,29 @@ row_paint list_row(frame_state &frame, const widget_id &id, const rect &box,
     const float blend = engine::ui::widget_detail::approach_select(
         frame, widget, look.selected && look.enabled);
 
-    engine::ui::color face =
-        engine::ui::mix(theme::control, theme::control_hover, widget.hover);
+    const engine::ui::widget_detail::state_shares shares{
+        .hover = widget.hover,
+        .select = blend,
+        .press = widget.press,
+    };
 
-    face = engine::ui::mix(face, theme::control_press, widget.press);
-    face = engine::ui::mix(face, theme::selected, blend);
+    const engine::ui::color face = engine::ui::widget_detail::face_color(
+        {
+            .rest = theme::control,
+            .hover = theme::control_hover,
+            .lit = theme::selected,
+            .press = theme::control_press,
+        },
+        shares);
 
-    const engine::ui::color idle_line =
-        engine::ui::mix(theme::border, theme::border_hover, widget.hover);
-
-    const engine::ui::color line =
-        engine::ui::mix(idle_line, theme::border_strong, blend);
+    const engine::ui::color line = engine::ui::widget_detail::face_color(
+        {
+            .rest = theme::border,
+            .hover = theme::border_hover,
+            .lit = theme::border_strong,
+            .press = theme::border_press,
+        },
+        shares);
 
     const engine::ui::corners radius =
         engine::ui::uniform_corners(theme::control_radius);

@@ -19,6 +19,43 @@ inline constexpr float hover_speed = 8.0F;
 inline constexpr float press_speed = 14.0F;
 inline constexpr float enable_speed = 6.5F;
 
+/** How far each eased control state has reached, all in [0, 1]. */
+struct state_shares {
+    float hover = 0.0F;
+    float select = 0.0F;
+    float press = 0.0F;
+};
+
+/** The three opaque text steps a control climbs: at rest, hovered, and the top
+    step it wears while selected or checked. */
+struct text_steps {
+    color rest;
+    color hover;
+    color lit;
+};
+
+/** The four opaque faces a control blends between: at rest, hovered, while
+    selected or checked, and the step it lands on while held. */
+struct face_steps {
+    color rest;
+    color hover;
+    color lit;
+    color press;
+};
+
+/** Blends a text ladder: selection owns the top step, so it outranks hover
+    instead of adding to it, and a press sinks the result one step down the
+    ladder. A text control has no darker pressed step of its own, and mixing the
+    press share twice in opposite directions is what once made a tab show no
+    press at all. */
+color text_color(const text_steps &steps, const state_shares &shares);
+
+/** Blends a filled control's faces and mixes the pressed step last, so a press
+    still reads on a control that is already hovered or selected. */
+color face_color(const face_steps &steps, const state_shares &shares);
+
+/** Fades one idle color into its hover and pressed steps, for a control with no
+    selected step of its own to climb to. */
 color with_state(const color &base, const color &hover, const color &press,
                  float hover_amount, float press_amount);
 
