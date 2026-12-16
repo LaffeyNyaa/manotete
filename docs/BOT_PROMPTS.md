@@ -33,13 +33,13 @@ admin window comes from the response's `usage`, never from a local count.
 Because a non-streaming provider sends nothing until the whole message is
 generated, the HTTP layer turns its low-speed watchdog off and bounds the call
 with a 10-minute total timeout (`chat_timeout_ms = 600000`) instead, and caps
-the response body at 8 MiB. Thinking is always requested at maximum
-(`enable_thinking: true`, budget `200000`; `qwen4-max` alone rejects an
+the response body at 8 MiB. Thinking is always requested under one fixed
+budget (`enable_thinking: true`, budget `32000`; `qwen4-max` alone rejects an
 explicit budget, so it receives only the enable flag and gets the provider
 default). A response whose `content` and `tool_calls` are both empty is an
 error rather than a silent turn: the round counts as a failed call with a
 `WARN` naming the bot and the `finish_reason` in the message, and the
-heartbeat tries again. When the reported prompt passes 200 000 tokens the next
+heartbeat tries again. When the reported prompt passes 100 000 tokens the next
 call is a compression call instead (see below).
 
 ## System prompt
@@ -284,7 +284,7 @@ it feeds a heard line per beat and calls nothing until it ends. The unfolded tai
 therefore keeps a ceiling of its own, a quarter of the retention cap. Reaching that
 ceiling never discards a line the model has not read yet: the tail is folded into the
 provider transcript first, so the lines stay inside the conversation the next call
-sends and remain available to the compression over the 200K threshold, and the trim
+sends and remain available to the compression over the 100K threshold, and the trim
 that follows drops only entries the transcript already holds. A tail that ends in the
 middle of a reply's own tool traffic waits instead, because a fold there would splice
 a user message between an assistant call and its tool results; the finish that closes
@@ -401,14 +401,14 @@ for another try.
 
 ## Compression
 
-When a normal call reports a prompt occupancy over 200 000 tokens
+When a normal call reports a prompt occupancy over 100 000 tokens
 (`bot_context_needs_compression(usage.prompt_tokens)`), the brain starts a
 compression call at once; `bot_brain_update` also checks the last reported
 occupancy before it opens the next ordinary call, so an oversized prompt is
 summarized instead of being sent as a normal request, and a compression that
 failed is retried on a later heartbeat rather than replayed forever. The call
-is the same model, same options and maximum thinking, but no tools, so a
-summarizer cannot answer with a tool call. The two messages
+is the same model, same options and the same fixed thinking budget, but no
+tools, so a summarizer cannot answer with a tool call. The two messages
 (`bot_compression_messages`):
 
 - `system`: `You summarize roleplay conversations. Write a compact

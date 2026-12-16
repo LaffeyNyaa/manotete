@@ -1,6 +1,7 @@
 #ifndef MANOTETE_GAME_UI_STAGE_SPRITE_LAYOUT_H
 #define MANOTETE_GAME_UI_STAGE_SPRITE_LAYOUT_H
 
+#include "manotete/engine/ui/draw_list.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/play/stage_motion.h"
 
@@ -29,6 +30,35 @@ struct sprite_paint {
  */
 engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
                                   const sprite_fit &fit, bool humanoid);
+
+/** The two images one sprite swap animates between, in the form a stage blends:
+   a side whose image never reached VRAM stays `engine::gpu::texture_none`, and
+   each side carries its own size and humanoid rule, because an expression can
+   move the box. */
+struct stage_sprite_pair {
+    engine::gpu::texture_id previous = engine::gpu::texture_none;
+    engine::gpu::texture_id current = engine::gpu::texture_none;
+    float previous_width = 0.0F;
+    float previous_height = 0.0F;
+    float current_width = 0.0F;
+    float current_height = 0.0F;
+    sprite_paint paint;
+    bool previous_humanoid = true;
+    bool current_humanoid = true;
+
+    /** How far the change has come, as the share of the incoming image. */
+    float fade = 1.0F;
+};
+
+/** Paints an expression change in one command that blends the two images pixel
+   by pixel, so a pixel both pictures cover stays opaque and the stage behind
+   never shows through a character mid-fade. A side that is missing falls back
+   to the single-image fade the stage used before: an incoming sprite fades its
+   whole box in, and an outgoing one waits out the fade when its replacement is
+   still not in VRAM. */
+void stage_sprite_change(engine::ui::draw_list *draw,
+                         const engine::ui::rect &viewport,
+                         const stage_sprite_pair &sprites);
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_STAGE_SPRITE_LAYOUT_H

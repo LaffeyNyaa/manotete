@@ -121,11 +121,16 @@ void parse_color(const json &root, character &character_data) {
     }
 }
 
-void parse_expressions(const json &root, character &character_data) {
+/** Reads the expressions, reporting whether any item predates the per-sprite
+    flag. Such an item falls back to the character-level legacy flag, which
+    itself defaults to a humanoid sprite, so an old document keeps drawing the
+    way it did before the flag moved onto each expression. */
+bool parse_expressions(const json &root, character &character_data) {
     const auto it = root.find("expressions");
+    bool legacy = false;
 
     if (it == root.end() || !it->is_array()) {
-        return;
+        return legacy;
     }
 
     for (const json &item : *it) {
@@ -141,9 +146,20 @@ void parse_expressions(const json &root, character &character_data) {
             continue;
         }
 
-        character_data.expression_add(expression_name->get<std::string>(),
-                                      sprite->get<std::string>());
+        expression &added = character_data.expression_add(
+            expression_name->get<std::string>(), sprite->get<std::string>());
+
+        if (const auto flag = item.find("non_humanoid");
+            flag != item.end() && flag->is_boolean()) {
+            added.non_humanoid = flag->get<bool>();
+            continue;
+        }
+
+        added.non_humanoid = !character_data.humanoid;
+        legacy = true;
     }
+
+    return legacy;
 }
 
 void parse_terms(const json &root, character &character_data) {
@@ -218,7 +234,10 @@ void parse_presets(const json &root, character &character_data) {
 }
 
 /** The folder is the entity's id; a differing JSON id only marks paths that
-    still carry the old prefix. */
+    still carry the old prefix. A document that names the framing at the
+    character level, or leaves one of its expressions without a framing of its
+    own, reports itself repaired, because a written character.json now states
+   the framing on every expression and nowhere else. */
 bool parse_character(const std::string &directory, std::string_view dir_id,
                      character &out, bool &repaired) {
     const std::optional<json> document =
@@ -233,6 +252,8 @@ bool parse_character(const std::string &directory, std::string_view dir_id,
     out = reset_character(dir_id);
     repaired = false;
     character &character_data = out;
+
+    const bool legacy_humanoid = root.contains("humanoid");
 
     std::string stored_id;
     read_field_text(root, "id", stored_id);
@@ -256,7 +277,7 @@ bool parse_character(const std::string &directory, std::string_view dir_id,
     read_field_text(root, "voice", character_data.voice);
     read_field_text(root, "fish_audio_voice", character_data.fish_audio_voice);
     read_field_text(root, "persona", character_data.persona);
-    parse_expressions(root, character_data);
+    const bool legacy_expressions = parse_expressions(root, character_data);
     parse_terms(root, character_data);
     parse_presets(root, character_data);
 
@@ -264,6 +285,10 @@ bool parse_character(const std::string &directory, std::string_view dir_id,
         rewrite_character_paths(character_data,
                                 {stored_id, std::string(dir_id)});
 
+        repaired = true;
+    }
+
+    if (legacy_humanoid || legacy_expressions) {
         repaired = true;
     }
 

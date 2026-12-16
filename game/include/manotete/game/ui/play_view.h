@@ -45,7 +45,12 @@ struct play_script_actor {
     float x_velocity = 0.0F;
     float alpha = 0.0F;
     float target_alpha = 0.0F;
+
+    /** Framing carried on the line the host staged, so an expression switch can
+        move the box; `previous_humanoid` belongs to the sprite dissolving out.
+     */
     bool humanoid = true;
+
     bool previous_humanoid = true;
 };
 
@@ -180,11 +185,17 @@ struct hud_metrics {
 };
 
 /** One measured text block of a history line: a whole unvoiced line, or one
-    utterance that carries its voice control beside it. `offset` is the distance
-    from the record's first block, so the draw pass reuses the measurement
-    instead of summing the heights again. */
+    utterance that carries its voice control beside it. `text` is the bare body
+    and `notice` the AI annotation painted as its own small line beneath it, so
+    the two never share a font or colour. `text_height` is the body alone, which
+    is where the annotation starts, and `height` is the whole block including
+   the gap and the annotation, so the voice control centres on everything.
+   `offset` is the distance from the record's first block, so the draw pass
+   reuses the measurement instead of summing the heights again. */
 struct history_block {
     std::string text;
+    std::string notice;
+    float text_height = 0.0F;
     float height = 0.0F;
     float offset = 0.0F;
     std::uint32_t utterance = 0;

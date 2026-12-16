@@ -30,6 +30,13 @@ const data::character *library_character_find(const server_state &state,
     anything the character references is still missing. */
 bool bot_enter(server_state &state, server_bot &bot);
 
+/** Re-resolves a joined bot's voice sample and preset recording paths from the
+    room's own catalog, the way the client's loader retries each frame: a
+    recording that reached the room only after the bot entered still finds its
+    way to the speech pipeline instead of leaving the utterance forever
+    unvoiced. */
+void bot_resolve_media_paths(server_state &state, server_bot &bot);
+
 /** Copies a bot's identity into the wire presence the room lists it under. */
 void bot_refresh_identity(server_bot &bot);
 
@@ -89,7 +96,7 @@ void bot_reset_voice_wait(server_bot &bot);
 /** Keeps the unfolded tail one call would bundle within its own ceiling,
    without ever throwing a line away that the model has not read yet: the tail
    is folded into the transcript first, so the lines stay in the conversation
-   and the 200K compression can still summarize them, and only the folded
+   and the 100K compression can still summarize them, and only the folded
    entries the transcript already holds get dropped. A script playback pushes a
    line per beat and makes no call, so the fold that normally trims the context
    never runs meanwhile, and a long story would otherwise grow the host's copy

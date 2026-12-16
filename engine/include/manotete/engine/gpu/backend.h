@@ -102,6 +102,13 @@ class backend {
         coverage or textures as premultiplied images. */
     virtual void set_text_mode(state &frame_state, bool sdf) = 0;
 
+    /** Feeds the pixel cross-fade path of the ui shader from the floats
+        `crossfade_param_count` describes; an empty span turns the path off. The
+        outgoing image itself reaches the shader through `bind_texture` at
+        `crossfade_slot`. */
+    virtual void set_crossfade(state &frame_state,
+                               std::span<const float> params) = 0;
+
     virtual void bind_texture(state &frame_state, std::uint32_t slot,
                               std::uintptr_t handle) = 0;
 

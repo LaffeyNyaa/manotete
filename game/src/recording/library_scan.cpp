@@ -133,9 +133,19 @@ short_recordings(const std::string &root,
 
     for (const std::string &name :
          file::entries(root, "*", file::entry_filter::Directories)) {
+        if (hidden_entry(name)) {
+            continue;
+        }
+
         const std::string directory = file::join(root, name);
 
         if (!file::exists(file::join(directory, done_name))) {
+            continue;
+        }
+
+        /* Another window is replaying this recording right now: it is in use,
+           so the sweep leaves it for a later pass instead of deleting it. */
+        if (recording_locked(directory)) {
             continue;
         }
 
@@ -168,6 +178,10 @@ std::vector<recording_info> scan_root(const std::string &root) {
 
     for (const std::string &name :
          file::entries(root, "*", file::entry_filter::Directories)) {
+        if (hidden_entry(name)) {
+            continue;
+        }
+
         const std::string directory = file::join(root, name);
 
         manifest meta;
@@ -180,6 +194,7 @@ std::vector<recording_info> scan_root(const std::string &root) {
         }
 
         const bool finalized = file::exists(file::join(directory, done_name));
+        const bool busy = recording_locked(directory);
 
         recording_info entry;
         entry.directory = directory;
@@ -193,7 +208,7 @@ std::vector<recording_info> scan_root(const std::string &root) {
             entry.meta.name = name;
             entry.playable = false;
             entry.error = localized(keys::recordingErrorVersion);
-        } else if (!manifest_ok || !finalized) {
+        } else if (!busy && (!manifest_ok || !finalized)) {
             manifest repaired;
             std::string recover_error;
 
@@ -230,15 +245,17 @@ std::vector<recording_info> scan_root(const std::string &root) {
 void prune_short_recordings(
     const std::string &root,
     const std::vector<std::string> &protected_directories) {
-    std::ranges::for_each(short_recordings(root, protected_directories),
-                          [](const recording_info &victim) {
-                              if (!file::remove_tree(victim.directory)) {
-                                  return;
-                              }
-                              engine::core::log_warning(
-                                  keys::logRecordingPrunedShort,
+    for (const recording_info &victim :
+         short_recordings(root, protected_directories)) {
+        if (!trash_recording({.root = root, .directory = victim.directory})) {
+            continue;
+        }
+
+        engine::core::log_warning(keys::logRecordingPrunedShort,
                                   victim.name.c_str());
-                          });
+    }
+
+    sweep_trash(root);
 }
 
 void prune_recordings(const std::string &root,
@@ -247,6 +264,13 @@ void prune_recordings(const std::string &root,
     std::vector<prune_candidate> candidates;
 
     for (recording_info &entry : entries) {
+        /* A recording another window is writing or has just stopped writing is
+           neither counted nor removed: its holder is the only one who knows how
+           large it will end up. */
+        if (recording_being_written(entry.directory)) {
+            continue;
+        }
+
         prune_candidate candidate;
         candidate.size = directory_size(entry.directory);
         candidate.info = std::move(entry);
@@ -284,24 +308,40 @@ void prune_recordings(const std::string &root,
             break;
         }
 
-        if (!file::remove_tree(candidates.at(victim).info.directory)) {
-            break;
-        }
-
-        engine::core::log_warning(keys::logRecordingPruned,
-                                  candidates.at(victim).info.name.c_str());
-
-        total -= candidates.at(victim).size;
+        /* A victim that cannot even be moved out of the library is dropped
+           from this pass rather than aborting it: another window holds its
+           files, and the recordings behind it are still worth reclaiming. */
+        const std::string directory = candidates.at(victim).info.directory;
+        const std::string name = candidates.at(victim).info.name;
+        const std::uint64_t freed = candidates.at(victim).size;
 
         candidates.erase(candidates.begin() +
                          static_cast<std::ptrdiff_t>(victim));
+
+        if (!trash_recording({.root = root, .directory = directory})) {
+            continue;
+        }
+
+        engine::core::log_warning(keys::logRecordingPruned, name.c_str());
+
+        total -= freed;
     }
+
+    sweep_trash(root);
 }
 
 void recover_recordings(const std::string &root) {
     for (const std::string &name :
          file::entries(root, "*", file::entry_filter::Directories)) {
+        if (hidden_entry(name)) {
+            continue;
+        }
+
         const std::string directory = file::join(root, name);
+
+        if (recording_locked(directory)) {
+            continue;
+        }
 
         if (!file::exists(file::join(directory, events_name))) {
             continue;

@@ -307,6 +307,28 @@ panel for both stages with the title chosen by `phase` and the composed
 `progress`, and packs what the threads finished within its per-frame budget; the
 game draws the queued glyphs on the next screen without waiting for anything.
 
+That startup bake is cached on disk, so a launch that changed nothing does not
+pay FreeType again. One fingerprint folds the bake format tag, the game version,
+the FreeType version, the bake parameters and the bytes of all three font files,
+and it names the file `fontbake-<fingerprint>.bin` under `<pref>/cache/fonts`:
+anything that would change baked output names a different file, so an update or a
+swapped font retires its entries instead of reading stale ones. A glyph is baked
+at a fixed pixels per em and its metrics are stored in em, so one file serves
+every UI scale, and because the queued set covers every language's tables,
+switching language costs no extra bake. When the set completes, the whole map is
+serialized, zlib-compressed and written from a background worker — staged then
+renamed, never in place — and the directory keeps this fingerprint's file plus
+the two most recently touched others, so a quick rollback still hits while an
+update loop cannot pile up a file per version. Every glyph the file holds comes
+from the startup set, so glyphs a player types later never grow it. A file that
+is empty, oversized, truncated, not this fingerprint's or that claims more glyphs
+or a larger texel side than a real bake could produce is removed quietly and the
+bake simply runs as though there were no cache, so cache trouble costs time and
+never a launch; a platform that gives the engine no preferences directory just
+runs without a cache. When every queued glyph came from disk the bake is complete
+(`context::font_prebake_cached`), and a launch whose shader cache is complete as
+well skips the loading screen entirely.
+
 A glyph outside the queued set never stalls a frame either: the drawing thread
 takes its advance from the font metrics alone and queues the image, and
 `text_engine::begin_frame` packs the finished glyphs within a small per-frame
@@ -358,6 +380,16 @@ widgets do not cover: `fill`, `fill_rounded`, `fill_gradient`, `stroke`,
 rectangles carry their box and corner radii in the vertex stream and the shader
 covers them with a rounded-box distance field, so corners and strokes are
 anti-aliased at any scale and cost the same as a plain quad.
+
+`crossfade(previous, current, style, t)` paints one image dissolving into the
+other as a single draw call. Each side is an `image_face` — a texture, the box it
+occupies and its crop ratio — and `t` is the share of `current`, so the two boxes
+may differ and every pixel either owns still gets a color. A side with no resolved
+texture or an empty box is not blended: the call paints the other image alone, and
+so does `t` at either end, where one side already owns every pixel and the other
+would only feather its edge. The blend records a plain quad, so a cross-fading
+image keeps square corners instead of following a radius; give it the rounded box
+once the animation settles.
 
 ## Game helpers
 

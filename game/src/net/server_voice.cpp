@@ -308,7 +308,11 @@ void update_preset_voices(server_state &state) {
         const std::shared_ptr<preset_voice> &voice =
             state.preset_streams.at(index);
 
-        if (peer_find(state, voice->speaker) == nullptr) {
+        /** A computer player is not a peer, so its own membership keeps the
+            stream alive: checking only peers cut every bot's preset recording
+            off on the update right after it started. */
+        if (peer_find(state, voice->speaker) == nullptr &&
+            bot_find(state, voice->speaker) == nullptr) {
             stop_preset_stream(state, *voice);
 
             state.preset_streams.erase(state.preset_streams.begin() +

@@ -471,8 +471,13 @@ resource_store::store_verified(const engine::core::const_byte_span hash,
         engine::platform::file::make_dir(path.substr(0, slash));
     }
 
-    if (!engine::platform::file::write(path, bytes.data(), bytes.size())) {
-        engine::platform::file::remove(path);
+    /* The cache is shared by every window on the machine, so a resource arrives
+       through a staging sibling: two instances downloading the same one would
+       otherwise interleave their writes into a corrupt cache file. A failure
+       leaves whatever valid copy already sits at `path` untouched. */
+    try {
+        engine::platform::file::write_atomic(path, bytes.data(), bytes.size());
+    } catch (const std::exception &) {
         return {};
     }
 

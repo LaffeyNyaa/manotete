@@ -82,20 +82,59 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
         }
     }
 
-    SECTION("names sanitize and a duplicate appends a counter") {
+    SECTION("names sanitize and a claim takes the next counter") {
         REQUIRE(recording::recording_name(
                     {.room = "a<b>c:d\"e/f", .map = "  map  "}, 1700000000123)
                     .rfind("a_b_c_d_e_f-map-", 0) == 0);
 
         const tests::temp_dir names;
 
-        REQUIRE(recording::unique_recording_name(names.path(), "session") ==
+        REQUIRE(recording::numbered_recording_name("session", 1) == "session");
+
+        REQUIRE(recording::claim_recording_directory(names.path(), "session") ==
                 "session");
 
-        REQUIRE(file::make_dir(file::join(names.path(), "session")));
-
-        REQUIRE(recording::unique_recording_name(names.path(), "session") ==
+        REQUIRE(recording::claim_recording_directory(names.path(), "session") ==
                 "session (2)");
+
+        REQUIRE_FALSE(recording::hidden_entry("session"));
+        REQUIRE(recording::hidden_entry(recording::trash_directory_name));
+
+        const std::string trashed =
+            recording::trash_entry_name({.name = "session", .token = "ab12"});
+
+        REQUIRE(trashed == "session.ab12");
+    }
+
+    SECTION("a lock is believed fresh and released by its owner") {
+        const recording::activity_clock clock{.now_ms = 1000000};
+
+        REQUIRE(recording::activity_recent(clock, 990000));
+        REQUIRE_FALSE(recording::activity_recent(clock, 970000));
+        REQUIRE(recording::activity_recent(clock, 1050000));
+        REQUIRE_FALSE(recording::activity_recent(clock, 1060001));
+
+        recording::activity_claim claim =
+            recording::take_activity_claim(root, 1000);
+
+        const std::string lock = recording::entry_name(claim.lock_path);
+
+        REQUIRE(lock.rfind(std::string(recording::lock_file_prefix), 0) == 0);
+
+        REQUIRE_FALSE(recording::activity_beat_due(
+            claim, 1000 + recording::lock_beat_ms - 1));
+
+        REQUIRE(recording::activity_beat_due(claim,
+                                             1000 + recording::lock_beat_ms));
+
+        REQUIRE_FALSE(recording::activity_beat_due(
+            claim, 1000 + recording::lock_beat_ms));
+
+        recording::write_activity_lock(claim);
+        REQUIRE(recording::recording_locked(root));
+
+        recording::drop_activity_lock(claim);
+        REQUIRE_FALSE(recording::recording_locked(root));
     }
 
     SECTION("definitions round trip and reject damage") {

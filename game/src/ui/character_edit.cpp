@@ -93,8 +93,7 @@ edit_metrics measure_edit(const frame_state &frame, const page_boxes &boxes,
     metrics.name_top = content.y + first_row_inset;
     metrics.color_top = metrics.name_top + row_step;
     metrics.gender_top = metrics.color_top + row_step;
-    metrics.humanoid_top = metrics.gender_top + row_step;
-    metrics.tts_top = metrics.humanoid_top + row_step;
+    metrics.tts_top = metrics.gender_top + row_step;
     metrics.presets_top = metrics.tts_top + row_step;
     metrics.persona_top = metrics.presets_top + row_step;
 
@@ -287,7 +286,6 @@ void draw_character_edit(core::state &game) {
     shifted.name_top -= scroll_offset;
     shifted.color_top -= scroll_offset;
     shifted.gender_top -= scroll_offset;
-    shifted.humanoid_top -= scroll_offset;
     shifted.tts_top -= scroll_offset;
     shifted.presets_top -= scroll_offset;
     shifted.persona_top -= scroll_offset;

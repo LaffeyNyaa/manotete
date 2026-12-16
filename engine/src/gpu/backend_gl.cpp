@@ -341,6 +341,31 @@ class gl_backend final : public backend {
         upload_fragment_uniforms();
     }
 
+    void set_crossfade(state &frame_state,
+                       std::span<const float> params) override {
+        static_cast<void>(frame_state);
+
+        const bool on = params.size() == crossfade_param_count;
+        const std::span values(fragment_values_);
+        const std::span stored = values.subspan(8, crossfade_param_count);
+
+        if (on == crossfade_ && (!on || std::ranges::equal(params, stored))) {
+            return;
+        }
+
+        // The block's tail is the blend exactly as its caller composed it, flag
+        // and weight included, so turning the path off is one cleared run.
+        crossfade_ = on;
+
+        if (on) {
+            std::ranges::copy(params, fragment_values_ + 8);
+        } else {
+            std::fill(fragment_values_ + 8, fragment_values_ + 28, 0.0f);
+        }
+
+        upload_fragment_uniforms();
+    }
+
     void bind_texture(state &frame_state, std::uint32_t slot,
                       std::uintptr_t handle) override {
         static_cast<void>(frame_state);
@@ -510,10 +535,13 @@ class gl_backend final : public backend {
 
     gl_detail::capture_surface capture_;
 
-    float fragment_values_[8] = {0.0f, 0.0f, 0.0f, 0.0f,
-                                 0.0f, 0.0f, 0.0f, 0.0f};
+    /** The fragment block's seven vec4s: the clip rectangle, the text
+        parameters and the five the cross-fade path reads. */
+    float fragment_values_[28] = {};
 
     bool text_mode_ = false;
+
+    bool crossfade_ = false;
 
     std::uint32_t vertex_array_ = 0;
     std::uint32_t vertex_buffer_ = 0;

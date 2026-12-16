@@ -390,19 +390,30 @@ bool write_text(const std::string &path, std::string_view text) {
     return write(path, text.data(), text.size());
 }
 
+bool write_text_quiet(const std::string &path, std::string_view text) {
+    std::string detail;
+
+    if (!write_bytes(path, text.data(), text.size(), detail)) {
+        core::log_warning(i18n::key::logFileWriteFailed, path, detail);
+        return false;
+    }
+
+    return true;
+}
+
 void write_atomic(const std::string &path, const void *data, std::size_t size) {
     const std::string staged = temp_path(path);
 
     std::string detail;
 
     if (!write_bytes(staged, data, size, detail)) {
-        remove(staged);
+        remove_quiet(staged);
         report_failure(file_operation::Write, path, detail);
         throw std::runtime_error("failed to write " + path);
     }
 
     if (!rename(staged, path)) {
-        remove(staged);
+        remove_quiet(staged);
         throw std::runtime_error("failed to replace " + path);
     }
 }
@@ -603,6 +614,39 @@ bool remove_tree(const std::string &path) {
     return true;
 }
 
+bool remove_quiet(const std::string &path) {
+    SDL_ClearError();
+
+    if (SDL_RemovePath(path.c_str())) {
+        return true;
+    }
+
+    const std::string detail = last_error();
+    SDL_PathInfo info;
+
+    if (!SDL_GetPathInfo(path.c_str(), &info)) {
+        return true;
+    }
+
+    core::log_warning(i18n::key::logFileRemoveFailed, path, detail);
+
+    return false;
+}
+
+bool remove_tree_quiet(const std::string &path) {
+    std::error_code error;
+    std::filesystem::remove_all(native_path(path), error);
+
+    if (error) {
+        core::log_warning(i18n::key::logFileRemoveFailed, path,
+                          error.message());
+
+        return false;
+    }
+
+    return true;
+}
+
 bool rename(const std::string &from, const std::string &to) {
     SDL_ClearError();
 
@@ -640,6 +684,19 @@ bool make_dir(const std::string &path) {
 
     report_failure(file_operation::MakeDir, path, last_error());
     return false;
+}
+
+bool make_dir_exclusive(const std::string &path) {
+    if (path.empty()) {
+        return false;
+    }
+
+    std::error_code error;
+
+    const bool created =
+        std::filesystem::create_directory(native_path(path), error);
+
+    return created && !error;
 }
 
 std::string join(std::string_view directory, std::string_view name) {

@@ -55,11 +55,6 @@ constexpr int worker_count = 2;
     pass instead of keeping the player at a frozen window. */
 constexpr std::chrono::milliseconds shutdown_wait{30'000};
 
-std::int64_t wall_clock_ms() {
-    const auto now = std::chrono::system_clock::now().time_since_epoch();
-    return std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
-}
-
 /** One voice utterance being assembled from streamed chunks. */
 struct voice_assembly {
     std::vector<std::int16_t> samples;
@@ -101,23 +96,31 @@ struct recorder::impl {
         const std::int64_t wall_ms = wall_clock_ms();
         const std::string root = recordings_root(game.data->user_dir());
 
-        const std::string name =
-            unique_recording_name(root, recording_name(
-                                            {
-                                                .room = session_data.room_name,
-                                                .map = session_data.map_name,
-                                            },
-                                            wall_ms));
+        /* Claiming the directory is the atomic step: a second window that
+           started this same millisecond takes the next counter instead of
+           writing into the recording made here. */
+        const std::string base = recording_name(
+            {
+                .room = session_data.room_name,
+                .map = session_data.map_name,
+            },
+            wall_ms);
+
+        std::string name = claim_recording_directory(root, base);
+
+        if (name.empty()) {
+            /* A disk that will not make a directory must still not let this
+               session write into a recording another window just claimed, so
+               the fallback carries a token rather than the next counter. */
+            name = base + "." + std::string(file::random_token(8));
+            report_failure(localized(keys::errFileOperation));
+        }
 
         recording_directory = file::join(root, name);
         events_path = file::join(recording_directory, events_name);
 
-        if (!file::make_dir(recording_directory)) {
-            report_failure(localized(keys::errFileOperation));
-        }
-
-        file::make_dir(file::join(recording_directory, assets_name));
-        file::make_dir(file::join(recording_directory, voices_name));
+        file::make_dir_exclusive(file::join(recording_directory, assets_name));
+        file::make_dir_exclusive(file::join(recording_directory, voices_name));
 
         meta = manifest{};
         meta.format_version = format_version;
@@ -167,6 +170,17 @@ struct recorder::impl {
 
         journal = std::make_unique<recorder_detail::capture_journal>(
             std::move(setup));
+
+        /* The lock tells another window's sweeps that this directory is being
+           written right now. Its first beat goes out with the other startup
+           writes, and until it lands the fresh journal timestamp is what keeps
+           a sweep away. */
+        lock = take_activity_claim(recording_directory, start_ticks);
+
+        auto opening = std::make_shared<activity_claim>(lock);
+
+        journal->submit(
+            [opening]() noexcept { write_activity_lock(*opening); });
 
         queue_assets(recorded_map.copies);
 
@@ -366,7 +380,14 @@ struct recorder::impl {
             return;
         }
 
-        journal->update(SDL_GetTicks());
+        const std::uint64_t now = SDL_GetTicks();
+
+        if (activity_beat_due(lock, now)) {
+            auto beat = std::make_shared<activity_claim>(lock);
+            journal->submit([beat]() noexcept { write_activity_lock(*beat); });
+        }
+
+        journal->update(now);
     }
 
     void finish() {
@@ -376,6 +397,12 @@ struct recorder::impl {
 
         journal->finish(wall_clock_ms(), std::chrono::milliseconds(
                                              SDL_GetTicks() - start_ticks));
+
+        /* Queued behind the done marker so no sweep can find the recording
+           finished while its lock is still believed. */
+        auto release = std::make_shared<activity_claim>(lock);
+
+        journal->submit([release]() noexcept { drop_activity_lock(*release); });
     }
 
     void shutdown() {
@@ -395,7 +422,7 @@ struct recorder::impl {
 
     void report_failure(const std::string &reason) {
         {
-            const std::scoped_lock lock(failure_mutex);
+            const std::scoped_lock failure_guard(failure_mutex);
 
             if (failed_flag.load(std::memory_order_relaxed)) {
                 return;
@@ -480,6 +507,7 @@ struct recorder::impl {
     std::string events_path;
     manifest meta;
     std::uint64_t start_ticks = 0;
+    activity_claim lock;
     bool music_seen = false;
     std::uint32_t last_music_index = net::no_music_index;
     std::uint32_t voice_counter = 0;
@@ -497,7 +525,16 @@ struct recorder::impl {
 recorder::recorder(core::state &game, net::session &session)
     : impl_(std::make_unique<impl>(game, session)) {}
 
-recorder::~recorder() { impl_->shutdown(); }
+recorder::~recorder() {
+    try {
+        impl_->shutdown();
+    } catch (const std::exception &error) {
+        /* A journal that refused its final submissions leaves locks that their
+           staleness window removes on their own; a teardown never trades place
+           with an escaping exception. */
+        static_cast<void>(error);
+    }
+}
 
 void recorder::capture_room(const net::message_room_state &state) {
     impl_->capture_room(state);

@@ -17,6 +17,9 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/library_character.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bots.h"
+#include "manotete/game/net/server_standing.h"
+#include "manotete/game/play/room.h"
 
 namespace manotete::game::net {
 namespace {
@@ -144,26 +147,108 @@ std::string character_preview(const core::state &game,
     return game.data->path(character_data.expressions.front().sprite);
 }
 
-std::uint32_t group_key(const message_player &player) {
-    return player.stand != 0 && player.stand != player.id ? player.stand
-                                                          : player.id;
+std::vector<message_player> standing_room(const server_state &state) {
+    std::vector<message_player> room;
+    room.reserve(state.peers.size() + state.roles.size() + state.bots.size());
+
+    for (const server_peer &peer : state.peers) {
+        if (holds_slot(peer) && peer.ingame) {
+            room.push_back(peer.info);
+        }
+    }
+
+    for (const server_role &role : state.roles) {
+        if (role.unique && role.holder == 0) {
+            room.push_back(role.info);
+        }
+    }
+
+    /** A computer player holds its place in a group like any other presence:
+        it counts against the cap so a bot and two people already fill a group,
+        and it never carries a follow pointer, so it only ever anchors one. */
+    for (const server_bot &bot : state.bots) {
+        if (bot_in_room(bot.status)) {
+            room.push_back(bot.info);
+        }
+    }
+
+    return room;
 }
 
-std::uint32_t group_members(const server_state &state, std::uint32_t key,
-                            std::int32_t scene) {
-    const auto peers_in_group = std::ranges::count_if(
-        state.peers, [key, scene](const server_peer &peer) {
-            return holds_slot(peer) && peer.ingame &&
-                   peer.info.scene == scene && group_key(peer.info) == key;
-        });
+namespace {
+/** Hands the group `old_anchor` held over to `adopt`. Only a peer carries a
+    group pointer that can need rewriting: a room-owned presence and a computer
+    player are built standing on their own and only ever anchor a group, never
+    follow one. */
+void standing_retarget(server_state &state, std::uint32_t departing,
+                       std::uint32_t old_anchor, std::uint32_t adopt,
+                       std::int32_t scene) {
+    auto retarget = [departing, old_anchor, adopt,
+                     scene](message_player &info) {
+        if (info.id == departing || info.stand != old_anchor ||
+            info.scene != scene) {
+            return;
+        }
 
-    const auto roles_in_group = std::ranges::count_if(
-        state.roles, [key, scene](const server_role &role) {
-            return role.unique && role.holder == 0 &&
-                   role.info.scene == scene && group_key(role.info) == key;
-        });
+        info.stand = play::standing_adopted(info, adopt);
+    };
 
-    return static_cast<std::uint32_t>(peers_in_group + roles_in_group);
+    for (server_peer &peer : state.peers) {
+        if (holds_slot(peer) && peer.ingame) {
+            retarget(peer.info);
+        }
+    }
+}
+} // namespace
+
+bool standing_join(server_state &state, server_peer &moving,
+                   const message_player &target) {
+    std::vector<message_player> room = standing_room(state);
+
+    const std::uint32_t target_anchor = play::standing_anchor(target);
+
+    /** A computer player that took over a unique role's presence re-keyed that
+        group onto its own id while it still syncs its character, and the room
+        lists neither the bot nor the displaced presence until it enters. It
+        takes the role's scene on entry, the scene the whole group shares, so
+        standing it into the snapshot keeps the cap counting the body on its
+        way instead of letting a fourth member slip in meanwhile. */
+    if (const server_bot *bot = bot_find(state, target_anchor);
+        bot != nullptr && !bot_in_room(bot->status)) {
+        message_player standing{};
+        standing.id = bot->player_id;
+        standing.scene = moving.info.scene;
+        standing.in_game = 1;
+
+        room.push_back(standing);
+    }
+
+    const std::uint32_t anchor =
+        play::standing_join_anchor(room, moving.info, target, server_max_group);
+
+    if (anchor == 0) {
+        return false;
+    }
+
+    if (play::standing_anchor(moving.info) == anchor) {
+        return true;
+    }
+
+    standing_leave(state, moving.info);
+    moving.info.stand = anchor;
+    return true;
+}
+
+void standing_leave(server_state &state, const message_player &departing) {
+    const std::uint32_t adopt =
+        play::standing_leave_anchor(standing_room(state), departing);
+
+    if (adopt == 0) {
+        return;
+    }
+
+    standing_retarget(state, departing.id, play::standing_anchor(departing),
+                      adopt, departing.scene);
 }
 
 std::int32_t spawn_scene(const server_state &state) {
@@ -283,6 +368,10 @@ void roles_hold(server_state &state, server_role &role, server_peer &peer) {
 
     role.holder = peer.id;
 
+    /** The character's presence leaves the map, so the group standing on it
+        passes to the claiming player: that player enters the room with no group
+        pointer of its own, so it anchors the group it takes over and the
+       members never notice the hand-over beyond the name above the sprite. */
     for (server_peer &other : state.peers) {
         if (other.info.stand == role.virtual_id) {
             other.info.stand = peer.id;
@@ -302,6 +391,10 @@ void roles_release(server_state &state, server_role &role) {
         role.info.expression = peer->info.expression;
     }
 
+    /** The presence returns to the map exactly where its player stood, so it
+        takes the group over as its anchor and the members stay standing
+       together with the character instead of being released by the player's
+       departure. */
     for (server_peer &other : state.peers) {
         if (other.info.stand == role.holder) {
             other.info.stand = role.virtual_id;

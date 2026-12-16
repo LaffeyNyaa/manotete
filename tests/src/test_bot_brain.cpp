@@ -143,10 +143,17 @@ TEST_CASE("bot prompts, tools and tool call application", "[net][bots]") {
                 std::vector<std::int32_t>{1, 2});
 
         REQUIRE(bot_thinking_budget("qwen4-max") == 0);
-        REQUIRE(bot_thinking_budget("deepseek-chat") == 200000);
+        REQUIRE(bot_thinking_budget("deepseek-chat") == 32000);
 
-        REQUIRE(!bot_context_needs_compression(200000));
-        REQUIRE(bot_context_needs_compression(200001));
+        REQUIRE(bot_media_needs_resolve("", "voices/a.mp3"));
+
+        REQUIRE_FALSE(
+            bot_media_needs_resolve("C:/cache/a.mp3", "voices/a.mp3"));
+
+        REQUIRE_FALSE(bot_media_needs_resolve("", ""));
+
+        REQUIRE(!bot_context_needs_compression(100000));
+        REQUIRE(bot_context_needs_compression(100001));
 
         const chat_message heard{
             .role = "user",

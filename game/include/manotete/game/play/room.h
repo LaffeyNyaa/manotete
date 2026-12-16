@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -18,6 +19,9 @@ struct expression {
     std::string name;
     std::string rel;
     std::string path;
+
+    /** Whether this sprite is a whole picture rather than a humanoid bust. */
+    bool non_humanoid = false;
 };
 
 /** One canned utterance of a runtime character: the menu label, the speech
@@ -36,7 +40,9 @@ struct character {
     std::array<std::uint8_t, 3> color{};
     data::gender_kind gender = data::gender_kind::Female;
 
-    /** Whether the sprites show as humanoid busts instead of whole pictures. */
+    /** Legacy character-level framing, kept only as the fallback a character
+        with no expression at all can read; the expression's own flag decides
+        the framing everywhere else. */
     bool humanoid = true;
 
     data::tts_language speech_language = data::tts_language::Original;
@@ -156,7 +162,9 @@ struct voice_status {
 
 /** One character the running script stands on stage. The sprite is already a
     path this machine holds, resolved by the host, so the play screen draws it
-    with the same image loader as a player's sprite. */
+    with the same image loader as a player's sprite. `humanoid` is the framing
+   of the staged expression, derived by the host from that expression's own
+   flag. */
 struct script_actor {
     std::string sprite;
     std::uint32_t position = 1;
@@ -195,6 +203,47 @@ struct script_stage {
     selection, while the presence a room-owned unplayed role keeps in the map
     never does. */
 bool listed(const player &member);
+
+/** Whether one presence takes part in standing at all: a presence that is not
+    on the stage stands nowhere, and an observer is invisible to everybody, so
+    nobody may group with it and it can never hold a group together. */
+[[nodiscard]] bool standing_counts(const net::message_player &presence);
+
+/** The standing group one presence belongs to: the group anchor its stand
+    pointer carries, or its own id when it anchors the group or stands alone.
+    Standing only describes who is placed together, so the anchor is a data
+    detail with no authority over the other members. */
+[[nodiscard]] std::uint32_t
+standing_anchor(const net::message_player &presence);
+
+/** How many presences of `room` stand with `anchor` in `scene`. */
+[[nodiscard]] std::size_t
+standing_group_size(std::span<const net::message_player> room,
+                    std::uint32_t anchor, std::int32_t scene);
+
+/** The anchor `moving` adopts to stand with `target`, or zero when the join is
+    refused. A group holds presences of one scene only, and it is capped, so a
+    fourth join is refused instead of silently crowding the stage; a mover
+    already standing with the target keeps the group it is in. */
+[[nodiscard]] std::uint32_t
+standing_join_anchor(std::span<const net::message_player> room,
+                     const net::message_player &moving,
+                     const net::message_player &target, std::size_t limit);
+
+/** The id the companions of `departing` adopt once it leaves, or zero when its
+    departure scatters nobody. A group keeps standing together when any member
+    leaves it, so the members a departing anchor held are re-keyed onto the
+    lowest id among them rather than released to singletons. */
+[[nodiscard]] std::uint32_t
+standing_leave_anchor(std::span<const net::message_player> room,
+                      const net::message_player &departing);
+
+/** The group pointer a remaining member carries once `adopt` takes over the
+    group its anchor left: the new anchor for a follower, and cleared for the
+    member that anchors the group itself, which is how the room writes a
+   presence standing on its own. */
+[[nodiscard]] std::uint32_t
+standing_adopted(const net::message_player &companion, std::uint32_t adopt);
 
 /** Every piece of room state the play screen draws, independent of how the
     room is fed: a live network session or a recording playback. */
@@ -298,8 +347,8 @@ struct room {
         replaced. */
     [[nodiscard]] std::string_view scene_image(int scene_index) const;
 
-    /** The standing group a member belongs to: its stand leader, or the member
-        itself when it leads the group or stands alone. */
+    /** The standing group a member belongs to: the anchor its stand pointer
+        carries, or the member itself when it anchors the group. */
     [[nodiscard]] static std::uint32_t group_key(const player &member);
 
     [[nodiscard]] static bool same_group(const player &first,

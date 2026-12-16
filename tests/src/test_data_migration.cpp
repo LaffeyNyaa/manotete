@@ -77,6 +77,32 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
                 std::vector<rename_pair>{{"x1", "Alice"}, {"x2", "alice 2"}});
     }
 
+    SECTION("the character framing flag falls through to each expression") {
+        write_file(
+            file::join(user_dir, "characters/旧角色/character.json"),
+            R"({"id":"旧角色","name":"旧角色","humanoid":false,"expressions":[{"name":"全身","sprite":"full.webp"}]})");
+
+        store data(user_dir);
+        REQUIRE(data.characters().at(0).expressions.at(0).non_humanoid);
+
+        const std::string rewritten =
+            file::read_text(data.path("characters/旧角色/character.json"));
+
+        REQUIRE(rewritten.find("\"humanoid\"") == std::string::npos);
+        REQUIRE(rewritten.find("\"non_humanoid\": true") != std::string::npos);
+    }
+
+    SECTION("an expression names its own framing") {
+        write_file(
+            file::join(user_dir, "characters/雪乃/character.json"),
+            R"({"id":"雪乃","name":"雪乃","expressions":[{"name":"全身","sprite":"full.webp","non_humanoid":true},{"name":"半身","sprite":"bust.webp"}]})");
+
+        store data(user_dir);
+        const character &loaded = data.characters().at(0);
+        REQUIRE(loaded.expressions.at(0).non_humanoid);
+        REQUIRE_FALSE(loaded.expressions.at(1).non_humanoid);
+    }
+
     SECTION("swapped names move through a staged folder") {
         write_file(file::join(user_dir, "characters/a/character.json"),
                    R"({"id": "a", "name": "B"})");

@@ -120,7 +120,11 @@ void build_stand_rows(const play::room &room,
     });
 
     for (const play::player &player : room.players) {
-        if (player.info.in_game == 0 || player.info.id == self->info.id ||
+        /** An observer is invisible to everybody and stands nowhere, so a row
+           for it would carry an empty character name and lead to an empty
+           group. */
+        if (!play::standing_counts(player.info) ||
+            player.info.id == self->info.id ||
             player.info.scene != self->info.scene) {
             continue;
         }
@@ -217,7 +221,7 @@ void build_preset_rows(const play::room &room,
 void build_teleport_rows(const play::room &room,
                          std::vector<menu_option_row> &rows) {
     for (const play::player &player : room.players) {
-        if (player.info.in_game == 0 || player.info.observer != 0) {
+        if (!play::standing_counts(player.info)) {
             continue;
         }
 

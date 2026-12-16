@@ -112,6 +112,14 @@ struct d3d11_states::impl {
     bool clip_set = false;
     bool text_mode = false;
 
+    /** The cross-fade part of the fragment block, kept so a run of batches that
+        blend the same way uploads once. Cleared when the path turns off,
+       because a constant buffer created without initial data holds whatever the
+       driver left there. */
+    std::array<float, crossfade_param_count> crossfade_values = {};
+
+    bool crossfade_on = false;
+
     [[nodiscard]] ID3D11DepthStencilState *create_depth_state() const;
 
     bool ensure_buffer(ID3D11Buffer **buffer, std::size_t *capacity,
@@ -120,7 +128,7 @@ struct d3d11_states::impl {
     void update_uniforms(ID3D11Buffer *buffer, const float *values) const;
 
     void upload_fragment_uniforms() {
-        const std::array<float, 8> values = {
+        std::array<float, 28> values = {
             clip_rect.at(0),
             clip_rect.at(1),
             clip_rect.at(2),
@@ -130,6 +138,10 @@ struct d3d11_states::impl {
             0.0F,
             0.0F,
         };
+
+        // The block's tail is the blend exactly as its caller composed it, flag
+        // and weight included, so turning the path off is one cleared array.
+        std::ranges::copy(crossfade_values, values.begin() + 8);
 
         update_uniforms(fragment_uniforms, values.data());
     }
@@ -370,7 +382,9 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
         return false;
     }
 
-    uniforms.ByteWidth = 32;
+    // Seven vec4s: the clip rectangle, the text parameters and the five the
+    // cross-fade path reads.
+    uniforms.ByteWidth = static_cast<UINT>(sizeof(float) * 28);
 
     if (FAILED(impl_->device->CreateBuffer(&uniforms, nullptr,
                                            &impl_->fragment_uniforms))) {
@@ -511,7 +525,18 @@ void d3d11_states::apply_frame(ID3D11RenderTargetView *target,
     impl_->context->OMSetRenderTargets(1, &target, depth_stencil_view);
     impl_->context->OMSetBlendState(impl_->blend, nullptr, 0xFFFFFFFFU);
     impl_->context->OMSetDepthStencilState(impl_->depth_state_off, 0U);
-    impl_->context->PSSetSamplers(0, 1, &impl_->sampler);
+
+    // Across every slot the shader's samplers can land on: the cross-fade path
+    // samples a second image, and an unset sampler register is undefined rather
+    // than a default filter.
+    const std::array<ID3D11SamplerState *, 3> samplers = {
+        impl_->sampler,
+        impl_->sampler,
+        impl_->sampler,
+    };
+
+    impl_->context->PSSetSamplers(0, static_cast<UINT>(samplers.size()),
+                                  samplers.data());
 
     impl_->context->IASetPrimitiveTopology(
         D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -612,6 +637,24 @@ void d3d11_states::set_text_mode(bool sdf) {
     impl_->upload_fragment_uniforms();
 }
 
+void d3d11_states::set_crossfade(std::span<const float> params) {
+    const bool on = params.size() == crossfade_param_count;
+
+    if (on == impl_->crossfade_on &&
+        (!on || std::ranges::equal(params, impl_->crossfade_values))) {
+        return;
+    }
+
+    if (on) {
+        std::ranges::copy(params, impl_->crossfade_values.begin());
+    } else {
+        impl_->crossfade_values = {};
+    }
+
+    impl_->crossfade_on = on;
+    impl_->upload_fragment_uniforms();
+}
+
 void d3d11_states::bind_texture(const texture_binding &binding) {
     auto *view = std::bit_cast<ID3D11ShaderResourceView *>(binding.handle);
     impl_->context->PSSetShaderResources(binding.slot, 1, &view);
@@ -637,6 +680,16 @@ void d3d11_states::warmup_step(state &frame_state, std::uint32_t step) {
 
     use_pipeline(pipeline::Ui, 800, 600);
     set_clip(clip);
+
+    const std::array<ID3D11SamplerState *, 3> samplers = {
+        impl_->sampler,
+        impl_->sampler,
+        impl_->sampler,
+    };
+
+    impl_->context->PSSetSamplers(0, static_cast<UINT>(samplers.size()),
+                                  samplers.data());
+
     impl_->context->OMSetBlendState(impl_->blend, nullptr, 0xFFFFFFFFU);
     impl_->context->OMSetDepthStencilState(impl_->depth_state_off, 0U);
     draw(frame_state, 0, 6);
@@ -662,5 +715,7 @@ void d3d11_states::shutdown() {
     impl_->current_pipeline = pipeline::None;
     impl_->clip_set = false;
     impl_->text_mode = false;
+    impl_->crossfade_on = false;
+    impl_->crossfade_values = {};
 }
 } // namespace manotete::engine::gpu

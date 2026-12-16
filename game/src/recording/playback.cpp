@@ -28,6 +28,7 @@
 #include "manotete/game/play/voice_rules.h"
 #include "manotete/game/recording/definition.h"
 #include "manotete/game/recording/manifest.h"
+#include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/playback_audio.h"
 #include "manotete/game/recording/playback_derive.h"
 #include "manotete/game/recording/replay_state.h"
@@ -43,6 +44,10 @@ struct playback::impl {
     core::state *game = nullptr;
     std::string directory;
     std::string label;
+
+    /** Keeps the library from pruning or trashing what is being watched, on
+        this machine and on every other one that shares the folder. */
+    activity_claim claim;
 
     std::unique_ptr<engine::core::task_pool> workers;
     std::shared_ptr<replay_derive_sink> sink;
@@ -127,6 +132,13 @@ void playback::impl::update() {
 
     // Reap first, so the two derivation workers always find a free slot.
     while (workers->poll()) {
+    }
+
+    /* A paused replay keeps its claim: the recording is still in use, and the
+       sweep must not move the files out from under the window showing them. */
+    if (activity_beat_due(claim, SDL_GetTicks())) {
+        auto beat = std::make_shared<activity_claim>(claim);
+        workers->submit([beat]() noexcept { write_activity_lock(*beat); });
     }
 
     for (const std::shared_ptr<replay_derive_result> &result : results) {
@@ -501,6 +513,13 @@ playback::playback(core::state &game, std::string directory)
     impl_->sink->camera = std::make_shared<std::atomic<int>>(-1);
     impl_->workers = std::make_unique<engine::core::task_pool>(2);
 
+    impl_->claim = take_activity_claim(impl_->directory, SDL_GetTicks());
+
+    auto opening = std::make_shared<activity_claim>(impl_->claim);
+
+    impl_->workers->submit(
+        [opening]() noexcept { write_activity_lock(*opening); });
+
     impl_->voices = std::make_unique<playback_audio>(
         *impl_->workers, game.audio, impl_->directory);
 
@@ -520,11 +539,26 @@ playback::playback(core::state &game, std::string directory)
     music director each skip the engine when a later recording already took the
     audio over. */
 playback::~playback() {
-    if (impl_->game != nullptr && impl_->game->audio != nullptr) {
-        impl_->music.stop(*impl_->game->audio);
-    }
+    try {
+        if (impl_->game != nullptr && impl_->game->audio != nullptr) {
+            impl_->music.stop(*impl_->game->audio);
+        }
 
-    impl_->workers.reset();
+        /* Queued ahead of the join below so the lock is certainly gone once
+           this playback stops existing, which lets a sweep take the
+           recording. */
+        auto release = std::make_shared<activity_claim>(impl_->claim);
+
+        impl_->workers->submit(
+            [release]() noexcept { drop_activity_lock(*release); });
+
+        impl_->workers.reset();
+    } catch (const std::exception &error) {
+        /* A release the queue could not carry leaves a lock that its staleness
+           window removes on its own; a teardown never trades place with an
+           escaping exception. */
+        static_cast<void>(error);
+    }
 }
 
 void playback::update() { impl_->update(); }

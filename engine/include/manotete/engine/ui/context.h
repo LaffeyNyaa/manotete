@@ -93,6 +93,11 @@ class context {
     /** Whether queued glyphs are still being baked or packed. */
     [[nodiscard]] bool font_prebake_pending() const;
 
+    /** Whether the glyph queue just started was served entirely from the disk
+        cache, so a caller whose shaders are cached too can skip the loading
+        screen. Only meaningful right after begin_font_prebake. */
+    [[nodiscard]] bool font_prebake_cached() const;
+
     /** Leaves the cover opaque for the first game screen to fade in from. */
     void finish_splash();
 

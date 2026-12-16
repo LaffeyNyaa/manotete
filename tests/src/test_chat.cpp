@@ -31,9 +31,9 @@ TEST_CASE("chat request bodies, response parsing and provider validation",
         REQUIRE_FALSE(body.contains("stream_options"));
         REQUIRE(body.at("enable_thinking") == true);
         REQUIRE_FALSE(body.contains("thinking_budget"));
-        options.thinking_budget = 200000;
+        options.thinking_budget = 32000;
         const json budgeted = json::parse(chat_request_body(options, {}, {}));
-        REQUIRE(budgeted.at("thinking_budget") == 200000);
+        REQUIRE(budgeted.at("thinking_budget") == 32000);
     }
 
     SECTION("the request body keeps the messages and tools wire shape") {

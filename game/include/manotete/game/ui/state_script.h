@@ -90,11 +90,6 @@ struct script_stage_actor {
         finished, because the handle itself keeps the last value it held. */
     std::optional<engine::gpu::texture_id> previous_texture;
 
-    /** Whether the previous texture is an expression of the same character,
-        which is held fully opaque under the incoming image instead of fading
-        out with it. */
-    bool previous_same_character = false;
-
     float expression_fade = 1.0F;
     float alpha = 0.0F;
     float target_alpha = 0.0F;

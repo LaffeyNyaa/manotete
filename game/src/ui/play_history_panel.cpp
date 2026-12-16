@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "manotete/engine/core/hash.h"
+#include "manotete/engine/core/utf8.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/scroll_metrics.h"
@@ -32,6 +33,13 @@ constexpr int history_text_size = 20;
 constexpr float history_text_line = 26.0F;
 constexpr float history_entry_gap = 14.0F;
 constexpr float history_utterance_gap = 10.0F;
+
+/** The AI annotation and a speakerless broadcast are one small secondary line,
+    kept identical so both read as the same aside rather than two styles. */
+constexpr int history_small_size = 14;
+
+constexpr float history_small_line = 18.0F;
+constexpr float history_notice_gap = 3.0F;
 
 constexpr int history_voice_button_size = 14;
 constexpr float history_voice_button_height = 26.0F;
@@ -70,8 +78,9 @@ std::uint64_t history_source_hash(const play::history_line &entry) {
 float draw_empty(frame_state &frame, const rect &body, std::string_view text,
                  float opacity);
 
-/** The localized AI annotations appended to a measured history line, bundled
-    so the three views can never be handed over in the wrong order. */
+/** The localized AI annotations a measured history line draws as its own small
+    line, bundled so the three views can never be handed over in the wrong
+   order. */
 struct history_notices {
     std::string_view text;
     std::string_view voice;
@@ -83,6 +92,7 @@ namespace {
 history_layout_entry measure_history_entry(const play::history_line &entry,
                                            frame_state &frame,
                                            const text_style &body_style,
+                                           const text_style &small_style,
                                            float text_width,
                                            const history_notices &notices) {
     history_layout_entry measured;
@@ -92,6 +102,13 @@ history_layout_entry measure_history_entry(const play::history_line &entry,
     /** A broadcast line has no speaker, so it takes only its text's height;
         an empty name would leave a blank band above it. */
     const float name_height = entry.name.empty() ? 0.0F : history_name_height;
+
+    /** A speakerless broadcast is drawn as one small secondary line rather than
+        a normal utterance, and it carries no voice or bot, so it never earns an
+        annotation either. */
+    const bool broadcast = entry.name.empty();
+
+    const text_style &line_style = broadcast ? small_style : body_style;
 
     const bool per_utterance =
         entry.voiced &&
@@ -117,13 +134,18 @@ history_layout_entry measure_history_entry(const play::history_line &entry,
         measured.blocks.push_back(std::move(block));
     }
 
+    /** The annotation is now a small line under the body, not inline text, so
+        the leading space the localized strings carried to separate them from an
+        inline utterance is trimmed before they stand alone. */
     if (entry.voiced) {
         if (!entry.preset_voiced) {
-            measured.blocks.back().text.append(entry.bot ? notices.text_voice
-                                                         : notices.voice);
+            measured.blocks.back().notice =
+                std::string(engine::core::trim_ascii(
+                    entry.bot ? notices.text_voice : notices.voice));
         }
     } else if (entry.bot) {
-        measured.blocks.back().text.append(notices.text);
+        measured.blocks.back().notice =
+            std::string(engine::core::trim_ascii(notices.text));
     }
 
     float text_height = 0.0F;
@@ -132,8 +154,17 @@ history_layout_entry measure_history_entry(const play::history_line &entry,
          ++piece_index) {
         history_block &block = measured.blocks.at(piece_index);
 
-        block.height =
-            frame.text->measure_height(block.text, body_style, text_width);
+        block.text_height =
+            frame.text->measure_height(block.text, line_style, text_width);
+
+        block.height = block.text_height;
+
+        if (!block.notice.empty()) {
+            const float notice_height = frame.text->measure_height(
+                block.notice, small_style, text_width);
+
+            block.height += history_notice_gap + notice_height;
+        }
 
         block.offset = text_height;
         text_height += block.height;
@@ -155,7 +186,8 @@ history_layout_entry measure_history_entry(const play::history_line &entry,
     and the localized annotations. */
 void refresh_history_layout(const play::room &room, frame_state &frame,
                             history_layout_view &layout,
-                            const text_style &body_style, float text_width,
+                            const text_style &body_style,
+                            const text_style &small_style, float text_width,
                             std::string_view language,
                             const history_notices &notices) {
     if (layout.width != text_width || layout.scale != frame.scale ||
@@ -202,8 +234,9 @@ void refresh_history_layout(const play::room &room, frame_state &frame,
 
     for (std::size_t index = layout.entries.size(); index < room.history.size();
          ++index) {
-        layout.entries.push_back(measure_history_entry(
-            room.history.at(index), frame, body_style, text_width, notices));
+        layout.entries.push_back(
+            measure_history_entry(room.history.at(index), frame, body_style,
+                                  small_style, text_width, notices));
     }
 
     layout.revision = room.history_revision;
@@ -237,6 +270,7 @@ struct history_paint {
     std::string_view stop_label;
     text_style body_style;
     text_style distant_style;
+    text_style small_style;
 };
 
 /** Draws one utterance block of a row and its voice control. */
@@ -246,14 +280,34 @@ void draw_history_block(play_state &state, frame_state &frame, const rect &body,
                         const history_block &block, float record_top) {
     const float piece_y = record_top + block.offset;
 
+    const text_style &speaker_style =
+        entry.distant ? paint.distant_style : paint.body_style;
+
+    const text_style &line_style =
+        entry.name.empty() ? paint.small_style : speaker_style;
+
     frame.text->draw(*frame.draw, block.text,
                      {
                          .x = body.x,
                          .y = piece_y,
                          .w = paint.text_width,
-                         .h = block.height,
+                         .h = block.text_height,
                      },
-                     entry.distant ? paint.distant_style : paint.body_style);
+                     line_style);
+
+    if (!block.notice.empty()) {
+        const float notice_y = piece_y + block.text_height + history_notice_gap;
+
+        frame.text->draw(
+            *frame.draw, block.notice,
+            {
+                .x = body.x,
+                .y = notice_y,
+                .w = paint.text_width,
+                .h = block.height - block.text_height - history_notice_gap,
+            },
+            paint.small_style);
+    }
 
     if (block.utterance == 0 || paint.driver == nullptr) {
         return;
@@ -410,6 +464,15 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
     text_style distant_style = body_style;
     distant_style.tint = engine::ui::theme::secondary.scaled_alpha(opacity);
 
+    /** The shared small secondary style: one for a speakerless broadcast's
+       whole line and one for every AI annotation, so both asides read
+       identically and fade with the panel like the body. */
+    text_style small_style = engine::ui::make_text_style(
+        history_small_size, engine::ui::theme::secondary.scaled_alpha(opacity),
+        text_align::Left, history_small_line);
+
+    small_style.wrap = true;
+
     const std::string_view text_notice =
         engine::i18n::tr(engine::i18n::key::playHistoryAiTextNotice);
 
@@ -445,8 +508,8 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
 
     const std::string_view language = engine::i18n::language();
 
-    refresh_history_layout(room, frame, layout, body_style, text_width,
-                           language,
+    refresh_history_layout(room, frame, layout, body_style, small_style,
+                           text_width, language,
                            {
                                .text = text_notice,
                                .voice = voice_notice,
@@ -474,6 +537,7 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
         .stop_label = stop_label,
         .body_style = body_style,
         .distant_style = distant_style,
+        .small_style = small_style,
     };
 
     float y = body.y - offset;

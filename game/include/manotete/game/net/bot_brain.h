@@ -266,9 +266,15 @@ std::vector<std::int32_t> bot_path_to_scene(const data::map &map,
     budget, so it alone asks for the provider default. */
 std::uint32_t bot_thinking_budget(std::string_view model);
 
-/** Whether a reported prompt occupancy has outgrown the provider's context
-    window, so the next call must summarize instead of sending an oversized
-    prompt the provider can only reject. */
+/** Whether one bot media path still needs resolving: only an empty path with
+    a non-empty rel; a resolved path stays kept, so a catalog that later forgets
+    the file cannot take usable media away, and an empty rel means the character
+    never had that file to resolve. */
+bool bot_media_needs_resolve(std::string_view path, std::string_view rel);
+
+/** Whether a reported prompt occupancy has outgrown the room's context limit,
+    so the next call must summarize instead of resending a prompt already
+    growing toward the provider's context window. */
 bool bot_context_needs_compression(std::uint32_t prompt_tokens);
 
 /** Serializes a transcript into the plain lines the summarizer reads, in

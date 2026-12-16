@@ -45,11 +45,21 @@ bool run_loading_splash(manotete::engine::platform::app &app,
                         manotete::engine::gpu::renderer &gpu,
                         manotete::engine::ui::context &ui) {
     SDL_Window *window = app.window();
+
+    ui.begin_font_prebake();
+
+    // Both slow stages already live on disk, so showing one frame of a bar
+    // that cannot move is worse than showing none: the menu fades in from
+    // black instead of the splash ever appearing.
+    if (!gpu.shader_cache_pending() && ui.font_prebake_cached()) {
+        ui.finish_splash();
+        return true;
+    }
+
     const bool shader_phase = gpu.shader_cache_pending();
     bool showing = true;
 
     ui.begin_splash_text();
-    ui.begin_font_prebake();
 
     while (showing) {
         SDL_Event event;

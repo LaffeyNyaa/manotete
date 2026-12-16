@@ -377,7 +377,9 @@ void remove(core::state &game, const script_line_target &target) {
     std::ignore = game.data->script_save(script);
 
     if (!voice.empty()) {
-        engine::platform::file::remove(game.data->path(voice));
+        /* Quiet: a second window auditioning this very voice has the file open
+           on purpose, and the script already dropped its reference. */
+        engine::platform::file::remove_quiet(game.data->path(voice));
     }
 }
 

@@ -97,6 +97,11 @@ class text_engine {
     /** Whether queued glyphs are still being baked or packed. */
     [[nodiscard]] bool prebake_pending() const;
 
+    /** Whether the queue just started was served entirely from the disk cache
+        of baked glyphs, so a caller that also has its shaders cached can skip
+        the loading screen instead of presenting one already-complete frame. */
+    [[nodiscard]] bool prebake_cached() const;
+
     /** Packs finished glyphs into the atlas for about the given time. */
     void advance_prebake(std::uint64_t budget_microseconds);
 

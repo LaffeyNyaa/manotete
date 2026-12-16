@@ -27,9 +27,6 @@ using engine::core::spring_step;
 using engine::gpu::texture_id;
 using engine::gpu::texture_none;
 using engine::ui::image_style;
-using engine::ui::rect;
-
-constexpr engine::ui::color sprite_tint{.r = 255, .g = 255, .b = 255, .a = 255};
 
 /** A missing expression falls back to the character's first one, so a renamed
     sprite never blanks the stage. */
@@ -101,7 +98,7 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
         stage_target target;
         target.character_id = actor.character_id;
         target.slot = index;
-        target.humanoid = character->humanoid;
+        target.humanoid = !expression->non_humanoid;
 
         target.center = play::standing_x({
             .members = members,
@@ -141,9 +138,8 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
     return targets;
 }
 
-/** A changed texture keeps the old image for a cross-fade, held fully opaque
-    only when it is another expression of the same character, and a newcomer
-    starts transparent on its target. */
+/** A changed texture keeps the old image for the pixel cross-fade, and a
+   newcomer starts transparent on its target. */
 void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
                             const std::vector<stage_target> &targets) {
     for (const stage_target &target : targets) {
@@ -181,9 +177,6 @@ void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
             found->previous_width = found->width;
             found->previous_height = found->height;
             found->previous_humanoid = found->humanoid;
-
-            found->previous_same_character =
-                found->character_id == target.character_id;
 
             found->expression_fade = 0.0F;
 
@@ -252,23 +245,6 @@ void advance_stage_actors(std::vector<script_stage_actor> &actors, float dt) {
         return actor.target_alpha <= 0.0F &&
                actor.alpha <= play::stage_motion::sprite_minimum_opacity;
     });
-}
-
-float sprite_aspect(int width, int height) {
-    return height <= 0 ? 1.0F
-                       : static_cast<float>(width) / static_cast<float>(height);
-}
-
-void draw_stage_sprite(engine::ui::frame_state &frame, texture_id texture,
-                       const sprite_fit &fit, const sprite_paint &paint,
-                       bool humanoid) {
-    const rect box = stage_sprite_box(frame.viewport, fit, humanoid);
-
-    image_style style;
-    style.tint = sprite_tint.scaled_alpha(paint.opacity);
-    style.cover = false;
-
-    frame.draw->image(texture, box, style, 0.0F);
 }
 } // namespace
 
@@ -344,52 +320,29 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
         const bool has_previous =
             actor.previous_texture.has_value() && actor.expression_fade < 1.0F;
 
-        const float current_opacity =
-            (has_previous ? actor.alpha * actor.expression_fade : actor.alpha) *
-            opacity;
+        const texture_id previous =
+            has_previous && actor.previous_texture.value() != texture_none &&
+                    actor.previous_width > 0 && actor.previous_height > 0
+                ? actor.previous_texture.value()
+                : texture_none;
 
-        const bool show_current =
-            current_ready &&
-            current_opacity > play::stage_motion::sprite_minimum_opacity;
+        // One command blends the two images pixel by pixel, so the outgoing
+        // sprite never dims the scene through the character and a swap of
+        // characters dissolves instead of leaving both frames visible at once.
+        stage_sprite_pair sprites{
+            .previous = previous,
+            .current = current_ready ? actor.texture : texture_none,
+            .previous_width = static_cast<float>(actor.previous_width),
+            .previous_height = static_cast<float>(actor.previous_height),
+            .current_width = static_cast<float>(actor.width),
+            .current_height = static_cast<float>(actor.height),
+            .paint = {.center_x = actor.x, .opacity = actor.alpha * opacity},
+            .previous_humanoid = actor.previous_humanoid,
+            .current_humanoid = actor.humanoid,
+            .fade = actor.expression_fade,
+        };
 
-        if (has_previous) {
-            const texture_id previous = actor.previous_texture.value();
-
-            const bool previous_ready = previous != texture_none &&
-                                        actor.previous_width > 0 &&
-                                        actor.previous_height > 0;
-
-            const float previous_opacity =
-                actor.alpha *
-                (actor.previous_same_character || !show_current
-                     ? 1.0F
-                     : 1.0F - actor.expression_fade) *
-                opacity;
-
-            if (previous_ready &&
-                previous_opacity > play::stage_motion::sprite_minimum_opacity) {
-                draw_stage_sprite(
-                    frame, previous,
-                    {
-                        .center_x = actor.x,
-                        .aspect = sprite_aspect(actor.previous_width,
-                                                actor.previous_height),
-                    },
-                    {.center_x = actor.x, .opacity = previous_opacity},
-                    actor.previous_humanoid);
-            }
-        }
-
-        if (show_current) {
-            draw_stage_sprite(
-                frame, actor.texture,
-                {
-                    .center_x = actor.x,
-                    .aspect = sprite_aspect(actor.width, actor.height),
-                },
-                {.center_x = actor.x, .opacity = current_opacity},
-                actor.humanoid);
-        }
+        stage_sprite_change(frame.draw, frame.viewport, sprites);
     }
 }
 } // namespace manotete::game::ui::script_edit

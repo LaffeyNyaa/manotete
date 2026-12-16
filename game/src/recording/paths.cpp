@@ -1,11 +1,16 @@
 #include "manotete/game/recording/paths.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <iterator>
+#include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -15,6 +20,9 @@
 
 namespace manotete::game::recording {
 namespace {
+namespace file = engine::platform::file;
+namespace fs = std::filesystem;
+
 constexpr int year_width = 4;
 constexpr int component_width = 2;
 constexpr int millisecond_width = 3;
@@ -80,9 +88,46 @@ template <int Width> std::string pad_number(std::int64_t value) {
     return text;
 }
 
-std::vector<std::string> existing_directories(const std::string &root) {
-    return engine::platform::file::entries(
-        root, "*", engine::platform::file::entry_filter::Directories);
+/** The lock files of one recording directory. Listed through the filesystem
+    iterator instead of the shared glob because a sweep has to see a name that
+    starts with a dot: trusting what a glob decides about hidden entries would
+    silently unlock every recording the glob hides. */
+std::vector<std::string> lock_names(const std::string &directory) {
+    std::vector<std::string> found;
+    std::error_code error;
+
+    fs::directory_iterator iterator(
+        file::native_path(directory),
+        fs::directory_options::skip_permission_denied, error);
+
+    const fs::directory_iterator finish;
+
+    while (!error && iterator != finish) {
+        const std::string name = entry_name(iterator->path().string());
+
+        if (name.starts_with(lock_file_prefix)) {
+            found.push_back(name);
+        }
+
+        iterator.increment(error);
+    }
+
+    return found;
+}
+
+/** Memoizes this process's lock identity in the small state class the project
+    uses in place of a bare mutable file-scope static. */
+class activity_identity {
+  public:
+    static std::string_view token();
+
+  private:
+    std::string token_ = file::random_token(8);
+};
+
+std::string_view activity_identity::token() {
+    static const activity_identity instance;
+    return instance.token_;
 }
 } // namespace
 
@@ -135,33 +180,208 @@ std::string recording_name(const recording_labels &labels,
     return name;
 }
 
-std::string unique_recording_name(const std::string &root,
-                                  std::string_view name) {
-    std::string base(name);
+std::string numbered_recording_name(std::string_view base,
+                                    std::uint64_t index) {
+    std::string candidate(base);
 
-    const std::vector<std::string> directories = existing_directories(root);
-
-    const auto taken = [&directories](const std::string &candidate) {
-        return std::ranges::any_of(
-            directories, [&candidate](const std::string &existing) {
-                return SDL_strcasecmp(existing.c_str(), candidate.c_str()) == 0;
-            });
-    };
-
-    if (!taken(base)) {
-        return base;
-    }
-
-    for (std::uint64_t index = 2;; ++index) {
-        std::string candidate = base;
+    if (index > 1) {
         candidate += " (";
         candidate += std::to_string(index);
         candidate.push_back(')');
+    }
 
-        if (!taken(candidate)) {
+    return candidate;
+}
+
+std::string claim_recording_directory(const std::string &root,
+                                      std::string_view base) {
+    if (!file::make_dir(root)) {
+        return {};
+    }
+
+    for (std::uint64_t index = 1; index <= max_name_claims; ++index) {
+        const std::string candidate = numbered_recording_name(base, index);
+
+        if (file::make_dir_exclusive(file::join(root, candidate))) {
             return candidate;
         }
     }
+
+    return {};
+}
+
+bool hidden_entry(std::string_view name) {
+    return !name.empty() && name.front() == '.';
+}
+
+std::string entry_name(std::string_view path) {
+    const std::size_t slash = path.find_last_of("/\\");
+
+    if (slash == std::string_view::npos) {
+        return std::string(path);
+    }
+
+    return std::string(path.substr(slash + 1));
+}
+
+std::string trash_directory(std::string_view root) {
+    return file::join(root, trash_directory_name);
+}
+
+std::string trash_entry_name(const trash_label &label) {
+    std::string entry(label.name);
+
+    entry.push_back('.');
+    entry.append(label.token);
+
+    return entry;
+}
+
+bool trash_recording(const trash_request &request) {
+    const std::string trash = trash_directory(request.root);
+
+    if (!file::make_dir_exclusive(trash) && !file::is_directory(trash)) {
+        return false;
+    }
+
+    const std::string entry = trash_entry_name({
+        .name = entry_name(request.directory),
+        .token = file::random_token(8),
+    });
+
+    return file::rename(std::string(request.directory),
+                        file::join(trash, entry));
+}
+
+void sweep_trash(const std::string &root) {
+    const std::string trash = trash_directory(root);
+
+    for (const std::string &name :
+         file::entries(trash, "*", file::entry_filter::All)) {
+        const std::string entry = file::join(trash, name);
+
+        if (file::is_directory(entry)) {
+            file::remove_tree_quiet(entry);
+        } else {
+            file::remove_quiet(entry);
+        }
+    }
+}
+
+std::int64_t wall_clock_ms() {
+    const auto since = std::chrono::system_clock::now().time_since_epoch();
+    return std::chrono::duration_cast<std::chrono::milliseconds>(since).count();
+}
+
+std::string_view activity_owner_token() { return activity_identity::token(); }
+
+activity_claim take_activity_claim(const std::string &directory,
+                                   std::uint64_t now_ticks) {
+    activity_claim claim;
+
+    const std::string name =
+        std::string(lock_file_prefix) + std::string(activity_owner_token());
+
+    claim.lock_path = file::join(directory, name);
+    claim.next_beat = now_ticks + lock_beat_ms;
+    return claim;
+}
+
+bool activity_beat_due(activity_claim &claim, std::uint64_t now_ticks) {
+    if (now_ticks < claim.next_beat) {
+        return false;
+    }
+
+    claim.next_beat = now_ticks + lock_beat_ms;
+    return true;
+}
+
+/* Lock bookkeeping runs on background workers that must not throw: a beat that
+   never lands only costs the staleness window, so an allocation failure here is
+   swallowed rather than escaping the worker that carries it. */
+void write_activity_lock(const activity_claim &claim) noexcept {
+    try {
+        const std::string text =
+            "manotete " + std::to_string(wall_clock_ms()) + "\n";
+
+        file::write_text_quiet(claim.lock_path, text);
+    } catch (const std::exception &error) {
+        // A lock beat that never lands only costs the staleness window.
+        static_cast<void>(error);
+    }
+}
+
+void drop_activity_lock(const activity_claim &claim) noexcept {
+    try {
+        file::remove_quiet(claim.lock_path);
+    } catch (const std::exception &error) {
+        // A lock file left behind ages out through the staleness window.
+        static_cast<void>(error);
+    }
+}
+
+bool activity_recent(const activity_clock &clock, std::int64_t written_ms) {
+    const std::int64_t age = clock.now_ms - written_ms;
+
+    if (age < 0) {
+        return -age <= clock.skew_ms;
+    }
+
+    return age < clock.stale_ms;
+}
+
+namespace {
+/** SDL reports path timestamps in nanoseconds since the epoch, while lock and
+    journal freshness is weighed against the wall clock in milliseconds; reading
+    through this keeps that unit choice in one place. */
+constexpr std::int64_t time_ns_per_ms = 1'000'000;
+
+std::optional<std::int64_t> modified_ms(const std::string &path) {
+    const std::optional<std::int64_t> stamp = file::modified(path);
+
+    if (!stamp.has_value()) {
+        return std::nullopt;
+    }
+
+    return *stamp / time_ns_per_ms;
+}
+} // namespace
+
+bool recording_locked(const std::string &directory) {
+    const activity_clock clock{.now_ms = wall_clock_ms()};
+
+    return std::ranges::any_of(
+        lock_names(directory), [&](const std::string &name) {
+            const std::string lock = file::join(directory, name);
+            const std::optional<std::int64_t> stamp = modified_ms(lock);
+
+            /* A lock the reader cannot weigh at all
+               came from someone who is certainly still
+               holding the recording. */
+            if (!stamp.has_value() || activity_recent(clock, *stamp)) {
+                return true;
+            }
+            /* A lock nobody rewrote belongs to a window
+               that died without releasing it, and taking
+               it away here keeps a crash from littering
+               every recording it touched with a file no
+               reader believes any more. */
+            file::remove_quiet(lock);
+
+            return false;
+        });
+}
+
+bool recording_being_written(const std::string &directory) {
+    if (file::exists(file::join(directory, done_name))) {
+        return false;
+    }
+
+    const std::optional<std::int64_t> journal =
+        modified_ms(file::join(directory, events_name));
+
+    return journal.has_value() &&
+           activity_recent({.now_ms = wall_clock_ms()}, *journal);
 }
 
 bool format_version_supported(int version) {

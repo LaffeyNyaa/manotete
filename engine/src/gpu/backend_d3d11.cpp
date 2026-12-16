@@ -148,6 +148,12 @@ class d3d11_backend final : public backend {
         states_.set_text_mode(sdf);
     }
 
+    void set_crossfade(state &frame_state,
+                       std::span<const float> params) override {
+        static_cast<void>(frame_state);
+        states_.set_crossfade(params);
+    }
+
     void bind_texture(state &frame_state, std::uint32_t slot,
                       std::uintptr_t handle) override {
         static_cast<void>(frame_state);

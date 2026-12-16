@@ -38,6 +38,18 @@ struct renderer::impl {
     std::uintptr_t fallback_handle = 0;
 };
 
+namespace {
+/** Leaves the cross-fade path off and its slot reading the transparent
+   fallback: the ui shader references both samplers whether or not a batch
+   blends, so even a frame that never cross-fades has to bind something where
+   its second image would go. */
+void clear_crossfade(backend &target, state &frame_state,
+                     std::uintptr_t fallback_handle) {
+    target.bind_texture(frame_state, crossfade_slot, fallback_handle);
+    target.set_crossfade(frame_state, {});
+}
+} // namespace
+
 renderer::renderer(const config &renderer_config)
     : impl_(std::make_unique<impl>()) {
     if (renderer_config.window == nullptr) {
@@ -219,6 +231,9 @@ std::pair<int, int> renderer::texture_size(texture_id id) const {
 void renderer::begin_frame(int pixel_width, int pixel_height) {
     impl_->platform_backend->begin_frame(impl_->frame_state, pixel_width,
                                          pixel_height);
+
+    clear_crossfade(*impl_->platform_backend, impl_->frame_state,
+                    impl_->fallback_handle);
 }
 
 void renderer::present() {
@@ -228,6 +243,9 @@ void renderer::present() {
 void renderer::draw_ui_prepare(int pixel_width, int pixel_height) {
     impl_->platform_backend->use_frame(impl_->frame_state, pixel_width,
                                        pixel_height);
+
+    clear_crossfade(*impl_->platform_backend, impl_->frame_state,
+                    impl_->fallback_handle);
 }
 
 bool renderer::capture_begin(int pixel_width, int pixel_height) {
@@ -284,6 +302,26 @@ void renderer::draw_ui_texture(texture_id id) {
     impl_->platform_backend->bind_texture(impl_->frame_state, 0, handle);
 }
 
+void renderer::draw_ui_crossfade(texture_id previous,
+                                 std::span<const float> params) {
+    if (params.size() != crossfade_param_count) {
+        clear_crossfade(*impl_->platform_backend, impl_->frame_state,
+                        impl_->fallback_handle);
+
+        return;
+    }
+
+    const texture_slot *entry = impl_->frame_state.find_texture(previous);
+
+    const std::uintptr_t handle =
+        entry != nullptr ? entry->handle : impl_->fallback_handle;
+
+    impl_->platform_backend->bind_texture(impl_->frame_state, crossfade_slot,
+                                          handle);
+
+    impl_->platform_backend->set_crossfade(impl_->frame_state, params);
+}
+
 void renderer::draw_ui_triangles(std::size_t first_index, std::uint32_t count) {
     impl_->platform_backend->draw(impl_->frame_state, first_index, count);
 }
@@ -301,6 +339,10 @@ bool renderer::shader_cache_advance() {
 
     const std::uint32_t total =
         impl_->platform_backend->warmup_steps(frame_state);
+
+    // The warm-up draws with the ui shader, which references both samplers.
+    clear_crossfade(*impl_->platform_backend, frame_state,
+                    impl_->fallback_handle);
 
     if (frame_state.warmup_step < total) {
         impl_->platform_backend->warmup_step(frame_state,

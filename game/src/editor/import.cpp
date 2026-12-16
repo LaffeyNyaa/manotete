@@ -115,7 +115,7 @@ bool owner_for_preset_voice(core::state &game, import_job &job,
 
     if (job.owner_index != editor.character_index ||
         !editor.presets_modal_open || !target.has_value()) {
-        engine::platform::file::remove(job.target);
+        engine::platform::file::remove_quiet(job.target);
         return false;
     }
 

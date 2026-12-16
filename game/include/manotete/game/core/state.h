@@ -182,6 +182,11 @@ struct character_editor_state {
     std::size_t expression_index = 0;
     std::array<char, data::name_capacity> expression_name{};
     std::array<char, data::path_capacity> expression_sprite{};
+
+    /** Framing the modal edits for this one expression; unchecked means the
+        sprite draws as a humanoid bust. */
+    bool expression_non_humanoid = false;
+
     bool terms_modal_open = false;
     std::vector<data::term> terms_snapshot;
     std::array<char, message_capacity> message{};

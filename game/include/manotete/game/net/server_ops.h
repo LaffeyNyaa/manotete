@@ -108,13 +108,6 @@ void remove_peer(server_state &state, std::size_t index);
     the upload budget stay in step. */
 bool write_resource(server_state &state, server_resource &resource);
 
-/** The group identity of a room presence. */
-std::uint32_t group_key(const message_player &player);
-
-/** Counts the presences standing together in `scene`. */
-std::uint32_t group_members(const server_state &state, std::uint32_t key,
-                            std::int32_t scene);
-
 /** The scene a player is dropped into when it enters the map. */
 std::int32_t spawn_scene(const server_state &state);
 

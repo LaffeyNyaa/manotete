@@ -12,7 +12,9 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/moderation.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_internal.h"
+#include "manotete/game/net/server_standing.h"
 
 namespace manotete::game::net {
 namespace {
@@ -241,11 +243,10 @@ void handle_move(server_state &state, server_peer &peer,
         return;
     }
 
-    for (server_peer &other : state.peers) {
-        if (other.info.stand == peer.id) {
-            other.info.stand = 0;
-        }
-    }
+    /** A move takes only the mover out of its group: where a character stands
+       on the map is not why its companions chose to group with it, so the
+       members it anchored keep standing together under one of themselves. */
+    standing_leave(state, peer.info);
 
     const std::int32_t from_scene = peer.info.scene;
 
@@ -295,6 +296,11 @@ void handle_teleport(server_state &state, server_peer &peer,
         return;
     }
 
+    /** An observer holds no group: nobody may group with it, so this normally
+        changes nothing, but a pointer left over from before it started watching
+        would otherwise strand the members hanging off it. */
+    standing_leave(state, peer.info);
+
     peer.info.scene = scene;
     peer.info.stand = 0;
     broadcast_room(state);
@@ -311,13 +317,8 @@ void handle_stand(server_state &state, server_peer &peer,
     }
 
     if (stand.target == 0 || stand.target == peer.id) {
+        standing_leave(state, peer.info);
         peer.info.stand = 0;
-
-        for (server_peer &other : state.peers) {
-            if (other.info.stand == peer.id) {
-                other.info.stand = 0;
-            }
-        }
 
         broadcast_room(state);
         return;
@@ -326,31 +327,40 @@ void handle_stand(server_state &state, server_peer &peer,
     message_player target{};
 
     if (server_peer *peer_target = peer_find(state, stand.target)) {
-        if (!peer_target->ingame) {
+        /** An observer is invisible to everybody and stands nowhere, so no
+           group may form around it: a client naming one is refused as the menu
+           that hides it is already written. */
+        if (!peer_target->ingame || peer_target->observer) {
             return;
         }
 
         target = peer_target->info;
-    } else {
-        const server_role *role = role_of_virtual(state, stand.target);
-
-        if (role == nullptr || !role->unique || role->holder != 0) {
+    } else if (const server_role *role = role_of_virtual(state, stand.target);
+               role != nullptr) {
+        if (!role->unique || role->holder != 0) {
             return;
         }
 
         target = role->info;
-    }
+    } else if (const server_bot *bot = bot_find(state, stand.target);
+               bot != nullptr) {
+        /** A computer player stands like any other presence: it anchors its
+            group alone, so naming it moves the requester onto the bot's own
+            id, and only a bot that has entered the room holds a place to join.
+         */
+        if (!bot_in_room(bot->status)) {
+            return;
+        }
 
-    if (target.scene != peer.info.scene) {
+        target = bot->info;
+    } else {
         return;
     }
 
-    if (group_members(state, group_key(target), peer.info.scene) >=
-        server_max_group) {
+    if (!standing_join(state, peer, target)) {
         return;
     }
 
-    peer.info.stand = stand.target;
     broadcast_room(state);
 }
 

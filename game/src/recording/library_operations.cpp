@@ -15,6 +15,7 @@
 #include "manotete/game/recording/library_worker.h"
 #include "manotete/game/recording/manifest.h"
 #include "manotete/game/recording/package.h"
+#include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recorder.h"
 
 namespace manotete::game::recording {
@@ -126,6 +127,22 @@ bool import_recording(const std::string &root, mutation_job &job) {
     prune_recordings(root, imported_directory);
     return true;
 }
+
+/** Takes a recording out of the library for good when nothing holds it, and
+    files it in the trash when something does: another window replaying it has
+    those files open on purpose, and deleting under it is what raised a dialog
+    on every later sweep. */
+bool discard_recording(const std::string &root, const std::string &directory) {
+    const bool trashed =
+        trash_recording({.root = root, .directory = directory});
+
+    if (!trashed && !file::remove_tree_quiet(directory)) {
+        return false;
+    }
+
+    sweep_trash(root);
+    return true;
+}
 } // namespace
 
 std::string fallback_message(operation_kind type) {
@@ -148,7 +165,7 @@ void run_mutation(const std::string &root, mutation_job &job) {
         job.ok = rename_recording(root, job);
         break;
     case operation_kind::Remove:
-        job.ok = file::remove_tree(job.directory);
+        job.ok = discard_recording(root, job.directory);
 
         if (!job.ok) {
             fail_job(job, keys::errFileOperation);

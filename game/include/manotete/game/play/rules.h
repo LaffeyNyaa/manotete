@@ -22,6 +22,13 @@ std::uint32_t current_expression(const player &target);
 const std::string &expression_path(const player &target,
                                    std::uint32_t expression);
 
+/** Whether the sprite drawn for one expression keeps the humanoid full-height
+    framing: the expression's own flag decides, and an index the character no
+    longer has — a stale fade against a reloaded list — reads the entry the
+    stage actually draws, while an empty list falls back to the legacy
+    character-level flag. */
+bool expression_humanoid(const player &target, std::uint32_t expression);
+
 /** Where a group of `members` standing sprites places its `slot`-th member.
     A struct so a caller can never hand the slot count where the slot is
     meant. */

@@ -175,7 +175,7 @@ void bot_cap_unfolded(server_bot &bot) {
     /** A line the model has not read yet is never dropped, because the room's
        copy of it would be the only place it existed: the tail is folded into
        the transcript instead, which keeps it inside the conversation the next
-       call sends and lets the compression over the 200K threshold summarize it
+       call sends and lets the compression over the 100K threshold summarize it
        later. The fold that follows then trims only entries the transcript
        already holds. */
     bot_fold_entries(bot);

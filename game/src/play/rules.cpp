@@ -42,6 +42,20 @@ const std::string &expression_path(const player &target,
     return target.character.expressions.at(expression_data).path;
 }
 
+bool expression_humanoid(const player &target, std::uint32_t expression_data) {
+    if (target.character.expressions.empty()) {
+        return target.character.humanoid;
+    }
+
+    const std::size_t count = target.character.expressions.size();
+
+    if (expression_data >= count) {
+        expression_data = static_cast<std::uint32_t>(count - 1);
+    }
+
+    return !target.character.expressions.at(expression_data).non_humanoid;
+}
+
 float standing_x(const standing_layout &group) {
     if (group.members <= 1) {
         return 0.5F;

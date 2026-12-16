@@ -12,7 +12,6 @@ struct edit_metrics {
     float name_top = 0.0F;
     float color_top = 0.0F;
     float gender_top = 0.0F;
-    float humanoid_top = 0.0F;
     float tts_top = 0.0F;
 
     /** Top edge of the preset field row that opens the preset modal. */

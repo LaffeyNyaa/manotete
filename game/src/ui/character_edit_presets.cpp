@@ -90,7 +90,8 @@ void remove_voice_file(core::state &game, std::string_view relative) {
         return;
     }
 
-    engine::platform::file::remove(game.data->path(std::string(relative)));
+    engine::platform::file::remove_quiet(
+        game.data->path(std::string(relative)));
 }
 
 /** Deletes the given stored voice paths that no preset references any more, so

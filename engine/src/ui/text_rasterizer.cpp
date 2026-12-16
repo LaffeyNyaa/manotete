@@ -21,8 +21,6 @@
 
 namespace manotete::engine::ui {
 namespace {
-constexpr int bake_pixels_per_em = 48;
-constexpr int spread_texels = 6;
 constexpr std::uint32_t missing_codepoint = 0x003FU;
 } // namespace
 

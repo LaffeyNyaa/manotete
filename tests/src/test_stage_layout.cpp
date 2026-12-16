@@ -9,6 +9,8 @@ namespace {
 using Catch::Approx;
 
 using manotete::engine::ui::rect;
+using manotete::game::play::expression_humanoid;
+using manotete::game::play::player;
 using manotete::game::play::script_actor_slot;
 using manotete::game::play::standing_x;
 using manotete::game::play::stage_motion::sprite_non_humanoid_height;
@@ -56,6 +58,36 @@ TEST_CASE("script_actor_slot names the side a script position stands on",
         REQUIRE(script_actor_slot({3, 9}) == 2);
         REQUIRE(script_actor_slot({1, 2}) == 1);
         REQUIRE(script_actor_slot({0, 0}) == 0);
+    }
+}
+
+TEST_CASE("expression_humanoid reads the framing of the drawn expression",
+          "[play]") {
+    player target;
+
+    target.character.humanoid = true;
+
+    target.character.expressions = {
+        {.name = "bust", .rel = "", .path = "", .non_humanoid = false},
+        {.name = "object", .rel = "", .path = "", .non_humanoid = true},
+    };
+
+    SECTION("each expression names its own framing") {
+        REQUIRE(expression_humanoid(target, 0));
+        REQUIRE_FALSE(expression_humanoid(target, 1));
+    }
+
+    SECTION("a stale index reads the clamped entry the stage draws") {
+        REQUIRE_FALSE(expression_humanoid(target, 7));
+    }
+
+    SECTION("an empty list falls back to the legacy character flag") {
+        target.character.expressions.clear();
+
+        REQUIRE(expression_humanoid(target, 0));
+
+        target.character.humanoid = false;
+        REQUIRE_FALSE(expression_humanoid(target, 0));
     }
 }
 

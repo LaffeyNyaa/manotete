@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <iterator>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -84,12 +85,75 @@ struct uvs {
 };
 
 constexpr uvs default_uv{};
+
+/** The rectangle of its texture an image covers when cropped into `area`: the
+    whole texture unless the style fills the box and the texture's own ratio
+    differs from it. */
+uvs image_uvs(const rect &area, const image_style &style, float aspect) {
+    uvs result{.u0 = 0.0F, .v0 = 0.0F, .u1 = 1.0F, .v1 = 1.0F};
+
+    if (!style.cover || aspect <= 0.0F || area.w <= 0.0F || area.h <= 0.0F) {
+        return result;
+    }
+
+    const float box_aspect = area.w / area.h;
+
+    if (box_aspect > aspect) {
+        result.v0 = (1.0F - (aspect / box_aspect)) * 0.5F;
+        result.v1 = 1.0F - result.v0;
+    } else if (box_aspect < aspect) {
+        result.u0 = (1.0F - (box_aspect / aspect)) * 0.5F;
+        result.u1 = 1.0F - result.u0;
+    }
+
+    return result;
+}
+
+/** The smallest box holding both sides of a cross-fade, so the single quad the
+    blend draws reaches every pixel either image owns. */
+rect union_area(const rect &earlier, const rect &later) {
+    if (earlier.empty()) {
+        return later;
+    }
+
+    if (later.empty()) {
+        return earlier;
+    }
+
+    const float left = std::min(earlier.x, later.x);
+    const float top = std::min(earlier.y, later.y);
+
+    return {
+        .x = left,
+        .y = top,
+        .w = std::max(earlier.right(), later.right()) - left,
+        .h = std::max(earlier.bottom(), later.bottom()) - top,
+    };
+}
 } // namespace
 
 struct draw_list::impl {
+    /** One recorded pixel blend: the two images, the box each fills, the
+        rectangle of its own texture that box maps onto and the share of the
+        incoming side. It travels with the batch because the shader reads it
+       from the uniform block, not from the vertices. */
+    struct crossfade_pair {
+        gpu::texture_id previous = gpu::texture_none;
+        gpu::texture_id current = gpu::texture_none;
+        rect previous_area;
+        rect current_area;
+        uvs previous_uv;
+        uvs current_uv;
+        float mix = 0.0F;
+    };
+
     struct batch {
         rect clip;
         gpu::texture_id texture = gpu::texture_none;
+
+        /** The blend this batch paints, absent for every ordinary batch. */
+        std::optional<crossfade_pair> blend;
+
         bool text = false;
         std::size_t first = 0;
         std::size_t count = 0;
@@ -137,7 +201,8 @@ struct draw_list::impl {
         return clips.empty() ? viewport : clips.back();
     }
 
-    void record(gpu::texture_id texture, std::size_t first, bool text) {
+    void record(gpu::texture_id texture, std::size_t first, bool text,
+                std::optional<crossfade_pair> blend = std::nullopt) {
         const std::size_t count = indices.size() - first;
 
         if (count == 0) {
@@ -146,7 +211,11 @@ struct draw_list::impl {
 
         const rect clip_area = current_clip();
 
-        if (!batches.empty()) {
+        // A cross-fade never merges with another batch: its rectangles and
+        // weight ride in the uniform block, so one draw can carry only one
+        // pair.
+        if (!batches.empty() && !batches.back().blend.has_value() &&
+            !blend.has_value()) {
             batch &last = batches.back();
 
             if (last.texture == texture && last.text == text &&
@@ -161,6 +230,7 @@ struct draw_list::impl {
         batches.push_back({
             .clip = clip_area,
             .texture = texture,
+            .blend = blend,
             .text = text,
             .first = first,
             .count = count,
@@ -198,6 +268,52 @@ struct draw_list::impl {
         triangle(a, b, c);
         triangle(a, c, d);
         record(texture, first, text);
+    }
+
+    /** Records the one quad a cross-fade paints. Its vertices carry no uv
+        because the shader remaps each side from the pixel position, which also
+        keeps the blend clear of the rounded-box fields the shape path fills. */
+    void blend_quad(const crossfade_pair &pair, const color &tint) {
+        const rect area = union_area(pair.previous_area, pair.current_area);
+        const std::size_t first = indices.size();
+        const auto a = vertex(area.x, area.y, 0.0F, 0.0F, tint);
+        const auto b = vertex(area.right(), area.y, 0.0F, 0.0F, tint);
+        const auto c = vertex(area.right(), area.bottom(), 0.0F, 0.0F, tint);
+        const auto d = vertex(area.x, area.bottom(), 0.0F, 0.0F, tint);
+
+        triangle(a, b, c);
+        triangle(a, c, d);
+        record(pair.current, first, false, pair);
+    }
+
+    /** One blend's uniforms in device pixels, laid out as the shader's own
+       tail: each side's box, each side's rectangle inside its own texture, then
+       the switch and the share of the incoming side. */
+    [[nodiscard]] static std::array<float, gpu::crossfade_param_count>
+    crossfade_params(const crossfade_pair &pair, float scale, float pan,
+                     const point &origin) {
+        return {
+            (pair.previous_area.x + origin.x) * scale,
+            (pair.previous_area.y + origin.y - pan) * scale,
+            pair.previous_area.w * scale,
+            pair.previous_area.h * scale,
+            (pair.current_area.x + origin.x) * scale,
+            (pair.current_area.y + origin.y - pan) * scale,
+            pair.current_area.w * scale,
+            pair.current_area.h * scale,
+            pair.previous_uv.u0,
+            pair.previous_uv.v0,
+            pair.previous_uv.u1,
+            pair.previous_uv.v1,
+            pair.current_uv.u0,
+            pair.current_uv.v0,
+            pair.current_uv.u1,
+            pair.current_uv.v1,
+            1.0F,
+            pair.mix,
+            0.0F,
+            0.0F,
+        };
     }
 
     void shape_quad(const rect &area, const color &top, const color &bottom,
@@ -323,34 +439,57 @@ void draw_list::image(gpu::texture_id texture, const rect &area,
         return;
     }
 
-    float u0 = 0.0F;
-    float v0 = 0.0F;
-    float u1 = 1.0F;
-    float v1 = 1.0F;
-
-    if (style.cover && aspect > 0.0F && area.w > 0.0F && area.h > 0.0F) {
-        const float box_aspect = area.w / area.h;
-
-        if (box_aspect > aspect) {
-            const float visible = aspect / box_aspect;
-            v0 = (1.0F - visible) * 0.5F;
-            v1 = 1.0F - v0;
-        } else if (box_aspect < aspect) {
-            const float visible = box_aspect / aspect;
-            u0 = (1.0F - visible) * 0.5F;
-            u1 = 1.0F - u0;
-        }
-    }
+    const uvs uv = image_uvs(area, style, aspect);
 
     if (!rounded(style.radius)) {
-        impl_->quad(area, style.tint, texture,
-                    {.u0 = u0, .v0 = v0, .u1 = u1, .v1 = v1});
+        impl_->quad(area, style.tint, texture, uv);
+        return;
+    }
+
+    impl_->shape_quad(area, style.tint, style.tint, style.radius, texture, uv,
+                      0.0F);
+}
+
+void draw_list::crossfade(const image_face &previous, const image_face &current,
+                          const image_style &style, float t) {
+    if (style.tint.a == 0) {
+        return;
+    }
+
+    const bool has_previous =
+        previous.texture != gpu::texture_none && !previous.area.empty();
+
+    const bool has_current =
+        current.texture != gpu::texture_none && !current.area.empty();
+
+    // A side that never reached VRAM contributes nothing to a per-pixel blend,
+    // which would leave a hole shaped exactly like it, so the image that is
+    // ready is painted alone; the same holds at either end of the blend, where
+    // one side already owns every pixel and the other would only feather its
+    // edge.
+    if (!has_previous || !has_current || t <= 0.0F || t >= 1.0F) {
+        const bool take_current = has_current && (!has_previous || t >= 1.0F);
+
+        const image_face &ready = take_current ? current : previous;
+
+        if (ready.texture != gpu::texture_none && !ready.area.empty()) {
+            image(ready.texture, ready.area, style, ready.aspect);
+        }
 
         return;
     }
 
-    impl_->shape_quad(area, style.tint, style.tint, style.radius, texture,
-                      {.u0 = u0, .v0 = v0, .u1 = u1, .v1 = v1}, 0.0F);
+    impl_->blend_quad(
+        {
+            .previous = previous.texture,
+            .current = current.texture,
+            .previous_area = previous.area,
+            .current_area = current.area,
+            .previous_uv = image_uvs(previous.area, style, previous.aspect),
+            .current_uv = image_uvs(current.area, style, current.aspect),
+            .mix = t,
+        },
+        style.tint);
 }
 
 void draw_list::glyph(gpu::texture_id texture, const rect &area, float u0,
@@ -565,6 +704,17 @@ void draw_list::draw_chunk_parts(gpu::renderer &gpu, float scale, float pan,
 
             gpu.draw_ui_text_mode(batch.text);
             gpu.draw_ui_clip(clip);
+
+            // Every batch states what it blends, so a plain batch after a
+            // cross-fade cannot inherit its rectangles or its weight.
+            if (batch.blend.has_value()) {
+                const std::array<float, gpu::crossfade_param_count> params =
+                    impl::crossfade_params(*batch.blend, scale, pan, origin);
+
+                gpu.draw_ui_crossfade(batch.blend->previous, params);
+            } else {
+                gpu.draw_ui_crossfade(gpu::texture_none, {});
+            }
 
             if (batch.texture != gpu::texture_none) {
                 gpu.draw_ui_texture(batch.texture);

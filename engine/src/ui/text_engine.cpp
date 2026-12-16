@@ -355,6 +355,10 @@ bool text_engine::prebake_pending() const {
     return state.prebake_done < state.prebake_total;
 }
 
+bool text_engine::prebake_cached() const {
+    return impl_->state.bake_cache.ready;
+}
+
 void text_engine::advance_prebake(std::uint64_t budget_microseconds) {
     drain_glyphs(impl_->state, budget_microseconds);
 }

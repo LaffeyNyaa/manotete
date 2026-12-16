@@ -55,10 +55,37 @@ bool catalog_rel_available(const server_state &state, std::uint32_t owner,
     return entry != nullptr && catalog_available(state, *entry);
 }
 
+/** The room's own cached file of one provided resource, empty while the bytes
+    are still missing. The server catalog answers on the very frame the room
+    holds the file, so a bot's media never waits on the host client's mirror of
+    the catalog, which only catches up a frame or a download later. */
+std::string_view catalog_resource_path(const server_state &state,
+                                       std::uint32_t owner,
+                                       std::string_view rel) {
+    if (rel.empty()) {
+        return {};
+    }
+
+    const server_catalog_entry *entry = catalog_find(state, owner, rel);
+
+    if (entry == nullptr) {
+        return {};
+    }
+
+    const server_resource *resource =
+        state.resource_find(std::as_bytes(std::span(entry->hash)));
+
+    return resource != nullptr && resource->available
+               ? std::string_view{resource->path}
+               : std::string_view{};
+}
+
 /** Reads one character.json into what a bot needs; the name, the persona and
     the expression list go to the brain, the runtime character carries the
     voice data the speech pipeline needs, and the sprites and the voice are
-    verified against the room's catalog before the bot enters. */
+    verified against the room's catalog before the bot enters. An expression
+    with no framing of its own predates the per-expression flag and inherits the
+    character-level one. */
 bool bot_parse_character(bot_character_data &parsed, std::string_view text) {
     const std::optional<character_json> source = parse_character_json(text);
 
@@ -110,15 +137,20 @@ bool bot_parse_character(bot_character_data &parsed, std::string_view text) {
         source->expressions, std::back_inserter(parsed.sprite_rels),
         [](const character_expression_json &item) { return item.sprite; });
 
-    std::ranges::transform(source->expressions,
-                           std::back_inserter(character.expressions),
-                           [](const character_expression_json &item) {
-                               play::expression expression_data;
-                               expression_data.name = item.name;
-                               expression_data.rel = item.sprite;
+    const bool legacy_non_humanoid = !character.humanoid;
 
-                               return expression_data;
-                           });
+    std::ranges::transform(
+        source->expressions, std::back_inserter(character.expressions),
+        [legacy_non_humanoid](const character_expression_json &item) {
+            play::expression expression_data;
+            expression_data.name = item.name;
+            expression_data.rel = item.sprite;
+
+            expression_data.non_humanoid =
+                item.non_humanoid.value_or(legacy_non_humanoid);
+
+            return expression_data;
+        });
 
     character.terms = source->terms;
 
@@ -169,6 +201,20 @@ server_role *bot_held_role(server_state &state, const server_bot &bot) {
     server_role &role = state.roles.at(bot.role_index);
 
     return role.holder == bot.player_id ? &role : nullptr;
+}
+
+void bot_resolve_media_paths(server_state &state, server_bot &bot) {
+    if (bot_media_needs_resolve(bot.character.voice, bot.character.voice_rel)) {
+        bot.character.voice = catalog_resource_path(state, bot.resource_peer,
+                                                    bot.character.voice_rel);
+    }
+
+    for (play::preset &preset : bot.character.presets) {
+        if (bot_media_needs_resolve(preset.voice, preset.voice_rel)) {
+            preset.voice = catalog_resource_path(state, bot.resource_peer,
+                                                 preset.voice_rel);
+        }
+    }
 }
 
 void bot_take_role(server_state &state, server_bot &bot, server_role &role) {
@@ -402,8 +448,8 @@ bool bot_enter(server_state &state, server_bot &bot) {
 
     bot.character.id = bot.character_id;
 
-    bot.character.voice =
-        resource_path(*state.owner, bot.resource_peer, bot.character.voice_rel);
+    bot.character.voice = catalog_resource_path(state, bot.resource_peer,
+                                                bot.character.voice_rel);
 
     /** A preset keeps its recorded voice only where the room can really read
        the file: an unresolvable one leaves the preset unvoiced, and the line
@@ -412,14 +458,8 @@ bool bot_enter(server_state &state, server_bot &bot) {
        the room forever, and marking a voice the room cannot stream would only
        hand the listener silence. */
     for (play::preset &preset : bot.character.presets) {
-        if (preset.voice_rel.empty() ||
-            !catalog_rel_available(state, bot.resource_peer,
-                                   preset.voice_rel)) {
-            continue;
-        }
-
         preset.voice =
-            resource_path(*state.owner, bot.resource_peer, preset.voice_rel);
+            catalog_resource_path(state, bot.resource_peer, preset.voice_rel);
     }
 
     bot_refresh_identity(bot);

@@ -9,6 +9,16 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
+/** One side of a pixel cross-fade: an image, the box it fills and the ratio of
+    the texture it is cropped from. A POD because a call names two of them, and
+    two bare adjacent rectangles would let a call hand the outgoing box to the
+    incoming side. */
+struct image_face {
+    gpu::texture_id texture = gpu::texture_none;
+    rect area;
+    float aspect = 0.0F;
+};
+
 /** Collects the triangles of one frame in dp and submits them to the GPU in a
     single vertex stream, batching runs that share a clip rectangle and a
     texture into one draw call. */
@@ -62,6 +72,17 @@ class draw_list {
         stretches the whole texture into the rectangle. */
     void image(gpu::texture_id texture, const rect &area,
                const image_style &style, float aspect);
+
+    /** Blends two images pixel by pixel over the union of their boxes in one
+        recorded command, so a pixel both pictures cover keeps the weighted mean
+        of their alphas: an expression change then fades only the pixels that
+        really differ and never lets the scene through where both are opaque.
+        `t` is the share of `current`. A side whose texture is not resolved
+       drops out and the other image is painted alone, which is also what a
+       blend pushed fully to either end does. The corners stay square, because
+       one rounded mask cannot follow two different boxes. */
+    void crossfade(const image_face &previous, const image_face &current,
+                   const image_style &style, float t);
 
     /** Paints one glyph from the distance-field text atlas. */
     void glyph(gpu::texture_id texture, const rect &area, float u0, float v0,

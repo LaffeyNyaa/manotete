@@ -117,43 +117,36 @@ void draw_player(core::state &game, frame_state &frame, play_state &state,
                  const play::player &player, float opacity) {
     std::array<stage_image, 2> &images = state.sprites[player.info.id];
 
+    const std::uint32_t current = play::current_expression(player);
+    const std::uint32_t earlier = player.previous_expression.value_or(current);
+
     const bool current_ready = resolve_stage_image(
-        game, play::expression_path(player, play::current_expression(player)),
-        images.at(0));
+        game, play::expression_path(player, current), images.at(0));
 
     const bool has_previous =
         player.previous_expression.has_value() && player.expression_fade < 1.0F;
 
-    const float current_opacity =
-        (has_previous ? player.alpha * player.expression_fade : player.alpha) *
-        opacity;
-
-    const bool show_current =
-        current_ready && current_opacity > sprite_minimum_opacity;
+    bool previous_in_vram = false;
 
     if (has_previous) {
-        const std::uint32_t earlier = player.previous_expression.value();
-
-        const bool previous_ready = resolve_stage_image(
+        previous_in_vram = resolve_stage_image(
             game, play::expression_path(player, earlier), images.at(1));
-
-        const float previous_opacity =
-            (show_current ? player.alpha
-                          : player.alpha * (1.0F - player.expression_fade)) *
-            opacity;
-
-        if (previous_ready && previous_opacity > sprite_minimum_opacity) {
-            draw_sprite(frame, images.at(1),
-                        {.center_x = player.x, .opacity = previous_opacity},
-                        player.character.humanoid);
-        }
     }
 
-    if (show_current) {
-        draw_sprite(frame, images.at(0),
-                    {.center_x = player.x, .opacity = current_opacity},
-                    player.character.humanoid);
-    }
+    stage_sprite_pair sprites{
+        .previous = previous_in_vram ? images.at(1).texture : texture_none,
+        .current = current_ready ? images.at(0).texture : texture_none,
+        .previous_width = images.at(1).width,
+        .previous_height = images.at(1).height,
+        .current_width = images.at(0).width,
+        .current_height = images.at(0).height,
+        .paint = {.center_x = player.x, .opacity = player.alpha * opacity},
+        .previous_humanoid = play::expression_humanoid(player, earlier),
+        .current_humanoid = play::expression_humanoid(player, current),
+        .fade = player.expression_fade,
+    };
+
+    stage_sprite_change(frame.draw, frame.viewport, sprites);
 }
 
 /** Freezes the stage exactly as drawn, with the live scene and the fade opacity
@@ -172,8 +165,9 @@ void capture_stage(play_state &state, const play::room &room, float opacity) {
             continue;
         }
 
-        const std::string &path =
-            play::expression_path(player, play::current_expression(player));
+        const std::uint32_t expression = play::current_expression(player);
+
+        const std::string &path = play::expression_path(player, expression);
 
         if (path.empty()) {
             continue;
@@ -188,7 +182,7 @@ void capture_stage(play_state &state, const play::room &room, float opacity) {
         sprite.path = path;
         sprite.x = player.x;
         sprite.alpha = player.alpha * opacity;
-        sprite.humanoid = player.character.humanoid;
+        sprite.humanoid = play::expression_humanoid(player, expression);
 
         ++used;
     }
@@ -291,46 +285,38 @@ void advance_script_actors(play_state &state, float dt) {
     }
 }
 
-/** Draws the cast with the cross-fade and the slide it carries from the line
-    before, the previous image first so a changed expression dissolves. */
+/** Draws the cast, blending an expression change pixel by pixel and sliding
+   each actor into the place the line before left it. */
 void draw_script_actors(frame_state &frame, play_state &state) {
     for (const play_script_actor &actor : state.script_actors) {
+        const bool has_previous =
+            actor.previous.has_value() && actor.expression_fade < 1.0F;
+
+        const stage_image *earlier =
+            has_previous ? &actor.previous.value() : nullptr;
+
+        const bool previous_ready =
+            earlier != nullptr && earlier->texture != texture_none &&
+            earlier->width > 0.0F && earlier->height > 0.0F;
+
         const bool current_ready = actor.image.texture != texture_none &&
                                    actor.image.width > 0.0F &&
                                    actor.image.height > 0.0F;
 
-        const bool has_previous =
-            actor.previous.has_value() && actor.expression_fade < 1.0F;
+        stage_sprite_pair sprites{
+            .previous = previous_ready ? earlier->texture : texture_none,
+            .current = current_ready ? actor.image.texture : texture_none,
+            .previous_width = earlier != nullptr ? earlier->width : 0.0F,
+            .previous_height = earlier != nullptr ? earlier->height : 0.0F,
+            .current_width = actor.image.width,
+            .current_height = actor.image.height,
+            .paint = {.center_x = actor.x, .opacity = actor.alpha},
+            .previous_humanoid = actor.previous_humanoid,
+            .current_humanoid = actor.humanoid,
+            .fade = actor.expression_fade,
+        };
 
-        const float current_opacity =
-            (has_previous ? actor.alpha * actor.expression_fade : actor.alpha);
-
-        const bool show_current =
-            current_ready && current_opacity > sprite_minimum_opacity;
-
-        if (has_previous) {
-            const stage_image &previous = actor.previous.value();
-
-            const bool previous_ready = previous.texture != texture_none &&
-                                        previous.width > 0.0F &&
-                                        previous.height > 0.0F;
-
-            const float previous_opacity =
-                actor.alpha *
-                (show_current ? 1.0F - actor.expression_fade : 1.0F);
-
-            if (previous_ready && previous_opacity > sprite_minimum_opacity) {
-                draw_sprite(frame, previous,
-                            {.center_x = actor.x, .opacity = previous_opacity},
-                            actor.previous_humanoid);
-            }
-        }
-
-        if (show_current) {
-            draw_sprite(frame, actor.image,
-                        {.center_x = actor.x, .opacity = current_opacity},
-                        actor.humanoid);
-        }
+        stage_sprite_change(frame.draw, frame.viewport, sprites);
     }
 }
 

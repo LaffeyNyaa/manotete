@@ -687,6 +687,10 @@ bool context::font_prebake_pending() const {
     return impl_->text.prebake_pending();
 }
 
+bool context::font_prebake_cached() const {
+    return impl_->text.prebake_cached();
+}
+
 bool context::splash_frame(int width, int height, int pixel_width,
                            int pixel_height, splash_phase phase, float progress,
                            bool done) {

@@ -91,9 +91,14 @@ std::string log_directory() {
 }
 
 std::string log_file_name(const calendar &stamp) {
-    return std::format("{:04}{:02}{:02}-{:02}{:02}{:02}.log", stamp.year,
-                       stamp.month, stamp.day, stamp.hour, stamp.minute,
-                       stamp.second);
+    /* The token keeps two windows launched in the same second apart: both would
+       otherwise append to one file and interleave their lines. The timestamp
+       stays the fixed-width prefix, so the newest-first name sort that keeps
+       the most recent files is unaffected. */
+    return std::format("{:04}{:02}{:02}-{:02}{:02}{:02}-{:03}-{}.log",
+                       stamp.year, stamp.month, stamp.day, stamp.hour,
+                       stamp.minute, stamp.second, stamp.millisecond,
+                       platform::file::random_token(6));
 }
 
 /** Removes every log file older than the newest `max_log_files` of them. */
@@ -136,7 +141,7 @@ void prune_logs(const std::string &directory, const std::string &current) {
                               if (name == current) {
                                   return;
                               }
-                              platform::file::remove(
+                              platform::file::remove_quiet(
                                   platform::file::join(directory, name));
                           });
 }

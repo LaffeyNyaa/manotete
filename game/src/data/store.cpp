@@ -71,6 +71,79 @@ bool write_document(const std::string &path,
 
     return true;
 }
+
+/** The hidden holding folder under one library root, mirroring the recording
+    library's trash: the scan's glob never reaches into it, so a folder parked
+    there leaves the library at once whatever becomes of its bytes. */
+constexpr std::string_view library_trash_name = ".trash";
+
+/** One library folder to discard: its root, the folder name and the resolved
+    directory; bundled so a root and a folder can never trade places. */
+struct library_folder {
+    std::string root;
+    std::string name;
+    std::string directory;
+};
+
+/** Takes a library folder out of the library, silently when another window
+    holds it: deleting under a second process is what used to raise a
+    file-error dialog while half-emptying the folder, so the folder is renamed
+    into the hidden trash first and the tree removed from there on a best
+    effort. A rename that fails — the folder itself is held, not just a file
+    inside — keeps the library entry untouched, because discarding it would
+    resurrect the folder on the next launch; the warning `rename` logs is the
+    only trace. */
+bool discard_library_folder(const library_folder &folder) {
+    if (!engine::platform::file::is_directory(folder.directory)) {
+        return true;
+    }
+
+    const std::string trash =
+        engine::platform::file::join(folder.root, library_trash_name);
+
+    const bool can_stage = engine::platform::file::is_directory(trash) ||
+                           engine::platform::file::make_dir(trash);
+
+    if (!can_stage) {
+        return false;
+    }
+
+    const std::string staged = engine::platform::file::join(
+        trash, engine::platform::file::random_token(8) + "." + folder.name);
+
+    if (!engine::platform::file::rename(folder.directory, staged)) {
+        return false;
+    }
+
+    // Leftover bytes of a still-held file wait in the trash for a later sweep;
+    // they are invisible to the library and cost nothing to retry.
+    std::ignore = engine::platform::file::remove_tree_quiet(staged);
+
+    return true;
+}
+
+/** Empties a root's trash; an entry another process still holds is left for
+    the next launch, which is what keeps a second window's open files from
+    feeding an error dialog at every startup. */
+void sweep_library_trash(const std::string &root) {
+    const std::string trash =
+        engine::platform::file::join(root, library_trash_name);
+
+    if (!engine::platform::file::is_directory(trash)) {
+        return;
+    }
+
+    for (const std::string &entry : engine::platform::file::entries(
+             trash, "*", engine::platform::file::entry_filter::All)) {
+        const std::string path = engine::platform::file::join(trash, entry);
+
+        if (engine::platform::file::is_directory(path)) {
+            std::ignore = engine::platform::file::remove_tree_quiet(path);
+        } else {
+            std::ignore = engine::platform::file::remove_quiet(path);
+        }
+    }
+}
 } // namespace
 
 struct store::impl {
@@ -83,6 +156,9 @@ struct store::impl {
 
 store::store(const std::string &user) : impl_(std::make_unique<impl>()) {
     impl_->user_dir = user;
+    sweep_library_trash(engine::platform::file::join(user, "characters"));
+    sweep_library_trash(engine::platform::file::join(user, "maps"));
+    sweep_library_trash(engine::platform::file::join(user, "scripts"));
     load_characters(*this);
     load_maps(*this);
     load_scripts(*this);
@@ -141,7 +217,6 @@ bool store::character_save(const character &character_data) const {
     root.update({{"color", color}});
 
     root.update({{"gender", static_cast<int>(character_data.gender)}});
-    root.update({{"humanoid", character_data.humanoid}});
 
     root.update(
         {{"tts_language", static_cast<int>(character_data.speech_language)}});
@@ -158,6 +233,7 @@ bool store::character_save(const character &character_data) const {
             nlohmann::ordered_json item;
             item.update({{"name", expression_data.name}});
             item.update({{"sprite", expression_data.sprite}});
+            item.update({{"non_humanoid", expression_data.non_humanoid}});
             return item;
         });
 
@@ -202,8 +278,11 @@ bool store::character_delete(std::size_t index) {
         return false;
     }
 
-    if (!engine::platform::file::remove_tree(
-            character_dir(impl_->characters.at(index)))) {
+    if (!discard_library_folder({
+            .root = path("characters"),
+            .name = impl_->characters.at(index).id,
+            .directory = character_dir(impl_->characters.at(index)),
+        })) {
         return false;
     }
 
@@ -329,7 +408,11 @@ bool store::map_delete(std::size_t index) {
         return false;
     }
 
-    if (!engine::platform::file::remove_tree(map_dir(items.at(index)))) {
+    if (!discard_library_folder({
+            .root = path("maps"),
+            .name = items.at(index).id,
+            .directory = map_dir(items.at(index)),
+        })) {
         impl_->scripts = scripts;
 
         for (const std::size_t script_index : affected) {
@@ -487,8 +570,11 @@ bool store::script_delete(std::size_t index) {
         return false;
     }
 
-    if (!engine::platform::file::remove_tree(
-            script_dir(impl_->scripts.at(index)))) {
+    if (!discard_library_folder({
+            .root = path("scripts"),
+            .name = impl_->scripts.at(index).id,
+            .directory = script_dir(impl_->scripts.at(index)),
+        })) {
         return false;
     }
 

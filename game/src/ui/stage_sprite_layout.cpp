@@ -1,9 +1,38 @@
 #include "manotete/game/ui/stage_sprite_layout.h"
 
+#include <cstdint>
+
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/play/stage_motion.h"
 
 namespace manotete::game::ui {
+namespace {
+constexpr engine::ui::color sprite_blend_tint{
+    .r = 255,
+    .g = 255,
+    .b = 255,
+    .a = 255,
+};
+
+/** The ratio a sprite box is sized by; a side with no size yet counts as
+   square, since nothing of it reaches the screen. */
+float face_aspect(float width, float height) {
+    return height <= 0.0F ? 1.0F : width / height;
+}
+
+/** A sprite's box is already sized by its own texture, so the blend crops
+   nothing inside it and passes no ratio to crop by. */
+engine::ui::image_face sprite_face(const engine::ui::rect &viewport,
+                                   const sprite_fit &fit, bool humanoid,
+                                   engine::gpu::texture_id texture) {
+    return {
+        .texture = texture,
+        .area = stage_sprite_box(viewport, fit, humanoid),
+        .aspect = 0.0F,
+    };
+}
+} // namespace
+
 engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
                                   const sprite_fit &fit, bool humanoid) {
     float aspect = fit.aspect;
@@ -37,5 +66,43 @@ engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
         .w = width,
         .h = height,
     };
+}
+
+void stage_sprite_change(engine::ui::draw_list *draw,
+                         const engine::ui::rect &viewport,
+                         const stage_sprite_pair &sprites) {
+    const bool has_previous = sprites.previous != engine::gpu::texture_none;
+    const bool has_current = sprites.current != engine::gpu::texture_none;
+
+    // Only the one-sided fades scale the sprite's alpha: a blend leaves the
+    // weight to the shader, so the two images keep their own opacity where they
+    // differ.
+    const float opacity = has_previous && !has_current
+                              ? sprites.paint.opacity * (1.0F - sprites.fade)
+                              : sprites.paint.opacity;
+
+    if (opacity <= play::stage_motion::sprite_minimum_opacity) {
+        return;
+    }
+
+    engine::ui::image_style style;
+    style.tint = sprite_blend_tint.scaled_alpha(opacity);
+    style.cover = false;
+
+    const sprite_fit earlier{
+        .center_x = sprites.paint.center_x,
+        .aspect = face_aspect(sprites.previous_width, sprites.previous_height),
+    };
+
+    const sprite_fit later{
+        .center_x = sprites.paint.center_x,
+        .aspect = face_aspect(sprites.current_width, sprites.current_height),
+    };
+
+    draw->crossfade(
+        sprite_face(viewport, earlier, sprites.previous_humanoid,
+                    sprites.previous),
+        sprite_face(viewport, later, sprites.current_humanoid, sprites.current),
+        style, sprites.fade);
 }
 } // namespace manotete::game::ui

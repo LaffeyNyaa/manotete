@@ -74,6 +74,13 @@ recording::library_result settle(recording::library &library) {
     REQUIRE_FALSE(library.busy());
     return library.take_result();
 }
+
+/** Where a second window's activity lock for `directory` would sit, so that a
+    fixture can hold a recording without a second process. */
+std::string lock_file(const std::string &directory) {
+    return file::join(directory,
+                      std::string(recording::lock_file_prefix) + "beat");
+}
 } // namespace
 
 TEST_CASE("recording library lists, prunes and edits", "[recording]") {
@@ -133,5 +140,43 @@ TEST_CASE("recording library lists, prunes and edits", "[recording]") {
         settle(library);
         REQUIRE_FALSE(file::is_directory(many.at(3)));
         REQUIRE(file::is_directory(many.back()));
+    }
+
+    SECTION("a recording another window holds is left alone") {
+        const std::string held =
+            mk(root, "held", {.start_ms = 7000, .duration_ms = 5000});
+
+        const std::string writing =
+            mk(root, "writing", {.start_ms = 8000, .duration_ms = 5000}, false);
+
+        const std::string held_lock = lock_file(held);
+        const std::string writing_lock = lock_file(writing);
+
+        REQUIRE(file::write_text(held_lock, "manotete\n"));
+        REQUIRE(file::write_text(writing_lock, "manotete\n"));
+
+        library.refresh();
+        settle(library);
+        REQUIRE(library.entries().size() == 2);
+
+        /* The repair pass that normally turns a journal into a finished
+           recording stays away from a directory someone is writing. */
+        REQUIRE(library.entries().at(1).name == "writing");
+        REQUIRE(library.entries().at(1).meta.duration_ms == 0);
+
+        library.prune_short({});
+        settle(library);
+        REQUIRE(file::is_directory(held));
+
+        REQUIRE(file::remove_quiet(held_lock));
+        library.prune_short({});
+        settle(library);
+        REQUIRE_FALSE(file::is_directory(held));
+        REQUIRE(file::is_directory(recording::trash_directory(root)));
+
+        library.refresh();
+        settle(library);
+        REQUIRE(library.entries().size() == 1);
+        REQUIRE(library.entries().at(0).name == "writing");
     }
 }

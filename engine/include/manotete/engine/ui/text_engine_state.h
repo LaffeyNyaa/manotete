@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "manotete/engine/gpu/renderer.h"
+#include "manotete/engine/ui/font_bake_cache.h"
 #include "manotete/engine/ui/font_set.h"
 #include "manotete/engine/ui/text_atlas.h"
 #include "manotete/engine/ui/text_layout.h"
@@ -40,6 +41,7 @@ struct text_engine_state {
     text_rasterizer rasterizer;
     text_atlas atlas;
     text_prebaker prebaker;
+    font_bake_cache bake_cache;
     std::unordered_map<std::uint64_t, text_glyph> glyphs;
     std::unordered_map<std::uint64_t, layout_cache_entry> layouts;
     std::vector<std::uint32_t> prebake_codepoints;

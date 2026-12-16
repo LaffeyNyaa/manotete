@@ -106,6 +106,11 @@ std::string read_text(const std::string &path);
 bool write(const std::string &path, const void *data, std::size_t size);
 bool write_text(const std::string &path, std::string_view text);
 
+/** The form of `write_text` for a file whose loss degrades the game instead of
+    breaking it: an activity lock, a staging sibling. It logs a warning and
+    files no failure, so a full or read-only disk opens no dialog per retry. */
+bool write_text_quiet(const std::string &path, std::string_view text);
+
 /** A sibling temporary file keeps an interrupted save from truncating the
     previous copy; a failed write or rename throws with the path. */
 void write_atomic(const std::string &path, const void *data, std::size_t size);
@@ -142,12 +147,29 @@ bool remove(const std::string &path);
     `remove`. */
 bool remove_tree(const std::string &path);
 
+/** The form of `remove` for an entry another process can legitimately hold: a
+    staged temporary file, a trashed recording a second window is still reading.
+    It logs a warning and files no failure, because skipping such an entry is
+    the intended outcome rather than something to bother the player with. */
+bool remove_quiet(const std::string &path);
+
+/** The whole-tree form of `remove_quiet`. A half-deleted tree left by a refusal
+    stays out of the error dialog for the same reason. */
+bool remove_tree_quiet(const std::string &path);
+
 /** Renames `from` to `to`. Callers use it for staging swaps they roll back
     themselves when this fails, so it logs a warning instead of opening the
     error dialog that `write` and `remove` feed. */
 bool rename(const std::string &from, const std::string &to);
 
 bool make_dir(const std::string &path);
+
+/** Creates exactly one directory level and reports false, filing nothing, when
+    it already exists. `make_dir` succeeds on an existing directory, so this is
+    the only atomic answer to "did I just claim this name, or did another
+    process get here first". */
+bool make_dir_exclusive(const std::string &path);
+
 std::string join(std::string_view directory, std::string_view name);
 } // namespace manotete::engine::platform::file
 

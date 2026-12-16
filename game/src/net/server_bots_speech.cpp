@@ -21,6 +21,7 @@
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_internal.h"
 #include "manotete/game/net/server_internal.h"
+#include "manotete/game/net/server_standing.h"
 #include "manotete/game/play/voice_rules.h"
 
 namespace manotete::game::net {
@@ -526,11 +527,10 @@ void bot_move(server_state &state, server_bot &bot, std::int32_t scene) {
         return;
     }
 
-    for (server_peer &other : state.peers) {
-        if (other.info.stand == bot.player_id) {
-            other.info.stand = 0;
-        }
-    }
+    /** A move takes only the bot out of its group, exactly as a player's does:
+        the people who stood with it keep standing together re-anchored onto
+        one of themselves instead of being scattered to singletons. */
+    standing_leave(state, bot.info);
 
     const std::int32_t from_scene = bot.info.scene;
 

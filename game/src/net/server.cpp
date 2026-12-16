@@ -21,6 +21,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server_internal.h"
+#include "manotete/game/net/server_standing.h"
 
 namespace manotete::game::net {
 bool upload_budget_fits(std::size_t used, std::size_t bytes) {
@@ -480,6 +481,7 @@ void broadcast_room(server_state &state) {
 void remove_peer(server_state &state, std::size_t index) {
     server_peer &peer = state.peers.at(index);
     const std::uint32_t id = peer.id;
+    const message_player departed = peer.info;
 
     /** Only a peer standing in the map was one the bots could perceive, so a
         member lost on the join screen or while loading was never there. */
@@ -526,11 +528,12 @@ void remove_peer(server_state &state, std::size_t index) {
 
     state.peers.erase(state.peers.begin() + static_cast<std::ptrdiff_t>(index));
 
-    for (server_peer &other : state.peers) {
-        if (other.info.stand == id) {
-            other.info.stand = 0;
-        }
-    }
+    /** Whoever stood with the departing player keeps standing with the rest of
+        its group: a member lost to a disconnect or a kick hands the group to
+       one of the members that remain instead of dissolving it. A player that
+       held a unique role already handed its group to the character's presence
+       above. */
+    standing_leave(state, departed);
 
     /** A computer player still waiting for this peer's character can never
         finish syncing, so it leaves through the ordinary removal path and its

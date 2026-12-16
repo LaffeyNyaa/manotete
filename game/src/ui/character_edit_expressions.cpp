@@ -40,6 +40,7 @@ using engine::ui::widget_key;
 
 constexpr float preview_height = 220.0F;
 constexpr float expression_panel_width = 460.0F;
+constexpr float checkbox_size = 24.0F;
 
 void open_expression_modal(core::state &game, character_state &view,
                            bool is_new, std::size_t index) {
@@ -51,6 +52,7 @@ void open_expression_modal(core::state &game, character_state &view,
     editor.expression_index = index;
     editor.expression_name.at(0) = '\0';
     editor.expression_sprite.at(0) = '\0';
+    editor.expression_non_humanoid = false;
     editor.message.at(0) = '\0';
 
     if (!is_new && entry != nullptr && index < entry->expressions.size()) {
@@ -58,6 +60,9 @@ void open_expression_modal(core::state &game, character_state &view,
 
         store_text(editor.expression_sprite,
                    entry->expressions.at(index).sprite);
+
+        editor.expression_non_humanoid =
+            entry->expressions.at(index).non_humanoid;
     }
 
     view.gender_open = false;
@@ -95,12 +100,15 @@ void apply_expression_modal(core::state &game) {
     }
 
     if (editor.expression_is_new) {
-        entry->expression_add(editor.expression_name.data(),
-                              editor.expression_sprite.data());
+        data::expression &item = entry->expression_add(
+            editor.expression_name.data(), editor.expression_sprite.data());
+
+        item.non_humanoid = editor.expression_non_humanoid;
     } else if (editor.expression_index < entry->expressions.size()) {
         data::expression &item = entry->expressions.at(editor.expression_index);
         item.name = editor.expression_name.data();
         item.sprite = editor.expression_sprite.data();
+        item.non_humanoid = editor.expression_non_humanoid;
     }
 
     std::ignore = game.data->character_save(*entry);
@@ -121,6 +129,7 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
 
     const float body_content = 8.0F + engine::ui::row_height + body_gap +
                                preview_height + body_gap +
+                               engine::ui::row_height + body_gap +
                                engine::ui::row_height + message_block;
 
     const float height = dialog_content_top + body_content + message_gap +
@@ -235,10 +244,41 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
                           engine::i18n::key::filterImages, "jpg;jpeg;png;webp");
     }
 
+    const float framing_top = import_box.bottom() + body_gap;
+    const row_boxes framing_row = split_row(track, framing_top);
+
+    field_label(
+        frame, framing_row.label,
+        engine::i18n::tr(engine::i18n::key::expressionNonHumanoidSprite),
+        alpha);
+
+    const widget_id framing_row_id = widget_key("expression-framing-row");
+
+    if (engine::ui::pressable(frame, framing_row_id,
+                              {
+                                  .x = content.x,
+                                  .y = framing_top,
+                                  .w = track_width,
+                                  .h = engine::ui::row_height,
+                              },
+                              frame.state(framing_row_id), true)) {
+        editor.expression_non_humanoid = !editor.expression_non_humanoid;
+    }
+
+    const rect framing_box{
+        .x = framing_row.control.x,
+        .y = framing_top + ((engine::ui::row_height - checkbox_size) * 0.5F),
+        .w = checkbox_size,
+        .h = checkbox_size,
+    };
+
+    engine::ui::checkbox(frame, widget_key("expression-framing"), framing_box,
+                         editor.expression_non_humanoid, true, alpha);
+
     if (has_message) {
         const rect message_box{
             .x = content.x,
-            .y = import_box.bottom() + body_gap,
+            .y = framing_box.bottom() + body_gap,
             .w = track_width,
             .h = message_line,
         };

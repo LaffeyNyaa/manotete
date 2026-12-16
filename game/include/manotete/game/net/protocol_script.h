@@ -9,9 +9,10 @@
 namespace manotete::game::net {
 /** One actor the host staged for the running script line: the sprite file it
     resolved from the host's own libraries, the position (0 center, 1 left, 2
-    right) and whether the sprite is a humanoid bust. The client maps `sprite`
-    to the file its content cache already holds, so staging a line never needs
-    the script or its bound map on the client. */
+    right) and whether that sprite is a humanoid bust, which the host takes from
+    the staged expression's own framing. The client maps `sprite` to the file
+   its content cache already holds, so staging a line never needs the script or
+   its bound map on the client. */
 struct message_script_actor {
     std::array<char, rel_capacity> sprite{};
     std::uint32_t position = 0;

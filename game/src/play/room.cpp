@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -98,6 +99,79 @@ bool listed(const player &member) {
     return member.info.joined != 0 && member.info.virtual_role == 0;
 }
 
+bool standing_counts(const net::message_player &presence) {
+    return presence.in_game != 0 && presence.observer == 0;
+}
+
+std::uint32_t standing_anchor(const net::message_player &presence) {
+    if (presence.stand != 0 && presence.stand != presence.id) {
+        return presence.stand;
+    }
+
+    return presence.id;
+}
+
+std::size_t standing_group_size(std::span<const net::message_player> room,
+                                std::uint32_t anchor, std::int32_t scene) {
+    return static_cast<std::size_t>(std::ranges::count_if(
+        room, [anchor, scene](const net::message_player &presence) {
+            return standing_counts(presence) && presence.scene == scene &&
+                   standing_anchor(presence) == anchor;
+        }));
+}
+
+std::uint32_t standing_join_anchor(std::span<const net::message_player> room,
+                                   const net::message_player &moving,
+                                   const net::message_player &target,
+                                   std::size_t limit) {
+    if (!standing_counts(moving) || !standing_counts(target) ||
+        target.scene != moving.scene) {
+        return 0;
+    }
+
+    const std::uint32_t anchor = standing_anchor(target);
+
+    if (standing_anchor(moving) == anchor) {
+        return anchor;
+    }
+
+    if (standing_group_size(room, anchor, moving.scene) >= limit) {
+        return 0;
+    }
+
+    return anchor;
+}
+
+std::uint32_t standing_leave_anchor(std::span<const net::message_player> room,
+                                    const net::message_player &departing) {
+    const std::uint32_t anchor = standing_anchor(departing);
+
+    if (anchor != departing.id) {
+        return 0;
+    }
+
+    std::uint32_t adopt = 0;
+
+    for (const net::message_player &presence : room) {
+        if (presence.id == departing.id || !standing_counts(presence) ||
+            presence.scene != departing.scene ||
+            standing_anchor(presence) != anchor) {
+            continue;
+        }
+
+        if (adopt == 0 || presence.id < adopt) {
+            adopt = presence.id;
+        }
+    }
+
+    return adopt;
+}
+
+std::uint32_t standing_adopted(const net::message_player &companion,
+                               std::uint32_t adopt) {
+    return companion.id == adopt ? 0 : adopt;
+}
+
 player *room::player_by_id(std::uint32_t id) {
     const auto found = std::ranges::find(
         players, id, [](const player &member) { return member.info.id; });
@@ -138,11 +212,7 @@ std::string_view room::scene_image(int scene_index) const {
 }
 
 std::uint32_t room::group_key(const player &member) {
-    if (member.info.stand != 0 && member.info.stand != member.info.id) {
-        return member.info.stand;
-    }
-
-    return member.info.id;
+    return standing_anchor(member.info);
 }
 
 bool room::same_group(const player &first, const player &second) {

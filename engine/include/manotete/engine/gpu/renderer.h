@@ -27,6 +27,16 @@ enum class pipeline : std::uint8_t {
 inline constexpr texture_id texture_none = 0;
 inline constexpr std::uint64_t max_texture_bytes = 256ULL * 1024ULL * 1024ULL;
 
+/** The tail of the ui shader's fragment block, as that block lays it out in
+    memory: each side's box and its rectangle inside its own texture, four
+   floats apiece, then the flag that switches the blend on followed by the share
+   of the incoming side and the two spare slots of that vec4. */
+inline constexpr std::size_t crossfade_param_count = 20;
+
+/** The sampled slot a cross-fade binds its outgoing image to; the ui shader
+    declares its second sampler at the same binding. */
+inline constexpr std::uint32_t crossfade_slot = 2;
+
 /** One interface vertex. The shape fields carry the rounded rectangle a pixel
     is masked against; they stay zero for text and for plain quads. */
 struct vertex {
@@ -153,6 +163,13 @@ class renderer {
         resolved binds a transparent fallback so nothing is painted with a
         stale texture. UI batches share the one sampled slot. */
     void draw_ui_texture(texture_id id);
+
+    /** Binds the outgoing image of a pixel cross-fade and feeds the blend:
+        `params` is the layout `crossfade_param_count` describes. An empty span
+        turns the cross-fade path off again, which every ordinary batch asks
+       for; an id that is no longer resolved binds the transparent fallback, so
+       that side paints nothing. */
+    void draw_ui_crossfade(texture_id previous, std::span<const float> params);
 
     void draw_ui_triangles(std::size_t first_index, std::uint32_t count);
 

@@ -442,6 +442,9 @@ void apply_parsed_presets(session &session_data, const session_player &player,
     }
 }
 
+/** Copies the expressions over and resolves each sprite against its provider's
+    catalog. An expression whose document names no framing predates the
+    per-expression flag and inherits the character-level one. */
 void apply_parsed_expressions(const session &session_data,
                               const session_player &player,
                               const character_json &parsed,
@@ -450,11 +453,15 @@ void apply_parsed_expressions(const session &session_data,
 
     std::ranges::transform(
         parsed.expressions, std::back_inserter(character_data.expressions),
-        [&session_data, &player](const character_expression_json &source) {
+        [&session_data, &player,
+         &character_data](const character_expression_json &source) {
             session_expression target;
 
             target.name = source.name;
             target.rel = source.sprite;
+
+            target.non_humanoid =
+                source.non_humanoid.value_or(!character_data.humanoid);
 
             target.path = resource_path(session_data,
                                         player.info.resource_owner, target.rel);
@@ -576,10 +583,11 @@ void parse_character_expressions(const json &root, character_json &parsed) {
             continue;
         }
 
-        parsed.expressions.push_back({
-            .name = std::move(name),
-            .sprite = std::move(sprite),
-        });
+        character_expression_json expression_data;
+        expression_data.name = std::move(name);
+        expression_data.sprite = std::move(sprite);
+        json_bool(item, "non_humanoid", &expression_data.non_humanoid);
+        parsed.expressions.push_back(std::move(expression_data));
     }
 }
 

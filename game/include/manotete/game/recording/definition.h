@@ -42,13 +42,16 @@ struct map_definition {
 };
 
 /** One character seen during a recording. Expression sprites are relative to
-    the recording's assets directory. */
+    the recording's assets directory, and each expression carries its own
+   framing. `humanoid` is the character-level legacy framing a package wrote
+   before the flag moved per expression: it is still read so an old package
+   replays as it recorded, and it serves as the fallback for an expression that
+   names none. */
 struct character_definition {
     std::string id;
     std::string name;
     std::array<std::uint8_t, 3> color{};
 
-    /** Whether the sprites show as humanoid busts instead of whole pictures. */
     bool humanoid = true;
 
     std::vector<play::expression> expressions;

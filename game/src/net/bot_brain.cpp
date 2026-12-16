@@ -20,9 +20,10 @@ namespace {
 using nlohmann::json;
 
 /** The prompt occupancy at which a conversation must be summarized before it
-    is sent again: the provider's window holds 200K tokens, and a prompt that
-    already reached it fails the call instead of answering. */
-constexpr std::uint32_t bot_context_token_limit = 200000;
+    is sent again: a prompt that reaches the provider's 200K-token window
+    fails the call instead of answering, so the room compresses at half that
+    window and never lets a conversation grow near the failure point. */
+constexpr std::uint32_t bot_context_token_limit = 100000;
 
 /** The scene index whose folded display name matches `name`, or nothing; an
     empty name never resolves, so a missing argument reads as unknown. */
@@ -881,7 +882,11 @@ std::vector<std::int32_t> bot_path_to_scene(const data::map &map_data,
 }
 
 std::uint32_t bot_thinking_budget(std::string_view model) {
-    return model == "qwen4-max" ? 0U : 200000U;
+    return model == "qwen4-max" ? 0U : 32000U;
+}
+
+bool bot_media_needs_resolve(std::string_view path, std::string_view rel) {
+    return path.empty() && !rel.empty();
 }
 
 bool bot_context_needs_compression(std::uint32_t prompt_tokens) {

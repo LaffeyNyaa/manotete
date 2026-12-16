@@ -16,6 +16,7 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bots_internal.h"
 #include "manotete/game/net/server_internal.h"
+#include "manotete/game/net/server_standing.h"
 
 namespace manotete::game::net {
 namespace {
@@ -172,6 +173,12 @@ void bot_remove(server_state &state, std::uint32_t player_id) {
         roles_release(state, state.roles.at(bot->role_index));
     }
 
+    /** The group the removed bot anchored survives it the way a person's does:
+        a held unique role above already handed its members to the character's
+        presence, so this only re-keys groups with nothing to inherit them onto
+        one of the remaining members, and a kick never scatters them. */
+    standing_leave(state, bot->info);
+
     /** The admin windows learn the row is gone the same way they learned it
         exists: one statistics message, this time with the removed status. */
     message_bot_state removed = bot_state_of(*bot);
@@ -252,6 +259,11 @@ void bot_update(server_state &state) {
     for (server_bot &bot : state.bots) {
         if (bot.status == bot_status::Joined ||
             bot.status == bot_status::Thinking) {
+            /** The voice and preset paths self-heal every frame the way a
+                human player's character does, so a recording that reached the
+                room after the bot entered still reaches its speech. */
+            bot_resolve_media_paths(state, bot);
+
             if (!script_running) {
                 bot_speech_update(state, bot);
             }

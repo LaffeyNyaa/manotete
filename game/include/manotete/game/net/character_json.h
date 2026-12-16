@@ -12,10 +12,12 @@
 
 namespace manotete::game::net {
 /** One expression a character.json lists, still relative to the character's
-    own directory. */
+    own directory. An absent flag means the document predates the per-expression
+    framing, so the caller falls back to the character-level one. */
 struct character_expression_json {
     std::string name;
     std::string sprite;
+    std::optional<bool> non_humanoid;
 };
 
 /** A color field with one present flag per channel, because a JSON array may

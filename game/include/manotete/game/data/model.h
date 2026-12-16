@@ -49,6 +49,9 @@ enum class tts_language : std::uint8_t {
 struct expression {
     std::string name;
     std::string sprite;
+
+    /** Whether this sprite is a whole picture rather than a humanoid bust. */
+    bool non_humanoid = false;
 };
 
 /** A single translation term applied before speech synthesis. */
@@ -82,7 +85,8 @@ struct character {
     std::array<std::uint8_t, 3> color{};
     gender_kind gender = gender_kind::Female;
 
-    /** Whether the sprites show as humanoid busts instead of whole pictures. */
+    /** Legacy character-level framing, kept only until the stages switch to the
+        per-expression flag; `expression::non_humanoid` is authoritative. */
     bool humanoid = true;
 
     tts_language speech_language = tts_language::Original;

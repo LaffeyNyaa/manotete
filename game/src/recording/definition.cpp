@@ -207,6 +207,14 @@ bool character_from_line(std::string_view line, character_definition &out) {
             play::expression expression_data;
             expression_data.name = expression_name->get<std::string>();
             expression_data.rel = sprite->get<std::string>();
+
+            expression_data.non_humanoid = !result.humanoid;
+
+            if (!fields::read_boolean(item, "non_humanoid",
+                                      expression_data.non_humanoid)) {
+                return false;
+            }
+
             result.expressions.push_back(std::move(expression_data));
         }
     }
@@ -360,17 +368,17 @@ bool append_character_definition(const std::string &directory,
 
     root.update({{"color", color}});
 
-    root.update({{"humanoid", value.humanoid}});
-
     json expressions = json::array();
 
-    std::ranges::transform(value.expressions, std::back_inserter(expressions),
-                           [](const play::expression &expression_data) {
-                               json item;
-                               item.update({{"name", expression_data.name}});
-                               item.update({{"sprite", expression_data.rel}});
-                               return item;
-                           });
+    std::ranges::transform(
+        value.expressions, std::back_inserter(expressions),
+        [](const play::expression &expression_data) {
+            json item;
+            item.update({{"name", expression_data.name}});
+            item.update({{"sprite", expression_data.rel}});
+            item.update({{"non_humanoid", expression_data.non_humanoid}});
+            return item;
+        });
 
     root.update({{"expressions", std::move(expressions)}});
 

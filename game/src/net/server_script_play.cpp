@@ -138,7 +138,9 @@ const data::character *resolve_speaker(const character_cast &cast,
 }
 
 /** One actor entry resolved against the library; nothing when the character
-    was deleted since the script was written. */
+    was deleted since the script was written. The staged framing is the matched
+    expression's own; an actor whose expression the library lost keeps the
+    character-level legacy flag. */
 std::optional<server_script_actor>
 flatten_actor(const character_cast &cast, const data::script_actor &actor) {
     const auto found = cast.find(actor.character_id);
@@ -159,6 +161,7 @@ flatten_actor(const character_cast &cast, const data::script_actor &actor) {
         if (expression_data.name == actor.expression ||
             expression_data.sprite == actor.expression) {
             staged_actor.sprite = expression_data.sprite;
+            staged_actor.humanoid = !expression_data.non_humanoid;
             break;
         }
     }

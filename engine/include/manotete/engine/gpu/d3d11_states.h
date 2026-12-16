@@ -57,6 +57,11 @@ class d3d11_states {
     /** Whether the next geometry samples distance fields as glyph coverage. */
     void set_text_mode(bool sdf);
 
+    /** Feeds the cross-fade part of the fragment block: the blend weight
+       followed by the two boxes and the two texture rectangles. An empty span
+       turns the path off again, which every ordinary batch asks for. */
+    void set_crossfade(std::span<const float> params);
+
     void bind_texture(const texture_binding &binding);
 
     void draw(state &frame_state, std::size_t first_index, std::uint32_t count);

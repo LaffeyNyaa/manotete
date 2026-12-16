@@ -384,16 +384,16 @@ package_result stage_script_import(const data::store &data,
     }
 
     if (!assemble_import(temporary_dir, payloads, imported, destination)) {
-        engine::platform::file::remove_tree(temporary_dir);
+        engine::platform::file::remove_tree_quiet(temporary_dir);
         return fail(engine::i18n::key::scriptErrorLoad);
     }
 
     if (!commit_import(data, temporary_dir, payloads, destination)) {
-        engine::platform::file::remove_tree(temporary_dir);
+        engine::platform::file::remove_tree_quiet(temporary_dir);
         return fail(engine::i18n::key::scriptErrorSave);
     }
 
-    engine::platform::file::remove_tree(temporary_dir);
+    engine::platform::file::remove_tree_quiet(temporary_dir);
 
     document = std::move(imported);
     imported_id = destination;

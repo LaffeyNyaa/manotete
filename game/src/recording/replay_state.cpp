@@ -85,6 +85,7 @@ play::character make_character(const std::string &directory,
             play::expression converted;
             converted.name = source.name;
             converted.rel = source.rel;
+            converted.non_humanoid = source.non_humanoid;
             converted.path = resolve_asset(directory, source.rel);
             return converted;
         });

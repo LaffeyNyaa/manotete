@@ -46,7 +46,7 @@ class temp_file {
 
     ~temp_file() {
         if (!path_.empty()) {
-            engine::platform::file::remove(path_);
+            engine::platform::file::remove_quiet(path_);
         }
     }
 
@@ -73,7 +73,7 @@ class temp_directory {
 
     ~temp_directory() {
         if (!path_.empty()) {
-            engine::platform::file::remove_tree(path_);
+            engine::platform::file::remove_tree_quiet(path_);
         }
     }
 
@@ -486,7 +486,15 @@ bool import_archive(const std::string &source, const std::string &root,
         return fail(error, engine::i18n::key::packageErrorImport);
     }
 
-    const std::string unique = unique_recording_name(root, recording);
+    /* Creating the directory is the only way to reserve its name: a second
+       window importing the same package takes the next counter instead of
+       extracting into the recording this one is building. */
+    const std::string unique = claim_recording_directory(root, recording);
+
+    if (unique.empty()) {
+        return fail(error, engine::i18n::key::packageErrorImport);
+    }
+
     const std::string target = engine::platform::file::join(root, unique);
     const std::string staging = engine::platform::file::temp_path(target);
 
@@ -514,6 +522,12 @@ bool import_archive(const std::string &source, const std::string &root,
     }
 
     std::error_code rename_code;
+
+    /* The reservation is released only now: a rename onto a directory that
+       still exists fails on Windows, and an importer that lost the name in the
+       meantime reports instead of overwriting what won it. */
+    engine::platform::file::remove_tree_quiet(target);
+
     fs::rename(native_path(staging), native_path(target), rename_code);
 
     if (rename_code) {

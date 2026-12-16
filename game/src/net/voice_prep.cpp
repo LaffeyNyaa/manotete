@@ -8,6 +8,7 @@
 #include "manotete/game/assets/voice.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/net/server.h"
 #include "manotete/game/net/session.h"
 
 namespace manotete::game::net {
@@ -79,6 +80,17 @@ void voice_prep_queue(session &session_data) {
 
     for (const session_player &player : session_data.players) {
         submit(session_data, *model, sample_path(session_data, player));
+    }
+
+    /** The computer players speak through this same worker on the host, so
+        their samples warm the clone cache too; without this a bot's first
+        utterance waited on a clone that only started lazily mid-synthesis. */
+    if (session_data.server_state != nullptr) {
+        for (const server_bot &bot : session_data.server_state->bots) {
+            if (bot_in_room(bot.status)) {
+                submit(session_data, *model, bot.character.voice);
+            }
+        }
     }
 }
 

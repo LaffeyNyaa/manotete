@@ -68,8 +68,23 @@ void encode_speech(voice_job &job, std::vector<std::int16_t> &pcm,
 
     engine::platform::file::make_dir(job.voice_dir_abs);
 
-    engine::media::encode_mp3(job.voice_abs, floats.data(), floats.size(),
-                              sample_rate);
+    /* Encoding lands on a staging sibling and becomes the voice only once the
+       whole file is there: a second window that is playing this preset would
+       otherwise read an mp3 whose header has not been written yet. */
+    const std::string staged = engine::platform::file::temp_path(job.voice_abs);
+
+    try {
+        engine::media::encode_mp3(staged, floats.data(), floats.size(),
+                                  sample_rate);
+    } catch (...) {
+        engine::platform::file::remove_quiet(staged);
+        throw;
+    }
+
+    if (!engine::platform::file::rename(staged, job.voice_abs)) {
+        engine::platform::file::remove_quiet(staged);
+        job.error = failure::Asset;
+    }
 }
 
 /** Opens the local translation session a job that chose the local backend
