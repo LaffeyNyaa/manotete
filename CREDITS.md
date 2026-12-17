@@ -16,8 +16,8 @@ developer machine and is not redistributed.
 
 Every component's license text is stored byte for byte in its own file under
 [`licenses/`](licenses/), named after the component (`sdl.txt`, `freetype.txt`, …); the
-`About the Game` page inside the game shows exactly those files, together with the
-written offer of [SOURCE_OFFER.md](SOURCE_OFFER.md).
+`About the Game` page inside the game shows the stored text of every component that ships
+inside each build, together with the written offer of [SOURCE_OFFER.md](SOURCE_OFFER.md).
 
 ## Runtime libraries (shipped)
 

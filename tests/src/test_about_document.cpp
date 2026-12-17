@@ -1,10 +1,13 @@
 #include <string>
+#include <string_view>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/game/about/document.h"
 
 namespace {
+using manotete::game::about::embedded_license_present;
+using manotete::game::about::embedded_license_text;
 using manotete::game::about::format_license;
 using manotete::game::about::format_markdown;
 } // namespace
@@ -54,5 +57,23 @@ TEST_CASE("about documents fold license text and markdown to plain prose") {
 
         REQUIRE(format_markdown("LGPL-2.0 \u00A76 allows that.") ==
                 "LGPL-2.0 Sec. 6 allows that.");
+    }
+
+    SECTION("embedded documents round-trip out of the compressed arena") {
+        REQUIRE(embedded_license_present("LICENSE.txt"));
+        REQUIRE_FALSE(embedded_license_present("nope.txt"));
+
+        const std::string_view license = embedded_license_text("LICENSE.txt");
+        const std::size_t title = license.find_first_not_of(' ');
+
+        REQUIRE(license.substr(title).starts_with(
+            "GNU AFFERO GENERAL PUBLIC LICENSE"));
+
+        REQUIRE(license.size() > 10000);
+
+        const std::string_view offer = embedded_license_text("SOURCE_OFFER.md");
+        REQUIRE(offer.starts_with("# Source Offer"));
+
+        REQUIRE(embedded_license_text("nope.txt").empty());
     }
 }

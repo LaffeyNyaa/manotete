@@ -2,11 +2,19 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/utf8.h"
+#include "manotete/engine/platform/archive.h"
+#include "manotete/game/about/licenses_embedded.h"
 
 namespace manotete::game::about {
 namespace {
@@ -323,6 +331,103 @@ void append_markdown_folded(std::string &out, std::string_view text) {
 
     stream.flush();
 }
+
+/** The About documents arrive as one raw DEFLATE arena so the binary carries
+    their compressed bytes; the arena inflates on the first text request, which
+    is exactly when the pane first builds a document, and then lives for the
+    process because the pane may re-show any row at any time. */
+class embedded_documents {
+  public:
+    [[nodiscard]] static bool contains(std::string_view file) {
+        return find(file).has_value();
+    }
+
+    std::string_view text(std::string_view file) {
+        const auto entry = find(file);
+
+        if (!entry.has_value()) {
+            return {};
+        }
+
+        if (!ensure_loaded()) {
+            return {};
+        }
+
+        const std::size_t end = entry->offset + entry->raw_size;
+
+        if (end > arena_.size()) {
+            return {};
+        }
+
+        const std::span<const std::uint8_t> slice =
+            std::span<const std::uint8_t>{arena_}.subspan(entry->offset,
+                                                          entry->raw_size);
+
+        return std::string_view{
+            std::bit_cast<const char *>(
+                std::bit_cast<std::uintptr_t>(slice.data())),
+            slice.size(),
+        };
+    }
+
+  private:
+    struct document_ref {
+        std::size_t offset = 0;
+        std::size_t raw_size = 0;
+    };
+
+    static std::optional<document_ref> find(std::string_view file) {
+        const std::span table{
+            static_cast<const embedded_license *>(embedded_licenses),
+            embedded_license_count,
+        };
+
+        const auto found = std::ranges::find_if(
+            table, [file](const auto &entry) { return entry.file == file; });
+
+        if (found == table.end()) {
+            return {};
+        }
+
+        return document_ref{
+            .offset = found->offset,
+            .raw_size = found->raw_size,
+        };
+    }
+
+    bool ensure_loaded() {
+        if (failed_) {
+            return false;
+        }
+
+        if (!arena_.empty()) {
+            return true;
+        }
+
+        const engine::core::const_byte_span blob{
+            std::as_bytes(
+                std::span{static_cast<const unsigned char *>(licenses_blob),
+                          licenses_blob_size}),
+        };
+
+        failed_ = !engine::platform::archive::raw_inflate(
+            blob, licenses_raw_size, arena_);
+
+        if (failed_) {
+            arena_.clear();
+        }
+
+        return !failed_;
+    }
+
+    std::vector<std::uint8_t> arena_;
+    bool failed_ = false;
+};
+
+embedded_documents &documents() {
+    static embedded_documents instance;
+    return instance;
+}
 } // namespace
 
 std::string format_license(std::string_view text) {
@@ -356,5 +461,13 @@ std::string format_markdown(std::string_view text) {
     append_reflowed(reflowed, flattened);
 
     return reflowed;
+}
+
+std::string_view embedded_license_text(std::string_view file) {
+    return documents().text(file);
+}
+
+bool embedded_license_present(std::string_view file) {
+    return embedded_documents::contains(file);
 }
 } // namespace manotete::game::about

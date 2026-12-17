@@ -5,7 +5,6 @@
 #include <cmath>
 #include <cstddef>
 #include <iterator>
-#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,7 +15,6 @@
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/about/document.h"
-#include "manotete/game/about/licenses_embedded.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/screen.h"
@@ -171,21 +169,25 @@ constexpr std::array<license_row, 18> license_rows = {
     },
 };
 
-std::string_view license_body(std::string_view file) {
-    const std::span<const about::embedded_license> licenses{
-        static_cast<const about::embedded_license *>(about::embedded_licenses),
-        about::embedded_license_count};
+/** The rows this build actually carries: platform filtering leaves the license
+    text of a component that ships nowhere out of the binary, and its row
+    disappears with it. Positions index into `license_rows`. */
+struct license_row_order {
+    std::array<std::size_t, std::size(license_rows)> index{};
+    std::size_t count = 0;
+};
 
-    const auto entry = std::ranges::find_if(
-        licenses, [file](const about::embedded_license &item) {
-            return item.file == file;
-        });
+license_row_order visible_license_rows() {
+    license_row_order order;
 
-    if (entry == licenses.end()) {
-        return {};
+    for (std::size_t row = 0; row < license_rows.size(); ++row) {
+        if (about::embedded_license_present(license_rows.at(row).file)) {
+            order.index.at(order.count) = row;
+            ++order.count;
+        }
     }
 
-    return entry->text;
+    return order;
 }
 
 /** The document height measured at `width`; the pane remeasures only when the
@@ -252,10 +254,11 @@ void draw_version(frame_state &frame, const rect &box,
 /** Routes the transition between documents: the pane fades out first, the
     document is swapped only while it is invisible, and the new one fades back
     in. A row picked during the fade only moves the target, so the pane always
-    ends on the latest choice instead of restarting for each click. */
-void update_document(about_state &state) {
-    const int wanted = std::clamp(
-        state.selected, 0, static_cast<int>(std::size(license_rows)) - 1);
+    ends on the latest choice instead of restarting for each click. Selection is
+    in visible-row order, so the bound tracks the rows this build carries. */
+void update_document(about_state &state, const license_row_order &order) {
+    const int wanted =
+        std::clamp(state.selected, 0, static_cast<int>(order.count) - 1);
 
     if (state.document_phase == about_document_phase::Out &&
         state.document_fade.settled()) {
@@ -288,11 +291,11 @@ void update_document(about_state &state) {
     }
 }
 
-void build_document(about_state &state) {
-    const license_row &row =
-        license_rows.at(static_cast<std::size_t>(state.document));
+void build_document(about_state &state, const license_row_order &order) {
+    const license_row &row = license_rows.at(
+        order.index.at(static_cast<std::size_t>(state.document)));
 
-    const std::string_view body = license_body(row.file);
+    const std::string_view body = about::embedded_license_text(row.file);
 
     state.document_text = row.markdown ? about::format_markdown(body)
                                        : about::format_license(body);
@@ -424,7 +427,8 @@ void draw_about(core::state &game) {
     const rect left_inner = left_panel.inset(panel_padding);
     const rect right_inner = right_panel.inset(panel_padding);
 
-    const std::size_t count = std::size(license_rows);
+    const license_row_order order = visible_license_rows();
+    const std::size_t count = order.count;
 
     if (state.selected < 0 || std::cmp_greater_equal(state.selected, count)) {
         state.selected = 0;
@@ -470,7 +474,7 @@ void draw_about(core::state &game) {
         }
 
         if (draw_row(frame, widget_key("about-row", index), row,
-                     i18n::tr(license_rows.at(index).key),
+                     i18n::tr(license_rows.at(order.index.at(index)).key),
                      std::cmp_equal(index, state.selected))) {
             state.selected = static_cast<int>(index);
         }
@@ -483,17 +487,17 @@ void draw_about(core::state &game) {
     draw_version(frame, version_box, game.version);
 
     advance_fade(frame, state.document_fade);
-    update_document(state);
+    update_document(state, order);
 
     if (!state.document_ready) {
-        build_document(state);
+        build_document(state, order);
         reset_text_scroll(frame, state);
     }
 
     const float alpha = state.document_fade.alpha();
 
-    const license_row &row =
-        license_rows.at(static_cast<std::size_t>(state.document));
+    const license_row &row = license_rows.at(
+        order.index.at(static_cast<std::size_t>(state.document)));
 
     const float document_width = right_inner.w;
 

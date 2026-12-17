@@ -1,12 +1,12 @@
 # Source Offer
 
 This file lives in the repository root. No package carries separate license files: the desktop
-archives and the Android APK alike compile every license text into the binary, where the `About the
-Game` screen shows them, together with this file's text as its own `Source Offer` document (its
-Markdown folded away while drawing), and the complete corresponding source is published with each
-release through GitHub's source archives of the tagged commit. This file records
-where the complete corresponding source of what the shipped binaries contain can be obtained, and
-the written offer that the licenses of those parts require.
+archives and the Android APK alike compile the texts of the components that ship inside each binary
+into it, where the `About the Game` screen shows them, together with this file's text as its own
+`Source Offer` document (its Markdown folded away while drawing), and the complete corresponding
+source is published with each release through GitHub's source archives of the tagged commit. This
+file records where the complete corresponding source of what the shipped binaries contain can be
+obtained, and the written offer that the licenses of those parts require.
 
 ## 1. This project (GNU AGPL-3.0-or-later)
 
@@ -63,10 +63,10 @@ into the game, so a modified LAME can be substituted by rebuilding.
 ## 3. Other third-party parts
 
 The remaining linked libraries are permissively licensed (zlib, BSD-3-Clause, MIT, Apache-2.0,
-`curl`, CC0-1.0); their texts live in [`licenses/`](licenses/) and are shown on the `About the
-Game` page, which is what those licenses ask for. Their sources are the upstream projects named in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) at the versions recorded there, and each one is
-reachable from the vcpkg baseline pinned in `vcpkg.json`.
+`curl`, CC0-1.0); their texts live in [`licenses/`](licenses/), and the `About the Game` page of each
+build shows those of the libraries that ship inside it, which is what those licenses ask for. Their
+sources are the upstream projects named in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) at the
+versions recorded there, and each one is reachable from the vcpkg baseline pinned in `vcpkg.json`.
 
 The AI model is not part of this project's source; it is a quantized copy of the upstream weights
 published at <https://huggingface.co/LaffeyNyaa/manotete>, whose model card and `NOTICE.md`

@@ -1,0 +1,24 @@
+Let a statically linked SDL3 build force the dynapi switch off.
+
+Upstream forbids overriding SDL_DYNAMIC_API from the command line on purpose,
+but a static link has no library to dlopen: the forwarding table costs roughly
+100 KB of the executable and, because it references every *_REAL entry point,
+it also drags every subsystem object into the link even when nothing calls it.
+
+diff --git a/src/dynapi/SDL_dynapi.h b/src/dynapi/SDL_dynapi.h
+--- a/src/dynapi/SDL_dynapi.h
++++ b/src/dynapi/SDL_dynapi.h
+@@ -35,10 +35,10 @@
+    updated SDL can transparently take advantage of them, but your program will
+    not without this feature. Think hard before turning it off.
+ */
+-#ifdef SDL_DYNAMIC_API // Tried to force it on the command line?
+-#error Nope, you have to edit this file to force this off.
+-#endif
++/* Overlay patch: the port may force the switch off from the command line.
++   A static link has no library to dlopen, so the forwarding table would only
++   cost size and one indirect call per entry point. */
+ 
+ #ifdef SDL_PLATFORM_APPLE
+ #include "TargetConditionals.h"
+ #endif

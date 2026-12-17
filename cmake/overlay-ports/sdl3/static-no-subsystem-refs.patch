@@ -1,0 +1,254 @@
+Several subsystems this overlay builds out get pulled back into the link through
+references that upstream never guarded.  Every one of them is a call the library
+makes into a subsystem it just disabled, so the calling code cannot be reached in a
+build with the option off, yet the reference keeps the whole subsystem alive in the
+archive.  Each site below is wrapped in the macro that already names the option, so
+a build with the subsystem enabled is byte-for-byte the upstream code.
+
+The macros come from SDL itself: define_sdl_subsystem() registers every subsystem in
+SDL_SUBSYSTEMS, the loop in CMakeLists.txt turns each disabled one into
+SDL_<NAME>_DISABLED, and include/build_config/SDL_build_config.h.cmake publishes it
+to every translation unit through SDL_internal.h.  SDL_TRAY_DUMMY is set instead when
+no real tray backend was compiled in, which is what SDL_TRAY=OFF produces.
+
+1. src/SDL_utils.c pulls in the private joystick header only to call
+   SDL_GetGamepadTypeFromVIDPID() from SDL_CreateDeviceName().  The video layer uses
+   SDL_utils.c, so that call dragged the joystick core, the gamepad table,
+   controller_type, the Steam virtual gamepad, SDL_guid, SDL_crc16 and the sensor core
+   into every executable.  Without the joystick subsystem no device can be enumerated
+   and the lookup can only answer SDL_GAMEPAD_TYPE_UNKNOWN, so keep that fallback.
+
+2. src/video/SDL_video.c implements the texture-backed window framebuffer on top of
+   the 2D render API.  Its five helpers and the SDL_DestroyWindow() cleanup referenced
+   the renderer without checking SDL_RENDER_DISABLED.  Guard them the way
+   src/render/SDL_render.c guards its own entry points, and keep
+   SDL_SetWindowTextureVSync() defined because video/SDL_video_c.h declares it for the
+   renderer.
+
+3. src/SDL.c: SDL_QuitRender() runs inside the SDL_VIDEO_DISABLED block without
+   checking SDL_RENDER_DISABLED.  It only walks the renderer list, and with rendering
+   off SDL_CreateRendererWithProperties() and SDL_CreateSoftwareRenderer() both fail
+   before they can add to it, so the loop is empty.  Guarding the call is what lets
+   the render core leave the link once item 2 is in place.
+
+4. src/SDL.c, src/events/SDL_events.c and src/events/SDL_windowevents.c: four tray
+   hooks in SDL_Quit(), in the event pump maintenance and in the last-window-close
+   check reference the subsystem without checking anything.  There is no
+   SDL_TRAY_DISABLED for them because tray is not in the published macro list, but
+   SDL_TRAY_DUMMY is the build's own way of saying no real backend was compiled in.
+   With that backend SDL_CreateTray() fails before SDL_RegisterTray(), so active_trays
+   stays zero: SDL_UpdateTrays() has an empty body, SDL_HasActiveTrays() is false and
+   SDL_CleanupTrays() returns at its first check, which makes the guards no-ops.  The
+   tray entry points stay defined by the dummy backend, so a dynamic build and its
+   dispatch table are untouched, and one of the sites sits under SDL_PLATFORM_UNIX and
+   only matters for the Linux triplet.
+
+Upstream note: none of these sites carries a guard in SDL 3.4.20.  Line numbers drift
+fast here, so on every bump re-read SDL_utils.c SDL_CreateDeviceName(), the
+SDL_CreateWindowTexture() family and the SDL_DestroyWindow() cleanup,
+SDL_QuitSubSystem(), SDL_Quit(), SDL_PumpEventsInternal() and the tray poll interval
+in SDL_events_get_polling_interval(), and the last window close in
+SDL_SendWindowEvent(); drop whichever hunk upstream has guarded by then.
+
+diff --git a/src/SDL.c b/src/SDL.c
+--- a/src/SDL.c
++++ b/src/SDL.c
+@@ -653,7 +653,9 @@ void SDL_QuitSubSystem(SDL_InitFlags flags)
+ #ifndef SDL_VIDEO_DISABLED
+     if (flags & SDL_INIT_VIDEO) {
+         if (SDL_ShouldQuitSubsystem(SDL_INIT_VIDEO)) {
++#ifndef SDL_RENDER_DISABLED
+             SDL_QuitRender();
++#endif
+             SDL_VideoQuit();
+             SDL_VideoThreadID = 0;
+             // video implies events
+@@ -711,7 +713,9 @@ void SDL_Quit(void)
+     SDL_HelperWindowDestroy();
+ #endif
+     SDL_QuitSubSystem(SDL_ALL_SUBSYSTEM_FLAGS);
++#ifndef SDL_TRAY_DUMMY
+     SDL_CleanupTrays();
++#endif
+ 
+ #ifdef SDL_USE_LIBDBUS
+     SDL_DBus_Quit();
+diff --git a/src/SDL_utils.c b/src/SDL_utils.c
+--- a/src/SDL_utils.c
++++ b/src/SDL_utils.c
+@@ -24,7 +24,9 @@
+ #include <unistd.h>
+ #endif
+ 
++#ifndef SDL_JOYSTICK_DISABLED
+ #include "joystick/SDL_joystick_c.h" // For SDL_GetGamepadTypeFromVIDPID()
++#endif
+ 
+ #ifdef SDL_PLATFORM_EMSCRIPTEN
+ #include <emscripten.h>
+@@ -529,6 +531,7 @@ char *SDL_CreateDeviceName(Uint16 vendor, Uint16 product, const char *vendor_nam
+         name = SDL_strdup(product_name);
+     } else if (vendor || product) {
+         // Couldn't find a controller name, try to give it one based on device type
++#ifndef SDL_JOYSTICK_DISABLED
+         switch (SDL_GetGamepadTypeFromVIDPID(vendor, product, NULL, true)) {
+         case SDL_GAMEPAD_TYPE_XBOX360:
+             name = SDL_strdup("Xbox 360 Controller");
+@@ -559,6 +562,16 @@ char *SDL_CreateDeviceName(Uint16 vendor, Uint16 product, const char *vendor_nam
+             }
+             break;
+         }
++#else
++        /* A build without the joystick subsystem can never enumerate a device, so
++           this lookup could only ever answer SDL_GAMEPAD_TYPE_UNKNOWN: keep just its
++           fallback branch and leave the private joystick header out of this file. */
++        len = (6 + 1 + 6 + 1);
++        name = (char *)SDL_malloc(len);
++        if (name) {
++            (void)SDL_snprintf(name, len, "0x%.4x/0x%.4x", vendor, product);
++        }
++#endif
+     } else if (default_name) {
+         name = SDL_strdup(default_name);
+     }
+diff --git a/src/events/SDL_events.c b/src/events/SDL_events.c
+--- a/src/events/SDL_events.c
++++ b/src/events/SDL_events.c
+@@ -1488,7 +1488,9 @@ void SDL_PumpEventMaintenance(void)
+ 
+     SDL_UpdateCursorAnimation();
+ 
++#ifndef SDL_TRAY_DUMMY
+     SDL_UpdateTrays();
++#endif
+ 
+     SDL_SendPendingSignalEvents(); // in case we had a signal handler fire, etc.
+ }
+@@ -1578,11 +1580,13 @@ static Sint64 SDL_events_get_polling_interval(void)
+ #endif
+ 
+ #ifdef SDL_PLATFORM_UNIX
++#ifndef SDL_TRAY_DUMMY
+     if (SDL_HasActiveTrays()) {
+         // Tray events on *nix platforms run separately from window system events, and need periodic polling
+         poll_intervalNS = SDL_min(poll_intervalNS, TRAY_POLL_INTERVAL_NS);
+     }
+ #endif
++#endif
+ 
+ #ifdef SDL_USE_LIBDBUS
+     // Wake periodically to pump DBus events
+diff --git a/src/events/SDL_windowevents.c b/src/events/SDL_windowevents.c
+--- a/src/events/SDL_windowevents.c
++++ b/src/events/SDL_windowevents.c
+@@ -304,7 +304,11 @@ bool SDL_SendWindowEvent(SDL_Window *window, SDL_EventType windowevent, int data
+         }
+     }
+ 
+-    if (windowevent == SDL_EVENT_WINDOW_CLOSE_REQUESTED && window_is_topmost && !SDL_HasActiveTrays()) {
++    if (windowevent == SDL_EVENT_WINDOW_CLOSE_REQUESTED && window_is_topmost
++#ifndef SDL_TRAY_DUMMY
++        && !SDL_HasActiveTrays()
++#endif
++    ) {
+         int count = window ? 0 : 1;
+         for (SDL_Window *n = _this->windows; n; n = n->next) {
+             if (!n->parent && !(n->flags & SDL_WINDOW_HIDDEN)) {
+diff --git a/src/video/SDL_video.c b/src/video/SDL_video.c
+--- a/src/video/SDL_video.c
++++ b/src/video/SDL_video.c
+@@ -304,6 +304,7 @@ static Uint32 SDL_DefaultGraphicsBackends(SDL_VideoDevice *_this)
+ 
+ static bool SDL_CreateWindowTexture(SDL_VideoDevice *_this, SDL_Window *window, SDL_PixelFormat *format, void **pixels, int *pitch)
+ {
++#ifndef SDL_RENDER_DISABLED
+     SDL_PropertiesID props = SDL_GetWindowProperties(window);
+     SDL_WindowTextureData *data = (SDL_WindowTextureData *)SDL_GetPointerProperty(props, SDL_PROP_WINDOW_TEXTUREDATA_POINTER, NULL);
+     const bool transparent = (window->flags & SDL_WINDOW_TRANSPARENT) ? true : false;
+@@ -457,10 +458,15 @@ static bool SDL_CreateWindowTexture(SDL_VideoDevice *_this, SDL_Window *window,
+     SDL_SetRenderViewport(data->renderer, NULL);
+ 
+     return true;
++#else
++    SDL_SetError("SDL not built with rendering support");
++    return false;
++#endif
+ }
+ 
+ bool SDL_SetWindowTextureVSync(SDL_VideoDevice *_this, SDL_Window *window, int vsync)
+ {
++#ifndef SDL_RENDER_DISABLED
+     SDL_WindowTextureData *data;
+ 
+     data = (SDL_WindowTextureData *)SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_TEXTUREDATA_POINTER, NULL);
+@@ -471,10 +477,15 @@ bool SDL_SetWindowTextureVSync(SDL_VideoDevice *_this, SDL_Window *window, int v
+         return false;
+     }
+     return SDL_SetRenderVSync(data->renderer, vsync);
++#else
++    SDL_SetError("SDL not built with rendering support");
++    return false;
++#endif
+ }
+ 
+ static bool SDL_GetWindowTextureVSync(SDL_VideoDevice *_this, SDL_Window *window, int *vsync)
+ {
++#ifndef SDL_RENDER_DISABLED
+     SDL_WindowTextureData *data;
+ 
+     data = (SDL_WindowTextureData *)SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_TEXTUREDATA_POINTER, NULL);
+@@ -485,10 +496,15 @@ static bool SDL_GetWindowTextureVSync(SDL_VideoDevice *_this, SDL_Window *window
+         return false;
+     }
+     return SDL_GetRenderVSync(data->renderer, vsync);
++#else
++    SDL_SetError("SDL not built with rendering support");
++    return false;
++#endif
+ }
+ 
+ static bool SDL_UpdateWindowTexture(SDL_VideoDevice *_this, SDL_Window *window, const SDL_Rect *rects, int numrects)
+ {
++#ifndef SDL_RENDER_DISABLED
+     SDL_WindowTextureData *data;
+     SDL_Rect rect;
+     void *src;
+@@ -517,6 +533,10 @@ static bool SDL_UpdateWindowTexture(SDL_VideoDevice *_this, SDL_Window *window,
+         SDL_RenderPresent(data->renderer);
+     }
+     return true;
++#else
++    SDL_SetError("SDL not built with rendering support");
++    return false;
++#endif
+ }
+ 
+ static void SDL_DestroyWindowTexture(SDL_VideoDevice *_this, SDL_Window *window)
+@@ -525,12 +545,14 @@ static void SDL_DestroyWindowTexture(SDL_VideoDevice *_this, SDL_Window *window)
+     if (SDL_HasProperty(props, SDL_PROP_WINDOW_TEXTUREDATA_POINTER)) {
+         SDL_WindowTextureData *data = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_TEXTUREDATA_POINTER, NULL);
+ 
++#ifndef SDL_RENDER_DISABLED
+         if (data->texture) {
+             SDL_DestroyTexture(data->texture);
+         }
+         if (data->renderer) {
+             SDL_DestroyRenderer(data->renderer);
+         }
++#endif
+         SDL_free(data->pixels);
+         SDL_free(data);
+ 
+@@ -4530,10 +4552,12 @@ void SDL_DestroyWindow(SDL_Window *window)
+ 
+     SDL_DestroyWindowSurface(window);
+ 
++#ifndef SDL_RENDER_DISABLED
+     SDL_Renderer *renderer = SDL_GetRenderer(window);
+     if (renderer) {
+         SDL_DestroyRendererWithoutFreeing(renderer);
+     }
++#endif
+ 
+     // Restore video mode, etc.
+     SDL_UpdateFullscreenMode(window, SDL_FULLSCREEN_OP_LEAVE, true);

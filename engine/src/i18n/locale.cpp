@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <cstddef>
 #include <iterator>
 #include <ranges>
@@ -14,7 +15,9 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/utf8.h"
+#include "manotete/engine/platform/archive.h"
 
 #include "locales_embedded.h"
 
@@ -83,15 +86,23 @@ std::vector<std::uint32_t> normalize(std::vector<std::uint32_t> values) {
 class locale_state {
   public:
     locale_state() {
-        const std::span names{
-            static_cast<const std::string_view *>(embedded::keys),
-            embedded::key_count};
+        std::vector<std::uint8_t> raw;
 
-        std::size_t index = 0;
+        const std::span<const std::uint8_t> packed{
+            static_cast<const std::uint8_t *>(embedded::blob),
+            embedded::blob_size,
+        };
 
-        for (const std::string_view name : names) {
-            key_indices_.emplace(name, index);
-            ++index;
+        const core::const_byte_span blob{std::as_bytes(packed)};
+
+        if (platform::archive::raw_inflate(blob, embedded::blob_raw_size,
+                                           raw)) {
+            arena_ = std::move(raw);
+            build_texts();
+        }
+
+        for (std::size_t index = 0; index < embedded::key_count; ++index) {
+            key_indices_.emplace(*embedded::keys[index], index);
         }
     }
 
@@ -172,7 +183,60 @@ class locale_state {
         return options_;
     }
 
+    /** Every language's texts, indexed like `embedded::languages`; empty when
+        the embedded blob did not inflate. */
+    const std::vector<std::vector<std::string_view>> &texts() const {
+        return texts_;
+    }
+
   private:
+    /** Splits the inflated arena into one text table per language; a block
+        that does not hold exactly `key_count` NUL-terminated values discards
+        the whole table, so a corrupt blob degrades to identifiers everywhere
+        instead of showing shifted texts. */
+    void build_texts() {
+        const std::span data{arena_};
+        std::vector<std::vector<std::string_view>> tables;
+        tables.reserve(embedded::language_count);
+
+        for (const embedded::language_entry &entry :
+             std::span{static_cast<const embedded::language_entry *>(
+                           embedded::languages),
+                       embedded::language_count}) {
+            std::vector<std::string_view> texts;
+            texts.reserve(embedded::key_count);
+            std::size_t cursor = entry.texts_offset;
+
+            while (texts.size() < embedded::key_count &&
+                   cursor <= data.size()) {
+                const auto end =
+                    std::ranges::find(data.subspan(cursor), std::uint8_t{0});
+
+                if (end == data.end()) {
+                    break;
+                }
+
+                const std::size_t size =
+                    static_cast<std::size_t>(end - data.begin()) - cursor;
+
+                texts.emplace_back(
+                    std::bit_cast<const char *>(std::bit_cast<std::uintptr_t>(
+                        data.subspan(cursor).data())),
+                    size);
+
+                cursor += size + 1;
+            }
+
+            if (texts.size() != embedded::key_count) {
+                return;
+            }
+
+            tables.push_back(std::move(texts));
+        }
+
+        texts_ = std::move(tables);
+    }
+
     /** The text index of `key`, or `embedded::key_count` when there is none. */
     std::size_t locate(std::string_view key) const {
         const auto found = key_indices_.find(key);
@@ -185,13 +249,23 @@ class locale_state {
         return embedded::languages[active_language_.load()];
     }
 
-    /** The active language's text for a `locate` index, bounded. */
+    /** The active language's text for a `locate` index, bounded. The key
+        identifier stands in when the blob never inflated. */
     std::string_view current_text(std::size_t index) const {
-        const std::span texts{current_language().texts, embedded::key_count};
-        return texts.subspan(index).front();
+        const std::size_t language = active_language_.load();
+
+        if (language >= texts_.size()) {
+            return *embedded::keys[index];
+        }
+
+        const std::vector<std::string_view> &texts = texts_.at(language);
+
+        return index < texts.size() ? texts.at(index) : *embedded::keys[index];
     }
 
     std::atomic<std::size_t> active_language_{0};
+    std::vector<std::uint8_t> arena_;
+    std::vector<std::vector<std::string_view>> texts_;
     std::unordered_map<std::string_view, std::size_t> key_indices_;
     std::vector<language_option> options_;
     std::string cached_language_;
@@ -265,16 +339,7 @@ std::string localize(std::string_view text) { return state().localize(text); }
 std::vector<std::uint32_t> codepoints() {
     std::vector<std::uint32_t> result;
 
-    const std::span table{
-        static_cast<const embedded::language_entry *>(embedded::languages),
-        embedded::language_count};
-
-    auto texts =
-        table |
-        std::views::transform([](const embedded::language_entry &entry) {
-            return std::span{entry.texts, embedded::key_count};
-        }) |
-        std::views::join;
+    auto texts = state().texts() | std::views::join;
 
     std::ranges::for_each(texts, [&result](std::string_view text) {
         append_codepoints(text, result);

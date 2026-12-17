@@ -22,7 +22,7 @@ include(cmake/Dist.cmake)
 include(cmake/Shaders.cmake)
 
 # Embed the localized text tables under assets/locales/ into a generated header
-# of key constants and one text table per language.
+# of key constants and one compressed text arena shared by all languages.
 set(MANOTETE_LOCALES_DIR "${PROJECT_SOURCE_DIR}/assets/locales")
 
 file(GLOB_RECURSE MANOTETE_LOCALES_SOURCES CONFIGURE_DEPENDS
@@ -42,6 +42,7 @@ add_custom_command(
         "manotete::engine::i18n" "en" ${MANOTETE_LOCALES_SOURCES}
     DEPENDS ${MANOTETE_LOCALES_SOURCES}
             "${PROJECT_SOURCE_DIR}/cmake/EmbedLocales.cmake"
+            "${PROJECT_SOURCE_DIR}/scripts/embed/embed_locales.py"
     COMMENT "Embedding localized text"
     VERBATIM)
 
@@ -90,6 +91,29 @@ set(MANOTETE_LICENSE_GENERATED_SOURCE
 file(GLOB_RECURSE MANOTETE_LICENSE_TEXTS CONFIGURE_DEPENDS
      "${PROJECT_SOURCE_DIR}/licenses/*.txt")
 
+# Compliance scope: the binary embeds only the license texts of components that
+# actually ship inside it, so build-time tools stay out — the test framework and
+# the shader toolchain and package manager that no player binary ever runs — and
+# each TLS layer is embedded only where its platform links it (Mbed TLS ships
+# with Android's libcurl, OpenSSL only with Linux's; Gradle is Android's build
+# layer).
+set(MANOTETE_LICENSE_SKIP catch2.txt glslang.txt spirv-cross.txt
+                          spirv-headers.txt vcpkg.txt)
+
+if(ANDROID)
+    list(APPEND MANOTETE_LICENSE_SKIP openssl.txt)
+else()
+    list(APPEND MANOTETE_LICENSE_SKIP mbedtls.txt gradle.txt)
+
+    if(WIN32)
+        list(APPEND MANOTETE_LICENSE_SKIP openssl.txt)
+    endif()
+endif()
+
+foreach(skip ${MANOTETE_LICENSE_SKIP})
+    list(FILTER MANOTETE_LICENSE_TEXTS EXCLUDE REGEX "[\\\\/]${skip}$")
+endforeach()
+
 list(PREPEND MANOTETE_LICENSE_TEXTS "${PROJECT_SOURCE_DIR}/LICENSE.txt")
 list(APPEND MANOTETE_LICENSE_TEXTS "${PROJECT_SOURCE_DIR}/SOURCE_OFFER.md")
 
@@ -101,6 +125,7 @@ add_custom_command(
         ${MANOTETE_LICENSE_TEXTS}
     DEPENDS ${MANOTETE_LICENSE_TEXTS}
             "${PROJECT_SOURCE_DIR}/cmake/EmbedLicenses.cmake"
+            "${PROJECT_SOURCE_DIR}/scripts/embed/embed_licenses.py"
     COMMENT "Embedding About texts"
     VERBATIM)
 

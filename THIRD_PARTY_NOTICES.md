@@ -62,9 +62,10 @@ Two display notes, neither of which changes a stored byte:
   FreeType, zlib, libWebP, LAME, minimp3 (vcpkg port), libvorbis, libogg, ENet, libcurl,
   nlohmann-json, stb, plus the platform's TLS library — Mbed TLS on Android, OpenSSL outside
   Windows and Android.
-- Every one of them has its own text in `licenses/`, and the same texts are compiled into the About
-  screen of every binary; no package — desktop or Android — carries separate license files, and
-  each release publishes the complete source of the same tag alongside the packages.
+- Every one of them has its own text in `licenses/`, and each binary compiles the texts of the components that actually ship inside it on its
+  platform — never a build-time tool's, the test framework's, or a TLS library another platform links — stored deflate-compressed and shown
+  byte for byte; no package — desktop or Android — carries separate license files, and each release publishes the complete source of the same
+  tag alongside the packages.
 - The complete corresponding source of the game and of the statically linked LGPL library is
   offered in [SOURCE_OFFER.md](SOURCE_OFFER.md), which lives in the repository and in the
   published source of every release.
@@ -83,9 +84,8 @@ Two display notes, neither of which changes a stored byte:
 - Not shipped (test-only, same target triplet): Catch2, likewise without an About row.
 - Distributed as the headless server image `ghcr.io/laffeynyaa/manotete`, built in `docker/`
   from `ubuntu:24.04`; the runtime layer installs Ubuntu's `ca-certificates`, `jq` and `unzip`.
-  The image carries the same game binary as the desktop archives, whose About screen holds every
-  license text, and each Ubuntu package's own license text travels inside the image under
-  `/usr/share/doc`.
+  The image carries the same game binary as the desktop archives, whose About screen holds the texts of the components that
+  binary ships with, and each Ubuntu package's own license text travels inside the image under `/usr/share/doc`.
 - The About screen lists exactly the components that ship: everything above under "linked into
   the shipped binaries", the Octicon image asset and the translation model; its `Source Offer` row
   additionally carries the written offer of `SOURCE_OFFER.md` instead of a component's text.
@@ -390,8 +390,9 @@ part of any redistributed binary, which limits the obligations to attribution.
 
 - Upstream: <https://github.com/KhronosGroup/glslang>
 - SPDX recorded by the vcpkg port: none. The upstream file carries `BSD-3-Clause`, `BSD-2-Clause`,
-  `MIT`, `Apache-2.0`, `GPL-3.0-or-later WITH Bison-exception-2.2` and an NVIDIA
-  shader-dictionary block; the About page summarises this as `BSD-3-Clause AND Apache-2.0`.
+  `MIT`, `Apache-2.0`, `GPL-3.0-or-later WITH Bison-exception-2.2` and an NVIDIA shader-dictionary
+  block; this notice summarises that as `BSD-3-Clause AND Apache-2.0`. The About page does not list
+  glslang: no license text is embedded for it.
 - License file: [licenses/glslang.txt](licenses/glslang.txt) — 54615 bytes, SHA-256
   `17e70c676e1521ff3e4686f04a2053d93a7e28a33be8de7ec37ab0ff72feb677`, from
   <https://raw.githubusercontent.com/KhronosGroup/glslang/16.4.0/LICENSE.txt> (tag `16.4.0`);
@@ -418,8 +419,9 @@ part of any redistributed binary, which limits the obligations to attribution.
 - SPDX: `Apache-2.0` for the project itself, with `LicenseRef-KhronosFreeUse` recorded for the
   bundled `spirv.h`, `spirv.hpp`, `GLSL.std.450.h` headers and `CC-BY-4.0` for its docs
   (`REUSE`/`.reuse/dep5` and `LICENSES/`). The repository also carries an MIT text, so the
-  "Apache-2.0 OR MIT" shorthand is satisfied for contributions marked accordingly. The About
-  page summarises this as `Apache-2.0`.
+  "Apache-2.0 OR MIT" shorthand is satisfied for contributions marked accordingly; this notice
+  summarises it as `Apache-2.0`. The About page does not list SPIRV-Cross: no license text is
+  embedded for it.
 - License file: [licenses/spirv-cross.txt](licenses/spirv-cross.txt) — 30588 bytes, SHA-256
   `777dbb69358a9a240c51f0f0943bf40193f001912c6b52edd124a6dff606d673`, from
   <https://raw.githubusercontent.com/KhronosGroup/SPIRV-Cross/vulkan-sdk-1.4.363.0/LICENSE>,
@@ -442,7 +444,8 @@ part of any redistributed binary, which limits the obligations to attribution.
 - Upstream: <https://github.com/KhronosGroup/SPIRV-Headers>
 - SPDX: per the repository's own `REUSE.toml`, the headers are `MIT` and its Markdown files,
   `WORKSPACE` and `.git**` are `CC-BY-4.0`; the top-level `LICENSE` file expresses the same grant
-  in Khronos' "free use" wording. The About page summarises this as `MIT AND CC-BY-4.0`.
+  in Khronos' "free use" wording. This notice summarises it as `MIT AND CC-BY-4.0`. The About page does not list
+  SPIRV-Headers: no license text is embedded for it.
 - License file: [licenses/spirv-headers.txt](licenses/spirv-headers.txt) — 23503 bytes, SHA-256
   `ea43b1de38a6f90c488800d66dec1ed671e68cda530266bc96951fb5b6307613`, from
   <https://raw.githubusercontent.com/KhronosGroup/SPIRV-Headers/vulkan-sdk-1.4.363.0/LICENSE> (tag
@@ -508,8 +511,7 @@ this project's distribution.
 
 HLSL is precompiled to DXBC at build time with `fxc` from the installed Windows SDK. The SDK is
 not a redistributable third-party dependency of this project and no SDK license text is included
-here; the generated DXBC is this project's own build output. The About page lists `fxc` with a
-note that no license text is bundled for it, rather than with a license identifier.
+here; the generated DXBC is this project's own build output. The About page does not list `fxc`: no license text is bundled for it.
 
 ---
 

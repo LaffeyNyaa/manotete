@@ -165,7 +165,14 @@ if(MANOTETE_SHADER_EMBED_MODE STREQUAL binary)
     set(MANOTETE_ENGINE_EMBED_SCRIPT
         "${PROJECT_SOURCE_DIR}/cmake/EmbedBinary.cmake")
 
-    set(MANOTETE_ENGINE_EMBED_ARGS "-" "manotete::engine::shaders" "_cso")
+    # DXBC blobs are only read by engine translation units, so one external
+    # definition in a generated source keeps every compiled shader a single
+    # instance; the inference module embeds its own shaders separately.
+    set(MANOTETE_ENGINE_SHADER_GENERATED_SOURCE
+        "${MANOTETE_ENGINE_GENERATED_DIR}/shaders_embedded.cpp")
+
+    set(MANOTETE_ENGINE_EMBED_ARGS "${MANOTETE_ENGINE_SHADER_GENERATED_SOURCE}"
+                                   "manotete::engine::shaders" "_cso")
 else()
     set(MANOTETE_ENGINE_EMBED_SCRIPT
         "${PROJECT_SOURCE_DIR}/cmake/EmbedText.cmake")
@@ -175,6 +182,7 @@ endif()
 
 add_custom_command(
     OUTPUT "${MANOTETE_ENGINE_SHADER_HEADER}"
+           ${MANOTETE_ENGINE_SHADER_GENERATED_SOURCE}
     COMMAND
         "${CMAKE_COMMAND}" -P "${MANOTETE_ENGINE_EMBED_SCRIPT}"
         "${MANOTETE_ENGINE_SHADER_HEADER}" ${MANOTETE_ENGINE_EMBED_ARGS}
@@ -184,7 +192,13 @@ add_custom_command(
     COMMENT "Embedding shaders"
     VERBATIM)
 
-add_custom_target(manotete_engine_shaders
-                  DEPENDS "${MANOTETE_ENGINE_SHADER_HEADER}")
+add_custom_target(
+    manotete_engine_shaders DEPENDS "${MANOTETE_ENGINE_SHADER_HEADER}"
+                                    ${MANOTETE_ENGINE_SHADER_GENERATED_SOURCE})
 
 set(MANOTETE_ENGINE_GENERATED_HEADERS "${MANOTETE_ENGINE_SHADER_HEADER}")
+
+if(MANOTETE_SHADER_EMBED_MODE STREQUAL binary)
+    list(APPEND MANOTETE_ENGINE_GENERATED_SOURCES
+         "${MANOTETE_ENGINE_SHADER_GENERATED_SOURCE}")
+endif()

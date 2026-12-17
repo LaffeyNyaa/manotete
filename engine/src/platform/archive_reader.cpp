@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
@@ -516,3 +517,110 @@ bool read_zip(const std::string &path, std::vector<entry> &entries) {
     return true;
 }
 } // namespace manotete::engine::platform::archive::detail
+
+namespace manotete::engine::platform::archive {
+namespace {
+constexpr std::size_t raw_chunk = 16384;
+
+Bytef *writable_input(core::const_byte_span source) {
+    return std::bit_cast<Bytef *>(std::bit_cast<std::uintptr_t>(source.data()));
+}
+} // namespace
+
+bool raw_inflate(core::const_byte_span source, std::size_t expected_size,
+                 std::vector<std::uint8_t> &out) {
+    out.clear();
+
+    if (source.empty()) {
+        return expected_size == 0;
+    }
+
+    out.reserve(expected_size);
+
+    z_stream stream{};
+
+    if (inflateInit2(&stream, -MAX_WBITS) != Z_OK) {
+        return false;
+    }
+
+    std::array<std::uint8_t, raw_chunk> chunk{};
+    stream.next_in = writable_input(source);
+    stream.avail_in = static_cast<uInt>(source.size());
+
+    bool ok = true;
+    bool finished = false;
+
+    while (!finished) {
+        stream.next_out = chunk.data();
+        stream.avail_out = static_cast<uInt>(chunk.size());
+
+        const int status = inflate(&stream, Z_NO_FLUSH);
+
+        if (status != Z_OK && status != Z_STREAM_END) {
+            ok = false;
+            break;
+        }
+
+        const std::size_t produced = chunk.size() - stream.avail_out;
+
+        if (out.size() + produced > expected_size) {
+            ok = false;
+            break;
+        }
+
+        out.insert(out.end(), chunk.begin(),
+                   chunk.begin() + static_cast<std::ptrdiff_t>(produced));
+
+        finished = status == Z_STREAM_END;
+
+        if (!finished && stream.avail_in == 0 && stream.avail_out > 0) {
+            ok = false;
+            break;
+        }
+    }
+
+    inflateEnd(&stream);
+
+    return ok && finished && out.size() == expected_size;
+}
+
+bool raw_deflate(core::const_byte_span source, std::vector<std::uint8_t> &out) {
+    out.clear();
+
+    z_stream stream{};
+
+    if (deflateInit2(&stream, Z_BEST_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8,
+                     Z_DEFAULT_STRATEGY) != Z_OK) {
+        return false;
+    }
+
+    std::array<std::uint8_t, raw_chunk> chunk{};
+    stream.next_in = writable_input(source);
+    stream.avail_in = static_cast<uInt>(source.size());
+
+    bool ok = true;
+    bool finished = false;
+
+    while (!finished) {
+        stream.next_out = chunk.data();
+        stream.avail_out = static_cast<uInt>(chunk.size());
+
+        const int status = deflate(&stream, Z_FINISH);
+
+        if (status != Z_OK && status != Z_BUF_ERROR && status != Z_STREAM_END) {
+            ok = false;
+            break;
+        }
+
+        out.insert(out.end(), chunk.begin(),
+                   chunk.begin() + static_cast<std::ptrdiff_t>(
+                                       chunk.size() - stream.avail_out));
+
+        finished = status == Z_STREAM_END;
+    }
+
+    deflateEnd(&stream);
+
+    return ok && finished;
+}
+} // namespace manotete::engine::platform::archive

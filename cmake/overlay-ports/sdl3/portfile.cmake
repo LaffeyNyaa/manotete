@@ -10,11 +10,21 @@ vcpkg_from_github(
     HEAD_REF
     main
     PATCHES
-    fix-freebsd.patch)
+    fix-freebsd.patch
+    static-no-dynapi.patch
+    static-no-subsystem-refs.patch)
 
 string(COMPARE EQUAL "${VCPKG_LIBRARY_LINKAGE}" "static" SDL_STATIC)
 string(COMPARE EQUAL "${VCPKG_LIBRARY_LINKAGE}" "dynamic" SDL_SHARED)
 string(COMPARE EQUAL "${VCPKG_CRT_LINKAGE}" "static" FORCE_STATIC_VCRT)
+
+# A static link has no library to dlopen, so the dynapi forwarding table only
+# costs size and, because it takes the address of every entry point, drags every
+# subsystem into the executable no matter what the game calls.
+if(VCPKG_LIBRARY_LINKAGE STREQUAL "static")
+    string(APPEND VCPKG_C_FLAGS " -DSDL_DYNAMIC_API=0")
+    string(APPEND VCPKG_CXX_FLAGS " -DSDL_DYNAMIC_API=0")
+endif()
 
 vcpkg_check_features(
     OUT_FEATURE_OPTIONS
@@ -128,6 +138,7 @@ vcpkg_cmake_configure(
     # Specifying the revision skips the need to use git to determine a version
     -DSDL_REVISION=vcpkg
     -DSDL_RENDER=OFF
+    -DSDL_GPU=OFF
     -DSDL_OPENGL=ON
     -DSDL_OPENGLES=ON
     -DSDL_JOYSTICK=OFF
@@ -136,6 +147,19 @@ vcpkg_cmake_configure(
     -DSDL_SENSOR=OFF
     -DSDL_POWER=OFF
     -DSDL_CAMERA=OFF
+    # Offscreen and the dummy driver only substitute for a machine that has no
+    # display at all; the game always opens a real window and the headless
+    # server mode never initializes the video subsystem.
+    -DSDL_OFFSCREEN=OFF
+    -DSDL_DUMMYVIDEO=OFF
+    # The disk writer is SDL's own capture driver and the dummy device answers
+    # only where no real output exists: the game records through its own
+    # pipeline and the headless server mode never initializes audio.
+    -DSDL_DISKAUDIO=OFF
+    -DSDL_DUMMYAUDIO=OFF
+    # The tray subsystem backs an in-game tray icon the game never creates,
+    # unlike the dialog subsystem, which serves the file pickers.
+    -DSDL_TRAY=OFF
     -DSDL_DIRECTX=OFF
     MAYBE_UNUSED_VARIABLES
     SDL_FORCE_STATIC_VCRT

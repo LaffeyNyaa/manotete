@@ -23,9 +23,9 @@ TEST_CASE("i18n text tables and language selection", "[i18n]") {
             i18n::set_language(languages[language_index].code);
 
             for (std::size_t index = 0; index < key_count; ++index) {
-                const auto text = i18n::tr(keys[index]);
+                const auto text = i18n::tr(*keys[index]);
                 REQUIRE(!text.empty());
-                REQUIRE(text != keys[index]);
+                REQUIRE(text != *keys[index]);
             }
         }
 
