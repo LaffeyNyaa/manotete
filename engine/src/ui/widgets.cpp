@@ -218,10 +218,13 @@ bool button(frame_state &frame, widget_id id, const rect &box,
     text = mix(theme::disabled_text, text, on);
 
     const float alpha = std::clamp(style.alpha, 0.0F, 1.0F);
+    const float face_alpha = std::clamp(style.face_alpha, 0.0F, 1.0F);
 
     const corners radius = uniform_corners(theme::control_radius);
 
-    frame.draw->fill_rounded(box, face.scaled_alpha(alpha), radius);
+    frame.draw->fill_rounded(
+        box, face.scaled_alpha(alpha).scaled_alpha(face_alpha), radius);
+
     frame.draw->stroke(box, line.scaled_alpha(alpha), radius, theme::stroke);
 
     label_centered(frame, box.inset(theme::stroke, 0.0F, theme::stroke, 0.0F),

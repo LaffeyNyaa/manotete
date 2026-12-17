@@ -13,6 +13,11 @@ namespace manotete::game::ui {
 /** The typing speed both dialogue views share, in code points per second. */
 inline constexpr float dialogue_typing_speed = 32.0F;
 
+/** The share of a dialogue line's opacity its 1dp black shadow copy fades with,
+    matching the backdrop subtitle so a line drawn over the stage reads as depth
+    rather than a second stroke. */
+inline constexpr float dialogue_shadow_alpha_share = 0.65F;
+
 /** Typewriter progress of one dialogue line. Characters appear at a fixed rate
     and the newest one fades in, so the preview and the played game reveal a
     line exactly the same way. */
@@ -70,6 +75,17 @@ struct dialogue_style {
     engine::ui::color border{};
     engine::ui::color speaker_tint{};
     float opacity = 1.0F;
+
+    /** Whether the rounded surface is painted at all. A dialogue that floats
+        straight over the stage wants neither the fill nor the stroke, so it
+        clears this and keeps only the text; a dialogue set inside a panel still
+        draws its framed background. */
+    bool panel = true;
+
+    /** Paints the shared 1dp black copy behind each text line so the speaker,
+        the body and any annotation stay readable over uncontrolled footage. Off
+        where the dialogue sits on its own opaque surface. */
+    bool text_shadow = false;
 };
 
 /** Draws the rounded surface and returns the box left for its content. */

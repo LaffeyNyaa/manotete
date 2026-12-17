@@ -261,7 +261,11 @@ of switching, while a fully disabled control still paints exactly the disabled
 triple. The `button_style::danger` flag paints destructive actions, such as the
 script editor's delete and voice buttons, in the danger tokens — red fill, white
 label — and `button_style::primary` lifts a button to the darker emphasis face,
-never to a bright or colored fill.
+never to a bright or colored fill. `button_style::face_alpha` scales only the
+background fill's opacity, leaving the stroke and label solid; it is applied
+after the opaque hover/press/state blend, so the face keeps a constant share
+across every state while those colors still interpolate between themselves, and
+it multiplies with the whole-control `alpha` rather than replacing it.
 
 ## Text input
 
@@ -460,7 +464,9 @@ A fading dialog passes one opacity to every helper it draws with:
 `button_style::alpha` all take it, so the panel, labels, controls, option panels
 and scrollbar fade as one; a screen never fades the backdrop alone. The dialog
 stays blocked, its own footer and dropdowns included, until the fade in settles,
-and keeps drawing while it fades out.
+and keeps drawing while it fades out. This fade `alpha` is distinct from
+`button_style::face_alpha`: the former dims the whole control, the latter is a
+fixed translucency on the fill alone, and the two multiply together.
 
 `game/include/manotete/game/ui/card_surface.h` holds the shared card painting
 core every card site uses: the box and face geometry, the face fill with its

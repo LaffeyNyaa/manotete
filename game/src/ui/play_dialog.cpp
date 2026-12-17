@@ -25,6 +25,7 @@
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
+#include "manotete/game/ui/text_shadow.h"
 
 namespace manotete::game::ui {
 namespace {
@@ -47,6 +48,10 @@ constexpr float expression_maximum = 240.0F;
 constexpr float tone_minimum = 96.0F;
 constexpr float tone_maximum = 200.0F;
 constexpr float send_minimum = 110.0F;
+
+/** The dialog now floats over the stage, so its input-row buttons keep a
+    see-through face at a constant share while borders and labels stay solid. */
+constexpr float chat_face_alpha = 0.5F;
 
 /** The expression switch label, built into the play state buffer so the
     dialog does not allocate a string for it every frame. */
@@ -187,6 +192,9 @@ void draw_voice_notice(const play::room &room, frame_state &frame,
                                       ? engine::i18n::key::playAiTextVoiceNotice
                                       : engine::i18n::key::playAiTextNotice);
     }
+
+    draw_text_shadow(frame, notice, hint_box, hint_style,
+                     dialogue_shadow_alpha_share);
 
     frame.text->draw(*frame.draw, notice, hint_box, hint_style);
 
@@ -530,6 +538,7 @@ void draw_preset_button(frame_state &frame, const play::driver *driver,
                         play_state &state, const chat_row &row) {
     button_style preset_style;
     preset_style.font_size = engine::ui::theme::body_size;
+    preset_style.face_alpha = chat_face_alpha;
     preset_style.disabled = driver == nullptr || !driver->can_speak();
 
     const std::string_view preset_label =
@@ -553,6 +562,7 @@ void draw_tone_button(frame_state &frame, play_state &state,
                       const chat_row &row) {
     button_style tone_style;
     tone_style.font_size = engine::ui::theme::body_size;
+    tone_style.face_alpha = chat_face_alpha;
 
     const std::string_view tone = state.tone_label;
 
@@ -576,6 +586,7 @@ void draw_expression_button(core::state &game, frame_state &frame,
 
     button_style expression_style;
     expression_style.font_size = engine::ui::theme::body_size;
+    expression_style.face_alpha = chat_face_alpha;
 
     const std::string_view expression_shown =
         row.expression_text <= row.expression_label
@@ -598,6 +609,7 @@ void draw_send_button(core::state &game, frame_state &frame,
 
     button_style speak_style;
     speak_style.primary = true;
+    speak_style.face_alpha = chat_face_alpha;
 
     speak_style.disabled =
         state.chat.empty() ||
@@ -642,8 +654,6 @@ void draw_play_dialog(core::state &game, frame_state &frame,
     style.text_size = 20;
     style.text_line_height = 26.0F;
     style.scroll_gutter = engine::ui::widget_detail::scroll_gutter;
-    style.fill = play_dialog_fill;
-    style.border = engine::ui::theme::border;
 
     const engine::ui::color speaker_tint{
         .r = room.dialog_color.at(0),
@@ -654,6 +664,8 @@ void draw_play_dialog(core::state &game, frame_state &frame,
 
     style.speaker_tint = speaker_tint;
     style.opacity = 1.0F;
+    style.panel = false;
+    style.text_shadow = true;
 
     const rect content = dialogue_panel(frame, box, style);
 

@@ -11,6 +11,7 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/recording/playback.h"
+#include "manotete/game/ui/text_shadow.h"
 
 namespace manotete::game::ui {
 namespace {
@@ -36,8 +37,6 @@ constexpr int subtitle_text_size = 24;
     reads as depth instead of a second line. */
 constexpr float subtitle_shadow_alpha_share = 0.65F;
 
-constexpr float text_shadow_offset = 1.0F;
-
 /** Formats the localized speaker and line; a line with no speaker, such as a
     broadcast, shows as bare text instead of an empty name before the
     separator. */
@@ -47,25 +46,6 @@ std::string format_subtitle(std::string_view name, std::string_view text) {
     }
 
     return engine::i18n::format(key::menuBackgroundSubtitle, name, text);
-}
-
-/** Paints the black offset copy that shadows the line drawn after it, so the
-    subtitle stays readable over bright footage. The copy reuses the caller's
-    box and style, so wrapping and measurement match the line exactly, and the
-    caller passes the line's own opacity in so both fade together. */
-void draw_text_shadow(engine::ui::frame_state &frame, std::string_view text,
-                      const rect &box, const text_style &style, float alpha) {
-    text_style shadow = style;
-    shadow.tint = engine::ui::theme::backdrop.scaled_alpha(alpha);
-
-    const rect offset{
-        .x = box.x + text_shadow_offset,
-        .y = box.y + text_shadow_offset,
-        .w = box.w,
-        .h = box.h,
-    };
-
-    frame.text->draw(*frame.draw, text, offset, shadow);
 }
 
 /** The scene a freshly heard utterance came from: the standing group latched

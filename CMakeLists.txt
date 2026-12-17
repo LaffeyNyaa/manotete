@@ -589,6 +589,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/script_voice_panel.cpp
     game/src/ui/script_voice_rules.cpp
     game/src/ui/stage_sprite_layout.cpp
+    game/src/ui/text_shadow.cpp
     game/src/ui/thumbnail_reveal.cpp
     game/src/ui/screen.cpp
     game/src/ui/screen_assets.cpp

@@ -23,6 +23,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
+#include "manotete/game/ui/text_shadow.h"
 
 namespace manotete::game::ui {
 namespace {
@@ -37,29 +38,16 @@ constexpr float hud_gap = 8.0F;
 constexpr float hud_action_gap = 6.0F;
 constexpr float hud_action_floor = 116.0F;
 constexpr float hud_top_minimum = 124.0F;
-constexpr float text_shadow_offset = 1.0F;
 constexpr float time_shadow_alpha = 0.55F;
 
-/** Paints the black offset copy that shadows the line drawn after it; the copy
-    reuses the caller's box and style, so its glyphs land on the same pixels. */
-void draw_text_shadow(frame_state &frame, std::string_view text,
-                      const rect &box, const text_style &style, float alpha) {
-    text_style shadow = style;
-    shadow.tint = engine::ui::theme::backdrop.scaled_alpha(alpha);
-
-    const rect offset{
-        .x = box.x + text_shadow_offset,
-        .y = box.y + text_shadow_offset,
-        .w = box.w,
-        .h = box.h,
-    };
-
-    frame.text->draw(*frame.draw, text, offset, shadow);
-}
+/** The HUD sits over the played stage, so its buttons keep a see-through face
+    at a constant share while the border and label stay solid. */
+constexpr float hud_face_alpha = 0.5F;
 
 button_style hud_button_style() {
     button_style style;
     style.font_size = engine::ui::theme::small_size;
+    style.face_alpha = hud_face_alpha;
     return style;
 }
 
@@ -211,6 +199,7 @@ void draw_replay_timeline(core::state &game, frame_state &frame,
 
     button_style pause_style;
     pause_style.font_size = engine::ui::theme::small_size;
+    pause_style.face_alpha = hud_face_alpha;
 
     if (engine::ui::button(
             frame, widget_key("play-pause"),

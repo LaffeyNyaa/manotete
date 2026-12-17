@@ -42,6 +42,11 @@ constexpr float options_minimum_share = 0.32F;
 constexpr float options_maximum_share = 0.60F;
 constexpr float options_maximum_height_share = 0.68F;
 
+/** The menu rows sit over the dimmed stage, so their faces stay see-through at
+    a constant share; `style.alpha` keeps the whole panel's fade and multiplies
+    on top of this. */
+constexpr float option_face_alpha = 0.5F;
+
 /** The character name a stand option shows, copied because the cached row
     must stay valid after the session data behind it changes mid-fade. */
 std::string character_label(const play::player &player) {
@@ -458,6 +463,7 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
             style.font_size = engine::ui::theme::body_size;
             style.disabled = !row.enabled;
             style.alpha = opacity;
+            style.face_alpha = option_face_alpha;
 
             const std::string_view shown =
                 row.text_width <= label_width

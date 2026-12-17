@@ -7,6 +7,7 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
+#include "manotete/game/ui/text_shadow.h"
 
 namespace manotete::game::ui {
 namespace {
@@ -50,7 +51,7 @@ engine::ui::rect dialogue_panel(engine::ui::frame_state &frame,
     const float opacity = style_opacity(style);
     const float stroke = engine::ui::theme::stroke;
 
-    if (opacity > 0.0F) {
+    if (style.panel && opacity > 0.0F) {
         const float inner_radius = std::max(0.0F, style.radius - stroke);
 
         frame.draw->fill_rounded(box.inset(stroke),
@@ -100,6 +101,11 @@ void dialogue_body(engine::ui::frame_state &frame,
             .h = name_height,
         };
 
+        if (style.text_shadow) {
+            draw_text_shadow(frame, speaker, name_box, name_style,
+                             opacity * dialogue_shadow_alpha_share);
+        }
+
         frame.text->draw(*frame.draw, speaker, name_box, name_style);
 
         name_height += style.name_gap;
@@ -148,6 +154,11 @@ void dialogue_body(engine::ui::frame_state &frame,
             .w = text_width,
             .h = text_height,
         };
+
+        if (style.text_shadow) {
+            draw_text_shadow(frame, text, text_box, body_style,
+                             opacity * dialogue_shadow_alpha_share);
+        }
 
         frame.text->draw(*frame.draw, text, text_box, body_style);
     }

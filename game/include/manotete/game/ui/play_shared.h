@@ -37,7 +37,6 @@ using engine::ui::widget_key;
 /** The colors the main game adds on top of the theme. */
 const color play_stage_fill = engine::ui::rgb(0x08080C);
 
-const color play_dialog_fill = engine::ui::rgb(0x0B0B10, 0xEB);
 const color play_overlay_dim = engine::ui::rgb(0x000000, 0xC0);
 const color play_modal_dim = engine::ui::rgb(0x000000, 0xB3);
 const color play_chat_divider = engine::ui::rgb(0xFFFFFF, 0x10);

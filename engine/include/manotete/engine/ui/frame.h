@@ -281,6 +281,13 @@ struct button_style {
     int font_size = 18;
     text_align align = text_align::Center;
     float alpha = 1.0F;
+
+    /** Scales only the background fill's opacity, leaving the stroke and label
+        on the full `alpha`. A control over live footage can keep a see-through
+        face without dimming its outline or text; the share is applied after the
+        opaque state blend, so the face stays constant across rest, hover and
+        press while those colors still interpolate between themselves. */
+    float face_alpha = 1.0F;
 };
 
 /** What a text field reports after it has consumed this frame's input. */

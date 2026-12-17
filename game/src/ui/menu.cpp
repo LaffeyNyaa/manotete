@@ -37,6 +37,11 @@ constexpr float first_row_margin = 10.0F;
 constexpr float version_gap = 8.0F;
 constexpr int menu_font = 20;
 
+/** The menu hangs over the backdrop recording, so its buttons keep a
+    see-through face at a constant share while their borders and labels stay
+    solid. */
+constexpr float menu_face_alpha = 0.5F;
+
 void enter_settings(core::state &game) {
     core::save_settings(game);
     core::set_screen(game, core::screen::Settings);
@@ -177,6 +182,7 @@ void draw_column(core::state &game, engine::ui::widget_id id,
 
         engine::ui::button_style style;
         style.font_size = menu_font;
+        style.face_alpha = menu_face_alpha;
 
         if (engine::ui::button(frame, widget_key(entry.id), box,
                                engine::i18n::tr(entry.key), style)) {

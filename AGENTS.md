@@ -139,9 +139,9 @@
 
 # Theme
 
-- Express hierarchy only through color steps and 1dp strokes; every screen and widget fills flat, and no gradient fill, box shadow, text shadow, filter or other decoration is available. The sole exception is text over uncontrolled footage: the menu backdrop subtitle and the replay clock paint a 1dp black offset copy at a share of the line's opacity.
+- Express hierarchy only through color steps and 1dp strokes; every screen and widget fills flat, and no gradient fill, box shadow, text shadow, filter or other decoration is available. The sole exception is text over uncontrolled footage: the menu backdrop subtitle, the replay clock and the play dialog's text lines paint a 1dp black offset copy at a share of the line's opacity.
 - Every screen draws on the pure-black backdrop with no vignette, glow or other decoration on top; the main game has no page backdrop.
-- Interpolate between two opaque colors on hover, press, focus and selection: every state change that changes color animates, never a hard switch. Clickable controls keep the system default arrow cursor, never `pointer`.
+- Interpolate between two opaque colors on hover, press, focus and selection: every state change that changes color animates, never a hard switch. A control face may carry a constant `button_style::face_alpha` applied after that opaque blend, so the face reads translucent over footage while the stroke and label stay solid. Clickable controls keep the system default arrow cursor, never `pointer`.
 - Mix each state share exactly once and land the pressed step last, so a control still sinks while selected; a second blend in the opposite direction, or the selected step landing after the press, erases the press.
 - Disabled controls stop hover and press animation uniformly inside the widgets; do not add separate graying styles at the screen layer.
 - The text input owns its caret and focus; use vertical padding so the content box equals the line height and the caret does not touch the border. Typing and pasting replace the selection before the length limit is checked, and a digits field filters only the incoming characters.
