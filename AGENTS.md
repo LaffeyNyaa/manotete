@@ -25,6 +25,7 @@
 - PascalCase for enumerators.
 - Namespace form `<project>::<module>::<submodule if any>`, e.g. `manotete::engine`.
 - Include headers in this order, with a blank line between each group: the current source file's own header, standard library headers, third-party headers, other modules' headers in this project, other headers in this module.
+- Include the header that defines each standard-library name you use; never rely on transitive includes, which build on one toolchain and fail on another.
 - Guard every header with `#ifndef`/`#define`/`#endif`: the macro is the header's include path uppercased with every non-alphanumeric character replaced by `_` and a trailing `_H` from the `.h` extension, e.g. `manotete/engine/core/log.h` becomes `MANOTETE_ENGINE_CORE_LOG_H`; write the closing `#endif // MANOTETE_ENGINE_CORE_LOG_H` with that trailing comment.
 - `.h` for headers, `.cpp` for sources.
 - Headers go in `include`, sources in `src`.

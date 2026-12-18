@@ -1,5 +1,6 @@
 #include "manotete/engine/core/bytes.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <ranges>

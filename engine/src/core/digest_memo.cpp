@@ -1,5 +1,6 @@
 #include "manotete/engine/core/digest_memo.h"
 
+#include <algorithm>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
