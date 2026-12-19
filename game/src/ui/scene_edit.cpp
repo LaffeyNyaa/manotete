@@ -6,6 +6,7 @@
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -91,14 +92,26 @@ void sync_fields(scene_state &view, const data::scene &item) {
     engine::core::utf8_prefix(item.name, data::name_capacity, view.name.data(),
                               view.name.size());
 
-    store_formatted(view.x, "{:.2f}", static_cast<double>(item.position.at(0)));
+    store_text(view.x, data::fixed_text({
+                           .value = static_cast<double>(item.position.at(0)),
+                           .digits = 2,
+                       }));
 
-    store_formatted(view.y, "{:.2f}", static_cast<double>(item.position.at(1)));
+    store_text(view.y, data::fixed_text({
+                           .value = static_cast<double>(item.position.at(1)),
+                           .digits = 2,
+                       }));
 
-    store_formatted(view.z, "{:.2f}", static_cast<double>(item.position.at(2)));
+    store_text(view.z, data::fixed_text({
+                           .value = static_cast<double>(item.position.at(2)),
+                           .digits = 2,
+                       }));
 
-    store_formatted(view.yaw, "{:.1f}",
-                    static_cast<double>(item.yaw * 180.0F / pi));
+    store_text(view.yaw,
+               data::fixed_text({
+                   .value = static_cast<double>(item.yaw * 180.0F / pi),
+                   .digits = 1,
+               }));
 }
 
 void apply_position(core::state &game, data::map &map_data, data::scene &item,
@@ -140,9 +153,9 @@ std::vector<std::string> music_labels(const data::map &map_data) {
     return labels;
 }
 
-/** The labels the open music panel draws; a panel can stay open for many
-    frames, so they are shared with the popup and rebuilt only when the track
-    list or the language behind them changes. */
+/// The labels the open music panel draws; a panel can stay open for many
+/// frames, so they are shared with the popup and rebuilt only when the track
+/// list or the language behind them changes.
 std::shared_ptr<const std::vector<std::string>>
 cached_music_labels(scene_state &view, const data::map &map_data) {
     std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
@@ -338,9 +351,9 @@ void draw_echo_row(core::state &game, frame_state &frame, data::map &map_data,
 }
 } // namespace
 
-/** Reset the preview state when the editor moved to another scene, returning
-    the scroll region to its top so the next scene opens at its name field
-    rather than wherever the previous scene left the offset. */
+/// Reset the preview state when the editor moved to another scene, returning
+/// the scroll region to its top so the next scene opens at its name field
+/// rather than wherever the previous scene left the offset.
 void sync_scene_switch(core::state &game, frame_state &frame, scene_state &view,
                        const core::map_editor_state &editor,
                        data::scene &item) {
@@ -362,7 +375,7 @@ void sync_scene_switch(core::state &game, frame_state &frame, scene_state &view,
     }
 }
 
-/** Escape closes the dialog first, then focus, then menus, then the screen. */
+/// Escape closes the dialog first, then focus, then menus, then the screen.
 void handle_scene_escape(core::state &game, frame_state &frame,
                          core::map_editor_state &editor, scene_state &view,
                          bool blocking) {

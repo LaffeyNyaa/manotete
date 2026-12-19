@@ -75,10 +75,10 @@ int run_windowed(const command_line &args) {
         game_ptr->handle_event(event);
     };
 
-    callbacks.on_update = [game_ptr](int width, int height, int pixel_width,
-                                     int pixel_height) {
-        game_ptr->update(width, height, pixel_width, pixel_height);
-    };
+    callbacks.on_update =
+        [game_ptr](const manotete::engine::platform::frame &window) {
+            game_ptr->update(window);
+        };
 
     callbacks.on_draw =
         [game_ptr](const manotete::engine::platform::frame &frame) {
@@ -86,8 +86,8 @@ int run_windowed(const command_line &args) {
         };
 
 #ifdef _WIN32
-    /* A control event from before the event queue exists cannot raise
-       SDL_EVENT_QUIT, so it is honoured here instead of being dropped. */
+    // A control event from before the event queue exists cannot raise
+    // SDL_EVENT_QUIT, so it is honoured here instead of being dropped.
     if (console::interrupted()) {
         return 0;
     }

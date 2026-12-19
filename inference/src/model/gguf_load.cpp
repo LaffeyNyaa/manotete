@@ -1,6 +1,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -11,8 +12,8 @@
 
 namespace manotete::inference::model {
 namespace {
-/** The gguf key that carries the tensor alignment; the view carries the
-    length with the key, so the lookup never measures it. */
+/// The gguf key that carries the tensor alignment; the view carries the
+/// length with the key, so the lookup never measures it.
 constexpr std::string_view alignment_key = "general.alignment";
 
 constexpr std::uint64_t default_alignment = 32;

@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <ranges>
 #include <span>
+#include <string_view>
 
 namespace manotete::engine::core {
 void put_u16_le(std::uint8_t *out, std::uint16_t value) {
@@ -74,5 +76,10 @@ std::uint64_t get_u64_le(const std::uint8_t *in) {
     }
 
     return value;
+}
+
+std::string_view bytes_text(const_byte_span bytes) {
+    const void *raw = bytes.data();
+    return {static_cast<const char *>(raw), bytes.size()};
 }
 } // namespace manotete::engine::core

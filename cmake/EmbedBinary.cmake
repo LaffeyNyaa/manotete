@@ -50,6 +50,21 @@ set(block_separator "")
 foreach(argument_index RANGE 7 ${last_argument_index})
     set(source_file "${CMAKE_ARGV${argument_index}}")
 
+    # Assets such as fonts and audio live in Git LFS.  A checkout without
+    # git-lfs installed leaves a ~130 byte pointer record where the file should
+    # be, and that text embeds just as happily as the real bytes: the game then
+    # ships a broken blob that only fails at run time.  The LFS pointer always
+    # opens with its version line, so sniffing the head here turns a silent
+    # runtime failure into a build error naming the file.
+    file(READ "${source_file}" source_head_hex HEX LIMIT 96)
+
+    if(source_head_hex MATCHES
+       "^76657273696f6e2068747470733a2f2f6769742d6c6673")
+        message(
+            FATAL_ERROR
+                "'${source_file}' is a Git LFS pointer, not the asset: install git-lfs and run \`git lfs pull\` before embedding it."
+        )
+    endif()
     get_filename_component(source_stem "${source_file}" NAME_WE)
     set(symbol_name "${source_stem}${symbol_suffix}")
 

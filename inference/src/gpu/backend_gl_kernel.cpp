@@ -1,3 +1,4 @@
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -8,11 +9,11 @@
 namespace manotete::inference::gpu {
 namespace {
 GLuint program_name(void *kernel) {
-    return static_cast<GLuint>(reinterpret_cast<std::uintptr_t>(kernel));
+    return static_cast<GLuint>(std::bit_cast<std::uintptr_t>(kernel));
 }
 
 void *kernel_handle(GLuint program) {
-    return reinterpret_cast<void *>(static_cast<std::uintptr_t>(program));
+    return std::bit_cast<void *>(static_cast<std::uintptr_t>(program));
 }
 } // namespace
 

@@ -43,9 +43,9 @@ constexpr float section_gap = 4.0F;
 constexpr int persona_box_lines = 7;
 constexpr std::size_t persona_capacity = 8192;
 
-/** The fixed height of the persona editor: exactly `persona_box_lines` wrapped
-    rows of the body font the shared editor paints, so a text that fits that
-    many rows needs no scrolling. */
+/// The fixed height of the persona editor: exactly `persona_box_lines` wrapped
+/// rows of the body font the shared editor paints, so a text that fits that
+/// many rows needs no scrolling.
 float persona_box_height(const frame_state &frame) {
     engine::ui::text_style style = engine::ui::make_text_style(
         engine::ui::theme::body_size, engine::ui::theme::body_text,
@@ -60,9 +60,9 @@ float persona_box_height(const frame_state &frame) {
            (static_cast<float>(persona_box_lines - 1) * style.line_gap);
 }
 
-/** Draws the persona row: the localized label left and the fixed height
-    editor box bound to the character right, saving on every edit like the
-    other directly bound fields. */
+/// Draws the persona row: the localized label left and the fixed height
+/// editor box bound to the character right, saving on every edit like the
+/// other directly bound fields.
 void draw_persona_field(core::state &game, frame_state &frame,
                         data::character &entry, const rect &content,
                         const edit_metrics &metrics) {
@@ -122,7 +122,7 @@ edit_metrics measure_edit(const frame_state &frame, const page_boxes &boxes,
     return metrics;
 }
 
-/** Freezes each dialog's fade target from this frame's open flags. */
+/// Freezes each dialog's fade target from this frame's open flags.
 void latch_modal_targets(const core::character_editor_state &editor,
                          const core::state &game, character_state &view) {
     view.expression_modal.sync(editor.expression_modal_open);
@@ -134,7 +134,7 @@ void latch_modal_targets(const core::character_editor_state &editor,
                                     core::package_modal::Message);
 }
 
-/** Whether any dialog still holds this screen's input: open, or fading out. */
+/// Whether any dialog still holds this screen's input: open, or fading out.
 bool dialog_blocking(core::character_editor_state &editor, core::state &game,
                      const character_state &view) {
     const bool fading =
@@ -147,7 +147,7 @@ bool dialog_blocking(core::character_editor_state &editor, core::state &game,
            game.package_modal_active != core::package_modal::None || fading;
 }
 
-/** Escape leaves a focused field first, then the open dropdowns. */
+/// Escape leaves a focused field first, then the open dropdowns.
 void handle_edit_escape(frame_state &frame, character_state &view) {
     if (!frame.interactive || !escape_pressed(frame)) {
         return;

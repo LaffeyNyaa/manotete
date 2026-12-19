@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/engine/core/digest_memo.h"
+#include "manotete/engine/core/sha256.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/tests/test_temp_dir.h"
 
@@ -64,12 +65,17 @@ TEST_CASE("digest memos survive their own file format", "[digest_memo]") {
 
     SECTION("a memo is trusted only while the model is untouched") {
         const manotete::tests::temp_dir temp;
-        const auto directory = file::join(temp.path(), "digests");
-        const auto model = file::join(temp.path(), "model.gguf");
+
+        const auto directory =
+            file::join({.directory = temp.path(), .name = "digests"});
+
+        const auto model =
+            file::join({.directory = temp.path(), .name = "model.gguf"});
+
         REQUIRE(file::write(model, "first content", 13));
 
-        const auto memo_path =
-            file::join(directory, digest_memo_file_name(model));
+        const auto memo_path = file::join(
+            {.directory = directory, .name = digest_memo_file_name(model)});
 
         {
             digest_memo memo(directory);

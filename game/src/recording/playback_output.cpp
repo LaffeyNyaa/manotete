@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/net/script_host.h"
@@ -14,8 +15,8 @@
 
 namespace manotete::game::recording::playback_detail {
 namespace {
-/** A jump shorter than this is inaudible, so the whole clip is appended and
-    needs no copy. */
+/// A jump shorter than this is inaudible, so the whole clip is appended and
+/// needs no copy.
 constexpr std::uint64_t voice_trim_threshold_ms = 50;
 } // namespace
 
@@ -40,23 +41,23 @@ void append_timeline_voice(engine::media::audio *audio, const play::room &room,
         chunk = &trimmed;
     }
 
-    /** A script voice belongs to no player position, so the live room plays it
-        where the listener stands; the replay mirrors that from the recorded
-        player's own scene instead of the scene the host spoke in. */
-    std::int32_t scene = voice.scene;
+    // A script voice belongs to no player position, so the live room plays it
+    // where the listener stands; the replay mirrors that from the recorded
+    // player's own scene instead of the scene the host spoke in.
+    std::optional<std::int32_t> scene = voice.scene;
 
     if (voice.utterance >= net::script_utterance_base) {
-        scene = std::max<std::int32_t>(room.current_scene(), 0);
+        scene = room.current_scene().value_or(0);
     }
 
     const std::array<float, 3> silence{};
     std::array<float, 3> position = silence;
     play::voice_context context = {.scene = scene, .indoor_echo = false};
 
-    if (scene >= 0 &&
-        static_cast<std::size_t>(scene) < room.map.scenes.size()) {
+    if (scene.has_value() &&
+        static_cast<std::size_t>(*scene) < room.map.scenes.size()) {
         const play::scene &source_scene =
-            room.map.scenes.at(static_cast<std::size_t>(scene));
+            room.map.scenes.at(static_cast<std::size_t>(*scene));
 
         position = source_scene.position;
         context = {.scene = scene, .indoor_echo = source_scene.indoor_echo};

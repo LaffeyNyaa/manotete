@@ -1,3 +1,4 @@
+#include <atomic>
 #include <cstddef>
 #include <exception>
 #include <format>
@@ -24,10 +25,11 @@ constexpr double import_max_seconds = 60.0;
 constexpr int import_min_rate = 16000;
 constexpr float import_quality = 90.0F;
 
-/** Swaps a converted temporary file in as `target`, so a rejected conversion
-    never truncates or deletes the file it would have replaced. */
+/// Swaps a converted temporary file in as `target`, so a rejected conversion
+/// never truncates or deletes the file it would have replaced.
 bool commit_import(const std::string &staged, const std::string &target) {
-    if (engine::platform::file::rename(staged, target)) {
+    if (engine::platform::file::rename(
+            {.source = staged, .destination = target})) {
         return true;
     }
 
@@ -92,7 +94,8 @@ void import_voice(import_job &job) {
                             engine::media::audio_format::Mp3;
 
     if (source_mp3) {
-        written = engine::platform::file::copy(job.source, staged);
+        written = engine::platform::file::copy(
+            {.source = job.source, .destination = staged});
     } else {
         try {
             engine::media::encode_mp3(staged, clip.samples.data(),
@@ -141,10 +144,10 @@ void import_voice(import_job &job) {
     job.ok = true;
 }
 
-/** Converts a supported voice file to the line's mp3 at any length, normalized
-    to the shared reference loudness so it matches a synthesized voice. A
-    preset voice additionally follows the character sample's size and rate
-    rules, while a script line keeps the unrestricted custom import. */
+/// Converts a supported voice file to the line's mp3 at any length, normalized
+/// to the shared reference loudness so it matches a synthesized voice. A
+/// preset voice additionally follows the character sample's size and rate
+/// rules, while a script line keeps the unrestricted custom import.
 void import_voice_custom(import_job &job) {
     const bool preset_voice =
         job.kind == core::dialog_kind::CharacterPresetVoice;
@@ -255,7 +258,8 @@ void import_music(import_job &job) {
             return;
         }
 
-        if (!engine::platform::file::copy(job.source, staged)) {
+        if (!engine::platform::file::copy(
+                {.source = job.source, .destination = staged})) {
             engine::platform::file::remove(staged);
             job.failure = engine::i18n::key::errSaveFailed;
             return;

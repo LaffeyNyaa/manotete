@@ -1,4 +1,3 @@
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -14,9 +13,9 @@
 
 namespace manotete::game::net {
 namespace {
-/** Sends one chunk of one transfer; false means the cached file cannot serve it
-    any more, so the transfer was rewound to its first chunk instead of being
-    finished. */
+/// Sends one chunk of one transfer; false means the cached file cannot serve it
+/// any more, so the transfer was rewound to its first chunk instead of being
+/// finished.
 bool send_transfer_chunk(server_state &state, server_peer &peer,
                          server_transfer &transfer, std::uint8_t *buffer) {
     const resource_part_span span =
@@ -42,10 +41,10 @@ bool send_transfer_chunk(server_state &state, server_peer &peer,
         !read_handle->read_at(
             span.offset, whole.subspan(sizeof(message_resource_part)).data(),
             span.bytes)) {
-        /** The cached file cannot serve this chunk any more. The transfer
-            rewinds instead of finishing: a finished one would be remembered as
-            delivered, and the peer's next request would be refused for the
-            grace period while it actually holds only a prefix of the file. */
+        // The cached file cannot serve this chunk any more. The transfer
+        // rewinds instead of finishing: a finished one would be remembered as
+        // delivered, and the peer's next request would be refused for the
+        // grace period while it actually holds only a prefix of the file.
         warn_read_failed(state, transfer.path);
 
         state.stream_handles.erase(transfer.path);
@@ -62,9 +61,9 @@ bool send_transfer_chunk(server_state &state, server_peer &peer,
     return true;
 }
 
-/** Streams one peer's queued transfers for this frame, then forgets the ones
-    that finished; a peer whose cached file broke stops here, because its
-    rewound transfer has to start over on a later frame. */
+/// Streams one peer's queued transfers for this frame, then forgets the ones
+/// that finished; a peer whose cached file broke stops here, because its
+/// rewound transfer has to start over on a later frame.
 void send_peer_transfers(server_state &state, server_peer &peer,
                          std::uint64_t now, std::uint8_t *buffer) {
     std::uint32_t sent = 0;
@@ -96,8 +95,8 @@ void send_peer_transfers(server_state &state, server_peer &peer,
         }
     }
 
-    /** Finished transfers are remembered before they are erased, so the peer's
-        repeated need does not restart a file it just received. */
+    // Finished transfers are remembered before they are erased, so the peer's
+    // repeated need does not restart a file it just received.
     for (std::size_t index = peer.transfers.size(); index-- > 0;) {
         const server_transfer &transfer = peer.transfers.at(index);
 
@@ -108,9 +107,9 @@ void send_peer_transfers(server_state &state, server_peer &peer,
         server_state::remember_transfer(
             peer, std::as_bytes(std::span(transfer.hash)), now);
 
-        /** Dropping the handle here closes the file the moment its last chunk
-            went out; a peer still streaming the same path reopens it on its
-            next chunk, which costs one open rather than one per chunk. */
+        // Dropping the handle here closes the file the moment its last chunk
+        // went out; a peer still streaming the same path reopens it on its
+        // next chunk, which costs one open rather than one per chunk.
         state.stream_handles.erase(transfer.path);
 
         peer.transfers.erase(peer.transfers.begin() +
@@ -120,9 +119,12 @@ void send_peer_transfers(server_state &state, server_peer &peer,
 } // namespace
 
 void server_state::update_downloads() {
-    alignas(message_resource_part)
-        std::array<std::uint8_t, sizeof(message_resource_part) + chunk_size>
-            buffer{};
+    // Clearing before resizing re-zeroes the kept allocation each pass, the
+    // way the stack scratch did: a chunk never inherits the previous frame's
+    // tail bytes.
+    download_buffer.clear();
+
+    download_buffer.resize(sizeof(message_resource_part) + chunk_size);
 
     const std::uint64_t now = SDL_GetTicks();
 
@@ -131,15 +133,16 @@ void server_state::update_downloads() {
             continue;
         }
 
-        /** A peer still draining the chunks already queued gets nothing new
-            this frame; queueing ahead of the drain only grows ENet's buffers.
-         */
+        // A peer still draining the chunks already queued gets nothing new
+        // this frame; queueing ahead of the drain only grows ENet's buffers.
         if (owner != nullptr && owner->server != nullptr &&
-            owner->server->queued_bytes(peer.id) >= server_send_window_bytes) {
+            owner->server->queued_bytes(
+                {.peer = peer.id, .cap = server_send_window_bytes}) >=
+                server_send_window_bytes) {
             continue;
         }
 
-        send_peer_transfers(*this, peer, now, buffer.data());
+        send_peer_transfers(*this, peer, now, download_buffer.data());
     }
 }
 } // namespace manotete::game::net

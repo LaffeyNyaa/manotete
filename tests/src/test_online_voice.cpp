@@ -37,8 +37,8 @@ void set_env_value(const char *name, const char *value) {
 void unset_env_value(const char *name) { unsetenv(name); }
 #endif
 
-/** One little-endian integer field of the wav header: where it starts and how
-    wide it is. Bundled so an offset cannot land in the width's slot. */
+/// One little-endian integer field of the wav header: where it starts and how
+/// wide it is. Bundled so an offset cannot land in the width's slot.
 struct uint_field {
     std::size_t offset = 0;
     int width = 0;
@@ -91,12 +91,12 @@ TEST_CASE("wav encoding, key resolution and tone support", "[online_voice]") {
         const std::string saved = previous.value_or(std::string());
         set_env_value(name, "env-key");
 
-        REQUIRE(online::resolve_api_key({}, "field-key") == "field-key");
-        REQUIRE(online::resolve_api_key({}, {}) == "env-key");
-        REQUIRE(online::resolve_api_key("other-provider", {}).empty());
+        REQUIRE(online::resolve_api_key({{}, "field-key"}) == "field-key");
+        REQUIRE(online::resolve_api_key({{}, {}}) == "env-key");
+        REQUIRE(online::resolve_api_key({"other-provider", {}}).empty());
 
         unset_env_value(name);
-        REQUIRE(online::resolve_api_key({}, {}).empty());
+        REQUIRE(online::resolve_api_key({{}, {}}).empty());
 
         if (previous.has_value()) {
             set_env_value(name, saved.c_str());
@@ -109,8 +109,8 @@ TEST_CASE("wav encoding, key resolution and tone support", "[online_voice]") {
         const std::string saved = previous.value_or(std::string());
         set_env_value(name, "fish-env-key");
 
-        REQUIRE(online::resolve_api_key("fish-audio", "") == "fish-env-key");
-        REQUIRE(online::resolve_api_key("fish-audio", "field") == "field");
+        REQUIRE(online::resolve_api_key({"fish-audio", ""}) == "fish-env-key");
+        REQUIRE(online::resolve_api_key({"fish-audio", "field"}) == "field");
         unset_env_value(name);
 
         if (previous.has_value()) {

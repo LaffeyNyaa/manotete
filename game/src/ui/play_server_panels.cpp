@@ -3,11 +3,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
+#include <string>
 #include <string_view>
 #include <utility>
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_engine.h"
@@ -148,9 +151,9 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
             return play_listed_player(player);
         }));
 
-    /** The rows scroll under the header, which stays put: a table whose column
-        names slide away reads as a list of unrelated lines, and a room with
-        more players than the panel holds must still be readable to its last. */
+    // The rows scroll under the header, which stays put: a table whose column
+    // names slide away reads as a list of unrelated lines, and a room with
+    // more players than the panel holds must still be readable to its last.
     const rect rows{
         .x = body.x,
         .y = top + table_row_height,
@@ -165,8 +168,8 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
     const float offset =
         engine::ui::scroll_area(frame, scroll_id, rows, content_height);
 
-    /** The band the bar owns comes off the columns only when the table really
-        scrolls, so a short list keeps its full width. */
+    // The band the bar owns comes off the columns only when the table really
+    // scrolls, so a short list keeps its full width.
     const float row_width =
         engine::ui::widget_detail::scroll_content_width(rows, content_height);
 
@@ -315,8 +318,8 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
     style.font_size = admin_button_size;
     style.alpha = opacity;
 
-    /** The column's height is known before its buttons are placed, because a
-        short window scrolls it instead of cutting its last entry off. */
+    // The column's height is known before its buttons are placed, because a
+    // short window scrolls it instead of cutting its last entry off.
     const bool script_entry = driver != nullptr && driver->script_available();
 
     const bool bots_entry = driver != nullptr && driver->bots_available();
@@ -336,8 +339,8 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
     const float offset =
         engine::ui::scroll_area(frame, scroll_id, body, content_height);
 
-    /** The column fills the panel, the admin panel's one width exception,
-        minus only the band a scrolling column reserves for its bar. */
+    // The column fills the panel, the admin panel's one width exception,
+    // minus only the band a scrolling column reserves for its bar.
     const float column_width =
         engine::ui::widget_detail::scroll_content_width(body, content_height);
 
@@ -391,8 +394,8 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
 
     float next_y = broadcast_box.bottom() + admin_button_gap;
 
-    /** Only the host's own machine reads the script library, so the play-script
-        entry joins the admin column only there. */
+    // Only the host's own machine reads the script library, so the play-script
+    // entry joins the admin column only there.
     if (script_entry) {
         button_style script_style = style;
         script_style.disabled = !room.admin_logged;
@@ -416,9 +419,9 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
         next_y = script_box.bottom() + admin_button_gap;
     }
 
-    /** The room offers computer players only when it was created with them
-        allowed, so the button joins the admin entries only then; like the kick
-        entry it answers once an admin is logged in. */
+    // The room offers computer players only when it was created with them
+    // allowed, so the button joins the admin entries only then; like the kick
+    // entry it answers once an admin is logged in.
     if (bots_entry) {
         button_style bots_style = style;
         bots_style.disabled = !room.admin_logged;

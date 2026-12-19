@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <ranges>
 
 namespace manotete::game::play {
 constexpr std::array<play_layer_rule, 18> play_layer_rules{

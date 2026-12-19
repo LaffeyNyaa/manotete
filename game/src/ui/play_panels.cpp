@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "manotete/engine/core/hash.h"
+#include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/surfaces.h"
@@ -34,13 +35,13 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-/** Lives in `play_history_panel.cpp`, which owns the history panel's
-    measurement and draw pass. */
+/// Lives in `play_history_panel.cpp`, which owns the history panel's
+/// measurement and draw pass.
 void draw_history(core::state &game, frame_state &frame, play_state &state,
                   float opacity);
 
-/** Draws a panel's empty state; the history panel calls it from another
-    translation unit, so the body lives here. */
+/// Draws a panel's empty state; the history panel calls it from another
+/// translation unit, so the body lives here.
 float draw_empty(frame_state &frame, const rect &body, std::string_view text,
                  float opacity);
 
@@ -61,8 +62,8 @@ constexpr float character_fit_height = 238.0F;
 constexpr float character_bar_height = 28.0F;
 constexpr float character_nickname_height = 24.0F;
 
-/** How many cards of `character_column_width` fit across `available`, never
-    fewer than one column. */
+/// How many cards of `character_column_width` fit across `available`, never
+/// fewer than one column.
 int character_columns(float available) {
     const float pitch_x = character_column_width + character_column_margin;
 
@@ -78,19 +79,19 @@ void draw_dim(frame_state &frame, float opacity) {
     frame.draw->fill(frame.viewport, play_overlay_dim.scaled_alpha(opacity));
 }
 
-/** The body of one play panel; every panel receives the view it draws from. */
+/// The body of one play panel; every panel receives the view it draws from.
 using panel_body = void (*)(core::state &, frame_state &, play_state &, float);
 
-/** One fade-driven overlay of the play screen: the fade that carries its
-    opacity and the flag that keeps it open, so the frame pass sets one target
-    and advances one fade per row instead of repeating each pair. */
+/// One fade-driven overlay of the play screen: the fade that carries its
+/// opacity and the flag that keeps it open, so the frame pass sets one target
+/// and advances one fade per row instead of repeating each pair.
 struct overlay_entry {
     fade *value;
     const bool *open;
 };
 
-/** A play panel drawn through `draw_panel`; the rows keep the order the panels
-    stack in, which decides which one covers the others. */
+/// A play panel drawn through `draw_panel`; the rows keep the order the panels
+/// stack in, which decides which one covers the others.
 struct panel_entry {
     const fade *value;
     bool *open;
@@ -98,9 +99,9 @@ struct panel_entry {
     panel_body body;
 };
 
-/** A play modal queued into `frame.popups` while it fades; the flag is copied
-    as the frame queues it, so a modal opened by a panel that closes on the same
-    frame still draws with that frame's interactivity. */
+/// A play modal queued into `frame.popups` while it fades; the flag is copied
+/// as the frame queues it, so a modal opened by a panel that closes on the same
+/// frame still draws with that frame's interactivity.
 struct modal_entry {
     const fade *value;
     const bool *open;
@@ -129,8 +130,8 @@ void draw_panel(core::state &game, frame_state &frame, play_state &state,
     body(game, frame, state, opacity);
 }
 
-/** Draws the character card image of a player, asking the GPU for its size only
-    when the card texture changed. */
+/// Draws the character card image of a player, asking the GPU for its size only
+/// when the card texture changed.
 void draw_portrait(core::state &game, frame_state &frame, play_state &state,
                    const play::player &player, const rect &content,
                    float opacity) {
@@ -203,10 +204,10 @@ void draw_characters(core::state &game, frame_state &frame, play_state &state,
         return;
     }
 
-    /** The grid is measured twice because the scroll bar's band and the row
-        count depend on each other: the widest fit says whether the cards
-        already overflow the panel, and only when they do the band comes off the
-        width, which can drop a column and needs one more row. */
+    // The grid is measured twice because the scroll bar's band and the row
+    // count depend on each other: the widest fit says whether the cards
+    // already overflow the panel, and only when they do the band comes off the
+    // width, which can drop a column and needs one more row.
     const int widest = character_columns(body.w);
 
     const float pitch_y = character_card_height + character_nickname_height +
@@ -345,7 +346,7 @@ rect overlay_body(const frame_state &frame) {
     };
 }
 
-/** Which admin modals are currently supposed to be on screen. */
+/// Which admin modals are currently supposed to be on screen.
 struct panel_flags {
     bool login;
     bool kick;
@@ -357,7 +358,7 @@ struct panel_flags {
     bool script_delete;
 };
 
-/** Closing the panel or losing the login drops every modal it hosted. */
+/// Closing the panel or losing the login drops every modal it hosted.
 void reset_hidden_modals(play::room &room, play_state &state) {
     if (!state.admin_open) {
         state.admin_modal_open = false;
@@ -365,8 +366,8 @@ void reset_hidden_modals(play::room &room, play_state &state) {
         state.broadcast_modal_open = false;
         state.broadcast_text.clear();
 
-        /** A playback keeps the play-script window open without the admin panel
-            behind it, so its Stop control stays reachable. */
+        // A playback keeps the play-script window open without the admin panel
+        // behind it, so its Stop control stays reachable.
         if (!room.script.active) {
             state.script_open = false;
             state.script_add_open = false;
@@ -388,7 +389,7 @@ void reset_hidden_modals(play::room &room, play_state &state) {
     }
 }
 
-/** The admin panel, guarded against the modals that stack above it. */
+/// The admin panel, guarded against the modals that stack above it.
 void draw_admin_layer(core::state &game, frame_state &frame, play_state &state,
                       const panel_flags &flags) {
     if (!state.admin.visible()) {
@@ -414,7 +415,7 @@ void draw_admin_layer(core::state &game, frame_state &frame, play_state &state,
     }
 }
 
-/** Forget the typed password the moment the login dialog is dismissed. */
+/// Forget the typed password the moment the login dialog is dismissed.
 void reset_login_state(play_state &state, const panel_flags &flags,
                        bool login_was_open) {
     if (login_was_open && !flags.login) {
@@ -424,21 +425,21 @@ void reset_login_state(play_state &state, const panel_flags &flags,
     state.login_was_open = flags.login;
 }
 
-/** One scrolling region of the play screen, the fade that carries it and the
-    flag that keeps it open. The offset lives in the engine's widget state keyed
-    by id, so a window that closed keeps the position its list was at and opens
-    again somewhere in the middle of content whose order may no longer mean
-    anything. */
+/// One scrolling region of the play screen, the fade that carries it and the
+/// flag that keeps it open. The offset lives in the engine's widget state keyed
+/// by id, so a window that closed keeps the position its list was at and opens
+/// again somewhere in the middle of content whose order may no longer mean
+/// anything.
 struct scroll_region {
     const fade *value;
     const bool *open;
     widget_id id;
 };
 
-/** Sends every region whose layer left the screen back to its top. They are
-    listed in one place because the panels and the modals draw from different
-    passes, and a region whose owner skipped its draw pass this frame still has
-    to be cleared. */
+/// Sends every region whose layer left the screen back to its top. They are
+/// listed in one place because the panels and the modals draw from different
+/// passes, and a region whose owner skipped its draw pass this frame still has
+/// to be cleared.
 void reset_hidden_scrolls(frame_state &frame, play_state &state) {
     const std::array<scroll_region, 8> regions{
         scroll_region{
@@ -498,8 +499,8 @@ void draw_play_panels(core::state &game, frame_state &frame,
 
     reset_hidden_modals(room, state);
 
-    /** The cascaded closures above are visible here, so a modal the panel
-        dropped on this frame is caught as soon as its fade runs out. */
+    // The cascaded closures above are visible here, so a modal the panel
+    // dropped on this frame is caught as soon as its fade runs out.
     reset_hidden_scrolls(frame, state);
 
     const bool admin_logged = room.admin_logged;

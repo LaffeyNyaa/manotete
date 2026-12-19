@@ -32,8 +32,8 @@ using engine::ui::widget_key;
 namespace i18n = engine::i18n;
 namespace theme = engine::ui::theme;
 
-/** The document pane takes the remaining width, so the list keeps a fixed share
-    and long lines can never squeeze it to an unreadable width. */
+/// The document pane takes the remaining width, so the list keeps a fixed share
+/// and long lines can never squeeze it to an unreadable width.
 constexpr float left_share = 0.3F;
 
 constexpr float body_gap = 16.0F;
@@ -52,14 +52,14 @@ constexpr float document_rule_gap = 10.0F;
 constexpr float document_rule_width = 1.0F;
 constexpr float document_spdx_gap = 16.0F;
 
-/** Upper bound on the share of the title row the license identifier may take,
-    so a long expression can never push the component name off the pane. */
+/// Upper bound on the share of the title row the license identifier may take,
+/// so a long expression can never push the component name off the pane.
 constexpr float document_spdx_share = 0.55F;
 
 constexpr float body_line_gap = 3.0F;
 
-/** 1.45 times the body size, which keeps license prose readable without letting
-    a single document grow to a screen and a half. */
+/// 1.45 times the body size, which keeps license prose readable without letting
+/// a single document grow to a screen and a half.
 constexpr float body_line_height = 27.5F;
 
 constexpr int row_font = 18;
@@ -75,12 +75,12 @@ struct license_row {
     bool markdown = false;
 };
 
-/** One row per document the page shows — the game itself, the source offer,
-    then every component that ships inside the build — each pointing at its own
-    upstream file rather than sharing texts by identifier. A `markdown` row is
-    this project's own prose, folded only while it is drawn. Build-time tools
-    never reach the player's binary, so they live in THIRD_PARTY_NOTICES.md
-    alone. */
+/// One row per document the page shows — the game itself, the source offer,
+/// then every component that ships inside the build — each pointing at its own
+/// upstream file rather than sharing texts by identifier. A `markdown` row is
+/// this project's own prose, folded only while it is drawn. Build-time tools
+/// never reach the player's binary, so they live in THIRD_PARTY_NOTICES.md
+/// alone.
 constexpr std::array<license_row, 18> license_rows = {
     {
         {
@@ -114,11 +114,6 @@ constexpr std::array<license_row, 18> license_rows = {
             .key = i18n::key::aboutLame,
             .spdx = "LGPL-2.0-only",
             .file = "lame.txt",
-        },
-        {
-            .key = i18n::key::aboutMinimp3,
-            .spdx = "CC0-1.0",
-            .file = "minimp3.txt",
         },
         {
             .key = i18n::key::aboutVorbis,
@@ -169,9 +164,9 @@ constexpr std::array<license_row, 18> license_rows = {
     },
 };
 
-/** The rows this build actually carries: platform filtering leaves the license
-    text of a component that ships nowhere out of the binary, and its row
-    disappears with it. Positions index into `license_rows`. */
+/// The rows this build actually carries: platform filtering leaves the license
+/// text of a component that ships nowhere out of the binary, and its row
+/// disappears with it. Positions index into `license_rows`.
 struct license_row_order {
     std::array<std::size_t, std::size(license_rows)> index{};
     std::size_t count = 0;
@@ -190,8 +185,8 @@ license_row_order visible_license_rows() {
     return order;
 }
 
-/** The document height measured at `width`; the pane remeasures only when the
-    width it last cached is no longer the one it must draw at. */
+/// The document height measured at `width`; the pane remeasures only when the
+/// width it last cached is no longer the one it must draw at.
 float measured_document(frame_state &frame, about_state &state,
                         std::string_view text, const text_style &style,
                         float width) {
@@ -205,8 +200,8 @@ float measured_document(frame_state &frame, about_state &state,
     return state.document_text_height;
 }
 
-/** The selected row glides into a tinted face and a stronger stroke so the
-    current document is obvious at a glance without ever switching hard. */
+/// The selected row glides into a tinted face and a stronger stroke so the
+/// current document is obvious at a glance without ever switching hard.
 bool draw_row(frame_state &frame, widget_id id, const rect &box,
               std::string_view label, bool selected) {
     const row_paint paint = list_row(frame, id, box, {.selected = selected});
@@ -226,9 +221,9 @@ bool draw_row(frame_state &frame, widget_id id, const rect &box,
     return paint.pressed;
 }
 
-/** Selecting another document returns it to the top; the scroll offset lives
-    in the widget state, so clearing it there is what actually moves the
-    text. */
+/// Selecting another document returns it to the top; the scroll offset lives
+/// in the widget state, so clearing it there is what actually moves the
+/// text.
 void reset_text_scroll(frame_state &frame, about_state &state) {
     engine::ui::scroll_reset(frame, widget_key("about-text"));
     state.text_scroll = 0.0F;
@@ -251,14 +246,13 @@ void draw_version(frame_state &frame, const rect &box,
         style);
 }
 
-/** Routes the transition between documents: the pane fades out first, the
-    document is swapped only while it is invisible, and the new one fades back
-    in. A row picked during the fade only moves the target, so the pane always
-    ends on the latest choice instead of restarting for each click. Selection is
-    in visible-row order, so the bound tracks the rows this build carries. */
+/// Routes the transition between documents: the pane fades out first, the
+/// document is swapped only while it is invisible, and the new one fades back
+/// in. A row picked during the fade only moves the target, so the pane always
+/// ends on the latest choice instead of restarting for each click. Selection is
+/// in visible-row order, so the bound tracks the rows this build carries.
 void update_document(about_state &state, const license_row_order &order) {
-    const int wanted =
-        std::clamp(state.selected, 0, static_cast<int>(order.count) - 1);
+    const std::size_t wanted = std::min(state.selected, order.count - 1);
 
     if (state.document_phase == about_document_phase::Out &&
         state.document_fade.settled()) {
@@ -292,8 +286,7 @@ void update_document(about_state &state, const license_row_order &order) {
 }
 
 void build_document(about_state &state, const license_row_order &order) {
-    const license_row &row = license_rows.at(
-        order.index.at(static_cast<std::size_t>(state.document)));
+    const license_row &row = license_rows.at(order.index.at(state.document));
 
     const std::string_view body = about::embedded_license_text(row.file);
 
@@ -304,9 +297,9 @@ void build_document(about_state &state, const license_row_order &order) {
     state.document_text_width = 0.0F;
 }
 
-/** Names the document and its license, so the prose below is attributable
-    before it is read; both ends elide rather than overflow when the pane is
-    narrow. A document that is not a license carries no identifier. */
+/// Names the document and its license, so the prose below is attributable
+/// before it is read; both ends elide rather than overflow when the pane is
+/// narrow. A document that is not a license carries no identifier.
 void draw_document_header(frame_state &frame, const rect &box,
                           const license_row &row, float alpha) {
     const color text_tint = theme::body_text.scaled_alpha(alpha);
@@ -430,7 +423,7 @@ void draw_about(core::state &game) {
     const license_row_order order = visible_license_rows();
     const std::size_t count = order.count;
 
-    if (state.selected < 0 || std::cmp_greater_equal(state.selected, count)) {
+    if (std::cmp_greater_equal(state.selected, count)) {
         state.selected = 0;
     }
 
@@ -475,8 +468,8 @@ void draw_about(core::state &game) {
 
         if (draw_row(frame, widget_key("about-row", index), row,
                      i18n::tr(license_rows.at(order.index.at(index)).key),
-                     std::cmp_equal(index, state.selected))) {
-            state.selected = static_cast<int>(index);
+                     index == state.selected)) {
+            state.selected = index;
         }
     }
 
@@ -496,8 +489,7 @@ void draw_about(core::state &game) {
 
     const float alpha = state.document_fade.alpha();
 
-    const license_row &row = license_rows.at(
-        order.index.at(static_cast<std::size_t>(state.document)));
+    const license_row &row = license_rows.at(order.index.at(state.document));
 
     const float document_width = right_inner.w;
 

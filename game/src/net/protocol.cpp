@@ -9,23 +9,26 @@
 #include <span>
 #include <string_view>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/game/text/utf8.h"
 
 namespace manotete::game::net {
 namespace {
 constexpr std::size_t min_size_slots = 53;
 
-/** Payload floor per `msg` value, in enum order. Zero holds no message, and a
-    slot stays zero where the receiver reads no field, so an unread message
-    stays as permissive as the switch this table replaced.
-  */
+/// Payload floor per `msg` value, in enum order. Zero holds no message, and a
+/// slot stays zero where the receiver reads no field, so an unread message
+/// stays as permissive as the switch this table replaced.
 constexpr std::array<std::uint32_t, min_size_slots> message_min_sizes = {
     0U,
     static_cast<std::uint32_t>(sizeof(message_hello)),
     static_cast<std::uint32_t>(sizeof(message_welcome)),
     static_cast<std::uint32_t>(sizeof(message_reject)),
-    static_cast<std::uint32_t>(sizeof(message_room_state)),
-    static_cast<std::uint32_t>(sizeof(message_catalog_entry)),
+    // The room snapshot, the catalog batch and the cooldown batch ride as
+    // tag-length-value packets, so their floor is one minimal field rather
+    // than a struct.
+    3U,
+    3U,
     static_cast<std::uint32_t>(sizeof(message_catalog_end)),
     static_cast<std::uint32_t>(sizeof(message_catalog_remove)),
     static_cast<std::uint32_t>(sizeof(message_upload_offer)),
@@ -41,7 +44,8 @@ constexpr std::array<std::uint32_t, min_size_slots> message_min_sizes = {
     static_cast<std::uint32_t>(sizeof(message_enter_accepted)),
     static_cast<std::uint32_t>(sizeof(message_chat)),
     static_cast<std::uint32_t>(sizeof(message_voice)),
-    static_cast<std::uint32_t>(sizeof(message_cooldown)),
+    // The merged cooldown batch shares the variable packets' floor.
+    3U,
     static_cast<std::uint32_t>(sizeof(message_move)),
     static_cast<std::uint32_t>(sizeof(message_teleport)),
     static_cast<std::uint32_t>(sizeof(message_stand)),
@@ -154,10 +158,10 @@ void wire_copy(char *field, std::size_t capacity, std::string_view text) {
         return;
     }
 
-    /** Cutting a multi-byte sequence in half leaves a dangling lead byte in a
-        field every receiver later counts code points in, bakes glyphs from and
-        formats locale templates into, so a truncation keeps only the code
-       points that fit whole. */
+    // Cutting a multi-byte sequence in half leaves a dangling lead byte in a
+    // field every receiver later counts code points in, bakes glyphs from and
+    // formats locale templates into, so a truncation keeps only the code
+    // points that fit whole.
     const std::size_t length = text::utf8_prefix_length(text, capacity - 1);
 
     const std::span<char> out{field, capacity};

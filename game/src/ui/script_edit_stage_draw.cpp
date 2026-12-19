@@ -1,6 +1,7 @@
 #include "manotete/game/ui/script_edit_stage_draw.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -28,8 +29,8 @@ using engine::gpu::texture_id;
 using engine::gpu::texture_none;
 using engine::ui::image_style;
 
-/** A missing expression falls back to the character's first one, so a renamed
-    sprite never blanks the stage. */
+/// A missing expression falls back to the character's first one, so a renamed
+/// sprite never blanks the stage.
 const data::expression *find_expression(const data::character &character,
                                         const data::script_actor &actor) {
     const auto found = std::ranges::find_if(
@@ -64,8 +65,8 @@ struct stage_target {
     bool resolved = false;
 };
 
-/** An actor with no character, or one whose character has no expressions,
-    contributes no target, so its sprite fades out. */
+/// An actor with no character, or one whose character has no expressions,
+/// contributes no target, so its sprite fades out.
 std::vector<stage_target> collect_stage_targets(core::state &game,
                                                 script_state &state,
                                                 const data::script_line *line) {
@@ -138,8 +139,8 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
     return targets;
 }
 
-/** A changed texture keeps the old image for the pixel cross-fade, and a
-   newcomer starts transparent on its target. */
+/// A changed texture keeps the old image for the pixel cross-fade, and a
+/// newcomer starts transparent on its target.
 void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
                             const std::vector<stage_target> &targets) {
     for (const stage_target &target : targets) {

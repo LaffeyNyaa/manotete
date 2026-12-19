@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -20,8 +21,8 @@
 
 namespace manotete::engine::online {
 namespace {
-/** The provider endpoints, as views because a chat run only ever reads the
-    one it picked. */
+/// The provider endpoints, as views because a chat run only ever reads the
+/// one it picked.
 constexpr std::string_view dashscope_chat_url =
     "https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions";
 
@@ -33,14 +34,14 @@ constexpr std::string_view deepseek_chat_url =
 
 constexpr std::size_t error_excerpt_limit = 512;
 
-/** A non-streaming provider sends nothing until the whole message is
-    generated, so the low-speed watchdog must be off and this total timeout is
-    the only bound that keeps a dead provider from pinning one of the bot
-    worker threads forever. */
+/// A non-streaming provider sends nothing until the whole message is
+/// generated, so the low-speed watchdog must be off and this total timeout is
+/// the only bound that keeps a dead provider from pinning one of the bot
+/// worker threads forever.
 constexpr long chat_timeout_ms = 600000;
 
-/** Caps a runaway response body so a broken or hostile provider cannot exhaust
-    memory in a worker thread. */
+/// Caps a runaway response body so a broken or hostile provider cannot exhaust
+/// memory in a worker thread.
 constexpr std::size_t chat_body_limit_bytes = std::size_t{8} * 1024 * 1024;
 
 std::string excerpt_suffix(std::string_view excerpt) {
@@ -54,8 +55,8 @@ std::runtime_error refusal_error(long status, const std::string &excerpt) {
                               excerpt_suffix(excerpt));
 }
 
-/** The named member, or null when it is absent; nlohmann's key lookups take
-    std::string, not a view. */
+/// The named member, or null when it is absent; nlohmann's key lookups take
+/// std::string, not a view.
 const nlohmann::json *find_member(const nlohmann::json &object,
                                   std::string_view key) {
     const std::string name{key};
@@ -94,7 +95,7 @@ std::string read_text(const nlohmann::json &object, std::string_view key) {
     return value->get<std::string>();
 }
 
-/** Keeps the earlier count when a later usage object omits a field. */
+/// Keeps the earlier count when a later usage object omits a field.
 void assign_count(std::uint32_t &target,
                   const std::optional<std::uint32_t> value) {
     if (value.has_value()) {
@@ -118,8 +119,8 @@ std::string_view chat_endpoint(const std::string &provider) {
     throw std::invalid_argument("Unknown chat provider: " + provider);
 }
 
-/** Folds one usage object into the running totals; the provider may omit a
-    field, so an absent count keeps the value already accumulated. */
+/// Folds one usage object into the running totals; the provider may omit a
+/// field, so an absent count keeps the value already accumulated.
 void apply_usage(const nlohmann::json &usage, chat_usage &out) {
     assign_count(out.prompt_tokens, read_u32(usage, "prompt_tokens"));
     assign_count(out.completion_tokens, read_u32(usage, "completion_tokens"));
@@ -152,8 +153,8 @@ chat_tool_call read_tool_call(const nlohmann::json &call) {
     return tool_call;
 }
 
-/** Throws when the body carries the provider's top-level error object; an
-    error without a message is reported with the body excerpt instead. */
+/// Throws when the body carries the provider's top-level error object; an
+/// error without a message is reported with the body excerpt instead.
 void check_error_object(const nlohmann::json &parsed, std::string_view body) {
     const nlohmann::json *error = find_member(parsed, "error");
 
@@ -171,8 +172,8 @@ void check_error_object(const nlohmann::json &parsed, std::string_view body) {
     throw std::runtime_error("Chat completion failed: " + message);
 }
 
-/** The first choice, the only one a chat call reads; a body without one cannot
-    be acted on. */
+/// The first choice, the only one a chat call reads; a body without one cannot
+/// be acted on.
 const nlohmann::json &first_choice(const nlohmann::json &parsed,
                                    std::string_view body) {
     const nlohmann::json *choices = find_member(parsed, "choices");
@@ -375,7 +376,7 @@ chat_result chat_client::complete(const chat_options &options,
     const std::string endpoint{chat_endpoint(options.provider)};
 
     const std::string api_key =
-        resolve_api_key(options.provider, options.api_key);
+        resolve_api_key({.provider = options.provider, .key = options.api_key});
 
     if (api_key.empty()) {
         throw std::runtime_error("No API key for chat provider " +

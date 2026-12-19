@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -20,11 +21,11 @@ using engine::ui::widget_state;
 
 constexpr float hover_speed = 8.0F;
 
-/** The widgets of one card that keep their own hover and press state. */
+/// The widgets of one card that keep their own hover and press state.
 enum class card_widget : std::uint8_t { Body, Delete, Plus, Count };
 
-/** Keys one card widget by list family and index, so the grid does not build a
-    temporary name string for every visible card each frame. */
+/// Keys one card widget by list family and index, so the grid does not build a
+/// temporary name string for every visible card each frame.
 widget_id card_widget_key(std::string_view family, std::size_t index,
                           card_widget part) {
     const auto stride = static_cast<std::size_t>(card_widget::Count);
@@ -46,9 +47,9 @@ rect card_slot(const rect &area, std::size_t index, std::size_t columns,
     };
 }
 
-/** Paints one card through the shared card surface — face, image, feedback,
-    name bar and, for the add card, the plus mark — all from one geometry so
-    the parts can never land on different rects again. */
+/// Paints one card through the shared card surface — face, image, feedback,
+/// name bar and, for the add card, the plus mark — all from one geometry so
+/// the parts can never land on different rects again.
 void draw_card_frame(frame_state &frame, const card_geometry &geometry,
                      const card_view &card, widget_state &state, float opacity,
                      bool plus) {
@@ -83,12 +84,12 @@ void draw_card_frame(frame_state &frame, const card_geometry &geometry,
     }
 }
 
-/** Tracks which slot the pointer is over while a card is dragged, then animates
-    the rows the remaining cards slide into. */
+/// Tracks which slot the pointer is over while a card is dragged, then animates
+/// the rows the remaining cards slide into.
 void sync_drag_slots(frame_state &frame, const std::vector<card_view> &cards,
                      reorder_list_view *reorder, const rect &area,
                      const card_grid_style &style, std::size_t columns,
-                     bool dragging, std::size_t dragged) {
+                     bool dragging, std::optional<std::size_t> dragged) {
     std::vector<rect> cells;
 
     if (dragging) {
@@ -118,8 +119,8 @@ void sync_drag_slots(frame_state &frame, const std::vector<card_view> &cards,
     }
 }
 
-/** The delete cross keeps its own press, so a release over it deletes the card
-    instead of opening it. */
+/// The delete cross keeps its own press, so a release over it deletes the card
+/// instead of opening it.
 void handle_delete_press(frame_state &frame, widget_id delete_id,
                          bool over_delete, bool dragging, std::size_t index,
                          card_grid_result &result) {
@@ -137,8 +138,8 @@ void handle_delete_press(frame_state &frame, widget_id delete_id,
     }
 }
 
-/** Draws one card of the grid and routes its press, release and long press,
-    which either opens the card, starts a drag or deletes it. */
+/// Draws one card of the grid and routes its press, release and long press,
+/// which either opens the card, starts a drag or deletes it.
 void draw_grid_card(frame_state &frame, std::string_view family,
                     std::size_t index, const card_view &card, const rect &box,
                     reorder_list_view *reorder, bool dragging,
@@ -211,8 +212,8 @@ void draw_grid_card(frame_state &frame, std::string_view family,
     }
 }
 
-/** The add card always sits after the last card, so it never takes part in the
-    reorder. */
+/// The add card always sits after the last card, so it never takes part in the
+/// reorder.
 void draw_plus_card(frame_state &frame, std::string_view family,
                     const rect &area, std::size_t count, std::size_t columns,
                     const card_grid_style &style, std::string_view plus_label,
@@ -254,7 +255,7 @@ void draw_plus_card(frame_state &frame, std::string_view family,
     draw_card_frame(frame, card_geometry_for(box), plus, state, opacity, true);
 }
 
-/** The held card floats above the remaining rows, drawn last at the pointer. */
+/// The held card floats above the remaining rows, drawn last at the pointer.
 void draw_dragged_card(frame_state &frame, std::string_view family,
                        const card_view &card, std::size_t index,
                        reorder_list_view &reorder, const card_grid_style &style,
@@ -281,8 +282,8 @@ void draw_dragged_card(frame_state &frame, std::string_view family,
     }
 }
 
-/** A drag that ended over a card reports the move, and one released without
-    moving reports the card it started on. */
+/// A drag that ended over a card reports the move, and one released without
+/// moving reports the card it started on.
 void apply_drop_result(reorder_list_view &reorder,
                        const std::vector<card_view> &cards,
                        card_grid_result &result) {
@@ -290,9 +291,9 @@ void apply_drop_result(reorder_list_view &reorder,
     const std::size_t to = reorder.drop;
     const bool moved = reorder.moved;
 
-    const std::size_t pressed = drag_list_end(reorder);
+    const std::optional<std::size_t> pressed = drag_list_end(reorder);
 
-    if (pressed != no_slot) {
+    if (pressed.has_value()) {
         result.pressed = pressed;
     } else if (moved && from != to && from < cards.size() &&
                to < cards.size()) {
@@ -342,8 +343,9 @@ card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
 
     const bool dragging = reorder != nullptr && drag_list_active(*reorder);
 
-    const std::size_t dragged =
-        dragging ? drag_list_dragged(*reorder) : no_card;
+    const std::optional<std::size_t> dragged =
+        dragging ? std::optional<std::size_t>{drag_list_dragged(*reorder)}
+                 : std::nullopt;
 
     sync_drag_slots(frame, cards, reorder, area, style, layout.columns,
                     dragging, dragged);
@@ -370,8 +372,8 @@ card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
                        plus_label, dragging, result, opacity);
     }
 
-    if (dragging && dragged < cards.size()) {
-        draw_dragged_card(frame, family, cards.at(dragged), dragged, *reorder,
+    if (dragged.has_value() && *dragged < cards.size()) {
+        draw_dragged_card(frame, family, cards.at(*dragged), *dragged, *reorder,
                           style, opacity);
     }
 

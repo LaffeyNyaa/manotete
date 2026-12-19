@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <exception>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -47,7 +48,8 @@ bool name_taken(const std::string &root, const std::string &name,
                 const std::string &own_directory) {
     return std::ranges::any_of(
         file::entries(root), [&](const std::string &candidate) {
-            return file::join(root, candidate) != own_directory &&
+            return file::join({.directory = root, .name = candidate}) !=
+                       own_directory &&
                    SDL_strcasecmp(candidate.c_str(), name.c_str()) == 0;
         });
 }
@@ -84,19 +86,19 @@ bool rename_recording(const std::string &root, mutation_job &job) {
         return true;
     }
 
-    const std::string target = file::join(root, name);
+    const std::string target = file::join({.directory = root, .name = name});
 
     // A case-insensitive filesystem resolves the target to the folder being
     // renamed, so that one is staged through a temporary sibling first.
     const bool case_only = SDL_strcasecmp(name.c_str(), job.name.c_str()) == 0;
     const std::string staged = case_only ? file::temp_path(target) : target;
 
-    if (!file::rename(job.directory, staged)) {
+    if (!file::rename({.source = job.directory, .destination = staged})) {
         return fail_job(job, keys::packageErrorSave);
     }
 
-    if (case_only && !file::rename(staged, target)) {
-        file::rename(staged, job.directory);
+    if (case_only && !file::rename({.source = staged, .destination = target})) {
+        file::rename({.source = staged, .destination = job.directory});
         return fail_job(job, keys::packageErrorSave);
     }
 
@@ -104,10 +106,10 @@ bool rename_recording(const std::string &root, mutation_job &job) {
 
     if (!write_manifest(target, meta, error)) {
         if (case_only) {
-            file::rename(target, staged);
-            file::rename(staged, job.directory);
+            file::rename({.source = target, .destination = staged});
+            file::rename({.source = staged, .destination = job.directory});
         } else {
-            file::rename(target, job.directory);
+            file::rename({.source = target, .destination = job.directory});
         }
 
         return fail_job(job, error, keys::packageErrorSave);
@@ -117,21 +119,20 @@ bool rename_recording(const std::string &root, mutation_job &job) {
 }
 
 bool import_recording(const std::string &root, mutation_job &job) {
-    std::string imported_directory;
-    std::string error;
+    import_result outcome;
 
-    if (!import_archive(job.target, root, imported_directory, error)) {
-        return fail_job(job, error, keys::packageErrorImport);
+    if (!import_archive({.source = job.target, .root = root}, outcome)) {
+        return fail_job(job, outcome.error, keys::packageErrorImport);
     }
 
-    prune_recordings(root, imported_directory);
+    prune_recordings(root, outcome.imported_directory);
     return true;
 }
 
-/** Takes a recording out of the library for good when nothing holds it, and
-    files it in the trash when something does: another window replaying it has
-    those files open on purpose, and deleting under it is what raised a dialog
-    on every later sweep. */
+/// Takes a recording out of the library for good when nothing holds it, and
+/// files it in the trash when something does: another window replaying it has
+/// those files open on purpose, and deleting under it is what raised a dialog
+/// on every later sweep.
 bool discard_recording(const std::string &root, const std::string &directory) {
     const bool trashed =
         trash_recording({.root = root, .directory = directory});
@@ -176,7 +177,8 @@ void run_mutation(const std::string &root, mutation_job &job) {
         job.ok = import_recording(root, job);
         break;
     case operation_kind::Export:
-        job.ok = export_archive(job.directory, job.target, error);
+        job.ok = export_archive(
+            {.directory = job.directory, .output = job.target}, error);
 
         if (!job.ok) {
             fail_job(job, error, keys::packageErrorSave);

@@ -1,8 +1,10 @@
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include <SDL3/SDL.h>
 
@@ -11,6 +13,7 @@
 #include "manotete/game/assets/online_voice.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/moderation.h"
+#include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_internal.h"
@@ -125,11 +128,16 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
     message_cooldown cooldown{};
     cooldown.scene = scene;
     cooldown.remaining_ms = server_chat_cooldown_ms;
-    state.broadcast(msg::Cooldown, &cooldown, sizeof(cooldown), true);
 
-    /** A bot holds its role under its player id the way a peer does, so the
-        same retention path serves both; a temporary peer view carries the
-        speaker's wire identity into it. */
+    std::vector<std::uint8_t> cooldown_packet;
+    encode_cooldown_batch({&cooldown, 1}, cooldown_packet);
+
+    state.broadcast(msg::Cooldown, cooldown_packet.data(),
+                    cooldown_packet.size(), true);
+
+    // A bot holds its role under its player id the way a peer does, so the
+    // same retention path serves both; a temporary peer view carries the
+    // speaker's wire identity into it.
     server_peer holder{};
 
     holder.id = speaker_id;
@@ -174,10 +182,10 @@ void handle_chat(server_state &state, server_peer &peer,
         tone = data::tts_tone::Default;
     }
 
-    /** A preset names the character's own recorded line, so its stored text is
-        authoritative over whatever the client typed and the host resolves its
-        voice file from the player it loaded. An unknown preset is dropped like
-        any other malformed claim. */
+    // A preset names the character's own recorded line, so its stored text is
+    // authoritative over whatever the client typed and the host resolves its
+    // voice file from the player it loaded. An unknown preset is dropped like
+    // any other malformed claim.
     const play::preset *preset = nullptr;
 
     std::uint8_t preset_field = 0;
@@ -243,9 +251,9 @@ void handle_move(server_state &state, server_peer &peer,
         return;
     }
 
-    /** A move takes only the mover out of its group: where a character stands
-       on the map is not why its companions chose to group with it, so the
-       members it anchored keep standing together under one of themselves. */
+    // A move takes only the mover out of its group: where a character stands
+    // on the map is not why its companions chose to group with it, so the
+    // members it anchored keep standing together under one of themselves.
     standing_leave(state, peer.info);
 
     const std::int32_t from_scene = peer.info.scene;
@@ -254,25 +262,25 @@ void handle_move(server_state &state, server_peer &peer,
     peer.info.stand = 0;
     roles_mirror(state, peer);
     send_cooldown(state, peer);
-    broadcast_room(state);
+    request_room_refresh(state);
 
-    /** An observer is no room presence the bots can perceive, so its
-        listener's relocation is not an event they would see. */
+    // An observer is no room presence the bots can perceive, so its
+    // listener's relocation is not an event they would see.
     if (from_scene != move.scene && !peer.observer) {
         bot_observe_move(state, peer.id, presence_name(peer.info), from_scene,
                          move.scene);
     }
 }
 
-/** Moves an observer's listener to the scene of one room presence, without
-    requiring an adjacent scene: an observer walks nowhere and only watches. */
+/// Moves an observer's listener to the scene of one room presence, without
+/// requiring an adjacent scene: an observer walks nowhere and only watches.
 void handle_teleport(server_state &state, server_peer &peer,
                      const message_teleport &teleport) {
     if (!peer.ingame || !peer.observer) {
         return;
     }
 
-    std::int32_t scene = -1;
+    std::int32_t scene = no_scene_wire;
 
     if (server_peer *target = peer_find(state, teleport.target)) {
         if (target->ingame && !target->observer) {
@@ -296,14 +304,14 @@ void handle_teleport(server_state &state, server_peer &peer,
         return;
     }
 
-    /** An observer holds no group: nobody may group with it, so this normally
-        changes nothing, but a pointer left over from before it started watching
-        would otherwise strand the members hanging off it. */
+    // An observer holds no group: nobody may group with it, so this normally
+    // changes nothing, but a pointer left over from before it started watching
+    // would otherwise strand the members hanging off it.
     standing_leave(state, peer.info);
 
     peer.info.scene = scene;
     peer.info.stand = 0;
-    broadcast_room(state);
+    request_room_refresh(state);
 }
 
 void handle_stand(server_state &state, server_peer &peer,
@@ -320,16 +328,16 @@ void handle_stand(server_state &state, server_peer &peer,
         standing_leave(state, peer.info);
         peer.info.stand = 0;
 
-        broadcast_room(state);
+        request_room_refresh(state);
         return;
     }
 
     message_player target{};
 
     if (server_peer *peer_target = peer_find(state, stand.target)) {
-        /** An observer is invisible to everybody and stands nowhere, so no
-           group may form around it: a client naming one is refused as the menu
-           that hides it is already written. */
+        // An observer is invisible to everybody and stands nowhere, so no
+        // group may form around it: a client naming one is refused as the menu
+        // that hides it is already written.
         if (!peer_target->ingame || peer_target->observer) {
             return;
         }
@@ -344,10 +352,9 @@ void handle_stand(server_state &state, server_peer &peer,
         target = role->info;
     } else if (const server_bot *bot = bot_find(state, stand.target);
                bot != nullptr) {
-        /** A computer player stands like any other presence: it anchors its
-            group alone, so naming it moves the requester onto the bot's own
-            id, and only a bot that has entered the room holds a place to join.
-         */
+        // A computer player stands like any other presence: it anchors its
+        // group alone, so naming it moves the requester onto the bot's own
+        // id, and only a bot that has entered the room holds a place to join.
         if (!bot_in_room(bot->status)) {
             return;
         }
@@ -361,7 +368,7 @@ void handle_stand(server_state &state, server_peer &peer,
         return;
     }
 
-    broadcast_room(state);
+    request_room_refresh(state);
 }
 
 void handle_expression(server_state &state, server_peer &peer,
@@ -376,7 +383,7 @@ void handle_expression(server_state &state, server_peer &peer,
 
     peer.info.expression = expression.index;
     roles_mirror(state, peer);
-    broadcast_room(state);
+    request_room_refresh(state);
 }
 
 void handle_pong(server_state &state, server_peer &peer,
@@ -391,7 +398,7 @@ void handle_pong(server_state &state, server_peer &peer,
         std::min<std::uint64_t>(now - peer.ping_sent, UINT16_MAX));
 
     peer.ping_sent = 0;
-    broadcast_room(state);
+    request_room_refresh(state);
 }
 } // namespace server_detail
 } // namespace manotete::game::net

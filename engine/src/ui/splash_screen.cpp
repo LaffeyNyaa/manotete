@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <iterator>
 #include <ranges>
+#include <vector>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/progress_draw.h"

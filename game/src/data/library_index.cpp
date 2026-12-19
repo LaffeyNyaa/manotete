@@ -6,6 +6,8 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <ranges>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -13,6 +15,7 @@
 
 #include "manotete/engine/core/digest_memo.h"
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/sha256.h"
 #include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
@@ -20,30 +23,33 @@
 namespace manotete::game::data {
 namespace {
 std::string memo_directory(const std::string &user_dir) {
-    return engine::platform::file::join(
-        engine::platform::file::join(user_dir, "cache"), "library_digests");
+    return engine::platform::file::join({
+        .directory = engine::platform::file::join(
+            {.directory = user_dir, .name = "cache"}),
+        .name = "library_digests",
+    });
 }
 
 struct walk_state {
-    /** Game-form path of the directory SDL is enumerating right now, so the
-        children are rebuilt with `file::join` instead of SDL's native
-        separators. */
+    /// Game-form path of the directory SDL is enumerating right now, so the
+    /// children are rebuilt with `file::join` instead of SDL's native
+    /// separators.
     std::string enumerating;
 
     std::vector<std::string> files;
     std::vector<std::string> pending;
 };
 
-/** SDL's callback gives the directory being walked, but the path is rebuilt
-   from the game-form directory the state carries instead, so the callback
-   leaves that argument unused. */
+/// SDL's callback gives the directory being walked, but the path is rebuilt
+/// from the game-form directory the state carries instead, so the callback
+/// leaves that argument unused.
 SDL_EnumerationResult SDLCALL walk_entry(void *userdata,
                                          [[maybe_unused]] const char *directory,
                                          const char *const name) {
     auto &state = *static_cast<walk_state *>(userdata);
 
-    const std::string path =
-        engine::platform::file::join(state.enumerating, name);
+    const std::string path = engine::platform::file::join(
+        {.directory = state.enumerating, .name = name});
 
     SDL_PathInfo info;
 
@@ -60,15 +66,16 @@ SDL_EnumerationResult SDLCALL walk_entry(void *userdata,
     return SDL_ENUM_CONTINUE;
 }
 
-/** Every regular file under the two library folders, sorted so the first file
-    with a digest is the same one on every launch. */
+/// Every regular file under the two library folders, sorted so the first file
+/// with a digest is the same one on every launch.
 std::vector<std::string> library_files(const std::string &user_dir) {
     walk_state state;
 
-    state.pending.push_back(engine::platform::file::join(user_dir, "maps"));
-
     state.pending.push_back(
-        engine::platform::file::join(user_dir, "characters"));
+        engine::platform::file::join({.directory = user_dir, .name = "maps"}));
+
+    state.pending.push_back(engine::platform::file::join(
+        {.directory = user_dir, .name = "characters"}));
 
     while (!state.pending.empty()) {
         state.enumerating = std::move(state.pending.back());
@@ -83,13 +90,13 @@ std::vector<std::string> library_files(const std::string &user_dir) {
 }
 
 struct library_hit {
-    std::string digest;
+    engine::core::sha256_digest digest;
     std::string path;
 };
 
-/** What the hashing worker hands back to the main thread; the worker owns a
-    share of it, so a store destroyed while a file is still hashing leaks
-    nothing. */
+/// What the hashing worker hands back to the main thread; the worker owns a
+/// share of it, so a store destroyed while a file is still hashing leaks
+/// nothing.
 struct library_sink {
     std::mutex mutex;
     std::vector<library_hit> done;
@@ -102,11 +109,15 @@ struct library_index::impl {
     std::shared_ptr<library_sink> sink = std::make_shared<library_sink>();
     std::unique_ptr<engine::core::task_pool> workers;
 
-    /** Read by the worker between files, so leaving the room does not wait for
-        a library that nobody will look at any more. */
+    /// Read by the worker between files, so leaving the room does not wait for
+    /// a library that nobody will look at any more.
     std::atomic<bool> stop{false};
 
-    std::map<std::string, std::string> by_digest;
+    /// Keyed by the digest bytes themselves: the query arrives as a digest, so
+    /// a hex-keyed table would hex-encode every lookup just to compare the
+    /// same 32 bytes as 64.
+    std::map<engine::core::sha256_digest, std::string> by_digest;
+
     bool started = false;
     bool indexed = false;
 };
@@ -142,43 +153,47 @@ void library_index::start() {
     std::string user_dir = api.user_dir;
     std::vector<std::string> files = library_files(user_dir);
 
-    const bool submitted = api.workers->submit([sink, state, user_dir,
-                                                files = std::move(files)] {
-        std::unique_ptr<engine::core::digest_memo> memo;
+    const bool submitted = api.workers->submit({
+        .work =
+            [sink, state, user_dir, files = std::move(files)] {
+                std::unique_ptr<engine::core::digest_memo> memo;
 
-        /** An unusable memo only costs time; the index must still finish,
-            or the room would wait for it before any download. */
-        try {
-            memo = std::make_unique<engine::core::digest_memo>(
-                memo_directory(user_dir));
-        } catch (const std::exception &) {
-            memo = nullptr;
-        }
+                // An unusable memo only costs time; the index must still
+                // finish, or the room would wait for it before any download.
+                try {
+                    memo = std::make_unique<engine::core::digest_memo>(
+                        memo_directory(user_dir));
+                } catch (const std::exception &) {
+                    memo = nullptr;
+                }
 
-        for (const std::string &path : files) {
-            if (state->stop.load()) {
-                break;
-            }
+                for (const std::string &path : files) {
+                    if (state->stop.load()) {
+                        break;
+                    }
 
-            try {
-                const engine::core::sha256_digest digest =
-                    memo != nullptr ? memo->digest(path)
-                                    : engine::core::sha256_file(path);
+                    try {
+                        const engine::core::sha256_digest digest =
+                            memo != nullptr ? memo->digest(path)
+                                            : engine::core::sha256_file(path);
+
+                        const std::scoped_lock lock(sink->mutex);
+
+                        sink->done.push_back({.digest = digest, .path = path});
+                    } catch (const std::exception &error) {
+                        // A file that will not hash stays out of the index so
+                        // the next launch tries it again; its reason carries
+                        // the path.
+                        engine::core::log_warning(
+                            engine::i18n::key::logUnexpectedError,
+                            error.what());
+                    }
+                }
 
                 const std::scoped_lock lock(sink->mutex);
-
-                sink->done.push_back(
-                    {.digest = engine::core::sha256_hex(digest), .path = path});
-            } catch (const std::exception &error) {
-                // A file that will not hash stays out of the index so the next
-                // launch tries it again; its reason carries the path.
-                engine::core::log_warning(engine::i18n::key::logUnexpectedError,
-                                          error.what());
-            }
-        }
-
-        const std::scoped_lock lock(sink->mutex);
-        sink->finished = true;
+                sink->finished = true;
+            },
+        .discard = {},
     });
 
     if (!submitted) {
@@ -198,7 +213,7 @@ void library_index::pump() {
     }
 
     for (library_hit &hit : done) {
-        api.by_digest.emplace(std::move(hit.digest), std::move(hit.path));
+        api.by_digest.emplace(hit.digest, std::move(hit.path));
     }
 
     if (finished) {
@@ -215,7 +230,7 @@ bool library_index::ready() const { return impl_->indexed; }
 
 std::string
 library_index::find(const engine::core::sha256_digest &digest) const {
-    const auto found = impl_->by_digest.find(engine::core::sha256_hex(digest));
+    const auto found = impl_->by_digest.find(digest);
     return found != impl_->by_digest.end() ? found->second : std::string{};
 }
 } // namespace manotete::game::data

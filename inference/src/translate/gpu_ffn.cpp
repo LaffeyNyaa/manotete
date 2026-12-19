@@ -1,11 +1,12 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "manotete/inference/gpu/device.h"
 #include "manotete/inference/translate/gpu_pipeline_internal.h"
 
 namespace manotete::inference::translate {
-/** The feed-forward half of a layer, whose delta lands on the carried
-    state. */
+/// The feed-forward half of a layer, whose delta lands on the carried
+/// state.
 void ffn_stage(gpu::device &device, const model_view &model, pass_state &pass,
                const layer_state &gpu_layer, std::uint32_t rows) {
     const std::uint32_t n_embd = model.n_embd;
@@ -23,7 +24,7 @@ void ffn_stage(gpu::device &device, const model_view &model, pass_state &pass,
              .rows = seq,
              .dim = n_embd,
              .eps = model.rms_eps,
-             .src_off = 0u,
+             .src_off = 0U,
          });
 
     const std::size_t ffn_bytes =
@@ -55,7 +56,7 @@ void ffn_stage(gpu::device &device, const model_view &model, pass_state &pass,
            ffn_delta);
 
     {
-        const std::uint32_t next = 1u - pass.x_current;
+        const std::uint32_t next = 1U - pass.x_current;
 
         const gpu::buffer_id x_next = x_slot(device, pass, next, rows, n_embd);
 

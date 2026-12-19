@@ -1,8 +1,10 @@
 #include "manotete/engine/core/hash.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <ranges>
 #include <span>
+#include <string_view>
 
 namespace manotete::engine::core {
 std::uint64_t fnv1a_bytes(const void *data, std::size_t size, fnv_seed seed) {

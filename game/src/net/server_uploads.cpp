@@ -1,7 +1,9 @@
 #include <algorithm>
 #include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <ranges>
 #include <span>
 
 #include <SDL3/SDL.h>
@@ -11,18 +13,18 @@
 
 namespace manotete::game::net {
 namespace {
-/** Decides what an in-flight upload still needs: true when it is healthy and
-    the peer must be left alone this frame, false once the claim is cleared. */
+/// Decides what an in-flight upload still needs: true when it is healthy and
+/// the peer must be left alone this frame, false once the claim is cleared.
 bool upload_still_running(server_state &state, server_peer &peer,
                           std::uint64_t now) {
     server_resource *resource =
         state.resource_find(std::as_bytes(std::span(peer.uploading_hash)));
 
-    /** A provider that re-offered its file after the contents changed
-        no longer has a catalog entry under the old digest, so the ask
-        is answered immediately instead of waiting for the watchdog: the
-        client already sent the new offer and its bytes can be requested
-        again under the new digest. */
+    // A provider that re-offered its file after the contents changed
+    // no longer has a catalog entry under the old digest, so the ask
+    // is answered immediately instead of waiting for the watchdog: the
+    // client already sent the new offer and its bytes can be requested
+    // again under the new digest.
     const bool referenced = std::ranges::any_of(
         state.catalog, [&peer](const server_catalog_entry &entry) {
             return hash_equals(std::as_bytes(std::span(entry.hash)),
@@ -44,8 +46,8 @@ bool upload_still_running(server_state &state, server_peer &peer,
         return true;
     }
 
-    /** The provider went silent with a partial file; dropping it
-        lets the retry below, or another provider, ask again. */
+    // The provider went silent with a partial file; dropping it
+    // lets the retry below, or another provider, ask again.
     state.drop_incoming(*resource);
 
     peer.uploading = false;
@@ -54,8 +56,8 @@ bool upload_still_running(server_state &state, server_peer &peer,
     return false;
 }
 
-/** Asks the peer for the first file it owns that the shared budget can still
-    carry; reports whether a wait on another provider was seen. */
+/// Asks the peer for the first file it owns that the shared budget can still
+/// carry; reports whether a wait on another provider was seen.
 bool request_peer_upload(server_state &state, server_peer &peer,
                          std::uint64_t now, bool *waiting_on_other) {
     for (const server_catalog_entry &entry : state.catalog) {
@@ -76,8 +78,8 @@ bool request_peer_upload(server_state &state, server_peer &peer,
             continue;
         }
 
-        /** One provider's partial file takes its whole part of the shared
-            budget up front, so an upload never starts that cannot fit. */
+        // One provider's partial file takes its whole part of the shared
+        // budget up front, so an upload never starts that cannot fit.
         if (resource->uploading_peer == 0 &&
             !upload_budget_fits(state.upload_bytes, entry.size)) {
             *waiting_on_other = true;
@@ -88,9 +90,9 @@ bool request_peer_upload(server_state &state, server_peer &peer,
         std::memcpy(request.hash.data(), entry.hash.data(), hash_size);
         state.send(peer.id, msg::UploadRequest, &request, sizeof(request));
 
-        /** Asking for the file reserves its whole buffer now, so a second
-            provider asked in the same frame cannot take the budget these
-            bytes need before the first chunk arrives. */
+        // Asking for the file reserves its whole buffer now, so a second
+        // provider asked in the same frame cannot take the budget these
+        // bytes need before the first chunk arrives.
         resource->incoming_accounted = entry.size;
 
         state.upload_bytes += entry.size;
@@ -126,8 +128,8 @@ void server_state::service_uploads() {
             continue;
         }
 
-        /** A file another provider is already sending is not missing work: the
-            provider simply has nothing to do until that transfer lands. */
+        // A file another provider is already sending is not missing work: the
+        // provider simply has nothing to do until that transfer lands.
         if (!waiting_on_other) {
             peer.uploads_complete = true;
             const std::uint32_t empty = 0;
@@ -166,8 +168,8 @@ void server_state::handle_upload_part(server_peer &peer,
         return;
     }
 
-    /** A part must match the catalogued length; otherwise a provider could
-        charge an arbitrary buffer to the room's upload budget. */
+    // A part must match the catalogued length; otherwise a provider could
+    // charge an arbitrary buffer to the room's upload budget.
     const server_catalog_entry *entry = nullptr;
 
     for (const server_catalog_entry &candidate : catalog) {
@@ -183,8 +185,8 @@ void server_state::handle_upload_part(server_peer &peer,
     }
 
     if (resource->incoming.empty()) {
-        /** The request that asked for this file already reserved its buffer;
-            a part arriving without that reservation has no budget slot. */
+        // The request that asked for this file already reserved its buffer;
+        // a part arriving without that reservation has no budget slot.
         if (resource->incoming_accounted != part.total_size) {
             return;
         }
@@ -232,8 +234,8 @@ void server_state::handle_upload_part(server_peer &peer,
         announce_available(*resource);
     }
 
-    /** The provider is free again, so the next file starts now instead of
-        waiting for the next frame. */
+    // The provider is free again, so the next file starts now instead of
+    // waiting for the next frame.
     service_uploads();
 }
 
@@ -242,10 +244,10 @@ void server_state::handle_upload_done(server_peer &peer) {
         server_resource *resource =
             resource_find(std::as_bytes(std::span(peer.uploading_hash)));
 
-        /** A provider acknowledges a file right after its last chunk, so this
-            notice can arrive once the room already asked for the next file.
-            That request has received no chunk yet and must not be cancelled by
-            the acknowledgement of the file before it. */
+        // A provider acknowledges a file right after its last chunk, so this
+        // notice can arrive once the room already asked for the next file.
+        // That request has received no chunk yet and must not be cancelled by
+        // the acknowledgement of the file before it.
         const bool acknowledges_previous_file = resource != nullptr &&
                                                 !resource->available &&
                                                 resource->incoming_chunks == 0;

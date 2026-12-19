@@ -11,7 +11,7 @@
 #include "manotete/engine/core/sha256.h"
 
 namespace manotete::engine::core {
-/** What one memo file remembers about a model file. */
+/// What one memo file remembers about a model file.
 struct digest_memo_entry {
     std::uint64_t size = 0;
     std::int64_t modified = 0;
@@ -22,15 +22,15 @@ std::string digest_memo_file_name(const std::string &path);
 
 std::vector<std::uint8_t> digest_memo_encode(const digest_memo_entry &entry);
 
-/** Parses a memo file; nullopt when it is not a well formed entry. */
+/// Parses a memo file; nullopt when it is not a well formed entry.
 std::optional<digest_memo_entry> digest_memo_decode(const std::uint8_t *data,
                                                     std::size_t size);
 
-/** Keeps the digest of the large model files on disk so a file nobody has
-    touched is hashed once per machine instead of once per session. */
+/// Keeps the digest of the large model files on disk so a file nobody has
+/// touched is hashed once per machine instead of once per session.
 class digest_memo {
   public:
-    /** Uses the memo files in `directory`, creating it when needed. */
+    /// Uses the memo files in `directory`, creating it when needed.
     explicit digest_memo(const std::string &directory);
 
     ~digest_memo();
@@ -39,9 +39,9 @@ class digest_memo {
     digest_memo(digest_memo &&) = delete;
     digest_memo &operator=(digest_memo &&) = delete;
 
-    /** The digest of `path`; the memo is trusted only while the file keeps the
-        size and modification time it was memoized with. Throws
-        std::runtime_error when the file cannot be hashed. */
+    /// The digest of `path`; the memo is trusted only while the file keeps the
+    /// size and modification time it was memoized with. Throws
+    /// std::runtime_error when the file cannot be hashed.
     sha256_digest digest(const std::string &path);
 
   private:

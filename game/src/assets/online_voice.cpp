@@ -4,9 +4,13 @@
 #include <array>
 #include <bit>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <functional>
 #include <iterator>
+#include <map>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -29,9 +33,9 @@ constexpr std::size_t clone_max_seconds = 20;
 constexpr std::chrono::seconds clone_poll_interval{1};
 constexpr std::chrono::seconds clone_deploy_limit{15};
 
-/** The natural-language delivery prompt of each tone, as the DashScope speech
-    models read it from `input.instruction`. Empty means the default delivery.
-    Kept under the provider's count limit: a Chinese character costs two. */
+/// The natural-language delivery prompt of each tone, as the DashScope speech
+/// models read it from `input.instruction`. Empty means the default delivery.
+/// Kept under the provider's count limit: a Chinese character costs two.
 constexpr std::array tone_instructions = std::to_array<std::string_view>({
     "",
     "用开心、愉快的语气说。",
@@ -42,8 +46,8 @@ constexpr std::array tone_instructions = std::to_array<std::string_view>({
     "用害怕、紧张的语气说。",
 });
 
-/** The delivery tag of each tone, prefixed to the text for Fish, whose
-    request body has no delivery field. Empty means the default delivery. */
+/// The delivery tag of each tone, prefixed to the text for Fish, whose
+/// request body has no delivery field. Empty means the default delivery.
 constexpr std::array tone_tags = std::to_array<std::string_view>({
     "",
     "happy",
@@ -80,8 +84,8 @@ std::string tone_tag(data::tts_tone tone) {
     return std::string(tone_tags.at(index));
 }
 
-/** Fills `error` with a localized reason, so a failure the loading screen shows
-    reads as a whole sentence there and the log can name the file itself. */
+/// Fills `error` with a localized reason, so a failure the loading screen shows
+/// reads as a whole sentence there and the log can name the file itself.
 void set_error(std::string *error, std::string_view reason) {
     if (error == nullptr) {
         return;

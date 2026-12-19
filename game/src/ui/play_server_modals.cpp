@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <ranges>
 #include <string_view>
 
 #include "manotete/engine/i18n/locale.h"
@@ -212,9 +213,9 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
 
     const float height = fixed_height + list_height;
 
-    /** The authored width is the ideal: a viewport narrower than it takes the
-        panel's own measure, because an unclamped 640dp panel puts the Kick
-        column of a phone held upright off screen. */
+    // The authored width is the ideal: a viewport narrower than it takes the
+    // panel's own measure, because an unclamped 640dp panel puts the Kick
+    // column of a phone held upright off screen.
     const rect box =
         engine::ui::panel_box(frame, {
                                          .width = kick_modal_width,
@@ -248,8 +249,8 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
                                 text_align::Left, 0.0F)) +
         ((kick_button_padding + engine::ui::theme::stroke) * 2.0F);
 
-    /** The action column never shrinks under the button it holds: a narrow
-        panel pays for it out of the text columns, which elide. */
+    // The action column never shrinks under the button it holds: a narrow
+    // panel pays for it out of the text columns, which elide.
     const float action_width = std::max(kick_width, content_width * 0.16F);
 
     const float text_width = content_width - action_width;
@@ -290,9 +291,9 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
 
     style.ellipsis = true;
 
-    /** The offset is cleared by `reset_hidden_scrolls` in the panel pass, which
-        waits for the fade to leave the screen instead of snapping a list the
-        player is still watching back to its top. */
+    // The offset is cleared by `reset_hidden_scrolls` in the panel pass, which
+    // waits for the fade to leave the screen instead of snapping a list the
+    // player is still watching back to its top.
     const widget_id scroll_id = widget_key("play-kick-scroll");
 
     const float offset =

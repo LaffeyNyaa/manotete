@@ -37,15 +37,15 @@ void start_finishing(export_job_state &state) {
     state.encoder->finish();
 }
 
-/** An unavailable encoder is a different user error than a mid-job encode
-    failure, but both end the job the same way. */
+/// An unavailable encoder is a different user error than a mid-job encode
+/// failure, but both end the job the same way.
 export_error encoder_failure(const export_job_state &state) {
     return state.encoder->unsupported() ? export_error::EncoderUnavailable
                                         : export_error::EncodeFailed;
 }
 
-/** Moves the job from waiting on audio to a started encoder, or out of the
-    phase with the failure that stopped it. */
+/// Moves the job from waiting on audio to a started encoder, or out of the
+/// phase with the failure that stopped it.
 export_phase advance_preparing(export_job_state &state, core::state &game) {
     if (!state.audio_finished.load()) {
         return state.phase;
@@ -120,7 +120,8 @@ export_phase advance_preparing(export_job_state &state, core::state &game) {
 
     state.gpu = game.gpu;
 
-    if (!state.gpu->capture_begin(state.capture_width, state.capture_height)) {
+    if (!state.gpu->capture_begin(
+            {.width = state.capture_width, .height = state.capture_height})) {
         fail_job(state, game, export_error::EncodeFailed);
         return state.phase;
     }
@@ -137,8 +138,8 @@ export_phase advance_preparing(export_job_state &state, core::state &game) {
     return state.phase;
 }
 
-/** Captures at most one frame per update; capturing two overflowed the budget
-    and hitched the editor for the whole job. */
+/// Captures at most one frame per update; capturing two overflowed the budget
+/// and hitched the editor for the whole job.
 bool capture_push_frame(export_job_state &state, core::state &game) {
     if (!render_frame(state, game)) {
         fail_job(state, game, export_error::EncodeFailed);

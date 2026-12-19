@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
@@ -112,10 +113,10 @@ struct d3d11_states::impl {
     bool clip_set = false;
     bool text_mode = false;
 
-    /** The cross-fade part of the fragment block, kept so a run of batches that
-        blend the same way uploads once. Cleared when the path turns off,
-       because a constant buffer created without initial data holds whatever the
-       driver left there. */
+    /// The cross-fade part of the fragment block, kept so a run of batches that
+    /// blend the same way uploads once. Cleared when the path turns off,
+    /// because a constant buffer created without initial data holds whatever
+    /// the driver left there.
     std::array<float, crossfade_param_count> crossfade_values = {};
 
     bool crossfade_on = false;

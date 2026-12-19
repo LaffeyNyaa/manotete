@@ -20,7 +20,7 @@ namespace manotete::engine::media::audio_detail {
 inline constexpr int audio_rate = 48000;
 inline constexpr int audio_channels = 2;
 
-/** Everything the device callback mixes; the audio class owns exactly one. */
+/// Everything the device callback mixes; the audio class owns exactly one.
 struct audio_state {
     SDL_AudioStream *stream = nullptr;
     SDL_Mutex *lock = nullptr;
@@ -40,21 +40,20 @@ struct audio_state {
     std::atomic<bool> music_end_flag{false};
     std::atomic<bool> music_fail_flag{false};
 
-    /** The music decode threads; the device teardown joins them before it
-        frees the stream and the lock, so no decoder outlives what it reads. */
+    /// The music decode threads; the device teardown joins them before it
+    /// frees the stream and the lock, so no decoder outlives what it reads.
     core::background_task_set music_decoders;
 };
 
-/** SDL device callback; userdata is the owning audio_state. */
+/// SDL device callback; userdata is the owning audio_state.
 void SDLCALL mix_audio(void *userdata, SDL_AudioStream *stream,
                        int additional_amount, int total_amount);
 
-/** Holds the audio lock for one scope. The pointer member keeps the mix path
-    heap-free, and the destructor unlocks so a throwing queue append cannot
-    strand the device callback; a null mutex skips locking because the device
-    never opened and no callback can race. */
-class state_guard {
-  public:
+/// Holds the audio lock for one scope. The pointer member keeps the mix path
+/// heap-free, and the destructor unlocks so a throwing queue append cannot
+/// strand the device callback; a null mutex skips locking because the device
+/// never opened and no callback can race.
+struct state_guard {
     explicit state_guard(SDL_Mutex *mutex) : lock(mutex) {}
     ~state_guard();
 

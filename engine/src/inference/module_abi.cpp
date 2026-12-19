@@ -46,7 +46,8 @@ std::string locate(std::string_view relative) {
         return {};
     }
 
-    std::string candidate = platform::file::join(base, relative);
+    std::string candidate =
+        platform::file::join({.directory = base, .name = relative});
 
     if (!platform::file::exists(candidate)) {
         return {};

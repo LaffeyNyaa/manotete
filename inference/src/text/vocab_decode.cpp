@@ -9,10 +9,9 @@
 
 namespace manotete::inference::text {
 namespace {
-/**
- * Writes the escape llama.cpp uses for a code point that is not a single byte,
- * keeping the token text that failed to decode so a caller can still detect it.
- */
+/// Writes the escape llama.cpp uses for a code point that is not a single byte,
+/// keeping the token text that failed to decode so a caller can still detect
+/// it.
 void append_unknown_byte_escape(const token_data &token,
                                 const std::array<char, 4> &utf8,
                                 std::uint64_t utf8_length, std::string &out) {
@@ -22,21 +21,21 @@ void append_unknown_byte_escape(const token_data &token,
 
     for (std::uint64_t i = 0; i < utf8_length; i++) {
         const auto raw = static_cast<std::uint8_t>(utf8.at(i));
-        out.push_back(hex.at(static_cast<std::uint32_t>(raw) >> 4u));
-        out.push_back(hex.at(raw & 0x0Fu));
+        out.push_back(hex.at(static_cast<std::uint32_t>(raw) >> 4U));
+        out.push_back(hex.at(raw & 0x0FU));
     }
 
     out.append(token.text);
     out.push_back(']');
 }
 
-/** Re-emits a normal token, escaping every code point that is not one byte. */
+/// Re-emits a normal token, escaping every code point that is not one byte.
 void append_normal_token(const token_data &token, std::string &out) {
     const std::string_view text = token.text;
     std::uint64_t pos = 0;
 
     while (pos < text.size()) {
-        std::uint32_t cpt = 0xFFFDu;
+        std::uint32_t cpt = 0xFFFDU;
         unicode_cpt_from_utf8(text, &pos, &cpt);
         std::uint8_t byte = 0;
 
@@ -69,8 +68,7 @@ std::optional<std::uint32_t> hex_digit(char c) {
     return std::nullopt;
 }
 
-/** Turns a `<0xNN>` byte token back into its byte; an undecodable one is 0xFF.
- */
+/// Turns a `<0xNN>` byte token back into its byte; an undecodable one is 0xFF.
 void append_byte_token(const token_data &token, std::string &out) {
     const std::string_view text = token.text;
 

@@ -1,7 +1,9 @@
 #include "manotete/engine/gpu/gl_api.h"
 
 #include <array>
+#include <cstdint>
 #include <cstring>
+#include <string_view>
 
 #include <SDL3/SDL.h>
 
@@ -10,8 +12,8 @@
 
 namespace manotete::engine::gpu::gl {
 namespace {
-/** One shader stage to compile: its GL stage type, its source and the label
-    failures carry; bundled so a swapped pair of stages cannot compile. */
+/// One shader stage to compile: its GL stage type, its source and the label
+/// failures carry; bundled so a swapped pair of stages cannot compile.
 struct shader_stage {
     std::uint32_t type;
     std::string_view source;

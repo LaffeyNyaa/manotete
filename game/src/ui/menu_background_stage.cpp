@@ -25,8 +25,8 @@ using engine::ui::image_style;
 
 using play::stage_motion::sprite_minimum_opacity;
 
-/** Resolves the image into `image`, asking the GPU for its size only when the
-    texture changed; reports whether the image can be drawn. */
+/// Resolves the image into `image`, asking the GPU for its size only when the
+/// texture changed; reports whether the image can be drawn.
 bool resolve_image(core::state &game, std::string_view path,
                    stage_image &image) {
     if (path.empty() || game.assets == nullptr || game.gpu == nullptr) {
@@ -62,7 +62,7 @@ bool resolve_image(core::state &game, std::string_view path,
 }
 
 void draw_background(core::state &game, engine::ui::frame_state &frame,
-                     const play::room &room, int scene,
+                     const play::room &room, std::optional<int> scene,
                      menu_stage_images &images) {
     const std::string_view path = room.scene_image(scene);
 
@@ -140,7 +140,7 @@ void draw_sprites(core::state &game, engine::ui::frame_state &frame,
 } // namespace
 
 void draw_menu_stage(core::state &game, engine::ui::frame_state &frame,
-                     const play::room &room, int scene,
+                     const play::room &room, std::optional<int> scene,
                      menu_stage_images &images) {
     draw_background(game, frame, room, scene, images);
     draw_sprites(game, frame, room, images);

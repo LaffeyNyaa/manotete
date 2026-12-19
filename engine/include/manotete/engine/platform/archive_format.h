@@ -9,8 +9,8 @@
 #include "manotete/engine/platform/archive.h"
 
 namespace manotete::engine::platform::archive::detail {
-/** Incremental read and deflate sizes; the archive is streamed, never loaded
-    whole, so one chunk bounds the temporary buffers of both directions. */
+/// Incremental read and deflate sizes; the archive is streamed, never loaded
+/// whole, so one chunk bounds the temporary buffers of both directions.
 inline constexpr unsigned chunk_size = 1U << 20U;
 
 inline constexpr std::uint16_t flag_encrypted = 0x0001;
@@ -25,10 +25,10 @@ inline constexpr std::size_t eocd_length = 22;
 inline constexpr std::size_t local_header_length = 30;
 inline constexpr std::size_t central_header_length = 46;
 
-/** Reads a supported ZIP archive and accumulates every entry in memory. */
+/// Reads a supported ZIP archive and accumulates every entry in memory.
 bool read_zip(const std::string &path, std::vector<entry> &entries);
 
-/** Writes the entries as a ZIP archive; ZIP64 is unsupported by this format. */
+/// Writes the entries as a ZIP archive; ZIP64 is unsupported by this format.
 bool write_zip(const std::string &path, const std::vector<entry> &entries);
 } // namespace manotete::engine::platform::archive::detail
 

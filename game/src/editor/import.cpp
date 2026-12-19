@@ -37,14 +37,15 @@ void show_import_error(core::state &game, std::string_view reason) {
 std::string import_target(const std::string &directory, std::string_view name,
                           const file_name_parts &parts) {
     if (!name.empty()) {
-        return engine::platform::file::join(directory, name);
+        return engine::platform::file::join(
+            {.directory = directory, .name = name});
     }
 
     return unique_file(directory, parts);
 }
 
-/** What a finished job applies to: the data the conversion belongs to, plus the
-    flags that decide which parts of it the commit has to save. */
+/// What a finished job applies to: the data the conversion belongs to, plus the
+/// flags that decide which parts of it the commit has to save.
 struct import_owner {
     data::character *character_data = nullptr;
     data::map *map_data = nullptr;
@@ -60,8 +61,8 @@ struct import_owner {
     bool preset_voice = false;
 };
 
-/** Resolves the sprite-expression owner: a job still matches only while its
-    character and the expression modal are the ones it was queued for. */
+/// Resolves the sprite-expression owner: a job still matches only while its
+/// character and the expression modal are the ones it was queued for.
 bool owner_for_sprite(core::state &game, import_job &job, import_owner &owner,
                       const core::character_editor_state &editor) {
     if (job.owner_index != editor.character_index ||
@@ -81,7 +82,7 @@ bool owner_for_sprite(core::state &game, import_job &job, import_owner &owner,
     return true;
 }
 
-/** Resolves the character-voice owner. */
+/// Resolves the character-voice owner.
 bool owner_for_voice(core::state &game, import_job &job, import_owner &owner,
                      const core::character_editor_state &editor) {
     if (job.owner_index != editor.character_index) {
@@ -101,8 +102,8 @@ bool owner_for_voice(core::state &game, import_job &job, import_owner &owner,
     return true;
 }
 
-/** Resolves the preset-voice owner; a stale job has already written its file
-    under the generated name, so it is removed rather than orphaned. */
+/// Resolves the preset-voice owner; a stale job has already written its file
+/// under the generated name, so it is removed rather than orphaned.
 bool owner_for_preset_voice(core::state &game, import_job &job,
                             import_owner &owner,
                             const core::character_editor_state &editor) {
@@ -124,7 +125,7 @@ bool owner_for_preset_voice(core::state &game, import_job &job,
     return true;
 }
 
-/** Resolves the map-thumbnail owner. */
+/// Resolves the map-thumbnail owner.
 bool owner_for_thumbnail(core::state &game, import_job &job,
                          import_owner &owner,
                          const core::map_editor_state &map_editor) {
@@ -147,7 +148,7 @@ bool owner_for_thumbnail(core::state &game, import_job &job,
     return true;
 }
 
-/** Resolves the scene-image owner. */
+/// Resolves the scene-image owner.
 bool owner_for_scene_image(core::state &game, import_job &job,
                            import_owner &owner,
                            const core::map_editor_state &map_editor) {
@@ -170,8 +171,8 @@ bool owner_for_scene_image(core::state &game, import_job &job,
     return true;
 }
 
-/** Resolves the script-line owner: every index the job carries must still
-    address a line of the script it was queued for. */
+/// Resolves the script-line owner: every index the job carries must still
+/// address a line of the script it was queued for.
 bool owner_for_script_voice(core::state &game, import_job &job,
                             import_owner &owner) {
     if (job.script_index >= game.data->scripts().size()) {
@@ -190,7 +191,7 @@ bool owner_for_script_voice(core::state &game, import_job &job,
     return true;
 }
 
-/** Resolves the map-music owner. */
+/// Resolves the map-music owner.
 bool owner_for_music(core::state &game, import_job &job, import_owner &owner,
                      const core::map_editor_state &map_editor) {
     if (job.owner_index != map_editor.map_index) {
@@ -208,9 +209,9 @@ bool owner_for_music(core::state &game, import_job &job, import_owner &owner,
     return true;
 }
 
-/** Resolves the data a job belongs to, refusing one whose editor left the slot
-    it was queued for; a refused job drops its converted file where the file was
-    already written. */
+/// Resolves the data a job belongs to, refusing one whose editor left the slot
+/// it was queued for; a refused job drops its converted file where the file was
+/// already written.
 bool resolve_import_owner(core::state &game, import_job &job,
                           import_owner &owner) {
     core::character_editor_state &editor = game.character_editor;
@@ -247,8 +248,8 @@ bool resolve_import_owner(core::state &game, import_job &job,
     return false;
 }
 
-/** Writes the converted file's reference into the data it belongs to, choosing
-    the field by what the job turned out to be. */
+/// Writes the converted file's reference into the data it belongs to, choosing
+/// the field by what the job turned out to be.
 void apply_import_result(core::state &game, import_job &job,
                          import_owner &owner) {
     if (owner.preset_voice && owner.character_data != nullptr) {
@@ -290,8 +291,8 @@ void apply_import_result(core::state &game, import_job &job,
     }
 }
 
-/** Persists only the data the applied reference belongs to, so an import never
-    rewrites an unrelated library. */
+/// Persists only the data the applied reference belongs to, so an import never
+/// rewrites an unrelated library.
 void save_import_owner(core::state &game, import_job &job,
                        const import_owner &owner) {
     if (owner.save_script && owner.script_data != nullptr) {
@@ -328,10 +329,10 @@ void apply_import(core::state &game, import_job &job) {
     save_import_owner(game, job, owner);
 }
 
-/** Where a picked file lands: the directory, the fixed name or generated stem
-    the kind calls for, and the prefix a random name starts with. `name` may
-    view `generated_name`; the spec lives only through target resolution, so
-    the view never outlives the string it points into. */
+/// Where a picked file lands: the directory, the fixed name or generated stem
+/// the kind calls for, and the prefix a random name starts with. `name` may
+/// view `generated_name`; the spec lives only through target resolution, so
+/// the view never outlives the string it points into.
 struct import_target_spec {
     std::string directory;
     std::string generated_name;
@@ -339,8 +340,8 @@ struct import_target_spec {
     std::string_view prefix;
 };
 
-/** Resolves the destination of a picked file, refusing a kind this window does
-    not import from a file dialog. */
+/// Resolves the destination of a picked file, refusing a kind this window does
+/// not import from a file dialog.
 bool resolve_import_target(core::state &game, import_job &job,
                            core::dialog_kind kind, std::string_view path,
                            import_target_spec &spec) {
@@ -387,8 +388,10 @@ bool resolve_import_target(core::state &game, import_job &job,
 
         editor.presets_message.at(0) = '\0';
 
-        spec.directory = engine::platform::file::join(
-            game.data->character_dir(*character_data), "presets");
+        spec.directory = engine::platform::file::join({
+            .directory = game.data->character_dir(*character_data),
+            .name = "presets",
+        });
 
         engine::platform::file::make_dir(spec.directory);
         job.owner_index = editor.character_index;
@@ -414,7 +417,7 @@ bool resolve_import_target(core::state &game, import_job &job,
         }
 
         spec.directory = engine::platform::file::join(
-            game.data->script_dir(script), "voices");
+            {.directory = game.data->script_dir(script), .name = "voices"});
 
         engine::platform::file::make_dir(spec.directory);
         spec.generated_name = data::script_voice_name(scene_index, line_index);
@@ -464,7 +467,7 @@ bool resolve_import_target(core::state &game, import_job &job,
         map_editor.message.at(0) = '\0';
 
         spec.directory = engine::platform::file::join(
-            game.data->map_dir(*map_data), "music");
+            {.directory = game.data->map_dir(*map_data), .name = "music"});
 
         engine::platform::file::make_dir(spec.directory);
         spec.generated_name = random_music_id() + ".ogg";
@@ -523,8 +526,8 @@ void start_import(core::state &game, core::dialog_kind kind,
     game.import_phase = 0.0F;
     import_job *raw = job.get();
 
-    const bool submitted =
-        game.tasks->submit([raw] { run_import_job(*raw); }, [] {});
+    const bool submitted = game.tasks->submit(
+        {.work = [raw] { run_import_job(*raw); }, .discard = [] {}});
 
     if (!submitted) {
         show_import_error(game, engine::i18n::key::errImportFailed);

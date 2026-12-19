@@ -14,8 +14,8 @@
 
 namespace manotete::game::core {
 namespace {
-/** A dialog's localized filter label and the extension pattern it maps to,
-    bundled so a swapped pair cannot compile. */
+/// A dialog's localized filter label and the extension pattern it maps to,
+/// bundled so a swapped pair cannot compile.
 struct dialog_filter_source {
     std::string_view name_key;
     std::string_view pattern;

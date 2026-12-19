@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -32,8 +33,8 @@ using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
-/** The margin the dialogs keep from the screen edge, the same one the script
-    window uses, so both modal boxes shrink alike on a small screen. */
+/// The margin the dialogs keep from the screen edge, the same one the script
+/// window uses, so both modal boxes shrink alike on a small screen.
 constexpr float script_window_margin = 24.0F;
 
 constexpr float script_add_dialog_width = 480.0F;
@@ -58,10 +59,10 @@ rect script_dialog_box(const frame_state &frame, float width, float height) {
     };
 }
 
-/** Fills `view::script_library_options` from the host library, so the add
-    dialog's dropdown has labels that outlive the pass queueing its panel. The
-    dialog rebuilds the list when it opens, because the library cannot change
-    while the room exists. */
+/// Fills `view::script_library_options` from the host library, so the add
+/// dialog's dropdown has labels that outlive the pass queueing its panel. The
+/// dialog rebuilds the list when it opens, because the library cannot change
+/// while the room exists.
 void refresh_library_options(play_state &state, play::driver &driver) {
     std::vector<std::string> options = driver.script_library();
 
@@ -74,7 +75,7 @@ void refresh_library_options(play_state &state, play::driver &driver) {
         std::make_shared<const std::vector<std::string>>(std::move(options));
 }
 
-/** The dropdown index of `choice`, zero when the library is empty. */
+/// The dropdown index of `choice`, zero when the library is empty.
 int library_choice_index(const play_state &state) {
     const std::vector<std::string> &options = *state.script_library_options;
 
@@ -88,7 +89,7 @@ int library_choice_index(const play_state &state) {
 }
 } // namespace
 
-/** Whether the panel is fully open and settled, so its controls may react. */
+/// Whether the panel is fully open and settled, so its controls may react.
 bool script_ready(const fade &panel, bool open) {
     return open && panel.revealed();
 }
@@ -117,8 +118,8 @@ void draw_script_add_modal(core::state &game, frame_state &frame,
     const rect area = dialog_panel(
         frame, box, engine::i18n::tr(key::playScriptAddTitle), opacity);
 
-    /** Rebuilt here rather than every frame: the dialog opens from a click, and
-        the host library cannot change while the room exists. */
+    // Rebuilt here rather than every frame: the dialog opens from a click, and
+    // the host library cannot change while the room exists.
     if (!state.script_library_options) {
         refresh_library_options(state, *driver);
     }

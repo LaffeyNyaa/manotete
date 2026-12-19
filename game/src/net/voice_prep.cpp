@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <ranges>
 #include <string>
 #include <string_view>
 
@@ -13,7 +14,7 @@
 
 namespace manotete::game::net {
 namespace {
-/** The host's voice worker, or null when voice synthesis is not in use. */
+/// The host's voice worker, or null when voice synthesis is not in use.
 assets::voice *worker(session &session_data) {
     if (!session_data.host || !session_data.voice_synthesis ||
         !session_data.voice) {
@@ -42,8 +43,8 @@ void submit(session &session_data, assets::voice &model,
     model.prepare(session_data.voice_prep_paths.back());
 }
 
-/** The local file of a character's voice sample, empty while the sample has
-    not reached this machine. */
+/// The local file of a character's voice sample, empty while the sample has
+/// not reached this machine.
 std::string_view sample_path(const session &session_data,
                              const session_player &player) {
     if (!player.character.voice.empty()) {
@@ -82,9 +83,9 @@ void voice_prep_queue(session &session_data) {
         submit(session_data, *model, sample_path(session_data, player));
     }
 
-    /** The computer players speak through this same worker on the host, so
-        their samples warm the clone cache too; without this a bot's first
-        utterance waited on a clone that only started lazily mid-synthesis. */
+    // The computer players speak through this same worker on the host, so
+    // their samples warm the clone cache too; without this a bot's first
+    // utterance waited on a clone that only started lazily mid-synthesis.
     if (session_data.server_state != nullptr) {
         for (const server_bot &bot : session_data.server_state->bots) {
             if (bot_in_room(bot.status)) {

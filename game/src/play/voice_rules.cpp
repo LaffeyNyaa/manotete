@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/data/model.h"
@@ -23,7 +24,10 @@ constexpr std::uint64_t indoor_echo_bit = 1ULL << scene_shift;
 } // namespace
 
 std::uint64_t pack_voice_context(const voice_context &source) {
-    const std::uint64_t scene = static_cast<std::uint32_t>(source.scene);
+    // -1 is the wire contract value for "no scene".
+    const std::uint64_t scene = static_cast<std::uint32_t>(
+        source.scene.value_or(voice_context_no_scene));
+
     const std::uint64_t indoor = source.indoor_echo ? indoor_echo_bit : 0ULL;
     return scene | indoor;
 }
@@ -31,8 +35,12 @@ std::uint64_t pack_voice_context(const voice_context &source) {
 voice_context unpack_voice_context(std::uint64_t packed) {
     const auto scene = static_cast<std::uint32_t>(packed);
 
+    // -1 is the wire contract value for "no scene".
+    const auto stored_scene = static_cast<std::int32_t>(scene);
+
     return voice_context{
-        .scene = static_cast<std::int32_t>(scene),
+        .scene = stored_scene >= 0 ? std::optional<std::int32_t>{stored_scene}
+                                   : std::nullopt,
         .indoor_echo = (packed & indoor_echo_bit) != 0ULL,
     };
 }
@@ -73,11 +81,11 @@ voice_gains compute_voice_gains(const std::array<float, 3> &source_position,
 
 reverb_send select_reverb(const voice_context &source,
                           const voice_context &listener) {
-    if (source.scene < 0 || listener.scene < 0) {
+    if (!source.scene.has_value() || !listener.scene.has_value()) {
         return reverb_send::Dry;
     }
 
-    if (source.scene != listener.scene) {
+    if (*source.scene != *listener.scene) {
         return source.indoor_echo ? reverb_send::WallIndoor : reverb_send::Wall;
     }
 

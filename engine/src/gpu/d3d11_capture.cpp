@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <ranges>
 #include <span>
+#include <vector>
 
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN

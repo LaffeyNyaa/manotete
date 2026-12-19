@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <numbers>
 #include <stdexcept>
 #include <string>
@@ -23,8 +24,8 @@ constexpr int rate = 48000;
 constexpr std::size_t frames = 4096;
 constexpr unsigned int serial = 3;
 
-/** The two tones of the fixture clip, bundled so one channel's frequency
-    cannot land in the other's slot at a call. */
+/// The two tones of the fixture clip, bundled so one channel's frequency
+/// cannot land in the other's slot at a call.
 struct stereo_hz {
     double left = 0.0;
     double right = 0.0;
@@ -89,10 +90,13 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
     const std::vector<float> source =
         make_sine({.left = 440.0, .right = 660.0});
 
-    const std::string not_ogg = file::join(directory, "not_ogg.ogg");
+    const std::string not_ogg =
+        file::join({.directory = directory, .name = "not_ogg.ogg"});
 
     SECTION("ogg and mp3 round trips keep the source and its loudness") {
-        const std::string ogg = file::join(directory, "roundtrip.ogg");
+        const std::string ogg =
+            file::join({.directory = directory, .name = "roundtrip.ogg"});
+
         const stereo_clip clip{.samples = source, .sample_rate = rate};
 
         encode_ogg(ogg, clip, serial);
@@ -123,7 +127,9 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
         const std::vector<float> mono =
             make_sine({.left = 440.0, .right = 440.0});
 
-        const std::string mp3 = file::join(directory, "roundtrip.mp3");
+        const std::string mp3 =
+            file::join({.directory = directory, .name = "roundtrip.mp3"});
+
         encode_mp3(mp3, mono.data(), frames, rate);
         const stereo_clip compressed = decode_mp3_stereo(mp3, 0);
         REQUIRE(compressed.sample_rate == rate);

@@ -1,4 +1,5 @@
 #include <fstream>
+#include <ios>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -43,7 +44,8 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
     std::string error;
 
     SECTION("journals keep valid events and reject a broken line") {
-        const std::string path = file::join(root, recording::events_name);
+        const std::string path =
+            file::join({.directory = root, .name = recording::events_name});
 
         recording::event chat;
         chat.kind = recording::event_kind::Chat;
@@ -151,7 +153,8 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
 
         REQUIRE(characters.at(0).expressions.at(0).rel == smile.rel);
 
-        append_text(file::join(root, "characters.jsonl"), R"({"id":"torn)");
+        append_text(file::join({.directory = root, .name = "characters.jsonl"}),
+                    R"({"id":"torn)");
 
         characters.clear();
 

@@ -97,9 +97,9 @@ bool play_listed_player(const play::player &player) {
 
 bool play_present_character(const play::room &room,
                             const play::player &player) {
-    const std::int32_t scene = room.current_scene();
+    const std::optional<std::int32_t> scene = room.current_scene();
 
-    return scene >= 0 && player.info.in_game != 0 &&
+    return scene.has_value() && player.info.in_game != 0 &&
            !play_observer_role(player) && player.info.scene == scene;
 }
 } // namespace manotete::game::ui

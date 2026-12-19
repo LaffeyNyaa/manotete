@@ -29,7 +29,7 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
         };
 
         const std::array<unsigned, 16> expected{
-            17U, 32, 32, 32,  32,  65, 16384, 4,
+            18U, 32, 32, 32,  32,  65, 16384, 4,
             64,  32, 64, 512, 512, 64, 128,   128,
         };
 
@@ -59,6 +59,13 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
         REQUIRE(offsetof(message_room_state, voice_fish) ==
                 offsetof(message_room_state, voice_online) + 2);
 
+        // The three bulk messages are variable packets now: their floor is
+        // one minimal TLV field, not a struct size.
+        REQUIRE(message_min_size(msg::RoomState) == 3);
+
+        REQUIRE(message_min_size(msg::CatalogEntry) == 3);
+        REQUIRE(message_min_size(msg::Cooldown) == 3);
+
         REQUIRE(offsetof(message_chat, tone) ==
                 offsetof(message_chat, text) + chat_capacity);
 
@@ -83,9 +90,9 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
 
         std::array<char, 8> wide{};
 
-        /** A field that cut a multi-byte sequence in half hands every receiver
-           a dangling lead byte to count and bake, so a truncation stops on the
-            boundary the split sequence started on. */
+        // A field that cut a multi-byte sequence in half hands every receiver
+        // a dangling lead byte to count and bake, so a truncation stops on the
+        // boundary the split sequence started on.
         wire_copy(wide, "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E");
 
         REQUIRE(wire_text(wide) == "\xE6\x97\xA5\xE6\x9C\xAC");

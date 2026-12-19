@@ -11,12 +11,12 @@
 namespace manotete::engine::ui {
 struct font_set;
 
-/** Rasterizes queued glyphs on background threads, so the frame loop only
-    packs finished images instead of waiting for FreeType. */
+/// Rasterizes queued glyphs on background threads, so the frame loop only
+/// packs finished images instead of waiting for FreeType.
 class text_prebaker {
   public:
-    /** `fonts` is shared with every worker, which each opens its own faces on
-        the same bytes. */
+    /// `fonts` is shared with every worker, which each opens its own faces on
+    /// the same bytes.
     text_prebaker(int worker_count, std::shared_ptr<const font_set> fonts);
 
     ~text_prebaker();
@@ -25,11 +25,11 @@ class text_prebaker {
     text_prebaker(text_prebaker &&) = delete;
     text_prebaker &operator=(text_prebaker &&) = delete;
 
-    /** Queues one glyph; a glyph already queued or being baked is dropped, so
-        asking twice never costs a second bake. */
+    /// Queues one glyph; a glyph already queued or being baked is dropped, so
+    /// asking twice never costs a second bake.
     void request(font_face face, std::uint32_t codepoint);
 
-    /** Collects one finished glyph; empty when nothing has finished yet. */
+    /// Collects one finished glyph; empty when nothing has finished yet.
     std::optional<baked_glyph> take();
 
   private:

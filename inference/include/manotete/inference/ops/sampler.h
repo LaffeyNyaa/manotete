@@ -7,10 +7,8 @@
 #include <optional>
 
 namespace manotete::inference::ops {
-/**
- * Configuration of a sampling chain equivalent to the llama.cpp chain of
- * repetition penalty, top-k, top-p, temperature and dist sampling.
- */
+/// Configuration of a sampling chain equivalent to the llama.cpp chain of
+/// repetition penalty, top-k, top-p, temperature and dist sampling.
 struct sampler_params {
     std::uint32_t vocab_size;
     std::int32_t penalty_last_n;
@@ -24,10 +22,8 @@ struct sampler_params {
     std::uint32_t seed;
 };
 
-/**
- * Applies the llama.cpp stage order: penalties, top-k, top-p, temperature,
- * dist.
- */
+/// Applies the llama.cpp stage order: penalties, top-k, top-p, temperature,
+/// dist.
 class sampler {
   public:
     explicit sampler(const sampler_params &params);
@@ -38,16 +34,16 @@ class sampler {
     sampler(sampler &&other) noexcept;
     sampler &operator=(sampler &&other) noexcept;
 
-    /** Clears the penalty history and rewinds the generator to the seed. */
+    /// Clears the penalty history and rewinds the generator to the seed.
     void reset();
 
     void apply(const float *logits);
 
-    /** nullopt before the first apply, or when the filtering stages left the
-        chain with no candidate to select. */
+    /// nullopt before the first apply, or when the filtering stages left the
+    /// chain with no candidate to select.
     [[nodiscard]] std::optional<std::int32_t> token() const;
 
-    /** Feeds a produced token back into the repetition penalty history. */
+    /// Feeds a produced token back into the repetition penalty history.
     void accept(std::int32_t token);
 
   private:

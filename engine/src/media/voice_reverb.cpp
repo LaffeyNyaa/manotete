@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <ranges>
 #include <vector>
 
 namespace manotete::engine::media {
@@ -28,8 +29,8 @@ constexpr float indoor_comb_input_scale = 1.0F - indoor_comb_feedback;
 constexpr float indoor_allpass_feedback = 0.5F;
 constexpr float indoor_wet_gain = 0.38F;
 
-/** 70 ms at 48 kHz: a discrete reflection spaced far enough to stay audible
-    where the diffuse indoor body alone would vanish into the dry voice. */
+/// 70 ms at 48 kHz: a discrete reflection spaced far enough to stay audible
+/// where the diffuse indoor body alone would vanish into the dry voice.
 constexpr std::size_t indoor_echo_delay = 3360U;
 
 constexpr float indoor_echo_feedback = 0.35F;
@@ -72,8 +73,8 @@ struct allpass_filter {
     std::size_t cursor = 0;
 };
 
-/** The two gains one comb pass mixes its delayed tap with; bundled because two
-    adjacent floats invite passing feedback as damping. */
+/// The two gains one comb pass mixes its delayed tap with; bundled because two
+/// adjacent floats invite passing feedback as damping.
 struct comb_tuning {
     float feedback = 0.0F;
     float damping = 0.0F;

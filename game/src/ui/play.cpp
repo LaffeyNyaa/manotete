@@ -1,6 +1,8 @@
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include <SDL3/SDL.h>
 
@@ -65,9 +67,9 @@ bool handle_escape(core::state &game) {
 
     play::room *escape_room = core::active_play_room(game);
 
-    /** A playback owns the host's room until it ends: Escape must not hide the
-        window that carries its Stop control, but it still folds an expanded
-        option panel first, the way it does everywhere else. */
+    // A playback owns the host's room until it ends: Escape must not hide the
+    // window that carries its Stop control, but it still folds an expanded
+    // option panel first, the way it does everywhere else.
     if (state.script_open && escape_room != nullptr &&
         escape_room->script.active) {
         if (state.script_teleport_dropdown_open) {
@@ -77,8 +79,8 @@ bool handle_escape(core::state &game) {
         return true;
     }
 
-    /** An expanded option panel is the topmost layer of its dialog, so Escape
-        folds it instead of closing the dialog behind it. */
+    // An expanded option panel is the topmost layer of its dialog, so Escape
+    // folds it instead of closing the dialog behind it.
     if (state.script_add_open && state.script_dropdown_open) {
         state.script_dropdown_open = false;
         return true;
@@ -154,9 +156,9 @@ void open_return_menu_confirmation(core::state &game, frame_state &frame) {
     frame.text_focus_id = 0;
 }
 
-/** Drops the confirmation without waiting for its fade: every path that leaves
-    the play screen ends here, so a half faded panel cannot reappear over the
-    next recording the player opens. */
+/// Drops the confirmation without waiting for its fade: every path that leaves
+/// the play screen ends here, so a half faded panel cannot reappear over the
+/// next recording the player opens.
 void close_return_menu_confirmation(core::state &game) {
     game.return_menu_confirm_open = false;
     game.return_menu_confirm_alpha = 0.0F;
@@ -247,8 +249,8 @@ void draw_play_loading(frame_state &frame) {
     frame.blocked = true;
 }
 
-/** Escape closes the confirmation, then focus, then layers; Enter inside the
-    confirmation leaves the game. */
+/// Escape closes the confirmation, then focus, then layers; Enter inside the
+/// confirmation leaves the game.
 void handle_play_keys(core::state &game, frame_state &frame, bool blocked) {
     const bool confirmation_visible =
         game.return_menu_confirm_open || game.return_menu_confirm_alpha > 0.0F;
@@ -316,8 +318,8 @@ void draw_play(core::state &game) {
 
     play_state &state = *game.play_view;
 
-    /** A playback strips every layer and any half-typed line from the room's
-        players, because the script owns the room until it ends. */
+    // A playback strips every layer and any half-typed line from the room's
+    // players, because the script owns the room until it ends.
     const bool script_active = core::active_play_room(game)->script.active;
 
     if (script_active && !state.script_was_active) {
@@ -325,8 +327,8 @@ void draw_play(core::state &game) {
         state.chat.clear();
         clear_text_focus(frame);
 
-        /** The host keeps its play-script window over the cinematic, so it can
-            stop the playback early; every other panel and menu stays gone. */
+        // The host keeps its play-script window over the cinematic, so it can
+        // stop the playback early; every other panel and menu stays gone.
         play::driver *host = core::active_play_driver(game);
 
         if (host != nullptr && host->script_available()) {

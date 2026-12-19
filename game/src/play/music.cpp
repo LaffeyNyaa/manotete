@@ -13,20 +13,34 @@
 
 namespace manotete::game::play {
 namespace {
-constexpr std::size_t no_index = SIZE_MAX;
+/// Which track the director treats as live: its own scene's music or a playlist
+/// entry, and whether it loops. The two are always handed over together, and a
+/// swap still starts the right file while remembering the wrong rule, so the
+/// next advance loops or restarts the wrong track.
+struct selection {
+    bool scene = false;
+    bool loop = false;
+};
 
-/** The director that started the track audible right now. Two playbacks own the
-    music one after another, the menu backdrop giving way to a replay or to the
-    next recording, and the earlier one is torn down without learning that the
-    later one took the audio over. Stopping through a non-owner would silence
-    the track the newcomer just started, so only the owner reaches the engine.
- */
-class track_ownership {
-  public:
-    const void *&owner() { return owner_; }
+/// What happened to the audible global track this frame. Four independent flags
+/// arrived one after another, so every permutation of a call compiled and
+/// picked a different recovery path.
+struct track_facts {
+    bool loop = false;
+    bool failed = false;
+    bool ended = false;
+    bool advanced = false;
+};
 
-  private:
-    const void *owner_ = nullptr;
+/// The director that started the track audible right now. Two playbacks own the
+/// music one after another, the menu backdrop giving way to a replay or to the
+/// next recording, and the earlier one is torn down without learning that the
+/// later one took the audio over. Stopping through a non-owner would silence
+/// the track the newcomer just started, so only the owner reaches the engine.
+struct track_ownership {
+    const void *&owner() { return current_owner; }
+
+    const void *current_owner = nullptr;
 };
 
 const void *&track_owner() {
@@ -38,20 +52,20 @@ const void *&track_owner() {
 struct music_director::impl {
     std::string current_id;
     std::string failed_id;
-    std::size_t current_index = no_index;
+    std::optional<std::size_t> current_index;
     std::uint32_t current_global = net::no_music_index;
     std::uint32_t legacy_global = net::no_music_index;
     bool scene_track = false;
     bool looping = false;
 
-    /** Starts the track at `index`; the engine fades the previous one out and
-        then the new one in, so a switch never cuts the sound. */
-    void start(const play::map &map, std::size_t index, bool scene, bool loop,
+    /// Starts the track at `index`; the engine fades the previous one out and
+    /// then the new one in, so a switch never cuts the sound.
+    void start(const play::map &map, std::size_t index, selection flags,
                engine::media::audio &audio, std::uint32_t global_index) {
         const play::music &track = map.musics.at(index);
 
         try {
-            audio.play_music(track.path, track.gain, loop);
+            audio.play_music(track.path, track.gain, flags.loop);
         } catch (const std::exception &) {
             // A failed start does not own the output, and another director's
             // audible track must survive it: stopping here would fade that
@@ -70,19 +84,19 @@ struct music_director::impl {
         current_id = track.id;
         current_index = index;
         current_global = global_index;
-        scene_track = scene;
-        looping = loop;
+        scene_track = flags.scene;
+        looping = flags.loop;
     }
 
-    /** Holds the track already selected instead of restarting it. Looping on
-        also restarts a track that reached its end, which is how silence after
-        the last sample turns back into the same music with a fade-in. */
-    void hold(engine::media::audio &audio, bool scene, bool loop, bool ended,
+    /// Holds the track already selected instead of restarting it. Looping on
+    /// also restarts a track that reached its end, which is how silence after
+    /// the last sample turns back into the same music with a fade-in.
+    void hold(engine::media::audio &audio, selection flags, bool ended,
               std::uint32_t global_index) {
         current_global = global_index;
-        scene_track = scene;
+        scene_track = flags.scene;
 
-        if (!loop) {
+        if (!flags.loop) {
             if (looping) {
                 audio.set_music_loop(false);
                 looping = false;
@@ -99,7 +113,7 @@ struct music_director::impl {
 
     void reset() {
         current_id.clear();
-        current_index = no_index;
+        current_index = std::nullopt;
         current_global = net::no_music_index;
         scene_track = false;
         looping = false;
@@ -111,21 +125,21 @@ struct music_director::impl {
         legacy_global = net::no_music_index;
     }
 
-    /** True when this director may restart its track on the engine: nobody else
-        holds the output and the engine no longer has music playing, which is
-        how a track stopped behind the director's back comes back instead of
-        staying silent. */
+    /// True when this director may restart its track on the engine: nobody else
+    /// holds the output and the engine no longer has music playing, which is
+    /// how a track stopped behind the director's back comes back instead of
+    /// staying silent.
     bool may_restart(engine::media::audio &audio) const {
         return (track_owner() == this || track_owner() == nullptr) &&
                !audio.music_active();
     }
 
-    /** Fades out the audible track when this director is the one that started
-        it. */
+    /// Fades out the audible track when this director is the one that started
+    /// it.
     void release(engine::media::audio &audio) { release_music(audio, this); }
 
-    /** Holds the scene's own track when it already matches, switches when it
-        does not, and reports whether the update is decided. */
+    /// Holds the scene's own track when it already matches, switches when it
+    /// does not, and reports whether the update is decided.
     bool scene_track_handled(const play::map &map,
                              std::optional<std::size_t> scene_index,
                              bool failed_now, bool ended,
@@ -145,9 +159,10 @@ struct music_director::impl {
             }
 
             if (!ended && may_restart(audio)) {
-                start(map, *scene_index, true, true, audio, global_index);
+                start(map, *scene_index, {.scene = true, .loop = true}, audio,
+                      global_index);
             } else {
-                hold(audio, true, true, ended, global_index);
+                hold(audio, {.scene = true, .loop = true}, ended, global_index);
             }
 
             return true;
@@ -157,16 +172,18 @@ struct music_director::impl {
             return false;
         }
 
-        start(map, *scene_index, true, true, audio, global_index);
+        start(map, *scene_index, {.scene = true, .loop = true}, audio,
+              global_index);
+
         return true;
     }
 
-    /** The playlist slot the server's index points at; without one, the legacy
-        slot the director advanced to itself, and `index` follows it. */
-    std::size_t playlist_position(const std::vector<std::size_t> &playlist,
-                                  std::uint32_t global_index,
-                                  bool advance_at_end,
-                                  std::uint32_t &index) const {
+    /// The playlist slot the server's index points at; without one, the legacy
+    /// slot the director advanced to itself, and `index` follows it.
+    std::optional<std::size_t>
+    playlist_position(const std::vector<std::size_t> &playlist,
+                      std::uint32_t global_index, bool advance_at_end,
+                      std::uint32_t &index) const {
         if (global_index != net::no_music_index &&
             static_cast<std::size_t>(global_index) < playlist.size()) {
             return static_cast<std::size_t>(global_index);
@@ -178,20 +195,19 @@ struct music_director::impl {
             return static_cast<std::size_t>(legacy_global);
         }
 
-        return no_index;
+        return std::nullopt;
     }
 
-    /** True when the host may move to the next global track: the audible one is
-        exactly the track the index points at, it ended, and nothing failed. */
-    [[nodiscard]] bool
-    host_should_advance(const play::map &map,
-                        const std::vector<std::size_t> &playlist,
-                        std::size_t position, std::uint32_t global_index,
-                        bool ended, bool failed_now) const {
-        return position != no_index && !scene_track && ended && !failed_now &&
+    /// True when the host may move to the next global track: the audible one is
+    /// exactly the track the index points at, it ended, and nothing failed.
+    [[nodiscard]] bool host_should_advance(
+        const play::map &map, const std::vector<std::size_t> &playlist,
+        std::optional<std::size_t> position, std::uint32_t global_index,
+        bool ended, bool failed_now) const {
+        return position.has_value() && !scene_track && ended && !failed_now &&
                current_global == global_index &&
-               current_index == playlist.at(position) &&
-               current_id == map.musics.at(playlist.at(position)).id;
+               current_index == playlist.at(*position) &&
+               current_id == map.musics.at(playlist.at(*position)).id;
     }
 
     [[nodiscard]] bool usable_track(const play::map &map,
@@ -201,70 +217,75 @@ struct music_director::impl {
                map.musics.at(candidate).id != failed_id;
     }
 
-    /** The track to play for `position`, falling forward through the playlist
-        when that slot is unusable; without a position, the first usable one. */
-    std::size_t desired_track(const play::map &map,
-                              const std::vector<std::size_t> &playlist,
-                              std::size_t position,
-                              std::uint32_t &index) const {
-        if (position == no_index) {
+    /// The track to play for `position`, falling forward through the playlist
+    /// when that slot is unusable; without a position, the first usable one.
+    std::optional<std::size_t> desired_track(
+        const play::map &map, const std::vector<std::size_t> &playlist,
+        std::optional<std::size_t> position, std::uint32_t &index) const {
+        if (!position.has_value()) {
             for (std::size_t ordinal = 0; ordinal < playlist.size();
                  ++ordinal) {
                 if (usable_track(map, playlist.at(ordinal))) {
                     index = static_cast<std::uint32_t>(ordinal);
-                    return playlist.at(ordinal);
+                    return std::optional<std::size_t>{playlist.at(ordinal)};
                 }
             }
 
-            return no_index;
+            return std::nullopt;
         }
 
-        if (usable_track(map, playlist.at(position))) {
-            return playlist.at(position);
+        if (usable_track(map, playlist.at(*position))) {
+            return playlist.at(*position);
         }
 
         for (std::size_t offset = 1; offset < playlist.size(); ++offset) {
-            const std::size_t ordinal = (position + offset) % playlist.size();
+            const std::size_t ordinal = (*position + offset) % playlist.size();
 
             if (usable_track(map, playlist.at(ordinal))) {
                 index = static_cast<std::uint32_t>(ordinal);
-                return playlist.at(ordinal);
+                return std::optional<std::size_t>{playlist.at(ordinal)};
             }
         }
 
-        return no_index;
+        return std::nullopt;
     }
 
-    /** Keeps the audible global track: restart it when the engine lost it, hold
-        it while it runs, and loop or re-start it once it ended. */
-    void apply_global_track(const play::map &map, std::size_t track, bool loop,
-                            bool failed_now, bool ended, bool advanced,
+    /// Keeps the audible global track: restart it when the engine lost it, hold
+    /// it while it runs, and loop or re-start it once it ended.
+    void apply_global_track(const play::map &map, std::size_t track,
+                            const track_facts &facts,
                             engine::media::audio &audio,
                             std::uint32_t global_index) {
         const bool same =
             current_index == track && current_id == map.musics.at(track).id;
 
-        if (!same || failed_now) {
-            start(map, track, false, loop, audio, global_index);
+        if (!same || facts.failed) {
+            start(map, track, {.scene = false, .loop = facts.loop}, audio,
+                  global_index);
+
             return;
         }
 
-        if (!ended && !advanced) {
+        if (!facts.ended && !facts.advanced) {
             if (may_restart(audio)) {
-                start(map, track, false, loop, audio, global_index);
+                start(map, track, {.scene = false, .loop = facts.loop}, audio,
+                      global_index);
+
                 return;
             }
 
-            hold(audio, false, loop, false, global_index);
+            hold(audio, {.scene = false, .loop = facts.loop}, false,
+                 global_index);
+
             return;
         }
 
-        if (loop || advanced) {
-            hold(audio, false, true, true, global_index);
+        if (facts.loop || facts.advanced) {
+            hold(audio, {.scene = false, .loop = true}, true, global_index);
             return;
         }
 
-        start(map, track, false, false, audio, global_index);
+        start(map, track, {.scene = false, .loop = false}, audio, global_index);
     }
 };
 
@@ -276,7 +297,8 @@ music_director::~music_director() {
     }
 }
 
-music_update_result music_director::update(const play::map &map, int scene,
+music_update_result music_director::update(const play::map &map,
+                                           std::optional<int> scene,
                                            engine::media::audio &audio,
                                            std::uint32_t global_index,
                                            bool advance_at_end) {
@@ -305,24 +327,24 @@ music_update_result music_director::update(const play::map &map, int scene,
 
     const std::vector<std::size_t> playlist = global_playlist(map);
 
-    std::size_t position = impl_->playlist_position(
+    std::optional<std::size_t> position = impl_->playlist_position(
         playlist, global_index, advance_at_end, result.index);
 
-    if (advance_at_end &&
+    if (advance_at_end && position.has_value() &&
         impl_->host_should_advance(map, playlist, position, result.index, ended,
                                    failed_now)) {
-        position = (position + 1U) % playlist.size();
-        result.index = static_cast<std::uint32_t>(position);
+        position = (*position + 1U) % playlist.size();
+        result.index = static_cast<std::uint32_t>(*position);
         result.advanced = true;
     }
 
-    std::size_t desired = no_index;
+    std::optional<std::size_t> desired;
 
-    if (position != no_index || advance_at_end) {
+    if (position.has_value() || advance_at_end) {
         desired = impl_->desired_track(map, playlist, position, result.index);
     }
 
-    if (desired == no_index) {
+    if (!desired.has_value()) {
         if (!impl_->current_id.empty()) {
             impl_->release(audio);
             impl_->reset();
@@ -335,8 +357,14 @@ music_update_result music_director::update(const play::map &map, int scene,
         impl_->legacy_global = result.index;
     }
 
-    impl_->apply_global_track(map, desired, !advance_at_end, failed_now, ended,
-                              result.advanced, audio, result.index);
+    impl_->apply_global_track(map, *desired,
+                              {
+                                  .loop = !advance_at_end,
+                                  .failed = failed_now,
+                                  .ended = ended,
+                                  .advanced = result.advanced,
+                              },
+                              audio, result.index);
 
     return result;
 }
@@ -371,13 +399,15 @@ std::vector<std::size_t> global_playlist(const play::map &map) {
     return result;
 }
 
-std::optional<std::size_t> track_for_scene(const play::map &map, int scene) {
-    if (scene < 0 || static_cast<std::size_t>(scene) >= map.scenes.size()) {
+std::optional<std::size_t> track_for_scene(const play::map &map,
+                                           std::optional<int> scene) {
+    if (!scene.has_value() ||
+        static_cast<std::size_t>(*scene) >= map.scenes.size()) {
         return std::nullopt;
     }
 
     const std::string &id =
-        map.scenes.at(static_cast<std::size_t>(scene)).music_id;
+        map.scenes.at(static_cast<std::size_t>(*scene)).music_id;
 
     if (id.empty()) {
         return std::nullopt;

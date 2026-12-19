@@ -1,6 +1,8 @@
 #include "manotete/game/data/migration.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <ranges>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -43,27 +45,28 @@ std::string unique_name(std::vector<std::string> &taken,
     return candidate;
 }
 
-/** Moves every changed folder through a temporary name, so two entities that
-    swap names, or change only case, never collide on an existing folder. */
-class folder_moves {
-  public:
+/// Moves every changed folder through a temporary name, so two entities that
+/// swap names, or change only case, never collide on an existing folder.
+struct folder_moves {
     bool stage(const std::string &from, const std::string &to) {
         entry item;
         item.from = from;
         item.to = to;
         item.temporary = engine::platform::file::temp_path(from);
 
-        if (!engine::platform::file::rename(from, item.temporary)) {
+        if (!engine::platform::file::rename(
+                {.source = from, .destination = item.temporary})) {
             return false;
         }
 
-        items_.push_back(std::move(item));
+        items.push_back(std::move(item));
         return true;
     }
 
     bool commit() {
-        for (auto &item : items_) {
-            if (!engine::platform::file::rename(item.temporary, item.to)) {
+        for (auto &item : items) {
+            if (!engine::platform::file::rename(
+                    {.source = item.temporary, .destination = item.to})) {
                 return false;
             }
 
@@ -73,20 +76,21 @@ class folder_moves {
         return true;
     }
 
-    /** Returns every committed folder to its original place. */
+    /// Returns every committed folder to its original place.
     void rollback() {
-        for (auto it = items_.rbegin(); it != items_.rend(); ++it) {
-            if (it->committed) {
-                engine::platform::file::rename(it->to, it->temporary);
+        for (auto &item : items | std::views::reverse) {
+            if (item.committed) {
+                engine::platform::file::rename(
+                    {.source = item.to, .destination = item.temporary});
             }
 
-            engine::platform::file::rename(it->temporary, it->from);
+            engine::platform::file::rename(
+                {.source = item.temporary, .destination = item.from});
         }
 
-        items_.clear();
+        items.clear();
     }
 
-  private:
     struct entry {
         std::string from;
         std::string temporary;
@@ -94,24 +98,23 @@ class folder_moves {
         bool committed = false;
     };
 
-    std::vector<entry> items_;
+    std::vector<entry> items;
 };
 
-class transaction {
-  public:
+struct transaction {
     explicit transaction(store &data)
-        : characters_(data.characters()), maps_(data.maps()),
-          scripts_(data.scripts()) {}
+        : characters(data.characters()), maps(data.maps()),
+          scripts(data.scripts()) {}
 
-    folder_moves &folders() { return folders_; }
+    folder_moves &folders() { return moved_folders; }
 
-    /** Restores the pre-migration memory, folders and documents. */
+    /// Restores the pre-migration memory, folders and documents.
     void rollback(store &data) {
-        folders_.rollback();
+        moved_folders.rollback();
 
-        data.characters() = std::move(characters_);
-        data.maps() = std::move(maps_);
-        data.scripts() = std::move(scripts_);
+        data.characters() = std::move(characters);
+        data.maps() = std::move(maps);
+        data.scripts() = std::move(scripts);
 
         for (const character &item : data.characters()) {
             std::ignore = data.character_save(item);
@@ -126,11 +129,10 @@ class transaction {
         }
     }
 
-  private:
-    std::vector<character> characters_;
-    std::vector<map> maps_;
-    std::vector<script_document> scripts_;
-    folder_moves folders_;
+    std::vector<character> characters;
+    std::vector<map> maps;
+    std::vector<script_document> scripts;
+    folder_moves moved_folders;
 };
 
 struct rename_plan {
@@ -178,8 +180,8 @@ bool any_dirty(const std::vector<entity> &items,
     return false;
 }
 
-/** Queues the folder renames the plan implies; a failing stage rolls the
-    whole journal back so no half-renamed library survives. */
+/// Queues the folder renames the plan implies; a failing stage rolls the
+/// whole journal back so no half-renamed library survives.
 template <typename entity>
 bool stage_folder_moves(store &data, transaction &journal,
                         folder_moves &folders, const std::vector<entity> &items,
@@ -240,8 +242,8 @@ bool rename_map(store &data, map &item, const std::string &desired) {
     return data.map_save(item);
 }
 
-/** A script persists when either its own name moved or a character or map it
-    references did. */
+/// A script persists when either its own name moved or a character or map it
+/// references did.
 bool rename_script(store &data, script_document &item,
                    const std::string &desired,
                    const std::vector<id_pair> &character_changes,

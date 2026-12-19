@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -30,8 +31,8 @@ bool starts_with(const core::const_byte_span bytes, std::size_t offset,
         });
 }
 
-/** The extension stays the last resort for a provider that refuses to open the
-    URI for sniffing at all. */
+/// The extension stays the last resort for a provider that refuses to open the
+/// URI for sniffing at all.
 audio_format extension_format(const std::string &path) {
     if (platform::file::has_extension(path, "wav")) {
         return audio_format::Wav;

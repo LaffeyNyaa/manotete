@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -46,8 +47,8 @@ void read_flag_field(const json &root, std::string_view key, bool &target) {
     }
 }
 
-/** A tone outside the enum keeps the default; the stored number is read as
-    wide as json can offer before the range test. */
+/// A tone outside the enum keeps the default; the stored number is read as
+/// wide as json can offer before the range test.
 void read_tone_field(const json &root, tts_tone &tone) {
     const auto it = root.find("tone");
 
@@ -134,11 +135,17 @@ void parse_script_scene(const json &scene_item, script_document &script_data) {
     std::string scene_name(engine::i18n::tr(engine::i18n::key::labelScene));
     read_text_field(scene_item, "name", scene_name);
 
-    int map_scene = -1;
+    // The stored contract keeps a negative number for "unbound"; anything
+    // below zero lands as no scene at all.
+    std::optional<int> map_scene;
 
     if (const auto index = scene_item.find("map_scene");
         index != scene_item.end() && index->is_number()) {
-        map_scene = std::max(index->get<int>(), -1);
+        const int stored = index->get<int>();
+
+        if (stored >= 0) {
+            map_scene = stored;
+        }
     }
 
     const int scene_index =
@@ -196,13 +203,15 @@ bool parse_script(store &data, const std::string &directory,
 } // namespace
 
 void load_scripts(store &data) {
-    const std::string directory =
-        engine::platform::file::join(data.user_dir(), "scripts");
+    const std::string directory = engine::platform::file::join(
+        {.directory = data.user_dir(), .name = "scripts"});
 
     for (const std::string &entry : engine::platform::file::entries(
              directory, "*",
              engine::platform::file::entry_filter::Directories)) {
-        parse_script(data, engine::platform::file::join(directory, entry),
+        parse_script(data,
+                     engine::platform::file::join(
+                         {.directory = directory, .name = entry}),
                      entry);
     }
 }

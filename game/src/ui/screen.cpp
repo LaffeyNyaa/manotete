@@ -2,13 +2,18 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/surfaces.h"
+#include "manotete/engine/ui/widgets.h"
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/text/utf8.h"
@@ -27,6 +32,55 @@ constexpr float title_padding = 10.0F;
 constexpr float title_bar_width = 3.0F;
 constexpr float title_size = 26;
 constexpr float header_action_height = 38.0F;
+
+/// Views find their key without building a string first.
+struct path_hash {
+    using is_transparent = void;
+
+    std::size_t operator()(std::string_view path) const {
+        return std::hash<std::string_view>{}(path);
+    }
+};
+
+/// A screen asks for the same asset paths every frame, and the join behind the
+/// resolution only moves when the store switches its user directory.
+struct relative_paths {
+    static relative_paths &instance() {
+        static relative_paths paths;
+        return paths;
+    }
+
+    const std::string &resolve(core::state &game, std::string_view relative) {
+        const std::string &directory = game.data->user_dir();
+
+        if (directory != root) {
+            entries.clear();
+            root = directory;
+        }
+
+        const auto found = entries.find(relative);
+
+        if (found != entries.end()) {
+            return found->second;
+        }
+
+        if (entries.size() >= memo_limit) {
+            entries.clear();
+        }
+
+        const std::string joined =
+            core::absolute_path(game, std::string(relative));
+
+        return entries.emplace(std::string(relative), joined).first->second;
+    }
+
+    static constexpr std::size_t memo_limit = 4096;
+
+    std::string root;
+
+    std::unordered_map<std::string, std::string, path_hash, std::equal_to<>>
+        entries;
+};
 } // namespace
 
 rect page_area(const frame_state &frame) {
@@ -209,7 +263,8 @@ image load_image(core::state &game, std::string_view relative) {
         return loaded;
     }
 
-    const std::string path = core::absolute_path(game, std::string(relative));
+    const std::string &path =
+        relative_paths::instance().resolve(game, relative);
 
     loaded.texture = game.assets->texture(path);
 
@@ -257,9 +312,9 @@ void store_text(std::span<char> buffer, std::string_view value) {
         return;
     }
 
-    /** A field buffer that cut a multi-byte sequence in half hands the layout a
-        dangling lead byte to measure and bake, so a truncation keeps only the
-        code points that fit whole. */
+    // A field buffer that cut a multi-byte sequence in half hands the layout a
+    // dangling lead byte to measure and bake, so a truncation keeps only the
+    // code points that fit whole.
     const std::size_t length =
         text::utf8_prefix_length(value, buffer.size() - 1);
 

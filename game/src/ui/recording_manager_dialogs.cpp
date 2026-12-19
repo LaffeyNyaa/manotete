@@ -27,8 +27,8 @@ using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
-/** `text` without the surrounding whitespace, so a name of only spaces is
-    rejected like an empty one. */
+/// `text` without the surrounding whitespace, so a name of only spaces is
+/// rejected like an empty one.
 std::string trim_space(std::string_view text) {
     const std::size_t begin = text.find_first_not_of(" \t\r\n");
 

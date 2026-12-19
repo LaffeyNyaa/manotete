@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -19,8 +20,8 @@
 
 namespace manotete::game::ui::script_voice {
 namespace {
-/** Whether `value` is ASCII whitespace; a line made only of it has nothing to
-    synthesize. */
+/// Whether `value` is ASCII whitespace; a line made only of it has nothing to
+/// synthesize.
 bool blank(char value) {
     return value == ' ' || value == '\t' || value == '\n' || value == '\r' ||
            value == '\f' || value == '\v';

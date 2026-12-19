@@ -2,11 +2,12 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "manotete/inference/gpu/device.h"
 #include "manotete/inference/ops/matmul.h"
 #include "manotete/inference/translate/gpu_pipeline_internal.h"
 
 namespace manotete::inference::translate {
-std::uint32_t groups(std::uint32_t count) { return (count + 63u) / 64u; }
+std::uint32_t groups(std::uint32_t count) { return (count + 63U) / 64U; }
 
 void norm(gpu::device &device, gpu::buffer_id x, gpu::buffer_id weight,
           gpu::buffer_id out, const norm_launch &shape) {
@@ -27,7 +28,7 @@ void norm(gpu::device &device, gpu::buffer_id x, gpu::buffer_id weight,
         gpu::binding{.slot = 5, .buffer = out},
     });
 
-    device.dispatch("rms_norm", rows, 1u, 1u, params, bindings);
+    device.dispatch("rms_norm", rows, 1U, 1U, params, bindings);
 }
 
 void matmul(gpu::device &device, gpu::buffer_id x, gpu::buffer_id weights,
@@ -52,7 +53,7 @@ void matmul(gpu::device &device, gpu::buffer_id x, gpu::buffer_id weights,
     });
 
     device.dispatch("matmul", ops::matmul_groups(type, out_dim),
-                    ops::matmul_seq_groups(type, out_dim, rows), 1u, params,
+                    ops::matmul_seq_groups(type, out_dim, rows), 1U, params,
                     bindings);
 }
 
@@ -70,7 +71,7 @@ void split_heads(gpu::device &device, gpu::buffer_id src, gpu::buffer_id dst,
 
     device.dispatch("split_heads",
                     groups(geometry.heads * geometry.rows * geometry.head_dim),
-                    1u, 1u, params, bindings);
+                    1U, 1U, params, bindings);
 }
 
 void merge_heads(gpu::device &device, gpu::buffer_id src, gpu::buffer_id dst,
@@ -87,7 +88,7 @@ void merge_heads(gpu::device &device, gpu::buffer_id src, gpu::buffer_id dst,
 
     device.dispatch("merge_heads",
                     groups(geometry.heads * geometry.rows * geometry.head_dim),
-                    1u, 1u, params, bindings);
+                    1U, 1U, params, bindings);
 }
 
 void rope(gpu::device &device, gpu::buffer_id x, gpu::buffer_id positions,
@@ -103,7 +104,7 @@ void rope(gpu::device &device, gpu::buffer_id x, gpu::buffer_id positions,
         gpu::binding{.slot = 2, .buffer = positions},
     });
 
-    device.dispatch("rope_1d", groups(geometry.head_dim / 2u), geometry.rows,
+    device.dispatch("rope_1d", groups(geometry.head_dim / 2U), geometry.rows,
                     geometry.heads, params, bindings);
 }
 
@@ -121,7 +122,7 @@ void add(gpu::device &device, gpu::buffer_id a, gpu::buffer_id b,
         gpu::binding{.slot = 5, .buffer = out},
     });
 
-    device.dispatch("add", groups(count), 1u, 1u, params, bindings);
+    device.dispatch("add", groups(count), 1U, 1U, params, bindings);
 }
 
 void swiglu(gpu::device &device, gpu::buffer_id gate, gpu::buffer_id up,
@@ -138,7 +139,7 @@ void swiglu(gpu::device &device, gpu::buffer_id gate, gpu::buffer_id up,
         gpu::binding{.slot = 5, .buffer = out},
     });
 
-    device.dispatch("swiglu", groups(count), 1u, 1u, params, bindings);
+    device.dispatch("swiglu", groups(count), 1U, 1U, params, bindings);
 }
 
 gpu::buffer_id x_slot(gpu::device &device, pass_state &pass, std::uint32_t slot,

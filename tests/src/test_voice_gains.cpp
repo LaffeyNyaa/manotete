@@ -29,8 +29,8 @@ using position = std::array<float, 3>;
 const float centre = std::sqrt(0.5F);
 position make_position(float x, float y, float z) { return {x, y, z}; }
 
-/** The mixer only null-checks the stream handle, so the state's own address
-    stands in for a real SDL_AudioStream. */
+/// The mixer only null-checks the stream handle, so the state's own address
+/// stands in for a real SDL_AudioStream.
 SDL_AudioStream *fake_stream(audio_state &state) {
     return std::bit_cast<SDL_AudioStream *>(
         std::bit_cast<std::uintptr_t>(&state));

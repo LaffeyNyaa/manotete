@@ -97,12 +97,11 @@ bool make_current(gpu_gl *gl, EGLConfig config, EGLDisplay display,
     return eglMakeCurrent(display, gl->surface, gl->surface, context);
 }
 
-class display_registry {
-  public:
+struct display_registry {
     bool acquire(EGLDisplay display) {
-        const std::lock_guard<std::mutex> lock(mutex_);
+        const std::lock_guard<std::mutex> lock(mutex);
 
-        for (std::pair<EGLDisplay, int> &entry : users_) {
+        for (std::pair<EGLDisplay, int> &entry : users) {
             if (entry.first != display) {
                 continue;
             }
@@ -115,7 +114,7 @@ class display_registry {
             return false;
         }
 
-        users_.emplace_back(display, 1);
+        users.emplace_back(display, 1);
         return true;
     }
 
@@ -124,10 +123,10 @@ class display_registry {
             return;
         }
 
-        const std::lock_guard<std::mutex> lock(mutex_);
+        const std::lock_guard<std::mutex> lock(mutex);
 
-        for (std::size_t i = 0; i < users_.size(); ++i) {
-            std::pair<EGLDisplay, int> &entry = users_[i];
+        for (std::size_t i = 0; i < users.size(); ++i) {
+            std::pair<EGLDisplay, int> &entry = users[i];
 
             if (entry.first != display) {
                 continue;
@@ -137,16 +136,15 @@ class display_registry {
                 return;
             }
 
-            users_.erase(users_.begin() + static_cast<std::ptrdiff_t>(i));
+            users.erase(users.begin() + static_cast<std::ptrdiff_t>(i));
 
             eglTerminate(display);
             return;
         }
     }
 
-  private:
-    std::mutex mutex_;
-    std::vector<std::pair<EGLDisplay, int>> users_;
+    std::mutex mutex;
+    std::vector<std::pair<EGLDisplay, int>> users;
 };
 
 display_registry &displays() {

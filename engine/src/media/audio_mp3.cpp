@@ -1,8 +1,5 @@
-#include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -12,9 +9,10 @@
 
 #include "manotete/engine/media/audio_codec.h"
 
-#define MINIMP3_IMPLEMENTATION
+#define DR_MP3_IMPLEMENTATION
+#define DR_MP3_NO_STDIO
+#include <dr_mp3/dr_mp3.h>
 #include <lame/lame.h>
-#include <minimp3/minimp3.h>
 
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_pcm.h"
@@ -28,15 +26,20 @@ struct lame_closer {
     void operator()(lame_global_flags *flags) const { lame_close(flags); }
 };
 
-/** Interleaved left/right floats and the rate those samples were decoded at. */
+struct drmp3_closer {
+    void operator()(drmp3 *decoder) const { drmp3_uninit(decoder); }
+};
+
+/// Interleaved left/right floats and the rate those samples were decoded at.
 struct decoded_mp3 {
     std::vector<float> samples;
     int rate = 0;
 };
 
-/** Decodes all frames through the platform file layer, which handles non-ASCII
-    paths on Windows. Mono frames mirror their sample into both channels, so a
-    mid-stream channel or rate change keeps the interleaved stereo layout. */
+/// Decodes all frames through the platform file layer, which handles non-ASCII
+/// paths on Windows, and hands the bytes to dr_mp3 in memory. Mono frames
+/// mirror their sample into both channels, so the stored layout is always
+/// interleaved stereo.
 decoded_mp3 decode_frames(const std::string &path) {
     const std::vector<std::uint8_t> data = platform::file::read(path);
 
@@ -44,59 +47,39 @@ decoded_mp3 decode_frames(const std::string &path) {
         throw std::runtime_error("cannot open " + path);
     }
 
-    mp3dec_t decoder;
-    mp3dec_init(&decoder);
+    drmp3 source{};
 
-    const std::span<const std::uint8_t> bytes{data};
+    if (drmp3_init_memory(&source, data.data(), data.size(), nullptr) == 0) {
+        throw std::runtime_error("cannot open " + path);
+    }
 
-    std::array<mp3d_sample_t, MINIMP3_MAX_SAMPLES_PER_FRAME * stereo_channels>
-        pcm{};
+    const std::unique_ptr<drmp3, drmp3_closer> owner{&source};
 
     decoded_mp3 result;
-    std::size_t offset = 0;
+    result.rate = static_cast<int>(source.sampleRate);
 
-    while (offset < data.size()) {
-        const int available = static_cast<int>(std::min(
-            data.size() - offset,
-            static_cast<std::size_t>(std::numeric_limits<int>::max())));
+    const std::size_t channels = source.channels;
+    const std::size_t right = channels > 1 ? 1U : 0U;
 
-        mp3dec_frame_info_t info{};
+    constexpr std::size_t chunk_frames = 4096U;
+    std::vector<float> chunk(chunk_frames * channels);
 
-        const int decoded =
-            mp3dec_decode_frame(&decoder, bytes.subspan(offset).data(),
-                                available, pcm.data(), &info);
+    for (;;) {
+        const auto got = static_cast<std::size_t>(
+            drmp3_read_pcm_frames_f32(&source, chunk_frames, chunk.data()));
 
-        if (info.frame_bytes <= 0 || info.frame_bytes > available) {
+        if (got == 0) {
             break;
         }
 
-        offset += static_cast<std::size_t>(info.frame_bytes);
-
-        if (decoded <= 0 || decoded > MINIMP3_MAX_SAMPLES_PER_FRAME ||
-            info.channels <= 0 || info.hz <= 0) {
-            continue;
+        for (std::size_t frame = 0; frame < got; ++frame) {
+            const std::size_t base = frame * channels;
+            result.samples.push_back(chunk.at(base));
+            result.samples.push_back(chunk.at(base + right));
         }
 
-        if (result.rate == 0) {
-            result.rate = info.hz;
-        } else if (result.rate != info.hz) {
-            result.samples = audio_detail::resample_interleaved(
-                result.samples, stereo_channels, result.rate, info.hz);
-
-            result.rate = info.hz;
-        }
-
-        const std::size_t right = info.channels > 1 ? 1U : 0U;
-
-        for (int frame = 0; frame < decoded; ++frame) {
-            const std::size_t base = static_cast<std::size_t>(frame) *
-                                     static_cast<std::size_t>(info.channels);
-
-            result.samples.push_back(static_cast<float>(pcm.at(base)) /
-                                     32768.0F);
-
-            result.samples.push_back(static_cast<float>(pcm.at(base + right)) /
-                                     32768.0F);
+        if (got < chunk_frames) {
+            break;
         }
     }
 

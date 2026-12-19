@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -17,9 +18,9 @@ struct session;
 } // namespace manotete::game::net
 
 namespace manotete::game::play {
-/** Presents a live session to the play screen as its driver. The screen never
-    builds a network message itself: the admin packets it asks for go through
-    this adapter, which knows the session behind them. */
+/// Presents a live session to the play screen as its driver. The screen never
+/// builds a network message itself: the admin packets it asks for go through
+/// this adapter, which knows the session behind them.
 class net_driver : public driver {
   public:
     explicit net_driver(net::session &session);
@@ -30,8 +31,8 @@ class net_driver : public driver {
     net_driver(net_driver &&) = delete;
     net_driver &operator=(net_driver &&) = delete;
 
-    /** The session this driver speaks for, so its owner can rebuild the
-        adapter when the room is replaced. */
+    /// The session this driver speaks for, so its owner can rebuild the
+    /// adapter when the room is replaced.
     [[nodiscard]] net::session &session() const;
 
     [[nodiscard]] bool observer_mode() const override;
@@ -74,7 +75,10 @@ class net_driver : public driver {
     [[nodiscard]] std::string script_playing_name() const override;
     void submit_script_add(std::string_view name) override;
     void submit_script_remove(std::string_view name) override;
-    void submit_script_play(std::string_view name, int teleport_scene) override;
+
+    void submit_script_play(std::string_view name,
+                            std::optional<int> teleport_scene) override;
+
     void submit_script_stop() override;
 
   private:

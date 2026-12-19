@@ -1,0 +1,58 @@
+On Windows the engine only ever opens a font that already exists in %WINDIR%\Fonts,
+and the names it prefers -- msyh, msyhbd, simhei, simsun, Deng -- are all glyf
+TrueType, so nothing in this build reads a PostScript-flavoured font.  Dropping the
+Type 1 family and the modules that only serve it removes the largest font backends
+FreeType carries: cff, type1, type1cid, psaux, pshinter and psnames.
+
+Nothing left behind refers to a removed module at link time.  src/base/ftobjs.c and
+src/base/ftpsprop.c include the psaux header for the PS_Driver type only, and every
+other use of the PostScript machinery goes through FT_FACE_FIND_SERVICE, so a missing
+module answers as "unimplemented" instead of breaking the build.  sfnt's ttpost.c is
+the one place that would dereference the psnames service, and it returns
+FT_Err_Unimplemented_Feature when the service is absent rather than following the null
+pointer.  FT_CONFIG_OPTION_POSTSCRIPT_NAMES therefore stays defined: turning it off
+would compile the built-in 258-entry Macintosh name table back in, which is exactly the
+dead weight this patch is removing.
+
+Applied after prune-modules.patch, so the surrounding lines are that patch's result.
+Other platforms keep every module: Linux and Android ship OpenType/CFF collections
+(Noto Sans CJK) that the font picker does open.
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -486,17 +486,11 @@ set(BASE_SRCS
+   src/base/ftwinfnt.c
+   src/bzip2/ftbzip2.c
+   src/cache/ftcache.c
+-  src/cff/cff.c
+-  src/cid/type1cid.c
+   src/hvf/hvf.c
+-  src/psaux/psaux.c
+-  src/pshinter/pshinter.c
+-  src/psnames/psnames.c
+   src/raster/raster.c
+   src/sfnt/sfnt.c
+   src/smooth/smooth.c
+   src/truetype/truetype.c
+-  src/type1/type1.c
+ )
+ 
+ if (FT_DISABLE_STREAM_SUPPORT)
+diff --git a/include/freetype/config/ftmodule.h b/include/freetype/config/ftmodule.h
+--- a/include/freetype/config/ftmodule.h
++++ b/include/freetype/config/ftmodule.h
+@@ -11,13 +11,7 @@
+  */
+ 
+ FT_USE_MODULE( FT_Driver_ClassRec, tt_driver_class )
+-FT_USE_MODULE( FT_Driver_ClassRec, t1_driver_class )
+-FT_USE_MODULE( FT_Driver_ClassRec, cff_driver_class )
+-FT_USE_MODULE( FT_Driver_ClassRec, t1cid_driver_class )
+ FT_USE_MODULE( FT_Driver_ClassRec, hvf_driver_class )
+-FT_USE_MODULE( FT_Module_Class, psaux_module_class )
+-FT_USE_MODULE( FT_Module_Class, psnames_module_class )
+-FT_USE_MODULE( FT_Module_Class, pshinter_module_class )
+ FT_USE_MODULE( FT_Module_Class, sfnt_module_class )
+ FT_USE_MODULE( FT_Renderer_Class, ft_smooth_renderer_class )
+ FT_USE_MODULE( FT_Renderer_Class, ft_raster1_renderer_class )

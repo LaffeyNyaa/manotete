@@ -11,8 +11,8 @@
 #include "manotete/inference/translate/translator.h"
 
 namespace manotete::inference::translate {
-/** Packed so a generation call can never trade the vocabulary size for the
-    context budget. */
+/// Packed so a generation call can never trade the vocabulary size for the
+/// context budget.
 struct model_limits {
     std::uint32_t vocab_size;
     std::uint32_t context_size;

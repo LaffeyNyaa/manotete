@@ -2,13 +2,17 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <random>
 #include <ranges>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -32,9 +36,9 @@ std::string last_error() {
     return text == nullptr ? std::string() : std::string(text);
 }
 
-void report_failure(file_operation operation, const std::string &path,
+void report_failure(file_operation operation, std::string_view path,
                     const std::string &detail) {
-    failure_queue::instance().report(operation, path, detail);
+    failure_queue::instance().report(operation, std::string(path), detail);
 }
 
 #ifdef SDL_PLATFORM_ANDROID
@@ -47,13 +51,13 @@ constexpr std::string_view input_mode = "rb";
 constexpr std::string_view output_mode = "wb";
 #endif
 
-/** Hands SDL the C string its file API asks for; the modes and the glob
-    patterns crossing this seam are literal-backed views, so their pointers
-    already end at a null terminator. */
+/// Hands SDL the C string its file API asks for; the modes and the glob
+/// patterns crossing this seam are literal-backed views, so their pointers
+/// already end at a null terminator.
 const char *c_string(std::string_view text) { return text.data(); }
 
-/** Writes the payload without filing a failure, because `write_atomic` reports
-    the target path while `write` reports the path it was given. */
+/// Writes the payload without filing a failure, because `write_atomic` reports
+/// the target path while `write` reports the path it was given.
 bool write_bytes(const std::string &path, const void *data, std::size_t size,
                  std::string &detail) {
 #ifdef SDL_PLATFORM_ANDROID
@@ -95,17 +99,17 @@ bool write_bytes(const std::string &path, const void *data, std::size_t size,
     return true;
 }
 
-/** The two equal-length slices one SDL case comparison consumes; bundled so a
-    caller can never hand the bounded tail and the limit swapped. */
+/// The two equal-length slices one SDL case comparison consumes; bundled so a
+/// caller can never hand the bounded tail and the limit swapped.
 struct case_fold_pair {
     std::string_view tail;
     std::string_view extension;
 };
 
-/** SDL's C string API pins the parameters to bare const char*, so the views
-    cross as pointers at this one seam; the tail is cut to exactly
-    extension.size() bytes and ends at the path's own terminator, so the
-    bounded read never leaves the buffer. */
+/// SDL's C string API pins the parameters to bare const char*, so the views
+/// cross as pointers at this one seam; the tail is cut to exactly
+/// extension.size() bytes and ends at the path's own terminator, so the
+/// bounded read never leaves the buffer.
 bool equals_ignore_case(const case_fold_pair &input) {
     // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
     return SDL_strncasecmp(input.tail.data(), input.extension.data(),
@@ -173,7 +177,7 @@ std::vector<std::string> entries(const std::string &directory,
         }
 
         SDL_PathInfo info;
-        const std::string path = join(directory, name);
+        const std::string path = join({.directory = directory, .name = name});
 
         if (!SDL_GetPathInfo(path.c_str(), &info)) {
             return false;
@@ -412,7 +416,7 @@ void write_atomic(const std::string &path, const void *data, std::size_t size) {
         throw std::runtime_error("failed to write " + path);
     }
 
-    if (!rename(staged, path)) {
+    if (!rename({.source = staged, .destination = path})) {
         remove_quiet(staged);
         throw std::runtime_error("failed to replace " + path);
     }
@@ -503,29 +507,28 @@ std::string stem(const std::string &path) {
     return std::string(name.substr(0, dot));
 }
 
-bool copy(const std::string &source, const std::string &destination) {
-    return copy_stream(source, destination);
-}
+bool copy(const path_pair &paths) { return copy_stream(paths); }
 
-bool copy_stream(const std::string &source, const std::string &destination) {
+bool copy_stream(const path_pair &paths) {
     SDL_ClearError();
 
-    SDL_IOStream *input = SDL_IOFromFile(source.c_str(), c_string(input_mode));
+    SDL_IOStream *input =
+        SDL_IOFromFile(c_string(paths.source), c_string(input_mode));
 
     if (input == nullptr) {
-        report_failure(file_operation::Copy, source, last_error());
+        report_failure(file_operation::Copy, paths.source, last_error());
         return false;
     }
 
     SDL_ClearError();
 
     SDL_IOStream *output =
-        SDL_IOFromFile(destination.c_str(), c_string(output_mode));
+        SDL_IOFromFile(c_string(paths.destination), c_string(output_mode));
 
     if (output == nullptr) {
         const std::string detail = last_error();
         SDL_CloseIO(input);
-        report_failure(file_operation::Copy, destination, detail);
+        report_failure(file_operation::Copy, paths.destination, detail);
         return false;
     }
 
@@ -543,7 +546,7 @@ bool copy_stream(const std::string &source, const std::string &destination) {
         if (count == 0) {
             if (SDL_GetIOStatus(input) == SDL_IO_STATUS_ERROR) {
                 ok = false;
-                failed_path = source;
+                failed_path = std::string(paths.source);
                 detail = last_error();
             }
 
@@ -554,7 +557,7 @@ bool copy_stream(const std::string &source, const std::string &destination) {
 
         if (SDL_WriteIO(output, buffer.data(), count) != count) {
             ok = false;
-            failed_path = destination;
+            failed_path = std::string(paths.destination);
             detail = last_error();
             break;
         }
@@ -565,7 +568,7 @@ bool copy_stream(const std::string &source, const std::string &destination) {
 
     if (ok && !closed) {
         ok = false;
-        failed_path = destination;
+        failed_path = std::string(paths.destination);
         detail = last_error();
     }
 
@@ -647,14 +650,15 @@ bool remove_tree_quiet(const std::string &path) {
     return true;
 }
 
-bool rename(const std::string &from, const std::string &to) {
+bool rename(const path_pair &paths) {
     SDL_ClearError();
 
-    if (SDL_RenamePath(from.c_str(), to.c_str())) {
+    if (SDL_RenamePath(c_string(paths.source), c_string(paths.destination))) {
         return true;
     }
 
-    core::log_warning(i18n::key::logFileRenameFailed, from, last_error());
+    core::log_warning(i18n::key::logFileRenameFailed, std::string(paths.source),
+                      last_error());
 
     return false;
 }
@@ -699,20 +703,22 @@ bool make_dir_exclusive(const std::string &path) {
     return created && !error;
 }
 
-std::string join(std::string_view directory, std::string_view name) {
+std::string join(const path_child &child) {
+    const std::string_view directory = child.directory;
+
     const bool needs_separator = !directory.empty() &&
                                  directory.back() != '/' &&
                                  directory.back() != '\\';
 
     std::string result;
-    result.reserve(directory.size() + name.size() + 1);
+    result.reserve(directory.size() + child.name.size() + 1);
     result.append(directory);
 
     if (needs_separator) {
         result.push_back('/');
     }
 
-    result.append(name);
+    result.append(child.name);
     return result;
 }
 } // namespace manotete::engine::platform::file

@@ -46,7 +46,7 @@ int final_cpu(model_state &state, const float *x, std::size_t rows) {
     return 0;
 }
 
-/** Rows a forward pass needs, all carved from the model arena at once. */
+/// Rows a forward pass needs, all carved from the model arena at once.
 struct forward_scratch {
     float *x;
     float *normed;
@@ -96,7 +96,7 @@ forward_scratch alloc_scratch(ops::arena &memory, std::uint32_t rows,
     };
 }
 
-/** Block inputs that stay the same while every layer runs. */
+/// Block inputs that stay the same while every layer runs.
 struct block_inputs {
     const forward_scratch *scratch;
     const std::array<std::int32_t, batch_tokens> *positions;
@@ -104,7 +104,7 @@ struct block_inputs {
     std::uint32_t kv_dim;
 };
 
-/** One decoder block on the CPU, including its two residual additions. */
+/// One decoder block on the CPU, including its two residual additions.
 int forward_block_cpu(model_state &state, const block_inputs &in,
                       std::uint32_t l) {
     ops::arena &memory = state.arena;
@@ -262,7 +262,7 @@ int forward_block_cpu(model_state &state, const block_inputs &in,
     return 0;
 }
 
-/** Runs every block, keeping the resident prefix on the device. */
+/// Runs every block, keeping the resident prefix on the device.
 int forward_layers(model_state &state, const model_view &view, pass_state &pass,
                    const block_inputs &in) {
     for (std::uint32_t l = 0; l < state.n_layer; ++l) {
@@ -294,7 +294,7 @@ int forward_layers(model_state &state, const model_view &view, pass_state &pass,
     return 0;
 }
 
-/** Gathers token embeddings on the CPU for the layers that are not resident. */
+/// Gathers token embeddings on the CPU for the layers that are not resident.
 int embed_tokens(model_state &state, const forward_scratch &scratch,
                  const std::uint32_t *tokens, std::size_t seq) {
     const std::span<const std::uint32_t> token_cells{tokens, seq};

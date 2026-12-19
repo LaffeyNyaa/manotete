@@ -104,8 +104,8 @@ void draw_progress(frame_state &frame, const net::session &current) {
     }
 }
 
-/** The reason a room closed, drawn behind the dialog the controller shows while
-    the loading screen fades out. */
+/// The reason a room closed, drawn behind the dialog the controller shows while
+/// the loading screen fades out.
 void draw_closed(frame_state &frame, const net::session &current) {
     const std::string_view text =
         current.error.empty()

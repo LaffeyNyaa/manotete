@@ -1,7 +1,9 @@
 #include "manotete/game/ui/script_edit_chrome.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -23,13 +25,12 @@ constexpr float arrow_width = 30.0F;
 } // namespace
 
 bool chrome_button(frame_state &frame, widget_id id, const rect &box,
-                   std::string_view label, float alpha, bool primary,
-                   bool danger, bool enabled, int size) {
+                   std::string_view label, float alpha, chrome_look look) {
     engine::ui::button_style style;
-    style.primary = primary;
-    style.danger = danger;
-    style.disabled = !enabled;
-    style.font_size = size;
+    style.primary = look.primary;
+    style.danger = look.danger;
+    style.disabled = !look.enabled;
+    style.font_size = look.size;
     style.align = text_align::Center;
     style.alpha = alpha;
 
@@ -119,10 +120,10 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
                                                  arrow.scaled_alpha(alpha),
                                                  text_align::Center, box.h));
 
-    const int picked = std::forward<Animate>(animate)();
+    const auto picked = std::forward<Animate>(animate)();
 
-    if (picked >= 0) {
-        on_pick(picked);
+    if (picked.has_value()) {
+        on_pick(static_cast<int>(*picked));
     }
 
     const float reveal = frame.state(id).reveal;
@@ -137,9 +138,9 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
 }
 } // namespace
 
-/** The chrome's own dropdown skin: centered insets, a faded arrow and a
-    reported panel area, wrapped around the shared animated panel so the option
-    rows stay one implementation. */
+/// The chrome's own dropdown skin: centered insets, a faded arrow and a
+/// reported panel area, wrapped around the shared animated panel so the option
+/// rows stay one implementation.
 void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
                      const std::vector<std::string> &options, int selected,
                      bool &open, float alpha,
@@ -159,9 +160,12 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
         frame, id, box, shown, options.size(), options.empty(), open, alpha,
         enabled, centered, insets, panel_area,
         [&] {
-            dropdown_state choice{.open = open, .selected = selected};
+            dropdown_state choice{
+                .open = open,
+                .selected = static_cast<std::size_t>(selected),
+            };
 
-            const int picked =
+            const auto picked =
                 dropdown_animated(frame, id, box, options, choice, alpha);
 
             open = choice.open;
@@ -193,9 +197,12 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
         frame, id, box, shown, count, options == nullptr || options->empty(),
         open, alpha, enabled, centered, insets, panel_area,
         [&] {
-            dropdown_state choice{.open = open, .selected = selected};
+            dropdown_state choice{
+                .open = open,
+                .selected = static_cast<std::size_t>(selected),
+            };
 
-            const int picked =
+            const auto picked =
                 dropdown_animated(frame, id, box, options, choice, alpha);
 
             open = choice.open;

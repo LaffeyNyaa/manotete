@@ -1,3 +1,5 @@
+#include "manotete/engine/media/audio_voice.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -5,6 +7,7 @@
 #include <cstdint>
 #include <deque>
 #include <ranges>
+#include <span>
 #include <utility>
 
 #include <SDL3/SDL.h>
@@ -16,8 +19,8 @@
 
 namespace manotete::engine::media {
 namespace {
-/** The int16 and float voice normalizers share this so their loudness rules
-    cannot drift apart. */
+/// The int16 and float voice normalizers share this so their loudness rules
+/// cannot drift apart.
 float limit_voice_sample(float value) {
     const float headroom = 1.0F - voice_clip_knee;
 
@@ -109,7 +112,7 @@ void normalize_voice_clip(float *samples, std::size_t count) {
 
 namespace audio_detail {
 namespace {
-/** The listener the rule is asked about, taken from what the game last set. */
+/// The listener the rule is asked about, taken from what the game last set.
 voice_listener current_listener(const audio_state &state) {
     return voice_listener{
         .position = state.listener_position,
@@ -118,11 +121,11 @@ voice_listener current_listener(const audio_state &state) {
     };
 }
 
-/** What one utterance should sound like this mix frame. The rule answers with
-    gains at unit volume, so the mixer applies its own Voice volume here and a
-    volume change never reruns the rule. With no rule installed the mixer cannot
-    know where anything is, so a voice still sounds centered at the listener and
-    dry rather than falling silent. */
+/// What one utterance should sound like this mix frame. The rule answers with
+/// gains at unit volume, so the mixer applies its own Voice volume here and a
+/// volume change never reruns the rule. With no rule installed the mixer cannot
+/// know where anything is, so a voice still sounds centered at the listener and
+/// dry rather than falling silent.
 voice_acoustics acoustic_for(const audio_state &state, const voice_pose &source,
                              const voice_listener &listener) {
     voice_acoustics acoustics;

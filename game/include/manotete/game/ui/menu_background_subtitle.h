@@ -2,6 +2,7 @@
 #define MANOTETE_GAME_UI_MENU_BACKGROUND_SUBTITLE_H
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "manotete/engine/ui/frame.h"
@@ -11,8 +12,8 @@ class playback;
 }
 
 namespace manotete::game::ui {
-/** One line of background chatter and its fade, latched from the watched
-    recording so it outlives nothing. */
+/// One line of background chatter and its fade, latched from the watched
+/// recording so it outlives nothing.
 struct menu_subtitle {
     enum class phase : std::uint8_t { Hidden, FadeIn, Hold, FadeOut };
 
@@ -22,28 +23,28 @@ struct menu_subtitle {
     bool voiced = false;
     bool voice_seen = false;
     std::uint64_t dialog_ms = 0;
-    int scene = -1;
+    std::optional<int> scene;
 
-    /** The playhead the watched recording jumped to: an utterance older than it
-        was spoken before the backdrop started watching and must not be shown,
-        unless its voice still sounds past that point. */
+    /// The playhead the watched recording jumped to: an utterance older than it
+    /// was spoken before the backdrop started watching and must not be shown,
+    /// unless its voice still sounds past that point.
     std::uint64_t floor_ms = 0;
 
     std::string line;
 };
 
-/** Hides the line and moves `floor_ms` to `playhead_ms`, so the next watched
-    recording does not show what it played before. */
+/// Hides the line and moves `floor_ms` to `playhead_ms`, so the next watched
+/// recording does not show what it played before.
 void reset_menu_subtitle(menu_subtitle &subtitle, std::uint64_t playhead_ms);
 
-/** Latches a newly heard utterance and advances its fade. */
+/// Latches a newly heard utterance and advances its fade.
 void advance_menu_subtitle(menu_subtitle &subtitle,
                            recording::playback &playback, double delta);
 
-/** The scene the uttered line came from, -1 while no line is on screen. */
-int menu_subtitle_scene(const menu_subtitle &subtitle);
+/// The scene the uttered line came from; empty while no line is on screen.
+std::optional<int> menu_subtitle_scene(const menu_subtitle &subtitle);
 
-/** Draws the line over the stage, shadow included. */
+/// Draws the line over the stage, shadow included.
 void draw_menu_subtitle(engine::ui::frame_state &frame,
                         const menu_subtitle &subtitle);
 } // namespace manotete::game::ui

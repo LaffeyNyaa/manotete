@@ -5,11 +5,14 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/keyboard.h"
 #include "manotete/engine/ui/scale_policy.h"
@@ -33,8 +36,8 @@ float clamp_delta(float delta_time) {
     return std::min(delta_time, maximum_frame_time);
 }
 
-/** How many pixels one logical window coordinate spans, which is one wherever
-    the window reports no logical size at all. */
+/// How many pixels one logical window coordinate spans, which is one wherever
+/// the window reports no logical size at all.
 float coordinate_factor(int logical, int pixels) {
     if (logical <= 0) {
         return 1.0F;
@@ -56,9 +59,9 @@ struct context::impl {
     int dp_width = 0;
     int dp_height = 0;
 
-    /** The window's own extent in dp, which the frame's viewport reports, while
-        `dp_width` and `dp_height` give the smaller area the system never covers
-        and that every screen lays itself out in. */
+    /// The window's own extent in dp, which the frame's viewport reports, while
+    /// `dp_width` and `dp_height` give the smaller area the system never covers
+    /// and that every screen lays itself out in.
     int full_dp_width = 0;
 
     int full_dp_height = 0;
@@ -66,6 +69,15 @@ struct context::impl {
     viewport_inset inset;
     int pixel_width = 0;
     int pixel_height = 0;
+
+    /// The window the cached `inset` was measured for. The three window queries
+    /// behind `protected_inset` run only when the window or its pixel size
+    /// moved, or when the safe-area event marks the cache stale.
+    SDL_Window *inset_window = nullptr;
+
+    int inset_pixel_width = 0;
+    int inset_pixel_height = 0;
+    bool inset_dirty = true;
 
     point pending_mouse;
     bool pending_mouse_valid = false;
@@ -81,8 +93,8 @@ struct context::impl {
     std::string pending_composition;
     touch_detail::state touch;
 
-    /** Owns the buffers of the per-frame layers, so queueing a popup or a
-        readout does not allocate again once the first frame has run. */
+    /// Owns the buffers of the per-frame layers, so queueing a popup or a
+    /// readout does not allocate again once the first frame has run.
     std::vector<std::function<void()>> popup_layer;
 
     std::vector<std::function<void()>> readout_layer;
@@ -101,15 +113,17 @@ struct context::impl {
     bool focus_active = false;
     float pan = 0.0F;
 
-    /** The widget that holds the finger, carried from the previous frame so a
-        surface drawn before the holder still refuses the pan it lost. */
+    /// The widget that holds the finger, carried from the previous frame so a
+    /// surface drawn before the holder still refuses the pan it lost.
     widget_id touch_capture = 0;
 
     explicit impl(gpu::renderer &target) : gpu(&target), text(target) {
         SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 
         const std::array<std::uint8_t, 4> pixel = {255, 255, 255, 255};
-        white = gpu->texture_create_rgba8(pixel.data(), 1, 1);
+
+        white =
+            gpu->texture_create_rgba8(pixel.data(), {.width = 1, .height = 1});
 
         if (white == texture_none) {
             throw std::runtime_error("failed to create the white texture");
@@ -143,7 +157,17 @@ struct context::impl {
             std::max(1, static_cast<int>(std::lround(
                             static_cast<float>(pixel_height) / scale)));
 
-        inset = protected_inset();
+        SDL_Window *window = gpu->window();
+
+        if (inset_dirty || window != inset_window ||
+            pixel_width != inset_pixel_width ||
+            pixel_height != inset_pixel_height) {
+            inset_window = window;
+            inset_pixel_width = pixel_width;
+            inset_pixel_height = pixel_height;
+            inset_dirty = false;
+            inset = protected_inset();
+        }
 
         dp_width = std::max(1, full_dp_width - inset.left - inset.right);
         dp_height = std::max(1, full_dp_height - inset.top - inset.bottom);
@@ -151,7 +175,7 @@ struct context::impl {
         text.set_scale(scale);
     }
 
-    /** The pixels this frame keeps clear of the window's edges. */
+    /// The pixels this frame keeps clear of the window's edges.
     [[nodiscard]] viewport_inset protected_inset() const {
         SDL_Window *window = gpu->window();
 
@@ -198,8 +222,8 @@ struct context::impl {
             pixel_width, pixel_height, scale);
     }
 
-    /** Where the window's top-left sits in the layout space, which is the
-        origin the recorder shifts every recorded vertex by. */
+    /// Where the window's top-left sits in the layout space, which is the
+    /// origin the recorder shifts every recorded vertex by.
     [[nodiscard]] point viewport_origin_dp() const {
         return {
             .x = -static_cast<float>(inset.left) / scale,
@@ -226,6 +250,18 @@ struct context::impl {
     void sync_text_input();
 
     void update_pan();
+
+    /// Records the pointer position and the button flags one mouse event leaves
+    /// behind.
+    void record_mouse(const SDL_Event &event);
+
+    /// Records the queued keystrokes, the committed text and the composition
+    /// still in flight for an editor.
+    void record_text(const SDL_Event &event);
+
+    /// Folds one finger into the touch model and mirrors the primary finger as
+    /// pointer state, so a single finger drives exactly one surface.
+    void record_touch(const SDL_Event &event);
 };
 
 context::context(gpu::renderer &target)
@@ -238,46 +274,80 @@ void context::handle_event(const SDL_Event &event) {
 
     switch (event.type) {
     case SDL_EVENT_MOUSE_MOTION:
-        state.pending_mouse = {.x = event.motion.x, .y = event.motion.y};
-        state.pending_mouse_valid = true;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+    case SDL_EVENT_MOUSE_WHEEL:
+        state.record_mouse(event);
+        break;
+    case SDL_EVENT_KEY_DOWN:
+    case SDL_EVENT_KEY_UP:
+    case SDL_EVENT_TEXT_INPUT:
+    case SDL_EVENT_TEXT_EDITING:
+        state.record_text(event);
+        break;
+    case SDL_EVENT_FINGER_DOWN:
+    case SDL_EVENT_FINGER_MOTION:
+    case SDL_EVENT_FINGER_UP:
+    case SDL_EVENT_FINGER_CANCELED:
+        state.record_touch(event);
+        break;
+    case SDL_EVENT_WINDOW_SAFE_AREA_CHANGED:
+        state.inset_dirty = true;
+        break;
+    default:
+        break;
+    }
+}
+
+void context::impl::record_mouse(const SDL_Event &event) {
+    switch (event.type) {
+    case SDL_EVENT_MOUSE_MOTION:
+        pending_mouse = {.x = event.motion.x, .y = event.motion.y};
+        pending_mouse_valid = true;
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
-        state.pending_mouse = {.x = event.button.x, .y = event.button.y};
-        state.pending_mouse_valid = true;
+        pending_mouse = {.x = event.button.x, .y = event.button.y};
+        pending_mouse_valid = true;
 
         if (event.button.button == SDL_BUTTON_LEFT) {
-            state.pending_left_down = true;
-            state.left_down = true;
+            pending_left_down = true;
+            left_down = true;
         } else if (event.button.button == SDL_BUTTON_RIGHT) {
-            state.pending_right_down = true;
+            pending_right_down = true;
         } else if (event.button.button == SDL_BUTTON_MIDDLE) {
-            state.pending_middle_down = true;
-            state.middle_down = true;
+            pending_middle_down = true;
+            middle_down = true;
         }
 
         break;
     case SDL_EVENT_MOUSE_BUTTON_UP:
         // A release carries the position it happened at, which can be newer
         // than the last motion event when the pointer is warped or synthesized.
-        state.pending_mouse = {.x = event.button.x, .y = event.button.y};
-        state.pending_mouse_valid = true;
+        pending_mouse = {.x = event.button.x, .y = event.button.y};
+        pending_mouse_valid = true;
 
         if (event.button.button == SDL_BUTTON_LEFT) {
-            state.pending_left_up = true;
-            state.left_down = false;
+            pending_left_up = true;
+            left_down = false;
         } else if (event.button.button == SDL_BUTTON_MIDDLE) {
-            state.middle_down = false;
+            middle_down = false;
         }
 
         break;
     case SDL_EVENT_MOUSE_WHEEL:
-        state.pending_wheel += event.wheel.y;
+        pending_wheel += event.wheel.y;
         break;
+    default:
+        break;
+    }
+}
 
+void context::impl::record_text(const SDL_Event &event) {
+    switch (event.type) {
     case SDL_EVENT_KEY_DOWN: {
         const auto modifiers = static_cast<std::uint16_t>(event.key.mod);
 
-        state.pending_keys.push_back({
+        pending_keys.push_back({
             .keycode = event.key.key,
             .modifiers = modifiers,
             .repeat = event.key.repeat,
@@ -288,33 +358,39 @@ void context::handle_event(const SDL_Event &event) {
     case SDL_EVENT_KEY_UP:
         break;
     case SDL_EVENT_TEXT_INPUT:
-        state.pending_text += event.text.text;
+        pending_text += event.text.text;
         break;
     case SDL_EVENT_TEXT_EDITING:
-        state.pending_composition = event.edit.text;
+        pending_composition = event.edit.text;
         break;
+    default:
+        break;
+    }
+}
 
+void context::impl::record_touch(const SDL_Event &event) {
+    switch (event.type) {
     case SDL_EVENT_FINGER_DOWN: {
         const point position =
-            state.touch_in_dp({.x = event.tfinger.x, .y = event.tfinger.y});
+            touch_in_dp({.x = event.tfinger.x, .y = event.tfinger.y});
 
-        const bool first = state.touch.count == 0;
+        const bool first = touch.count == 0;
 
         touch_detail::down(
-            state.touch, event.tfinger.fingerID, position,
+            touch, event.tfinger.fingerID, position,
             static_cast<std::uint64_t>(event.tfinger.timestamp / 1000000U));
 
-        state.pending_mouse = {
-            .x = event.tfinger.x * static_cast<float>(state.pixel_width),
-            .y = event.tfinger.y * static_cast<float>(state.pixel_height),
+        pending_mouse = {
+            .x = event.tfinger.x * static_cast<float>(pixel_width),
+            .y = event.tfinger.y * static_cast<float>(pixel_height),
         };
 
-        state.pending_mouse_valid = true;
+        pending_mouse_valid = true;
 
         if (first) {
-            state.pending_left_down = true;
-            state.pending_left_up = false;
-            state.left_down = true;
+            pending_left_down = true;
+            pending_left_up = false;
+            left_down = true;
         }
 
         break;
@@ -322,33 +398,33 @@ void context::handle_event(const SDL_Event &event) {
 
     case SDL_EVENT_FINGER_MOTION: {
         const point position =
-            state.touch_in_dp({.x = event.tfinger.x, .y = event.tfinger.y});
+            touch_in_dp({.x = event.tfinger.x, .y = event.tfinger.y});
 
-        touch_detail::move(state.touch, event.tfinger.fingerID, position);
+        touch_detail::move(touch, event.tfinger.fingerID, position);
 
-        if (state.touch.count > 0 &&
-            state.touch.fingers.at(0).id == event.tfinger.fingerID) {
-            state.pending_mouse = {
-                .x = event.tfinger.x * static_cast<float>(state.pixel_width),
-                .y = event.tfinger.y * static_cast<float>(state.pixel_height),
+        if (touch.count > 0 &&
+            touch.fingers.at(0).id == event.tfinger.fingerID) {
+            pending_mouse = {
+                .x = event.tfinger.x * static_cast<float>(pixel_width),
+                .y = event.tfinger.y * static_cast<float>(pixel_height),
             };
 
-            state.pending_mouse_valid = true;
+            pending_mouse_valid = true;
         }
 
         break;
     }
 
     case SDL_EVENT_FINGER_UP: {
-        touch_detail::up(state.touch, event.tfinger.fingerID);
-        state.pending_left_up = state.touch.tap_pending;
-        state.left_down = false;
+        touch_detail::up(touch, event.tfinger.fingerID);
+        pending_left_up = touch.tap_pending;
+        left_down = false;
         break;
     }
     case SDL_EVENT_FINGER_CANCELED:
-        touch_detail::cancel(state.touch);
-        state.pending_left_up = false;
-        state.left_down = false;
+        touch_detail::cancel(touch);
+        pending_left_up = false;
+        left_down = false;
         break;
     default:
         break;
@@ -629,7 +705,10 @@ void context::render() {
     }
 
     state.draw.set_vertical_pan(state.pan);
-    state.gpu->draw_ui_prepare(state.pixel_width, state.pixel_height);
+
+    state.gpu->draw_ui_prepare(
+        {.width = state.pixel_width, .height = state.pixel_height});
+
     state.draw.submit(*state.gpu, state.scale);
 }
 

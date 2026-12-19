@@ -14,19 +14,19 @@
 #include "manotete/game/ui/map_links.h"
 
 namespace manotete::game::ui {
-/** How much background text a map holds, sized for a few paragraphs of bot
-    context rather than a document; the editor's buffer commits into the map
-    at most this much minus one for the terminator. */
+/// How much background text a map holds, sized for a few paragraphs of bot
+/// context rather than a document; the editor's buffer commits into the map
+/// at most this much minus one for the terminator.
 inline constexpr std::size_t map_background_capacity = 4096;
 
-/** Shared by the character and map card lists. */
+/// Shared by the character and map card lists.
 struct card_list_state {
-    /** The card images of this visit have finished loading. */
+    /// The card images of this visit have finished loading.
     bool assets_ready = false;
 
-    /** The texture paths this list waits on, kept while it loads so a large
-        list does not resolve every card's path again on every frame; cleared
-        when the list is left and rebuilt when a package import changes it. */
+    /// The texture paths this list waits on, kept while it loads so a large
+    /// list does not resolve every card's path again on every frame; cleared
+    /// when the list is left and rebuilt when a package import changes it.
     std::vector<std::string> asset_paths;
 
     std::size_t asset_paths_revision = 0;
@@ -40,16 +40,16 @@ struct card_list_state {
     std::size_t package_revision_seen = 0;
     float scroll = 0.0F;
 
-    /** The texts latched when their dialog opened, so a panel that is still
-        fading out keeps the message it was opened with instead of reading the
-        shared text another result may already have replaced. */
+    /// The texts latched when their dialog opened, so a panel that is still
+    /// fading out keeps the message it was opened with instead of reading the
+    /// shared text another result may already have replaced.
     std::string import_text;
 
     std::string overwrite_text;
     std::string message_text;
 };
 
-/** A list whose rows travel with its data while the mouse drags one. */
+/// A list whose rows travel with its data while the mouse drags one.
 struct reorder_list_view {
     bool dragging = false;
     bool moved = false;
@@ -58,25 +58,25 @@ struct reorder_list_view {
     float press_x = 0.0F;
     float press_y = 0.0F;
 
-    /** True while the running drag was started by a touch long press, so it
-        ends on finger release and never reports the original click. */
+    /// True while the running drag was started by a touch long press, so it
+    /// ends on finger release and never reports the original click.
     bool touch_drag = false;
 
-    /** The drawn box of every item while a drag slides the others toward the
-        slots it vacates; kept between frames so the movement stays smooth. */
+    /// The drawn box of every item while a drag slides the others toward the
+    /// slots it vacates; kept between frames so the movement stays smooth.
     std::vector<engine::ui::rect> slots;
 };
 
 struct character_state {
     std::size_t synced_character = SIZE_MAX;
 
-    /** The character the view buffers were filled from. */
+    /// The character the view buffers were filled from.
     std::string synced_id;
 
-    /** The expression images of this visit have finished loading. */
+    /// The expression images of this visit have finished loading.
     bool expressions_ready = false;
 
-    /** Reveals the expression grid once its images finish loading. */
+    /// Reveals the expression grid once its images finish loading.
     fade expressions_fade{.current = 0.0F, .target = 0.0F, .speed = 7.0F};
 
     reorder_list_view expressions;
@@ -86,11 +86,11 @@ struct character_state {
     fade delete_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
     fade package_message_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
 
-    /** Latched while the message dialog is shown, so its fade-out keeps the
-        text it opened with; see `card_list_state`. */
+    /// Latched while the message dialog is shown, so its fade-out keeps the
+    /// text it opened with; see `card_list_state`.
     std::string package_message_text;
 
-    /** The preset the modal detail pane edits. */
+    /// The preset the modal detail pane edits.
     std::size_t preset_index = 0;
 
     std::array<char, data::name_capacity> name{};
@@ -106,7 +106,7 @@ struct character_state {
 struct map_state {
     std::size_t synced_map = SIZE_MAX;
 
-    /** The map thumbnail and every scene image have finished loading. */
+    /// The map thumbnail and every scene image have finished loading.
     bool canvas_ready = false;
 
     fade canvas_fade{.current = 0.0F, .target = 0.0F, .speed = 3.0F};
@@ -114,7 +114,7 @@ struct map_state {
     std::vector<bool> ghosts;
     std::vector<link_card> places;
 
-    /** One faded scene card and one faded link of the canvas. */
+    /// One faded scene card and one faded link of the canvas.
     struct card_fade {
         link_card place;
         fade value{.current = 0.0F, .target = 0.0F, .speed = 5.0F};
@@ -127,31 +127,31 @@ struct map_state {
 
     std::array<char, data::name_capacity> name{};
 
-    /** The edited background text and the stored text the buffer was last
-        filled from; the buffer commits into the map on focus loss like the
-        name field, so typing does not rewrite the map's JSON every frame. */
+    /// The edited background text and the stored text the buffer was last
+    /// filled from; the buffer commits into the map on focus loss like the
+    /// name field, so typing does not rewrite the map's JSON every frame.
     std::array<char, map_background_capacity> background{};
 
     std::string background_sync;
 
-    /** The text the background area edits, held between frames rather than
-        rebuilt from the fixed buffer every frame: the area only takes a mutable
-        string, and recreating the whole multi-line background each frame would
-        copy and usually allocate it once per frame for a field that changes
-        only while it is typed. The buffer stays authoritative, so this copy is
-        refreshed wherever the buffer is filled and a text arriving from outside
-        the area still reaches it. */
+    /// The text the background area edits, held between frames rather than
+    /// rebuilt from the fixed buffer every frame: the area only takes a mutable
+    /// string, and recreating the whole multi-line background each frame would
+    /// copy and usually allocate it once per frame for a field that changes
+    /// only while it is typed. The buffer stays authoritative, so this copy is
+    /// refreshed wherever the buffer is filled and a text arriving from outside
+    /// the area still reaches it.
     std::string background_edit_text;
 
-    /** Set while the background area holds an uncommitted edit, so focus loss
-        writes the map back only after a real change: a stored text longer
-        than the buffer shows truncated and must not be shortened by merely
-        visiting it. */
+    /// Set while the background area holds an uncommitted edit, so focus loss
+    /// writes the map back only after a real change: a stored text longer
+    /// than the buffer shows truncated and must not be shortened by merely
+    /// visiting it.
     bool background_edited = false;
 
-    /** The edited map's metadata and storeys as last seen, folded to hashes so
-        the canvas re-measures only when the map changed; `floors` keeps the
-        sorted storeys the dropdown and canvas draw. */
+    /// The edited map's metadata and storeys as last seen, folded to hashes so
+    /// the canvas re-measures only when the map changed; `floors` keeps the
+    /// sorted storeys the dropdown and canvas draw.
     std::uint64_t meta_hash = 0;
 
     std::uint64_t floor_hash = 0;
@@ -168,8 +168,8 @@ struct map_state {
     fade music_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
     fade package_message_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
 
-    /** Latched while the message dialog is shown, so its fade-out keeps the
-        text it opened with; see `card_list_state`. */
+    /// Latched while the message dialog is shown, so its fade-out keeps the
+    /// text it opened with; see `card_list_state`.
     std::string package_message_text;
 };
 
@@ -177,7 +177,7 @@ struct scene_state {
     std::size_t synced_scene = SIZE_MAX;
     reorder_list_view adjacent;
 
-    /** The scene image of this visit has finished loading. */
+    /// The scene image of this visit has finished loading.
     bool preview_ready = false;
 
     fade preview_fade{.current = 0.0F, .target = 0.0F, .speed = 5.0F};
@@ -192,9 +192,9 @@ struct scene_state {
     bool music_open = false;
     bool adjacent_open = false;
 
-    /** The music dropdown labels, kept between frames while the panel is open;
-        `music_labels_key` folds the track list and the language they were
-        built for, so a changed map or locale rebuilds them. */
+    /// The music dropdown labels, kept between frames while the panel is open;
+    /// `music_labels_key` folds the track list and the language they were
+    /// built for, so a changed map or locale rebuilds them.
     std::shared_ptr<const std::vector<std::string>> music_labels;
 
     std::uint64_t music_labels_key = 0;

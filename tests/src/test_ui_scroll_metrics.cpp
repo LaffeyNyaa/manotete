@@ -29,29 +29,29 @@ using manotete::engine::ui::widget_detail::scrollbar_width;
 constexpr rect view_box{.x = 0.0F, .y = 0.0F, .w = 200.0F, .h = 300.0F};
 constexpr float rows_height = 900.0F;
 
-/** One dp past the view's right edge: inside the band a finger gets and outside
-    the one a mouse keeps. */
+/// One dp past the view's right edge: inside the band a finger gets and outside
+/// the one a mouse keeps.
 constexpr point past_edge{.x = 201.0F, .y = 150.0F};
 
-/** A pointer over the drawn thumb, and one deep inside the scrolled rows. */
+/// A pointer over the drawn thumb, and one deep inside the scrolled rows.
 constexpr point over_thumb{.x = 195.0F, .y = 150.0F};
 
 constexpr point over_rows{.x = 100.0F, .y = 150.0F};
 constexpr point lower_thumb{.x = 195.0F, .y = 220.0F};
 
-/** Near the top of the thumb as it sits at offset 300: a press here must hold
-    that grip, not slide the thumb's center down to the pointer. */
+/// Near the top of the thumb as it sits at offset 300: a press here must hold
+/// that grip, not slide the thumb's center down to the pointer.
 constexpr point thumb_grip{.x = 195.0F, .y = 120.0F};
 
-/** Gives the frame the recorder every scrolling surface clips its rows into, so
-    a test drives a widget without a window behind it. */
+/// Gives the frame the recorder every scrolling surface clips its rows into, so
+/// a test drives a widget without a window behind it.
 void attach_recorder(frame_state &frame, draw_list &draw) {
     draw.begin(texture_none);
     frame.draw = &draw;
 }
 
-/** Advances one frame of the surface and returns the offset it paints, with the
-    pointer resting at `where`. */
+/// Advances one frame of the surface and returns the offset it paints, with the
+/// pointer resting at `where`.
 float scroll_once(frame_state &frame, widget_id id, point where) {
     frame.mouse = where;
     return scroll_area(frame, id, view_box, rows_height);

@@ -40,29 +40,29 @@ using text_detail::text_row_at;
 using text_detail::text_row_position;
 using text_detail::word_at;
 
-/** How many edits the area can undo before the oldest snapshot is dropped. */
+/// How many edits the area can undo before the oldest snapshot is dropped.
 constexpr std::size_t undo_limit = 50;
 
-/** Seconds within which a second press counts as a double click. */
+/// Seconds within which a second press counts as a double click.
 constexpr float double_click_window = 0.35F;
 
-/** How fast the painted offset chases the wheel target, and how close it has to
-    get before it snaps instead of easing a remaining sliver forever. */
+/// How fast the painted offset chases the wheel target, and how close it has to
+/// get before it snaps instead of easing a remaining sliver forever.
 constexpr float scroll_rate = 22.0F;
 
 constexpr float scroll_snap = 0.05F;
 
-/** The source bytes one visual row covers. */
+/// The source bytes one visual row covers.
 struct row_byte_span {
     std::size_t begin = 0;
     std::size_t end = 0;
 };
 
-/** Resolves every row's source span in one walk over the run, because turning a
-    row's recorded code point index into a byte offset by rescanning the run
-    from its first byte makes painting a selection cost rows times the run
-    length. A row never starts before the previous one ends, so the walk never
-    has to go back. */
+/// Resolves every row's source span in one walk over the run, because turning a
+/// row's recorded code point index into a byte offset by rescanning the run
+/// from its first byte makes painting a selection cost rows times the run
+/// length. A row never starts before the previous one ends, so the walk never
+/// has to go back.
 std::vector<row_byte_span> row_byte_spans(const text_layout &layout,
                                           std::string_view text) {
     const std::size_t rows =
@@ -101,18 +101,18 @@ std::vector<row_byte_span> row_byte_spans(const text_layout &layout,
 }
 } // namespace
 
-/** The layout of this frame's text at the area's width, read through the text
-    engine's cache so the painter and the hit test see identical rows. */
+/// The layout of this frame's text at the area's width, read through the text
+/// engine's cache so the painter and the hit test see identical rows.
 std::shared_ptr<const text_detail::text_layout>
 text_area_layout(const text_area_session &session) {
     return session.frame->text->layout((*session.text), session.style,
                                        session.content.w);
 }
 
-/** Snapshots at most one undo step per frame however many edits the frame
-    lands, and drops the history of a buffer the screen swapped underneath it,
-    because replaying this field's edits into another field's text would corrupt
-    both. */
+/// Snapshots at most one undo step per frame however many edits the frame
+/// lands, and drops the history of a buffer the screen swapped underneath it,
+/// because replaying this field's edits into another field's text would corrupt
+/// both.
 void text_area_record(text_area_session &session) {
     if (session.recorded) {
         return;
@@ -140,8 +140,8 @@ void text_area_record(text_area_session &session) {
     state.redo.clear();
 }
 
-/** Applies an insertion on a copy, so a refused edit records no undo step and
-    leaves the buffer and the selection bit for bit untouched. */
+/// Applies an insertion on a copy, so a refused edit records no undo step and
+/// leaves the buffer and the selection bit for bit untouched.
 bool text_area_insert(text_area_session &session, std::string_view incoming) {
     std::string edited = (*session.text);
     std::size_t caret = session.state->caret;
@@ -161,8 +161,8 @@ bool text_area_insert(text_area_session &session, std::string_view incoming) {
     return true;
 }
 
-/** Cutting, Backspace and Delete all replace the selection the same way, so the
-    undo snapshot, the caret fold and the change report live once. */
+/// Cutting, Backspace and Delete all replace the selection the same way, so the
+/// undo snapshot, the caret fold and the change report live once.
 bool text_area_erase_selection(text_area_session &session) {
     if (session.state->caret == session.state->anchor) {
         return false;
@@ -179,9 +179,9 @@ bool text_area_erase_selection(text_area_session &session) {
     return true;
 }
 
-/** Undo and redo are mirrors of each other: one stack feeds the other and the
-    restored snapshot carries the selection that belonged to it. `forward` picks
-    the pair's direction so the two stacks can never be passed swapped. */
+/// Undo and redo are mirrors of each other: one stack feeds the other and the
+/// restored snapshot carries the selection that belonged to it. `forward` picks
+/// the pair's direction so the two stacks can never be passed swapped.
 void text_area_replay(text_area_session &session, bool forward) {
     widget_state &state = (*session.state);
     std::vector<text_edit_snapshot> &from = forward ? state.undo : state.redo;
@@ -209,9 +209,9 @@ void text_area_replay(text_area_session &session, bool forward) {
     session.moved = true;
 }
 
-/** Validates the history against the buffer only on the frame undo or redo is
-    used, so an idle frame never scans and copies a large text just to notice
-    the screen swapped it. */
+/// Validates the history against the buffer only on the frame undo or redo is
+/// used, so an idle frame never scans and copies a large text just to notice
+/// the screen swapped it.
 bool text_area_history_synced(text_area_session &session) {
     widget_state &state = (*session.state);
 
@@ -227,8 +227,8 @@ bool text_area_history_synced(text_area_session &session) {
     return false;
 }
 
-/** Moves the caret, folding the anchor unless the press extends the selection;
-    every move makes the frame keep the caret in view. */
+/// Moves the caret, folding the anchor unless the press extends the selection;
+/// every move makes the frame keep the caret in view.
 void text_area_move_to(text_area_session &session, std::size_t offset,
                        bool extend) {
     session.state->caret = offset;
@@ -241,9 +241,9 @@ void text_area_move_to(text_area_session &session, std::size_t offset,
 }
 
 namespace {
-/** Resolves the box the text lays out in and the focus this frame gives the
-    area; a disabled area must lose the focus it had, or the input method would
-    stay parked on a field that ignores every key. */
+/// Resolves the box the text lays out in and the focus this frame gives the
+/// area; a disabled area must lose the focus it had, or the input method would
+/// stay parked on a field that ignores every key.
 void prepare_text_area(text_area_session &session) {
     frame_state &frame = (*session.frame);
     widget_state &state = (*session.state);
@@ -270,10 +270,10 @@ void prepare_text_area(text_area_session &session) {
     session.row_step = session.line + session.style.line_gap;
 }
 
-/** Resolves the press, the drag and the release: a second press inside the
-    window selects the word under the pointer instead of placing the caret, and
-    the drag is latched only once the pointer leaves where it went down, both
-    axes counting so a purely vertical drag extends a wrapped selection. */
+/// Resolves the press, the drag and the release: a second press inside the
+/// window selects the word under the pointer instead of placing the caret, and
+/// the drag is latched only once the pointer leaves where it went down, both
+/// axes counting so a purely vertical drag extends a wrapped selection.
 void handle_text_area_pointer(text_area_session &session) {
     frame_state &frame = (*session.frame);
     widget_state &state = (*session.state);
@@ -328,19 +328,18 @@ void handle_text_area_pointer(text_area_session &session) {
     release_pointer_edit(frame, session.id, state);
 }
 
-/** A text area keeps its scrollbar drag on a separate widget id: the area's own
-    `dragging` means "caret selection drag", so the thumb must not share that
-   flag or dragging the bar would rewrite the selection and dragging text would
-   tug the bar. The offset it moves still lives on the area. */
+/// A text area keeps its scrollbar drag on a separate widget id: the area's own
+/// `dragging` means "caret selection drag", so the thumb must not share that
+/// flag or dragging the bar would rewrite the selection and dragging text would
+/// tug the bar. The offset it moves still lives on the area.
 widget_id text_area_bar_id(widget_id id) { return (id * 31U) + 7U; }
 
-/** Grabs, drags and pages the vertical scrollbar an overflowing area paints.
-   The bar answers whenever the pointer sits in its band and the frame takes
-   input, independent of the caret focus that gates the wheel and the one-finger
-   pan, so an unfocused area can still be scrolled by its bar. It runs before
-   the pointer handler claims the press, which lets a thumb press stop a caret
-   from dropping.
- */
+/// Grabs, drags and pages the vertical scrollbar an overflowing area paints.
+/// The bar answers whenever the pointer sits in its band and the frame takes
+/// input, independent of the caret focus that gates the wheel and the
+/// one-finger pan, so an unfocused area can still be scrolled by its bar. It
+/// runs before the pointer handler claims the press, which lets a thumb press
+/// stop a caret from dropping.
 void handle_text_area_bar(text_area_session &session,
                           const std::shared_ptr<const text_layout> &layout) {
     frame_state &frame = (*session.frame);
@@ -406,10 +405,10 @@ void handle_text_area_bar(text_area_session &session,
     }
 }
 
-/** Owns the wheel, the one-finger pan and the eased offset of a focused area
-    that overflows, keeps the caret in view only on frames it moved so wheeling
-    away does not snap the content back, and claims the box for the enclosing
-    scroll region through the popup pass the region reads on the next frame. */
+/// Owns the wheel, the one-finger pan and the eased offset of a focused area
+/// that overflows, keeps the caret in view only on frames it moved so wheeling
+/// away does not snap the content back, and claims the box for the enclosing
+/// scroll region through the popup pass the region reads on the next frame.
 void handle_text_area_scroll(text_area_session &session,
                              const std::shared_ptr<const text_layout> &layout) {
     frame_state &frame = (*session.frame);
@@ -473,17 +472,17 @@ void handle_text_area_scroll(text_area_session &session,
     }
 }
 
-/** The style the painted rows and the composition share, faded with the panel
-    around the area. */
+/// The style the painted rows and the composition share, faded with the panel
+/// around the area.
 text_style text_area_visible_style(const text_area_session &session) {
     text_style visible = session.style;
     visible.tint = theme::body_text.scaled_alpha(session.alpha);
     return visible;
 }
 
-/** Paints the selection band row by row and then the text itself. The newline
-    or the spaces a wrap dropped read as selected up to the edge of the content,
-    like an ordinary editor paints the end of a wrapped line. */
+/// Paints the selection band row by row and then the text itself. The newline
+/// or the spaces a wrap dropped read as selected up to the edge of the content,
+/// like an ordinary editor paints the end of a wrapped line.
 void draw_text_area_rows(text_area_session &session,
                          const std::shared_ptr<const text_layout> &layout,
                          const caret_paint &paint) {
@@ -553,8 +552,8 @@ void draw_text_area_rows(text_area_session &session,
                      text_area_visible_style(session));
 }
 
-/** Paints the input method's provisional text and the caret, and publishes the
-    caret so the interface lifts it clear of the on-screen keyboard. */
+/// Paints the input method's provisional text and the caret, and publishes the
+/// caret so the interface lifts it clear of the on-screen keyboard.
 void draw_text_area_overlay(text_area_session &session,
                             const std::shared_ptr<const text_layout> &layout,
                             const caret_paint &paint) {

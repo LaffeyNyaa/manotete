@@ -4,6 +4,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -34,9 +36,9 @@ bool member_of_shown(const room &target, const player &member) {
     return room::group_key(member) == group.anchor;
 }
 
-/** Carries the animation and character state of an already-known member over
-    to its updated entry, and starts an expression cross-fade when the room
-    switched the expression of a member whose sprite can show it. */
+/// Carries the animation and character state of an already-known member over
+/// to its updated entry, and starts an expression cross-fade when the room
+/// switched the expression of a member whose sprite can show it.
 void copy_player_runtime(player &member,
                          const std::vector<player> &old_players) {
     for (const player &old : old_players) {
@@ -63,19 +65,21 @@ void copy_player_runtime(player &member,
     }
 }
 
-std::int32_t local_scene_of(const std::vector<player> &members,
-                            std::uint32_t self_id) {
+std::optional<std::int32_t> local_scene_of(const std::vector<player> &members,
+                                           std::uint32_t self_id) {
     for (const player &member : members) {
         if (member.info.id == self_id) {
-            return member.info.scene;
+            return member.info.scene >= 0
+                       ? std::optional<std::int32_t>{member.info.scene}
+                       : std::nullopt;
         }
     }
 
-    return -1;
+    return std::nullopt;
 }
 
-/** The members the room no longer lists, moved out so the caller can fade them
-    without copying their sprite state. */
+/// The members the room no longer lists, moved out so the caller can fade them
+/// without copying their sprite state.
 std::vector<player> removed_players(const room &target,
                                     const std::vector<player> &updated) {
     std::vector<player> removed;
@@ -192,9 +196,19 @@ const player *room::self() const {
     return self_id == 0 ? nullptr : player_by_id(self_id);
 }
 
-std::int32_t room::current_scene() const {
+std::optional<std::int32_t> room::current_scene() const {
     const player *local = self();
-    return local != nullptr ? local->info.scene : listener_scene;
+
+    if (local == nullptr) {
+        return listener_scene;
+    }
+
+    // The wire snapshot carries -1 for a player in no scene.
+    if (local->info.scene < 0) {
+        return std::nullopt;
+    }
+
+    return local->info.scene;
 }
 
 std::uint32_t room::people_count() const {
@@ -202,13 +216,13 @@ std::uint32_t room::people_count() const {
     return static_cast<std::uint32_t>(count);
 }
 
-std::string_view room::scene_image(int scene_index) const {
-    if (scene_index < 0 ||
-        static_cast<std::size_t>(scene_index) >= map.scenes.size()) {
+std::string_view room::scene_image(std::optional<int> scene_index) const {
+    if (!scene_index.has_value() ||
+        static_cast<std::size_t>(*scene_index) >= map.scenes.size()) {
         return {};
     }
 
-    return map.scenes.at(static_cast<std::size_t>(scene_index)).image;
+    return map.scenes.at(static_cast<std::size_t>(*scene_index)).image;
 }
 
 std::uint32_t room::group_key(const player &member) {
@@ -227,14 +241,14 @@ std::size_t room::group_size(std::uint32_t key) const {
 }
 
 std::uint32_t room::cooldown_remaining(std::uint64_t now_ms) const {
-    const std::int32_t scene = current_scene();
+    const std::optional<std::int32_t> scene = current_scene();
 
-    if (scene < 0 || std::cmp_greater_equal(scene, net::max_scenes)) {
+    if (!scene.has_value() || std::cmp_greater_equal(*scene, net::max_scenes)) {
         return 0;
     }
 
     const std::uint64_t until =
-        cooldown_until.at(static_cast<std::size_t>(scene));
+        cooldown_until.at(static_cast<std::size_t>(*scene));
 
     if (until <= now_ms) {
         return 0;
@@ -251,25 +265,25 @@ std::array<std::uint8_t, 3> player_color(const player &speaker) {
     return player_color_of(speaker);
 }
 
-bool audible(const room &target, std::int32_t source_scene,
-             std::int32_t listener_scene) {
-    if (source_scene < 0 || listener_scene < 0 ||
+bool audible(const room &target, std::optional<std::int32_t> source_scene,
+             std::optional<std::int32_t> listener_scene) {
+    if (!source_scene.has_value() || !listener_scene.has_value() ||
         source_scene == listener_scene) {
         return true;
     }
 
     const std::size_t scene_count = target.map.scenes.size();
 
-    if (std::cmp_greater_equal(source_scene, scene_count) ||
-        std::cmp_greater_equal(listener_scene, scene_count)) {
+    if (std::cmp_greater_equal(*source_scene, scene_count) ||
+        std::cmp_greater_equal(*listener_scene, scene_count)) {
         return false;
     }
 
     const scene &source =
-        target.map.scenes.at(static_cast<std::size_t>(source_scene));
+        target.map.scenes.at(static_cast<std::size_t>(*source_scene));
 
     const scene &listener =
-        target.map.scenes.at(static_cast<std::size_t>(listener_scene));
+        target.map.scenes.at(static_cast<std::size_t>(*listener_scene));
 
     const engine::media::voice_listener at_listener = {
         .position = listener.position,
@@ -282,28 +296,29 @@ bool audible(const room &target, std::int32_t source_scene,
     return gains.left > 0.0F || gains.right > 0.0F;
 }
 
-/** Whether a ceiling separates the two scenes, which makes an utterance
-    between them imperceptible: no audio, no dialog text, no history entry and
-    no notice, because a voice never carries between floors. */
-bool floor_separated(const room &target, std::int32_t source_scene,
-                     std::int32_t listener_scene) {
-    if (source_scene < 0 || listener_scene < 0 ||
+/// Whether a ceiling separates the two scenes, which makes an utterance
+/// between them imperceptible: no audio, no dialog text, no history entry and
+/// no notice, because a voice never carries between floors.
+bool floor_separated(const room &target,
+                     std::optional<std::int32_t> source_scene,
+                     std::optional<std::int32_t> listener_scene) {
+    if (!source_scene.has_value() || !listener_scene.has_value() ||
         source_scene == listener_scene) {
         return false;
     }
 
     const std::size_t scene_count = target.map.scenes.size();
 
-    if (std::cmp_greater_equal(source_scene, scene_count) ||
-        std::cmp_greater_equal(listener_scene, scene_count)) {
+    if (std::cmp_greater_equal(*source_scene, scene_count) ||
+        std::cmp_greater_equal(*listener_scene, scene_count)) {
         return false;
     }
 
     const scene &source =
-        target.map.scenes.at(static_cast<std::size_t>(source_scene));
+        target.map.scenes.at(static_cast<std::size_t>(*source_scene));
 
     const scene &listener =
-        target.map.scenes.at(static_cast<std::size_t>(listener_scene));
+        target.map.scenes.at(static_cast<std::size_t>(*listener_scene));
 
     return voice_floor_blocked(source.position, listener.position);
 }
@@ -338,7 +353,7 @@ std::vector<player> apply_room_state(room &target,
     }
 
     if (playing && !updated.empty()) {
-        const std::int32_t local_scene =
+        const std::optional<std::int32_t> local_scene =
             local_scene_of(updated, target.self_id);
 
         emit_room_notices(target,
@@ -354,10 +369,9 @@ std::vector<player> apply_room_state(room &target,
 
 void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
                  std::uint32_t utterance, bool preset_voiced) {
-    /** Every incoming utterance is settled to the shape the room may hold
-       before it reaches the dialog, the history, a notice or a recording, so no
-       draw site has to defend against a split sequence or a control character.
-     */
+    // Every incoming utterance is settled to the shape the room may hold
+    // before it reaches the dialog, the history, a notice or a recording, so no
+    // draw site has to defend against a split sequence or a control character.
     const std::string clean = sanitize_room_text(text);
 
     if (clean.empty()) {
@@ -370,14 +384,21 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
         return;
     }
 
-    const std::int32_t listener_scene = target.current_scene();
+    const std::optional<std::int32_t> listener_scene = target.current_scene();
 
-    if (floor_separated(target, source->info.scene, listener_scene)) {
+    // The wire snapshot carries -1 for a player in no scene.
+    std::optional<std::int32_t> source_scene;
+
+    if (source->info.scene >= 0) {
+        source_scene = source->info.scene;
+    }
+
+    if (floor_separated(target, source_scene, listener_scene)) {
         return;
     }
 
-    const bool other_scene = source->info.scene != listener_scene;
-    const bool heard = audible(target, source->info.scene, listener_scene);
+    const bool other_scene = source_scene != listener_scene;
+    const bool heard = audible(target, source_scene, listener_scene);
 
     if (target.observer && !heard) {
         return;
@@ -405,11 +426,11 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
         speech_notice(target, speaker_name, clean);
     }
 
-    if (!distant && listener_scene >= 0) {
+    if (!distant && listener_scene.has_value()) {
         target.shown = {
             .active = true,
             .anchor = room::group_key(*source),
-            .scene = source->info.scene,
+            .scene = source_scene,
             .self_scene = listener_scene,
         };
     }
@@ -427,9 +448,9 @@ void apply_script_state(room &target, bool active, std::string_view name,
 }
 
 void update_sprite_targets(room &target) {
-    const std::int32_t listener_scene = target.current_scene();
+    const std::optional<std::int32_t> listener_scene = target.current_scene();
 
-    if (target.shown.active && listener_scene >= 0 &&
+    if (target.shown.active && listener_scene.has_value() &&
         listener_scene != target.shown.self_scene) {
         target.shown.active = false;
     }

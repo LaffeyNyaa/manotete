@@ -1,11 +1,15 @@
 #include "manotete/engine/platform/app.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <optional>
+#include <ranges>
 #include <stdexcept>
+#include <vector>
 
 #if !defined(_WIN32) && !defined(__ANDROID__)
 #include <array>
@@ -19,21 +23,43 @@
 
 #include <SDL3/SDL.h>
 
+#ifdef _WIN32
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
+
+#ifndef _WIN32
 #include "manotete/engine/media/image.h"
 
 #include "icon_embedded.h"
+#endif
 
 namespace manotete::engine::platform {
 struct app::impl {
     SDL_Window *window = nullptr;
 
-#ifndef _WIN32
+#ifdef _WIN32
+    HICON icon_big = nullptr;
+    HICON icon_small = nullptr;
+#else
     SDL_GLContext context = nullptr;
 #endif
 
     bool running = false;
+
+    int width = 0;
+    int height = 0;
+    int pixel_width = 0;
+    int pixel_height = 0;
+    bool size_dirty = true;
+
+    /// Brings the cached sizes back in step with the window when an event
+    /// marked them dirty, so the frame getters answer off the cache.
+    void cache_size();
 };
 
 namespace {
@@ -52,6 +78,130 @@ bool configure_gl_attributes() {
            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
                                SDL_GL_CONTEXT_PROFILE_CORE) &&
            SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+}
+#endif
+
+#ifdef _WIN32
+/// The RT_ macros route through the narrow mapping in a non-UNICODE
+/// translation unit, so the wide resource calls carry the wide ids.
+const wchar_t *const icon_group_type = MAKEINTRESOURCEW(14);
+
+const wchar_t *const icon_frame_type = MAKEINTRESOURCEW(3);
+
+/// The pixel box the shell wants an icon baked at. Bundled so the width of one
+/// metric can never land in the height's slot.
+struct icon_side {
+    int width = 0;
+    int height = 0;
+};
+
+/// Records one enumerated icon-group identifier; taskbar and title bar want
+/// the same multi-size icon the executable's resource already carries, so the
+/// window is built from it instead of a decoded PNG.
+BOOL CALLBACK append_icon_group([[maybe_unused]] HMODULE module,
+                                [[maybe_unused]] LPCWSTR type, LPWSTR name,
+                                LONG_PTR context) {
+    auto *groups = std::bit_cast<std::vector<int> *>(context);
+    groups->push_back(static_cast<int>(std::bit_cast<std::uintptr_t>(name)));
+    return TRUE;
+}
+
+/// The icon resource frame nearest `cx` x `cy` inside one icon group, baked at
+/// exactly that size so the shell never resamples it.
+HICON load_icon_from_group(HMODULE module, int group_id, icon_side side) {
+    HRSRC group =
+        FindResourceW(module, MAKEINTRESOURCEW(group_id), icon_group_type);
+
+    if (group == nullptr) {
+        return nullptr;
+    }
+
+    LPVOID group_data = LockResource(LoadResource(module, group));
+
+    if (group_data == nullptr) {
+        return nullptr;
+    }
+
+    const int frame_id =
+        LookupIconIdFromDirectoryEx(static_cast<PBYTE>(group_data), TRUE,
+                                    side.width, side.height, LR_DEFAULTCOLOR);
+
+    if (frame_id == 0) {
+        return nullptr;
+    }
+
+    HRSRC frame =
+        FindResourceW(module, MAKEINTRESOURCEW(frame_id), icon_frame_type);
+
+    if (frame == nullptr) {
+        return nullptr;
+    }
+
+    LPVOID frame_data = LockResource(LoadResource(module, frame));
+
+    if (frame_data == nullptr) {
+        return nullptr;
+    }
+
+    return CreateIconFromResourceEx(
+        static_cast<PBYTE>(frame_data), SizeofResource(module, frame), TRUE,
+        0x00030000, side.width, side.height, LR_DEFAULTCOLOR);
+}
+
+/// Picks the group whose best frame reaches closest to the wanted size.
+HICON load_window_icon(icon_side side) {
+    const HMODULE module = GetModuleHandleW(nullptr);
+    std::vector<int> groups;
+
+    EnumResourceNamesW(module, icon_group_type, &append_icon_group,
+                       std::bit_cast<LONG_PTR>(&groups));
+
+    for (const int group_id : groups) {
+        HICON icon = load_icon_from_group(module, group_id, side);
+
+        if (icon != nullptr) {
+            return icon;
+        }
+    }
+
+    return nullptr;
+}
+
+/// The window icon alone would vanish when the video driver recreates the
+/// HWND, so the class icons keep it on every future window of this class.
+void install_window_icon(SDL_Window *window, HICON &big, HICON &small) {
+    const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
+
+    HWND handle = static_cast<HWND>(SDL_GetPointerProperty(
+        properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+
+    if (handle == nullptr) {
+        return;
+    }
+
+    big = load_window_icon({
+        .width = GetSystemMetrics(SM_CXICON),
+        .height = GetSystemMetrics(SM_CYICON),
+    });
+
+    small = load_window_icon({
+        .width = GetSystemMetrics(SM_CXSMICON),
+        .height = GetSystemMetrics(SM_CYSMICON),
+    });
+
+    if (big != nullptr) {
+        SendMessageW(handle, WM_SETICON, static_cast<WPARAM>(ICON_BIG),
+                     std::bit_cast<LPARAM>(big));
+
+        SetClassLongPtrW(handle, GCLP_HICON, std::bit_cast<LONG_PTR>(big));
+    }
+
+    if (small != nullptr) {
+        SendMessageW(handle, WM_SETICON, static_cast<WPARAM>(ICON_SMALL),
+                     std::bit_cast<LPARAM>(small));
+
+        SetClassLongPtrW(handle, GCLP_HICONSM, std::bit_cast<LONG_PTR>(small));
+    }
 }
 #endif
 
@@ -173,6 +323,9 @@ app::app(const config &app_config) : impl_(std::make_unique<impl>()) {
     SDL_SetWindowPosition(impl_->window, SDL_WINDOWPOS_CENTERED,
                           SDL_WINDOWPOS_CENTERED);
 
+#ifdef _WIN32
+    install_window_icon(impl_->window, impl_->icon_big, impl_->icon_small);
+#else
     std::optional<media::image> icon = media::image::decode(
         static_cast<const std::uint8_t *>(window_256_png), window_256_png_size);
 
@@ -186,6 +339,8 @@ app::app(const config &app_config) : impl_(std::make_unique<impl>()) {
             SDL_DestroySurface(surface);
         }
     }
+
+#endif
 
 #ifndef _WIN32
     impl_->context = SDL_GL_CreateContext(impl_->window);
@@ -226,7 +381,46 @@ app::~app() {
         impl_->window = nullptr;
     }
 
+#ifdef _WIN32
+    if (impl_->icon_big != nullptr) {
+        DestroyIcon(impl_->icon_big);
+        impl_->icon_big = nullptr;
+    }
+
+    if (impl_->icon_small != nullptr) {
+        DestroyIcon(impl_->icon_small);
+        impl_->icon_small = nullptr;
+    }
+
+#endif
+
     SDL_Quit();
+}
+
+void app::impl::cache_size() {
+    if (!size_dirty && width > 0 && height > 0) {
+        return;
+    }
+
+    int fresh_width = 0;
+    int fresh_height = 0;
+
+    SDL_GetWindowSize(window, &fresh_width, &fresh_height);
+
+    if (fresh_width <= 0 || fresh_height <= 0) {
+        return;
+    }
+
+    int fresh_pixel_width = fresh_width;
+    int fresh_pixel_height = fresh_height;
+
+    SDL_GetWindowSizeInPixels(window, &fresh_pixel_width, &fresh_pixel_height);
+
+    width = fresh_width;
+    height = fresh_height;
+    pixel_width = fresh_pixel_width;
+    pixel_height = fresh_pixel_height;
+    size_dirty = false;
 }
 
 void app::run(const callbacks &app_callbacks) {
@@ -242,37 +436,37 @@ void app::run(const callbacks &app_callbacks) {
                 event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                 impl_->running = false;
             }
+
+            if (event.type == SDL_EVENT_WINDOW_RESIZED ||
+                event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED ||
+                event.type == SDL_EVENT_WINDOW_DISPLAY_CHANGED) {
+                impl_->size_dirty = true;
+            }
         }
 
         if (!impl_->running) {
             break;
         }
 
-        int width = 0;
-        int height = 0;
-        SDL_GetWindowSize(impl_->window, &width, &height);
+        impl_->cache_size();
 
-        if (width <= 0 || height <= 0) {
+        if (impl_->width <= 0 || impl_->height <= 0) {
             SDL_Delay(1);
             continue;
         }
 
-        int pixel_width = width;
-        int pixel_height = height;
-        SDL_GetWindowSizeInPixels(impl_->window, &pixel_width, &pixel_height);
+        const frame current_frame{
+            .width = impl_->width,
+            .height = impl_->height,
+            .pixel_width = impl_->pixel_width,
+            .pixel_height = impl_->pixel_height,
+        };
 
         if (app_callbacks.on_update) {
-            app_callbacks.on_update(width, height, pixel_width, pixel_height);
+            app_callbacks.on_update(current_frame);
         }
 
         if (app_callbacks.on_draw) {
-            const frame current_frame{
-                .width = width,
-                .height = height,
-                .pixel_width = pixel_width,
-                .pixel_height = pixel_height,
-            };
-
             app_callbacks.on_draw(current_frame);
         }
     }

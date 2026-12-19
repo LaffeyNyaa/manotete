@@ -31,7 +31,6 @@
       "default-features": false,
       "features": ["simd"]
     },
-    "minimp3",
     "mp3lame",
     "nlohmann-json",
     "sdl3",

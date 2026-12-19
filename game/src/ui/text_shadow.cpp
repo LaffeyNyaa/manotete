@@ -1,5 +1,7 @@
 #include "manotete/game/ui/text_shadow.h"
 
+#include <string_view>
+
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 

@@ -48,7 +48,7 @@ TEST_CASE("map floors remember the editor storey and empty scene by scene",
         REQUIRE(value.scenes.size() == 1);
         value.scene_remove(0);
         REQUIRE(value.scenes.empty());
-        REQUIRE(value.spawn_scene == -1);
+        REQUIRE_FALSE(value.spawn_scene.has_value());
         REQUIRE(value.floors().empty());
         value.scene_remove(0);
         REQUIRE(value.scenes.empty());

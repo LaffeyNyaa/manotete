@@ -74,9 +74,9 @@ bool player_from_json(const json &value, net::message_player &out) {
     player.ping = fields::uint16_or(value, "ping");
     player.in_game = fields::byte_or(value, "in_game");
 
-    /** A recording written before the join flag existed only ever listed
-        players that were in the game, so such an entry infers the flag from
-        `in_game` instead of dropping everyone out of every player list. */
+    // A recording written before the join flag existed only ever listed
+    // players that were in the game, so such an entry infers the flag from
+    // `in_game` instead of dropping everyone out of every player list.
     const auto legacy_member =
         static_cast<std::uint8_t>(player.in_game != 0 ? 1 : 0);
 
@@ -185,8 +185,8 @@ bool room_from_json(const json &root, room_event &out) {
     state.mt_online = fields::boolean_or(root, "mt_online") ? 1 : 0;
     state.voice_fish = fields::boolean_or(root, "voice_fish") ? 1 : 0;
 
-    /** The delivery capability joined the room state with the tone feature, so
-        a journal written before it simply never had one. */
+    // The delivery capability joined the room state with the tone feature, so
+    // a journal written before it simply never had one.
     const bool tone_recorded = fields::has_boolean(root, "voice_tone") &&
                                fields::boolean_or(root, "voice_tone");
 
@@ -214,7 +214,15 @@ bool chat_from_json(const json &root, chat_event &out) {
 
     chat_event result;
     result.speaker = fields::uint32_or(root, "speaker");
-    result.scene = fields::int32_or(root, "scene", -1);
+
+    // -1 is the journal contract value for "no scene".
+    const std::int32_t stored_chat_scene =
+        fields::int32_or(root, "scene", no_scene_journal_value);
+
+    if (stored_chat_scene >= 0) {
+        result.scene = stored_chat_scene;
+    }
+
     result.utterance = fields::uint32_or(root, "utterance");
     result.preset_voiced = fields::boolean_or(root, "preset_voiced");
     result.text = fields::text_or(root, "text");
@@ -234,7 +242,15 @@ bool voice_from_json(const json &root, voice_event &out) {
 
     voice_event result;
     result.speaker = fields::uint32_or(root, "speaker");
-    result.scene = fields::int32_or(root, "scene", -1);
+
+    // -1 is the journal contract value for "no scene".
+    const std::int32_t stored_voice_scene =
+        fields::int32_or(root, "scene", no_scene_journal_value);
+
+    if (stored_voice_scene >= 0) {
+        result.scene = stored_voice_scene;
+    }
+
     result.utterance = fields::uint32_or(root, "utterance");
     result.start_ms = fields::unsigned_or(root, "start_ms");
     result.duration_ms = fields::unsigned_or(root, "duration_ms");
@@ -252,7 +268,15 @@ bool voice_status_from_json(const json &root, voice_status_event &out) {
 
     voice_status_event result;
     result.speaker = fields::uint32_or(root, "speaker");
-    result.scene = fields::int32_or(root, "scene", -1);
+
+    // -1 is the journal contract value for "no scene".
+    const std::int32_t stored_status_scene =
+        fields::int32_or(root, "scene", no_scene_journal_value);
+
+    if (stored_status_scene >= 0) {
+        result.scene = stored_status_scene;
+    }
+
     result.phase = fields::uint32_or(root, "phase");
     out = result;
     return true;
@@ -273,7 +297,11 @@ std::string encode_event(const event &value) {
     case event_kind::Chat: {
         root.update({{"k", kind_chat}});
         root.update({{"speaker", value.chat.speaker}});
-        root.update({{"scene", value.chat.scene}});
+
+        // -1 is the journal contract value for "no scene".
+        root.update(
+            {{"scene", value.chat.scene.value_or(no_scene_journal_value)}});
+
         root.update({{"utterance", value.chat.utterance}});
         root.update({{"preset_voiced", value.chat.preset_voiced}});
         root.update({{"text", value.chat.text}});
@@ -283,7 +311,11 @@ std::string encode_event(const event &value) {
     case event_kind::Voice: {
         root.update({{"k", kind_voice}});
         root.update({{"speaker", value.voice.speaker}});
-        root.update({{"scene", value.voice.scene}});
+
+        // -1 is the journal contract value for "no scene".
+        root.update(
+            {{"scene", value.voice.scene.value_or(no_scene_journal_value)}});
+
         root.update({{"utterance", value.voice.utterance}});
         root.update({{"start_ms", value.voice.start_ms}});
         root.update({{"duration_ms", value.voice.duration_ms}});
@@ -294,7 +326,11 @@ std::string encode_event(const event &value) {
     case event_kind::VoiceStatus: {
         root.update({{"k", kind_voice_status}});
         root.update({{"speaker", value.status.speaker}});
-        root.update({{"scene", value.status.scene}});
+
+        // -1 is the journal contract value for "no scene".
+        root.update(
+            {{"scene", value.status.scene.value_or(no_scene_journal_value)}});
+
         root.update({{"phase", value.status.phase}});
         break;
     }

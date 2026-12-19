@@ -49,7 +49,7 @@ std::size_t offset_at_pointer(text_engine &engine, const text_layout &layout,
     const text_row_position position = pointer_position(
         engine, layout, style, content, scroll_shown, row_step, at);
 
-    return text_offset_at(layout, run, position.row, position.column);
+    return text_offset_at(layout, run, position);
 }
 
 namespace {
@@ -107,7 +107,9 @@ std::pair<std::size_t, std::size_t> word_at(const text_layout &layout,
                                             std::string_view run,
                                             const text_row_position &position) {
     const std::string_view line = layout.lines.at(position.row);
-    const std::size_t empty = text_offset_at(layout, run, position.row, 0);
+
+    const std::size_t empty =
+        text_offset_at(layout, run, {.row = position.row, .column = 0});
 
     if (line.empty()) {
         return {empty, empty};
@@ -119,8 +121,8 @@ std::pair<std::size_t, std::size_t> word_at(const text_layout &layout,
 
     const auto [begin, end] = word_bounds(line, probe);
 
-    return {text_offset_at(layout, run, position.row, begin),
-            text_offset_at(layout, run, position.row, end)};
+    return {text_offset_at(layout, run, {.row = position.row, .column = begin}),
+            text_offset_at(layout, run, {.row = position.row, .column = end})};
 }
 
 caret_spot caret_spot_of(text_engine &engine, const text_layout &layout,

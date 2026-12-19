@@ -41,7 +41,7 @@ void draw_voice_actions(core::state &game, engine::ui::frame_state &frame,
             {.x = content.x, .y = top, .w = content.w, .h = row_height},
             tr(auditioning ? key::scriptVoiceAuditionStop
                            : key::scriptVoiceAudition),
-            alpha, false, false, can_audition || auditioning) &&
+            alpha, {.enabled = can_audition || auditioning}) &&
         line != nullptr) {
         if (auditioning) {
             stop_voice_preview(game, state);

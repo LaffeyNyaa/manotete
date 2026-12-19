@@ -64,8 +64,8 @@ constexpr float control_gap = 8.0F;
 constexpr int online_label_size = 14;
 constexpr int minimum_fitted_size = 11;
 
-/** How a label is fitted into its box: the available width, the preferred size
-    and the horizontal padding, bundled so the floats cannot trade places. */
+/// How a label is fitted into its box: the available width, the preferred size
+/// and the horizontal padding, bundled so the floats cannot trade places.
 struct font_fit {
     float width = 0.0F;
     int preferred = 0;
@@ -137,16 +137,15 @@ void draw_text_row(frame_state &frame, const rect &area, float top,
     }
 }
 
-/** The three texts of one voice row, kept together so a call site cannot mix a
-    row's label with its button captions. */
+/// The three texts of one voice row, kept together so a call site cannot mix a
+/// row's label with its button captions.
 struct voice_row_texts {
     std::string_view label;
     std::string_view online;
     std::string_view config;
 };
 
-/** The widget ids of one voice row, bundled for the same reason as its texts.
- */
+/// The widget ids of one voice row, bundled for the same reason as its texts.
 struct voice_row_widgets {
     widget_id main_id;
     widget_id online_id;
@@ -418,14 +417,14 @@ void draw_host_form(frame_state &frame, core::state &game,
         {.content_height = scroll_height, .offset = offset}, 1.0F);
 }
 
-/** How the map cards tile the grid band: the column count that fits a width
-    and the resulting grid height. */
+/// How the map cards tile the grid band: the column count that fits a width
+/// and the resulting grid height.
 struct map_grid {
     std::size_t columns = 1;
     float height = 0.0F;
 };
 
-/** What a map grid is asked to fit: how many cards and in how wide a band. */
+/// What a map grid is asked to fit: how many cards and in how wide a band.
 struct map_grid_request {
     std::size_t count = 0;
     float width = 0.0F;
@@ -530,8 +529,8 @@ void draw_map_panel(frame_state &frame, core::state &game, const rect &panel,
             {.x = inner.x, .y = hint_top, .w = grid_width, .h = grid.height},
             cards, "", map_grid_style, nullptr, opacity);
 
-        if (grid_result.pressed != no_card) {
-            game.lobby.map_index = grid_result.pressed;
+        if (grid_result.pressed.has_value()) {
+            game.lobby.map_index = *grid_result.pressed;
             game.lobby.map_selected = true;
         }
     }
@@ -560,8 +559,8 @@ void draw_start_hint(frame_state &frame, const core::lobby_state &lobby,
     }
 }
 
-/** Drops both role windows at once for a path that leaves the screen, so their
-    fades never outlive the page they belong to. */
+/// Drops both role windows at once for a path that leaves the screen, so their
+/// fades never outlive the page they belong to.
 void drop_role_modals(core::state &game, new_game_state &state) {
     state.role_add_open = false;
     state.role_add_index = 0;

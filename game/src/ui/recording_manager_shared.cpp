@@ -4,7 +4,9 @@
 #include <cstdint>
 #include <ctime>
 #include <format>
+#include <functional>
 #include <string>
+#include <unordered_map>
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
@@ -13,6 +15,58 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
+namespace {
+std::string format_wall_clock(std::int64_t epoch_ms) {
+    const auto seconds = static_cast<std::time_t>(epoch_ms / 1000);
+    std::tm broken{};
+
+#ifdef _WIN32
+    if (localtime_s(&broken, &seconds) != 0) {
+        (void)gmtime_s(&broken, &seconds);
+    }
+#else
+    if (localtime_r(&seconds, &broken) == nullptr) {
+        gmtime_r(&seconds, &broken);
+    }
+#endif
+
+    return std::format("{:04}-{:02}-{:02} {:02}:{:02}", broken.tm_year + 1900,
+                       broken.tm_mon + 1, broken.tm_mday, broken.tm_hour,
+                       broken.tm_min);
+}
+
+/// The list rows and the detail panel repeat the same handful of stamps every
+/// frame, so a finished string waits behind the instant it describes.
+struct wall_clocks {
+    static wall_clocks &instance() {
+        static wall_clocks clocks;
+        return clocks;
+    }
+
+    std::string text(std::int64_t epoch_ms) {
+        const auto found = entries.find(epoch_ms);
+
+        if (found != entries.end()) {
+            return found->second;
+        }
+
+        const std::string stamp = format_wall_clock(epoch_ms);
+
+        if (entries.size() >= memo_limit) {
+            entries.clear();
+        }
+
+        entries.emplace(epoch_ms, stamp);
+
+        return stamp;
+    }
+
+    static constexpr std::size_t memo_limit = 1024;
+
+    std::unordered_map<std::int64_t, std::string> entries;
+};
+} // namespace
+
 column_boxes column_layout(const engine::ui::frame_state &frame) {
     const engine::ui::rect area = page_area(frame);
 
@@ -94,22 +148,7 @@ void reveal_selection(engine::ui::frame_state &frame,
 }
 
 std::string wall_clock(std::int64_t epoch_ms) {
-    const auto seconds = static_cast<std::time_t>(epoch_ms / 1000);
-    std::tm broken{};
-
-#ifdef _WIN32
-    if (localtime_s(&broken, &seconds) != 0) {
-        (void)gmtime_s(&broken, &seconds);
-    }
-#else
-    if (localtime_r(&seconds, &broken) == nullptr) {
-        gmtime_r(&seconds, &broken);
-    }
-#endif
-
-    return std::format("{:04}-{:02}-{:02} {:02}:{:02}", broken.tm_year + 1900,
-                       broken.tm_mon + 1, broken.tm_mday, broken.tm_hour,
-                       broken.tm_min);
+    return wall_clocks::instance().text(epoch_ms);
 }
 
 std::string thumbnail_path(const recording::recording_info &entry) {

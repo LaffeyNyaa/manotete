@@ -121,7 +121,7 @@ void release_role_list_modal(core::state &game, new_game_state &state) {
     release_role_add_modal(state);
 }
 
-/** Opens the add-role dialog fresh on the first candidate. */
+/// Opens the add-role dialog fresh on the first candidate.
 void open_role_add(new_game_state &state) {
     state.role_add_open = true;
     state.role_add_index = 0;
@@ -130,7 +130,7 @@ void open_role_add(new_game_state &state) {
     state.role_add_modal.sync(true);
 }
 
-/** The shared column metrics one role row draws against. */
+/// The shared column metrics one role row draws against.
 struct role_row_layout {
     float name_width;
     float rows_top;
@@ -138,7 +138,7 @@ struct role_row_layout {
     float opacity;
 };
 
-/** Draws one role row and reports whether its drop button was pressed. */
+/// Draws one role row and reports whether its drop button was pressed.
 bool draw_role_row(core::state &game, frame_state &frame, const rect &content,
                    const role_row_layout &layout, std::size_t index) {
     const std::vector<core::host_role> &roles = game.lobby.prepared_roles;
@@ -222,12 +222,13 @@ bool draw_role_row(core::state &game, frame_state &frame, const rect &content,
         "\xC3\x97", drop_style);
 }
 
-/** Applies the role list result: a removal wins over the footer buttons. */
-void apply_role_modal_result(core::state &game, bool ready, std::size_t removed,
+/// Applies the role list result: a removal wins over the footer buttons.
+void apply_role_modal_result(core::state &game, bool ready,
+                             std::optional<std::size_t> removed,
                              dialog_action action) {
-    if (removed != SIZE_MAX) {
+    if (removed.has_value()) {
         game.lobby.prepared_roles.erase(game.lobby.prepared_roles.begin() +
-                                        static_cast<std::ptrdiff_t>(removed));
+                                        static_cast<std::ptrdiff_t>(*removed));
 
         return;
     }
@@ -391,7 +392,7 @@ void draw_role_modal(frame_state &frame, core::state &game,
             open_role_add(state);
         }
 
-        std::size_t removed = SIZE_MAX;
+        std::optional<std::size_t> removed;
 
         const float offset = engine::ui::scroll_area(
             frame, widget_key("role-list-scroll"), list_view, rows_height);
@@ -549,9 +550,10 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
                             widget_key("role-add-cancel"));
 
                         if (ready && action == dialog_action::Confirm &&
-                            choice.selected > 0) {
-                            const std::size_t picked = candidates.at(
-                                static_cast<std::size_t>(choice.selected - 1));
+                            choice.selected.has_value() &&
+                            *choice.selected > 0) {
+                            const std::size_t picked =
+                                candidates.at(*choice.selected - 1);
 
                             game.lobby.prepared_roles.push_back(core::host_role{
                                 .character_id = characters.at(picked).id,
@@ -577,7 +579,7 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
             });
 
         state.role_add_dropdown_open = choice.open;
-        state.role_add_index = choice.selected;
+        state.role_add_index = static_cast<int>(choice.selected.value_or(0));
 
         if (close_requested) {
             return;

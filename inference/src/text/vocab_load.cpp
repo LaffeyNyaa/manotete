@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -11,8 +12,8 @@
 
 namespace manotete::inference::text {
 namespace {
-/** The gguf keys the vocabulary tables live under; a view carries the length
-    with each name, so no lookup has to measure it. */
+/// The gguf keys the vocabulary tables live under; a view carries the length
+/// with each name, so no lookup has to measure it.
 constexpr std::string_view kv_tokens = "tokenizer.ggml.tokens";
 
 constexpr std::string_view kv_scores = "tokenizer.ggml.scores";
@@ -48,13 +49,13 @@ std::uint32_t token_type_to_attr(std::int32_t type) {
     }
 }
 
-/** Packed so a token's byte length can never be traded for its id. */
+/// Packed so a token's byte length can never be traded for its id.
 struct token_entry {
     std::string_view text;
     std::uint32_t id;
 };
 
-/** Packed so either half of a merge rule can never trade bytes with a rank. */
+/// Packed so either half of a merge rule can never trade bytes with a rank.
 struct merge_pair {
     std::string_view left;
     std::string_view right;
@@ -124,11 +125,11 @@ void merge_table_insert(vocab_state &state, const merge_pair &pair,
 } // namespace
 
 std::uint64_t vocab_hash_bytes(std::span<const char> bytes) {
-    std::uint64_t hash = 14695981039346656037ull;
+    std::uint64_t hash = 14695981039346656037ULL;
 
     for (const char byte : bytes) {
         hash ^= static_cast<std::uint8_t>(byte);
-        hash *= 1099511628211ull;
+        hash *= 1099511628211ULL;
     }
 
     return hash;
@@ -182,7 +183,7 @@ void vocab_load(vocab_state &state, const model::gguf &gguf) {
             token.text.assign(source);
         }
 
-        token.score = scores ? (*scores).at(static_cast<std::size_t>(i)) : 0.0f;
+        token.score = scores ? (*scores).at(static_cast<std::size_t>(i)) : 0.0F;
 
         token.attr = token_types
                          ? token_type_to_attr(

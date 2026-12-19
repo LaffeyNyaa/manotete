@@ -15,8 +15,8 @@ struct script_state;
 namespace script_list {
 void request_create(script_state &state);
 
-/** Draws the add dialog; `interactive` stays false until it finished fading
-    in, so no input reaches it before or during the fade. */
+/// Draws the add dialog; `interactive` stays false until it finished fading
+/// in, so no input reaches it before or during the fade.
 void draw_create(core::state &game, engine::ui::frame_state &frame,
                  script_state &state, float opacity, bool interactive);
 

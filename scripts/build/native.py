@@ -1,4 +1,7 @@
+import os
 import pathlib
+import re
+import sys
 import time
 
 import build.constants
@@ -41,6 +44,33 @@ def native_flow(
         configure_cmd.append(
             f"-DCMAKE_TOOLCHAIN_FILE={build.environment.vcpkg_toolchain_file()}"
         )
+    else:
+        # The cache keeps the toolchain file it first saw; a moved VCPKG_ROOT
+        # would otherwise mix two vcpkg trees into one build unnoticed.
+        vcpkg_root = os.environ.get("VCPKG_ROOT", "")
+
+        if vcpkg_root:
+            expected = (
+                pathlib.Path(vcpkg_root) / "scripts" / "buildsystems" / "vcpkg.cmake"
+            ).as_posix()
+
+            recorded = ""
+
+            for line in cache_file.read_text(
+                encoding="utf-8", errors="replace"
+            ).splitlines():
+                if line.startswith("CMAKE_TOOLCHAIN_FILE:FILEPATH="):
+                    recorded = line.split("=", 1)[1].strip().replace("\\", "/")
+                    break
+
+            if recorded and recorded.casefold() != expected.casefold():
+                sys.stderr.write(
+                    f"error: {build_directory} was configured with a different vcpkg\n"
+                    f"       toolchain ({recorded}).\n"
+                    "       Delete the build directory, or restore VCPKG_ROOT.\n"
+                )
+
+                return 1
 
     build_cmd = ["cmake", "--build", build_directory, "--parallel"]
 
@@ -68,6 +98,25 @@ def native_flow(
 
     if run_tests:
         print(f"[3/3] test       {label}")
+
+        # --no-tests=ignore alone lets a build that registered no suite pass
+        # as success, so count the suite first and treat an empty one as an
+        # error rather than a green run.
+        list_cmd = ["ctest", "--test-dir", build_directory, "-N"]
+
+        if toolchain.multi_config:
+            list_cmd += ["-C", configuration]
+
+        code, listing = common.process.capture(list_cmd, root)
+        found = len(re.findall(r"(?m)^\s*Test\s+#\d+:", listing))
+
+        if code != 0 or found == 0:
+            sys.stderr.write(
+                f"error: {build_directory} lists no tests although the build asked\n"
+                "       for them; a misfired add_test path is worse than a red run.\n"
+            )
+
+            return 1
 
         test_cmd = [
             "ctest",

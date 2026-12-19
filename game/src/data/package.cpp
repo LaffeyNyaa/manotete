@@ -3,8 +3,11 @@
 #include <algorithm>
 #include <exception>
 #include <filesystem>
+#include <ranges>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -56,9 +59,10 @@ bool ensure_parent(const std::string &file_path) {
 }
 
 std::string temporary_path(std::string_view prefix) {
-    return engine::platform::file::join(
-        engine::platform::pref_directory(),
-        std::string(prefix) + engine::platform::file::random_token(16));
+    return engine::platform::file::join({
+        .directory = engine::platform::pref_directory(),
+        .name = std::string(prefix) + engine::platform::file::random_token(16),
+    });
 }
 
 std::string load_package(const std::string &package_path,
@@ -70,7 +74,8 @@ std::string load_package(const std::string &package_path,
     if (engine::platform::file::is_content_uri(package_path)) {
         temporary = temporary_path(".manotete_uri_read_");
 
-        if (!engine::platform::file::copy_stream(package_path, temporary)) {
+        if (!engine::platform::file::copy_stream(
+                {.source = package_path, .destination = temporary})) {
             engine::platform::file::remove(temporary);
 
             return std::string(

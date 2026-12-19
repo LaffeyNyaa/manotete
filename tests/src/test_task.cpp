@@ -29,10 +29,11 @@ void check_submit_and_poll(int worker_count) {
 
     task_pool pool(worker_count);
 
-    REQUIRE_FALSE(pool.submit(task_pool::job{}));
+    REQUIRE_FALSE(pool.submit({.work = task_pool::job{}, .discard = {}}));
 
     for (int index = 0; index < job_count; ++index) {
-        REQUIRE(pool.submit([&executed] { executed.fetch_add(1); }));
+        REQUIRE(pool.submit(
+            {.work = [&executed] { executed.fetch_add(1); }, .discard = {}}));
     }
 
     REQUIRE(pool.pending() == static_cast<std::size_t>(job_count));
@@ -64,8 +65,9 @@ void check_discard_on_destroy(int worker_count) {
         task_pool pool(worker_count);
 
         for (int index = 0; index < job_count; ++index) {
-            REQUIRE(pool.submit([&executed] { executed.fetch_add(1); },
-                                [&discarded] { discarded.fetch_add(1); }));
+            REQUIRE(pool.submit(
+                {.work = [&executed] { executed.fetch_add(1); },
+                 .discard = [&discarded] { discarded.fetch_add(1); }}));
         }
 
         wait_for_executed(executed, job_count);

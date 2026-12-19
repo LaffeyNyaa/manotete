@@ -1,5 +1,6 @@
 #include "manotete/engine/online/sse.h"
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <utility>

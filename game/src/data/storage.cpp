@@ -1,8 +1,11 @@
 #include "manotete/game/data/storage.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -21,7 +24,8 @@ namespace manotete::game::data {
 namespace storage_detail {
 std::optional<nlohmann::ordered_json>
 read_document(const std::string &directory, std::string_view file_name) {
-    const std::string path = engine::platform::file::join(directory, file_name);
+    const std::string path = engine::platform::file::join(
+        {.directory = directory, .name = file_name});
 
     if (!engine::platform::file::exists(path)) {
         return std::nullopt;
@@ -65,7 +69,7 @@ map reset_map(std::string_view id) {
     map map_data;
     map_data.id = std::string(id);
     map_data.name = std::string(engine::i18n::tr(engine::i18n::key::mapNew));
-    map_data.spawn_scene = -1;
+    map_data.spawn_scene = std::nullopt;
     return map_data;
 }
 
@@ -121,10 +125,10 @@ void parse_color(const json &root, character &character_data) {
     }
 }
 
-/** Reads the expressions, reporting whether any item predates the per-sprite
-    flag. Such an item falls back to the character-level legacy flag, which
-    itself defaults to a humanoid sprite, so an old document keeps drawing the
-    way it did before the flag moved onto each expression. */
+/// Reads the expressions, reporting whether any item predates the per-sprite
+/// flag. Such an item falls back to the character-level legacy flag, which
+/// itself defaults to a humanoid sprite, so an old document keeps drawing the
+/// way it did before the flag moved onto each expression.
 bool parse_expressions(const json &root, character &character_data) {
     const auto it = root.find("expressions");
     bool legacy = false;
@@ -233,11 +237,11 @@ void parse_presets(const json &root, character &character_data) {
     }
 }
 
-/** The folder is the entity's id; a differing JSON id only marks paths that
-    still carry the old prefix. A document that names the framing at the
-    character level, or leaves one of its expressions without a framing of its
-    own, reports itself repaired, because a written character.json now states
-   the framing on every expression and nowhere else. */
+/// The folder is the entity's id; a differing JSON id only marks paths that
+/// still carry the old prefix. A document that names the framing at the
+/// character level, or leaves one of its expressions without a framing of its
+/// own, reports itself repaired, because a written character.json now states
+/// the framing on every expression and nowhere else.
 bool parse_character(const std::string &directory, std::string_view dir_id,
                      character &out, bool &repaired) {
     const std::optional<json> document =
@@ -295,8 +299,8 @@ bool parse_character(const std::string &directory, std::string_view dir_id,
     return true;
 }
 
-/** An edge waits because a scene may name an adjacency to a scene that has
-    not been parsed yet; the pairs apply once every scene exists. */
+/// An edge waits because a scene may name an adjacency to a scene that has
+/// not been parsed yet; the pairs apply once every scene exists.
 struct adjacency_edge {
     std::size_t scene_index;
     int other_index;
@@ -421,7 +425,14 @@ bool parse_map(const std::string &directory, std::string_view dir_id, map &out,
     read_field_text(root, "name", map_data.name);
     read_field_text(root, "thumbnail", map_data.thumbnail);
     read_field_text(root, "background", map_data.background);
-    read_field_number(root, "spawn_scene", map_data.spawn_scene);
+    // -1 is the stored contract value for "no spawn scene"; read through it.
+    int stored_spawn = data::no_spawn_scene_value;
+
+    read_field_number(root, "spawn_scene", stored_spawn);
+
+    if (stored_spawn >= 0) {
+        map_data.spawn_scene = stored_spawn;
+    }
 
     std::vector<adjacency_edge> edges;
     const auto scenes = root.find("scenes");
@@ -441,17 +452,18 @@ bool parse_map(const std::string &directory, std::string_view dir_id, map &out,
 
     parse_musics(root, map_data);
 
-    if (map_data.spawn_scene < 0 && !map_data.scenes.empty()) {
+    if (!map_data.spawn_scene.has_value() && !map_data.scenes.empty()) {
         map_data.spawn_scene = 0;
     }
 
-    if (map_data.spawn_scene >= 0 &&
-        static_cast<std::size_t>(map_data.spawn_scene) >=
+    if (map_data.spawn_scene.has_value() &&
+        static_cast<std::size_t>(*map_data.spawn_scene) >=
             map_data.scenes.size()) {
         map_data.spawn_scene =
-            !map_data.scenes.empty()
-                ? static_cast<int>(map_data.scenes.size()) - 1
-                : -1;
+            map_data.scenes.empty()
+                ? std::optional<int>{}
+                : std::optional<int>{static_cast<int>(map_data.scenes.size()) -
+                                     1};
     }
 
     if (!stored_id.empty() && stored_id != dir_id) {
@@ -464,14 +476,14 @@ bool parse_map(const std::string &directory, std::string_view dir_id, map &out,
 } // namespace
 
 void load_characters(store &data) {
-    const std::string directory =
-        engine::platform::file::join(data.user_dir(), "characters");
+    const std::string directory = engine::platform::file::join(
+        {.directory = data.user_dir(), .name = "characters"});
 
     for (const std::string &entry : engine::platform::file::entries(
              directory, "*",
              engine::platform::file::entry_filter::Directories)) {
-        const std::string entry_path =
-            engine::platform::file::join(directory, entry);
+        const std::string entry_path = engine::platform::file::join(
+            {.directory = directory, .name = entry});
 
         character parsed;
         bool repaired = false;
@@ -487,14 +499,14 @@ void load_characters(store &data) {
 }
 
 void load_maps(store &data) {
-    const std::string directory =
-        engine::platform::file::join(data.user_dir(), "maps");
+    const std::string directory = engine::platform::file::join(
+        {.directory = data.user_dir(), .name = "maps"});
 
     for (const std::string &entry : engine::platform::file::entries(
              directory, "*",
              engine::platform::file::entry_filter::Directories)) {
-        const std::string entry_path =
-            engine::platform::file::join(directory, entry);
+        const std::string entry_path = engine::platform::file::join(
+            {.directory = directory, .name = entry});
 
         map parsed;
         bool repaired = false;

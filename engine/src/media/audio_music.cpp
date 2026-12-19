@@ -1,4 +1,7 @@
+#include "manotete/engine/media/audio_music.h"
+
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -15,7 +18,7 @@
 
 namespace manotete::engine::media::audio_detail {
 namespace {
-/** One resampled stereo frame from the ring. */
+/// One resampled stereo frame from the ring.
 struct stereo_frame {
     float left = 0.0F;
     float right = 0.0F;
@@ -46,16 +49,16 @@ stereo_frame sample_ring(const music_ring &stream, std::uint64_t frame,
     return stereo_frame{.left = linear(0U), .right = linear(1U)};
 }
 
-/** The start, the end and the seconds of one fade; bundled because three
-    adjacent floats invite passing them in the wrong order. */
+/// The start, the end and the seconds of one fade; bundled because three
+/// adjacent floats invite passing them in the wrong order.
 struct fade_request {
     float from_gain = 0.0F;
     float to_gain = 0.0F;
     float seconds = 0.0F;
 };
 
-/** The envelope that moves across exactly `request.seconds`; a zero length
-    moves it in one step, so asking for a cut never divides by zero. */
+/// The envelope that moves across exactly `request.seconds`; a zero length
+/// moves it in one step, so asking for a cut never divides by zero.
 music_fade envelope_to(const fade_request &request) {
     const float distance = std::fabs(request.to_gain - request.from_gain);
 
@@ -71,8 +74,8 @@ music_fade envelope_to(const fade_request &request) {
     };
 }
 
-/** Advances the envelope by one output frame and returns the gain that frame
-    plays at, so the ramp never steps at block boundaries. */
+/// Advances the envelope by one output frame and returns the gain that frame
+/// plays at, so the ramp never steps at block boundaries.
 float next_fade_gain(music_fade &envelope) {
     const float gain = envelope.gain;
 
@@ -85,11 +88,11 @@ float next_fade_gain(music_fade &envelope) {
     return gain;
 }
 
-/** Starts the decoder for `stream`; when no thread can start, the stream
-    latches the failure and the end, so the mixer reports a decode failure
-    instead of waiting for samples that never arrive. The path travels behind a
-    shared pointer because the queued job is moved while being stored, and a
-    captured `std::string` makes that move allocate. */
+/// Starts the decoder for `stream`; when no thread can start, the stream
+/// latches the failure and the end, so the mixer reports a decode failure
+/// instead of waiting for samples that never arrive. The path travels behind a
+/// shared pointer because the queued job is moved while being stored, and a
+/// captured `std::string` makes that move allocate.
 void start_music_decoder(audio_state &state,
                          const std::shared_ptr<music_ring> &stream,
                          const std::string &path) {
@@ -104,15 +107,15 @@ void start_music_decoder(audio_state &state,
     stream->ended.store(true, std::memory_order_release);
 }
 
-/** True when `track_path` is the recording `path` in the requested looping
-    mode. */
+/// True when `track_path` is the recording `path` in the requested looping
+/// mode.
 bool same_track(const std::string &track_path, const music_ring &ring,
                 const std::string &path, bool loop) {
     return track_path == path &&
            ring.loop.load(std::memory_order_acquire) == loop;
 }
 
-/** True while a switch or a stop waits for the outgoing track to fade out. */
+/// True while a switch or a stop waits for the outgoing track to fade out.
 bool music_interrupted(const audio_state &state) {
     return state.music_next.stream != nullptr || state.music_stopping;
 }
@@ -122,7 +125,7 @@ void clear_flags(audio_state &state) {
     state.music_fail_flag.store(false, std::memory_order_relaxed);
 }
 
-/** Cancels and drops the waiting switch; the caller holds the lock. */
+/// Cancels and drops the waiting switch; the caller holds the lock.
 void cancel_request(audio_state &state) {
     if (state.music_next.stream != nullptr) {
         state.music_next.stream->cancel.store(true, std::memory_order_release);
@@ -131,7 +134,7 @@ void cancel_request(audio_state &state) {
     state.music_next = music_request{};
 }
 
-/** Cancels and drops the track that plays; the caller holds the lock. */
+/// Cancels and drops the track that plays; the caller holds the lock.
 void release_music(audio_state &state) {
     if (state.music.stream != nullptr) {
         state.music.stream->cancel.store(true, std::memory_order_release);
@@ -140,8 +143,8 @@ void release_music(audio_state &state) {
     state.music = music_playback{};
 }
 
-/** Installs `request` as the track that plays, fading it in from silence; the
-    caller holds the lock. */
+/// Installs `request` as the track that plays, fading it in from silence; the
+/// caller holds the lock.
 void start_music(audio_state &state, music_request request) {
     state.music = music_playback{};
     state.music.stream = std::move(request.stream);
@@ -155,10 +158,10 @@ void start_music(audio_state &state, music_request request) {
     });
 }
 
-/** True when the current track no longer produces sound, so a deferred switch
-    or stop may run at once instead of waiting for the envelope. An envelope
-    still heading up never counts, or the silence at the start of a fade-in
-    would read as a finished fade. */
+/// True when the current track no longer produces sound, so a deferred switch
+/// or stop may run at once instead of waiting for the envelope. An envelope
+/// still heading up never counts, or the silence at the start of a fade-in
+/// would read as a finished fade.
 bool music_silent(const audio_state &state) {
     const music_playback &music = state.music;
 
@@ -173,9 +176,9 @@ bool music_silent(const audio_state &state) {
 
 enum class music_action : std::uint8_t { Keep, Resume, Switch };
 
-/** Mixes at most one block of the current track into `block`; returns how
-    many frames it produced, which is zero while the track has no decoded
-    samples yet. */
+/// Mixes at most one block of the current track into `block`; returns how
+/// many frames it produced, which is zero while the track has no decoded
+/// samples yet.
 std::size_t mix_music_block(audio_state &state, std::span<float> block) {
     music_playback &music = state.music;
     const std::shared_ptr<music_ring> &ring = music.stream;
@@ -266,9 +269,9 @@ std::size_t mix_music_block(audio_state &state, std::span<float> block) {
     return frame;
 }
 
-/** Runs the switch or stop that waited for the outgoing fade; returns true when
-    it changed what plays, which lets the mix fill the rest of the block with
-    the new track instead of leaving a silent hole in it. */
+/// Runs the switch or stop that waited for the outgoing fade; returns true when
+/// it changed what plays, which lets the mix fill the rest of the block with
+/// the new track instead of leaving a silent hole in it.
 bool advance_music_transition(audio_state &state) {
     if (!music_interrupted(state)) {
         return false;

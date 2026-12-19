@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <span>
 #include <vector>
 
 namespace manotete::engine::ui {
@@ -15,17 +17,17 @@ struct edit_scratch {
     std::vector<float> bounds;
 };
 
-/** One strided line of the plane: where it starts, how far its neighbours sit
-    apart, and how many values it takes in; one value so the three offsets are
-    never handed over in the wrong order. */
+/// One strided line of the plane: where it starts, how far its neighbours sit
+/// apart, and how many values it takes in; one value so the three offsets are
+/// never handed over in the wrong order.
 struct line_stride {
     std::size_t from = 0;
     std::size_t step = 0;
     std::size_t count = 0;
 };
 
-/** Transforms one line of squared distances in place with the two-pass
-    Euclidean distance transform. */
+/// Transforms one line of squared distances in place with the two-pass
+/// Euclidean distance transform.
 void transform_line(std::vector<float> &values, const line_stride &line,
                     edit_scratch &state) {
     const std::size_t count = line.count;
@@ -119,8 +121,10 @@ void transform_plane(std::vector<float> &values, int width, int height) {
 distance_field
 build_distance_field(const std::span<const std::uint8_t> coverage,
                      const pixel_extent &texels, int spread) {
-    const int width = texels.width;
-    const int height = texels.height;
+    // A negative extent would wrap through the unsigned multiply into an
+    // allocation nobody can satisfy, so a hostile plane has no extent at all.
+    const int width = texels.width > 0 ? texels.width : 0;
+    const int height = texels.height > 0 ? texels.height : 0;
 
     distance_field field;
     field.width = width;

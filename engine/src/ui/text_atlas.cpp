@@ -2,9 +2,15 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <exception>
+#include <memory>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
+
+#include "manotete/engine/gpu/renderer.h"
 
 namespace manotete::engine::ui {
 namespace {
@@ -47,8 +53,8 @@ struct text_atlas::impl {
         pages.clear();
     }
 
-    /** Reports failure instead of throwing so `reserve` and `reset` can treat a
-        page that will not open as the degraded state the docs describe. */
+    /// Reports failure instead of throwing so `reserve` and `reset` can treat a
+    /// page that will not open as the degraded state the docs describe.
     bool open_page() {
         const std::vector<std::uint8_t> blank(
             static_cast<std::size_t>(text_atlas::page_size) *
@@ -60,8 +66,8 @@ struct text_atlas::impl {
         atlas_page page;
 
         page.texture = gpu->texture_create_r8(
-            blank.data(), static_cast<std::uint32_t>(text_atlas::page_size),
-            static_cast<std::uint32_t>(text_atlas::page_size));
+            blank.data(),
+            {.width = text_atlas::page_size, .height = text_atlas::page_size});
 
         if (page.texture == gpu::texture_none) {
             return false;
@@ -157,9 +163,14 @@ void text_atlas::upload(const atlas_slot &slot, int width, int height,
     }
 
     impl_->gpu->texture_update_r8(
-        impl_->pages.at(static_cast<std::size_t>(slot.page)).texture, slot.x,
-        slot.y, static_cast<std::uint32_t>(width),
-        static_cast<std::uint32_t>(height), texels.data());
+        impl_->pages.at(static_cast<std::size_t>(slot.page)).texture,
+        {
+            .x = slot.x,
+            .y = slot.y,
+            .width = static_cast<std::uint32_t>(width),
+            .height = static_cast<std::uint32_t>(height),
+        },
+        texels.data());
 }
 
 gpu::texture_id text_atlas::texture(int page) const {

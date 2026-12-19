@@ -1,7 +1,9 @@
 #include "manotete/game/play/rules.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "manotete/game/core/state.h"
@@ -10,7 +12,7 @@
 #include "manotete/game/play/room.h"
 
 namespace manotete::game::play {
-std::int32_t current_scene(const room &target) {
+std::optional<std::int32_t> current_scene(const room &target) {
     return target.current_scene();
 }
 

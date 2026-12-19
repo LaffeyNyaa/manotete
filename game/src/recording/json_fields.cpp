@@ -7,38 +7,38 @@
 #include <string_view>
 
 namespace manotete::game::recording::json_fields {
-int clamped_int(const json &value) {
+namespace {
+/// The integer as a wide signed value, saturating rather than folding an
+/// unsigned number past the sign bit into a negative one.
+std::int64_t signed_value(const json &value, std::int64_t fallback) {
     if (!value.is_number_integer()) {
-        return 0;
+        return fallback;
     }
 
-    const std::int64_t number =
-        value.is_number_unsigned()
-            ? static_cast<std::int64_t>(value.get<std::uint64_t>())
-            : value.get<std::int64_t>();
-
-    if (number < std::numeric_limits<int>::min()) {
-        return std::numeric_limits<int>::min();
+    if (!value.is_number_unsigned()) {
+        return value.get<std::int64_t>();
     }
 
-    if (number > std::numeric_limits<int>::max()) {
-        return std::numeric_limits<int>::max();
-    }
+    const std::uint64_t number = value.get<std::uint64_t>();
 
-    return static_cast<int>(number);
+    const auto ceiling =
+        static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
+
+    return number > ceiling ? std::numeric_limits<std::int64_t>::max()
+                            : static_cast<std::int64_t>(number);
+}
+} // namespace
+
+int clamped_int(const json &value) {
+    return static_cast<int>(
+        std::clamp(signed_value(value, 0),
+                   static_cast<std::int64_t>(std::numeric_limits<int>::min()),
+                   static_cast<std::int64_t>(std::numeric_limits<int>::max())));
 }
 
 std::uint8_t clamped_byte(const json &value) {
-    if (!value.is_number_integer()) {
-        return 0;
-    }
-
-    const std::int64_t number =
-        value.is_number_unsigned()
-            ? static_cast<std::int64_t>(value.get<std::uint64_t>())
-            : value.get<std::int64_t>();
-
-    return static_cast<std::uint8_t>(std::clamp<std::int64_t>(number, 0, 255));
+    return static_cast<std::uint8_t>(
+        std::clamp(signed_value(value, 0), std::int64_t{0}, std::int64_t{255}));
 }
 
 bool read_string(const json &object, std::string_view key, std::string &out) {
@@ -67,10 +67,7 @@ bool read_integer(const json &object, std::string_view key, std::int64_t &out) {
         return false;
     }
 
-    out = value->is_number_unsigned()
-              ? static_cast<std::int64_t>(value->get<std::uint64_t>())
-              : value->get<std::int64_t>();
-
+    out = signed_value(*value, 0);
     return true;
 }
 
@@ -172,22 +169,7 @@ std::uint64_t unsigned_or(const json &object, std::string_view key,
 std::int64_t integer_or(const json &object, std::string_view key,
                         std::int64_t fallback) {
     const auto value = object.find(key);
-
-    if (value == object.end() || !value->is_number_integer()) {
-        return fallback;
-    }
-
-    if (value->is_number_unsigned()) {
-        const std::uint64_t number = value->get<std::uint64_t>();
-
-        const auto maximum = static_cast<std::uint64_t>(
-            std::numeric_limits<std::int64_t>::max());
-
-        return number > maximum ? std::numeric_limits<std::int64_t>::max()
-                                : static_cast<std::int64_t>(number);
-    }
-
-    return value->get<std::int64_t>();
+    return value == object.end() ? fallback : signed_value(*value, fallback);
 }
 
 std::uint32_t uint32_or(const json &object, std::string_view key,
@@ -233,7 +215,10 @@ bool boolean_value(const json &value, bool fallback) {
     }
 
     if (value.is_number_integer()) {
-        return unsigned_value(value) != 0;
+        // Every other reader sees a non-zero number as a value, so a negative
+        // one reads true here too; folding it through `unsigned_value` would
+        // quietly turn `-1` into false.
+        return signed_value(value, 0) != 0;
     }
 
     return fallback;

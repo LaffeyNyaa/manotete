@@ -1,7 +1,10 @@
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <format>
+#include <ranges>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "manotete/game/core/state.h"
@@ -13,17 +16,17 @@
 
 namespace manotete::game::net {
 namespace {
-/** Conversation lines the session keeps for the admin windows; once the list
-    grows past it the oldest lines drop, so an overnight room cannot grow this
-    machine's memory without bound. */
+/// Conversation lines the session keeps for the admin windows; once the list
+/// grows past it the oldest lines drop, so an overnight room cannot grow this
+/// machine's memory without bound.
 constexpr std::size_t bot_log_limit = 2000;
 
-/** Conversation lines one history answer carries; the admin window stacks
-    pages of this size behind its "view more" control. */
+/// Conversation lines one history answer carries; the admin window stacks
+/// pages of this size behind its "view more" control.
 constexpr std::uint16_t bot_history_page = 20;
 
-/** Publishes the files of the local character a bot was just added from, so
-    the room catalogues them under this peer the way it does for a claim. */
+/// Publishes the files of the local character a bot was just added from, so
+/// the room catalogues them under this peer the way it does for a claim.
 void offer_bot_character(session &session_data) {
     if (session_data.bot_offer_pending.empty()) {
         return;
@@ -95,8 +98,8 @@ void handle_bot_list(session &session_data, const message_bot_list &list) {
          ++index) {
         const message_bot_state &bot = list.bots.at(index);
 
-        /** A row outside the known statuses is skipped rather than dropping
-            the whole snapshot, which the rest of the room cannot resend. */
+        // A row outside the known statuses is skipped rather than dropping
+        // the whole snapshot, which the rest of the room cannot resend.
         if (bot.status > static_cast<std::uint8_t>(bot_status::Removed)) {
             continue;
         }
@@ -132,8 +135,8 @@ void handle_bot_state(session &session_data, const message_bot_state &bot) {
             session_data.bots.erase(found);
         }
 
-        /** A removed bot leaves nothing behind: its conversation would
-            describe a player the list can no longer show. */
+        // A removed bot leaves nothing behind: its conversation would
+        // describe a player the list can no longer show.
         const auto log_end =
             std::ranges::remove_if(
                 session_data.bot_log,
@@ -164,9 +167,9 @@ void handle_bot_state(session &session_data, const message_bot_state &bot) {
 }
 
 void handle_bot_entry(session &session_data, const message_bot_entry &entry) {
-    /** Every kind the room sends belongs to the conversation the admin reads,
-        the observed room events and heard broadcasts included; only a kind
-        byte from outside the protocol is dropped. */
+    // Every kind the room sends belongs to the conversation the admin reads,
+    // the observed room events and heard broadcasts included; only a kind
+    // byte from outside the protocol is dropped.
     if (entry.kind > static_cast<std::uint8_t>(bot_entry_kind::Observed)) {
         return;
     }

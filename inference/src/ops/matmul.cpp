@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <ranges>
 #include <span>
 
 #include "manotete/inference/ops/quant.h"
@@ -15,28 +16,28 @@
 
 namespace manotete::inference::ops {
 std::uint32_t matmul_tile_rows(weight_type type, std::uint32_t out_dim) {
-    return type == weight_type::Q4K && out_dim >= 1024u ? 32u : 8u;
+    return type == weight_type::Q4K && out_dim >= 1024U ? 32U : 8U;
 }
 
 std::uint32_t matmul_wave_rows(weight_type type, std::uint32_t out_dim) {
-    return matmul_tile_rows(type, out_dim) / 8u;
+    return matmul_tile_rows(type, out_dim) / 8U;
 }
 
 std::uint32_t matmul_groups(weight_type type, std::uint32_t out_dim) {
     const std::uint32_t rows = matmul_tile_rows(type, out_dim);
-    return (out_dim + rows - 1u) / rows;
+    return (out_dim + rows - 1U) / rows;
 }
 
 std::uint32_t matmul_seq_tile(weight_type type, std::uint32_t out_dim,
                               std::uint32_t rows) {
     const bool quantized = type == weight_type::Q4K || type == weight_type::Q6K;
-    return quantized && out_dim >= 1024u && rows > 1u ? 4u : 1u;
+    return quantized && out_dim >= 1024U && rows > 1U ? 4U : 1U;
 }
 
 std::uint32_t matmul_seq_groups(weight_type type, std::uint32_t out_dim,
                                 std::uint32_t rows) {
     const std::uint32_t tile = matmul_seq_tile(type, out_dim, rows);
-    return (rows + tile - 1u) / tile;
+    return (rows + tile - 1U) / tile;
 }
 
 namespace {
@@ -99,19 +100,19 @@ void matmul_rows(gemm_inputs src, gemm_shape shape, std::span<float> out,
         const std::span<const float> w1 = src.w.subspan(row + in_dim, in_dim);
 
         const std::span<const float> w2 =
-            src.w.subspan(row + (2u * in_dim), in_dim);
+            src.w.subspan(row + (2U * in_dim), in_dim);
 
         const std::span<const float> w3 =
-            src.w.subspan(row + (3u * in_dim), in_dim);
+            src.w.subspan(row + (3U * in_dim), in_dim);
 
         for (int s = 0; s < shape.seq; ++s) {
             const std::span<const float> xs =
                 src.x.subspan(static_cast<std::size_t>(s) * in_dim, in_dim);
 
-            float a0 = 0.0f;
-            float a1 = 0.0f;
-            float a2 = 0.0f;
-            float a3 = 0.0f;
+            float a0 = 0.0F;
+            float a1 = 0.0F;
+            float a2 = 0.0F;
+            float a3 = 0.0F;
 
             auto w0c = w0.begin();
             auto w1c = w1.begin();
@@ -141,7 +142,7 @@ void matmul_rows(gemm_inputs src, gemm_shape shape, std::span<float> out,
             const std::span<const float> xs =
                 src.x.subspan(static_cast<std::size_t>(s) * in_dim, in_dim);
 
-            float a = 0.0f;
+            float a = 0.0F;
             auto wc = wr.begin();
 
             for (const float xv : xs) {
@@ -157,7 +158,7 @@ void matmul_rows(gemm_inputs src, gemm_shape shape, std::span<float> out,
 }
 
 int matmul_nearest_int(float value) {
-    float rounded = value + 12582912.0f;
+    float rounded = value + 12582912.0F;
 
     const std::uint32_t low =
         std::bit_cast<std::uint32_t>(rounded) & UINT32_C(0x007fffff);
@@ -166,8 +167,8 @@ int matmul_nearest_int(float value) {
 }
 
 void matmul_quantize_q8_k(std::span<const float> x, q8_k_block &y) {
-    float max = 0.0f;
-    float amax = 0.0f;
+    float max = 0.0F;
+    float amax = 0.0F;
 
     for (const float value : x) {
         const float ax = fabsf(value);
@@ -178,14 +179,14 @@ void matmul_quantize_q8_k(std::span<const float> x, q8_k_block &y) {
         }
     }
 
-    if (amax == 0.0f) {
-        y.d = 0.0f;
+    if (amax == 0.0F) {
+        y.d = 0.0F;
         std::ranges::fill(y.qs, std::int8_t{0});
         std::ranges::fill(y.bsums, std::int16_t{0});
         return;
     }
 
-    const float iscale = -127.0f / max;
+    const float iscale = -127.0F / max;
     const std::span<std::int8_t> qs{y.qs};
     auto qc = qs.begin();
 
@@ -198,14 +199,14 @@ void matmul_quantize_q8_k(std::span<const float> x, q8_k_block &y) {
         int sum = 0;
 
         for (const std::int8_t value :
-             std::span<const std::int8_t>{y.qs}.subspan(j * 16u, 16u)) {
+             std::span<const std::int8_t>{y.qs}.subspan(j * 16U, 16U)) {
             sum += value;
         }
 
         y.bsums.at(j) = static_cast<std::int16_t>(sum);
     }
 
-    y.d = 1.0f / iscale;
+    y.d = 1.0F / iscale;
 }
 
 struct dot_targets {
@@ -227,8 +228,8 @@ void matmul_dot_q4_k(std::span<const std::uint8_t> block, const q8_k_block &x,
         quant_scale_min_k4(s, w.scales.data(),
                            k4_scale_pair{.scale = &sc, .min = &m});
 
-        const std::size_t half = static_cast<std::size_t>(s) >> 1u;
-        constexpr std::size_t lane = 32u;
+        const std::size_t half = static_cast<std::size_t>(s) >> 1U;
+        constexpr std::size_t lane = 32U;
 
         const std::span<const std::uint8_t> chunk =
             std::span<const std::uint8_t>{w.qs}.subspan(half * lane, lane);
@@ -243,16 +244,16 @@ void matmul_dot_q4_k(std::span<const std::uint8_t> block, const q8_k_block &x,
             const auto byte = static_cast<std::uint32_t>(raw);
 
             const int qv = static_cast<int>(
-                (static_cast<std::uint32_t>(s) & 1u) != 0u ? (byte >> 4u)
-                                                           : (byte & 0x0Fu));
+                (static_cast<std::uint32_t>(s) & 1U) != 0U ? (byte >> 4U)
+                                                           : (byte & 0x0FU));
 
             dot += qv * static_cast<int>(*xc++);
         }
 
-        const std::size_t bs = static_cast<std::size_t>(s) * 2u;
+        const std::size_t bs = static_cast<std::size_t>(s) * 2U;
 
         isum += static_cast<int>(sc) * dot;
-        mins += static_cast<int>(m) * (x.bsums.at(bs) + x.bsums.at(bs + 1u));
+        mins += static_cast<int>(m) * (x.bsums.at(bs) + x.bsums.at(bs + 1U));
     }
 
     const float d = x.d * fp16_to_fp32(w.d);
@@ -280,12 +281,12 @@ void matmul_dot_q6_k(std::span<const std::uint8_t> block, const q8_k_block &x,
             const std::uint8_t ql =
                 w.ql.at((64 * chunk) + (r < 64 ? r : r - 64));
 
-            const std::uint8_t qh = w.qh.at((32 * chunk) + (r32 & 31u));
+            const std::uint8_t qh = w.qh.at((32 * chunk) + (r32 & 31U));
             const auto lo6 = static_cast<std::uint32_t>(ql);
             const auto hi6 = static_cast<std::uint32_t>(qh);
 
-            const std::uint32_t u6 = (r < 64 ? (lo6 & 0x0Fu) : (lo6 >> 4u)) |
-                                     (((hi6 >> (2u * (r32 >> 5u))) & 3u) << 4u);
+            const std::uint32_t u6 = (r < 64 ? (lo6 & 0x0FU) : (lo6 >> 4U)) |
+                                     (((hi6 >> (2U * (r32 >> 5U))) & 3U) << 4U);
 
             dot += static_cast<int>(u6) * x.qs.at((s * 16) + j);
         }
@@ -350,8 +351,8 @@ int linear_quant(std::span<const float> x, const void *weights,
             const std::span<const std::uint8_t> wb = bytes.subspan(
                 static_cast<std::size_t>(o) * groups * block_bytes);
 
-            float acc = 0.0f;
-            float acc_min = 0.0f;
+            float acc = 0.0F;
+            float acc_min = 0.0F;
 
             for (int b = 0; b < nb; ++b) {
                 const std::span<const std::uint8_t> block = wb.subspan(

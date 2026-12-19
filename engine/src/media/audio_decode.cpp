@@ -24,8 +24,8 @@ struct wav_buffer_closer {
     void operator()(std::uint8_t *buffer) const { SDL_free(buffer); }
 };
 
-/** SDL hands decoded PCM out as untyped bytes, so this is the one seam that
-    re-ties the buffer to the sample type the spec advertises. */
+/// SDL hands decoded PCM out as untyped bytes, so this is the one seam that
+/// re-ties the buffer to the sample type the spec advertises.
 template <typename Sample> const Sample *pcm_view(const std::uint8_t *bytes) {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
     return reinterpret_cast<const Sample *>(bytes);

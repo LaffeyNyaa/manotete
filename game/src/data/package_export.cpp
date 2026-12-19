@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <exception>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -40,9 +41,9 @@ package_result success() {
     return result;
 }
 
-/** What a package says about itself in its manifest: kind, entity id and
-   display name. Bundled because three plain strings in a row are one
-   transposition away from a package that imports as something else. */
+/// What a package says about itself in its manifest: kind, entity id and
+/// display name. Bundled because three plain strings in a row are one
+/// transposition away from a package that imports as something else.
 struct package_identity {
     std::string kind_text;
     std::string id;
@@ -92,7 +93,8 @@ package_result write_package(const std::string &output_path,
 
         const bool written =
             engine::platform::archive::write(temporary, entries) &&
-            engine::platform::file::copy_stream(temporary, output_path);
+            engine::platform::file::copy_stream(
+                {.source = temporary, .destination = output_path});
 
         engine::platform::file::remove(temporary);
 
@@ -113,7 +115,8 @@ package_result write_package(const std::string &output_path,
         return package_detail::fail(engine::i18n::key::packageErrorSave);
     }
 
-    if (!engine::platform::file::rename(temporary, output_path)) {
+    if (!engine::platform::file::rename(
+            {.source = temporary, .destination = output_path})) {
         engine::platform::file::remove(temporary);
         return package_detail::fail(engine::i18n::key::packageErrorSave);
     }

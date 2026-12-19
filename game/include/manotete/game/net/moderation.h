@@ -5,7 +5,7 @@
 #include <string_view>
 
 namespace manotete::game::net {
-/** The reason a chat message was rejected by the room's review. */
+/// The reason a chat message was rejected by the room's review.
 enum class moderation_category : std::uint8_t {
     None = 0,
     ProhibitedWord,

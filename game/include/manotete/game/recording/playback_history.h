@@ -20,9 +20,9 @@ struct replay_source;
 }
 
 namespace manotete::game::recording::playback_detail {
-/** One history utterance of a replay: it decodes the recorded clip on the
-    worker pool and sounds it centered and dry, owning a separate engine token
-    from the timeline so stopping one never touches the other. */
+/// One history utterance of a replay: it decodes the recorded clip on the
+/// worker pool and sounds it centered and dry, owning a separate engine token
+/// from the timeline so stopping one never touches the other.
 class playback_history {
   public:
     playback_history(engine::core::task_pool &workers,
@@ -36,28 +36,27 @@ class playback_history {
     playback_history(playback_history &&) = delete;
     playback_history &operator=(playback_history &&) = delete;
 
-    /** Indexes the recorded voice of every utterance in the loaded recording.
-     */
+    /// Indexes the recorded voice of every utterance in the loaded recording.
     void attach(std::shared_ptr<const replay_source> source);
 
-    /** Whether one recorded utterance exists in the package; a line without
-        utterance ids, or with a removed voice file, cannot play. */
+    /// Whether one recorded utterance exists in the package; a line without
+    /// utterance ids, or with a removed voice file, cannot play.
     [[nodiscard]] bool available(std::uint32_t utterance) const;
 
-    /** Decodes the utterance as needed, replacing any history utterance already
-        playing. */
+    /// Decodes the utterance as needed, replacing any history utterance already
+    /// playing.
     void play(std::uint32_t utterance);
 
-    /** Stops the history utterance without touching the timeline's voices. */
+    /// Stops the history utterance without touching the timeline's voices.
     void stop();
 
-    /** True while a history utterance sounds or waits for its decode. */
+    /// True while a history utterance sounds or waits for its decode.
     [[nodiscard]] bool playing() const;
 
-    /** Consumes one finished decode that belongs to the history panel. */
+    /// Consumes one finished decode that belongs to the history panel.
     void accept(voice_decode_result &result);
 
-    /** Clears the utterance once its clip ends. */
+    /// Clears the utterance once its clip ends.
     void advance(std::uint64_t now);
 
   private:

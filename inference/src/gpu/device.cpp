@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <span>
@@ -75,7 +76,7 @@ std::byte *device::impl::scratch_at(std::size_t bytes) {
 }
 
 std::uint64_t device::impl::fingerprint() {
-    std::uint64_t value = 0xcbf29ce484222325ull;
+    std::uint64_t value = 0xcbf29ce484222325ULL;
 
     value = hash(hash_input{
         .data = shader_cache_format.data(),
@@ -135,7 +136,7 @@ kernel *device::impl::kernel_get(std::string_view name) {
     entry.shader = entry_shader;
     entry.backend = backend_kernel;
     entry.from_cache = from_cache;
-    kernel_index.emplace(entry.shader->name, kernels.size() - 1u);
+    kernel_index.emplace(entry.shader->name, kernels.size() - 1U);
     return &entry;
 }
 
@@ -144,7 +145,7 @@ buffer *device::impl::find_buffer(buffer_id id) {
         return nullptr;
     }
 
-    buffer &entry = buffers.at(static_cast<std::size_t>(id) - 1u);
+    buffer &entry = buffers.at(static_cast<std::size_t>(id) - 1U);
     return entry.alive ? &entry : nullptr;
 }
 
@@ -174,7 +175,7 @@ buffer_id device::impl::buffer_new(std::size_t bytes, buffer_kind kind,
     }
 
     if (arena) {
-        arena_slots.push_back(buffers.size() - 1u);
+        arena_slots.push_back(buffers.size() - 1U);
     }
 
     allocated_bytes += buffer.bytes;

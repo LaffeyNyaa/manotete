@@ -13,14 +13,14 @@
 namespace manotete::game::assets {
 enum class voice_state : std::uint8_t { Loading = 0, Ready, Failed };
 
-/** Which model the loader thread is bringing up; Speech while it runs no
-    local load, because only translation still has one. */
+/// Which model the loader thread is bringing up; Speech while it runs no
+/// local load, because only translation still has one.
 enum class voice_phase : std::uint8_t { Speech = 0, Translation };
 
-/** The stage an utterance has reached on the worker thread. */
+/// The stage an utterance has reached on the worker thread.
 enum class voice_status : std::uint8_t { Clear = 0, Translating, Synthesizing };
 
-/** One streamed piece of an utterance; the closing piece carries no samples. */
+/// One streamed piece of an utterance; the closing piece carries no samples.
 struct voice_chunk {
     std::uint32_t speaker = 0;
     std::int32_t scene = 0;
@@ -31,14 +31,14 @@ struct voice_chunk {
     std::vector<std::int16_t> samples;
 };
 
-/** A stage change of one utterance, reported as the worker reaches it. */
+/// A stage change of one utterance, reported as the worker reaches it.
 struct voice_status_event {
     std::uint32_t speaker = 0;
     std::int32_t scene = 0;
     voice_status status = voice_status::Clear;
 };
 
-/** Credentials of the online speech services. */
+/// Credentials of the online speech services.
 struct voice_online_config {
     std::string tts_provider;
     std::string tts_key;
@@ -48,15 +48,15 @@ struct voice_online_config {
     std::string mt_model;
 };
 
-/** Which backend serves each stage of the voice pipeline. */
+/// Which backend serves each stage of the voice pipeline.
 struct voice_backend {
     bool tts_online = false;
     bool mt_online = false;
     voice_online_config online;
 };
 
-/** One utterance handed to the pipeline. A struct because the request is a run
-    of same-typed strings the compiler cannot keep in order for the caller. */
+/// One utterance handed to the pipeline. A struct because the request is a run
+/// of same-typed strings the compiler cannot keep in order for the caller.
 struct voice_submission {
     std::uint32_t speaker = 0;
     std::int32_t scene = 0;
@@ -69,7 +69,7 @@ struct voice_submission {
     data::tts_tone tone = data::tts_tone::Default;
 };
 
-/** Synthesizes utterances on a background thread. */
+/// Synthesizes utterances on a background thread.
 class voice {
   public:
     voice();
@@ -80,46 +80,46 @@ class voice {
     voice(voice &&) = delete;
     voice &operator=(voice &&) = delete;
 
-    /** Starts the pipeline; `translation` enables the translation stage.
-        Does nothing once loading has started or has been stopped. */
+    /// Starts the pipeline; `translation` enables the translation stage.
+    /// Does nothing once loading has started or has been stopped.
     void start(bool translation, const voice_backend &backend);
 
-    /** Cancels loading and stops synthesizing. The threads stay alive until
-        they notice, so destructing the object still waits for them. */
+    /// Cancels loading and stops synthesizing. The threads stay alive until
+    /// they notice, so destructing the object still waits for them.
     void stop();
 
     [[nodiscard]] voice_state state() const;
     [[nodiscard]] voice_phase phase() const;
 
-    /** Enqueues an utterance and returns the id the queue assigned; zero when
-        nothing was queued, which is also the id a recording stores for a text
-        that was never synthesized. The submission's `target_language`
-        translates the text with its glossary `terms` first. Its `tone` only
-        reaches an online model that accepts a delivery prompt. */
+    /// Enqueues an utterance and returns the id the queue assigned; zero when
+    /// nothing was queued, which is also the id a recording stores for a text
+    /// that was never synthesized. The submission's `target_language`
+    /// translates the text with its glossary `terms` first. Its `tone` only
+    /// reaches an online model that accepts a delivery prompt.
     std::uint32_t enqueue(const voice_submission &submission);
 
-    /** Queues the online clone registration of `speaker_path` before anyone
-        speaks; Fish skips sample preparation. Utterances always go first. */
+    /// Queues the online clone registration of `speaker_path` before anyone
+    /// speaks; Fish skips sample preparation. Utterances always go first.
     void prepare(const std::string &speaker_path);
 
-    /** The clone registrations still queued or running. */
+    /// The clone registrations still queued or running.
     [[nodiscard]] std::size_t prepare_pending() const;
 
-    /** Whether sample preparation is unnecessary or settled, so room loading
-        does not wait for it. */
+    /// Whether sample preparation is unnecessary or settled, so room loading
+    /// does not wait for it.
     [[nodiscard]] bool prepared(const std::string &speaker_path) const;
 
-    /** Why the last clone failed, in the service's own words; the loading
-        screen shows it because an exhausted quota looks slow. */
+    /// Why the last clone failed, in the service's own words; the loading
+    /// screen shows it because an exhausted quota looks slow.
     [[nodiscard]] std::string failure() const;
 
-    /** How many samples failed to prepare since this object was created. */
+    /// How many samples failed to prepare since this object was created.
     [[nodiscard]] std::size_t failure_count() const;
 
-    /** Takes the next streamed piece of an utterance the worker produced. */
+    /// Takes the next streamed piece of an utterance the worker produced.
     bool poll(voice_chunk &out);
 
-    /** Takes the next stage change the worker reported, if any. */
+    /// Takes the next stage change the worker reported, if any.
     bool poll_status(voice_status_event &out);
 
   private:

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -18,9 +19,9 @@
 
 namespace manotete::game::about {
 namespace {
-/** Printed where the device font has no glyph for a typographic symbol: the
-    rasterizer substitutes a question mark, so folding keeps legal prose about
-    quotes, dashes and copyright signs readable without touching the files. */
+/// Printed where the device font has no glyph for a typographic symbol: the
+/// rasterizer substitutes a question mark, so folding keeps legal prose about
+/// quotes, dashes and copyright signs readable without touching the files.
 struct glyph_fold {
     char32_t from;
     std::string_view to;
@@ -48,8 +49,8 @@ constexpr std::array glyph_folds = std::to_array<glyph_fold>({
     {.from = U'\u2212', .to = "-"},   {.from = U'\uFEFF', .to = ""},
 });
 
-/** A symbol with no entry falls out of the text instead of reaching the
-    rasterizer: a dropped symbol always beats a page full of question marks. */
+/// A symbol with no entry falls out of the text instead of reaching the
+/// rasterizer: a dropped symbol always beats a page full of question marks.
 void append_folded(std::string &out, std::string_view text) {
     std::size_t offset = 0;
 
@@ -74,9 +75,9 @@ void append_folded(std::string &out, std::string_view text) {
     }
 }
 
-/** A line of one repeated punctuation character is a divider the upstream used
-    between license blocks; merged into the text around it, the run would turn
-    into a stray line of dashes, so it keeps a paragraph of its own. */
+/// A line of one repeated punctuation character is a divider the upstream used
+/// between license blocks; merged into the text around it, the run would turn
+/// into a stray line of dashes, so it keeps a paragraph of its own.
 bool is_separator_line(std::string_view line) {
     if (line.size() < 3) {
         return false;
@@ -96,8 +97,8 @@ bool is_separator_line(std::string_view line) {
         line, [glyph](char character) { return character == glyph; });
 }
 
-/** Drops the trailing carriage return and the surrounding blanks that every
-    physical line carries before its content is classified. */
+/// Drops the trailing carriage return and the surrounding blanks that every
+/// physical line carries before its content is classified.
 void trim_line(std::string_view &line) {
     while (!line.empty() &&
            (line.back() == '\r' || line.back() == ' ' || line.back() == '\t')) {
@@ -109,9 +110,9 @@ void trim_line(std::string_view &line) {
     }
 }
 
-/** Folds one Markdown line to the plain prose the pane shows: code spans and
-    emphasis lose their markers, and a link keeps its text plus the address when
-    it points at the web rather than into the repository. */
+/// Folds one Markdown line to the plain prose the pane shows: code spans and
+/// emphasis lose their markers, and a link keeps its text plus the address when
+/// it points at the web rather than into the repository.
 void append_markup_folded(std::string &out, std::string_view line) {
     std::size_t index = 0;
 
@@ -161,8 +162,8 @@ void append_markup_folded(std::string &out, std::string_view line) {
     }
 }
 
-/** Accumulates hard-wrapped lines into one paragraph and separates emitted
-    blocks with a blank line, the shape both reflows write. */
+/// Accumulates hard-wrapped lines into one paragraph and separates emitted
+/// blocks with a blank line, the shape both reflows write.
 struct paragraph_stream {
     std::string *out = nullptr;
     std::string paragraph;
@@ -208,10 +209,10 @@ void paragraph_stream::add_markup(std::string_view line) {
     append_markup_folded(paragraph, line);
 }
 
-/** License files wrap at the upstream's own column, which would leave ragged
-    short lines and split words across the pane; a blank line starts a
-    paragraph, the hard wraps inside one are rejoined, and the pane then wraps
-    the whole paragraph to its own width. */
+/// License files wrap at the upstream's own column, which would leave ragged
+/// short lines and split words across the pane; a blank line starts a
+/// paragraph, the hard wraps inside one are rejoined, and the pane then wraps
+/// the whole paragraph to its own width.
 void append_reflowed(std::string &out, std::string_view text) {
     paragraph_stream stream{.out = &out, .paragraph = {}, .started = false};
 
@@ -247,7 +248,7 @@ void append_reflowed(std::string &out, std::string_view text) {
     stream.flush();
 }
 
-/** A bullet marker is one punctuation glyph followed by a space. */
+/// A bullet marker is one punctuation glyph followed by a space.
 bool is_bullet_line(std::string_view line) {
     return line.size() >= 2 &&
            (line.front() == '-' || line.front() == '*' ||
@@ -255,9 +256,9 @@ bool is_bullet_line(std::string_view line) {
            line.at(1) == ' ';
 }
 
-/** Routes one trimmed Markdown line: a blank line and a heading close the
-    open paragraph, a bullet starts a fresh one, and a quote merges into the
-    paragraph like plain prose. */
+/// Routes one trimmed Markdown line: a blank line and a heading close the
+/// open paragraph, a bullet starts a fresh one, and a quote merges into the
+/// paragraph like plain prose.
 void fold_markdown_line(paragraph_stream &stream, std::string_view line) {
     if (line.empty()) {
         stream.flush();
@@ -303,9 +304,9 @@ void fold_markdown_line(paragraph_stream &stream, std::string_view line) {
     stream.add_markup(line);
 }
 
-/** Turns the Markdown structure into the pane's paragraph stream: a heading is
-    a block of its own, a bullet keeps one line, and a quote merges into its
-    paragraph, so the written offer reads like the license pages beside it. */
+/// Turns the Markdown structure into the pane's paragraph stream: a heading is
+/// a block of its own, a bullet keeps one line, and a quote merges into its
+/// paragraph, so the written offer reads like the license pages beside it.
 void append_markdown_folded(std::string &out, std::string_view text) {
     paragraph_stream stream{.out = &out, .paragraph = {}, .started = false};
 
@@ -332,12 +333,11 @@ void append_markdown_folded(std::string &out, std::string_view text) {
     stream.flush();
 }
 
-/** The About documents arrive as one raw DEFLATE arena so the binary carries
-    their compressed bytes; the arena inflates on the first text request, which
-    is exactly when the pane first builds a document, and then lives for the
-    process because the pane may re-show any row at any time. */
-class embedded_documents {
-  public:
+/// The About documents arrive as one raw DEFLATE arena so the binary carries
+/// their compressed bytes; the arena inflates on the first text request, which
+/// is exactly when the pane first builds a document, and then lives for the
+/// process because the pane may re-show any row at any time.
+struct embedded_documents {
     [[nodiscard]] static bool contains(std::string_view file) {
         return find(file).has_value();
     }
@@ -355,13 +355,13 @@ class embedded_documents {
 
         const std::size_t end = entry->offset + entry->raw_size;
 
-        if (end > arena_.size()) {
+        if (end > arena.size()) {
             return {};
         }
 
         const std::span<const std::uint8_t> slice =
-            std::span<const std::uint8_t>{arena_}.subspan(entry->offset,
-                                                          entry->raw_size);
+            std::span<const std::uint8_t>{arena}.subspan(entry->offset,
+                                                         entry->raw_size);
 
         return std::string_view{
             std::bit_cast<const char *>(
@@ -370,7 +370,6 @@ class embedded_documents {
         };
     }
 
-  private:
     struct document_ref {
         std::size_t offset = 0;
         std::size_t raw_size = 0;
@@ -396,11 +395,11 @@ class embedded_documents {
     }
 
     bool ensure_loaded() {
-        if (failed_) {
+        if (failed) {
             return false;
         }
 
-        if (!arena_.empty()) {
+        if (!arena.empty()) {
             return true;
         }
 
@@ -410,18 +409,18 @@ class embedded_documents {
                           licenses_blob_size}),
         };
 
-        failed_ = !engine::platform::archive::raw_inflate(
-            blob, licenses_raw_size, arena_);
+        failed = !engine::platform::archive::raw_inflate(
+            blob, licenses_raw_size, arena);
 
-        if (failed_) {
-            arena_.clear();
+        if (failed) {
+            arena.clear();
         }
 
-        return !failed_;
+        return !failed;
     }
 
-    std::vector<std::uint8_t> arena_;
-    bool failed_ = false;
+    std::vector<std::uint8_t> arena;
+    bool failed = false;
 };
 
 embedded_documents &documents() {

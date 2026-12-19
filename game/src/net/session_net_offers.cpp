@@ -1,13 +1,17 @@
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <exception>
 #include <format>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/core/sha256.h"
@@ -86,7 +90,7 @@ void offer_character(session &session_data) {
     session_data.character_offered = true;
 }
 
-/** Publishes every character the room can play, not just this player's. */
+/// Publishes every character the room can play, not just this player's.
 void offer_prepared(session &session_data) {
     if (!session_data.host || session_data.prepared_offered ||
         !session_data.game->lobby.host_roles) {
@@ -155,8 +159,8 @@ void queue_offer(session &session_data, std::string_view rel,
 
     offer_job job;
 
-    /** The core state still names files by owning string, so the view is
-        materialized for that call alone. */
+    // The core state still names files by owning string, so the view is
+    // materialized for that call alone.
     job.path = absolute_path(*session_data.game, std::string(rel));
 
     if (job.path.empty()) {
@@ -185,7 +189,7 @@ std::string_view resource_path(const session &session_data, std::uint32_t owner,
 }
 
 namespace {
-/** Pops one finished hashing job; empty when none is ready. */
+/// Pops one finished hashing job; empty when none is ready.
 std::optional<std::shared_ptr<offer_job>> pop_done_job(session &session_data) {
     std::scoped_lock lock(session_data.offer_mutex);
 
@@ -244,40 +248,45 @@ void pump_offers(session &session_data) {
     while (!session_data.offer_queue.empty() &&
            session_data.offer_running.size() < offer_in_flight) {
         offer_job pending = std::move(session_data.offer_queue.front());
-        session_data.offer_queue.erase(session_data.offer_queue.begin());
+        session_data.offer_queue.pop_front();
 
         auto owned_job = std::make_shared<offer_job>(std::move(pending));
         offer_job *raw = owned_job.get();
         auto *session_ptr = &session_data;
 
-        const bool submitted = session_data.hashes->submit(
-            [session_ptr, raw, owned_job]() mutable {
-                /** The room waits for every offered file, so a throw here would
-                    strand the job in `offer_running` and the manifest would
-                   never be closed; the failure is reported as an unsyncable
-                   file. */
-                try {
-                    const auto size = engine::platform::file::size(raw->path);
+        const bool submitted = session_data.hashes->submit({
+            .work =
+                [session_ptr, raw, owned_job]() mutable {
+                    // The room waits for every offered file, so a throw here
+                    // would strand the job in `offer_running` and the manifest
+                    // would never be closed; the failure is reported as an
+                    // unsyncable file.
+                    try {
+                        const auto size =
+                            engine::platform::file::size(raw->path);
 
-                    raw->ok = size.has_value() && *size > 0 &&
-                              *size <= max_offer_bytes;
+                        raw->ok = size.has_value() && *size > 0 &&
+                                  *size <= max_offer_bytes;
 
-                    if (raw->ok) {
-                        raw->size = static_cast<std::uint32_t>(*size);
+                        if (raw->ok) {
+                            raw->size = static_cast<std::uint32_t>(*size);
 
-                        const engine::core::sha256_digest hash =
-                            engine::core::sha256_file(raw->path);
+                            const engine::core::sha256_digest hash =
+                                engine::core::sha256_file(raw->path);
 
-                        std::memcpy(raw->hash.data(), hash.data(), hash_size);
+                            std::memcpy(raw->hash.data(), hash.data(),
+                                        hash_size);
+                        }
+                    } catch (const std::exception &) {
+                        raw->ok = false;
                     }
-                } catch (const std::exception &) {
-                    raw->ok = false;
-                }
 
-                const std::scoped_lock lock(session_ptr->offer_mutex);
+                    const std::scoped_lock lock(session_ptr->offer_mutex);
 
-                session_ptr->offer_done.push_back(std::move(owned_job));
-            });
+                    session_ptr->offer_done.push_back(std::move(owned_job));
+                },
+            .discard = {},
+        });
 
         if (submitted) {
             session_data.offer_running.push_back(std::move(owned_job));

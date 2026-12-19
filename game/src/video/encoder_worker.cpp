@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <deque>
 #include <fstream>
+#include <ios>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <utility>
@@ -20,7 +22,7 @@ namespace {
 constexpr int export_sample_rate = 48000;
 constexpr std::size_t queue_limit = 4;
 
-/** A failed write that recorded no cause still failed on video. */
+/// A failed write that recorded no cause still failed on video.
 engine::video::encoder_error write_cause(engine::video::encoder &encoder) {
     const engine::video::encoder_error cause = encoder.error();
 
@@ -52,12 +54,12 @@ struct encoder_worker::impl {
     void stop(engine::video::encoder &encoder, bool opened,
               engine::video::encoder_error cause);
 
-    /** Waits for the next queued frame; true when the queue ran dry instead,
-        meaning the finish request arrived and the audio tail should drain. */
+    /// Waits for the next queued frame; true when the queue ran dry instead,
+    /// meaning the finish request arrived and the audio tail should drain.
     bool await_frame(std::vector<std::uint8_t> &frame);
 
-    /** Pumps queued frames until a finish request drains the queue; every exit
-        stops the encoder or cancels the job. */
+    /// Pumps queued frames until a finish request drains the queue; every exit
+    /// stops the encoder or cancels the job.
     void encode_frames(engine::video::encoder &encoder, std::ifstream &pcm,
                        std::vector<std::int16_t> &audio, std::size_t frames);
 
@@ -65,8 +67,8 @@ struct encoder_worker::impl {
                      std::vector<std::int16_t> &audio, std::size_t frames,
                      const std::vector<std::uint8_t> &frame);
 
-    /** Writes the remaining audio after the last frame, then closes the
-        stream; false when any write stopped the encoder. */
+    /// Writes the remaining audio after the last frame, then closes the
+    /// stream; false when any write stopped the encoder.
     bool drain_tail(engine::video::encoder &encoder, std::ifstream &pcm,
                     std::vector<std::int16_t> &audio, std::size_t frames);
 };

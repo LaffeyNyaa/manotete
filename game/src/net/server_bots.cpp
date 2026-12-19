@@ -6,6 +6,7 @@
 #include <iterator>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -20,8 +21,8 @@
 
 namespace manotete::game::net {
 namespace {
-/** Tells the admin that the room refused one computer player, so its window
-    shows the localized refusal instead of a silent nothing. */
+/// Tells the admin that the room refused one computer player, so its window
+/// shows the localized refusal instead of a silent nothing.
 void bot_refuse(server_state &state, std::uint32_t admin_peer,
                 bot_add_reason reason) {
     message_bot_result result{};
@@ -116,7 +117,7 @@ void bot_add(server_state &state, const message_claim &claim,
 
     bot.info.id = bot.player_id;
     bot.info.resource_owner = bot.resource_peer;
-    bot.info.scene = -1;
+    bot.info.scene = no_scene_wire;
     bot.info.bot = 1;
     bot_refresh_identity(bot);
 
@@ -154,8 +155,8 @@ void bot_remove(server_state &state, std::uint32_t player_id) {
 
     bot_brain_detach(*bot);
 
-    /** The audio this bot still had playing ends with it, so the other bots
-        stop waiting on it and its own deferrals die with the brain. */
+    // The audio this bot still had playing ends with it, so the other bots
+    // stop waiting on it and its own deferrals die with the brain.
     server_detail::voice_stream_forget_speaker(state, player_id);
 
     bot_reset_voice_wait(*bot);
@@ -163,24 +164,24 @@ void bot_remove(server_state &state, std::uint32_t player_id) {
     const std::string display = bot_display_name(*bot);
     const bool held_role = bot_held_role(state, *bot) != nullptr;
 
-    /** A bot removed while still waiting for its character never stood in the
-        room, so the others never saw it join and must not see it leave. */
+    // A bot removed while still waiting for its character never stood in the
+    // room, so the others never saw it join and must not see it leave.
     if (bot_in_room(bot->status)) {
         bot_observe_leave(state, bot->character_name, bot->player_id);
     }
 
-    if (held_role) {
-        roles_release(state, state.roles.at(bot->role_index));
+    if (held_role && bot->role_index.has_value()) {
+        roles_release(state, state.roles.at(*bot->role_index));
     }
 
-    /** The group the removed bot anchored survives it the way a person's does:
-        a held unique role above already handed its members to the character's
-        presence, so this only re-keys groups with nothing to inherit them onto
-        one of the remaining members, and a kick never scatters them. */
+    // The group the removed bot anchored survives it the way a person's does:
+    // a held unique role above already handed its members to the character's
+    // presence, so this only re-keys groups with nothing to inherit them onto
+    // one of the remaining members, and a kick never scatters them.
     standing_leave(state, bot->info);
 
-    /** The admin windows learn the row is gone the same way they learned it
-        exists: one statistics message, this time with the removed status. */
+    // The admin windows learn the row is gone the same way they learned it
+    // exists: one statistics message, this time with the removed status.
     message_bot_state removed = bot_state_of(*bot);
 
     removed.status = static_cast<std::uint8_t>(bot_status::Removed);
@@ -251,17 +252,17 @@ void bot_update(server_state &state) {
         }
     }
 
-    /** A playback silences the bots: a deferred move or a scheduled answer must
-        not fire over the script, so only the brain update runs, which drops a
-        finished call instead of publishing it. */
+    // A playback silences the bots: a deferred move or a scheduled answer must
+    // not fire over the script, so only the brain update runs, which drops a
+    // finished call instead of publishing it.
     const bool script_running = state.script_playback.active;
 
     for (server_bot &bot : state.bots) {
         if (bot.status == bot_status::Joined ||
             bot.status == bot_status::Thinking) {
-            /** The voice and preset paths self-heal every frame the way a
-                human player's character does, so a recording that reached the
-                room after the bot entered still reaches its speech. */
+            // The voice and preset paths self-heal every frame the way a
+            // human player's character does, so a recording that reached the
+            // room after the bot entered still reaches its speech.
             bot_resolve_media_paths(state, bot);
 
             if (!script_running) {

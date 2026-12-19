@@ -3,9 +3,11 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "manotete/engine/gpu/renderer.h"
@@ -83,7 +85,7 @@ float image_aspect(core::state &game, engine::gpu::texture_id id) {
     return static_cast<float>(width) / static_cast<float>(height);
 }
 
-/** Advances the dialogs of a list and reports whether they block the page. */
+/// Advances the dialogs of a list and reports whether they block the page.
 bool update_modal_fades(core::state &game, frame_state &frame,
                         card_list_state &view) {
     const core::package_modal active = game.package_modal_active;
@@ -185,8 +187,8 @@ void update_package_modals(core::state &game, frame_state &frame,
     }
 }
 
-/** One card list's labels, widget ids and callbacks, so the character and map
-    pages share one draw path. */
+/// One card list's labels, widget ids and callbacks, so the character and map
+/// pages share one draw path.
 struct card_list_spec {
     core::screen screen = core::screen::CharacterList;
     std::string_view title;
@@ -349,14 +351,14 @@ void draw_card_list_page(core::state &game, const card_list_spec &spec) {
                 frame, spec.card_family, grid_area, cards,
                 engine::i18n::tr(spec.plus_label), spec.style, nullptr, reveal);
 
-            if (result.deleted != no_card) {
+            if (result.deleted.has_value()) {
                 game.delete_confirm_open = true;
                 game.delete_type = spec.delete_kind;
-                game.delete_index = result.deleted;
+                game.delete_index = *result.deleted;
             }
 
-            if (result.pressed != no_card) {
-                spec.open_edit(game, result.pressed);
+            if (result.pressed.has_value()) {
+                spec.open_edit(game, *result.pressed);
             }
 
             if (result.plus_pressed) {

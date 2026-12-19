@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -39,8 +40,8 @@ namespace manotete::game::core {
 namespace {
 using draw_screen_fn = void (*)(core::state &);
 
-/** One draw entry per screen in enumerator order, so `update` reaches every
-    screen without its own branch. */
+/// One draw entry per screen in enumerator order, so `update` reaches every
+/// screen without its own branch.
 constexpr std::array<draw_screen_fn, 17> screen_drawers{
     ui::draw_menu,
     ui::draw_settings,
@@ -69,8 +70,8 @@ void dispatch_screen(core::state &game) {
     }
 }
 
-/** Aims the listener at the local scene and drives that scene's music; a
-    running script playback owns the music, so the scene track stays silent. */
+/// Aims the listener at the local scene and drives that scene's music; a
+/// running script playback owns the music, so the scene track stays silent.
 void update_play_audio(core::state &game, net::session &session) {
     const net::session_player *self = session.self();
 
@@ -97,16 +98,19 @@ void update_play_audio(core::state &game, net::session &session) {
         return;
     }
 
-    /** A script playback drives the music itself, so the scene's
-       own track must not replace the one the script asked for. */
-    const int scene_index =
-        self != nullptr && !session.script.active ? self->info.scene : -1;
+    // A script playback drives the music itself, so the scene's
+    // own track must not replace the one the script asked for. The wire
+    // snapshot carries -1 for a player that stands in no scene.
+    const std::optional<int> scene_index =
+        (self != nullptr && !session.script.active && self->info.scene >= 0)
+            ? std::optional<int>{self->info.scene}
+            : std::nullopt;
 
     game.music->update(session.map, scene_index, *game.audio,
                        session.global_music_index, false);
 }
 
-/** Sends a player whose connection closed back to the menu with the reason. */
+/// Sends a player whose connection closed back to the menu with the reason.
 void report_session_closed(core::state &game, net::session &session) {
     const bool session_screen = game.current_screen == screen::RoleSelect ||
                                 game.current_screen == screen::Loading ||
@@ -275,13 +279,16 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
     game.recordings =
         std::make_unique<recording::library>(recordings_root, *game.tasks);
 
-    /** The worker outlives this frame, so its path travels in a shared pointer:
-        copying a captured string would allocate inside the pool's noexcept task
-        wrapper. */
+    // The worker outlives this frame, so its path travels in a shared pointer:
+    // copying a captured string would allocate inside the pool's noexcept task
+    // wrapper.
     const auto recover_root = std::make_shared<std::string>(recordings_root);
 
-    game.tasks->submit(
-        [recover_root] { recording::recover_recordings(*recover_root); });
+    game.tasks->submit({
+        .work =
+            [recover_root] { recording::recover_recordings(*recover_root); },
+        .discard = {},
+    });
 
     game.audio->set_music_volume(game.settings.music_volume);
     game.audio->set_voice_volume(game.settings.voice_volume);
@@ -328,8 +335,7 @@ void controller::handle_event(const SDL_Event &event) {
     }
 }
 
-void controller::update(int width, int height, int pixel_width,
-                        int pixel_height) {
+void controller::update(const engine::platform::frame &window) {
     core::state &game = *impl_;
     process_dialog_result(game);
     editor::poll_import(game);
@@ -357,8 +363,9 @@ void controller::update(int width, int height, int pixel_width,
 
     game.last_frame_ns = frame_ns;
 
-    game.ui->begin_frame({.width = width, .height = height},
-                         {.width = pixel_width, .height = pixel_height}, delta);
+    game.ui->begin_frame(
+        {.width = window.width, .height = window.height},
+        {.width = window.pixel_width, .height = window.pixel_height}, delta);
 
     core::update_recording_flow(game);
     update_transition(game);
@@ -384,7 +391,9 @@ void controller::update(int width, int height, int pixel_width,
 void controller::draw(const engine::platform::frame &frame) {
     core::state &game = *impl_;
 
-    impl_->gpu->begin_frame(frame.pixel_width, frame.pixel_height);
+    impl_->gpu->begin_frame(
+        {.width = frame.pixel_width, .height = frame.pixel_height});
+
     impl_->ui->render();
     impl_->gpu->present();
 

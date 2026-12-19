@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <tuple>
 #include <utility>
@@ -14,13 +15,13 @@ namespace manotete::game::ui {
 namespace {
 int rounded(float value) { return static_cast<int>(std::lround(value)); }
 
-/** A half-open integer interval on one axis. */
+/// A half-open integer interval on one axis.
 struct span {
     int begin = 0;
     int end = 0;
 };
 
-/** A two-dp axis-aligned leg as a half-open integer rectangle. */
+/// A two-dp axis-aligned leg as a half-open integer rectangle.
 struct leg_rect {
     int left = 0;
     int top = 0;
@@ -29,7 +30,7 @@ struct leg_rect {
     bool faint = false;
 };
 
-/** Turns an axis-aligned leg into its rectangle, or nothing if it is sloped. */
+/// Turns an axis-aligned leg into its rectangle, or nothing if it is sloped.
 std::optional<leg_rect> leg_rectangle(int from_x, int from_y, int to_x,
                                       int to_y, bool faint) {
     if (from_y == to_y) {
@@ -55,7 +56,7 @@ std::optional<leg_rect> leg_rectangle(int from_x, int from_y, int to_x,
     return std::nullopt;
 }
 
-/** Merges overlapping or touching spans into a sorted disjoint union. */
+/// Merges overlapping or touching spans into a sorted disjoint union.
 std::vector<span> union_spans(std::vector<span> values) {
     std::ranges::sort(values, [](const span &a, const span &b) {
         return a.begin < b.begin || (a.begin == b.begin && a.end < b.end);
@@ -74,7 +75,7 @@ std::vector<span> union_spans(std::vector<span> values) {
     return result;
 }
 
-/** Removes every covered part of cut from the sorted disjoint base spans. */
+/// Removes every covered part of cut from the sorted disjoint base spans.
 std::vector<span> subtract_spans(std::span<const span> base,
                                  const std::vector<span> &cut) {
     std::vector<span> result;
@@ -113,7 +114,7 @@ std::vector<span> subtract_spans(std::span<const span> base,
 using run_key = std::tuple<int, int, bool>;
 using row_span = std::pair<int, int>;
 
-/** Merges identical runs across consecutive rows into final rectangles. */
+/// Merges identical runs across consecutive rows into final rectangles.
 std::vector<link_segment>
 merge_runs(const std::map<run_key, std::vector<row_span>> &grouped) {
     std::vector<link_segment> segments;

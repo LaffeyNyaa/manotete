@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -15,6 +16,7 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widget_common.h"
+#include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
@@ -46,21 +48,21 @@ constexpr float dialog_width = 460.0F;
 constexpr float dialog_row_gap = 8.0F;
 constexpr float dialog_footer_gap = 16.0F;
 
-/** The margin the dialog keeps from every edge of the safe viewport, so a
-    window narrower than the dialog clamps its dropdown instead of pushing the
-    footer buttons off screen. */
+/// The margin the dialog keeps from every edge of the safe viewport, so a
+/// window narrower than the dialog clamps its dropdown instead of pushing the
+/// footer buttons off screen.
 constexpr float dialog_margin = 12.0F;
 
-/** The delete button idles dark and brightens on hover, the inverse of the
-    ordinary hover ladder, so the steps are named by role to keep the order
-    unmistakable at the call site. */
+/// The delete button idles dark and brightens on hover, the inverse of the
+/// ordinary hover ladder, so the steps are named by role to keep the order
+/// unmistakable at the call site.
 const color remove_idle = engine::ui::theme::danger_press;
 
 const color remove_hover_face = engine::ui::theme::danger;
 const color remove_press_face = engine::ui::theme::danger_deep;
 
-/** The eased hover and press shares every face of one adjacency row paints
-    with, so a state change interpolates instead of swapping colors. */
+/// The eased hover and press shares every face of one adjacency row paints
+/// with, so a state change interpolates instead of swapping colors.
 struct adjacent_face {
     float name_hover = 0.0F;
     float name_press = 0.0F;
@@ -141,8 +143,8 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
           engine::ui::theme::on_danger, text_align::Center);
 }
 
-/** The column widths of one adjacency row; bundled because two adjacent floats
-    would pass silently in the wrong order. */
+/// The column widths of one adjacency row; bundled because two adjacent floats
+/// would pass silently in the wrong order.
 struct adjacent_row_widths {
     float name = 0.0F;
     float remove = 0.0F;
@@ -243,7 +245,7 @@ float adjacent_panel_height(frame_state &frame, const data::scene &item,
            adjacent_height + adjacent_gap + rows_height;
 }
 
-/** One box per row slot, or empty when nothing is being dragged. */
+/// One box per row slot, or empty when nothing is being dragged.
 std::vector<rect> drag_slot_boxes(const scene_state &view, const rect &area,
                                   float rows_top, std::size_t adjacent_count) {
     if (!drag_list_active(view.adjacent)) {
@@ -268,7 +270,7 @@ std::vector<rect> drag_slot_boxes(const scene_state &view, const rect &area,
     return cells;
 }
 
-/** Marks the slot the dragged row is hovering over. */
+/// Marks the slot the dragged row is hovering over.
 void hover_drag_slot(scene_state &view, const frame_state &frame,
                      const std::vector<rect> &cells) {
     const std::size_t dragged = drag_list_dragged(view.adjacent);
@@ -287,16 +289,16 @@ void hover_drag_slot(scene_state &view, const frame_state &frame,
     }
 }
 
-/** Applies a delete or a finished reorder once the interaction settles. */
+/// Applies a delete or a finished reorder once the interaction settles.
 void commit_adjacent_changes(core::state &game, frame_state &frame,
                              scene_state &view, data::map &map_data,
                              const data::scene &item,
-                             std::size_t removed_index) {
+                             std::optional<std::size_t> removed_index) {
     core::map_editor_state &editor = game.map_editor;
 
-    if (removed_index != SIZE_MAX && removed_index < item.adjacent.size()) {
+    if (removed_index.has_value() && *removed_index < item.adjacent.size()) {
         const auto target =
-            static_cast<std::size_t>(item.adjacent.at(removed_index));
+            static_cast<std::size_t>(item.adjacent.at(*removed_index));
 
         map_data.scene_remove_adjacent(editor.scene_index, target);
         std::ignore = game.data->map_save(map_data);
@@ -393,7 +395,7 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
         drag_list_animate(view.adjacent, frame.dt, cells, adjacent_count);
     }
 
-    std::size_t removed_index = SIZE_MAX;
+    std::optional<std::size_t> removed_index;
 
     for (std::size_t index = 0; index < adjacent_count; ++index) {
         if (dragging && index == dragged) {
@@ -518,10 +520,8 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
                                return map_data->scenes.at(index).name;
                            });
 
-    const int maximum = static_cast<int>(labels.size()) - 1;
-
-    const int selected =
-        std::clamp(static_cast<int>(editor.adjacent_add_index), 0, maximum);
+    const std::size_t selected =
+        std::min(editor.adjacent_add_index, labels.size() - 1);
 
     dropdown_state state{.open = view.adjacent_open, .selected = selected};
     panel_block covered(frame);

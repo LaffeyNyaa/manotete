@@ -9,6 +9,7 @@
 #include <iterator>
 #include <memory>
 #include <new>
+#include <ranges>
 #include <span>
 
 #include "manotete/inference/log.h"
@@ -101,7 +102,7 @@ void silu(const float *x, int count, float *out) {
     const std::span<float> result{out, static_cast<std::size_t>(count)};
 
     std::ranges::transform(source, result.begin(), [](float value) {
-        return value / (1.0f + std::exp(-value));
+        return value / (1.0F + std::exp(-value));
     });
 }
 
@@ -110,7 +111,7 @@ void sigmoid(const float *x, int count, float *out) {
     const std::span<float> result{out, static_cast<std::size_t>(count)};
 
     std::ranges::transform(source, result.begin(), [](float value) {
-        return 1.0f / (1.0f + std::exp(-value));
+        return 1.0F / (1.0F + std::exp(-value));
     });
 }
 
@@ -121,7 +122,7 @@ void swiglu(const swiglu_inputs &inputs, int count, float *out) {
     const std::span<float> result{out, size};
 
     std::ranges::transform(gate, up, result.begin(), [](float g, float u) {
-        return (g / (1.0f + std::exp(-g))) * u;
+        return (g / (1.0F + std::exp(-g))) * u;
     });
 }
 
@@ -164,7 +165,7 @@ void rms_norm(const rms_norm_inputs &inputs, const norm_shape &shape,
         }
 
         const auto mean = static_cast<float>(sum / shape.dim);
-        const float scale = 1.0f / std::sqrt(mean + shape.eps);
+        const float scale = 1.0F / std::sqrt(mean + shape.eps);
         const std::span<float> dst = result.subspan(r * dim, dim);
         auto wc = weight.begin();
         auto dc = dst.begin();
@@ -206,7 +207,7 @@ void layer_norm(const layer_norm_inputs &inputs, const norm_shape &shape,
         }
 
         const auto variance = static_cast<float>(sum_sq / shape.dim);
-        const float scale = 1.0f / std::sqrt(variance + shape.eps);
+        const float scale = 1.0F / std::sqrt(variance + shape.eps);
         const std::span<float> dst = result.subspan(r * dim, dim);
 
         for (std::size_t i = 0; i != dim; ++i) {

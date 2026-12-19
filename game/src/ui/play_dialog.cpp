@@ -49,12 +49,12 @@ constexpr float tone_minimum = 96.0F;
 constexpr float tone_maximum = 200.0F;
 constexpr float send_minimum = 110.0F;
 
-/** The dialog now floats over the stage, so its input-row buttons keep a
-    see-through face at a constant share while borders and labels stay solid. */
+/// The dialog now floats over the stage, so its input-row buttons keep a
+/// see-through face at a constant share while borders and labels stay solid.
 constexpr float chat_face_alpha = 0.5F;
 
-/** The expression switch label, built into the play state buffer so the
-    dialog does not allocate a string for it every frame. */
+/// The expression switch label, built into the play state buffer so the
+/// dialog does not allocate a string for it every frame.
 std::string_view self_expression_label(core::state &game, play_state &state) {
     std::string &label = state.expression_label;
 
@@ -85,9 +85,9 @@ std::string_view self_expression_label(core::state &game, play_state &state) {
     return label;
 }
 
-/** Whether the served speech model accepts a tone prompt for the local player.
-    The capability belongs to the room because the host checked the configured
-    model, while the player still needs a voice source that model accepts. */
+/// Whether the served speech model accepts a tone prompt for the local player.
+/// The capability belongs to the room because the host checked the configured
+/// model, while the player still needs a voice source that model accepts.
 bool tone_available(core::state &game, const play::room &room) {
     const play::driver *driver = core::active_play_driver(game);
 
@@ -114,9 +114,9 @@ bool tone_available(core::state &game, const play::room &room) {
     });
 }
 
-/** Whether the local player can send a preset: the switch needs a played,
-    loaded character that carries presets, and a driver that sends room
-    messages, so observers and replays never show it. */
+/// Whether the local player can send a preset: the switch needs a played,
+/// loaded character that carries presets, and a driver that sends room
+/// messages, so observers and replays never show it.
 bool preset_available(core::state &game, const play::room &room) {
     const play::driver *driver = core::active_play_driver(game);
 
@@ -130,16 +130,16 @@ bool preset_available(core::state &game, const play::room &room) {
            self->character.loaded && !self->character.presets.empty();
 }
 
-/** The tone switch label, the chosen tone's name, built into the play state
-    buffer so the dialog does not allocate a string for it every frame. */
+/// The tone switch label, the chosen tone's name, built into the play state
+/// buffer so the dialog does not allocate a string for it every frame.
 std::string_view self_tone_label(play_state &state) {
     std::string &label = state.tone_label;
     label.assign(data::tts_tone_label(state.tone));
     return label;
 }
 
-/** The speak button label, including the cooldown countdown, built into the
-    play state buffer so it is not formatted into a new string every frame. */
+/// The speak button label, including the cooldown countdown, built into the
+/// play state buffer so it is not formatted into a new string every frame.
 std::string_view send_label(core::state &game, play_state &state) {
     std::string &label = state.send_label;
 
@@ -165,7 +165,7 @@ std::string_view send_label(core::state &game, play_state &state) {
     return label;
 }
 
-/** The AI annotation shrinks the text area so it never covers the line. */
+/// The AI annotation shrinks the text area so it never covers the line.
 void draw_voice_notice(const play::room &room, frame_state &frame,
                        const rect &content, float &text_bottom) {
     if (!(room.dialog_bot || room.dialog_voice) || room.dialog_preset_voiced) {
@@ -201,7 +201,7 @@ void draw_voice_notice(const play::room &room, frame_state &frame,
     text_bottom = hint_box.y;
 }
 
-/** Reboots the typewriter on every new line and clears it with the dialog. */
+/// Reboots the typewriter on every new line and clears it with the dialog.
 void advance_dialog_type(frame_state &frame, play_state &state,
                          const play::room &room,
                          engine::ui::widget_id scroll_id) {
@@ -224,7 +224,7 @@ void advance_dialog_type(frame_state &frame, play_state &state,
     state.dialog_typer.advance(frame.dt);
 }
 
-/** Measured chat row boxes and the label widths their elision needs. */
+/// Measured chat row boxes and the label widths their elision needs.
 struct chat_row {
     rect input = {};
     rect preset = {};
@@ -241,23 +241,23 @@ struct chat_row {
     float send_label = 0.0F;
 };
 
-/** Which of the optional chat row buttons the room can show. */
+/// Which of the optional chat row buttons the room can show.
 struct chat_row_controls {
     bool tone;
     bool preset;
 };
 
-/** A chat control's own room beyond its text: two strokes and the corner radius
-    on each side. */
+/// A chat control's own room beyond its text: two strokes and the corner radius
+/// on each side.
 constexpr float chat_button_padding =
     (engine::ui::theme::stroke * 2.0F) + 24.0F;
 
-/** The share of the row Send may claim on its own line: past it the field the
-    player aims at is too narrow to hit. */
+/// The share of the row Send may claim on its own line: past it the field the
+/// player aims at is too narrow to hit.
 constexpr float chat_send_share = 0.42F;
 
-/** The widths the controls keep on a single line, or the flag that says they
-    need a line of their own under the input. */
+/// The widths the controls keep on a single line, or the flag that says they
+/// need a line of their own under the input.
 struct chat_row_widths {
     float preset = 0.0F;
     float tone = 0.0F;
@@ -266,8 +266,8 @@ struct chat_row_widths {
     bool wrapped = false;
 };
 
-/** Every chat control's text width, the width it wants and the width it can be
-    squeezed to, so a narrow viewport trades them without measuring again. */
+/// Every chat control's text width, the width it wants and the width it can be
+/// squeezed to, so a narrow viewport trades them without measuring again.
 struct chat_row_measure {
     float preset = 0.0F;
     float preset_tight = 0.0F;
@@ -289,7 +289,7 @@ struct chat_row_measure {
     bool has_preset = false;
 };
 
-/** Measures the chat controls once for both the layout and their elision. */
+/// Measures the chat controls once for both the layout and their elision.
 chat_row_measure measure_chat_row(core::state &game, frame_state &frame,
                                   play_state &state,
                                   const chat_row_controls &controls) {
@@ -343,14 +343,14 @@ chat_row_measure measure_chat_row(core::state &game, frame_state &frame,
     return plan;
 }
 
-/** How many gaps sit between the input and the controls on a single line. */
+/// How many gaps sit between the input and the controls on a single line.
 float chat_row_gaps(const chat_row_measure &plan) {
     return (plan.has_preset ? 1.0F : 0.0F) + (plan.has_tone ? 1.0F : 0.0F) +
            2.0F;
 }
 
-/** The dp the controls and their gaps take beside the input, either at the
-    width they want or at the width they can be squeezed to. */
+/// The dp the controls and their gaps take beside the input, either at the
+/// width they want or at the width they can be squeezed to.
 float chat_row_span(const chat_row_measure &plan, bool tight) {
     const float controls = (tight ? plan.preset_tight : plan.preset) +
                            (tight ? plan.tone_tight : plan.tone) +
@@ -360,9 +360,9 @@ float chat_row_span(const chat_row_measure &plan, bool tight) {
     return controls + (chat_gap * chat_row_gaps(plan));
 }
 
-/** The widths the controls keep while the input still reaches its minimum: the
-    second line only arrives once even the squeezed buttons leave the field too
-    narrow to aim at. */
+/// The widths the controls keep while the input still reaches its minimum: the
+/// second line only arrives once even the squeezed buttons leave the field too
+/// narrow to aim at.
 chat_row_widths chat_row_widths_for(const rect &content,
                                     const chat_row_measure &plan) {
     const float room = content.w - chat_minimum_width;
@@ -388,9 +388,9 @@ chat_row_widths chat_row_widths_for(const rect &content,
     return {.wrapped = true};
 }
 
-/** Lays the chat row out from the widths the viewport afforded: one line beside
-    the input, or the input with Send and the switches below them, so no control
-    is ever pushed past the panel's edge or buried under the keyboard. */
+/// Lays the chat row out from the widths the viewport afforded: one line beside
+/// the input, or the input with Send and the switches below them, so no control
+/// is ever pushed past the panel's edge or buried under the keyboard.
 chat_row layout_chat_row(const rect &content, float row_top,
                          const chat_row_measure &plan,
                          const chat_row_widths &widths) {
@@ -419,9 +419,9 @@ chat_row layout_chat_row(const rect &content, float row_top,
             .h = chat_height,
         };
 
-        /** The switches share the second line at the height of its first: each
-            keeps its share of the width, so a long expression name costs its
-            own label rather than the room of its neighbours. */
+        // The switches share the second line at the height of its first: each
+        // keeps its share of the width, so a long expression name costs its
+        // own label rather than the room of its neighbours.
         const float second_top = row_top + chat_height + chat_gap;
 
         const float switches = (plan.has_preset ? 1.0F : 0.0F) +
@@ -533,7 +533,7 @@ chat_row layout_chat_row(const rect &content, float row_top,
     return row;
 }
 
-/** The Preset button opens the preset menu in place of the tone menu. */
+/// The Preset button opens the preset menu in place of the tone menu.
 void draw_preset_button(frame_state &frame, const play::driver *driver,
                         play_state &state, const chat_row &row) {
     button_style preset_style;
@@ -557,7 +557,7 @@ void draw_preset_button(frame_state &frame, const play::driver *driver,
     }
 }
 
-/** The tone switch opens the tone menu with an elided current tone. */
+/// The tone switch opens the tone menu with an elided current tone.
 void draw_tone_button(frame_state &frame, play_state &state,
                       const chat_row &row) {
     button_style tone_style;
@@ -579,7 +579,7 @@ void draw_tone_button(frame_state &frame, play_state &state,
     }
 }
 
-/** The expression switch opens the expression menu with an elided label. */
+/// The expression switch opens the expression menu with an elided label.
 void draw_expression_button(core::state &game, frame_state &frame,
                             play_state &state, const chat_row &row) {
     const std::string_view expression_name = self_expression_label(game, state);
@@ -601,7 +601,7 @@ void draw_expression_button(core::state &game, frame_state &frame,
     }
 }
 
-/** The send button stays disabled while the utterance cannot be spoken. */
+/// The send button stays disabled while the utterance cannot be spoken.
 void draw_send_button(core::state &game, frame_state &frame,
                       const play::driver *driver, play_state &state,
                       const chat_row &row) {
@@ -669,8 +669,8 @@ void draw_play_dialog(core::state &game, frame_state &frame,
 
     const rect content = dialogue_panel(frame, box, style);
 
-    /** A playback hides every control a player could reach, so the dialog box
-        drops its input row exactly as it does for an observer. */
+    // A playback hides every control a player could reach, so the dialog box
+    // drops its input row exactly as it does for an observer.
     const bool observer =
         room.script.active || driver == nullptr || driver->observer_mode();
 
@@ -692,9 +692,9 @@ void draw_play_dialog(core::state &game, frame_state &frame,
 
     const chat_row_widths widths = chat_row_widths_for(content, plan);
 
-    /** The dialog box keeps its fixed height, so a row that needs a second
-        line for the switches takes the dp out of the text rather than off the
-        screen. */
+    // The dialog box keeps its fixed height, so a row that needs a second
+    // line for the switches takes the dp out of the text rather than off the
+    // screen.
     const float row_height =
         widths.wrapped ? (chat_height * 2.0F) + chat_gap : chat_height;
 

@@ -2,12 +2,14 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <memory>
 #include <numeric>
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "manotete/engine/core/hash.h"
@@ -48,16 +50,16 @@ constexpr float tone_arrow_margin = 2.0F;
 
 constexpr float voice_button_gap = 8.0F;
 
-/** One generation button plus the gap below it. The measured height of the
-    block is this step times the button count, so a button added to the drawing
-    changes the scroll height through the numbers the cursor steps with. */
+/// One generation button plus the gap below it. The measured height of the
+/// block is this step times the button count, so a button added to the drawing
+/// changes the scroll height through the numbers the cursor steps with.
 constexpr float voice_button_step = row_height + voice_button_gap;
 
 constexpr float voice_button_rows = 4.0F;
 
-/** The language readout is not a full row: it is a caption line plus the
-    spacing that separates it from the tone row, kept as one band because the
-    tone row can be absent while this spacing stays. */
+/// The language readout is not a full row: it is a caption line plus the
+/// spacing that separates it from the tone row, kept as one band because the
+/// tone row can be absent while this spacing stays.
 constexpr float language_line_height = 22.0F;
 
 constexpr float language_line_gap = 12.0F;
@@ -78,9 +80,9 @@ struct button_fit {
     float width = 0.0F;
 };
 
-/** What one online row measures: its name and caption against the row width at
-    the current alpha. Bundled so the two labels and the two numbers cannot
-    trade places. */
+/// What one online row measures: its name and caption against the row width at
+/// the current alpha. Bundled so the two labels and the two numbers cannot
+/// trade places.
 struct online_row_inputs {
     std::string_view label;
     std::string_view caption;
@@ -88,8 +90,8 @@ struct online_row_inputs {
     float alpha = 0.0F;
 };
 
-/** The widget ids of one online row, bundled so the checkbox and the config
-    button of a row can never be handed over in each other's place. */
+/// The widget ids of one online row, bundled so the checkbox and the config
+/// button of a row can never be handed over in each other's place.
 struct online_row_ids {
     widget_id check = 0;
     widget_id config = 0;
@@ -143,8 +145,8 @@ online_row_fit fit_online_row(frame_state &frame,
     return fit;
 }
 
-/** Both online rows draw the same config button in the same column width, so
-    its label is measured once per frame instead of twice. */
+/// Both online rows draw the same config button in the same column width, so
+/// its label is measured once per frame instead of twice.
 button_fit fit_config_button(frame_state &frame, std::string_view label,
                              float width) {
     for (int size = 16; size > 11; --size) {
@@ -227,8 +229,8 @@ void draw_online_row(frame_state &frame, core::state &game, float alpha,
         .h = row_height,
     };
 
-    if (chrome_button(frame, config_id, config_box, config_label, alpha, false,
-                      false, checked, config.size)) {
+    if (chrome_button(frame, config_id, config_box, config_label, alpha,
+                      {.enabled = checked, .size = config.size})) {
         online_api_dialog::open_config(game, online, dialog);
     }
 }
@@ -259,8 +261,8 @@ void draw_online_rows(frame_state &frame, core::state &game, float alpha,
                     config, config_label);
 }
 
-/** The language the selected line's speaker synthesizes in, resolved through
-    the same speaker rule the generate buttons use. */
+/// The language the selected line's speaker synthesizes in, resolved through
+/// the same speaker rule the generate buttons use.
 std::string_view speaker_language(const core::state &game,
                                   const data::script_line *line) {
     if (line == nullptr) {
@@ -297,7 +299,7 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
             frame, widget_key("voice-generate"),
             {.x = content.x, .y = top, .w = content.w, .h = row_height},
             engine::i18n::tr(engine::i18n::key::scriptVoiceGenerate), alpha,
-            false, false, can_generate) &&
+            {.enabled = can_generate}) &&
         line != nullptr) {
         script_voice::generate(game, {
                                          .scene_index = state.scene_index,
@@ -313,7 +315,7 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
             frame, widget_key("voice-generate-all"),
             {.x = content.x, .y = top, .w = content.w, .h = row_height},
             engine::i18n::tr(engine::i18n::key::scriptVoiceGenerateAll), alpha,
-            false, false, can_generate_all)) {
+            {.enabled = can_generate_all})) {
         script_voice::generate_all(game);
     }
 
@@ -326,7 +328,7 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
             frame, widget_key("voice-import"),
             {.x = content.x, .y = top, .w = content.w, .h = row_height},
             engine::i18n::tr(engine::i18n::key::scriptVoiceImport), alpha,
-            false, false, can_import)) {
+            {.enabled = can_import})) {
         core::open_dialog(game, core::dialog_kind::ScriptVoice,
                           engine::i18n::key::filterAudio, "wav;mp3;ogg");
     }
@@ -337,8 +339,10 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
             frame, widget_key("voice-delete"),
             {.x = content.x, .y = top, .w = content.w, .h = row_height},
             engine::i18n::tr(engine::i18n::key::scriptVoiceDelete), alpha,
-            false, false,
-            has_line && !busy && line->voice_ready && !line->voice.empty()) &&
+            {
+                .enabled = has_line && !busy && line->voice_ready &&
+                           !line->voice.empty(),
+            }) &&
         line != nullptr) {
         script_voice::remove(game, {
                                        .scene_index = state.scene_index,
@@ -353,8 +357,8 @@ void draw_voice_buttons(core::state &game, frame_state &frame,
 
 int tone_count() { return static_cast<int>(data::tts_tone::Count); }
 
-/** The tone labels, shared with the dropdown popup and rebuilt only when the
-    language changes. */
+/// The tone labels, shared with the dropdown popup and rebuilt only when the
+/// language changes.
 std::shared_ptr<const std::vector<std::string>>
 cached_tone_options(script_state &view) {
     const auto tones = std::views::iota(0, tone_count());
@@ -388,8 +392,8 @@ cached_tone_options(script_state &view) {
     return view.tone_options;
 }
 
-/** Whether the configured online speech model accepts a tone; speech always
-    comes from that model now. */
+/// Whether the configured online speech model accepts a tone; speech always
+/// comes from that model now.
 bool tone_supported(const core::state &game) {
     return assets::tts_supports_tone({
         .provider = game.settings.online_tts_provider,
@@ -397,9 +401,9 @@ bool tone_supported(const core::state &game) {
     });
 }
 
-/** The vertical bands the voice panel stacks, in draw order. The scroll height
-    is their sum and the drawing cursor steps by these same fields, so a row the
-    panel draws is necessarily inside the region it was measured into. */
+/// The vertical bands the voice panel stacks, in draw order. The scroll height
+/// is their sum and the drawing cursor steps by these same fields, so a row the
+/// panel draws is necessarily inside the region it was measured into.
 struct voice_bands {
     float header = 0.0F;
     float online = 0.0F;
@@ -421,10 +425,10 @@ voice_bands measure_voice_bands(const core::state &game) {
     };
 }
 
-/** The whole voice column: the scroll region has to know how tall its content
-    is before it clips and draws it. The last band ends at its status line, so
-    the panel padding is needed on both ends or that line touches the border
-    when the panel is scrolled all the way out. */
+/// The whole voice column: the scroll region has to know how tall its content
+/// is before it clips and draws it. The last band ends at its status line, so
+/// the panel padding is needed on both ends or that line touches the border
+/// when the panel is scrolled all the way out.
 float voice_content_height(const voice_bands &bands) {
     return (panel_padding_y * 2.0F) + bands.header + bands.online +
            bands.language + bands.tone + bands.buttons + bands.actions;

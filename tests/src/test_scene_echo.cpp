@@ -48,10 +48,13 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
 
     SECTION("a map json without indoor_echo defaults it to false") {
         const temp_dir temp;
-        const std::string map_dir = join(temp.path(), "maps/m_1");
+
+        const std::string map_dir =
+            join({.directory = temp.path(), .name = "maps/m_1"});
+
         make_dir(map_dir);
 
-        write_file(join(map_dir, "map.json"),
+        write_file(join({.directory = map_dir, .name = "map.json"}),
                    R"({"id":"m_1","name":"旧地图","scenes":[{"name":"教室"},)"
                    R"({"name":"大厅","indoor_echo":true}]})");
 

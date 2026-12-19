@@ -1,9 +1,11 @@
 #include "manotete/tests/test_temp_dir.h"
 
+#include <exception>
 #include <filesystem>
 #include <memory>
 #include <random>
 #include <stdexcept>
+#include <string>
 #include <system_error>
 
 namespace manotete::tests {

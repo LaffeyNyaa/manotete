@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <random>
+#include <ranges>
 
 #include "manotete/game/play/room.h"
 
@@ -15,17 +17,18 @@ bool scene_has_player(const play::room &state, int scene) {
         });
 }
 
-/** Random scene of the map, never `exclude`; when `require_player` is set only
-    a scene somebody stands in counts. -1 when nothing matches. */
-int random_scene(const play::room &state, int exclude, bool require_player,
-                 std::mt19937 &random) {
+/// Random scene of the map, never `exclude`; when `require_player` is set only
+/// a scene somebody stands in counts. Empty when nothing matches.
+std::optional<int> random_scene(const play::room &state,
+                                std::optional<int> exclude, bool require_player,
+                                std::mt19937 &random) {
     std::size_t candidates = 0;
-    int chosen = -1;
+    std::optional<int> chosen;
 
     for (std::size_t index = 0; index < state.map.scenes.size(); ++index) {
         const int scene = static_cast<int>(index);
 
-        if (scene == exclude) {
+        if (exclude == scene) {
             continue;
         }
 
@@ -46,26 +49,26 @@ int random_scene(const play::room &state, int exclude, bool require_player,
 }
 } // namespace
 
-int choose_scene(const play::room &state, const camera_scene_choice &choice,
-                 std::mt19937 &random) {
-    const int current = choice.current;
-    const int speaking = choice.speaking;
-
-    if (speaking >= 0 &&
-        static_cast<std::size_t>(speaking) < state.map.scenes.size()) {
-        return speaking;
+std::optional<int> choose_scene(const play::room &state,
+                                const camera_scene_choice &choice,
+                                std::mt19937 &random) {
+    if (choice.speaking.has_value() &&
+        static_cast<std::size_t>(*choice.speaking) < state.map.scenes.size()) {
+        return choice.speaking;
     }
 
-    const int occupied = random_scene(state, current, true, random);
+    const std::optional<int> occupied =
+        random_scene(state, choice.current, true, random);
 
-    if (occupied >= 0) {
+    if (occupied.has_value()) {
         return occupied;
     }
 
-    if (scene_has_player(state, current)) {
-        return -1;
+    if (choice.current.has_value() &&
+        scene_has_player(state, *choice.current)) {
+        return std::nullopt;
     }
 
-    return random_scene(state, current, false, random);
+    return random_scene(state, choice.current, false, random);
 }
 } // namespace manotete::game::ui

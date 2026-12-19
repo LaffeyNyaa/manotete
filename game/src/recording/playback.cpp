@@ -6,8 +6,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <exception>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -35,8 +37,7 @@
 
 namespace manotete::game::recording {
 namespace {
-/** Longest frame delta playback accepts; a stall resumes instead of skipping.
- */
+/// Longest frame delta playback accepts; a stall resumes instead of skipping.
 constexpr double max_frame_delta_seconds = 0.25;
 } // namespace
 
@@ -45,8 +46,8 @@ struct playback::impl {
     std::string directory;
     std::string label;
 
-    /** Keeps the library from pruning or trashing what is being watched, on
-        this machine and on every other one that shares the folder. */
+    /// Keeps the library from pruning or trashing what is being watched, on
+    /// this machine and on every other one that shares the folder.
     activity_claim claim;
 
     std::unique_ptr<engine::core::task_pool> workers;
@@ -62,12 +63,12 @@ struct playback::impl {
 
     play::room room;
     replay_cursor cursor;
-    int camera_scene = -1;
+    std::optional<int> camera_scene;
 
     double position = 0.0;
 
-    /** The playhead the current room still reflects, so a failed seek can fall
-        back to it instead of leaving the room and the position disagreeing. */
+    /// The playhead the current room still reflects, so a failed seek can fall
+    /// back to it instead of leaving the room and the position disagreeing.
     double consistent_position = 0.0;
 
     bool paused = false;
@@ -79,21 +80,21 @@ struct playback::impl {
     bool derive_running = false;
     bool derive_pending = false;
     std::uint64_t requested_time = 0;
-    int requested_camera = -1;
+    std::optional<int> requested_camera;
 
     play::music_director music;
     bool legacy_music = false;
 
-    /** The music selection the director was last reconciled with, so the
-        per-frame update only reaches it when the recording's ordinal, the
-        watched scene or the audible track actually changed. */
+    /// The music selection the director was last reconciled with, so the
+    /// per-frame update only reaches it when the recording's ordinal, the
+    /// watched scene or the audible track actually changed.
     std::uint32_t synced_music_index = net::no_music_index;
 
-    int synced_music_scene = -1;
+    std::optional<int> synced_music_scene;
     bool music_sync_valid = false;
 
-    /** A reconciliation the transition cover deferred; it runs as soon as the
-        cover lifts so a track stopped by the outgoing screen comes back. */
+    /// A reconciliation the transition cover deferred; it runs as soon as the
+    /// cover lifts so a track stopped by the outgoing screen comes back.
     bool music_sync_deferred = false;
 
     bool music_playing_last = false;
@@ -113,7 +114,7 @@ struct playback::impl {
     void sync_music(std::uint32_t index, bool forced);
     void prefetch_assets();
     void seek_to(double seconds);
-    void set_camera(int scene);
+    void set_camera(std::optional<int> scene);
     void set_paused(bool value);
 };
 
@@ -134,11 +135,15 @@ void playback::impl::update() {
     while (workers->poll()) {
     }
 
-    /* A paused replay keeps its claim: the recording is still in use, and the
-       sweep must not move the files out from under the window showing them. */
+    // A paused replay keeps its claim: the recording is still in use, and the
+    // sweep must not move the files out from under the window showing them.
     if (activity_beat_due(claim, SDL_GetTicks())) {
         auto beat = std::make_shared<activity_claim>(claim);
-        workers->submit([beat]() noexcept { write_activity_lock(*beat); });
+
+        workers->submit({
+            .work = [beat]() noexcept { write_activity_lock(*beat); },
+            .discard = {},
+        });
     }
 
     for (const std::shared_ptr<replay_derive_result> &result : results) {
@@ -184,8 +189,8 @@ void playback::impl::update() {
     play::update_animations(room, static_cast<float>(delta));
 }
 
-/** Adopts the recording that just finished loading: the playhead starts at the
-    very beginning with the listener, the prefetch and the voices armed. */
+/// Adopts the recording that just finished loading: the playhead starts at the
+/// very beginning with the listener, the prefetch and the voices armed.
 void playback::impl::accept_initial(replay_derive_result &result) {
     if (!result.ok) {
         state = status::Failed;
@@ -212,8 +217,8 @@ void playback::impl::accept_initial(replay_derive_result &result) {
     adopt_room(result, 0, true);
 }
 
-/** Adopts a room derived at `playhead_ms`: the moved playhead snaps every
-    sprite to its target, so a jump never animates the crossing. */
+/// Adopts a room derived at `playhead_ms`: the moved playhead snaps every
+/// sprite to its target, so a jump never animates the crossing.
 void playback::impl::adopt_room(replay_derive_result &result,
                                 std::uint64_t playhead_ms, bool initial) {
     room = std::move(result.room);
@@ -313,10 +318,13 @@ void playback::impl::pump_derive() {
     request.position.time_ms = requested_time;
     request.position.history_revision_seed = room.next_history_revision;
 
-    const bool submitted =
-        workers->submit([target_sink = sink, target_source = source, request] {
-            run_derive_job(target_sink, target_source, request);
-        });
+    const bool submitted = workers->submit({
+        .work =
+            [target_sink = sink, target_source = source, request] {
+                run_derive_job(target_sink, target_source, request);
+            },
+        .discard = {},
+    });
 
     if (!submitted) {
         derive_running = false;
@@ -329,10 +337,10 @@ void playback::impl::apply_listener() {
         return;
     }
 
-    if (camera_scene >= 0 &&
-        static_cast<std::size_t>(camera_scene) < room.map.scenes.size()) {
+    if (camera_scene.has_value() &&
+        static_cast<std::size_t>(*camera_scene) < room.map.scenes.size()) {
         const play::scene &entry =
-            room.map.scenes.at(static_cast<std::size_t>(camera_scene));
+            room.map.scenes.at(static_cast<std::size_t>(*camera_scene));
 
         const std::uint64_t context = play::pack_voice_context(
             {.scene = camera_scene, .indoor_echo = entry.indoor_echo});
@@ -352,16 +360,16 @@ void playback::impl::apply_listener() {
 
     const engine::media::voice_listener listener = {
         .position = origin,
-        .context =
-            play::pack_voice_context({.scene = -1, .indoor_echo = false}),
+        .context = play::pack_voice_context(
+            {.scene = std::nullopt, .indoor_echo = false}),
     };
 
     game->audio->set_listener(listener);
 }
 
-/** Reconciles the audible track with the recording. A `forced` call skips the
-    change detection, which is what a seek, a camera switch or an adopted room
-    needs; the per-frame call only reaches the director on a real change. */
+/// Reconciles the audible track with the recording. A `forced` call skips the
+/// change detection, which is what a seek, a camera switch or an adopted room
+/// needs; the per-frame call only reaches the director on a real change.
 void playback::impl::sync_music(std::uint32_t index, bool forced) {
     if (game->audio == nullptr) {
         return;
@@ -447,17 +455,18 @@ void playback::impl::seek_to(double seconds) {
     request_derive(target);
 }
 
-void playback::impl::set_camera(int scene) {
+void playback::impl::set_camera(std::optional<int> scene) {
     if (state != status::Ready || source == nullptr) {
-        if (state == status::Loading && sink->camera != nullptr && scene >= 0) {
-            sink->camera->store(scene);
+        if (state == status::Loading && sink->camera != nullptr &&
+            scene.has_value()) {
+            sink->camera->store(*scene);
         }
 
         return;
     }
 
-    if (scene < 0 ||
-        static_cast<std::size_t>(scene) >= room.map.scenes.size() ||
+    if (!scene.has_value() ||
+        std::cmp_greater_equal(*scene, room.map.scenes.size()) ||
         scene == camera_scene) {
         return;
     }
@@ -510,24 +519,29 @@ playback::playback(core::state &game, std::string directory)
     impl_->game = &game;
     impl_->directory = std::move(directory);
     impl_->sink = std::make_shared<replay_derive_sink>();
-    impl_->sink->camera = std::make_shared<std::atomic<int>>(-1);
+    impl_->sink->camera = std::make_shared<std::atomic<int>>(camera_scene_none);
     impl_->workers = std::make_unique<engine::core::task_pool>(2);
 
     impl_->claim = take_activity_claim(impl_->directory, SDL_GetTicks());
 
     auto opening = std::make_shared<activity_claim>(impl_->claim);
 
-    impl_->workers->submit(
-        [opening]() noexcept { write_activity_lock(*opening); });
+    impl_->workers->submit({
+        .work = [opening]() noexcept { write_activity_lock(*opening); },
+        .discard = {},
+    });
 
     impl_->voices = std::make_unique<playback_audio>(
         *impl_->workers, game.audio, impl_->directory);
 
-    if (!impl_->workers->submit(
-            [sink = impl_->sink, path = impl_->directory,
-             revision_seed = impl_->room.next_history_revision] {
-                run_load_job(sink, path, revision_seed);
-            })) {
+    if (!impl_->workers->submit({
+            .work =
+                [sink = impl_->sink, path = impl_->directory,
+                 revision_seed = impl_->room.next_history_revision] {
+                    run_load_job(sink, path, revision_seed);
+                },
+            .discard = {},
+        })) {
         impl_->state = status::Failed;
 
         impl_->error = std::string(
@@ -535,28 +549,30 @@ playback::playback(core::state &game, std::string directory)
     }
 }
 
-/** Releases only the audio this recording started: its voice track and its
-    music director each skip the engine when a later recording already took the
-    audio over. */
+/// Releases only the audio this recording started: its voice track and its
+/// music director each skip the engine when a later recording already took the
+/// audio over.
 playback::~playback() {
     try {
         if (impl_->game != nullptr && impl_->game->audio != nullptr) {
             impl_->music.stop(*impl_->game->audio);
         }
 
-        /* Queued ahead of the join below so the lock is certainly gone once
-           this playback stops existing, which lets a sweep take the
-           recording. */
+        // Queued ahead of the join below so the lock is certainly gone once
+        // this playback stops existing, which lets a sweep take the
+        // recording.
         auto release = std::make_shared<activity_claim>(impl_->claim);
 
-        impl_->workers->submit(
-            [release]() noexcept { drop_activity_lock(*release); });
+        impl_->workers->submit({
+            .work = [release]() noexcept { drop_activity_lock(*release); },
+            .discard = {},
+        });
 
         impl_->workers.reset();
     } catch (const std::exception &error) {
-        /* A release the queue could not carry leaves a lock that its staleness
-           window removes on its own; a teardown never trades place with an
-           escaping exception. */
+        // A release the queue could not carry leaves a lock that its staleness
+        // window removes on its own; a teardown never trades place with an
+        // escaping exception.
         static_cast<void>(error);
     }
 }
@@ -606,9 +622,13 @@ void playback::toggle_paused() { impl_->set_paused(!impl_->paused); }
 
 void playback::seek(double seconds) { impl_->seek_to(seconds); }
 
-int playback::camera_scene() const { return impl_->camera_scene; }
+std::optional<int> playback::camera_scene() const {
+    return impl_->camera_scene;
+}
 
-void playback::set_camera_scene(int scene) { impl_->set_camera(scene); }
+void playback::set_camera_scene(std::optional<int> scene) {
+    impl_->set_camera(scene);
+}
 
 bool playback::voice_active() const {
     return impl_->voices->active(impl_->position_ms());

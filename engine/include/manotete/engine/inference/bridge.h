@@ -11,16 +11,16 @@
 namespace manotete::engine::inference {
 using core::term;
 
-/** Translation backed by the shared inference library. */
+/// Translation backed by the shared inference library.
 class bridge {
   public:
-    /** Reports whether the shared library and the translation model are
-        present. */
+    /// Reports whether the shared library and the translation model are
+    /// present.
     static bool translation_available();
 
-    /** Opens a session hosting only the translation model. Throws when the
-        module or the translation model is missing or the session cannot be
-        created. */
+    /// Opens a session hosting only the translation model. Throws when the
+    /// module or the translation model is missing or the session cannot be
+    /// created.
     static std::unique_ptr<bridge>
     translation_only(const std::function<bool()> &cancelled);
 
@@ -30,14 +30,14 @@ class bridge {
     bridge(bridge &&) = delete;
     bridge &operator=(bridge &&) = delete;
 
-    /** Loads the translation model; returns false when cancelled or on
-        failure. */
+    /// Loads the translation model; returns false when cancelled or on
+    /// failure.
     bool load_translation(const std::function<bool()> &cancelled);
 
     [[nodiscard]] bool translation_ready() const;
 
-    /** Translates text using the glossary terms; returns false when cancelled
-        or on failure. */
+    /// Translates text using the glossary terms; returns false when cancelled
+    /// or on failure.
     bool translate(const std::string &text, const std::string &target_language,
                    const term *terms, std::size_t term_count,
                    const std::function<bool()> &cancelled,
@@ -46,8 +46,8 @@ class bridge {
   private:
     struct impl;
 
-    /** Adopts a session this class opened itself. Private because a public
-        signature taking the state would hand `impl` out through the header. */
+    /// Adopts a session this class opened itself. Private because a public
+    /// signature taking the state would hand `impl` out through the header.
     explicit bridge(std::unique_ptr<impl> state);
 
     std::unique_ptr<impl> impl_;

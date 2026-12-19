@@ -4,8 +4,10 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <ranges>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "manotete/engine/core/utf8.h"
 
@@ -52,8 +54,16 @@ constexpr std::array<std::string_view, 16> link_domains = {
     "top", "xyz", "vip", "gg",  "link", "shop", "site", "app",
 };
 
-/** Malformed bytes decode as U+FFFD, which moderation has always skipped; a
-    real U+FFFD arrives as a three-byte sequence and is kept. */
+/// The longest message one review scans. This is a defensive guard, not the
+/// real limit: every utterance reaches review through the wire, where chat and
+/// broadcast text are fixed `chat_capacity` (512-byte) fields, so a live caller
+/// can never supply this much. The cap exists so a future caller that feeds
+/// unbounded text cannot make the room pay a linear scan per pasted byte; a
+/// violation can only ever sit inside the protocol's own first 512 bytes.
+constexpr std::size_t moderation_scan_limit = 8192;
+
+/// Malformed bytes decode as U+FFFD, which moderation has always skipped; a
+/// real U+FFFD arrives as a three-byte sequence and is kept.
 std::uint32_t decode_utf8(std::string_view text, std::size_t &index) {
     const engine::core::utf8_codepoint unit =
         engine::core::utf8_decode(text, index);
@@ -61,24 +71,6 @@ std::uint32_t decode_utf8(std::string_view text, std::size_t &index) {
     index += unit.length;
 
     return unit.length == 1 && unit.code == U'\uFFFD' ? 0 : unit.code;
-}
-
-void append_utf8(std::string &out, std::uint32_t codepoint) {
-    if (codepoint < 0x80) {
-        out.push_back(static_cast<char>(codepoint));
-    } else if (codepoint < 0x800) {
-        out.push_back(static_cast<char>(0xC0U | (codepoint >> 6U)));
-        out.push_back(static_cast<char>(0x80U | (codepoint & 0x3FU)));
-    } else if (codepoint < 0x10000) {
-        out.push_back(static_cast<char>(0xE0U | (codepoint >> 12U)));
-        out.push_back(static_cast<char>(0x80U | ((codepoint >> 6U) & 0x3FU)));
-        out.push_back(static_cast<char>(0x80U | (codepoint & 0x3FU)));
-    } else {
-        out.push_back(static_cast<char>(0xF0U | (codepoint >> 18U)));
-        out.push_back(static_cast<char>(0x80U | ((codepoint >> 12U) & 0x3FU)));
-        out.push_back(static_cast<char>(0x80U | ((codepoint >> 6U) & 0x3FU)));
-        out.push_back(static_cast<char>(0x80U | (codepoint & 0x3FU)));
-    }
 }
 
 std::uint32_t fold(std::uint32_t codepoint) {
@@ -169,7 +161,7 @@ std::string loose_form(std::string_view text) {
             continue;
         }
 
-        append_utf8(out, codepoint);
+        engine::core::utf8_append(out, static_cast<char32_t>(codepoint));
     }
 
     return out;
@@ -189,7 +181,7 @@ std::string compact_form(std::string_view text) {
         const std::uint16_t mapped = leet(codepoint);
 
         if (is_word_codepoint(mapped)) {
-            append_utf8(out, mapped);
+            engine::core::utf8_append(out, static_cast<char32_t>(mapped));
         }
     }
 
@@ -260,12 +252,62 @@ bool contains_term(std::string_view compact, std::string_view collapsed,
     return collapsed.find(term) != std::string_view::npos;
 }
 
+/// The word lists bucketed by the lead byte of each term. Testing every term
+/// against every message meant some two hundred substring scans per utterance;
+/// a byte absent from the haystack can never start a match, so the haystack's
+/// own byte set prunes the buckets almost for free. Built once, read-only.
+struct word_buckets {
+    std::array<std::vector<std::string_view>, 256> prohibited;
+    std::array<std::vector<std::string_view>, 256> advertisement;
+
+    static const word_buckets &shared();
+};
+
+const word_buckets &word_buckets::shared() {
+    static const word_buckets instance = [] {
+        word_buckets built;
+
+        for (const std::string_view word : prohibited_words) {
+            built.prohibited.at(static_cast<unsigned char>(word.front()))
+                .push_back(word);
+        }
+
+        for (const std::string_view word : advertisement_words) {
+            built.advertisement.at(static_cast<unsigned char>(word.front()))
+                .push_back(word);
+        }
+
+        return built;
+    }();
+
+    return instance;
+}
+
 bool matches_any(std::string_view compact, std::string_view collapsed,
-                 const auto &words) {
-    return std::ranges::any_of(
-        words, [&compact, &collapsed](std::string_view word) {
-            return contains_term(compact, collapsed, word);
-        });
+                 const std::array<std::vector<std::string_view>, 256> &terms) {
+    std::array<bool, 256> present{};
+
+    for (const char unit : compact) {
+        present.at(static_cast<unsigned char>(unit)) = true;
+    }
+
+    for (const char unit : collapsed) {
+        present.at(static_cast<unsigned char>(unit)) = true;
+    }
+
+    for (std::size_t lead = 0; lead < present.size(); ++lead) {
+        if (!present.at(lead)) {
+            continue;
+        }
+
+        for (std::string_view term : terms.at(lead)) {
+            if (contains_term(compact, collapsed, term)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
 }
 
 bool looks_like_phone(std::string_view text) {
@@ -427,17 +469,21 @@ moderation_result review_chat(std::string_view text) {
         return result;
     }
 
-    const std::string loose = loose_form(text);
-    const std::string compact = compact_form(text);
+    const std::string_view scan = text.substr(0, moderation_scan_limit);
+
+    const std::string loose = loose_form(scan);
+    const std::string compact = compact_form(scan);
     const std::string collapsed = collapse_repeats(compact);
 
-    if (matches_any(compact, collapsed, prohibited_words)) {
+    const word_buckets &words = word_buckets::shared();
+
+    if (matches_any(compact, collapsed, words.prohibited)) {
         result.blocked = true;
         result.category = moderation_category::ProhibitedWord;
         return result;
     }
 
-    if (matches_any(compact, collapsed, advertisement_words)) {
+    if (matches_any(compact, collapsed, words.advertisement)) {
         result.blocked = true;
         result.category = moderation_category::Advertisement;
         return result;

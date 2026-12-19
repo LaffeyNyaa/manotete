@@ -5,10 +5,8 @@
 #include <string>
 
 namespace manotete::tests {
-/**
- * Owns a unique directory under the system temporary path and removes it on
- * destruction, so a failing assertion does not leak the tree.
- */
+/// Owns a unique directory under the system temporary path and removes it on
+/// destruction, so a failing assertion does not leak the tree.
 class temp_dir {
   public:
     temp_dir();
@@ -19,7 +17,7 @@ class temp_dir {
     temp_dir(temp_dir &&) = delete;
     temp_dir &operator=(temp_dir &&) = delete;
 
-    /** The UTF-8 path of the created directory. */
+    /// The UTF-8 path of the created directory.
     [[nodiscard]] const std::string &path() const;
 
   private:
@@ -27,10 +25,10 @@ class temp_dir {
     std::unique_ptr<impl> impl_;
 };
 
-/** Creates a unique directory under the system temporary path. */
+/// Creates a unique directory under the system temporary path.
 std::string make_temp_dir();
 
-/** Removes a directory tree, ignoring errors. */
+/// Removes a directory tree, ignoring errors.
 void remove_temp_dir(const std::string &path);
 } // namespace manotete::tests
 

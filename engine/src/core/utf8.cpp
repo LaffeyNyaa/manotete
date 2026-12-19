@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <ranges>
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace manotete::engine::core {
@@ -128,6 +129,37 @@ utf8_codepoint utf8_decode(std::string_view text, std::size_t offset) {
     }
 
     return {.code = code, .length = length};
+}
+
+void utf8_append(std::string &text, char32_t code) {
+    if (code < 0x80U) {
+        text.push_back(static_cast<char>(code));
+        return;
+    }
+
+    const bool surrogate = code >= 0xD800U && code <= 0xDFFFU;
+
+    if (surrogate || code > 0x10FFFFU) {
+        code = U'\uFFFD';
+    }
+
+    unsigned char lead_mask = 0xE0U;
+    std::size_t extra = 2;
+
+    if (code < 0x800U) {
+        lead_mask = 0xC0U;
+        extra = 1;
+    } else if (code >= 0x10000U) {
+        lead_mask = 0xF0U;
+        extra = 3;
+    }
+
+    text.push_back(static_cast<char>(lead_mask | (code >> (6U * extra))));
+
+    for (std::size_t index = extra; index > 0; --index) {
+        const std::size_t shift = 6U * (index - 1);
+        text.push_back(static_cast<char>(0x80U | ((code >> shift) & 0x3FU)));
+    }
 }
 
 std::size_t utf8_count(std::string_view text) {

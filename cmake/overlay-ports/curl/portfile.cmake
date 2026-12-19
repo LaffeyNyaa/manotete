@@ -11,8 +11,13 @@ vcpkg_from_github(
     e1003f374675a6ae50463995a6c705208c4247120093f1fcccf030847161235b3dfc0e40927114ccbc5b4530893990ccb96ec15400ffe4bcb275d26a0499f10e
     HEAD_REF
     master
+    # curl has no knob for SOCKS by itself -- CURL_DISABLE_PROXY would also take
+    # away the HTTP and HTTPS proxies the update path uses -- so the handshake
+    # is removed by patch.  See the patch for what stays and what changes
+    # behaviour.
     PATCHES
-    dependencies.patch)
+    dependencies.patch
+    no-socks.patch)
 
 # The on-the-fly tarballs do not carry the details of release tarballs.
 vcpkg_replace_string("${SOURCE_PATH}/include/curl/curlver.h" [[-DEV"]] [["]])

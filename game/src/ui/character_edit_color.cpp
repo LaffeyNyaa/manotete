@@ -32,8 +32,8 @@ constexpr float channel_label_width = 24.0F;
 constexpr float channel_input_width = 76.0F;
 constexpr float channel_gap = 8.0F;
 
-/** Draws centered text that may overflow its narrow column, so it must be
-    painted after the widgets it overlaps. */
+/// Draws centered text that may overflow its narrow column, so it must be
+/// painted after the widgets it overlaps.
 void centered_label(frame_state &frame, float center_x, const rect &row,
                     std::string_view text, int size, color tint) {
     const text_style style =

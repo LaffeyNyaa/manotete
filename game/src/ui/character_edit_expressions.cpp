@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -385,21 +386,21 @@ void draw_expressions(core::state &game, frame_state &frame,
                            engine::i18n::tr(engine::i18n::key::expressionNew),
                            default_card_grid_style, &view.expressions, reveal);
 
-        if (result.moved_from != no_card && result.moved_to != no_card) {
-            entry.expression_move(result.moved_from, result.moved_to);
+        if (result.moved_from.has_value() && result.moved_to.has_value()) {
+            entry.expression_move(*result.moved_from, *result.moved_to);
             std::ignore = game.data->character_save(entry);
         }
 
-        if (result.deleted != no_card) {
+        if (result.deleted.has_value()) {
             game.delete_confirm_open = true;
             game.delete_type = core::delete_kind::Expression;
-            game.delete_index = result.deleted;
+            game.delete_index = *result.deleted;
         }
 
         if (result.plus_pressed) {
             open_expression_modal(game, view, true, 0);
-        } else if (result.pressed != no_card) {
-            open_expression_modal(game, view, false, result.pressed);
+        } else if (result.pressed.has_value()) {
+            open_expression_modal(game, view, false, *result.pressed);
         }
     }
 }

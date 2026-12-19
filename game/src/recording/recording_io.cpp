@@ -1,8 +1,10 @@
 #include "manotete/game/recording/recording_io.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <ios>
 #include <optional>
 #include <string>
 #include <string_view>

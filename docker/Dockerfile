@@ -9,53 +9,14 @@ ENV DEBIAN_FRONTEND=noninteractive
 # GitHub-hosted runners cannot reliably reach Canonical's public archive
 # hosts; apt runs against the Azure mirror first and falls back to the default
 # mirror on the last attempt, retrying the whole download three times.
+COPY docker/build-deps.txt /tmp/build-deps.txt
+
 RUN sources=/etc/apt/sources.list.d/ubuntu.sources; \
     sed -i -E 's#https?://(archive|security)\.ubuntu\.com/ubuntu/?#http://azure.archive.ubuntu.com/ubuntu/#g' "$sources"; \
+    packages="$(grep -vE '^[[:space:]]*(#|$)' /tmp/build-deps.txt | tr '\n' ' ')"; \
     for attempt in 1 2 3; do \
         apt-get update \
-        && apt-get install -y --no-install-recommends \
-            build-essential \
-            clang \
-            lld \
-            llvm \
-            cmake \
-            ninja-build \
-            ca-certificates \
-            git \
-            curl \
-            zip \
-            unzip \
-            tar \
-            file \
-            pkg-config \
-            autoconf \
-            autoconf-archive \
-            automake \
-            libtool \
-            libltdl-dev \
-            bison \
-            flex \
-            patchelf \
-            python3 \
-            python3-venv \
-            perl \
-            libx11-dev \
-            libxext-dev \
-            libxrandr-dev \
-            libxcursor-dev \
-            libxfixes-dev \
-            libxi-dev \
-            libxss-dev \
-            libxtst-dev \
-            libxkbcommon-dev \
-            libwayland-dev \
-            libwayland-bin \
-            wayland-protocols \
-            libegl1-mesa-dev \
-            libgl1-mesa-dev \
-            libgles2-mesa-dev \
-            libibus-1.0-dev \
-            libdbus-1-dev \
+        && apt-get install -y --no-install-recommends $packages \
         && break; \
         [ "$attempt" = 3 ] && exit 1; \
         sleep 15; \
@@ -88,6 +49,24 @@ RUN git clone --filter=blob:none https://github.com/microsoft/vcpkg /opt/vcpkg \
          && cp /tmp/vcpkg-tool/build/vcpkg /opt/vcpkg/vcpkg )
 
 ENV VCPKG_ROOT=/opt/vcpkg
+
+# Dependencies are built before the source lands: vcpkg needs nothing but the
+# manifest, the project triplets and the overlay ports, so a game-code-only
+# change invalidates the layers below but this one stays cacheable, and the
+# binary cache at its default location answers the project build's ports
+# instantly afterwards.
+WORKDIR /deps
+
+COPY vcpkg.json ./
+
+COPY cmake ./cmake
+
+RUN --mount=type=cache,target=/root/.cache/vcpkg/archives \
+    --mount=type=cache,target=/opt/vcpkg/downloads \
+    "$VCPKG_ROOT/vcpkg" install \
+        --triplet x64-linux-static \
+        --overlay-ports=cmake/overlay-ports \
+        --overlay-triplets=cmake/triplets
 
 COPY . /src
 
@@ -136,5 +115,12 @@ RUN chmod 0755 /usr/local/bin/manotete-entrypoint
 USER 1000:1000
 
 WORKDIR /home/manotete
+
+# The room server is UDP-only, so no TCP probe can ask whether it serves, and
+# the image ships no socket-listing tools; the entrypoint exec's the game as
+# PID 1, so a live manotete process is exactly the liveness a health check can
+# verify (a hung import before the exec keeps the probe failing).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD sh -c 'for p in /proc/[0-9]*; do [ "$(cat "$p/comm" 2> /dev/null)" = "manotete" ] && exit 0; done; exit 1'
 
 ENTRYPOINT ["/usr/local/bin/manotete-entrypoint"]

@@ -18,8 +18,8 @@ struct clip;
 } // namespace manotete::engine::media
 
 namespace manotete::game::recording::playback_detail {
-/** Decoded voice clips by file path, bounded so a replay never holds every
-    utterance of a long recording in memory. */
+/// Decoded voice clips by file path, bounded so a replay never holds every
+/// utterance of a long recording in memory.
 class voice_clip_cache {
   public:
     voice_clip_cache();
@@ -40,15 +40,15 @@ class voice_clip_cache {
     std::unique_ptr<impl> impl_;
 };
 
-/** One finished voice decode; the timeline and the history panel both collect
-    these from the shared sink. */
+/// One finished voice decode; the timeline and the history panel both collect
+/// these from the shared sink.
 struct voice_decode_result {
     bool ok = false;
 
-    /** The clip was trimmed for playback at the seek target already. */
+    /// The clip was trimmed for playback at the seek target already.
     bool for_seek = false;
 
-    /** This decode serves the history panel rather than the timeline. */
+    /// This decode serves the history panel rather than the timeline.
     bool history = false;
 
     std::size_t event = 0;
@@ -57,15 +57,15 @@ struct voice_decode_result {
     std::shared_ptr<const engine::media::clip> clip;
 };
 
-/** What the workers deposit and the main thread collects. */
+/// What the workers deposit and the main thread collects.
 struct voice_decode_sink {
     std::mutex mutex;
     std::deque<std::shared_ptr<voice_decode_result>> results;
     std::shared_ptr<voice_clip_cache> cache;
 };
 
-/** Queues one decode on the worker pool; false when the pool already shut
-    down and took no job. */
+/// Queues one decode on the worker pool; false when the pool already shut
+/// down and took no job.
 bool submit_voice_decode(engine::core::task_pool &workers,
                          const std::shared_ptr<voice_decode_sink> &sink,
                          std::size_t event, std::uint64_t epoch,
@@ -73,12 +73,12 @@ bool submit_voice_decode(engine::core::task_pool &workers,
                          std::uint64_t offset_ms, bool history = false,
                          std::uint32_t utterance = 0);
 
-/** Takes every finished decode at once, so the caller dispatches them without
-    holding the sink lock. */
+/// Takes every finished decode at once, so the caller dispatches them without
+/// holding the sink lock.
 std::deque<std::shared_ptr<voice_decode_result>>
 take_decode_results(const std::shared_ptr<voice_decode_sink> &sink);
 
-/** Puts decodes the caller did not consume back into the sink. */
+/// Puts decodes the caller did not consume back into the sink.
 void append_decode_results(
     const std::shared_ptr<voice_decode_sink> &sink,
     const std::deque<std::shared_ptr<voice_decode_result>> &results);

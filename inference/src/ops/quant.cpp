@@ -23,23 +23,23 @@ std::uint32_t quant_fp32_to_bits(float value) {
 } // namespace
 
 float fp16_to_fp32(std::uint16_t value) {
-    const std::uint32_t w = static_cast<std::uint32_t>(value) << 16u;
+    const std::uint32_t w = static_cast<std::uint32_t>(value) << 16U;
     const std::uint32_t sign = w & UINT32_C(0x80000000);
     const std::uint32_t two_w = w + w;
 
-    const std::uint32_t exp_offset = UINT32_C(0xE0) << 23u;
+    const std::uint32_t exp_offset = UINT32_C(0xE0) << 23U;
     const float exp_scale = quant_fp32_from_bits(UINT32_C(0x7800000));
 
     const float normalized_value =
-        quant_fp32_from_bits((two_w >> 4u) + exp_offset) * exp_scale;
+        quant_fp32_from_bits((two_w >> 4U) + exp_offset) * exp_scale;
 
-    const std::uint32_t magic_mask = UINT32_C(126) << 23u;
-    const float magic_bias = 0.5f;
+    const std::uint32_t magic_mask = UINT32_C(126) << 23U;
+    const float magic_bias = 0.5F;
 
     const float denormalized_value =
-        quant_fp32_from_bits((two_w >> 17u) | magic_mask) - magic_bias;
+        quant_fp32_from_bits((two_w >> 17U) | magic_mask) - magic_bias;
 
-    const std::uint32_t denormalized_cutoff = UINT32_C(1) << 27u;
+    const std::uint32_t denormalized_cutoff = UINT32_C(1) << 27U;
 
     const std::uint32_t result =
         sign |
@@ -60,14 +60,14 @@ std::uint16_t fp32_to_fp16(float value) {
 
     bias = std::max(bias, UINT32_C(0x71000000));
 
-    base = quant_fp32_from_bits((bias >> 1u) + UINT32_C(0x07800000)) + base;
+    base = quant_fp32_from_bits((bias >> 1U) + UINT32_C(0x07800000)) + base;
     const std::uint32_t bits = quant_fp32_to_bits(base);
-    const std::uint32_t exp_bits = (bits >> 13u) & UINT32_C(0x00007C00);
+    const std::uint32_t exp_bits = (bits >> 13U) & UINT32_C(0x00007C00);
     const std::uint32_t mantissa_bits = bits & UINT32_C(0x00000FFF);
     const std::uint32_t nonsign = exp_bits + mantissa_bits;
 
     return static_cast<std::uint16_t>(
-        (sign >> 16u) |
+        (sign >> 16U) |
         (shl1_w > UINT32_C(0xFF000000) ? UINT16_C(0x7E00) : nonsign));
 }
 
@@ -77,10 +77,10 @@ void quant_scale_min_k4(int index, const std::uint8_t *scales,
 
     if (index < 4) {
         *out.scale =
-            static_cast<std::uint8_t>(*std::next(scales, offset) & 63u);
+            static_cast<std::uint8_t>(*std::next(scales, offset) & 63U);
 
         *out.min =
-            static_cast<std::uint8_t>(*std::next(scales, offset + 4) & 63u);
+            static_cast<std::uint8_t>(*std::next(scales, offset + 4) & 63U);
     } else {
         const auto cur = static_cast<std::uint32_t>(*std::next(scales, offset));
 
@@ -91,10 +91,10 @@ void quant_scale_min_k4(int index, const std::uint8_t *scales,
             static_cast<std::uint32_t>(*std::next(scales, offset + 4));
 
         *out.scale =
-            static_cast<std::uint8_t>((next & 0xFu) | ((prev >> 6u) << 4u));
+            static_cast<std::uint8_t>((next & 0xFU) | ((prev >> 6U) << 4U));
 
         *out.min =
-            static_cast<std::uint8_t>((next >> 4u) | ((cur >> 6u) << 4u));
+            static_cast<std::uint8_t>((next >> 4U) | ((cur >> 6U) << 4U));
     }
 }
 
@@ -183,14 +183,14 @@ int dequantize_q4_k(const void *blocks, std::uint64_t element_count,
             const float d2 = d * static_cast<float>(sc);
             const float m2 = min * static_cast<float>(m);
 
-            const std::size_t nibbles = static_cast<std::size_t>(j / 64) * 32u;
+            const std::size_t nibbles = static_cast<std::size_t>(j / 64) * 32U;
 
-            for (const std::uint8_t byte : q.subspan(nibbles, 32u)) {
-                *out_cursor++ = (d1 * static_cast<float>(byte & 0xFu)) - m1;
+            for (const std::uint8_t byte : q.subspan(nibbles, 32U)) {
+                *out_cursor++ = (d1 * static_cast<float>(byte & 0xFU)) - m1;
             }
 
-            for (const std::uint8_t byte : q.subspan(nibbles, 32u)) {
-                *out_cursor++ = (d2 * static_cast<float>(byte >> 4u)) - m2;
+            for (const std::uint8_t byte : q.subspan(nibbles, 32U)) {
+                *out_cursor++ = (d2 * static_cast<float>(byte >> 4U)) - m2;
             }
 
             is += 2;
@@ -229,41 +229,41 @@ int dequantize_q6_k(const void *blocks, std::uint64_t element_count,
         const std::span<const std::int8_t> sc{block.scales};
 
         for (std::size_t n = 0; n != static_cast<std::size_t>(quant_group_size);
-             n += 128u) {
-            const std::span<const std::uint8_t> lo = ql.subspan(n / 2u, 32u);
+             n += 128U) {
+            const std::span<const std::uint8_t> lo = ql.subspan(n / 2U, 32U);
 
             const std::span<const std::uint8_t> hi =
-                ql.subspan((n / 2u) + 32u, 32u);
+                ql.subspan((n / 2U) + 32U, 32U);
 
-            const std::span<const std::uint8_t> nib = qh.subspan(n / 4u, 32u);
-            const std::span<const std::int8_t> scales = sc.subspan(n / 16u, 8u);
-            const std::span<float> o = result.subspan(n, 128u);
+            const std::span<const std::uint8_t> nib = qh.subspan(n / 4U, 32U);
+            const std::span<const std::int8_t> scales = sc.subspan(n / 16U, 8U);
+            const std::span<float> o = result.subspan(n, 128U);
 
             auto o0 = o.begin();
-            auto o1 = o.subspan(32u, 32u).begin();
-            auto o2 = o.subspan(64u, 32u).begin();
-            auto o3 = o.subspan(96u, 32u).begin();
+            auto o1 = o.subspan(32U, 32U).begin();
+            auto o2 = o.subspan(64U, 32U).begin();
+            auto o3 = o.subspan(96U, 32U).begin();
 
-            for (std::size_t l = 0; l != 32u; ++l) {
-                const std::size_t is = l / 16u;
+            for (std::size_t l = 0; l != 32U; ++l) {
+                const std::size_t is = l / 16U;
 
                 const auto q0 =
-                    static_cast<std::uint32_t>(lo.subspan(l, 1u).front());
+                    static_cast<std::uint32_t>(lo.subspan(l, 1U).front());
 
                 const auto q32 =
-                    static_cast<std::uint32_t>(hi.subspan(l, 1u).front());
+                    static_cast<std::uint32_t>(hi.subspan(l, 1U).front());
 
                 const auto h =
-                    static_cast<std::uint32_t>(nib.subspan(l, 1u).front());
+                    static_cast<std::uint32_t>(nib.subspan(l, 1U).front());
 
-                const std::uint32_t u1 = (q0 & 0xFu) | ((h & 3u) << 4u);
+                const std::uint32_t u1 = (q0 & 0xFU) | ((h & 3U) << 4U);
 
                 const std::uint32_t u2 =
-                    (q32 & 0xFu) | (((h >> 2u) & 3u) << 4u);
+                    (q32 & 0xFU) | (((h >> 2U) & 3U) << 4U);
 
-                const std::uint32_t u3 = (q0 >> 4u) | (((h >> 4u) & 3u) << 4u);
+                const std::uint32_t u3 = (q0 >> 4U) | (((h >> 4U) & 3U) << 4U);
 
-                const std::uint32_t u4 = (q32 >> 4u) | (((h >> 6u) & 3u) << 4u);
+                const std::uint32_t u4 = (q32 >> 4U) | (((h >> 6U) & 3U) << 4U);
 
                 const int q1 = static_cast<int>(u1) - 32;
                 const int q2 = static_cast<int>(u2) - 32;
@@ -271,19 +271,19 @@ int dequantize_q6_k(const void *blocks, std::uint64_t element_count,
                 const int q4 = static_cast<int>(u4) - 32;
 
                 const float c0 =
-                    d * static_cast<float>(scales.subspan(is * 2u, 1u).front());
+                    d * static_cast<float>(scales.subspan(is * 2U, 1U).front());
 
                 const float c2 =
                     d * static_cast<float>(
-                            scales.subspan((is * 2u) + 1u, 1u).front());
+                            scales.subspan((is * 2U) + 1U, 1U).front());
 
                 const float c4 =
                     d * static_cast<float>(
-                            scales.subspan((is * 2u) + 2u, 1u).front());
+                            scales.subspan((is * 2U) + 2U, 1U).front());
 
                 const float c6 =
                     d * static_cast<float>(
-                            scales.subspan((is * 2u) + 3u, 1u).front());
+                            scales.subspan((is * 2U) + 3U, 1U).front());
 
                 *o0++ = c0 * static_cast<float>(q1);
                 *o1++ = c2 * static_cast<float>(q2);

@@ -1,7 +1,10 @@
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <ranges>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <SDL3/SDL.h>
 
@@ -9,6 +12,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/moderation.h"
+#include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
 
@@ -42,9 +46,9 @@ void handle_broadcast(server_state &state, server_peer &peer,
     wire_copy(message.text, text);
     state.broadcast(msg::Broadcast, &message, sizeof(message), true);
 
-    /** A broadcast is a room-wide utterance: it ignores every scene's existing
-        cooldown, yet opens the same one everywhere, so each scene can reject
-        the utterance that would immediately follow it. */
+    // A broadcast is a room-wide utterance: it ignores every scene's existing
+    // cooldown, yet opens the same one everywhere, so each scene can reject
+    // the utterance that would immediately follow it.
     const std::uint64_t now = SDL_GetTicks();
 
     std::ranges::fill(state.cooldown_until, now + server_chat_cooldown_ms);
@@ -53,12 +57,22 @@ void handle_broadcast(server_state &state, server_peer &peer,
         const std::size_t scene_count =
             std::min<std::size_t>(map_data->scenes.size(), max_scenes);
 
+        // One packet for every scene's fresh cooldown: a per-scene stream made
+        // an admin broadcast a burst of messages on the reliable channel.
+        std::vector<message_cooldown> cooldowns;
+
+        cooldowns.reserve(scene_count);
+
         for (std::size_t scene = 0; scene < scene_count; ++scene) {
             message_cooldown cooldown{};
             cooldown.scene = static_cast<std::int32_t>(scene);
             cooldown.remaining_ms = server_chat_cooldown_ms;
-            state.broadcast(msg::Cooldown, &cooldown, sizeof(cooldown), true);
+            cooldowns.push_back(cooldown);
         }
+
+        std::vector<std::uint8_t> packet;
+        encode_cooldown_batch(cooldowns, packet);
+        state.broadcast(msg::Cooldown, packet.data(), packet.size(), true);
     }
 
     bot_hear_broadcast(state, text);

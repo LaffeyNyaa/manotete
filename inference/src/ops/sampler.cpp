@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <random>
+#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -28,8 +29,8 @@ bool compare_candidate(const candidate &left, const candidate &right) {
 
 bool penalties_disabled(const sampler_params &params) {
     return params.penalty_last_n == 0 ||
-           (params.penalty_repeat == 1.0f && params.penalty_freq == 0.0f &&
-            params.penalty_present == 0.0f);
+           (params.penalty_repeat == 1.0F && params.penalty_freq == 0.0F &&
+            params.penalty_present == 0.0F);
 }
 } // namespace
 
@@ -43,8 +44,8 @@ struct sampler::impl {
     explicit impl(const sampler_params &init_params)
         : params(init_params), rng(init_params.seed),
           candidates(init_params.vocab_size),
-          counts(init_params.vocab_size, 0u), penalized(init_params.vocab_size),
-          stamps(init_params.vocab_size, 0u) {
+          counts(init_params.vocab_size, 0U), penalized(init_params.vocab_size),
+          stamps(init_params.vocab_size, 0U) {
         if (init_params.penalty_last_n > 0) {
             ring.resize(static_cast<std::size_t>(init_params.penalty_last_n));
         }
@@ -87,7 +88,7 @@ sampler &sampler::operator=(sampler &&other) noexcept = default;
 
 void sampler::reset() {
     impl &chain = *impl_;
-    std::ranges::fill(chain.counts, 0u);
+    std::ranges::fill(chain.counts, 0U);
     chain.ring_head = 0;
     chain.ring_count = 0;
     chain.selected = -1;
@@ -104,9 +105,9 @@ double sampler::impl::uniform() {
 }
 
 void sampler::impl::apply_penalties() {
-    if (++stamp_epoch == 0u) {
-        std::ranges::fill(stamps, 0u);
-        stamp_epoch = 1u;
+    if (++stamp_epoch == 0U) {
+        std::ranges::fill(stamps, 0U);
+        stamp_epoch = 1U;
     }
 
     const std::size_t capacity = ring.size();
@@ -123,7 +124,7 @@ void sampler::impl::apply_penalties() {
 
         const std::uint32_t count = counts.at(index);
 
-        if (penalized.at(index) <= 0.0f) {
+        if (penalized.at(index) <= 0.0F) {
             penalized.at(index) *= params.penalty_repeat;
         } else {
             penalized.at(index) /= params.penalty_repeat;
@@ -148,7 +149,7 @@ void sampler::impl::apply_top_k(const float *logits) {
             candidates.at(i) = candidate{
                 .id = static_cast<std::int32_t>(i),
                 .logit = *lc++,
-                .p = 0.0f,
+                .p = 0.0F,
             };
         }
 
@@ -166,7 +167,7 @@ void sampler::impl::apply_top_k(const float *logits) {
         candidates.at(i) = candidate{
             .id = static_cast<std::int32_t>(i),
             .logit = *lc++,
-            .p = 0.0f,
+            .p = 0.0F,
         };
     }
 
@@ -180,7 +181,7 @@ void sampler::impl::apply_top_k(const float *logits) {
         const candidate next{
             .id = static_cast<std::int32_t>(i),
             .logit = *lc++,
-            .p = 0.0f,
+            .p = 0.0F,
         };
 
         if (compare_candidate(next, *begin)) {
@@ -195,7 +196,7 @@ void sampler::impl::apply_top_k(const float *logits) {
 }
 
 void sampler::impl::apply_top_p() {
-    if (params.top_p >= 1.0f || size == 0) {
+    if (params.top_p >= 1.0F || size == 0) {
         return;
     }
 
@@ -205,7 +206,7 @@ void sampler::impl::apply_top_p() {
     const float max =
         std::ranges::max_element(chain, {}, &candidate::logit)->logit;
 
-    float cum_sum = 0.0f;
+    float cum_sum = 0.0F;
 
     for (candidate &cell : chain) {
         cell.p = std::exp(cell.logit - max);
@@ -218,15 +219,15 @@ void sampler::impl::apply_top_p() {
 
     std::ranges::sort(chain, compare_candidate<candidate>);
 
-    float sum = 0.0f;
+    float sum = 0.0F;
     std::uint32_t last_idx = limit;
     std::uint32_t kept = 0;
 
     for (const candidate &cell : chain) {
         sum += cell.p;
 
-        if (sum >= params.top_p && (kept + 1u) >= params.top_p_min_keep) {
-            last_idx = kept + 1u;
+        if (sum >= params.top_p && (kept + 1U) >= params.top_p_min_keep) {
+            last_idx = kept + 1U;
             break;
         }
 
@@ -237,7 +238,7 @@ void sampler::impl::apply_top_p() {
 }
 
 void sampler::impl::apply_temp() {
-    if (params.temperature <= 0.0f) {
+    if (params.temperature <= 0.0F) {
         std::uint32_t max_i = 0;
         float max_l = candidates.at(0).logit;
 
@@ -274,7 +275,7 @@ void sampler::impl::apply_dist() {
         // The draw is thrown away but keeps the stream aligned with the
         // reference chain, which always draws before it looks at candidates.
         (void)uniform();
-        chain.front().p = 1.0f;
+        chain.front().p = 1.0F;
         return;
     }
 

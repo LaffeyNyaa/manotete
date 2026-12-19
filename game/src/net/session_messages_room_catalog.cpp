@@ -11,22 +11,24 @@
 #include <utility>
 #include <vector>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/core/sha256.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/data/library_index.h"
 #include "manotete/game/net/protocol.h"
+#include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_room_routes.h"
 
 namespace manotete::game::net {
 namespace {
-/** Takes one catalogued resource into the local store. A file this machine
-    provides is always read from its own directory, never from a cached copy of
-    the same bytes: the voice work counts prepared samples by path, so a second
-    path for one sample would clone that sample twice. */
+/// Takes one catalogued resource into the local store. A file this machine
+/// provides is always read from its own directory, never from a cached copy of
+/// the same bytes: the voice work counts prepared samples by path, so a second
+/// path for one sample would clone that sample twice.
 void resolve_catalog_entry(session &session_data,
                            const message_catalog_entry &entry) {
     if (entry.kind > static_cast<std::uint8_t>(resource_kind::ScriptVoice)) {
@@ -52,9 +54,9 @@ void resolve_catalog_entry(session &session_data,
         return;
     }
 
-    /** Only a resource the room's server already holds may be requested; the
-        rest can only be uploaded first, and asking for them would just be
-        ignored. A later readiness notice flips this on. */
+    // Only a resource the room's server already holds may be requested; the
+    // rest can only be uploaded first, and asking for them would just be
+    // ignored. A later readiness notice flips this on.
     resource->fetchable = entry.available != 0;
 
     const bool provided_here =
@@ -72,8 +74,8 @@ void resolve_catalog_entry(session &session_data,
         }
     }
 
-    /** A manual import of the same content already sits in this machine's
-        library, so the room reads that file instead of downloading a copy. */
+    // A manual import of the same content already sits in this machine's
+    // library, so the room reads that file instead of downloading a copy.
     if (!resource->available && session_data.library != nullptr &&
         session_data.library->ready()) {
         engine::core::sha256_digest digest;
@@ -95,12 +97,12 @@ void resolve_catalog_entry(session &session_data,
     }
 }
 
-/** Resolves a ResourcePart's hash to the store entry that still needs those
-    bytes. Identical content may be catalogued under more than one owner or
-    name, and two names with different extensions resolve to different cache
-    files, so a copy can still be missing after another one finished; the
-    transfer goes to the copy already receiving it, or else to the first copy
-    that is still missing. Returns nothing when every copy is present. */
+/// Resolves a ResourcePart's hash to the store entry that still needs those
+/// bytes. Identical content may be catalogued under more than one owner or
+/// name, and two names with different extensions resolve to different cache
+/// files, so a copy can still be missing after another one finished; the
+/// transfer goes to the copy already receiving it, or else to the first copy
+/// that is still missing. Returns nothing when every copy is present.
 std::optional<int> chunk_target(const session &session_data,
                                 engine::core::const_byte_span hash) {
     std::optional<int> missing;
@@ -127,9 +129,23 @@ std::optional<int> chunk_target(const session &session_data,
     return missing;
 }
 
-void apply_catalog_entry(session &session_data,
-                         const message_catalog_entry &entry) {
-    resolve_catalog_entry(session_data, entry);
+/// Takes the rows of one batched catalog packet. The room ships its catalog as
+/// runs of these, so the burst a join used to make — one reliable message per
+/// row — collapses into a handful, while each row still resolves on its own.
+void apply_catalog_batch(session &session_data, const void *data,
+                         std::size_t size) {
+    std::vector<message_catalog_entry> batch;
+
+    const engine::core::const_byte_span bytes{
+        static_cast<const std::byte *>(data), size};
+
+    if (!decode_catalog_batch(bytes, batch)) {
+        return;
+    }
+
+    for (const message_catalog_entry &entry : batch) {
+        resolve_catalog_entry(session_data, entry);
+    }
 }
 
 void apply_catalog_end(session &session_data, [[maybe_unused]] const void *data,
@@ -166,28 +182,33 @@ void apply_upload_request(session &session_data,
     session *owner = &session_data;
     session_data.upload_loading = true;
 
-    /** The file is read and re-hashed away from the frame loop: the room
-        gets its answer only after the bytes proved they still are what was
-        offered. */
-    const bool submitted = session_data.hashes->submit([owner, job] {
-        try {
-            job->data = engine::platform::file::read(job->path);
-        } catch (const std::exception &) {
-            job->data.clear();
-        }
+    // The file is read and re-hashed away from the frame loop: the room
+    // gets its answer only after the bytes proved they still are what was
+    // offered.
+    const bool submitted = session_data.hashes->submit({
+        .work =
+            [owner, job] {
+                try {
+                    job->data = engine::platform::file::read(job->path);
+                } catch (const std::exception &) {
+                    job->data.clear();
+                }
 
-        job->read = !job->data.empty();
+                job->read = !job->data.empty();
 
-        if (job->read) {
-            const engine::core::sha256_digest digest =
-                engine::core::sha256(job->data.data(), job->data.size());
+                if (job->read) {
+                    const engine::core::sha256_digest digest =
+                        engine::core::sha256(job->data.data(),
+                                             job->data.size());
 
-            std::memcpy(job->digest.data(), digest.data(), hash_size);
-        }
+                    std::memcpy(job->digest.data(), digest.data(), hash_size);
+                }
 
-        const std::scoped_lock lock(owner->upload_mutex);
+                const std::scoped_lock lock(owner->upload_mutex);
 
-        owner->upload_done.push_back(job);
+                owner->upload_done.push_back(job);
+            },
+        .discard = {},
     });
 
     if (!submitted) {
@@ -211,10 +232,10 @@ void apply_resource_ready(session &session_data,
     }
 }
 
-/** The chunk's bytes travel after the fixed header, so the body length must
-   have been read as a separate span: a packet shorter than the header carries
-   no chunk fields at all, and the payload length must equal the byte count the
-    sender wrote. */
+/// The chunk's bytes travel after the fixed header, so the body length must
+/// have been read as a separate span: a packet shorter than the header carries
+/// no chunk fields at all, and the payload length must equal the byte count the
+/// sender wrote.
 void apply_resource_part(session &session_data,
                          const message_resource_part &part,
                          const std::uint8_t *body, std::size_t body_size) {
@@ -272,15 +293,14 @@ void apply_resource_part(session &session_data,
     }
 }
 
-/** The catalog, upload and resource messages this client applies, keyed by wire
-    value; the room dispatch asks this table first and keeps looking when the
-    type belongs to another group. */
+/// The catalog, upload and resource messages this client applies, keyed by wire
+/// value; the room dispatch asks this table first and keeps looking when the
+/// type belongs to another group.
 constexpr std::array<room_route, 7> catalog_routes = {
     {
         {
             .type = msg::CatalogEntry,
-            .handler =
-                room_trampoline<message_catalog_entry, apply_catalog_entry>,
+            .handler = apply_catalog_batch,
         },
         {.type = msg::CatalogEnd, .handler = apply_catalog_end},
         {

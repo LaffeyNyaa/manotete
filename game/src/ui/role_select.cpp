@@ -3,7 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "manotete/engine/gpu/renderer.h"
@@ -85,7 +87,7 @@ void draw_summary(frame_state &frame, const net::session &current,
     }
 }
 
-/** The colour a role card tints its name with. */
+/// The colour a role card tints its name with.
 engine::ui::color role_tint(const net::playable_role &role) {
     return {
         .r = role.color.at(0),
@@ -95,7 +97,7 @@ engine::ui::color role_tint(const net::playable_role &role) {
     };
 }
 
-/** The texture of a role preview, empty until it is uploaded. */
+/// The texture of a role preview, empty until it is uploaded.
 image role_image(core::state &game, const net::playable_role &role) {
     image result;
 
@@ -124,6 +126,106 @@ void claim(core::state &game, const net::playable_role &role) {
     play::reset(game);
     core::set_screen(game, core::screen::Loading);
 }
+
+/// The role POD carries no equality of its own and its header is outside this
+/// task, so the cache's change test is spelled out here.
+bool same_role(const net::playable_role &left,
+               const net::playable_role &right) {
+    return left.id == right.id && left.name == right.name &&
+           left.color == right.color && left.preview == right.preview &&
+           left.preview_hash == right.preview_hash &&
+           left.local_index == right.local_index &&
+           left.resource_owner == right.resource_owner &&
+           left.has_local == right.has_local &&
+           left.has_preview_hash == right.has_preview_hash &&
+           left.unique == right.unique && left.taken == right.taken;
+}
+
+bool same_roles(const std::vector<net::playable_role> &left,
+                const std::vector<net::playable_role> &right) {
+    return left.size() == right.size() &&
+           std::equal(left.begin(), left.end(), right.begin(), same_role);
+}
+
+/// The catalog behind the grid changes only when a room event rewrites it, so
+/// the frame re-verifies a cached copy instead of rebuilding it, and the card
+/// descriptors live in storage the grid reuses.
+struct role_grid_cache {
+    static role_grid_cache &instance() {
+        static role_grid_cache cache;
+        return cache;
+    }
+
+    const std::vector<net::playable_role> &synced_roles(core::state &game) {
+        if (const auto *catalog = catalog_source(game); catalog != nullptr) {
+            if (!same_roles(*catalog, cached_roles)) {
+                cached_roles = *catalog;
+            }
+
+            return cached_roles;
+        }
+
+        const net::session *current = game.session.get();
+
+        const std::uint32_t self_owner =
+            current != nullptr ? current->self_id : 0;
+
+        const std::size_t count = game.data->characters().size();
+
+        if (current != session || self_owner != owner || count != characters ||
+            game.package_revision != revision) {
+            session = current;
+            owner = self_owner;
+            characters = count;
+            revision = game.package_revision;
+            cached_roles = net::playable_roles(game);
+        }
+
+        return cached_roles;
+    }
+
+    std::vector<card_view> &
+    refresh_cards(core::state &game,
+                  const std::vector<net::playable_role> &roles) {
+        cards.clear();
+        cards.reserve(roles.size());
+
+        for (const net::playable_role &role : roles) {
+            const image asset = role_image(game, role);
+
+            card_view card;
+
+            card.name = role.name;
+            card.image = asset.texture;
+            card.image_aspect = asset.aspect();
+            card.fit = card_fit::Contain;
+            card.name_tint = role_tint(role);
+            card.disabled = role.taken;
+
+            cards.push_back(card);
+        }
+
+        return cards;
+    }
+
+    /// A host client keeps the authoritative catalog on the session, where the
+    /// UI can read it without the by-value rebuild.
+    static const std::vector<net::playable_role> *
+    catalog_source(core::state &game) {
+        if (game.session != nullptr && game.session->host_characters) {
+            return &game.session->role_catalog;
+        }
+
+        return nullptr;
+    }
+
+    const net::session *session = nullptr;
+    std::uint32_t owner = 0;
+    std::size_t characters = 0;
+    std::size_t revision = 0;
+    std::vector<net::playable_role> cached_roles;
+    std::vector<card_view> cards;
+};
 } // namespace
 
 void draw_role_select(core::state &game) {
@@ -189,7 +291,8 @@ void draw_role_select(core::state &game) {
 
     const float frame_inset = theme::stroke + scroll_padding;
 
-    const std::vector<net::playable_role> roles = net::playable_roles(game);
+    const std::vector<net::playable_role> &roles =
+        role_grid_cache::instance().synced_roles(game);
 
     const float full_width = scroll.w - (frame_inset * 2.0F);
 
@@ -228,24 +331,8 @@ void draw_role_select(core::state &game) {
     const float offset =
         engine::ui::scroll_area(frame, scroll_id, scroll, grid_height);
 
-    std::vector<card_view> cards;
-
-    cards.reserve(roles.size());
-
-    for (const net::playable_role &role : roles) {
-        const image asset = role_image(game, role);
-
-        card_view card;
-
-        card.name = role.name;
-        card.image = asset.texture;
-        card.image_aspect = asset.aspect();
-        card.fit = card_fit::Contain;
-        card.name_tint = role_tint(role);
-        card.disabled = role.taken;
-
-        cards.push_back(card);
-    }
+    std::vector<card_view> &cards =
+        role_grid_cache::instance().refresh_cards(game, roles);
 
     const card_grid_result grid_result =
         draw_card_grid(frame, "role-card",
@@ -257,8 +344,8 @@ void draw_role_select(core::state &game) {
                        },
                        cards, "", style);
 
-    if (grid_result.pressed != no_card) {
-        claim(game, roles.at(grid_result.pressed));
+    if (grid_result.pressed.has_value()) {
+        claim(game, roles.at(*grid_result.pressed));
     }
 
     if (roles.empty()) {

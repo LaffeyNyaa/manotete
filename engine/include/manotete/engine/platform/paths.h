@@ -6,16 +6,15 @@
 #include <string_view>
 
 namespace manotete::engine::platform {
-/** The per-user writable directory; empty when the platform cannot provide
-    one. Nothing is created, so callers still have to make their own
-    subdirectories. */
+/// The per-user writable directory; empty when the platform cannot provide
+/// one. Nothing is created, so callers still have to make their own
+/// subdirectories.
 std::string pref_directory();
 
-/** Locates the asset directory and the per-user writable directory. */
+/// Locates the asset directory and the per-user writable directory.
 class paths {
   public:
-    /** Throws std::runtime_error when the writable directory cannot be set up.
-     */
+    /// Throws std::runtime_error when the writable directory cannot be set up.
     paths();
 
     ~paths();
@@ -24,13 +23,13 @@ class paths {
     paths(paths &&) = delete;
     paths &operator=(paths &&) = delete;
 
-    /** Writable directory for saves, settings and caches. */
+    /// Writable directory for saves, settings and caches.
     [[nodiscard]] const std::string &user() const;
 
-    /** Read-only directory holding game assets. */
+    /// Read-only directory holding game assets.
     [[nodiscard]] const std::string &assets() const;
 
-    /** Joins a relative path onto the writable directory. */
+    /// Joins a relative path onto the writable directory.
     [[nodiscard]] std::string user_join(std::string_view path) const;
 
   private:

@@ -9,6 +9,7 @@
 #include <mutex>
 #include <numeric>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -31,7 +32,7 @@
 
 namespace manotete::game::net {
 namespace {
-/** The script with one display name in the host's library, or nullptr. */
+/// The script with one display name in the host's library, or nullptr.
 const data::script_document *library_script(const server_state &state,
                                             std::string_view name) {
     if (state.owner == nullptr || state.owner->game == nullptr ||
@@ -49,8 +50,8 @@ const data::script_document *library_script(const server_state &state,
     return nullptr;
 }
 
-/** The map one script binds its scenes to, or nullptr when the library lost
-    it. A script without a map still plays as text on a black stage. */
+/// The map one script binds its scenes to, or nullptr when the library lost
+/// it. A script without a map still plays as text on a black stage.
 const data::map *library_map(const server_state &state,
                              std::string_view map_id) {
     if (map_id.empty()) {
@@ -66,8 +67,8 @@ const data::map *library_map(const server_state &state,
     return nullptr;
 }
 
-/** Appends one file the room must publish for a script, skipping a rel two
-    lines share so a sprite transfers once. */
+/// Appends one file the room must publish for a script, skipping a rel two
+/// lines share so a sprite transfers once.
 void append_file(std::vector<script_publish_file> &files,
                  std::unordered_set<std::string> &seen, resource_kind kind,
                  std::string_view rel) {
@@ -81,8 +82,8 @@ void append_file(std::vector<script_publish_file> &files,
     files.push_back(std::move(file));
 }
 
-/** Appends the sprite of the expression one actor stands in; an actor whose
-    character left the library contributes nothing. */
+/// Appends the sprite of the expression one actor stands in; an actor whose
+/// character left the library contributes nothing.
 void append_actor_sprite(const server_state &state,
                          std::vector<script_publish_file> &files,
                          std::unordered_set<std::string> &seen,
@@ -105,8 +106,8 @@ void append_actor_sprite(const server_state &state,
     }
 }
 
-/** Appends what one script line carries: its recorded voice, if ready, and the
-    sprites of every actor standing in it. */
+/// Appends what one script line carries: its recorded voice, if ready, and the
+/// sprites of every actor standing in it.
 void append_script_line_files(const server_state &state,
                               std::vector<script_publish_file> &files,
                               std::unordered_set<std::string> &seen,
@@ -120,11 +121,11 @@ void append_script_line_files(const server_state &state,
     }
 }
 
-/** Every file a script needs on the clients: the document itself, the images
-    of its bound map's scenes, the music tracks its lines name, the sprites of
-    the actors it stands and the recorded voices it carries. Character JSON and
-    its voice sample stay behind, because the host resolves the name, the color
-    and the synthesis voice of every line itself. */
+/// Every file a script needs on the clients: the document itself, the images
+/// of its bound map's scenes, the music tracks its lines name, the sprites of
+/// the actors it stands and the recorded voices it carries. Character JSON and
+/// its voice sample stay behind, because the host resolves the name, the color
+/// and the synthesis voice of every line itself.
 std::vector<script_publish_file>
 script_files(const server_state &state, const data::script_document &script) {
     const data::store &store = *state.owner->game->data;
@@ -211,10 +212,10 @@ bool script_add(server_state &state, std::string_view name) {
 
     server_state *room = &state;
 
-    /** The task pool copies and destroys a submitted closure on a worker
-        where nothing may throw, so the batch travels as shared storage:
-        neither the script's name nor the file vector may live inside the
-        closure itself. */
+    // The task pool copies and destroys a submitted closure on a worker
+    // where nothing may throw, so the batch travels as shared storage:
+    // neither the script's name nor the file vector may live inside the
+    // closure itself.
     auto batch = std::make_shared<script_publish_batch>();
 
     batch->name = script->name;
@@ -222,52 +223,61 @@ bool script_add(server_state &state, std::string_view name) {
     batch->files = std::move(files);
 
     if (state.owner->hashes == nullptr ||
-        !state.owner->hashes->submit([room, batch] {
-            /** The worker thread has no caller to unwind into, so nothing it
-                runs may escape here; a dropped batch leaves the publish entry
-                waiting, which the next republish replaces. */
-            try {
-                bool root_ok = true;
-
-                for (script_publish_file &file : batch->files) {
-                    if (!root_ok) {
-                        break;
-                    }
-
+        !state.owner->hashes->submit({
+            .work =
+                [room, batch] {
+                    // The worker thread has no caller to unwind into, so
+                    // nothing it runs may escape here; a dropped batch leaves
+                    // the publish entry waiting, which the next republish
+                    // replaces.
                     try {
-                        const std::optional<std::size_t> size =
-                            engine::platform::file::size(file.path);
+                        bool root_ok = true;
 
-                        if (size && *size != 0 &&
-                            static_cast<std::uint64_t>(*size) <=
-                                max_offer_bytes) {
-                            const engine::core::sha256_digest digest =
-                                engine::core::sha256_file(file.path);
+                        for (script_publish_file &file : batch->files) {
+                            if (!root_ok) {
+                                break;
+                            }
 
-                            std::ranges::copy(digest, file.digest.begin());
+                            try {
+                                const std::optional<std::size_t> size =
+                                    engine::platform::file::size(file.path);
 
-                            file.size = static_cast<std::uint32_t>(*size);
-                            file.ok = true;
+                                if (size && *size != 0 &&
+                                    static_cast<std::uint64_t>(*size) <=
+                                        max_offer_bytes) {
+                                    const engine::core::sha256_digest digest =
+                                        engine::core::sha256_file(file.path);
+
+                                    std::ranges::copy(digest,
+                                                      file.digest.begin());
+
+                                    file.size =
+                                        static_cast<std::uint32_t>(*size);
+
+                                    file.ok = true;
+                                }
+                            } catch (const std::exception &) {
+                                file.ok = false;
+                            }
+
+                            if (file.kind == resource_kind::ScriptJson &&
+                                !file.ok) {
+                                root_ok = false;
+                            }
                         }
-                    } catch (const std::exception &) {
-                        file.ok = false;
+
+                        const std::scoped_lock lock(room->script_publish_mutex);
+
+                        room->script_publish_done.push_back(std::move(*batch));
+                    } catch (...) {
+                        // A log call could itself throw on this worker, so
+                        // the batch records its own failure instead: a zero
+                        // generation names no live entry, so a half-built
+                        // batch is ignored even if it still reaches the queue.
+                        batch->generation = 0;
                     }
-
-                    if (file.kind == resource_kind::ScriptJson && !file.ok) {
-                        root_ok = false;
-                    }
-                }
-
-                const std::scoped_lock lock(room->script_publish_mutex);
-
-                room->script_publish_done.push_back(std::move(*batch));
-            } catch (...) {
-                /** A log call could itself throw on this worker, so the batch
-                    records its own failure instead: a zero generation names no
-                    live entry, so a half-built batch is ignored even if it
-                    still reaches the queue. */
-                batch->generation = 0;
-            }
+                },
+            .discard = {},
         })) {
         state.scripts.pop_back();
         return false;
@@ -287,9 +297,9 @@ void script_remove(server_state &state, std::string_view name) {
         script_stop(state, false);
     }
 
-    /** The catalog keeps the entries of a removed script: a peer that already
-        downloaded them may still hold a transfer, and the best a removal can
-        promise is that the room no longer plays it. */
+    // The catalog keeps the entries of a removed script: a peer that already
+    // downloaded them may still hold a transfer, and the best a removal can
+    // promise is that the room no longer plays it.
     std::erase_if(state.scripts, [name](const server_script &held) {
         return held.name == name;
     });
@@ -306,9 +316,9 @@ void collect_script_publishes(server_state &state) {
     for (script_publish_batch &batch : done) {
         server_script *script = held_script(state, batch.name);
 
-        /** A batch whose entry is gone, or whose entry a later add replaced,
-            belongs to a script the room no longer holds and registers
-            nowhere. */
+        // A batch whose entry is gone, or whose entry a later add replaced,
+        // belongs to a script the room no longer holds and registers
+        // nowhere.
         if (script == nullptr || script->generation != batch.generation) {
             continue;
         }
@@ -329,9 +339,9 @@ void collect_script_publishes(server_state &state) {
                 }
             }
         } catch (...) {
-            /** The registering pass runs on the main thread, so a throw here
-                would either leave the script unpublishable or escape into the
-                frame loop; the room drops it like any other failed file. */
+            // The registering pass runs on the main thread, so a throw here
+            // would either leave the script unpublishable or escape into the
+            // frame loop; the room drops it like any other failed file.
             published = false;
         }
 

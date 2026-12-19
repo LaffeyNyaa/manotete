@@ -16,8 +16,8 @@
 #include "manotete/game/video/timeline.h"
 
 namespace manotete::game::video::export_detail {
-/** Everything one running export owns; the free functions that drive it are
-    split across the module's sources. */
+/// Everything one running export owns; the free functions that drive it are
+/// split across the module's sources.
 struct export_job_state {
     std::unique_ptr<ui::script_state> preview;
     std::unique_ptr<encoder_worker> encoder;

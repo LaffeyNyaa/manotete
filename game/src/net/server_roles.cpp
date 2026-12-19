@@ -1,11 +1,13 @@
 #include <algorithm>
 #include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -23,7 +25,7 @@
 
 namespace manotete::game::net {
 namespace {
-/** The wire view of one room role. */
+/// The wire view of one room role.
 message_role_entry role_entry_of(const server_role &role) {
     message_role_entry entry{};
 
@@ -59,7 +61,7 @@ message_roles roles_payload(const server_state &state) {
     return payload;
 }
 
-/** The presence a room-owned role keeps in the map. */
+/// The presence a room-owned role keeps in the map.
 message_player presence_of(const server_role &role, std::int32_t scene) {
     message_player player{};
     player.id = role.virtual_id;
@@ -163,9 +165,9 @@ std::vector<message_player> standing_room(const server_state &state) {
         }
     }
 
-    /** A computer player holds its place in a group like any other presence:
-        it counts against the cap so a bot and two people already fill a group,
-        and it never carries a follow pointer, so it only ever anchors one. */
+    // A computer player holds its place in a group like any other presence:
+    // it counts against the cap so a bot and two people already fill a group,
+    // and it never carries a follow pointer, so it only ever anchors one.
     for (const server_bot &bot : state.bots) {
         if (bot_in_room(bot.status)) {
             room.push_back(bot.info);
@@ -176,10 +178,10 @@ std::vector<message_player> standing_room(const server_state &state) {
 }
 
 namespace {
-/** Hands the group `old_anchor` held over to `adopt`. Only a peer carries a
-    group pointer that can need rewriting: a room-owned presence and a computer
-    player are built standing on their own and only ever anchor a group, never
-    follow one. */
+/// Hands the group `old_anchor` held over to `adopt`. Only a peer carries a
+/// group pointer that can need rewriting: a room-owned presence and a computer
+/// player are built standing on their own and only ever anchor a group, never
+/// follow one.
 void standing_retarget(server_state &state, std::uint32_t departing,
                        std::uint32_t old_anchor, std::uint32_t adopt,
                        std::int32_t scene) {
@@ -207,12 +209,12 @@ bool standing_join(server_state &state, server_peer &moving,
 
     const std::uint32_t target_anchor = play::standing_anchor(target);
 
-    /** A computer player that took over a unique role's presence re-keyed that
-        group onto its own id while it still syncs its character, and the room
-        lists neither the bot nor the displaced presence until it enters. It
-        takes the role's scene on entry, the scene the whole group shares, so
-        standing it into the snapshot keeps the cap counting the body on its
-        way instead of letting a fourth member slip in meanwhile. */
+    // A computer player that took over a unique role's presence re-keyed that
+    // group onto its own id while it still syncs its character, and the room
+    // lists neither the bot nor the displaced presence until it enters. It
+    // takes the role's scene on entry, the scene the whole group shares, so
+    // standing it into the snapshot keeps the cap counting the body on its
+    // way instead of letting a fourth member slip in meanwhile.
     if (const server_bot *bot = bot_find(state, target_anchor);
         bot != nullptr && !bot_in_room(bot->status)) {
         message_player standing{};
@@ -254,10 +256,10 @@ void standing_leave(server_state &state, const message_player &departing) {
 std::int32_t spawn_scene(const server_state &state) {
     const data::map *map_data = server_map(state);
 
-    if (map_data != nullptr && map_data->spawn_scene >= 0 &&
-        static_cast<std::size_t>(map_data->spawn_scene) <
-            map_data->scenes.size()) {
-        return map_data->spawn_scene;
+    if (map_data != nullptr && map_data->spawn_scene.has_value() &&
+        std::cmp_less(*map_data->spawn_scene, map_data->scenes.size()) &&
+        *map_data->spawn_scene >= 0) {
+        return *map_data->spawn_scene;
     }
 
     return 0;
@@ -368,10 +370,10 @@ void roles_hold(server_state &state, server_role &role, server_peer &peer) {
 
     role.holder = peer.id;
 
-    /** The character's presence leaves the map, so the group standing on it
-        passes to the claiming player: that player enters the room with no group
-        pointer of its own, so it anchors the group it takes over and the
-       members never notice the hand-over beyond the name above the sprite. */
+    // The character's presence leaves the map, so the group standing on it
+    // passes to the claiming player: that player enters the room with no group
+    // pointer of its own, so it anchors the group it takes over and the
+    // members never notice the hand-over beyond the name above the sprite.
     for (server_peer &other : state.peers) {
         if (other.info.stand == role.virtual_id) {
             other.info.stand = peer.id;
@@ -391,10 +393,10 @@ void roles_release(server_state &state, server_role &role) {
         role.info.expression = peer->info.expression;
     }
 
-    /** The presence returns to the map exactly where its player stood, so it
-        takes the group over as its anchor and the members stay standing
-       together with the character instead of being released by the player's
-       departure. */
+    // The presence returns to the map exactly where its player stood, so it
+    // takes the group over as its anchor and the members stay standing
+    // together with the character instead of being released by the player's
+    // departure.
     for (server_peer &other : state.peers) {
         if (other.info.stand == role.holder) {
             other.info.stand = role.virtual_id;

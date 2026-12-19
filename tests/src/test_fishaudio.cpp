@@ -1,7 +1,8 @@
-﻿#include <algorithm>
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>

@@ -118,7 +118,7 @@ engine::ui::text_input_result password_field(frame_state &frame, widget_id id,
 
 namespace dropdown_detail {
 void clamp_selected(dropdown_state &state, std::size_t count) {
-    if (state.selected < 0 || std::cmp_greater_equal(state.selected, count)) {
+    if (!state.selected.has_value() || *state.selected >= count) {
         state.selected = 0;
     }
 }
@@ -131,7 +131,7 @@ void field_value(frame_state &frame, widget_id id, const rect &value_box,
 }
 } // namespace dropdown_detail
 
-int dropdown_animated(
+std::optional<std::size_t> dropdown_animated(
     frame_state &frame, widget_id id, const rect &value_box,
     const std::shared_ptr<const std::vector<std::string>> &options,
     dropdown_state &state, float opacity) {
@@ -143,16 +143,17 @@ int dropdown_animated(
          selected = state.selected](float reveal, bool appear) {
             frame.popups.emplace_back([&frame, id, value_box, options, reveal,
                                        opacity, selected, appear] {
-                engine::ui::dropdown_panel(
-                    frame, id, value_box, *options, reveal, opacity,
-                    static_cast<std::size_t>(selected), appear);
+                engine::ui::dropdown_panel(frame, id, value_box, *options,
+                                           reveal, opacity,
+                                           selected.value_or(0), appear);
             });
         });
 }
 
-int dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
-                      const std::vector<std::string> &options,
-                      dropdown_state &state, float opacity) {
+std::optional<std::size_t>
+dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
+                  const std::vector<std::string> &options,
+                  dropdown_state &state, float opacity) {
     return dropdown_detail::animate(
         frame, id, value_box, options.size(), state,
         [&frame, id, value_box, &options, opacity,
@@ -162,18 +163,18 @@ int dropdown_animated(frame_state &frame, widget_id id, const rect &value_box,
 
             frame.popups.emplace_back([&frame, id, value_box, owned, reveal,
                                        opacity, selected, appear] {
-                engine::ui::dropdown_panel(
-                    frame, id, value_box, *owned, reveal, opacity,
-                    static_cast<std::size_t>(selected), appear);
+                engine::ui::dropdown_panel(frame, id, value_box, *owned, reveal,
+                                           opacity, selected.value_or(0),
+                                           appear);
             });
         });
 }
 
 namespace {
-/** Where a dropdown field's option list lives this frame. Exactly one member is
-    set: `live` or `borrowed` when the field has the list every frame, `source`
-    when only the visible panel needs it, which then draws its button through
-    `dropdown_look::shown` because no list exists on the idle frames. */
+/// Where a dropdown field's option list lives this frame. Exactly one member is
+/// set: `live` or `borrowed` when the field has the list every frame, `source`
+/// when only the visible panel needs it, which then draws its button through
+/// `dropdown_look::shown` because no list exists on the idle frames.
 struct dropdown_lists {
     std::shared_ptr<const std::vector<std::string>> live;
 
@@ -209,8 +210,8 @@ void dropdown_frame(frame_state &frame, widget_id id, const rect &value_box,
 
     dropdown_detail::field_value(
         frame, id, value_box,
-        look.shown ? look.shown(state.selected)
-                   : items->at(static_cast<std::size_t>(state.selected)),
+        look.shown ? look.shown(static_cast<int>(state.selected.value_or(0)))
+                   : items->at(state.selected.value_or(0)),
         state, look.enabled, look.opacity);
 
     if (items == nullptr) {
@@ -236,14 +237,14 @@ void dropdown_frame(frame_state &frame, widget_id id, const rect &value_box,
         return;
     }
 
-    const int picked = shared != nullptr
-                           ? dropdown_animated(frame, id, value_box, shared,
-                                               state, look.opacity)
-                           : dropdown_animated(frame, id, value_box, *items,
-                                               state, look.opacity);
+    const auto picked = shared != nullptr
+                            ? dropdown_animated(frame, id, value_box, shared,
+                                                state, look.opacity)
+                            : dropdown_animated(frame, id, value_box, *items,
+                                                state, look.opacity);
 
-    if (picked >= 0) {
-        on_pick(picked);
+    if (picked.has_value()) {
+        on_pick(static_cast<int>(*picked));
     }
 }
 } // namespace

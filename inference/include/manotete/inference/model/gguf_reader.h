@@ -14,7 +14,7 @@
 #endif
 
 namespace manotete::inference::model {
-/** Bounded view over the open container; every read shrinks `remaining`. */
+/// Bounded view over the open container; every read shrinks `remaining`.
 struct reader {
     std::FILE *handle = nullptr;
     std::uint64_t remaining = 0;

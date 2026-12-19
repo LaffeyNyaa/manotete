@@ -1,5 +1,6 @@
 #include "manotete/game/video/view_swap.h"
 
+#include <memory>
 #include <utility>
 
 #include "manotete/game/core/state.h"

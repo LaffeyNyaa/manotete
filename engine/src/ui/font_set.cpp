@@ -14,8 +14,8 @@
 
 namespace manotete::engine::ui {
 namespace {
-/** `required` marks the body font: losing it leaves the interface with no text
-    at all, so that failure is an error rather than a degradation. */
+/// `required` marks the body font: losing it leaves the interface with no text
+/// at all, so that failure is an error rather than a degradation.
 void report_unreadable(const std::string &path, bool required) {
     if (required) {
         core::log_error(i18n::key::logFontUnreadable, path);

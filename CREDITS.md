@@ -28,7 +28,7 @@ inside each build, together with the written offer of [SOURCE_OFFER.md](SOURCE_O
 | zlib          | https://www.zlib.net                   | zlib                       | compression and ZIP containers             |
 | libWebP       | https://github.com/webmproject/libwebp | BSD-3-Clause               | character sprite and scene image codec     |
 | LAME          | https://lame.sourceforge.io            | LGPL-2.0-only              | MP3 encoding for imported voice samples    |
-| minimp3       | https://github.com/lieff/minimp3       | CC0-1.0                    | MP3 decoding for voices and recordings     |
+| dr_mp3        | https://github.com/mackron/dr_libs     | Unlicense                  | MP3 decoding for voices and recordings     |
 | libvorbis     | https://github.com/xiph/vorbis         | BSD-3-Clause               | OGG music decoding and encoding            |
 | libogg        | https://www.xiph.org/ogg               | BSD-3-Clause               | Ogg container layer (via libvorbis)        |
 | ENet          | https://github.com/lsalzman/enet       | MIT                        | multiplayer UDP networking                 |
@@ -62,7 +62,7 @@ The main menu's repository link uses the official `mark-github-16` Octicon from
 
 See <https://huggingface.co/LaffeyNyaa/manotete> for the modification notice; model details are in
 the upstream model card linked below, and the model's license text ships in `licenses/` and is
-shown on the About screen.
+embedded and shown on the About screen only by builds that carry inference.
 
 | Model       | Upstream                                        | License    | Text                  | Used for                                |
 | ----------- | ----------------------------------------------- | ---------- | --------------------- | --------------------------------------- |
@@ -72,6 +72,9 @@ shown on the About screen.
 
 `third_party/sdl3/android/java/org/libsdl/app/` holds SDL's Android Java support layer
 (12 files), vendored unmodified. See `third_party/sdl3/README.md`.
+`third_party/dr_mp3/dr_mp3.h` holds the dr_mp3 v0.7.4 single-file MP3 decoder, vendored
+unmodified from upstream commit `aec2dd2`; its license text is stored in `licenses/dr_mp3.txt`
+and, being a public-domain grant, needs no notice inside the binary.
 
 ## Not third-party work
 

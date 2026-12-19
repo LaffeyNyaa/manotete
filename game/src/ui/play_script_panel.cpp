@@ -1,9 +1,12 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "manotete/engine/i18n/locale.h"
@@ -24,8 +27,8 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-/** The add and delete dialog sources live in play_script_dialogs.cpp, so the
-    readiness check the window and its dialogs share keeps one definition. */
+/// The add and delete dialog sources live in play_script_dialogs.cpp, so the
+/// readiness check the window and its dialogs share keeps one definition.
 bool script_ready(const fade &panel, bool open);
 
 namespace {
@@ -48,13 +51,13 @@ constexpr float script_list_share = 0.4F;
 constexpr float script_footer_gap = 16.0F;
 constexpr float script_top_gap = 14.0F;
 
-/** How often the window reads its entry list and the playing script again: a
-    script's sync state changes as peers finish downloading, and a submitted
-    action refreshes at once, so one read of the driver per frame is enough to
-    keep the window current without rebuilding it while nothing moves. */
+/// How often the window reads its entry list and the playing script again: a
+/// script's sync state changes as peers finish downloading, and a submitted
+/// action refreshes at once, so one read of the driver per frame is enough to
+/// keep the window current without rebuilding it while nothing moves.
 constexpr float script_refresh_interval = 0.25F;
 
-/** The window box, shrunk on a small screen so its footer still fits. */
+/// The window box, shrunk on a small screen so its footer still fits.
 rect script_window_box(const frame_state &frame) {
     const float width =
         std::min(script_window_width, static_cast<float>(frame.dp_width) -
@@ -72,8 +75,8 @@ rect script_window_box(const frame_state &frame) {
     };
 }
 
-/** The columns the window lays out inside its dialog area; they all follow from
-    that area, so one place decides where the panes and the footer sit. */
+/// The columns the window lays out inside its dialog area; they all follow from
+/// that area, so one place decides where the panes and the footer sit.
 struct script_window_boxes {
     rect list_box;
     rect pane;
@@ -126,7 +129,7 @@ script_window_boxes script_boxes_for(const rect &area) {
     };
 }
 
-/** The entry the left list marks as selected, or null while none is. */
+/// The entry the left list marks as selected, or null while none is.
 const play::script_entry *
 selected_script(const std::vector<play::script_entry> &entries,
                 std::string_view name) {
@@ -142,15 +145,15 @@ selected_script(const std::vector<play::script_entry> &entries,
     return found == entries.end() ? nullptr : &*found;
 }
 
-/** The texts of one selectable script row, bundled so a name can never be
-    drawn in the status slot. */
+/// The texts of one selectable script row, bundled so a name can never be
+/// drawn in the status slot.
 struct script_row_texts {
     std::string_view name;
     std::string_view status;
 };
 
-/** Draws one selectable row with its status on the right, the way the game's
-    lists paint a row, and reports the click. */
+/// Draws one selectable row with its status on the right, the way the game's
+/// lists paint a row, and reports the click.
 bool draw_script_row(frame_state &frame, const widget_id &id, const rect &box,
                      const script_row_texts &texts, bool enabled, bool selected,
                      float opacity) {
@@ -207,9 +210,9 @@ bool draw_script_row(frame_state &frame, const widget_id &id, const rect &box,
     return pressed;
 }
 
-/** Fills `view::script_teleport_options` with None plus the room map's scenes,
-    once per opening of the window, because the room map cannot change while
-    the room exists. */
+/// Fills `view::script_teleport_options` with None plus the room map's scenes,
+/// once per opening of the window, because the room map cannot change while
+/// the room exists.
 void refresh_teleport_options(play_state &state, play::driver &driver) {
     std::vector<std::string> options;
 
@@ -224,21 +227,26 @@ void refresh_teleport_options(play_state &state, play::driver &driver) {
 
     const int last = static_cast<int>(scenes.size()) - 1;
 
-    state.script_teleport = std::clamp(state.script_teleport, -1, last);
+    if (last < 0) {
+        state.script_teleport = std::nullopt;
+    } else if (state.script_teleport.value_or(0) > last) {
+        state.script_teleport = last;
+    }
+
     state.script_teleport_built = true;
 }
 
-/** Reads the entry list and the playing script again, so the window never
-    rebuilds them on every frame it draws. */
+/// Reads the entry list and the playing script again, so the window never
+/// rebuilds them on every frame it draws.
 void refresh_script_entries(play_state &state, const play::driver &driver) {
     state.script_entries = driver.script_added();
 
     state.script_playing_name =
         driver.script_playing() ? driver.script_playing_name() : std::string{};
 
-    /** The selection follows the room: a script removed after it was picked
-        must not keep its details, and the first script of an empty selection
-        opens without a click. */
+    // The selection follows the room: a script removed after it was picked
+    // must not keep its details, and the first script of an empty selection
+    // opens without a click.
     if (selected_script(state.script_entries, state.script_selected) ==
         nullptr) {
         state.script_selected.clear();
@@ -252,25 +260,25 @@ void refresh_script_entries(play_state &state, const play::driver &driver) {
     state.script_entries_valid = true;
 }
 
-/** The scroll offset, row pitch and content height of a virtual list, bundled
-    because adjacent floats can be passed the wrong way round without any type
-    error. */
+/// The scroll offset, row pitch and content height of a virtual list, bundled
+/// because adjacent floats can be passed the wrong way round without any type
+/// error.
 struct scroll_geometry {
     float offset = 0.0F;
     float stride = 0.0F;
 
-    /** The rows' total height, so a row knows whether the region it sits in
-        actually scrolls and has to keep clear of the bar. */
+    /// The rows' total height, so a row knows whether the region it sits in
+    /// actually scrolls and has to keep clear of the bar.
     float content = 0.0F;
 };
 
-/** The rows of the left list plus its empty hint, drawn at the scroll offset
-    the region resolved this frame. */
+/// The rows of the left list plus its empty hint, drawn at the scroll offset
+/// the region resolved this frame.
 void draw_script_entries(frame_state &frame, play_state &state,
                          const rect &list_rows, const scroll_geometry &geometry,
                          bool ready, float opacity) {
-    /** The band the bar owns comes off the rows only while the list scrolls: a
-        script library of two entries spends the whole width on their names. */
+    // The band the bar owns comes off the rows only while the list scrolls: a
+    // script library of two entries spends the whole width on their names.
     const float row_width = engine::ui::widget_detail::scroll_content_width(
         list_rows, geometry.content);
 
@@ -287,7 +295,9 @@ void draw_script_entries(frame_state &frame, play_state &state,
         const bool chosen = entry.name == state.script_selected;
 
         if (draw_script_row(
-                frame, widget_key("play-script-row", entry.name), row_box,
+                frame,
+                widget_key({.prefix = "play-script-row", .suffix = entry.name}),
+                row_box,
                 {
                     .name = entry.name,
                     .status = script_status(entry, state.script_playing_name),
@@ -311,8 +321,8 @@ void draw_script_entries(frame_state &frame, play_state &state,
     }
 }
 
-/** The add and delete buttons under the left list; both stay dead while a
-    playback is running because the added set cannot change then. */
+/// The add and delete buttons under the left list; both stay dead while a
+/// playback is running because the added set cannot change then.
 void draw_script_list_buttons(frame_state &frame, play_state &state,
                               const rect &list_box, float buttons_y,
                               const play::script_entry *selected,
@@ -354,8 +364,8 @@ void draw_script_list_buttons(frame_state &frame, play_state &state,
     }
 }
 
-/** The left pane: the added scripts with their status, and the two buttons that
-    change the added set. */
+/// The left pane: the added scripts with their status, and the two buttons that
+/// change the added set.
 void draw_script_list_pane(frame_state &frame, play_state &state,
                            const script_window_boxes &boxes,
                            const play::script_entry *selected, bool ready,
@@ -408,8 +418,8 @@ void draw_script_list_pane(frame_state &frame, play_state &state,
                              opacity);
 }
 
-/** The footer's close control, which drops the window only once the outgoing
-    fades settled. */
+/// The footer's close control, which drops the window only once the outgoing
+/// fades settled.
 void draw_script_close_button(frame_state &frame, play_state &state,
                               const rect &footer, bool ready, float opacity) {
     const std::string_view close_label = engine::i18n::tr(key::commonClose);
@@ -436,7 +446,7 @@ void draw_script_close_button(frame_state &frame, play_state &state,
 }
 } // namespace
 
-/** The status one script row shows: whether every player already holds it. */
+/// The status one script row shows: whether every player already holds it.
 std::string_view script_status(const play::script_entry &entry,
                                std::string_view playing) {
     if (!playing.empty() && entry.name == playing) {
@@ -470,8 +480,8 @@ void draw_play_script_window(core::state &game, frame_state &frame,
 
     const bool ready = script_ready(state.script, open);
 
-    /** A dialog still fading out covers the window, so its controls stay dead
-        until the popup is really gone. */
+    // A dialog still fading out covers the window, so its controls stay dead
+    // until the popup is really gone.
     const bool modal_open =
         state.script_add.visible() || state.script_delete.visible();
 
@@ -487,9 +497,9 @@ void draw_play_script_window(core::state &game, frame_state &frame,
         refresh_teleport_options(state, *driver);
     }
 
-    /** The window stays open for a whole playback, so it reads the room on an
-        interval instead of rebuilding its list every frame; the first frame
-        after opening reads it at once. */
+    // The window stays open for a whole playback, so it reads the room on an
+    // interval instead of rebuilding its list every frame; the first frame
+    // after opening reads it at once.
     state.script_refresh_delay -= frame.dt;
 
     if (!state.script_entries_valid || state.script_refresh_delay <= 0.0F) {

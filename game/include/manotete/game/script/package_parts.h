@@ -12,9 +12,9 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/script/package.h"
 
-/** The pieces a script package shares between converting the document to and
-    from its JSON form, writing it out and reading it back: the manifest shape,
-    the two failure constructors and the atomic byte writer. */
+/// The pieces a script package shares between converting the document to and
+/// from its JSON form, writing it out and reading it back: the manifest shape,
+/// the two failure constructors and the atomic byte writer.
 namespace manotete::game::script {
 using json = nlohmann::ordered_json;
 
@@ -22,8 +22,8 @@ inline constexpr int package_version = 1;
 inline constexpr std::string_view manifest_name = "manifest.json";
 inline constexpr std::string_view asset_prefix = "assets/";
 
-/** One file an import replaces, kept so a later failure can restore it or
-    delete a file that did not exist before. */
+/// One file an import replaces, kept so a later failure can restore it or
+/// delete a file that did not exist before.
 struct pending_write {
     std::string path;
     bool had_original = false;

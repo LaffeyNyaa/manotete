@@ -3,9 +3,12 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <memory>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -43,10 +46,10 @@ constexpr float meta_name_top = row_gap;
 constexpr float meta_thumb_row_top =
     meta_name_top + engine::ui::row_height + row_gap;
 
-// The background block hangs a caption band and a fixed number of text lines
-// at the end of the rows, under the spawn point row or the no-scenes hint; the
-// box height only exists once the text engine has baked its line height, so
-// the block's top is computed at draw time.
+/// The background block hangs a caption band and a fixed number of text lines
+/// at the end of the rows, under the spawn point row or the no-scenes hint; the
+/// box height only exists once the text engine has baked its line height, so
+/// the block's top is computed at draw time.
 constexpr int meta_background_lines = 7;
 
 constexpr float meta_thumb_top =
@@ -60,10 +63,10 @@ constexpr float meta_spawn_top =
 
 constexpr float meta_empty_gap = 8.0F;
 
-/** Shows the localized reason a rename was rejected in the shared error dialog
-    and clears the inline message, which remains for the editor's other
-    failures: the field is already back to the stored name, so a line about the
-    rejected text would point at text the player can no longer see. */
+/// Shows the localized reason a rename was rejected in the shared error dialog
+/// and clears the inline message, which remains for the editor's other
+/// failures: the field is already back to the stored name, so a line about the
+/// rejected text would point at text the player can no longer see.
 void report_name_error(core::state &game, std::string_view reason,
                        std::string_view name) {
     game.map_editor.message.at(0) = '\0';
@@ -75,9 +78,9 @@ void report_name_error(core::state &game, std::string_view reason,
     show_error(game, title, message);
 }
 
-/** Commits the name field once it loses focus or its edit is submitted; the
-    rename moves the folder and follows into every reference, or changes
-    nothing, puts the stored name back and reports why in the error dialog. */
+/// Commits the name field once it loses focus or its edit is submitted; the
+/// rename moves the folder and follows into every reference, or changes
+/// nothing, puts the stored name back and reports why in the error dialog.
 void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
     const std::string_view raw{view.name.data()};
 
@@ -118,9 +121,8 @@ void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
     store_text(view.name, map_data.name);
 }
 
-/** Commits the background field once it loses focus; the text is free-form, so
-    it stores verbatim and rewrites the map's JSON without the rename cascade.
- */
+/// Commits the background field once it loses focus; the text is free-form, so
+/// it stores verbatim and rewrites the map's JSON without the rename cascade.
 void commit_map_background(core::state &game, map_state &view,
                            data::map &map_data) {
     const std::string value = buffer_text(view.background);
@@ -136,8 +138,8 @@ void commit_map_background(core::state &game, map_state &view,
     std::ignore = game.data->map_save(map_data);
 }
 
-/** The heights the column lays its rows out from, all measured from the fonts
-    the current bake provides. */
+/// The heights the column lays its rows out from, all measured from the fonts
+/// the current bake provides.
 struct meta_heights {
     float background_box_height;
     float background_top;
@@ -199,8 +201,8 @@ meta_heights measure_meta(frame_state &frame, const data::map &map_data,
     };
 }
 
-/** The name field, which commits on submit or focus loss so a rejected rename
-    snaps back to the stored name. */
+/// The name field, which commits on submit or focus loss so a rejected rename
+/// snaps back to the stored name.
 void draw_name_field(core::state &game, frame_state &frame, map_state &view,
                      data::map &map_data, const rect &area, float top) {
     const row_boxes name_row = split_row(area, top + meta_name_top);
@@ -222,8 +224,8 @@ void draw_name_field(core::state &game, frame_state &frame, map_state &view,
     }
 }
 
-/** The thumbnail label, its upload button and the picture box, which holds a
-    loading label until the art is in VRAM. */
+/// The thumbnail label, its upload button and the picture box, which holds a
+/// loading label until the art is in VRAM.
 void draw_thumb_block(core::state &game, frame_state &frame, map_state &view,
                       data::map &map_data, const rect &area, float top,
                       bool assets_ready) {
@@ -301,8 +303,8 @@ void draw_music_block(frame_state &frame, core::map_editor_state &editor,
     }
 }
 
-/** The spawn point dropdown, or the hint that a map without scenes has nothing
-    to spawn on. */
+/// The spawn point dropdown, or the hint that a map without scenes has nothing
+/// to spawn on.
 void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
                       data::map &map_data, panel_block &covered,
                       const rect &area, float top, float muted_height) {
@@ -327,7 +329,14 @@ void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
                 1.0F, field_caption_shift);
 
     const int scene_count = static_cast<int>(map_data.scenes.size());
-    int selected = std::clamp(map_data.spawn_scene, 0, scene_count - 1);
+    int selected = map_data.spawn_scene.value_or(0);
+
+    if (scene_count > 0) {
+        selected = std::clamp(selected, 0, scene_count - 1);
+    } else {
+        selected = 0;
+    }
+
     const widget_id spawn_id = widget_key("dd-spawn");
 
     dropdown_state spawn{.open = view.spawn_open, .selected = selected};
@@ -363,9 +372,9 @@ void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
     view.spawn_open = spawn.open;
 }
 
-/** The background prose. The buffer is the field's to lose: it refills only
-    when the stored text changed underneath, and it commits on focus loss like
-    the name field, so typing never rewrites the map's JSON every frame. */
+/// The background prose. The buffer is the field's to lose: it refills only
+/// when the stored text changed underneath, and it commits on focus loss like
+/// the name field, so typing never rewrites the map's JSON every frame.
 void draw_background_block(core::state &game, frame_state &frame,
                            map_state &view, data::map &map_data,
                            const rect &area, float top, float background_top,

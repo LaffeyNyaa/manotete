@@ -23,14 +23,12 @@ bool is_content_uri(const std::string &path) {
     return path.rfind("content://", 0) == 0;
 }
 
-/** Keeps the temporary names unique within one run, because two exports can
-    stamp the same clock tick. */
-class temp_name_counter {
-  public:
-    unsigned next() { return counter_.fetch_add(1); }
+/// Keeps the temporary names unique within one run, because two exports can
+/// stamp the same clock tick.
+struct temp_name_counter {
+    unsigned next() { return counter.fetch_add(1); }
 
-  private:
-    std::atomic<unsigned> counter_{0};
+    std::atomic<unsigned> counter{0};
 };
 
 temp_name_counter &temp_names() {
@@ -51,7 +49,7 @@ std::string make_temp_path() {
     const std::string name = "video-" + std::to_string(stamp) + "-" +
                              std::to_string(temp_names().next()) + ".mp4";
 
-    return platform::file::join(directory, name);
+    return platform::file::join({directory, name});
 }
 } // namespace
 
@@ -221,7 +219,7 @@ bool android_muxer::finish() {
         return true;
     }
 
-    if (!platform::file::copy_stream(impl_->temp, impl_->target)) {
+    if (!platform::file::copy_stream({impl_->temp, impl_->target})) {
         platform::file::remove(impl_->temp);
         impl_->temp.clear();
         return false;

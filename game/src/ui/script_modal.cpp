@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 #include "manotete/engine/i18n/locale.h"
@@ -86,8 +87,8 @@ void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
 
             // The removed scene took the old dialogue selection with it.
             state.line_index = 0;
-            state.text_scene = SIZE_MAX;
-            state.text_line = SIZE_MAX;
+            state.text_scene = std::nullopt;
+            state.text_line = std::nullopt;
             script_edit::reset_column_scroll(game);
             script_edit::save_script(game);
         } else if (state.delete_target == 1) {
@@ -101,8 +102,8 @@ void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
                     state.line_index,
                     scene->lines.empty() ? 0 : scene->lines.size() - 1);
 
-                state.text_scene = SIZE_MAX;
-                state.text_line = SIZE_MAX;
+                state.text_scene = std::nullopt;
+                state.text_line = std::nullopt;
                 script_edit::reset_column_scroll(game);
                 script_edit::save_script(game);
             }

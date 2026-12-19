@@ -6,6 +6,7 @@
 #include <exception>
 #include <iterator>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -61,7 +62,7 @@ constexpr float settings_width = 600.0F;
 constexpr float path_gap = 8.0F;
 constexpr float path_text_inset = 10.0F;
 
-/** Three control rows with one gap between each and above the footer. */
+/// Three control rows with one gap between each and above the footer.
 const float settings_height =
     dialog_content_top + row_gap + (3.0F * (engine::ui::row_height + row_gap)) +
     footer_gap + engine::ui::theme::modal_footer_height + dialog_padding +
@@ -105,53 +106,52 @@ std::string default_path(core::state &game) {
     const std::string name =
         script == nullptr ? std::string("video") : sanitize_name(script->name);
 
-    return engine::platform::file::join(export_root(game), name + ".mp4");
+    return engine::platform::file::join(
+        {.directory = export_root(game), .name = name + ".mp4"});
 }
 
-/** The option labels depend only on the language, so a dialog drawn every frame
-    formats them once per language instead of nine times per frame. The cached
-    language view points into the embedded locale table, which outlives the
-    dialog. */
+/// The option labels depend only on the language, so a dialog drawn every frame
+/// formats them once per language instead of nine times per frame. The cached
+/// language view points into the embedded locale table, which outlives the
+/// dialog.
 struct option_labels {
     std::string_view language;
     std::vector<std::string> resolutions;
     std::vector<std::string> frame_rates;
 };
 
-/** Holds the formatted labels because the dialog reads them on every frame. */
-class option_label_cache {
-  public:
+/// Holds the formatted labels because the dialog reads them on every frame.
+struct option_label_cache {
     const option_labels &labels() {
         const std::string_view language = engine::i18n::language();
 
-        if (cached_.language == language && !cached_.resolutions.empty()) {
-            return cached_;
+        if (cached.language == language && !cached.resolutions.empty()) {
+            return cached;
         }
 
-        cached_.language = language;
-        cached_.resolutions.clear();
-        cached_.frame_rates.clear();
-        cached_.resolutions.reserve(resolution_count);
-        cached_.frame_rates.reserve(frame_rate_count);
+        cached.language = language;
+        cached.resolutions.clear();
+        cached.frame_rates.clear();
+        cached.resolutions.reserve(resolution_count);
+        cached.frame_rates.reserve(frame_rate_count);
 
         std::ranges::transform(
-            resolutions, std::back_inserter(cached_.resolutions),
+            resolutions, std::back_inserter(cached.resolutions),
             [](const std::array<int, 2> &size) {
                 return engine::i18n::format(key::videoExportSize, size.at(0),
                                             size.at(1));
             });
 
         std::ranges::transform(
-            frame_rates, std::back_inserter(cached_.frame_rates),
+            frame_rates, std::back_inserter(cached.frame_rates),
             [](const int rate) {
                 return engine::i18n::format(key::videoExportFpsLabel, rate);
             });
 
-        return cached_;
+        return cached;
     }
 
-  private:
-    option_labels cached_;
+    option_labels cached;
 };
 
 const option_labels &labels() {
@@ -159,14 +159,14 @@ const option_labels &labels() {
     return instance.labels();
 }
 
-/** Whether the chosen target already exists on disk; a content URI only
-    resolves through the Android picker, so it is never probed as a path. */
+/// Whether the chosen target already exists on disk; a content URI only
+/// resolves through the Android picker, so it is never probed as a path.
 bool target_exists(const std::string &path) {
     return !engine::platform::file::is_content_uri(path) &&
            engine::platform::file::exists(path);
 }
 
-/** Fades the settings dialog out without touching a running job. */
+/// Fades the settings dialog out without touching a running job.
 void dismiss_settings(video_export_session &session) {
     session.settings.sync(false);
     session.resolution_open = false;
@@ -174,8 +174,8 @@ void dismiss_settings(video_export_session &session) {
     session.overwrite_pending = false;
 }
 
-/** Starts the job and cross-fades the settings dialog out against the progress
-    dialog, which then blocks the editor until it fades out again. */
+/// Starts the job and cross-fades the settings dialog out against the progress
+/// dialog, which then blocks the editor until it fades out again.
 void start_export(core::state &game, video_export_session &session) {
     const std::size_t resolution_index = static_cast<std::size_t>(
         std::clamp(session.resolution, 0, resolution_count - 1));
@@ -210,8 +210,8 @@ void start_export(core::state &game, video_export_session &session) {
     }
 }
 
-/** Draws one labeled dropdown row of the settings dialog; the widget takes the
-    dialog's opacity, so a fading dialog dims it and ignores its input. */
+/// Draws one labeled dropdown row of the settings dialog; the widget takes the
+/// dialog's opacity, so a fading dialog dims it and ignores its input.
 void draw_choice_row(frame_state &frame, panel_block &block,
                      const row_boxes &row, std::string_view label_text,
                      const std::vector<std::string> &options,
@@ -223,14 +223,17 @@ void draw_choice_row(frame_state &frame, panel_block &block,
         return;
     }
 
-    const int shown =
-        std::clamp(choice.selected, 0, static_cast<int>(options.size()) - 1);
+    const std::size_t shown =
+        std::min(choice.selected.value_or(0), options.size() - 1);
 
     dropdown_state state{.open = choice.open, .selected = shown};
 
     dropdown_field(
         frame, id, row.control, options, state,
-        [&choice](int picked) { choice.selected = picked; }, true, opacity);
+        [&choice](int picked) {
+            choice.selected = static_cast<std::size_t>(picked);
+        },
+        true, opacity);
 
     choice.open = state.open;
     block.cover(state.open, row.control, options.size());
@@ -296,7 +299,7 @@ void draw_path_row(frame_state &frame, core::state &game, const rect &control,
     }
 }
 
-/** Draws the resolution, frame rate and path rows into `content`. */
+/// Draws the resolution, frame rate and path rows into `content`.
 void draw_setting_rows(frame_state &frame, core::state &game,
                        video_export_session &session, panel_block &block,
                        const rect &content, float opacity) {
@@ -315,7 +318,7 @@ void draw_setting_rows(frame_state &frame, core::state &game,
                     resolution, opacity);
 
     session.resolution_open = resolution.open;
-    session.resolution = resolution.selected;
+    session.resolution = static_cast<int>(resolution.selected.value_or(0));
 
     top += engine::ui::row_height + row_gap;
 
@@ -332,7 +335,7 @@ void draw_setting_rows(frame_state &frame, core::state &game,
                     frame_rate, opacity);
 
     session.frame_rate_open = frame_rate.open;
-    session.frame_rate = frame_rate.selected;
+    session.frame_rate = static_cast<int>(frame_rate.selected.value_or(0));
 
     top += engine::ui::row_height + row_gap;
 
@@ -344,8 +347,8 @@ void draw_setting_rows(frame_state &frame, core::state &game,
     draw_path_row(frame, game, path_row.control, session, opacity);
 }
 
-/** Advances both fades every frame, even while the settings dialog is only
-    fading out, so the overwrite prompt cannot outlive it. */
+/// Advances both fades every frame, even while the settings dialog is only
+/// fading out, so the overwrite prompt cannot outlive it.
 void advance_export_dialogs(video_export_session &session, frame_state &frame) {
     if (!session.settings_open) {
         session.settings.sync(false);
@@ -360,8 +363,8 @@ void advance_export_dialogs(video_export_session &session, frame_state &frame) {
     }
 }
 
-/** The footer of the settings dialog; confirming asks first when the target
-    file would be replaced. */
+/// The footer of the settings dialog; confirming asks first when the target
+/// file would be replaced.
 void draw_settings_footer(core::state &game, video_export_session &session,
                           frame_state &frame, const rect &content,
                           float opacity) {
@@ -398,7 +401,7 @@ void draw_settings_footer(core::state &game, video_export_session &session,
     }
 }
 
-/** Confirms replacing the file the export would overwrite. */
+/// Confirms replacing the file the export would overwrite.
 void draw_overwrite_prompt(core::state &game, video_export_session &session,
                            frame_state &frame) {
     if (!session.overwrite_pending && !session.overwrite.visible()) {

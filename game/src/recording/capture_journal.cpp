@@ -35,24 +35,23 @@ namespace keys = engine::i18n::key;
 constexpr std::size_t max_pending_events = 256;
 constexpr std::size_t max_pending_bytes = std::size_t{64} * 1024U;
 
-/** How often one character batch is rewritten before the recording gives up on
-    it, so a permanently failing disk cannot keep the worker retrying forever.
- */
+/// How often one character batch is rewritten before the recording gives up on
+/// it, so a permanently failing disk cannot keep the worker retrying forever.
 constexpr std::size_t max_character_write_attempts = 3;
 
-/** One encoded event line waiting for the next flush. */
+/// One encoded event line waiting for the next flush.
 struct journal_line {
     std::uint64_t time_ms = 0;
     std::string line;
 };
 
-/** Remembers that one queued job settled, so a job the pool drops at shutdown
-    is neither counted twice nor reported after it already ran. */
+/// Remembers that one queued job settled, so a job the pool drops at shutdown
+/// is neither counted twice nor reported after it already ran.
 struct job_ticket {
     std::atomic<bool> settled{false};
 };
 
-/** One finished worker job the journal still has to collect. */
+/// One finished worker job the journal still has to collect.
 struct worker_result {
     enum class kind : std::uint8_t { Flush, Voice };
 
@@ -74,10 +73,9 @@ struct capture_journal::impl {
           workers(
               std::make_unique<engine::core::task_pool>(setup.worker_count)) {}
 
-    /** Runs one job, settles its ticket once the job ends or unwinds, and runs
-        the save on the thread that settles the last outstanding job. */
-    class settle_guard {
-      public:
+    /// Runs one job, settles its ticket once the job ends or unwinds, and runs
+    /// the save on the thread that settles the last outstanding job.
+    struct settle_guard {
         impl *owner = nullptr;
         std::shared_ptr<job_ticket> ticket;
 
@@ -87,10 +85,10 @@ struct capture_journal::impl {
         settle_guard(settle_guard &&) = delete;
         settle_guard &operator=(settle_guard &&) = delete;
 
-        /** Settling may write the journal tail and the manifest, and this runs
-           on a pool thread whose unwind has nothing to propagate into. Nothing
-           here may allocate: the only way settle still throws is an exhausted
-           heap, so the warning is recorded and the main thread writes it. */
+        /// Settling may write the journal tail and the manifest, and this runs
+        /// on a pool thread whose unwind has nothing to propagate into. Nothing
+        /// here may allocate: the only way settle still throws is an exhausted
+        /// heap, so the warning is recorded and the main thread writes it.
         ~settle_guard() {
             try {
                 owner->settle(ticket);
@@ -108,20 +106,23 @@ struct capture_journal::impl {
         bool queued = false;
 
         try {
-            queued = workers->submit(
-                [this, ticket, work = std::move(work)]() mutable {
-                    settle_guard guard;
-                    guard.owner = this;
-                    guard.ticket = ticket;
-                    work();
-                },
-                [this, ticket] {
-                    if (!ticket->settled.load(std::memory_order_acquire)) {
-                        report_failure(localized(keys::errSaveFailed));
-                    }
+            queued = workers->submit({
+                .work =
+                    [this, ticket, work = std::move(work)]() mutable {
+                        settle_guard guard;
+                        guard.owner = this;
+                        guard.ticket = ticket;
+                        work();
+                    },
+                .discard =
+                    [this, ticket] {
+                        if (!ticket->settled.load(std::memory_order_acquire)) {
+                            report_failure(localized(keys::errSaveFailed));
+                        }
 
-                    settle(ticket);
-                });
+                        settle(ticket);
+                    },
+            });
         } catch (const std::exception &) {
             queued = false;
         }
@@ -159,8 +160,8 @@ struct capture_journal::impl {
         report_failure(localized(keys::packageErrorSave));
     }
 
-    /** Writes the batch until one definition fails, returning the count that
-        landed and setting the error text to report. */
+    /// Writes the batch until one definition fails, returning the count that
+    /// landed and setting the error text to report.
     std::size_t write_batch(const std::vector<character_definition> &batch,
                             std::string &failure) const {
         std::size_t written = 0;
@@ -182,8 +183,8 @@ struct capture_journal::impl {
         return written;
     }
 
-    /** Re-queues the unwritten batch tail ahead of anything appended while it
-        was in flight; an exhausted run drops the queue instead. */
+    /// Re-queues the unwritten batch tail ahead of anything appended while it
+    /// was in flight; an exhausted run drops the queue instead.
     void requeue_characters(const std::vector<character_definition> &batch,
                             std::size_t written, bool exhausted) {
         const std::scoped_lock lock(characters_mutex);
@@ -213,10 +214,10 @@ struct capture_journal::impl {
         characters_in_flight = false;
     }
 
-    /** Writes queued definitions in capture order. An unwritten batch stays
-        queued, so the next append retries the failed definition and everything
-        behind it; only a bounded run of failures gives up and reports, instead
-        of dropping the rest silently or retrying without end. */
+    /// Writes queued definitions in capture order. An unwritten batch stays
+    /// queued, so the next append retries the failed definition and everything
+    /// behind it; only a bounded run of failures gives up and reports, instead
+    /// of dropping the rest silently or retrying without end.
     void write_characters() {
         for (;;) {
             std::vector<character_definition> batch;
@@ -346,7 +347,7 @@ struct capture_journal::impl {
         return time;
     }
 
-    /** Encodes one event line and appends it, returning its byte size. */
+    /// Encodes one event line and appends it, returning its byte size.
     static std::size_t push_line(std::vector<journal_line> &out,
                                  const event &value) {
         const std::uint64_t time_ms = value.time_ms;
@@ -357,8 +358,8 @@ struct capture_journal::impl {
         return size;
     }
 
-    /** Moves every finished worker result into `out`, keeping the journal
-        sorted; a flush result closes the flush window. */
+    /// Moves every finished worker result into `out`, keeping the journal
+    /// sorted; a flush result closes the flush window.
     void collect(std::vector<journal_line> &out, std::uint64_t now_ticks) {
         std::deque<worker_result> batch;
 
@@ -456,8 +457,8 @@ struct capture_journal::impl {
         finalize();
     }
 
-    /** Writes the journal tail, the final manifest and the done marker; runs
-        once, on the thread that settled the last queued job. */
+    /// Writes the journal tail, the final manifest and the done marker; runs
+    /// once, on the thread that settled the last queued job.
     void finalize() {
         if (finalize_started.exchange(true, std::memory_order_acq_rel)) {
             return;
@@ -492,7 +493,9 @@ struct capture_journal::impl {
                                              : std::move(error));
             }
 
-            if (!file::write_text(file::join(directory, done_name), "")) {
+            if (!file::write_text(
+                    file::join({.directory = directory, .name = done_name}),
+                    "")) {
                 report_failure(localized(keys::errSaveFailed));
             }
 
@@ -536,9 +539,9 @@ struct capture_journal::impl {
     std::atomic<bool> finalize_started{false};
     std::atomic<bool> finished_flag{false};
 
-    /** Set by a settling worker whose own failure report could not be made;
-        mutable because the main thread clears it while the journal is observed
-        through a const wait. */
+    /// Set by a settling worker whose own failure report could not be made;
+    /// mutable because the main thread clears it while the journal is observed
+    /// through a const wait.
     mutable std::atomic<bool> settle_failed{false};
 
     void flush_settle_warning() const {
@@ -551,8 +554,8 @@ struct capture_journal::impl {
     mutable std::mutex wait_mutex;
     mutable std::condition_variable wait_condition;
 
-    /** Declared last so it is destroyed first: its pool joins the workers while
-        every member they reach is still alive. */
+    /// Declared last so it is destroyed first: its pool joins the workers while
+    /// every member they reach is still alive.
     std::unique_ptr<engine::core::task_pool> workers;
 };
 

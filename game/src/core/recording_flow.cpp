@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <memory>
 #include <random>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -30,17 +31,15 @@
 
 namespace manotete::game::core {
 namespace {
-/** How fast the black cover of the main menu fades away once the background
-    recording is ready. */
+/// How fast the black cover of the main menu fades away once the background
+/// recording is ready.
 constexpr float menu_cover_speed = 4.0F;
 
-/** The random source behind the menu backdrop's recording rotation. */
-class rotation_random {
-  public:
-    std::mt19937_64 &engine() { return engine_; }
+/// The random source behind the menu backdrop's recording rotation.
+struct rotation_random {
+    std::mt19937_64 &engine() { return random_engine; }
 
-  private:
-    std::mt19937_64 engine_{std::random_device{}()};
+    std::mt19937_64 random_engine{std::random_device{}()};
 };
 
 rotation_random &rotation_random_engine() {
@@ -53,8 +52,8 @@ bool failed_before(const state &game, const std::string &directory) {
            game.menu_background_failed.end();
 }
 
-/** The listed recording `directory` names, or nullptr once the library no
-    longer offers it as playable. */
+/// The listed recording `directory` names, or nullptr once the library no
+/// longer offers it as playable.
 const recording::recording_info *playable_entry(const state &game,
                                                 const std::string &directory) {
     if (!game.recordings) {
@@ -70,10 +69,10 @@ const recording::recording_info *playable_entry(const state &game,
     return found != game.recordings->entries().end() ? &*found : nullptr;
 }
 
-/** Rebuilds the rotation bag from every playable recording. The one playing
-    now stays out so it never runs twice in a row, unless it is the only one
-    left, which is what keeps a library of a single recording alive instead of
-    black after its first end. */
+/// Rebuilds the rotation bag from every playable recording. The one playing
+/// now stays out so it never runs twice in a row, unless it is the only one
+/// left, which is what keeps a library of a single recording alive instead of
+/// black after its first end.
 void refill_queue(state &game) {
     game.menu_background_queue.clear();
 
@@ -105,10 +104,10 @@ void refill_queue(state &game) {
     }
 }
 
-/** Takes one recording out of the rotation bag and refills it when every
-    recording already played. A directory the library stopped listing is
-    dropped instead of being handed out again, so a deleted package can never
-    turn into a loading loop. */
+/// Takes one recording out of the rotation bag and refills it when every
+/// recording already played. A directory the library stopped listing is
+/// dropped instead of being handed out again, so a deleted package can never
+/// turn into a loading loop.
 const recording::recording_info *take_queued_recording(state &game) {
     for (;;) {
         if (game.menu_background_queue.empty()) {
@@ -138,9 +137,9 @@ const recording::recording_info *take_queued_recording(state &game) {
     }
 }
 
-/** Drops every directory the library stopped offering and the one playing
-    now, which is the code that keeps the rotation from asking for a package
-    the recording manager already deleted. */
+/// Drops every directory the library stopped offering and the one playing
+/// now, which is the code that keeps the rotation from asking for a package
+/// the recording manager already deleted.
 void prune_queue(state &game) {
     std::vector<std::string> kept;
 
@@ -156,11 +155,11 @@ void prune_queue(state &game) {
     game.menu_background_queue = std::move(kept);
 }
 
-/** Releases a backdrop whose own recording vanished from the library, without
-    leaving the menu stuck in a loading state: the backdrop goes away, which
-    releases the voices and the music it started, and the next frame starts the
-    next recording or leaves the menu on plain black. Audio that another owner
-    started in the meantime is left alone. */
+/// Releases a backdrop whose own recording vanished from the library, without
+/// leaving the menu stuck in a loading state: the backdrop goes away, which
+/// releases the voices and the music it started, and the next frame starts the
+/// next recording or leaves the menu on plain black. Audio that another owner
+/// started in the meantime is left alone.
 void release_vanished_backdrop(state &game) {
     game.menu_background_next.reset();
     game.menu_background.reset();
@@ -178,8 +177,8 @@ void swap_menu_background(state &game) {
     game.menu_background_failed.clear();
 }
 
-/** The recordings a sweep must leave alone because the menu or a replay is
-    playing them right now. */
+/// The recordings a sweep must leave alone because the menu or a replay is
+/// playing them right now.
 std::vector<std::string> protected_recordings(const state &game) {
     std::vector<std::string> directories;
 
@@ -194,17 +193,17 @@ std::vector<std::string> protected_recordings(const state &game) {
     return directories;
 }
 
-/** Queues the worker sweep that removes finished recordings shorter than three
-    minutes. */
+/// Queues the worker sweep that removes finished recordings shorter than three
+/// minutes.
 void queue_short_sweep(state &game) {
     if (game.recordings != nullptr) {
         game.recordings->prune_short(protected_recordings(game));
     }
 }
 
-/** Runs the sweep and rescan the menu deferred while its session recording was
-    still finalizing, so the menu stops covering itself only once the too-short
-    recording is gone and the library lists the survivors. */
+/// Runs the sweep and rescan the menu deferred while its session recording was
+/// still finalizing, so the menu stops covering itself only once the too-short
+/// recording is gone and the library lists the survivors.
 void update_menu_library_cleanup(state &game) {
     if (!game.menu_cleanup_pending || game.recorder != nullptr) {
         return;
@@ -319,8 +318,8 @@ void refresh_menu_background(state &game) {
     sync_menu_background_library(game);
 }
 
-/** Drops both backdrops, which releases the voices and the music they started
-    while leaving the audio another owner already took over untouched. */
+/// Drops both backdrops, which releases the voices and the music they started
+/// while leaving the audio another owner already took over untouched.
 void stop_menu_background(state &game) {
     game.menu_background_next.reset();
     game.menu_background.reset();

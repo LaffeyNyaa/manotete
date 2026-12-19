@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -9,6 +11,7 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/interactivity_scope.h"
@@ -64,10 +67,10 @@ void draw_hud(core::state &game, overlay_state &state) {
           text_align::Right);
 }
 
-/** Centers a panel whose body needs `body_height`, so the busy and error
-    dialogs share the title bar geometry every other dialog draws. The panel
-    clamps to the safe viewport, so a tall message scrolls instead of running
-    off a short window. */
+/// Centers a panel whose body needs `body_height`, so the busy and error
+/// dialogs share the title bar geometry every other dialog draws. The panel
+/// clamps to the safe viewport, so a tall message scrolls instead of running
+/// off a short window.
 rect modal_panel(const frame_state &frame, float body_height) {
     const float height = dialog_content_top + body_height + dialog_padding +
                          engine::ui::theme::stroke;
@@ -392,7 +395,7 @@ void clear_departed_screen_dialogs(core::state &game) {
         view.refreshed = false;
         view.leave_pending = false;
         view.click_timer = 0.0F;
-        view.click_index = static_cast<std::size_t>(-1);
+        view.click_index = std::nullopt;
     }
 }
 } // namespace manotete::game::ui

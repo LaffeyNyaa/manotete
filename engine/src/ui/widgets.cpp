@@ -2,8 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <numbers>
+#include <ranges>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -298,38 +301,75 @@ bool checkbox(frame_state &frame, widget_id id, const rect &box, bool checked,
     return checked;
 }
 
-bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
-            float minimum, float maximum) {
-    widget_state &state = frame.state(id);
-    const bool hot = frame.hot(box);
-    const float track_height = 4.0F;
-    const float thumb_size = 18.0F;
-    const float thumb_radius = thumb_size * 0.5F;
+namespace {
+/// The value range the thumb maps onto.
+struct slider_range {
+    float minimum = 0.0F;
+    float maximum = 0.0F;
+};
 
+/// Everything the slider paints, measured once per frame: the thumb position is
+/// derived from the value as it was on entry, so a drag shows up next frame and
+/// the grab math below reads the same geometry the user saw.
+struct slider_geometry {
+    rect track;
+    float thumb_x = 0.0F;
+    float thumb_y = 0.0F;
+    float thumb_size = 0.0F;
+    float thumb_radius = 0.0F;
+    float track_height = 0.0F;
+};
+
+constexpr float slider_track_height = 4.0F;
+constexpr float slider_thumb_size = 18.0F;
+
+slider_range make_range(float minimum, float maximum) {
+    return slider_range{
+        .minimum = minimum,
+        .maximum = maximum,
+    };
+}
+
+slider_geometry measure_slider(const rect &box, const slider_range &range,
+                               float value) {
     // The track spans the thumb centres, so the thumb stays inside the box at
     // both ends instead of overhanging the next control.
     const rect track{
-        .x = box.x + thumb_radius,
-        .y = box.y + ((box.h - track_height) * 0.5F),
-        .w = std::max(0.0F, box.w - thumb_size),
-        .h = track_height,
+        .x = box.x + (slider_thumb_size * 0.5F),
+        .y = box.y + ((box.h - slider_track_height) * 0.5F),
+        .w = std::max(0.0F, box.w - slider_thumb_size),
+        .h = slider_track_height,
     };
 
-    const float span = maximum - minimum;
+    const float span = range.maximum - range.minimum;
 
     const float fraction =
-        span > 0.0F ? std::clamp((value - minimum) / span, 0.0F, 1.0F) : 0.0F;
+        span > 0.0F ? std::clamp((value - range.minimum) / span, 0.0F, 1.0F)
+                    : 0.0F;
 
-    const float thumb_x = track.x + (fraction * track.w);
+    return slider_geometry{
+        .track = track,
+        .thumb_x = track.x + (fraction * track.w),
+        .thumb_y = box.y + ((box.h - slider_thumb_size) * 0.5F),
+        .thumb_size = slider_thumb_size,
+        .thumb_radius = slider_thumb_size * 0.5F,
+        .track_height = slider_track_height,
+    };
+}
 
+/// The grab latch, the press blend, the capture and the value write belong to
+/// one rule and stay in one function: a thumb is held for as long as the
+/// pointer is held rather than while a click is still pending, because a finger
+/// dragging it moves far enough to suppress its own click and a latch keyed to
+/// the press would drop the thumb mid-drag. The screen underneath still gets no
+/// activation, since the release is what activates a control and a drag
+/// suppresses it.
+bool drive_slider(frame_state &frame, widget_id id, widget_state &state,
+                  const slider_geometry &geometry, const slider_range &range,
+                  bool hot, float &value) {
     frame.approach(state.hover,
                    {.target = hot ? 1.0F : 0.0F, .speed = hover_speed});
 
-    // The thumb is grabbed for as long as the pointer is held rather than while
-    // a click is still pending: a finger dragging the thumb moves far enough to
-    // suppress its own click, and a latch keyed to the press would drop the
-    // thumb mid-drag. The screen underneath still gets no activation, because
-    // the release is what activates a control and a drag suppresses it.
     if (hot && frame.mouse_pressed && frame.pressed_id == 0) {
         frame.pressed_id = id;
         state.dragging = true;
@@ -350,11 +390,13 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
         frame.touch_capture = id;
     }
 
-    if (state.dragging && track.w > 0.0F) {
-        const float position =
-            std::clamp((frame.mouse.x - track.x) / track.w, 0.0F, 1.0F);
+    const float span = range.maximum - range.minimum;
 
-        const float candidate = minimum + (position * span);
+    if (state.dragging && geometry.track.w > 0.0F) {
+        const float position = std::clamp(
+            (frame.mouse.x - geometry.track.x) / geometry.track.w, 0.0F, 1.0F);
+
+        const float candidate = range.minimum + (position * span);
 
         if (candidate != value) {
             value = candidate;
@@ -366,6 +408,13 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
         frame.pressed_id = 0;
     }
 
+    return changed;
+}
+
+/// Three flat fills, each state blend applied exactly once and the press
+/// landing last, so a held thumb still reads as pressed.
+void paint_slider(frame_state &frame, const widget_state &state,
+                  const slider_geometry &geometry) {
     const color track_rest = theme::control_hover;
     const color track_hover = theme::border_strong;
     const color track_press = theme::control_press;
@@ -377,49 +426,168 @@ bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
         with_state(theme::blue, theme::blue_hover, theme::blue_press,
                    state.hover, state.press);
 
-    frame.draw->fill_rounded(track, track_color,
-                             uniform_corners(track_height * 0.5F));
+    frame.draw->fill_rounded(geometry.track, track_color,
+                             uniform_corners(geometry.track_height * 0.5F));
 
     frame.draw->fill_rounded(
         {
-            .x = track.x,
-            .y = track.y,
-            .w = std::max(0.0F, thumb_x - track.x - 1.0F),
-            .h = track_height,
+            .x = geometry.track.x,
+            .y = geometry.track.y,
+            .w = std::max(0.0F, geometry.thumb_x - geometry.track.x - 1.0F),
+            .h = geometry.track_height,
         },
-        filled, uniform_corners(track_height * 0.5F));
+        filled, uniform_corners(geometry.track_height * 0.5F));
 
     frame.draw->fill_rounded(
         {
-            .x = thumb_x - thumb_radius,
-            .y = box.y + ((box.h - thumb_size) * 0.5F),
-            .w = thumb_size,
-            .h = thumb_size,
+            .x = geometry.thumb_x - geometry.thumb_radius,
+            .y = geometry.thumb_y,
+            .w = geometry.thumb_size,
+            .h = geometry.thumb_size,
         },
         with_state(rgb(0xF0F2F7), rgb(0xFFFFFF), rgb(0xC9CEDA), state.hover,
                    state.press),
-        uniform_corners(thumb_size * 0.5F));
+        uniform_corners(geometry.thumb_size * 0.5F));
+}
+} // namespace
+
+bool slider(frame_state &frame, widget_id id, const rect &box, float &value,
+            float minimum, float maximum) {
+    widget_state &state = frame.state(id);
+    const slider_range range = make_range(minimum, maximum);
+    const slider_geometry geometry = measure_slider(box, range, value);
+    const bool hot = frame.hot(box);
+
+    const bool changed =
+        drive_slider(frame, id, state, geometry, range, hot, value);
+
+    paint_slider(frame, state, geometry);
 
     return changed;
 }
 
 namespace {
-/** How far a tab reaches past its glyphs. The strip paints no face and no
-    stroke, so this padding is the only thing keeping a fingertip off the
-    neighbouring tab; the underline tracks the text rather than the box. */
+/// How far a tab reaches past its glyphs. The strip paints no face and no
+/// stroke, so this padding is the only thing keeping a fingertip off the
+/// neighbouring tab; the underline tracks the text rather than the box.
 constexpr float tab_padding_x = 12.0F;
 
 constexpr float tab_indicator_height = 2.0F;
 
-/** How fast the underline chases the selected label. Position and width share
-    one rate so the bar eases as one shape instead of letting one edge run ahead
-    of the other. */
+/// How fast the underline chases the selected label. Position and width share
+/// one rate so the bar eases as one shape instead of letting one edge run ahead
+/// of the other.
 constexpr float tab_indicator_rate = 16.0F;
 
-/** How close to its goal the underline counts as arrived. core::ease settles
-    only far below one pixel, so the chase drags a visible tail; snapping the
-    last sliver reads as the same place on screen. */
+/// How close to its goal the underline counts as arrived. core::ease settles
+/// only far below one pixel, so the chase drags a visible tail; snapping the
+/// last sliver reads as the same place on screen.
 constexpr float tab_indicator_snap = 0.05F;
+
+/// Where the underline wants to sit: the selected label's box, so the chase and
+/// the snap always move the pair together and never a stale half of it.
+struct tab_indicator_goal {
+    float x = 0.0F;
+    float w = 0.0F;
+};
+
+/// The row's measured labels plus the fit decision: labels keep their natural
+/// width while the row can hold them, otherwise every tab takes an equal slice.
+struct tab_layout {
+    std::vector<float> text_widths;
+    bool fitted = true;
+    float slice = 0.0F;
+};
+
+tab_layout measure_tabs(frame_state &frame,
+                        std::span<const std::string_view> labels, float gap,
+                        const rect &row) {
+    const auto count = static_cast<float>(labels.size());
+
+    const text_style style =
+        make_text_style(theme::body_size, theme::body_text, text_align::Left);
+
+    tab_layout layout{
+        .text_widths = std::vector<float>(labels.size()),
+        .fitted = true,
+        .slice = 0.0F,
+    };
+
+    float wanted = gap * (count - 1.0F);
+
+    for (std::size_t index = 0; index < labels.size(); ++index) {
+        layout.text_widths.at(index) =
+            frame.text->measure(labels.subspan(index, 1).front(), style);
+
+        wanted += layout.text_widths.at(index) + (tab_padding_x * 2.0F);
+    }
+
+    const float equal = (row.w - (gap * (count - 1.0F))) / count;
+
+    layout.fitted = wanted <= row.w || equal <= 0.0F;
+    layout.slice = layout.fitted ? 0.0F : equal;
+
+    return layout;
+}
+
+/// Eases the underline toward its goal, but a first frame adopts it outright: a
+/// tab strip that slid in from zero would animate a bar nobody has seen yet.
+void chase_indicator(frame_state &frame, widget_state &strip,
+                     const tab_indicator_goal &goal) {
+    if (!strip.indicator_known) {
+        strip.indicator_x = goal.x;
+        strip.indicator_w = goal.w;
+        strip.indicator_known = true;
+
+        return;
+    }
+
+    strip.indicator_x = engine::core::ease(strip.indicator_x, goal.x, frame.dt,
+                                           tab_indicator_rate);
+
+    if (std::fabs(strip.indicator_x - goal.x) < tab_indicator_snap) {
+        strip.indicator_x = goal.x;
+    }
+
+    strip.indicator_w = engine::core::ease(strip.indicator_w, goal.w, frame.dt,
+                                           tab_indicator_rate);
+
+    if (std::fabs(strip.indicator_w - goal.w) < tab_indicator_snap) {
+        strip.indicator_w = goal.w;
+    }
+}
+
+/// The underline itself, pinned to the bottom edge of the row.
+void draw_indicator(frame_state &frame, const rect &row,
+                    const widget_state &strip) {
+    if (strip.indicator_w <= 0.0F) {
+        return;
+    }
+
+    frame.draw->fill_rounded(
+        {
+            .x = strip.indicator_x,
+            .y = row.bottom() - tab_indicator_height,
+            .w = strip.indicator_w,
+            .h = tab_indicator_height,
+        },
+        theme::body_text, uniform_corners(tab_indicator_height * 0.5F));
+}
+
+/// One tab's label: the state blend is mixed exactly once here, press last, so
+/// a selected tab still visibly sinks under a finger.
+void paint_tab_label(frame_state &frame, const rect &box, std::string_view text,
+                     const widget_state &state, float blend) {
+    const color label = text_color(
+        {
+            .rest = theme::secondary,
+            .hover = theme::body_text,
+            .lit = theme::body_text_hover,
+        },
+        {.hover = state.hover, .select = blend, .press = state.press});
+
+    label_centered(frame, box, text, theme::body_size, label);
+}
 } // namespace
 
 int tab_strip(frame_state &frame, widget_id id, const rect &row, int selected,
@@ -430,40 +598,24 @@ int tab_strip(frame_state &frame, widget_id id, const rect &row, int selected,
 
     widget_state &strip = frame.state(id);
 
-    const auto count = static_cast<float>(labels.size());
+    const tab_layout layout = measure_tabs(frame, labels, gap, row);
 
-    const text_style style =
-        make_text_style(theme::body_size, theme::body_text, text_align::Left);
+    tab_indicator_goal goal{
+        .x = row.x,
+        .w = 0.0F,
+    };
 
-    std::vector<float> text_widths(labels.size());
-
-    float wanted = gap * (count - 1.0F);
-
-    for (std::size_t index = 0; index < labels.size(); ++index) {
-        text_widths.at(index) =
-            frame.text->measure(labels.subspan(index, 1).front(), style);
-
-        wanted += text_widths.at(index) + (tab_padding_x * 2.0F);
-    }
-
-    const float equal = (row.w - (gap * (count - 1.0F))) / count;
-
-    const bool fitted = wanted <= row.w || equal <= 0.0F;
-
-    const float slice = fitted ? 0.0F : equal;
-
-    float goal_x = row.x;
-    float goal_w = 0.0F;
     float x = row.x;
     int picked = -1;
 
     for (std::size_t index = 0; index < labels.size(); ++index) {
-        const float text_width = text_widths.at(index);
+        const float text_width = layout.text_widths.at(index);
 
         const rect box{
             .x = x,
             .y = row.y,
-            .w = fitted ? text_width + (tab_padding_x * 2.0F) : slice,
+            .w = layout.fitted ? text_width + (tab_padding_x * 2.0F)
+                               : layout.slice,
             .h = row.h,
         };
 
@@ -479,20 +631,12 @@ int tab_strip(frame_state &frame, widget_id id, const rect &row, int selected,
         const float blend = approach_select(frame, state, chosen);
 
         if (chosen) {
-            goal_x = box.x + ((box.w - text_width) * 0.5F);
-            goal_w = text_width;
+            goal.x = box.x + ((box.w - text_width) * 0.5F);
+            goal.w = text_width;
         }
 
-        const color label = text_color(
-            {
-                .rest = theme::secondary,
-                .hover = theme::body_text,
-                .lit = theme::body_text_hover,
-            },
-            {.hover = state.hover, .select = blend, .press = state.press});
-
-        label_centered(frame, box, labels.subspan(index, 1).front(),
-                       theme::body_size, label);
+        paint_tab_label(frame, box, labels.subspan(index, 1).front(), state,
+                        blend);
 
         if (activated && picked < 0) {
             picked = static_cast<int>(index);
@@ -501,36 +645,8 @@ int tab_strip(frame_state &frame, widget_id id, const rect &row, int selected,
         x = box.right() + gap;
     }
 
-    if (!strip.indicator_known) {
-        strip.indicator_x = goal_x;
-        strip.indicator_w = goal_w;
-        strip.indicator_known = true;
-    } else {
-        strip.indicator_x = engine::core::ease(strip.indicator_x, goal_x,
-                                               frame.dt, tab_indicator_rate);
-
-        if (std::fabs(strip.indicator_x - goal_x) < tab_indicator_snap) {
-            strip.indicator_x = goal_x;
-        }
-
-        strip.indicator_w = engine::core::ease(strip.indicator_w, goal_w,
-                                               frame.dt, tab_indicator_rate);
-
-        if (std::fabs(strip.indicator_w - goal_w) < tab_indicator_snap) {
-            strip.indicator_w = goal_w;
-        }
-    }
-
-    if (strip.indicator_w > 0.0F) {
-        frame.draw->fill_rounded(
-            {
-                .x = strip.indicator_x,
-                .y = row.bottom() - tab_indicator_height,
-                .w = strip.indicator_w,
-                .h = tab_indicator_height,
-            },
-            theme::body_text, uniform_corners(tab_indicator_height * 0.5F));
-    }
+    chase_indicator(frame, strip, goal);
+    draw_indicator(frame, row, strip);
 
     return picked;
 }

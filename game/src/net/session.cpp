@@ -10,12 +10,14 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/data/library_index.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_ops.h"
 #include "manotete/game/net/voice_prep.h"
 #include "manotete/game/play/presentation.h"
 
@@ -24,8 +26,8 @@ namespace {
 constexpr std::uint64_t chat_timeout_ms = 3000;
 constexpr std::uint64_t connect_timeout_ms = 8000;
 
-/** How long to wait after entering the room before reporting a thumbnail the
-    catalog never carried. */
+/// How long to wait after entering the room before reporting a thumbnail the
+/// catalog never carried.
 constexpr std::uint64_t thumbnail_grace_ms = 10000;
 
 void send_ready(session &session_data) {
@@ -41,9 +43,9 @@ void send_ready(session &session_data) {
     client_send(session_data, msg::Ready, &empty, sizeof(empty));
 }
 
-/** Tells the server this client counts as a member. The message waits for the
-    Welcome that carries the player id, so it can be queued every frame until
-    that arrives and is sent exactly once afterwards. */
+/// Tells the server this client counts as a member. The message waits for the
+/// Welcome that carries the player id, so it can be queued every frame until
+/// that arrives and is sent exactly once afterwards.
 void try_send_join(session &session_data) {
     if (!session_data.joined || session_data.join_sent ||
         session_data.self_id == 0) {
@@ -70,7 +72,7 @@ void advance_history_voice(session &session_data) {
     session_data.stop_history_voice();
 }
 
-/** Drains both network directions into the shared event handler. */
+/// Drains both network directions into the shared event handler.
 void poll_events(session &session_data) {
     if (session_data.server) {
         session_data.server->poll([&session_data](
@@ -91,8 +93,8 @@ void poll_events(session &session_data) {
     }
 }
 
-/** Pumps the library scan and the resource cache, re-resolving entries when
-    either just changed what the machine holds. */
+/// Pumps the library scan and the resource cache, re-resolving entries when
+/// either just changed what the machine holds.
 void pump_library(session &session_data) {
     if (session_data.library) {
         session_data.library->pump();
@@ -119,9 +121,9 @@ void pump_library(session &session_data) {
     }
 }
 
-/** A voice service that died at runtime leaves synthesis on forever otherwise,
-    so one failure switch turns the whole pipeline off and re-announces the
-    room's capability. */
+/// A voice service that died at runtime leaves synthesis on forever otherwise,
+/// so one failure switch turns the whole pipeline off and re-announces the
+/// room's capability.
 void watch_voice_failure(session &session_data) {
     if (!session_data.host || !session_data.voice_synthesis ||
         !session_data.voice ||
@@ -137,8 +139,8 @@ void watch_voice_failure(session &session_data) {
     }
 }
 
-/** Advances the per-player load tasks and hands over to the voice clone queue
-    once every texture and asset the room needs is resident. */
+/// Advances the per-player load tasks and hands over to the voice clone queue
+/// once every texture and asset the room needs is resident.
 void finish_loading(session &session_data) {
     if (session_data.load_task < session_data.load_tasks) {
         run_load_task(session_data);
@@ -160,8 +162,8 @@ void finish_loading(session &session_data) {
     }
 }
 
-/** Runs one slice of the loading pipeline: uploads and downloads first, then
-    the phase machine of the frame's own step budget. */
+/// Runs one slice of the loading pipeline: uploads and downloads first, then
+/// the phase machine of the frame's own step budget.
 void advance_loading(session &session_data, std::uint64_t now) {
     pump_offers(session_data);
     send_upload_chunks(session_data);
@@ -249,10 +251,10 @@ void session::update() {
     if (current_stage == stage::Loading) {
         advance_loading(*this, now);
     } else if (current_stage == stage::Playing) {
-        /** A bot added from this machine's library queues its files while the
-            room already plays, so the offer pump must keep running here too;
-            without it the queue would never drain and the bot would wait for
-            its resources forever. */
+        // A bot added from this machine's library queues its files while the
+        // room already plays, so the offer pump must keep running here too;
+        // without it the queue would never drain and the bot would wait for
+        // its resources forever.
         pump_offers(*this);
 
         request_downloads(*this, false);
@@ -325,8 +327,8 @@ session::session(core::state &game_state, const session_config &config)
     resources = std::make_unique<resource_store>(game_state.data->user_dir(),
                                                  hashes.get());
 
-    /** A room only matches its catalog against this machine's library, so a
-        headless server skips the scan and its worker. */
+    // A room only matches its catalog against this machine's library, so a
+    // headless server skips the scan and its worker.
     if (!serve_only) {
         library =
             std::make_unique<data::library_index>(game_state.data->user_dir());

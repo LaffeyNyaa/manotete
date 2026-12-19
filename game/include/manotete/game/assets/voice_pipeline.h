@@ -21,8 +21,8 @@ namespace manotete::game::assets::voice_detail {
 inline constexpr std::size_t request_capacity = 8;
 inline constexpr std::size_t status_capacity = request_capacity * 3;
 
-/** One utterance waiting for the worker, with the glossary its translation
-    receives. */
+/// One utterance waiting for the worker, with the glossary its translation
+/// receives.
 struct voice_request {
     std::uint32_t speaker = 0;
     std::int32_t scene = 0;
@@ -34,13 +34,13 @@ struct voice_request {
     std::string target_language;
     std::vector<engine::inference::term> terms;
 
-    /** The expressive delivery the speaker asked for; only an online model
-        that accepts a tone prompt reads it. */
+    /// The expressive delivery the speaker asked for; only an online model
+    /// that accepts a tone prompt reads it.
     data::tts_tone tone = data::tts_tone::Default;
 };
 
-/** Everything the loader thread, the worker thread and the public API share;
-    the voice class owns exactly one. */
+/// Everything the loader thread, the worker thread and the public API share;
+/// the voice class owns exactly one.
 struct voice_runtime {
     std::mutex mutex;
     std::condition_variable condition;
@@ -64,12 +64,12 @@ struct voice_runtime {
     std::deque<voice_status_event> statuses;
     std::vector<std::string> settled;
 
-    /** Why the last sample failed to prepare: an exhausted quota otherwise
-        looks like a slow machine. */
+    /// Why the last sample failed to prepare: an exhausted quota otherwise
+    /// looks like a slow machine.
     std::string failure_reason;
 
-    /** Samples that already failed, so a character whose voice never becomes
-        usable is reported once, not on every utterance. */
+    /// Samples that already failed, so a character whose voice never becomes
+    /// usable is reported once, not on every utterance.
     std::vector<std::string> failures;
 
     std::uint32_t next_utterance = 1;
@@ -80,20 +80,20 @@ struct voice_runtime {
     bool local_needed() const { return load_translation && !mt_online; }
 };
 
-/** Reports one stage change of `request` to the public API. */
+/// Reports one stage change of `request` to the public API.
 void emit_status(voice_runtime &runtime, const voice_request &request,
                  voice_status status);
 
-/** Counts one sample that never became usable and logs why, so a failure the
-    pipeline only works around still reaches the console and loading screen. */
+/// Counts one sample that never became usable and logs why, so a failure the
+/// pipeline only works around still reaches the console and loading screen.
 void record_failure(voice_runtime &runtime, const std::string &path,
                     const std::string &reason);
 
-/** The cloned online voice id of `path`, enrolling the sample on first use. */
+/// The cloned online voice id of `path`, enrolling the sample on first use.
 std::string ensure_cloned(voice_runtime &runtime, const std::string &path);
 
-/** Runs one request through translation and synthesis, always ending with the
-    closing chunk so a failed stage cannot strand the utterance. */
+/// Runs one request through translation and synthesis, always ending with the
+/// closing chunk so a failed stage cannot strand the utterance.
 void run_request(voice_runtime &runtime, engine::inference::bridge *model,
                  const voice_request &request);
 } // namespace manotete::game::assets::voice_detail

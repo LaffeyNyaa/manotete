@@ -7,9 +7,9 @@
 
 namespace manotete::engine::ui::widget_detail {
 namespace {
-/** Thumb steps above the resting theme::scroll_bar: a hovered or grabbed bar
-    brightens one neutral level further, so the bar never borrows an emphasis
-    color from the controls it scrolls. */
+/// Thumb steps above the resting theme::scroll_bar: a hovered or grabbed bar
+/// brightens one neutral level further, so the bar never borrows an emphasis
+/// color from the controls it scrolls.
 const color scroll_bar_hover = rgb(0x565D6E);
 
 const color scroll_bar_drag = rgb(0x6B7385);

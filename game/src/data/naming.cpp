@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <ranges>
+#include <string>
+#include <string_view>
 
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/platform/file.h"
@@ -19,7 +22,7 @@ constexpr std::array device_names = std::to_array<std::string_view>({
     "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
 });
 
-/** Windows reserves a device name whatever extension follows its base. */
+/// Windows reserves a device name whatever extension follows its base.
 bool reserved_device(std::string_view name) {
     const std::size_t dot = name.find('.');
     const std::string base = engine::core::ascii_lower(name.substr(0, dot));
@@ -125,21 +128,23 @@ bool rename_directory(const std::string &from, const std::string &to) {
         return true;
     }
 
-    if (engine::platform::file::rename(from, to)) {
+    if (engine::platform::file::rename({.source = from, .destination = to})) {
         return true;
     }
 
     const std::string temporary = engine::platform::file::temp_path(from);
 
-    if (!engine::platform::file::rename(from, temporary)) {
+    if (!engine::platform::file::rename(
+            {.source = from, .destination = temporary})) {
         return false;
     }
 
-    if (engine::platform::file::rename(temporary, to)) {
+    if (engine::platform::file::rename(
+            {.source = temporary, .destination = to})) {
         return true;
     }
 
-    engine::platform::file::rename(temporary, from);
+    engine::platform::file::rename({.source = temporary, .destination = from});
     return false;
 }
 } // namespace manotete::game::data

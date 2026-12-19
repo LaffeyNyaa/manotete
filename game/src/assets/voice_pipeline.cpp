@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <mutex>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -36,11 +38,11 @@ void push_chunk(voice_runtime &runtime, const voice_request &request,
     chunk.last = last;
     chunk.samples = std::move(samples);
 
-    /** Online services stream exactly the speech they produced, so holding a
-        quiet chunk back would cut real final consonants and devoiced endings
-        along with the closing chunk; normalization scales the gain only, and
-        chunks delivered before the utterance's gain locks pass at unity, so
-        measurement never delays the stream. */
+    // Online services stream exactly the speech they produced, so holding a
+    // quiet chunk back would cut real final consonants and devoiced endings
+    // along with the closing chunk; normalization scales the gain only, and
+    // chunks delivered before the utterance's gain locks pass at unity, so
+    // measurement never delays the stream.
     engine::media::normalize_voice_chunk(loudness, chunk.samples,
                                          chunk.sample_rate, last);
 
@@ -177,10 +179,10 @@ void run_request(voice_runtime &runtime, engine::inference::bridge *model,
                  const voice_request &request) {
     std::uint32_t sample_rate = 0;
 
-    /** One gain for the whole utterance, fixed by its first measurable chunk
-        and reused by every later chunk: a per-chunk tracker moved the loudness
-        while the listener was still hearing the same sentence, and that swing
-        is what players report as voices rising and falling mid-line. */
+    // One gain for the whole utterance, fixed by its first measurable chunk
+    // and reused by every later chunk: a per-chunk tracker moved the loudness
+    // while the listener was still hearing the same sentence, and that swing
+    // is what players report as voices rising and falling mid-line.
     engine::media::voice_loudness_lock loudness;
 
     try {

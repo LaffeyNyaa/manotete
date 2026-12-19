@@ -1,0 +1,92 @@
+curl offers no build knob for SOCKS on its own: the only switch covering it is
+CURL_DISABLE_PROXY, which would also take away the HTTP and HTTPS proxies the game
+does use.  The handshake therefore gets removed here, where it lives in three files
+and nowhere else.
+
+lib/Makefile.inc drives curl's source list, so dropping the three entries leaves
+socks.c, socks_gssapi.c and socks_sspi.c uncompiled.  socks.c exported only three
+symbols to the rest of the library, and each site is adjusted here: the filter
+registration table in curl_trc.c and the one insert point in cf-setup.c.  The peer
+fields (conn->socks_proxy) and the SOCKS proxy types in peer.c and protocol.c stay
+untouched, because they are plain data and the option parsing shares them with HTTP
+proxies; a configured SOCKS proxy now fails the connection with CURLE_PROXY instead
+of silently tunneling, and never reaches the network unproxied.
+
+diff --git a/lib/Makefile.inc b/lib/Makefile.inc
+--- a/lib/Makefile.inc
++++ b/lib/Makefile.inc
+@@ -277,9 +277,6 @@ LIB_CFILES =         \
+   slist.c            \
+   smtp.c             \
+   socketpair.c       \
+-  socks.c            \
+-  socks_gssapi.c     \
+-  socks_sspi.c       \
+   splay.c            \
+   strcase.c          \
+   strequal.c         \
+diff --git a/lib/cf-setup.c b/lib/cf-setup.c
+--- a/lib/cf-setup.c
++++ b/lib/cf-setup.c
+@@ -31,7 +31,6 @@
+ #include "curl_trc.h"
+ #include "connect.h"
+ #include "http_proxy.h"
+-#include "socks.h"
+ #include "vquic/cf-capsule.h"
+ #include "vquic/vquic.h"
+ #include "vtls/vtls.h"
+@@ -87,28 +86,12 @@ static CURLcode cf_setup_add_socks(struct Curl_cfilter *cf,
+   struct cf_setup_ctx *ctx = cf->ctx;
+   CURLcode result = CURLE_OK;
+   if(ctx->state < CF_SETUP_CNNCT_SOCKS && cf->conn->socks_proxy.peer) {
+-    /* Add a SOCKS proxy to go through `first_peer` to `second_peer`*/
+-    struct Curl_peer *second_peer;
+-
+-    if(cf->conn->http_proxy.peer)
+-      second_peer = cf->conn->http_proxy.peer;
+-    else
+-      second_peer = Curl_conn_get_destination(cf->conn, cf->sockindex);
+-    if(!second_peer)
+-      return CURLE_FAILED_INIT;
+-
+-    result = Curl_cf_socks_proxy_insert_after(
+-      cf, data, second_peer, cf->conn->ip_version,
+-      cf->conn->socks_proxy.proxytype,
+-      cf->conn->socks_proxy.creds);
+-    if(result) {
+-      CURL_TRC_CF(data, cf, "adding SOCKS filter failed -> %d", (int)result);
+-      return result;
+-    }
+-
+-    CURL_TRC_CF(data, cf, "added SOCKS filter to %s:%u",
+-                second_peer->hostname, second_peer->port);
+-    ctx->state = CF_SETUP_CNNCT_SOCKS;
++    /* This build has no lib/socks.c, so no SOCKS handshake can run.  Refusing
++       is the only safe answer: falling through would open a plain connection to
++       the proxy address and send the transfer unproxied while the caller still
++       thinks it is tunnelled. */
++    failf(data, "SOCKS proxies are not supported in this build");
++    result = CURLE_PROXY;
+   }
+   return result;
+ }
+diff --git a/lib/curl_trc.c b/lib/curl_trc.c
+--- a/lib/curl_trc.c
++++ b/lib/curl_trc.c
+@@ -39,7 +39,6 @@
+ #include "cf-https-connect.h"
+ #include "cf-ip-happy.h"
+ #include "progress.h"
+-#include "socks.h"
+ #include "curlx/strparse.h"
+ #include "vdns/cf-dns.h"
+ #include "vtls/vtls.h"
+@@ -594,7 +593,6 @@ static struct trc_cft_def trc_cfts[] = {
+   { &Curl_cft_http_proxy,     TRC_CT_PROXY },
+ #endif /* !CURL_DISABLE_HTTP */
+   { &Curl_cft_haproxy,        TRC_CT_PROXY },
+-  { &Curl_cft_socks_proxy,    TRC_CT_PROXY },
+ #endif /* !CURL_DISABLE_PROXY */
+ #if !defined(CURL_DISABLE_HTTP) && defined(USE_HTTP3)
+   { &Curl_cft_http3,          TRC_CT_PROTOCOL },

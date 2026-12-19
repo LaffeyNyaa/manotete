@@ -20,8 +20,8 @@ void begin_startup() {
 #ifdef __ANDROID__
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
 
-    /* The SDL activity overrides the manifest orientation whenever a window is
-       created, so the landscape hint has to be set here. */
+    // The SDL activity overrides the manifest orientation whenever a window is
+    // created, so the landscape hint has to be set here.
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 
     extract_android_assets(MANOTETE_PROJECT_VERSION);

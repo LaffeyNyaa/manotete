@@ -45,9 +45,9 @@ constexpr float notice_padding_y = 8.0F;
 constexpr float notice_width_share = 0.70F;
 constexpr std::size_t notice_limit = 5;
 
-/** The band the stack may take out of the screen: a notice names something that
-    happened while the player watches the stage, and a wall of them buries the
-    dialog box and the chat row and says nothing anyone can act on. */
+/// The band the stack may take out of the screen: a notice names something that
+/// happened while the player watches the stage, and a wall of them buries the
+/// dialog box and the chat row and says nothing anyone can act on.
 constexpr float notice_height_share = 0.30F;
 
 void consume_notices(core::state &game, play_state &state) {
@@ -116,7 +116,7 @@ void advance_notice(play_notice &notice, float dt) {
 }
 
 void limit_notices(std::vector<play_notice> &notices) {
-    std::size_t live = static_cast<std::size_t>(
+    auto live = static_cast<std::size_t>(
         std::count_if(notices.begin(), notices.end(), notice_live));
 
     for (play_notice &notice : notices) {
@@ -141,8 +141,8 @@ text_style notice_style(float alpha) {
     return style;
 }
 
-/** A notice's box, measured before any of them is placed: the stack can only be
-    trimmed against heights that are already known. */
+/// A notice's box, measured before any of them is placed: the stack can only be
+/// trimmed against heights that are already known.
 struct notice_measure {
     float inner_width = 0.0F;
     float text_height = 0.0F;
@@ -185,8 +185,8 @@ measure_notices(frame_state &frame, const std::vector<play_notice> &notices) {
     return measures;
 }
 
-/** The oldest notice still inside the band, counted from the newest down: the
-    newest one always keeps a place, or a single long line would say nothing. */
+/// The oldest notice still inside the band, counted from the newest down: the
+/// newest one always keeps a place, or a single long line would say nothing.
 std::size_t first_notice_kept(const std::vector<notice_measure> &measures,
                               float budget) {
     if (measures.empty()) {
@@ -206,9 +206,9 @@ std::size_t first_notice_kept(const std::vector<notice_measure> &measures,
     return 0;
 }
 
-/** Hands the lines that fall out of the band to their fade out. They start at
-    the top like the ones the count limit drops, so what the player still has
-    time to read is always the most recent part of the room. */
+/// Hands the lines that fall out of the band to their fade out. They start at
+/// the top like the ones the count limit drops, so what the player still has
+/// time to read is always the most recent part of the room.
 void trim_notices(std::vector<play_notice> &notices,
                   const std::vector<notice_measure> &measures, float budget) {
     const std::size_t first = first_notice_kept(measures, budget);
@@ -282,8 +282,8 @@ void draw_play_notices(core::state &game, frame_state &frame,
     const std::vector<notice_measure> measures =
         measure_notices(frame, state.notices);
 
-    /** Both limits hand their lines to the fade out from the top: how many the
-        screen keeps, and how much of it their text may take. */
+    // Both limits hand their lines to the fade out from the top: how many the
+    // screen keeps, and how much of it their text may take.
     trim_notices(state.notices, measures,
                  static_cast<float>(frame.dp_height) * notice_height_share);
 

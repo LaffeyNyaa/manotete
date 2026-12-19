@@ -7,6 +7,7 @@
 #include <iterator>
 #include <mutex>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -25,42 +26,38 @@
 
 namespace manotete::game::net {
 namespace {
-/** The catalog entry of one file a given machine provides, or nullptr. */
-const server_catalog_entry *catalog_find(const server_state &state,
-                                         std::uint32_t owner,
-                                         std::string_view rel) {
-    for (const server_catalog_entry &entry : state.catalog) {
-        if (entry.owner == owner && entry.rel == rel) {
-            return &entry;
-        }
-    }
-
-    return nullptr;
-}
-
-/** Whether the room already holds the bytes of one catalog entry. */
-bool catalog_available(const server_state &state,
-                       const server_catalog_entry &entry) {
-    const server_resource *resource =
-        state.resource_find(std::as_bytes(std::span(entry.hash)));
-
-    return resource != nullptr && resource->available;
-}
-
-/** Whether the room holds, from one provider, the file a character.json
-    references. */
-bool catalog_rel_available(const server_state &state, std::uint32_t owner,
+/// Whether the room holds, from one provider, the file a character.json
+/// references. A bot asking is the room waiting, so the resource's disk poll
+/// snaps back to the base interval: an admission must never be delayed by a
+/// backoff the row earned while nobody needed it.
+bool catalog_rel_available(server_state &state, std::uint32_t owner,
                            std::string_view rel) {
     const server_catalog_entry *entry = catalog_find(state, owner, rel);
-    return entry != nullptr && catalog_available(state, *entry);
+
+    if (entry == nullptr) {
+        return false;
+    }
+
+    server_resource *resource =
+        state.resource_find(std::as_bytes(std::span(entry->hash)));
+
+    if (resource == nullptr) {
+        return false;
+    }
+
+    if (!resource->available) {
+        resource->check_delay_ms = server_resource_check_interval_ms;
+        resource->check_ticks = 0;
+    }
+
+    return resource->available;
 }
 
-/** The room's own cached file of one provided resource, empty while the bytes
-    are still missing. The server catalog answers on the very frame the room
-    holds the file, so a bot's media never waits on the host client's mirror of
-    the catalog, which only catches up a frame or a download later. */
-std::string_view catalog_resource_path(const server_state &state,
-                                       std::uint32_t owner,
+/// The room's own cached file of one provided resource, empty while the bytes
+/// are still missing. The server catalog answers on the very frame the room
+/// holds the file, so a bot's media never waits on the host client's mirror of
+/// the catalog, which only catches up a frame or a download later.
+std::string_view catalog_resource_path(server_state &state, std::uint32_t owner,
                                        std::string_view rel) {
     if (rel.empty()) {
         return {};
@@ -72,20 +69,28 @@ std::string_view catalog_resource_path(const server_state &state,
         return {};
     }
 
-    const server_resource *resource =
+    server_resource *resource =
         state.resource_find(std::as_bytes(std::span(entry->hash)));
 
-    return resource != nullptr && resource->available
-               ? std::string_view{resource->path}
-               : std::string_view{};
+    if (resource == nullptr) {
+        return {};
+    }
+
+    if (!resource->available) {
+        resource->check_delay_ms = server_resource_check_interval_ms;
+        resource->check_ticks = 0;
+        return {};
+    }
+
+    return std::string_view{resource->path};
 }
 
-/** Reads one character.json into what a bot needs; the name, the persona and
-    the expression list go to the brain, the runtime character carries the
-    voice data the speech pipeline needs, and the sprites and the voice are
-    verified against the room's catalog before the bot enters. An expression
-    with no framing of its own predates the per-expression flag and inherits the
-    character-level one. */
+/// Reads one character.json into what a bot needs; the name, the persona and
+/// the expression list go to the brain, the runtime character carries the
+/// voice data the speech pipeline needs, and the sprites and the voice are
+/// verified against the room's catalog before the bot enters. An expression
+/// with no framing of its own predates the per-expression flag and inherits the
+/// character-level one.
 bool bot_parse_character(bot_character_data &parsed, std::string_view text) {
     const std::optional<character_json> source = parse_character_json(text);
 
@@ -154,12 +159,12 @@ bool bot_parse_character(bot_character_data &parsed, std::string_view text) {
 
     character.terms = source->terms;
 
-    /** A bot may only be offered the presets it can name, and the names the
-       tool lists address this very list, so a preset that arrived without a
-       name or without any text is skipped rather than kept as an entry nobody
-       can pick and the admin window would show blank. The cap is the one the
-       character editor and a client's own load apply, so a bot never offers a
-       line its room could not have sent by hand. */
+    // A bot may only be offered the presets it can name, and the names the
+    // tool lists address this very list, so a preset that arrived without a
+    // name or without any text is skipped rather than kept as an entry nobody
+    // can pick and the admin window would show blank. The cap is the one the
+    // character editor and a client's own load apply, so a bot never offers a
+    // line its room could not have sent by hand.
     for (const character_preset_json &item : source->presets) {
         if (!item.name || item.name->empty() || item.text.empty() ||
             character.presets.size() >= data::max_presets) {
@@ -194,11 +199,11 @@ void bot_refresh_identity(server_bot &bot) {
 }
 
 server_role *bot_held_role(server_state &state, const server_bot &bot) {
-    if (bot.role_index >= state.roles.size()) {
+    if (!bot.role_index.has_value() || *bot.role_index >= state.roles.size()) {
         return nullptr;
     }
 
-    server_role &role = state.roles.at(bot.role_index);
+    server_role &role = state.roles.at(*bot.role_index);
 
     return role.holder == bot.player_id ? &role : nullptr;
 }
@@ -237,9 +242,9 @@ void bot_take_role(server_state &state, server_bot &bot, server_role &role) {
 }
 
 namespace {
-/** The character's own files plus every sprite, voice and preset file it
-    references; an unknown id still yields the JSON path so the worker simply
-    fails that root entry. */
+/// The character's own files plus every sprite, voice and preset file it
+/// references; an unknown id still yields the JSON path so the worker simply
+/// fails that root entry.
 std::vector<bot_publish_file>
 collect_publish_files(server_state &state, std::string_view character_id) {
     std::vector<bot_publish_file> files;
@@ -283,8 +288,8 @@ collect_publish_files(server_state &state, std::string_view character_id) {
     return files;
 }
 
-/** Digests every file the worker may still offer; a root JSON that fails
-    takes the whole batch down with it, so the rest is left untouched. */
+/// Digests every file the worker may still offer; a root JSON that fails
+/// takes the whole batch down with it, so the rest is left untouched.
 void hash_publish_files(std::vector<bot_publish_file> &files) {
     bool root_ok = true;
 
@@ -321,17 +326,20 @@ void hash_publish_files(std::vector<bot_publish_file> &files) {
 void bot_publish_character(server_state &state, std::string_view character_id) {
     server_state *room = &state;
 
-    if (!state.owner->hashes->submit(
-            [room,
-             files = collect_publish_files(state, character_id)]() mutable {
-                bot_publish_batch batch;
-                batch.files = std::move(files);
+    if (!state.owner->hashes->submit({
+            .work =
+                [room,
+                 files = collect_publish_files(state, character_id)]() mutable {
+                    bot_publish_batch batch;
+                    batch.files = std::move(files);
 
-                hash_publish_files(batch.files);
+                    hash_publish_files(batch.files);
 
-                const std::scoped_lock lock(room->bot_publish_mutex);
-                room->bot_publish_done.push_back(std::move(batch));
-            })) {
+                    const std::scoped_lock lock(room->bot_publish_mutex);
+                    room->bot_publish_done.push_back(std::move(batch));
+                },
+            .discard = {},
+        })) {
         return;
     }
 }
@@ -372,7 +380,7 @@ bool bot_enter(server_state &state, server_bot &bot) {
     const server_catalog_entry *json_entry =
         catalog_find(state, bot.resource_peer, rel);
 
-    if (json_entry == nullptr || !catalog_available(state, *json_entry)) {
+    if (!catalog_rel_available(state, bot.resource_peer, rel)) {
         return false;
     }
 
@@ -451,12 +459,12 @@ bool bot_enter(server_state &state, server_bot &bot) {
     bot.character.voice = catalog_resource_path(state, bot.resource_peer,
                                                 bot.character.voice_rel);
 
-    /** A preset keeps its recorded voice only where the room can really read
-       the file: an unresolvable one leaves the preset unvoiced, and the line
-       then goes through the same synthesis path a preset that never had a
-       recording uses. A missing preset file is no reason to keep the bot out of
-       the room forever, and marking a voice the room cannot stream would only
-       hand the listener silence. */
+    // A preset keeps its recorded voice only where the room can really read
+    // the file: an unresolvable one leaves the preset unvoiced, and the line
+    // then goes through the same synthesis path a preset that never had a
+    // recording uses. A missing preset file is no reason to keep the bot out of
+    // the room forever, and marking a voice the room cannot stream would only
+    // hand the listener silence.
     for (play::preset &preset : bot.character.presets) {
         preset.voice =
             catalog_resource_path(state, bot.resource_peer, preset.voice_rel);

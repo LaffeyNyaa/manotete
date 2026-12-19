@@ -3,7 +3,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <numeric>
+#include <optional>
+#include <ranges>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -150,12 +153,19 @@ TEST_CASE("the voice rule chooses a send from two scenes", "[voice_reverb]") {
     }
 
     SECTION("an unknown scene on either side stays dry") {
-        REQUIRE(select_reverb({-1, true}, {0, true}) == reverb_send::Dry);
-        REQUIRE(select_reverb({1, true}, {-1, true}) == reverb_send::Dry);
+        REQUIRE(select_reverb({std::nullopt, true}, {0, true}) ==
+                reverb_send::Dry);
+
+        REQUIRE(select_reverb({1, true}, {std::nullopt, true}) ==
+                reverb_send::Dry);
     }
 
     SECTION("the packed token carries the unknown sentinel back") {
-        const voice_context unknown = {.scene = -1, .indoor_echo = true};
+        const voice_context unknown = {
+            .scene = std::nullopt,
+            .indoor_echo = true,
+        };
+
         const std::uint64_t packed = pack_voice_context(unknown);
 
         REQUIRE(unpack_voice_context(packed).scene == unknown.scene);

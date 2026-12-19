@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include "manotete/inference/cancel.h"
+#include "manotete/inference/gpu/device.h"
 #include "manotete/inference/ops/weights.h"
 #include "manotete/inference/translate/gpu_pipeline_internal.h"
 
@@ -55,7 +56,7 @@ void upload_block(gpu_state &state, const model_view &model,
     gpu_layer.attn_norm = push_buffer(
         device,
         std::span{static_cast<const std::byte *>(layer.attn_norm.data),
-                  static_cast<std::size_t>(in_dim) * 4u},
+                  static_cast<std::size_t>(in_dim) * 4U},
         gpu::buffer_kind::Storage);
 
     gpu_layer.attn_q_norm = push_buffer(
@@ -73,7 +74,7 @@ void upload_block(gpu_state &state, const model_view &model,
     gpu_layer.ffn_norm = push_buffer(
         device,
         std::span{static_cast<const std::byte *>(layer.ffn_norm.data),
-                  static_cast<std::size_t>(in_dim) * 4u},
+                  static_cast<std::size_t>(in_dim) * 4U},
         gpu::buffer_kind::Storage);
 
     gpu_layer.attn_q =
@@ -143,9 +144,9 @@ std::size_t gpu_fixed_bytes(const model_view &model) {
         bytes += weight_bytes(model.output, in_dim, model.vocab_size);
     }
 
-    bytes += static_cast<std::size_t>(in_dim) * 4u;
+    bytes += static_cast<std::size_t>(in_dim) * 4U;
 
-    bytes += kv_cache_bytes(model) * 2u * model.n_layer;
+    bytes += kv_cache_bytes(model) * 2U * model.n_layer;
 
     return bytes;
 }
@@ -171,7 +172,7 @@ std::size_t gpu_plan_layers(const model_view &model, std::size_t budget_bytes,
         std::size_t bytes = 0;
         bytes += weight_row_bytes(layer.attn_norm.type, in_dim);
         bytes += weight_row_bytes(layer.ffn_norm.type, in_dim);
-        bytes += static_cast<std::size_t>(model.head_dim) * 4u * 2u;
+        bytes += static_cast<std::size_t>(model.head_dim) * 4U * 2U;
         bytes += weight_bytes(layer.attn_q, in_dim, q_rows);
         bytes += weight_bytes(layer.attn_k, in_dim, kv_rows);
         bytes += weight_bytes(layer.attn_v, in_dim, kv_rows);
@@ -216,7 +217,7 @@ std::uint32_t gpu_attach(gpu_state &state, gpu::device &device,
 
         state.layers.assign(resident_layers != 0
                                 ? static_cast<std::size_t>(resident_layers)
-                                : 1u,
+                                : 1U,
                             layer_state{});
 
         state.token_embd = push_buffer(

@@ -1,11 +1,15 @@
 #include "manotete/game/data/script.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <format>
 #include <optional>
+#include <ranges>
+#include <string>
 #include <string_view>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/data/model.h"
@@ -22,8 +26,8 @@ const character *find_character(const store &data, const std::string &id) {
     return found != data.characters().end() ? &*found : nullptr;
 }
 
-/** Gathers the referenced files once: the same image or voice may be asked
-    for by many lines. */
+/// Gathers the referenced files once: the same image or voice may be asked
+/// for by many lines.
 struct asset_collector {
     std::vector<std::string> assets;
     std::unordered_set<std::string> seen;
@@ -85,7 +89,8 @@ void collect_line_assets(const script_line &line, const map *bound_map,
 }
 } // namespace
 
-int script_document::scene_add(std::string scene_name, int map_scene) {
+int script_document::scene_add(std::string scene_name,
+                               std::optional<int> map_scene) {
     script_scene_entry entry;
     entry.name = std::move(scene_name);
     entry.map_scene = map_scene;
@@ -154,7 +159,7 @@ void script_document::line_move(const line_ref &from, std::size_t to) {
 }
 
 bool script_name_available(const store &data, std::string_view name,
-                           std::size_t skip_index) {
+                           std::optional<std::size_t> skip_index) {
     const std::string candidate = name_folded(name);
 
     if (candidate.empty()) {
@@ -189,11 +194,10 @@ std::vector<std::string> script_assets(const script_document &script,
     const map *bound_map = find_map(data, script.map_id);
 
     for (const script_scene_entry &entry : script.scenes) {
-        if (bound_map != nullptr && entry.map_scene >= 0 &&
-            static_cast<std::size_t>(entry.map_scene) <
-                bound_map->scenes.size()) {
+        if (bound_map != nullptr && entry.map_scene.has_value() &&
+            std::cmp_less(*entry.map_scene, bound_map->scenes.size())) {
             collector.add(
-                bound_map->scenes.at(static_cast<std::size_t>(entry.map_scene))
+                bound_map->scenes.at(static_cast<std::size_t>(*entry.map_scene))
                     .image);
         }
 

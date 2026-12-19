@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -85,9 +86,9 @@ void net_driver::request_bot_list() {
 void net_driver::submit_bot_add(const net::playable_role &role) {
     net::send_bot_add(*impl_->session, net::claim_of(role));
 
-    /** A room without its own role list cannot provide this character itself,
-        so the acceptance must know which local character to publish from this
-        machine. */
+    // A room without its own role list cannot provide this character itself,
+    // so the acceptance must know which local character to publish from this
+    // machine.
     if (!impl_->session->host_characters) {
         impl_->session->bot_offer_pending = role.id;
     }
@@ -143,7 +144,8 @@ void net_driver::submit_script_remove(std::string_view name) {
     impl_->session->submit_script_remove(name);
 }
 
-void net_driver::submit_script_play(std::string_view name, int teleport_scene) {
+void net_driver::submit_script_play(std::string_view name,
+                                    std::optional<int> teleport_scene) {
     impl_->session->submit_script_play(name, teleport_scene);
 }
 

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,16 +28,16 @@ struct playback_history::impl {
     std::shared_ptr<voice_decode_sink> sink;
     std::shared_ptr<const replay_source> source;
 
-    /** The history utterance this track plays. */
+    /// The history utterance this track plays.
     play::history_voice_playback history;
 
-    /** Recorded voice event of each utterance, filled by the loading worker and
-        shared through the immutable source, so a history button reaches its
-        file without scanning the journal on every click. */
+    /// Recorded voice event of each utterance, filled by the loading worker and
+    /// shared through the immutable source, so a history button reaches its
+    /// file without scanning the journal on every click.
     const std::map<std::uint32_t, std::size_t> *events = nullptr;
 
-    /** Invalidates a history decode still running on a worker when the player
-        stops or switches the utterance. */
+    /// Invalidates a history decode still running on a worker when the player
+    /// stops or switches the utterance.
     std::uint64_t epoch = 0;
 
     bool start_clip(const engine::media::clip &clip, std::uint64_t now);

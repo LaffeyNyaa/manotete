@@ -25,8 +25,8 @@ struct canvas_camera {
     float opacity = 1.0F;
 };
 
-/** The canvas overlays must sit in the boxes the pointer handling tests, so the
-    screen and the overlay drawing read the same offsets. */
+/// The canvas overlays must sit in the boxes the pointer handling tests, so the
+/// screen and the overlay drawing read the same offsets.
 inline constexpr float floor_left = 8.0F;
 
 inline constexpr float floor_top = 8.0F;
@@ -37,19 +37,19 @@ inline constexpr float coordinates_right = 12.0F;
 inline constexpr float coordinates_height = 38.0F;
 inline constexpr float coordinates_width = 400.0F;
 
-/** The gap the storey dropdown keeps from the canvas' right edge once its
-    wanted width no longer fits. */
+/// The gap the storey dropdown keeps from the canvas' right edge once its
+/// wanted width no longer fits.
 inline constexpr float floor_right_gap = 8.0F;
 
-/** The storey dropdown's box: the pointer handling and the overlay drawing
-    read one rect, and a canvas narrower than the wanted width clamps it
-    instead of letting the control reach past the panel. */
+/// The storey dropdown's box: the pointer handling and the overlay drawing
+/// read one rect, and a canvas narrower than the wanted width clamps it
+/// instead of letting the control reach past the panel.
 rect floor_overlay_box(const rect &canvas_inner);
 
-/** The coordinate readout's box, clamped to the canvas the same way. */
+/// The coordinate readout's box, clamped to the canvas the same way.
 rect coordinates_overlay_box(const rect &canvas_inner);
 
-/** The fill the metadata panel and the canvas panel share. */
+/// The fill the metadata panel and the canvas panel share.
 const color canvas_face = engine::ui::theme::panel;
 } // namespace manotete::game::ui
 

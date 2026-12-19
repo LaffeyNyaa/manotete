@@ -10,17 +10,17 @@
 
 namespace manotete::engine::media {
 namespace {
-/** Samples of `milliseconds` at `sample_rate`, the shortest stretch whose RMS
-    represents the utterance rather than one consonant blip. */
+/// Samples of `milliseconds` at `sample_rate`, the shortest stretch whose RMS
+/// represents the utterance rather than one consonant blip.
 std::size_t measure_span_samples(std::uint32_t sample_rate,
                                  std::uint32_t milliseconds) {
     return static_cast<std::size_t>(sample_rate) * milliseconds / 1000U;
 }
 
-/** Turns the accumulated measurement into the utterance's one gain: target
-    over RMS, limited, then lowered so the measured peak stays under the
-    ceiling, because a locked gain cannot react to a later louder onset by
-    itself. */
+/// Turns the accumulated measurement into the utterance's one gain: target
+/// over RMS, limited, then lowered so the measured peak stays under the
+/// ceiling, because a locked gain cannot react to a later louder onset by
+/// itself.
 double lock_measured_gain(const voice_loudness_lock &state) {
     const double rms =
         std::sqrt(state.sum_squares / static_cast<double>(state.measured));
@@ -63,8 +63,8 @@ float normalize_voice_chunk(voice_loudness_lock &lock,
     const double chunk_rms =
         std::sqrt(chunk_sum / static_cast<double>(pcm.size()));
 
-    /** Silence carries no speech to learn from; counting it would pull the
-        locked gain toward the noise floor and then blare the next onset. */
+    // Silence carries no speech to learn from; counting it would pull the
+    // locked gain toward the noise floor and then blare the next onset.
     if (chunk_rms <= voice_gate_rms) {
         return lock.gain;
     }

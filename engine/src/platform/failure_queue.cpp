@@ -1,7 +1,11 @@
 #include "manotete/engine/platform/failure_queue.h"
 
+#include <cstddef>
 #include <deque>
+#include <memory>
 #include <mutex>
+#include <optional>
+#include <string>
 #include <utility>
 
 #include "manotete/engine/core/log.h"

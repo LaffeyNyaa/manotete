@@ -1,10 +1,13 @@
 #include "manotete/game/net/lobby.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -134,11 +137,15 @@ bool start_host(core::state &game) {
 
     config.port = static_cast<std::uint16_t>(lobby.port);
 
-    const std::string online_tts_key = engine::online::resolve_api_key(
-        game.settings.online_tts_provider, game.settings.online_tts_key);
+    const std::string online_tts_key = engine::online::resolve_api_key({
+        .provider = game.settings.online_tts_provider,
+        .key = game.settings.online_tts_key,
+    });
 
-    const std::string online_mt_key = engine::online::resolve_api_key(
-        game.settings.online_mt_provider, game.settings.online_mt_key);
+    const std::string online_mt_key = engine::online::resolve_api_key({
+        .provider = game.settings.online_mt_provider,
+        .key = game.settings.online_mt_key,
+    });
 
     const bool online_tts_ready =
         !online_tts_key.empty() && !game.settings.online_tts_model.empty();
@@ -190,8 +197,10 @@ bool start_host(core::state &game) {
     config.bots_provider = game.settings.bots_provider;
     config.bots_model = game.settings.bots_model;
 
-    config.bots_key = engine::online::resolve_api_key(
-        game.settings.bots_provider, game.settings.bots_key);
+    config.bots_key = engine::online::resolve_api_key({
+        .provider = game.settings.bots_provider,
+        .key = game.settings.bots_key,
+    });
 
     try {
         game.session = std::make_unique<session>(game, config);
@@ -238,9 +247,9 @@ bool start_join(core::state &game) {
     return true;
 }
 
-/** Leaves the running session, if any. Without one the texture cache survives:
-    the menu backdrop keeps playing behind the new-game and join screens, so
-    dropping its images would make them reload when the menu returns. */
+/// Leaves the running session, if any. Without one the texture cache survives:
+/// the menu backdrop keeps playing behind the new-game and join screens, so
+/// dropping its images would make them reload when the menu returns.
 void leave_session_if_any(core::state &game) {
     if (game.session != nullptr) {
         lobby_leave(game);

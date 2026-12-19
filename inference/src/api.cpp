@@ -10,9 +10,9 @@
 #include "manotete/inference/session.h"
 
 namespace {
-/** Turns an escape from an exported entry point into the diagnostic its caller
-    declares, so each boundary states only the stage codes that differ instead
-    of carrying its own copy of the cancellation and failure clauses. */
+/// Turns an escape from an exported entry point into the diagnostic its caller
+/// declares, so each boundary states only the stage codes that differ instead
+/// of carrying its own copy of the cancellation and failure clauses.
 template <typename result_type, typename body_type>
 result_type guard_boundary(body_type &&body, manotete_log_stage cancelled_stage,
                            manotete_log_stage failed_stage,
@@ -37,8 +37,8 @@ result_type guard_boundary(body_type &&body, manotete_log_stage cancelled_stage,
     }
 }
 
-/** The same boundary for an entry point that never installs a cancellation
-    check, whose cancellation escape has to stay an ordinary failure. */
+/// The same boundary for an entry point that never installs a cancellation
+/// check, whose cancellation escape has to stay an ordinary failure.
 template <typename result_type, typename body_type>
 result_type guard_boundary(body_type &&body, manotete_log_stage failed_stage,
                            result_type failure) {

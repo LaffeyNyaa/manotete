@@ -1,6 +1,7 @@
 #include "manotete/game/ui/dialogue.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <string_view>
 
 #include "manotete/engine/ui/scroll_metrics.h"

@@ -86,9 +86,9 @@ TEST_CASE("the layout maps offsets to rows and back", "[ui]") {
         check_row(layout, text, 6, {.row = 1, .column = 0});
         check_row(layout, text, 9, {.row = 1, .column = 3});
         check_row(layout, text, 100, {.row = 1, .column = 5});
-        REQUIRE(text_offset_at(layout, text, 0, 5) == 5);
-        REQUIRE(text_offset_at(layout, text, 1, 0) == 6);
-        REQUIRE(text_offset_at(layout, text, 1, 5) == 11);
+        REQUIRE(text_offset_at(layout, text, {.row = 0, .column = 5}) == 5);
+        REQUIRE(text_offset_at(layout, text, {.row = 1, .column = 0}) == 6);
+        REQUIRE(text_offset_at(layout, text, {.row = 1, .column = 5}) == 11);
     }
 
     SECTION("a hard newline seals the row it ends") {
@@ -98,8 +98,8 @@ TEST_CASE("the layout maps offsets to rows and back", "[ui]") {
         check_row(layout, text, 5, {.row = 0, .column = 5});
         check_row(layout, text, 6, {.row = 1, .column = 0});
         check_row(layout, text, 100, {.row = 1, .column = 6});
-        REQUIRE(text_offset_at(layout, text, 0, 5) == 5);
-        REQUIRE(text_offset_at(layout, text, 1, 0) == 6);
+        REQUIRE(text_offset_at(layout, text, {.row = 0, .column = 5}) == 5);
+        REQUIRE(text_offset_at(layout, text, {.row = 1, .column = 0}) == 6);
     }
 
     SECTION("wrap columns count code points while offsets stay bytes") {
@@ -108,20 +108,22 @@ TEST_CASE("the layout maps offsets to rows and back", "[ui]") {
 
         check_row(layout, text, 6, {.row = 0, .column = 6});
         check_row(layout, text, 7, {.row = 1, .column = 0});
-        REQUIRE(text_offset_at(layout, text, 0, 6) == 6);
-        REQUIRE(text_offset_at(layout, text, 1, 0) == 7);
+        REQUIRE(text_offset_at(layout, text, {.row = 0, .column = 6}) == 6);
+        REQUIRE(text_offset_at(layout, text, {.row = 1, .column = 0}) == 7);
     }
 
     SECTION("empty text and positions past the layout clamp without throwing") {
         const text_layout empty;
 
         check_row(empty, "", 0, {.row = 0, .column = 0});
-        REQUIRE(text_offset_at(empty, "", 0, 0) == 0);
+        REQUIRE(text_offset_at(empty, "", {.row = 0, .column = 0}) == 0);
         const auto blank = make_layout({""}, {0});
         check_row(blank, "", 3, {.row = 0, .column = 0});
-        REQUIRE(text_offset_at(blank, "", 0, 5) == 0);
+        REQUIRE(text_offset_at(blank, "", {.row = 0, .column = 5}) == 0);
         const auto wrapped = make_layout({"abcde", "fghij"}, {0, 6});
-        REQUIRE(text_offset_at(wrapped, "abcde fghij", 9, 9) == 11);
+
+        REQUIRE(text_offset_at(wrapped, "abcde fghij",
+                               {.row = 9, .column = 9}) == 11);
     }
 }
 

@@ -10,36 +10,36 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-/** The vertical gaps the modal's measured layout and its detail pane share, so
-    a change lands in both instead of drifting apart; the caption itself is the
-    theme's small text size. */
+/// The vertical gaps the modal's measured layout and its detail pane share, so
+/// a change lands in both instead of drifting apart; the caption itself is the
+/// theme's small text size.
 inline constexpr float field_gap = 6.0F;
 
 inline constexpr float caption_gap = 14.0F;
 inline constexpr float voice_gap = 14.0F;
 
-/** Lays out the left preset-name column inside its framed panel and reports the
-    pressed row, or null. */
+/// Lays out the left preset-name column inside its framed panel and reports the
+/// pressed row, or null.
 std::optional<std::size_t>
 draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
                   character_state &view, const rect &content, float body_bottom,
                   bool ready, float alpha);
 
-/** Lays out the right detail pane of the preset the list selected, including
-    its recorded-voice preview button. */
+/// Lays out the right detail pane of the preset the list selected, including
+/// its recorded-voice preview button.
 void draw_preset_detail(core::state &game, frame_state &frame,
                         data::character &entry, character_state &view,
                         const rect &pane, float body_bottom, bool ready,
                         float alpha);
 
-/** Stops the preview once the modal stops being interactive or the list moved
-    the selection to another preset. */
+/// Stops the preview once the modal stops being interactive or the list moved
+/// the selection to another preset.
 void sync_preset_preview(core::state &game, data::character &entry,
                          character_state &view, bool ready);
 
-/** Clears the caret, selection and inner scroll of the preset editors: they
-    would otherwise carry the state of the previously open preset across a
-    selection change, an add or a delete. */
+/// Clears the caret, selection and inner scroll of the preset editors: they
+/// would otherwise carry the state of the previously open preset across a
+/// selection change, an add or a delete.
 void reset_preset_editors(frame_state &frame);
 } // namespace manotete::game::ui
 

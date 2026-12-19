@@ -18,9 +18,9 @@ constexpr int phone_height = 2280;
 constexpr float phone_scale = 2.0F;
 constexpr int phone_margin = 40;
 
-/** The safe rectangle of the phone window with these depths protected at its
-    top, bottom, left and right edges, so a case names only the edge it is
-    about. */
+/// The safe rectangle of the phone window with these depths protected at its
+/// top, bottom, left and right edges, so a case names only the edge it is
+/// about.
 rect protected_area(float top, float bottom = 0.0F, float left = 0.0F,
                     float right = 0.0F) {
     const auto width = static_cast<float>(phone_width);

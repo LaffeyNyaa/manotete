@@ -1,10 +1,13 @@
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -39,7 +42,7 @@ bool write_bytes(const std::string &path, engine::core::const_byte_span bytes) {
     return engine::platform::file::write(path, bytes.data(), bytes.size());
 }
 
-/** Re-points one stored string field at the destination folder. */
+/// Re-points one stored string field at the destination folder.
 void rewrite_field(json &container, std::string_view key,
                    const path_prefix_pair &prefixes) {
     const auto found = container.find(key);
@@ -49,14 +52,14 @@ void rewrite_field(json &container, std::string_view key,
     }
 }
 
-/** The array to walk and the field to re-point inside it: bundled because one
-    key passed for the other would silently rewrite the wrong entries. */
+/// The array to walk and the field to re-point inside it: bundled because one
+/// key passed for the other would silently rewrite the wrong entries.
 struct list_retarget {
     std::string_view list_key;
     std::string_view field_key;
 };
 
-/** Re-points the given field of every object in one array. */
+/// Re-points the given field of every object in one array.
 void rewrite_list_field(json &document, const list_retarget &target,
                         const path_prefix_pair &prefixes) {
     const auto list = document.find(target.list_key);
@@ -72,8 +75,8 @@ void rewrite_list_field(json &document, const list_retarget &target,
     }
 }
 
-/** Points every stored asset path of an entity document at the destination
-    folder and stamps the document's id and name with the display name. */
+/// Points every stored asset path of an entity document at the destination
+/// folder and stamps the document's id and name with the display name.
 bool rewrite_entity_document(json &document, package_kind kind,
                              const path_prefix_pair &prefixes,
                              const std::string &destination) {
@@ -113,8 +116,10 @@ bool entity_present(const store &data, package_kind kind,
     const std::string_view category =
         kind == package_kind::Map ? "maps" : "characters";
 
-    const std::string directory = engine::platform::file::join(
-        data.user_dir(), std::string(category) + "/" + id);
+    const std::string directory = engine::platform::file::join({
+        .directory = data.user_dir(),
+        .name = std::string(category) + "/" + id,
+    });
 
     if (engine::platform::file::exists(directory) ||
         engine::platform::file::is_directory(directory)) {
@@ -130,16 +135,16 @@ bool entity_present(const store &data, package_kind kind,
            data.characters().end();
 }
 
-/** Where one entity kind lives in the library: its category folder and the
-    document inside it. Bundled because two adjacent C strings transpose into an
-    import that stages the document under the other kind's folder. */
+/// Where one entity kind lives in the library: its category folder and the
+/// document inside it. Bundled because two adjacent C strings transpose into an
+/// import that stages the document under the other kind's folder.
 struct entity_slot {
     std::string_view category;
     std::string_view entity_file;
 };
 
-/** The staged asset set bundled with the roots that produced it: the three
-    parallel vectors and the two prefixes cannot transpose by accident. */
+/// The staged asset set bundled with the roots that produced it: the three
+/// parallel vectors and the two prefixes cannot transpose by accident.
 struct staging_plan {
     std::string from_root;
     std::string to_root;
@@ -148,8 +153,8 @@ struct staging_plan {
     std::vector<const archive_entry *> payloads;
 };
 
-/** Pairs every declared asset with its archive payload and staged path;
-    false means a declared asset is unusable or absent. */
+/// Pairs every declared asset with its archive payload and staged path;
+/// false means a declared asset is unusable or absent.
 bool stage_asset_plan(const std::vector<archive_entry> &entries,
                       const json &assets_json, staging_plan &plan) {
     plan.payloads.reserve(assets_json.size());
@@ -189,8 +194,8 @@ bool stage_asset_plan(const std::vector<archive_entry> &entries,
     return true;
 }
 
-/** Guards against smuggled files: every archive payload but the manifest must
-    be one of the declared assets. */
+/// Guards against smuggled files: every archive payload but the manifest must
+/// be one of the declared assets.
 bool entries_in_plan(const std::vector<archive_entry> &entries,
                      const std::vector<std::string> &originals) {
     for (const archive_entry &entry : entries) {
@@ -214,8 +219,8 @@ bool entries_in_plan(const std::vector<archive_entry> &entries,
     return true;
 }
 
-/** Turns the staged entity document into its final bytes: parse, re-point the
-    stored paths, re-dump; false on any malformed document. */
+/// Turns the staged entity document into its final bytes: parse, re-point the
+/// stored paths, re-dump; false on any malformed document.
 bool rewrite_staged_entity(std::vector<std::uint8_t> &bytes, package_kind kind,
                            const path_prefix_pair &prefixes,
                            const std::string &destination) {
@@ -245,7 +250,7 @@ bool write_staged(const std::string &temporary_root,
 
     for (std::size_t index = 0; index < staged_paths.size(); ++index) {
         const std::string path = engine::platform::file::join(
-            temporary_root, staged_paths.at(index));
+            {.directory = temporary_root, .name = staged_paths.at(index)});
 
         if (!write_bytes(path, std::as_bytes(std::span{written.at(index)}))) {
             return false;
@@ -255,8 +260,8 @@ bool write_staged(const std::string &temporary_root,
     return true;
 }
 
-/** The directories one swap touches, bundled because any transposition would
-    move library folders to the wrong place. */
+/// The directories one swap touches, bundled because any transposition would
+/// move library folders to the wrong place.
 struct commit_paths {
     std::string final_dir;
     std::string backup_dir;
@@ -264,14 +269,14 @@ struct commit_paths {
     std::string category_dir;
 };
 
-/** Swaps the staged directory in under the library path, parking the replaced
-    original in the backup so a failed swap can restore it. */
+/// Swaps the staged directory in under the library path, parking the replaced
+/// original in the backup so a failed swap can restore it.
 bool commit_import(const commit_paths &paths) {
     bool moved_original = false;
 
     if (engine::platform::file::is_directory(paths.final_dir)) {
-        moved_original =
-            engine::platform::file::rename(paths.final_dir, paths.backup_dir);
+        moved_original = engine::platform::file::rename(
+            {.source = paths.final_dir, .destination = paths.backup_dir});
 
         if (!moved_original) {
             return false;
@@ -285,11 +290,13 @@ bool commit_import(const commit_paths &paths) {
     bool committed = true;
 
     if (!prepared ||
-        !engine::platform::file::rename(paths.staged_dir, paths.final_dir)) {
+        !engine::platform::file::rename(
+            {.source = paths.staged_dir, .destination = paths.final_dir})) {
         committed = false;
 
         if (moved_original) {
-            engine::platform::file::rename(paths.backup_dir, paths.final_dir);
+            engine::platform::file::rename(
+                {.source = paths.backup_dir, .destination = paths.final_dir});
         }
     }
 
@@ -385,22 +392,22 @@ package_result import_entity(const store &data, const std::string &package_path,
     const std::string token = engine::platform::file::random_token(16);
 
     const std::string temporary_root = engine::platform::file::join(
-        data.user_dir(), ".manoteteimport_" + token);
+        {.directory = data.user_dir(), .name = ".manoteteimport_" + token});
 
     const std::string backup_dir = engine::platform::file::join(
-        data.user_dir(), ".manotetebackup_" + token);
+        {.directory = data.user_dir(), .name = ".manotetebackup_" + token});
 
     const std::string destination_root =
         std::string(slot.category) + "/" + info.id;
 
-    const std::string staged_dir =
-        engine::platform::file::join(temporary_root, destination_root);
+    const std::string staged_dir = engine::platform::file::join(
+        {.directory = temporary_root, .name = destination_root});
 
-    const std::string final_dir =
-        engine::platform::file::join(data.user_dir(), destination_root);
+    const std::string final_dir = engine::platform::file::join(
+        {.directory = data.user_dir(), .name = destination_root});
 
-    const std::string category_dir =
-        engine::platform::file::join(data.user_dir(), slot.category);
+    const std::string category_dir = engine::platform::file::join(
+        {.directory = data.user_dir(), .name = slot.category});
 
     const bool committed =
         write_staged(temporary_root, plan.staged_paths, written) &&

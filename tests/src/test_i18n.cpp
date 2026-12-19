@@ -1,5 +1,8 @@
 #include "manotete/tests/test_i18n.h"
 
+#include <string>
+#include <string_view>
+
 #include "manotete/engine/i18n/locale.h"
 
 namespace manotete::tests {

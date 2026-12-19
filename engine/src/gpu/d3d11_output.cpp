@@ -39,8 +39,8 @@ using d3d11_detail::com_out;
 using d3d11_detail::iid_of;
 using d3d11_detail::release;
 
-/** Marks the cached shaders as belonging to this backend; a view because the
-    fingerprint hashes it without copying. */
+/// Marks the cached shaders as belonging to this backend; a view because the
+/// fingerprint hashes it without copying.
 constexpr std::string_view shader_cache_format = "manoteted3d11";
 
 constexpr std::array<float, 4> clear_color = {0.086F, 0.071F, 0.122F, 1.0F};
@@ -564,8 +564,8 @@ bool d3d11_output::cache_load() {
         return false;
     }
 
-    const std::string meta_path =
-        platform::file::join(impl_->cache_directory, "d3d11.meta");
+    const std::string meta_path = platform::file::join(
+        {.directory = impl_->cache_directory, .name = "d3d11.meta"});
 
     std::string meta;
 
@@ -595,8 +595,8 @@ void d3d11_output::cache_store() {
     const std::string meta =
         std::format("{} {:016x}\n", shader_cache_format, impl_->fingerprint());
 
-    const std::string meta_path =
-        platform::file::join(impl_->cache_directory, "d3d11.meta");
+    const std::string meta_path = platform::file::join(
+        {.directory = impl_->cache_directory, .name = "d3d11.meta"});
 
     platform::file::write_text(meta_path, std::string_view{meta});
 }

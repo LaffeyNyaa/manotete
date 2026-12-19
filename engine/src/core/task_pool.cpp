@@ -1,7 +1,10 @@
 #include "manotete/engine/core/task_pool.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <deque>
+#include <exception>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -20,9 +23,9 @@ struct task_node {
     task_pool::job discard;
 };
 
-/** One job's two failure lines: the key that carries the exception text and
-    the key kept for anything that is not an exception. Bundled so the pair can
-    never be handed over in the wrong order. */
+/// One job's two failure lines: the key that carries the exception text and
+/// the key kept for anything that is not an exception. Bundled so the pair can
+/// never be handed over in the wrong order.
 struct guard_keys {
     std::string_view failed;
     std::string_view unknown;
@@ -60,9 +63,9 @@ struct task_pool::impl {
     impl(impl &&) = delete;
     impl &operator=(impl &&) = delete;
 
-    /** Stopping and joining here, not in the task_pool destructor, is what
-        makes a constructor that throws after starting some workers safe: the
-        workers hold a pointer to this impl, so it must join on the way out. */
+    /// Stopping and joining here, not in the task_pool destructor, is what
+    /// makes a constructor that throws after starting some workers safe: the
+    /// workers hold a pointer to this impl, so it must join on the way out.
     ~impl() { stop_workers(); }
 
     void stop_workers() {
@@ -199,8 +202,8 @@ task_pool::~task_pool() {
     impl_->condition = nullptr;
 }
 
-bool task_pool::submit(job work, job discard) {
-    if (!work) {
+bool task_pool::submit(task_jobs jobs) {
+    if (!jobs.work) {
         return false;
     }
 
@@ -212,8 +215,10 @@ bool task_pool::submit(job work, job discard) {
     }
 
     try {
-        impl_->queue.push_back(
-            task_node{.work = std::move(work), .discard = std::move(discard)});
+        impl_->queue.push_back(task_node{
+            .work = std::move(jobs.work),
+            .discard = std::move(jobs.discard),
+        });
     } catch (...) {
         SDL_UnlockMutex(impl_->mutex);
         throw;

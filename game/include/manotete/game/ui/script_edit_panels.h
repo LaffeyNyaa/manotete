@@ -17,8 +17,8 @@ inline constexpr std::size_t actor_rows = 4;
 
 inline constexpr std::size_t actor_fields = 3;
 
-/** The column padding and section spacing both side columns lay their content
-    out with, in dp. */
+/// The column padding and section spacing both side columns lay their content
+/// out with, in dp.
 inline constexpr float panel_padding_x = 16.0F;
 
 inline constexpr float panel_padding_y = 14.0F;
@@ -28,15 +28,15 @@ inline constexpr float section_line_height = 24.0F;
 inline constexpr float section_glyph_offset = 3.0F;
 inline constexpr float section_margin_bottom = 8.0F;
 
-/** The scroll region the left column registers. The name lives here because a
-    navigation hook outside the column has to reset the very id the column draws
-    with, and a drifted copy would silently reset nothing. */
+/// The scroll region the left column registers. The name lives here because a
+/// navigation hook outside the column has to reset the very id the column draws
+/// with, and a drifted copy would silently reset nothing.
 inline constexpr std::string_view left_scroll_name = "script-left-scroll";
 
-/** The scroll region of the voice panel in the right column. */
+/// The scroll region of the voice panel in the right column.
 inline constexpr std::string_view right_scroll_name = "script-right-scroll";
 
-/** The chrome regions of the editor, in dp. */
+/// The chrome regions of the editor, in dp.
 rect editor_top_bar(const frame_state &frame);
 
 rect editor_bars(const frame_state &frame);
@@ -46,9 +46,9 @@ rect editor_stage(const frame_state &frame);
 
 bool close_dropdowns(script_state &state, const bool *keep);
 
-/** Returns both side columns to the top of their content. Navigation lands on a
-    dialogue whose content is shorter than what the previous one scrolled to, so
-    a kept offset would leave the new line's fields above the visible band. */
+/// Returns both side columns to the top of their content. Navigation lands on a
+/// dialogue whose content is shorter than what the previous one scrolled to, so
+/// a kept offset would leave the new line's fields above the visible band.
 void reset_column_scroll(core::state &game);
 
 void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
@@ -60,7 +60,7 @@ void draw_bars(core::state &game, frame_state &frame, script_state &state,
 void draw_left_column(core::state &game, frame_state &frame,
                       script_state &state, float alpha);
 
-/** Draws the chrome around the stage, fading it in and out with the pointer. */
+/// Draws the chrome around the stage, fading it in and out with the pointer.
 void draw_script_edit_panels(core::state &game);
 } // namespace manotete::game::ui::script_edit
 

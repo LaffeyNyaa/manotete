@@ -1,0 +1,331 @@
+The 2D surface layer is the largest block of code this game links and never reaches:
+the blit, conversion, stretch, PNG and YUV objects together account for over five
+hundred kilobytes of the release executable.  Nothing in the engine draws through an
+SDL_Surface on Windows, and /OPT:REF already drops every public entry point no caller
+names.  What keeps the cluster alive is a short list of references the library makes to
+itself, none of which upstream guarded, because a normal build always wants surfaces:
+
+1. src/events/SDL_mouse.c: SDL_PostInitMouse() builds a 1x1 surface into a color cursor
+   for backends with no cursor support.  SDL_video.c calls it at the end of SDL_VideoInit
+   and WIN_InitMouse() has already installed a default cursor by then, so the block cannot
+   run here, yet its references hold SDL_CreateSurface(), SDL_CreateColorCursor() and the
+   whole conversion path.
+
+2. src/video/SDL_video.c: SDL_SetWindowIcon() and SDL_GetWindowSurface() are the only
+   writers of window->icon and window->surface, so guarding their bodies also makes the
+   SDL_DestroySurface(window->icon) in SDL_DestroyWindow() and the body of
+   SDL_DestroyWindowSurface() dead.  Those sites stay guarded together: dropping only the
+   frees would leak the objects a caller still managed to create, and dropping only the
+   creators would strand them.
+
+3. src/video/windows/SDL_windowsmouse.c: a custom cursor is turned into an icon resource
+   from its frames' surfaces, which pulls in the surface copying, the PNG writer, the
+   stretch path and the per-scale cursor cache.  The create hooks keep their assignments
+   and return NULL with an error, so SDL_CreateColorCursor() and SDL_CreateAnimatedCursor()
+   fail the way they do on a backend with no cursor support rather than handing back a
+   cursor whose internal data the show path dereferences.  The blank cursor for relative
+   motion over RDP was one such surface cursor; hiding the cursor is what that path was
+   approximating, so its absence changes nothing the game can observe.
+
+4. src/video/SDL_blit.c: SDL_CalculateBlit() chooses a blit routine out of the generated
+   table, and that table names every routine the generator produced, so one reference to the
+   selection drags the whole set into the link.  Its only caller is the blit mapping above,
+   and the guarded body reports the same failure the selection reports when it finds nothing.
+
+5. src/video/windows/SDL_windowsvideo.c: three slots hand out the window framebuffer, which
+   is the SDL surface a caller draws into and reads back, and nothing can reach it once the
+   surface API is out; SDL_DestroyWindowSurface() already tests the pointer before calling
+   it.  Two more slots take a surface as their argument: the window shape stretches one to
+   the window size before turning it into a region, and the window icon only exists to
+   receive one.  Windows picks the taskbar and title bar icon up from the executable's
+   resources, which is where this game's icon comes from.
+
+6. src/video/windows/SDL_windowsshape.c is that shape path, so its file-level condition
+   gains the same check.
+
+SDL 3.4.20 has no option that removes the surface layer while keeping windows:
+SDL_VIDEO_DISABLED drops the window API with it.  The port therefore defines
+SDL_VIDEO_NO_SURFACE_API, and only for Windows, so the Android and Linux builds stay
+byte-for-byte upstream -- they need these APIs, because engine/src/platform/app.cpp only
+builds its icon surface on the non-Windows branch.  The files under src/video/windows/ are
+globbed inside the WINDOWS branch of CMakeLists.txt, so the guards there cannot reach any
+other platform either.
+
+Upstream note: re-read SDL_PostInitMouse(), SDL_SetWindowIcon(), SDL_GetWindowSurface(),
+SDL_DestroyWindowSurface(), the SDL_DestroyWindow() cleanup, the cursor create and show
+paths in SDL_windowsmouse.c, SDL_CalculateBlit() and the device slot list in
+SDL_windowsvideo.c on every bump.
+Any new unguarded reference from the video or event core into the surface layer restores
+the whole cluster, and a site upstream has guarded should have its hunk dropped.
+
+diff --git a/src/events/SDL_mouse.c b/src/events/SDL_mouse.c
+index eaf1f2c..6b92218 100644
+--- a/src/events/SDL_mouse.c
++++ b/src/events/SDL_mouse.c
+@@ -298,6 +298,7 @@ void SDL_PostInitMouse(void)
+     /* Create a dummy mouse cursor for video backends that don't support true cursors,
+      * so that mouse grab and focus functionality will work.
+      */
++#ifndef SDL_VIDEO_NO_SURFACE_API
+     if (!mouse->def_cursor) {
+         SDL_Surface *surface = SDL_CreateSurface(1, 1, SDL_PIXELFORMAT_ARGB8888);
+         if (surface) {
+@@ -306,6 +307,7 @@ void SDL_PostInitMouse(void)
+             SDL_DestroySurface(surface);
+         }
+     }
++#endif
+ }
+ 
+ bool SDL_IsMouse(Uint16 vendor, Uint16 product)
+diff --git a/src/video/SDL_blit.c b/src/video/SDL_blit.c
+index a3a1b94..f8bfba5 100644
+--- a/src/video/SDL_blit.c
++++ b/src/video/SDL_blit.c
+@@ -187,6 +187,12 @@ static SDL_BlitFunc SDL_ChooseBlitFunc(SDL_PixelFormat src_format, SDL_PixelForm
+ // Figure out which of many blit routines to set up on a surface
+ bool SDL_CalculateBlit(SDL_Surface *surface, SDL_Surface *dst)
+ {
++#ifdef SDL_VIDEO_NO_SURFACE_API
++    /* This function names every generated blit routine through the table it
++     * searches, and the surface blit API that reaches it is out of this build,
++     * so the selection reports the failure its callers would report anyway. */
++    return SDL_Unsupported();
++#else
+     SDL_BlitFunc blit = NULL;
+     SDL_BlitMap *map = &surface->map;
+     SDL_Colorspace src_colorspace = surface->colorspace;
+@@ -292,4 +298,5 @@ bool SDL_CalculateBlit(SDL_Surface *surface, SDL_Surface *dst)
+     }
+ 
+     return true;
++#endif
+ }
+diff --git a/src/video/SDL_video.c b/src/video/SDL_video.c
+index 356bd19..c9040e3 100644
+--- a/src/video/SDL_video.c
++++ b/src/video/SDL_video.c
+@@ -2987,6 +2987,9 @@ bool SDL_SetWindowIcon(SDL_Window *window, SDL_Surface *icon)
+ {
+     CHECK_WINDOW_MAGIC(window, false);
+ 
++#ifdef SDL_VIDEO_NO_SURFACE_API
++    return SDL_Unsupported();
++#else
+     CHECK_PARAM(!icon) {
+         return SDL_InvalidParamError("icon");
+     }
+@@ -3004,6 +3007,7 @@ bool SDL_SetWindowIcon(SDL_Window *window, SDL_Surface *icon)
+     }
+ 
+     return _this->SetWindowIcon(_this, window, window->icon);
++#endif
+ }
+ 
+ bool SDL_SetWindowPosition(SDL_Window *window, int x, int y)
+@@ -3733,6 +3737,10 @@ SDL_Surface *SDL_GetWindowSurface(SDL_Window *window)
+ {
+     CHECK_WINDOW_MAGIC(window, NULL);
+ 
++#ifdef SDL_VIDEO_NO_SURFACE_API
++    SDL_Unsupported();
++    return NULL;
++#else
+     if (!window->surface_valid) {
+         if (window->surface) {
+             window->surface->internal_flags &= ~SDL_INTERNAL_SURFACE_DONTFREE;
+@@ -3747,6 +3755,7 @@ SDL_Surface *SDL_GetWindowSurface(SDL_Window *window)
+         }
+     }
+     return window->surface;
++#endif
+ }
+ 
+ bool SDL_SetWindowSurfaceVSync(SDL_Window *window, int vsync)
+@@ -3800,12 +3809,14 @@ bool SDL_DestroyWindowSurface(SDL_Window *window)
+ {
+     CHECK_WINDOW_MAGIC(window, false);
+ 
++#ifndef SDL_VIDEO_NO_SURFACE_API
+     if (window->surface) {
+         window->surface->internal_flags &= ~SDL_INTERNAL_SURFACE_DONTFREE;
+         SDL_DestroySurface(window->surface);
+         window->surface = NULL;
+         window->surface_valid = false;
+     }
++#endif
+ 
+     if (_this->checked_texture_framebuffer) { // never checked? No framebuffer to destroy. Don't risk calling the wrong implementation.
+         if (_this->DestroyWindowFramebuffer) {
+@@ -4630,7 +4641,9 @@ void SDL_DestroyWindow(SDL_Window *window)
+ 
+     // Free memory associated with the window
+     SDL_free(window->title);
++#ifndef SDL_VIDEO_NO_SURFACE_API
+     SDL_DestroySurface(window->icon);
++#endif
+ 
+     // Unlink the window from its siblings.
+     SDL_UpdateWindowHierarchy(window, NULL);
+diff --git a/src/video/windows/SDL_windowsmouse.c b/src/video/windows/SDL_windowsmouse.c
+index 3e7772b..6cf3483 100644
+--- a/src/video/windows/SDL_windowsmouse.c
++++ b/src/video/windows/SDL_windowsmouse.c
+@@ -130,6 +130,8 @@ static SDL_Cursor *WIN_CreateCursorAndData(HCURSOR hcursor)
+     return cursor;
+ }
+ 
++#ifndef SDL_VIDEO_NO_SURFACE_API
++
+ static SDL_Cursor *WIN_CreateAnimatedCursorAndData(SDL_CursorFrameInfo *frames, int frame_count, int hot_x, int hot_y)
+ {
+     // Dynamically generate cursors at the appropriate DPI
+@@ -478,6 +480,34 @@ static SDL_Cursor *WIN_CreateBlankCursor(void)
+     return cursor;
+ }
+ 
++#else
++
++/* A custom cursor is an SDL_Surface rendered into an icon resource, and this
++ * build leaves the surface layer out, so the hooks report the same failure the
++ * core reports when a backend has no cursor support at all.  Keeping the hooks
++ * assigned is what makes SDL_CreateColorCursor() and SDL_CreateAnimatedCursor()
++ * hand back NULL instead of a cursor the show path cannot dereference. */
++static SDL_Cursor *WIN_CreateCursor(SDL_Surface *surface, int hot_x, int hot_y)
++{
++    (void)surface;
++    (void)hot_x;
++    (void)hot_y;
++    SDL_Unsupported();
++    return NULL;
++}
++
++static SDL_Cursor *WIN_CreateAnimatedCursor(SDL_CursorFrameInfo *frames, int frame_count, int hot_x, int hot_y)
++{
++    (void)frames;
++    (void)frame_count;
++    (void)hot_x;
++    (void)hot_y;
++    SDL_Unsupported();
++    return NULL;
++}
++
++#endif
++
+ static SDL_Cursor *WIN_CreateSystemCursor(SDL_SystemCursor id)
+ {
+     LPCTSTR name;
+@@ -560,9 +590,11 @@ static void WIN_FreeCursor(SDL_Cursor *cursor)
+ {
+     SDL_CursorData *data = cursor->internal;
+ 
++#ifndef SDL_VIDEO_NO_SURFACE_API
+     for (int i = 0; i < data->num_frames; ++i) {
+         SDL_DestroySurface(data->frames[i].surface);
+     }
++#endif
+     while (data->cache) {
+         CachedCursor *entry = data->cache;
+         data->cache = entry->next;
+@@ -578,6 +610,7 @@ static void WIN_FreeCursor(SDL_Cursor *cursor)
+     SDL_free(cursor);
+ }
+ 
++#ifndef SDL_VIDEO_NO_SURFACE_API
+ static HCURSOR GetCachedCursor(SDL_Cursor *cursor)
+ {
+     SDL_CursorData *data = cursor->internal;
+@@ -613,6 +646,7 @@ static HCURSOR GetCachedCursor(SDL_Cursor *cursor)
+ 
+     return hcursor;
+ }
++#endif
+ 
+ static bool WIN_ShowCursor(SDL_Cursor *cursor)
+ {
+@@ -624,11 +658,17 @@ static bool WIN_ShowCursor(SDL_Cursor *cursor)
+     }
+     if (cursor) {
+         SDL_CursorData *data = cursor->internal;
++#ifdef SDL_VIDEO_NO_SURFACE_API
++        /* Only the surface-backed animation path leaves frames, so the cursor
++         * handle this build produces is always the one to show. */
++        SDL_cursor = data->cursor;
++#else
+         if (data->num_frames > 0) {
+             SDL_cursor = GetCachedCursor(cursor);
+         } else {
+             SDL_cursor = data->cursor;
+         }
++#endif
+     } else {
+         SDL_cursor = NULL;
+     }
+@@ -842,7 +882,9 @@ void WIN_InitMouse(SDL_VideoDevice *_this)
+ 
+     SDL_SetDefaultCursor(WIN_CreateDefaultCursor());
+ 
++#ifndef SDL_VIDEO_NO_SURFACE_API
+     SDL_blank_cursor = WIN_CreateBlankCursor();
++#endif
+ 
+     WIN_UpdateMouseSystemScale();
+ }
+diff --git a/src/video/windows/SDL_windowsshape.c b/src/video/windows/SDL_windowsshape.c
+index 4e4d71f..5bb81d3 100644
+--- a/src/video/windows/SDL_windowsshape.c
++++ b/src/video/windows/SDL_windowsshape.c
+@@ -20,7 +20,7 @@
+ */
+ #include "SDL_internal.h"
+ 
+-#if defined(SDL_VIDEO_DRIVER_WINDOWS) && !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
++#if defined(SDL_VIDEO_DRIVER_WINDOWS) && !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES) && !defined(SDL_VIDEO_NO_SURFACE_API)
+ 
+ #include "SDL_windowsvideo.h"
+ #include "SDL_windowsshape.h"
+@@ -122,4 +122,4 @@ bool WIN_UpdateWindowShape(SDL_VideoDevice *_this, SDL_Window *window, SDL_Surfa
+     return true;
+ }
+ 
+-#endif // defined(SDL_VIDEO_DRIVER_WINDOWS) && !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
++#endif // defined(SDL_VIDEO_DRIVER_WINDOWS) && !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES) && !defined(SDL_VIDEO_NO_SURFACE_API)
+diff --git a/src/video/windows/SDL_windowsvideo.c b/src/video/windows/SDL_windowsvideo.c
+index da8fe28..cc38c01 100644
+--- a/src/video/windows/SDL_windowsvideo.c
++++ b/src/video/windows/SDL_windowsvideo.c
+@@ -337,7 +337,9 @@ static SDL_VideoDevice *WIN_CreateDevice(void)
+ 
+     device->CreateSDLWindow = WIN_CreateWindow;
+     device->SetWindowTitle = WIN_SetWindowTitle;
++#ifndef SDL_VIDEO_NO_SURFACE_API
+     device->SetWindowIcon = WIN_SetWindowIcon;
++#endif
+     device->SetWindowPosition = WIN_SetWindowPosition;
+     device->SetWindowSize = WIN_SetWindowSize;
+     device->GetWindowBordersSize = WIN_GetWindowBordersSize;
+@@ -363,9 +365,13 @@ static SDL_VideoDevice *WIN_CreateDevice(void)
+ #endif
+     device->DestroyWindow = WIN_DestroyWindow;
+ #if !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
++#ifndef SDL_VIDEO_NO_SURFACE_API
++    /* The window framebuffer is the SDL surface a caller draws into, and the
++     * surface API that reaches it is out of this build. */
+     device->CreateWindowFramebuffer = WIN_CreateWindowFramebuffer;
+     device->UpdateWindowFramebuffer = WIN_UpdateWindowFramebuffer;
+     device->DestroyWindowFramebuffer = WIN_DestroyWindowFramebuffer;
++#endif
+     device->OnWindowEnter = WIN_OnWindowEnter;
+     device->SetWindowHitTest = WIN_SetWindowHitTest;
+     device->AcceptDragAndDrop = WIN_AcceptDragAndDrop;
+@@ -373,8 +379,10 @@ static SDL_VideoDevice *WIN_CreateDevice(void)
+     device->ApplyWindowProgress = WIN_ApplyWindowProgress;
+     device->ShowWindowSystemMenu = WIN_ShowWindowSystemMenu;
+     device->SetWindowFocusable = WIN_SetWindowFocusable;
++#ifndef SDL_VIDEO_NO_SURFACE_API
+     device->UpdateWindowShape = WIN_UpdateWindowShape;
+ #endif
++#endif
+ 
+ #ifdef SDL_VIDEO_OPENGL_WGL
+     device->GL_LoadLibrary = WIN_GL_LoadLibrary;

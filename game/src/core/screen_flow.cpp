@@ -1,5 +1,7 @@
 #include "manotete/game/core/screen_flow.h"
 
+#include <string>
+
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/anim.h"
@@ -54,8 +56,8 @@ void release_transition_assets(core::state &game, screen from, screen to) {
     }
 }
 
-/** Swaps the pending screen in at full black and runs every side effect the
-    two screens have on each other. */
+/// Swaps the pending screen in at full black and runs every side effect the
+/// two screens have on each other.
 void commit_screen_switch(core::state &game) {
     const screen from = game.current_screen;
     const screen to = game.pending_screen;
@@ -89,8 +91,8 @@ void commit_screen_switch(core::state &game) {
     game.transition_library_hold = to == screen::RecordingManager;
 }
 
-/** Runs the fade-in half: holds the fade out until the incoming screen's
-    assets are resident and the recording library has settled. */
+/// Runs the fade-in half: holds the fade out until the incoming screen's
+/// assets are resident and the recording library has settled.
 void fade_transition_in(core::state &game, float delta) {
     if (game.transition_alpha <= 0.0F) {
         return;

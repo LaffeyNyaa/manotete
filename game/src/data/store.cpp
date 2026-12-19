@@ -1,7 +1,9 @@
 #include <algorithm>
+#include <cstddef>
 #include <exception>
 #include <iterator>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -18,8 +20,8 @@
 
 namespace manotete::game::data {
 namespace {
-/** A display name claimed for an entity and the id exempt from the clash
-    check; bundled so a swapped pair cannot compile. */
+/// A display name claimed for an entity and the id exempt from the clash
+/// check; bundled so a swapped pair cannot compile.
 struct name_claim {
     std::string_view name;
     std::string_view except_id;
@@ -39,8 +41,8 @@ bool name_taken(const std::vector<entity> &items, const name_claim &claim) {
     });
 }
 
-/** The next free name for a new entity: `base`, then `base 2`, `base 3` and so
-    on, so repeated creation never writes a duplicate. */
+/// The next free name for a new entity: `base`, then `base 2`, `base 3` and so
+/// on, so repeated creation never writes a duplicate.
 template <typename entity>
 std::string free_name(const std::vector<entity> &items,
                       const std::string &base) {
@@ -59,8 +61,8 @@ std::string free_name(const std::vector<entity> &items,
     }
 }
 
-/** Replacing the document only after the new one hit the disk keeps an
-    interrupted save from truncating the previous copy. */
+/// Replacing the document only after the new one hit the disk keeps an
+/// interrupted save from truncating the previous copy.
 bool write_document(const std::string &path,
                     const nlohmann::ordered_json &root) {
     try {
@@ -72,34 +74,34 @@ bool write_document(const std::string &path,
     return true;
 }
 
-/** The hidden holding folder under one library root, mirroring the recording
-    library's trash: the scan's glob never reaches into it, so a folder parked
-    there leaves the library at once whatever becomes of its bytes. */
+/// The hidden holding folder under one library root, mirroring the recording
+/// library's trash: the scan's glob never reaches into it, so a folder parked
+/// there leaves the library at once whatever becomes of its bytes.
 constexpr std::string_view library_trash_name = ".trash";
 
-/** One library folder to discard: its root, the folder name and the resolved
-    directory; bundled so a root and a folder can never trade places. */
+/// One library folder to discard: its root, the folder name and the resolved
+/// directory; bundled so a root and a folder can never trade places.
 struct library_folder {
     std::string root;
     std::string name;
     std::string directory;
 };
 
-/** Takes a library folder out of the library, silently when another window
-    holds it: deleting under a second process is what used to raise a
-    file-error dialog while half-emptying the folder, so the folder is renamed
-    into the hidden trash first and the tree removed from there on a best
-    effort. A rename that fails — the folder itself is held, not just a file
-    inside — keeps the library entry untouched, because discarding it would
-    resurrect the folder on the next launch; the warning `rename` logs is the
-    only trace. */
+/// Takes a library folder out of the library, silently when another window
+/// holds it: deleting under a second process is what used to raise a
+/// file-error dialog while half-emptying the folder, so the folder is renamed
+/// into the hidden trash first and the tree removed from there on a best
+/// effort. A rename that fails — the folder itself is held, not just a file
+/// inside — keeps the library entry untouched, because discarding it would
+/// resurrect the folder on the next launch; the warning `rename` logs is the
+/// only trace.
 bool discard_library_folder(const library_folder &folder) {
     if (!engine::platform::file::is_directory(folder.directory)) {
         return true;
     }
 
-    const std::string trash =
-        engine::platform::file::join(folder.root, library_trash_name);
+    const std::string trash = engine::platform::file::join(
+        {.directory = folder.root, .name = library_trash_name});
 
     const bool can_stage = engine::platform::file::is_directory(trash) ||
                            engine::platform::file::make_dir(trash);
@@ -108,10 +110,13 @@ bool discard_library_folder(const library_folder &folder) {
         return false;
     }
 
-    const std::string staged = engine::platform::file::join(
-        trash, engine::platform::file::random_token(8) + "." + folder.name);
+    const std::string staged = engine::platform::file::join({
+        .directory = trash,
+        .name = engine::platform::file::random_token(8) + "." + folder.name,
+    });
 
-    if (!engine::platform::file::rename(folder.directory, staged)) {
+    if (!engine::platform::file::rename(
+            {.source = folder.directory, .destination = staged})) {
         return false;
     }
 
@@ -122,12 +127,12 @@ bool discard_library_folder(const library_folder &folder) {
     return true;
 }
 
-/** Empties a root's trash; an entry another process still holds is left for
-    the next launch, which is what keeps a second window's open files from
-    feeding an error dialog at every startup. */
+/// Empties a root's trash; an entry another process still holds is left for
+/// the next launch, which is what keeps a second window's open files from
+/// feeding an error dialog at every startup.
 void sweep_library_trash(const std::string &root) {
-    const std::string trash =
-        engine::platform::file::join(root, library_trash_name);
+    const std::string trash = engine::platform::file::join(
+        {.directory = root, .name = library_trash_name});
 
     if (!engine::platform::file::is_directory(trash)) {
         return;
@@ -135,7 +140,8 @@ void sweep_library_trash(const std::string &root) {
 
     for (const std::string &entry : engine::platform::file::entries(
              trash, "*", engine::platform::file::entry_filter::All)) {
-        const std::string path = engine::platform::file::join(trash, entry);
+        const std::string path =
+            engine::platform::file::join({.directory = trash, .name = entry});
 
         if (engine::platform::file::is_directory(path)) {
             std::ignore = engine::platform::file::remove_tree_quiet(path);
@@ -156,9 +162,16 @@ struct store::impl {
 
 store::store(const std::string &user) : impl_(std::make_unique<impl>()) {
     impl_->user_dir = user;
-    sweep_library_trash(engine::platform::file::join(user, "characters"));
-    sweep_library_trash(engine::platform::file::join(user, "maps"));
-    sweep_library_trash(engine::platform::file::join(user, "scripts"));
+
+    sweep_library_trash(engine::platform::file::join(
+        {.directory = user, .name = "characters"}));
+
+    sweep_library_trash(
+        engine::platform::file::join({.directory = user, .name = "maps"}));
+
+    sweep_library_trash(
+        engine::platform::file::join({.directory = user, .name = "scripts"}));
+
     load_characters(*this);
     load_maps(*this);
     load_scripts(*this);
@@ -268,7 +281,7 @@ bool store::character_save(const character &character_data) const {
     root.update({{"presets", std::move(presets)}});
 
     const std::string path = engine::platform::file::join(
-        character_dir(character_data), "character.json");
+        {.directory = character_dir(character_data), .name = "character.json"});
 
     return write_document(path, root);
 }
@@ -299,7 +312,7 @@ map &store::map_create() {
     map &created = impl_->maps.emplace_back();
     created.id = name;
     created.name = name;
-    created.spawn_scene = -1;
+    created.spawn_scene = std::nullopt;
 
     engine::platform::file::make_dir(map_dir(created));
     std::ignore = map_save(created);
@@ -312,7 +325,10 @@ bool store::map_save(const map &map_data) const {
     root.update({{"name", map_data.name}});
     root.update({{"thumbnail", map_data.thumbnail}});
     root.update({{"background", map_data.background}});
-    root.update({{"spawn_scene", map_data.spawn_scene}});
+
+    // -1 is the stored contract value for "no spawn scene".
+    root.update(
+        {{"spawn_scene", map_data.spawn_scene.value_or(no_spawn_scene_value)}});
 
     nlohmann::ordered_json scenes = nlohmann::ordered_json::array();
 
@@ -358,8 +374,8 @@ bool store::map_save(const map &map_data) const {
 
     root.update({{"musics", std::move(musics)}});
 
-    const std::string path =
-        engine::platform::file::join(map_dir(map_data), "map.json");
+    const std::string path = engine::platform::file::join(
+        {.directory = map_dir(map_data), .name = "map.json"});
 
     return write_document(path, root);
 }
@@ -386,7 +402,7 @@ bool store::map_delete(std::size_t index) {
         script.map_id.clear();
 
         for (script_scene_entry &entry : script.scenes) {
-            entry.map_scene = -1;
+            entry.map_scene = std::nullopt;
         }
 
         affected.push_back(script_index);
@@ -458,11 +474,15 @@ bool store::map_scene_remove(const map_scene_ref &ref) {
         bool changed = false;
 
         for (script_scene_entry &entry : script.scenes) {
-            if (entry.map_scene == removed) {
-                entry.map_scene = -1;
+            if (!entry.map_scene.has_value()) {
+                continue;
+            }
+
+            if (*entry.map_scene == removed) {
+                entry.map_scene = std::nullopt;
                 changed = true;
-            } else if (entry.map_scene > removed) {
-                --entry.map_scene;
+            } else if (*entry.map_scene > removed) {
+                --*entry.map_scene;
                 changed = true;
             }
         }
@@ -522,7 +542,10 @@ bool store::script_save(const script_document &script_data) const {
     for (const script_scene_entry &entry : script_data.scenes) {
         nlohmann::ordered_json item;
         item.update({{"name", entry.name}});
-        item.update({{"map_scene", entry.map_scene}});
+
+        // -1 is the stored contract value for "unbound".
+        item.update(
+            {{"map_scene", entry.map_scene.value_or(no_map_scene_value)}});
 
         nlohmann::ordered_json lines = nlohmann::ordered_json::array();
 
@@ -559,8 +582,8 @@ bool store::script_save(const script_document &script_data) const {
     const std::string directory = script_dir(script_data);
     engine::platform::file::make_dir(directory);
 
-    const std::string path =
-        engine::platform::file::join(directory, "script.json");
+    const std::string path = engine::platform::file::join(
+        {.directory = directory, .name = "script.json"});
 
     return write_document(path, root);
 }
@@ -587,7 +610,8 @@ const startup_renames &store::load_renames() const {
 }
 
 std::string store::path(const std::string &relative) const {
-    return engine::platform::file::join(impl_->user_dir, relative);
+    return engine::platform::file::join(
+        {.directory = impl_->user_dir, .name = relative});
 }
 
 std::string store::character_dir(const character &character_data) const {

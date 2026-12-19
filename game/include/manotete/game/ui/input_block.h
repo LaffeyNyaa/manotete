@@ -8,8 +8,8 @@ struct frame_state;
 }
 
 namespace manotete::game::ui {
-/** Keeps every control drawn inside its scope from reacting, as under a modal
-    or a full-screen panel. */
+/// Keeps every control drawn inside its scope from reacting, as under a modal
+/// or a full-screen panel.
 class input_block {
   public:
     explicit input_block(engine::ui::frame_state &frame);

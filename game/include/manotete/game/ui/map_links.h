@@ -7,7 +7,7 @@
 #include "manotete/game/data/model.h"
 
 namespace manotete::game::ui {
-/** A scene card's rectangle and its state in the current view. */
+/// A scene card's rectangle and its state in the current view.
 struct link_card {
     float x = 0.0F;
     float y = 0.0F;
@@ -17,26 +17,26 @@ struct link_card {
     bool ghost = false;
 };
 
-/** A pair of cards that should be joined on the current view. */
+/// A pair of cards that should be joined on the current view.
 struct link_request {
     std::size_t from = 0;
     std::size_t to = 1;
     bool faint = false;
 };
 
-/** A point on a link path. */
+/// A point on a link path.
 struct link_anchor {
     float x = 0.0F;
     float y = 0.0F;
 };
 
-/** An axis-aligned link path. Consecutive points alternate axes. */
+/// An axis-aligned link path. Consecutive points alternate axes.
 struct link_route {
     std::vector<link_anchor> points;
     bool faint = false;
 };
 
-/** An integer-aligned two-dp-wide rectangle on the links canvas. */
+/// An integer-aligned two-dp-wide rectangle on the links canvas.
 struct link_segment {
     int left = 0;
     int top = 0;
@@ -45,20 +45,19 @@ struct link_segment {
     bool faint = false;
 };
 
-/** Collects each adjacency on the open storey once, faint when off-storey. */
+/// Collects each adjacency on the open storey once, faint when off-storey.
 std::vector<link_request> link_requests(const data::map &map_data,
                                         float floor_y,
                                         const std::vector<link_card> &cards);
 
-/** Routes one adjacency directly, from the nearest facing edges. */
+/// Routes one adjacency directly, from the nearest facing edges.
 link_route route_link(const link_card &from, const link_card &to, bool faint);
 
-/** Routes requests on orthogonal paths with an independent trunk per row pair.
- */
+/// Routes requests on orthogonal paths with an independent trunk per row pair.
 std::vector<link_route> route_links(const std::vector<link_card> &cards,
                                     const std::vector<link_request> &requests);
 
-/** Rasterises routes into non-overlapping, merged two-dp rectangles. */
+/// Rasterises routes into non-overlapping, merged two-dp rectangles.
 std::vector<link_segment> build_segments(const std::vector<link_route> &routes);
 } // namespace manotete::game::ui
 

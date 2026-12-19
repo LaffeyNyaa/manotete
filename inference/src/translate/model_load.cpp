@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "manotete/inference/model/gguf.h"
 #include "manotete/inference/model/weights.h"
@@ -75,7 +76,7 @@ void model_release(model_state &state) {
 
 void model_load(model_state &state, std::string_view path) {
     const std::size_t arena_bytes =
-        static_cast<std::size_t>(48u) * 1024u * 1024u;
+        static_cast<std::size_t>(48U) * 1024U * 1024U;
 
     try {
         model::gguf ctx(path);
@@ -107,7 +108,7 @@ void model_load(model_state &state, std::string_view path) {
             throw std::runtime_error("invalid model attention dimensions");
         }
 
-        state.rope_freq_base = 10000.0f;
+        state.rope_freq_base = 10000.0F;
 
         if (const std::optional<double> freq_base =
                 ctx.get_f64("hunyuan-dense.rope.freq_base")) {
@@ -137,8 +138,8 @@ void model_load(model_state &state, std::string_view path) {
         state.context_size = context_tokens;
         state.batch_size = batch_tokens;
         state.sampling_top_k = 20;
-        state.sampling_top_p = 0.8f;
-        state.sampling_temp = 0.7f;
+        state.sampling_top_p = 0.8F;
+        state.sampling_temp = 0.7F;
 
         if (const std::optional<std::uint32_t> top_k =
                 ctx.get_u32("general.sampling.top_k")) {

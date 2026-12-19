@@ -13,9 +13,11 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/net/protocol.h"
+#include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/session.h"
@@ -26,8 +28,8 @@
 
 namespace manotete::game::net {
 namespace {
-/** Resolves one script asset the room catalogued; empty when it did not arrive
-    yet, in which case the line simply draws without it. */
+/// Resolves one script asset the room catalogued; empty when it did not arrive
+/// yet, in which case the line simply draws without it.
 std::string script_asset_path(const session &session_data,
                               std::string_view rel) {
     if (rel.empty()) {
@@ -42,8 +44,8 @@ std::string script_asset_path(const session &session_data,
     return {};
 }
 
-/** Turns one broadcast script line into the staged line the play screen draws,
-    resolving every relative file against the room catalog. */
+/// Turns one broadcast script line into the staged line the play screen draws,
+/// resolving every relative file against the room catalog.
 play::script_line staged_script_line(const session &session_data,
                                      const message_script_line &message) {
     play::script_line line;
@@ -193,6 +195,24 @@ void apply_room_state_message(session &session_data,
     }
 }
 
+/// Decodes the room snapshot out of its tag-length-value packet and applies it
+/// as the old fixed struct used to be. A packet that does not parse is a
+/// foreign or damaged one: the room keeps its previous snapshot rather than
+/// applying a half-read roster.
+void apply_room_state_packet(session &session_data, const void *data,
+                             std::size_t size) {
+    message_room_state room{};
+
+    const engine::core::const_byte_span bytes{
+        static_cast<const std::byte *>(data), size};
+
+    if (!decode_room_state(bytes, room)) {
+        return;
+    }
+
+    apply_room_state_message(session_data, room);
+}
+
 void apply_roles_message(session &session_data, const message_roles &roles) {
     apply_roles(session_data, roles);
 }
@@ -209,8 +229,8 @@ void apply_role_denied(session &session_data,
     session_data.current_stage = stage::Preview;
 }
 
-/** The restored lines follow the count header, so their span is bounded here
-    against that count instead of a fixed struct length. */
+/// The restored lines follow the count header, so their span is bounded here
+/// against that count instead of a fixed struct length.
 void apply_role_history(session &session_data, const message_history &header,
                         const std::uint8_t *body, std::size_t body_size) {
     const std::size_t count =
@@ -310,6 +330,24 @@ void apply_cooldown(session &session_data, const message_cooldown &cooldown) {
     session_data.chat_pending = false;
 }
 
+/// Applies one merged cooldown packet: an admin broadcast opens every scene's
+/// cooldown in a single message instead of a per-scene stream.
+void apply_cooldown_batch(session &session_data, const void *data,
+                          std::size_t size) {
+    std::vector<message_cooldown> batch;
+
+    const engine::core::const_byte_span bytes{
+        static_cast<const std::byte *>(data), size};
+
+    if (!decode_cooldown_batch(bytes, batch)) {
+        return;
+    }
+
+    for (const message_cooldown &cooldown : batch) {
+        apply_cooldown(session_data, cooldown);
+    }
+}
+
 void apply_bot_list(session &session_data, const message_bot_list &list) {
     handle_bot_list(session_data, list);
 }
@@ -326,12 +364,12 @@ void apply_bot_result(session &session_data, const message_bot_result &result) {
     handle_bot_result(session_data, result);
 }
 
-/** The room messages this client applies, keyed by wire value. A type absent
-    here either belongs to the catalog, upload and resource table or is not this
-    client's business at all: the chat, voice, broadcast and voice-status
-    traffic reaches `handle_chat_message` first, and the remainder are
-    acknowledgements only the serving room reads. Iteration order is irrelevant
-    because each value appears once. */
+/// The room messages this client applies, keyed by wire value. A type absent
+/// here either belongs to the catalog, upload and resource table or is not this
+/// client's business at all: the chat, voice, broadcast and voice-status
+/// traffic reaches `handle_chat_message` first, and the remainder are
+/// acknowledgements only the serving room reads. Iteration order is irrelevant
+/// because each value appears once.
 constexpr std::array<room_route, 21> room_routes = {
     {
         {
@@ -344,8 +382,7 @@ constexpr std::array<room_route, 21> room_routes = {
         },
         {
             .type = msg::RoomState,
-            .handler =
-                room_trampoline<message_room_state, apply_room_state_message>,
+            .handler = apply_room_state_packet,
         },
         {
             .type = msg::Roles,
@@ -403,7 +440,7 @@ constexpr std::array<room_route, 21> room_routes = {
         },
         {
             .type = msg::Cooldown,
-            .handler = room_trampoline<message_cooldown, apply_cooldown>,
+            .handler = apply_cooldown_batch,
         },
         {
             .type = msg::BotList,
@@ -428,9 +465,9 @@ constexpr std::array<room_route, 21> room_routes = {
     },
 };
 
-/** The handler for one wire value, or none when this client does not apply it.
-    The value is compared as a number so a peer cannot send a value outside the
-    enum and reach a conversion with no defined result. */
+/// The handler for one wire value, or none when this client does not apply it.
+/// The value is compared as a number so a peer cannot send a value outside the
+/// enum and reach a conversion with no defined result.
 room_handler room_handler_for(std::uint32_t type) {
     for (const room_route &route : room_routes) {
         if (static_cast<std::uint32_t>(route.type) == type) {

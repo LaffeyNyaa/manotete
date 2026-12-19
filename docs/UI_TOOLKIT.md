@@ -115,10 +115,15 @@ the same field instead of rasterizing again.
 `widgets.h` provides the pressable animation, buttons, checkboxes, sliders, text
 input and its caret, the multi-line text area, the underline tab strip, dropdown
 value and option panel, progress bars, the modal backdrop and the scroll area.
-Every widget takes a `widget_id` built with `widget_key(name)` or
-`widget_key(name, index)`; the id keeps the hover, press, scroll, drag, caret and
-open state of that widget between frames. Ids must stay stable for the whole life
-of a screen.
+Every widget takes a `widget_id` built with `widget_key(name)`,
+`widget_key(name, index)` for a numbered slot inside one owner, or
+`widget_key(widget_suffix{.prefix, .suffix})` for a row of a list whose order can
+change: that row is keyed by its own text rather than its position, so reordering the
+list carries its hover, focus and scroll state along with the entry instead of leaving
+it on whichever row now sits at the old index. The suffix halves travel as a POD
+because both are borrowed text, and passing them positionally would let a swap hash a
+name no widget owns, which quietly detaches a row's state instead of failing. Ids must
+stay stable for the whole life of a screen.
 
 `tab_strip(frame, id, row, selected, labels, gap)` measures every label and lays
 the tabs out at their own content width, left aligned in `row`; the row only falls

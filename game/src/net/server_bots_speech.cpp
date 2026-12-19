@@ -5,6 +5,7 @@
 #include <format>
 #include <optional>
 #include <random>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -26,27 +27,24 @@
 
 namespace manotete::game::net {
 namespace {
-/** The jitter a speech trigger adds on top of the speaking time, so bots
-    hearing one utterance answer at different moments. */
+/// The jitter a speech trigger adds on top of the speaking time, so bots
+/// hearing one utterance answer at different moments.
 constexpr std::uint64_t bot_trigger_jitter_min_ms = 1000;
 
 constexpr std::uint64_t bot_trigger_jitter_max_ms = 3000;
 
-/** How much of a refused line the log repeats, just long enough to identify the
-    body that arrived broken without copying a whole thought dump into the file.
- */
+/// How much of a refused line the log repeats, just long enough to identify the
+/// body that arrived broken without copying a whole thought dump into the file.
 constexpr std::size_t bot_log_preview_bytes = 120;
 
-/** The scheduling jitter of one speech trigger. */
-class trigger_jitter_source {
-  public:
+/// The scheduling jitter of one speech trigger.
+struct trigger_jitter_source {
     std::uint64_t draw() {
         return std::uniform_int_distribution<std::uint64_t>(
-            bot_trigger_jitter_min_ms, bot_trigger_jitter_max_ms)(generator_);
+            bot_trigger_jitter_min_ms, bot_trigger_jitter_max_ms)(generator);
     }
 
-  private:
-    std::mt19937_64 generator_{std::random_device{}()};
+    std::mt19937_64 generator{std::random_device{}()};
 };
 
 trigger_jitter_source &trigger_jitter() {
@@ -54,8 +52,8 @@ trigger_jitter_source &trigger_jitter() {
     return instance;
 }
 
-/** Pulls one bot's next call to `trigger_at` unless the heartbeat already sits
-    earlier, which keeps a scheduled answer from delaying the heartbeat. */
+/// Pulls one bot's next call to `trigger_at` unless the heartbeat already sits
+/// earlier, which keeps a scheduled answer from delaying the heartbeat.
 void bot_schedule_call(server_bot &bot, std::uint64_t trigger_at) {
     if (bot.next_call_ticks == 0) {
         bot.next_call_ticks = trigger_at;
@@ -65,11 +63,11 @@ void bot_schedule_call(server_bot &bot, std::uint64_t trigger_at) {
     bot.next_call_ticks = std::min(bot.next_call_ticks, trigger_at);
 }
 
-/** Keeps one utterance's audio as a wait of the bot that has to answer after
-    it, or schedules the old immediate answer when the pipeline published no
-    voice for it. The oldest wait makes room when the table is full, because a
-    bot speaking faster than four overlapping voices is already out of the
-    room's pacing. */
+/// Keeps one utterance's audio as a wait of the bot that has to answer after
+/// it, or schedules the old immediate answer when the pipeline published no
+/// voice for it. The oldest wait makes room when the table is full, because a
+/// bot speaking faster than four overlapping voices is already out of the
+/// room's pacing.
 void bot_voice_wait_push(server_bot &bot, const bot_voice_wait &wait,
                          std::uint64_t cooldown_end) {
     if (wait.utterance == 0) {
@@ -94,11 +92,11 @@ void bot_voice_wait_push(server_bot &bot, const bot_voice_wait &wait,
     bot.voice_waits.at(bot.voice_wait_count++) = wait;
 }
 
-/** Resolves the audio waits one bot still holds: every stream that drained
-    leaves the table, and once none stays the next call schedules from the
-    latest real audio end plus the answer jitter. A stream the tracker can no
-    longer resolve at all counts as drained, so a lost stream never leaves a
-    bot mute. */
+/// Resolves the audio waits one bot still holds: every stream that drained
+/// leaves the table, and once none stays the next call schedules from the
+/// latest real audio end plus the answer jitter. A stream the tracker can no
+/// longer resolve at all counts as drained, so a lost stream never leaves a
+/// bot mute.
 void bot_resolve_voice_waits(server_state &state, server_bot &bot) {
     if (bot.voice_wait_count == 0) {
         return;
@@ -118,8 +116,11 @@ void bot_resolve_voice_waits(server_state &state, server_bot &bot) {
             continue;
         }
 
-        latest = std::max(latest, state.cooldown_until.at(
-                                      static_cast<std::size_t>(wait.scene)));
+        if (wait.scene.has_value()) {
+            latest = std::max(
+                latest,
+                state.cooldown_until.at(static_cast<std::size_t>(*wait.scene)));
+        }
 
         latest = std::max(latest, *finished_at);
     }
@@ -133,9 +134,8 @@ void bot_resolve_voice_waits(server_state &state, server_bot &bot) {
 
     if (latest != 0) {
         bot_schedule_call(bot, latest + trigger_jitter().draw());
-
-        /** A heartbeat that was already due may only move back up to the real
-            audio end, never in front of it. */
+        // A heartbeat that was already due may only move back up to the real
+        // audio end, never in front of it.
         bot.next_call_ticks = std::max(bot.next_call_ticks, latest);
     }
 
@@ -174,24 +174,27 @@ bool bot_scenes_audible(const data::map &map, std::int32_t from,
     return gains.left > 0.0F || gains.right > 0.0F;
 }
 
-bool bot_utterance_perceived(const data::map *map, std::int32_t scene,
-                             const std::vector<std::int32_t> &listener_scenes,
-                             bool synthesis) {
+bool bot_utterance_perceived(
+    const data::map *map, std::int32_t scene,
+    const std::vector<std::optional<std::int32_t>> &listener_scenes,
+    bool synthesis) {
     if (map != nullptr &&
         (scene < 0 || static_cast<std::size_t>(scene) >= map->scenes.size())) {
         return false;
     }
 
-    return std::ranges::any_of(listener_scenes, [map, scene, synthesis](
-                                                    std::int32_t listener) {
-        return listener == scene || (synthesis && map != nullptr &&
-                                     bot_scenes_audible(*map, scene, listener));
-    });
+    return std::ranges::any_of(
+        listener_scenes,
+        [map, scene, synthesis](const std::optional<std::int32_t> &listener) {
+            return (listener.has_value() && *listener == scene) ||
+                   (synthesis && map != nullptr && listener.has_value() &&
+                    bot_scenes_audible(*map, scene, *listener));
+        });
 }
 
 namespace {
-/** The gender of a peer's loaded character; a remote player whose card has
-    not landed yet is kept as Other, the same default the drawer uses. */
+/// The gender of a peer's loaded character; a remote player whose card has
+/// not landed yet is kept as Other, the same default the drawer uses.
 data::gender_kind peer_gender(const server_state *state,
                               std::uint32_t peer_id) {
     if (state == nullptr || state->owner == nullptr) {
@@ -207,7 +210,7 @@ data::gender_kind peer_gender(const server_state *state,
     return player->character.gender;
 }
 
-/** The gender the library copy of a reserved unique role carries. */
+/// The gender the library copy of a reserved unique role carries.
 data::gender_kind role_gender(const server_state *state,
                               std::string_view character_id) {
     if (state == nullptr) {
@@ -287,12 +290,13 @@ void bot_hear_chat(server_state &state, const chat_source &source,
                    std::uint32_t utterance) {
     const data::map *map_data = server_map(state);
 
-    if (map_data == nullptr || source.scene < 0 ||
-        std::cmp_greater_equal(source.scene, max_scenes)) {
+    if (map_data == nullptr || !source.scene.has_value() ||
+        std::cmp_greater_equal(*source.scene, max_scenes)) {
         return;
     }
 
-    const std::uint64_t cooldown_end = state.cooldown_until.at(source.scene);
+    const std::uint64_t cooldown_end =
+        state.cooldown_until.at(static_cast<std::size_t>(*source.scene));
 
     server_bot *speaker = nullptr;
     server_bot *first_in_scene = nullptr;
@@ -307,7 +311,7 @@ void bot_hear_chat(server_state &state, const chat_source &source,
             continue;
         }
 
-        if (!bot_scenes_audible(*map_data, bot.info.scene, source.scene)) {
+        if (!bot_scenes_audible(*map_data, bot.info.scene, *source.scene)) {
             continue;
         }
 
@@ -337,10 +341,9 @@ void bot_hear_chat(server_state &state, const chat_source &source,
                             cooldown_end);
     }
 
-    /* The speaker's own delivered utterance pulls in its next round the way
-        a heard one does; the heartbeat reset in bot_brain_update deliberately
-        runs before the finish that reaches here, so this shortening survives.
-     */
+    // The speaker's own delivered utterance pulls in its next round the way
+    // a heard one does; the heartbeat reset in bot_brain_update deliberately
+    // runs before the finish that reaches here, so this shortening survives.
     if (speaker != nullptr && !speaker->call_running) {
         bot_voice_wait_push(*speaker,
                             {.utterance = utterance, .scene = source.scene},
@@ -348,24 +351,26 @@ void bot_hear_chat(server_state &state, const chat_source &source,
     }
 }
 
-/** The character preset one reply asked to speak, or null when the index names
-    nothing the character owns. The reply's rendering and the utterance both
-   resolve here, so the line the admin reads and the line the room hears are one
-   text. */
-const play::preset *bot_preset(const server_bot &bot, std::size_t index) {
-    if (index >= bot.character.presets.size()) {
+/// The character preset one reply asked to speak, or null when the index names
+/// nothing the character owns. The reply's rendering and the utterance both
+/// resolve here, so the line the admin reads and the line the room hears are
+/// one text.
+const play::preset *bot_preset(const server_bot &bot,
+                               std::optional<std::size_t> index) {
+    if (!index.has_value() || *index >= bot.character.presets.size()) {
         return nullptr;
     }
 
-    return &bot.character.presets.at(index);
+    return &bot.character.presets.at(*index);
 }
 
 namespace {
-/** The line the room may broadcast for `wanted`: refused and logged when it is
-   not well-formed UTF-8, because the fixed-length chat field clips bytes rather
-   than code points and every client would render a split one as garbage, and
-   cut at a code-point boundary when it runs past the field. A body a thinking
-   model leaked as its own answer is what arrives broken here most often. */
+/// The line the room may broadcast for `wanted`: refused and logged when it is
+/// not well-formed UTF-8, because the fixed-length chat field clips bytes
+/// rather than code points and every client would render a split one as
+/// garbage, and cut at a code-point boundary when it runs past the field. A
+/// body a thinking model leaked as its own answer is what arrives broken here
+/// most often.
 std::string speakable_text(std::string_view wanted, const server_bot &bot) {
     if (!bot_text_valid_utf8(wanted)) {
         engine::core::log_warning(
@@ -386,10 +391,10 @@ bot_reply_speech bot_reply_speech_resolve(const server_bot &bot,
         const play::preset *preset = bot_preset(bot, action.preset_index);
 
         if (preset != nullptr) {
-            /** The character wrote a preset's line itself, so it replaces
-               whatever the model wrote in the same reply: the model may choose
-               which of the character's own lines to say, not what the line
-               says. */
+            // The character wrote a preset's line itself, so it replaces
+            // whatever the model wrote in the same reply: the model may choose
+            // which of the character's own lines to say, not what the line
+            // says.
             bot_reply_speech speech;
 
             speech.text = speakable_text(preset->text, bot);
@@ -411,7 +416,7 @@ bot_reply_speech bot_reply_speech_resolve(const server_bot &bot,
 bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
                             std::string_view text,
                             std::uint32_t *published_utterance,
-                            std::size_t preset_index) {
+                            std::optional<std::size_t> preset_index) {
     if (!bot_in_room(bot.status) || text.empty()) {
         return bot_speak_outcome::Blocked;
     }
@@ -435,7 +440,7 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
     const std::vector<bot_presence> presences = bot_presences(
         state.peers, state.bots, state.roles, &state, bot.player_id);
 
-    std::vector<std::int32_t> listener_scenes;
+    std::vector<std::optional<std::int32_t>> listener_scenes;
     listener_scenes.reserve(presences.size());
 
     for (const bot_presence &presence : presences) {
@@ -448,7 +453,7 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
                                  bot_speech_synthesized(state, bot))) {
         bot_push_entry(
             state, bot, bot_entry_kind::Notice,
-            {.speaker = std::string_view{}, .text = "botsNoticeNobody"});
+            {.speaker = std::string_view{}, .text = bots_notice_nobody});
 
         return bot_speak_outcome::NotPerceived;
     }
@@ -458,8 +463,9 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
     const server_detail::chat_pipeline outcome = server_detail::chat_publish(
         state, bot.player_id, bot.info, bot.info.scene, spoken, bot.tone,
         &bot.character, preset,
-        preset != nullptr ? static_cast<std::uint8_t>(preset_index + 1)
-                          : std::uint8_t{0},
+        preset != nullptr && preset_index.has_value()
+            ? static_cast<std::uint8_t>(*preset_index + 1)
+            : std::uint8_t{0},
         &utterance);
 
     if (outcome == server_detail::chat_pipeline::Cooldown) {
@@ -527,9 +533,9 @@ void bot_move(server_state &state, server_bot &bot, std::int32_t scene) {
         return;
     }
 
-    /** A move takes only the bot out of its group, exactly as a player's does:
-        the people who stood with it keep standing together re-anchored onto
-        one of themselves instead of being scattered to singletons. */
+    // A move takes only the bot out of its group, exactly as a player's does:
+    // the people who stood with it keep standing together re-anchored onto
+    // one of themselves instead of being scattered to singletons.
     standing_leave(state, bot.info);
 
     const std::int32_t from_scene = bot.info.scene;
@@ -557,9 +563,9 @@ void bot_set_expression(server_state &state, server_bot &bot,
 void bot_hear_broadcast(server_state &state, std::string_view text) {
     const std::string heard = std::format("Administration broadcast: {}", text);
 
-    /** A broadcast opens the same cooldown in every scene as soon as it is
-        handled, so an answer scheduled inside that window would be dropped as
-        still cooling down; the reply has to wait the whole cooldown out. */
+    // A broadcast opens the same cooldown in every scene as soon as it is
+    // handled, so an answer scheduled inside that window would be dropped as
+    // still cooling down; the reply has to wait the whole cooldown out.
     const std::uint64_t trigger_at =
         SDL_GetTicks() + server_chat_cooldown_ms + trigger_jitter().draw();
 

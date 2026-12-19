@@ -47,9 +47,9 @@ constexpr float body_top_gap = 16.0F;
 constexpr float meta_share = 0.33F;
 constexpr float canvas_gap = 12.0F;
 
-/** The narrowest page that still fits the metadata column beside the canvas;
-    below it the two stack, because a third-width column cannot hold its own
-    buttons, thumbnail and text rows. */
+/// The narrowest page that still fits the metadata column beside the canvas;
+/// below it the two stack, because a third-width column cannot hold its own
+/// buttons, thumbnail and text rows.
 constexpr float split_min_width = 560.0F;
 
 constexpr float meta_vertical_share = 0.46F;
@@ -97,21 +97,22 @@ map_layout measure_layout(const frame_state &frame) {
     return layout;
 }
 
-int scene_at(const std::vector<link_card> &places, float x, float y) {
+std::optional<std::size_t> scene_at(const std::vector<link_card> &places,
+                                    float x, float y) {
     for (std::size_t index = places.size(); index-- > 0;) {
         const link_card &place = places.at(index);
 
         if (place.visible && x >= place.x && x < place.x + place.width &&
             y >= place.y && y < place.y + place.height) {
-            return static_cast<int>(index);
+            return index;
         }
     }
 
-    return -1;
+    return std::nullopt;
 }
 
-/** Whether the map's art is in VRAM; the fade waits for it so the canvas does
-    not pop in after the transition. */
+/// Whether the map's art is in VRAM; the fade waits for it so the canvas does
+/// not pop in after the transition.
 bool sync_canvas_assets(core::state &game, frame_state &frame,
                         map_state &view) {
     bool assets_ready = view.canvas_ready;
@@ -126,8 +127,8 @@ bool sync_canvas_assets(core::state &game, frame_state &frame,
     return assets_ready;
 }
 
-/** Drops the scene cards, the open dropdowns and any music audition of the map
-    the editor left, so a newly opened map does not inherit them. */
+/// Drops the scene cards, the open dropdowns and any music audition of the map
+/// the editor left, so a newly opened map does not inherit them.
 void sync_editor_state(core::state &game, frame_state &frame,
                        core::map_editor_state &editor, map_state &view,
                        data::map &map_data) {
@@ -156,8 +157,8 @@ void sync_editor_state(core::state &game, frame_state &frame,
     }
 }
 
-/** Advances the four modal fades and reports whether one of them blocks the
-    editor underneath. */
+/// Advances the four modal fades and reports whether one of them blocks the
+/// editor underneath.
 bool advance_modals(core::state &game, frame_state &frame,
                     core::map_editor_state &editor, map_state &view) {
     const bool delete_open = game.delete_confirm_open;
@@ -179,7 +180,7 @@ bool advance_modals(core::state &game, frame_state &frame,
            message_open || view.package_message_modal.visible();
 }
 
-/** Escape closes the topmost layer, and the last layer leaves the screen. */
+/// Escape closes the topmost layer, and the last layer leaves the screen.
 void handle_escape(core::state &game, frame_state &frame,
                    core::map_editor_state &editor, map_state &view) {
     if (frame.blocked || !consume_escape(frame) || game.import_job != nullptr ||
@@ -236,7 +237,7 @@ void draw_header(core::state &game, frame_state &frame,
     }
 }
 
-/** The two overlay boxes the canvas draws above the map itself. */
+/// The two overlay boxes the canvas draws above the map itself.
 struct canvas_boxes {
     rect floor;
     rect coordinates;
@@ -249,8 +250,8 @@ canvas_boxes overlay_boxes(const map_layout &layout) {
     };
 }
 
-/** Whether the pointer is over the canvas at all, and whether it is over the
-   map itself rather than over a dropdown or the zoom readout. */
+/// Whether the pointer is over the canvas at all, and whether it is over the
+/// map itself rather than over a dropdown or the zoom readout.
 struct canvas_hover {
     bool area = false;
     bool pointing = false;
@@ -267,16 +268,16 @@ canvas_hover canvas_target(frame_state &frame, const map_layout &layout,
     return {.area = area, .pointing = pointing};
 }
 
-/** The pointer in map layout coordinates, reported together with the zoom ratio
-    the camera and the scene cards are placed with. */
+/// The pointer in map layout coordinates, reported together with the zoom ratio
+/// the camera and the scene cards are placed with.
 struct canvas_pointer {
     float x;
     float y;
     float ratio;
 };
 
-/** A pinch or the wheel zooms around its anchor, and the pan follows the anchor
-    so the point under the fingers stays put while the zoom eases in. */
+/// A pinch or the wheel zooms around its anchor, and the pan follows the anchor
+/// so the point under the fingers stays put while the zoom eases in.
 void apply_zoom(frame_state &frame, core::map_editor_state &editor,
                 const map_layout &layout, const canvas_hover &hover) {
     const float previous_zoom = editor.zoom_shown;
@@ -328,8 +329,8 @@ void apply_zoom(frame_state &frame, core::map_editor_state &editor,
     }
 }
 
-/** The middle button holds a pan while it stays down, and one finger pans the
-   map under itself. */
+/// The middle button holds a pan while it stays down, and one finger pans the
+/// map under itself.
 void apply_pan(frame_state &frame, core::map_editor_state &editor,
                const canvas_hover &hover) {
     if (hover.pointing && !editor.context_menu_open && frame.middle_pressed) {
@@ -355,9 +356,8 @@ void apply_pan(frame_state &frame, core::map_editor_state &editor,
     }
 }
 
-/** Right-clicking the canvas opens the context menu on the scene under the
-    pointer, storing both the menu's offset and the world position it maps to.
- */
+/// Right-clicking the canvas opens the context menu on the scene under the
+/// pointer, storing both the menu's offset and the world position it maps to.
 void open_scene_menu(frame_state &frame, const map_state &view,
                      core::map_editor_state &editor, const map_layout &layout,
                      float unit, const engine::ui::point &layout_mouse,
@@ -369,10 +369,12 @@ void open_scene_menu(frame_state &frame, const map_state &view,
     editor.context_menu_x = frame.mouse.x - layout.canvas_inner.x;
     editor.context_menu_y = frame.mouse.y - layout.canvas_inner.y;
 
-    const int picked = scene_at(view.places, layout_mouse.x, layout_mouse.y);
+    const std::optional<std::size_t> picked =
+        scene_at(view.places, layout_mouse.x, layout_mouse.y);
 
     editor.context_scene_index =
-        picked >= 0 ? std::optional<int>{picked} : std::nullopt;
+        picked.has_value() ? std::optional<int>{static_cast<int>(*picked)}
+                           : std::nullopt;
 
     editor.context_world_x = (editor.context_menu_x - editor.pan_x) / unit;
 
@@ -382,9 +384,9 @@ void open_scene_menu(frame_state &frame, const map_state &view,
     editor.context_menu_open = true;
 }
 
-/** The canvas gestures: a pinch or the wheel zooms around its anchor, the
-   middle button and one finger pan, and the right button opens the context menu
-   on the scene under the pointer. */
+/// The canvas gestures: a pinch or the wheel zooms around its anchor, the
+/// middle button and one finger pan, and the right button opens the context
+/// menu on the scene under the pointer.
 canvas_pointer apply_canvas_input(frame_state &frame, const map_state &view,
                                   core::map_editor_state &editor,
                                   const map_layout &layout, float unit,
@@ -407,8 +409,8 @@ canvas_pointer apply_canvas_input(frame_state &frame, const map_state &view,
     return {.x = layout_mouse_x, .y = layout_mouse_y, .ratio = ratio};
 }
 
-/** Holds the canvas still while a modal is up: the guard blocks its input for
-   as long as it lives, and the dropdowns and the context menu close with it. */
+/// Holds the canvas still while a modal is up: the guard blocks its input for
+/// as long as it lives, and the dropdowns and the context menu close with it.
 void hold_canvas(core::state &game, frame_state &frame,
                  core::map_editor_state &editor, map_state &view,
                  std::optional<input_block> &guard, bool blocking) {
@@ -426,16 +428,17 @@ void hold_canvas(core::state &game, frame_state &frame,
     }
 }
 
-/** Clicking a scene card opens the scene editor on it and closes whatever the
-    canvas had open. */
+/// Clicking a scene card opens the scene editor on it and closes whatever the
+/// canvas had open.
 void open_scene_at(core::state &game, frame_state &frame, map_state &view,
-                   core::map_editor_state &editor, bool pointing, int hovered) {
+                   core::map_editor_state &editor, bool pointing,
+                   std::optional<std::size_t> hovered) {
     if (!pointing || !frame.mouse_released || frame.pressed_id != 0 ||
-        hovered < 0 || editor.context_menu_open) {
+        !hovered.has_value() || editor.context_menu_open) {
         return;
     }
 
-    editor.scene_index = static_cast<std::size_t>(hovered);
+    editor.scene_index = *hovered;
     editor.panning = false;
     editor.context_menu_open = false;
     editor.adjacent_add_index = 0;
@@ -526,11 +529,12 @@ void draw_map_edit(core::state &game) {
     const canvas_pointer pointer =
         apply_canvas_input(frame, view, editor, layout, unit, hover);
 
-    const int hovered =
-        hover.pointing ? scene_at(view.places, pointer.x, pointer.y) : -1;
+    const std::optional<std::size_t> hovered =
+        hover.pointing ? scene_at(view.places, pointer.x, pointer.y)
+                       : std::optional<std::size_t>{};
 
     const bool card_pressed =
-        hovered >= 0 && frame.mouse_down && frame.pressed_id == 0;
+        hovered.has_value() && frame.mouse_down && frame.pressed_id == 0;
 
     open_scene_at(game, frame, view, editor, hover.pointing, hovered);
 

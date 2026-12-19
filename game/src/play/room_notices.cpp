@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -15,8 +16,8 @@ namespace manotete::game::play {
 namespace {
 constexpr std::size_t notice_queue_limit = 64;
 
-/** The name a notice uses: a character when the member plays one, the player
-    itself before it picked one, so no notice ever appears without a name. */
+/// The name a notice uses: a character when the member plays one, the player
+/// itself before it picked one, so no notice ever appears without a name.
 std::string notice_name(const net::message_player &info, bool character) {
     if (character) {
         const std::string name{net::wire_text(info.character_name)};
@@ -29,20 +30,20 @@ std::string notice_name(const net::message_player &info, bool character) {
     return std::string(net::wire_text(info.nickname));
 }
 
-/** The display name of a scene, empty when the index names no scene of the
-    loaded map; a move notice needs a destination, and naming none is better
-    than naming a wrong one. */
-std::string scene_name(const room &target, std::int32_t index) {
-    if (index < 0 ||
-        static_cast<std::size_t>(index) >= target.map.scenes.size()) {
+/// The display name of a scene, empty when the index names no scene of the
+/// loaded map; a move notice needs a destination, and naming none is better
+/// than naming a wrong one.
+std::string scene_name(const room &target, std::optional<std::int32_t> index) {
+    if (!index.has_value() ||
+        static_cast<std::size_t>(*index) >= target.map.scenes.size()) {
         return {};
     }
 
-    return target.map.scenes.at(static_cast<std::size_t>(index)).name;
+    return target.map.scenes.at(static_cast<std::size_t>(*index)).name;
 }
 
-/** The earlier entry of one member, or none when it just appeared: a member
-    the previous state never held is a connection, not a move. */
+/// The earlier entry of one member, or none when it just appeared: a member
+/// the previous state never held is a connection, not a move.
 const player *previous_member(std::span<const player> previous,
                               std::uint32_t id) {
     for (const player &candidate : previous) {
@@ -59,11 +60,11 @@ bool present_in(std::span<const player> members, std::uint32_t id) {
         members, [id](const player &member) { return member.info.id == id; });
 }
 
-/** One member the room still lists: either it just connected, or it crossed
-    into or out of the local scene, or nothing happened worth a notice. */
+/// One member the room still lists: either it just connected, or it crossed
+/// into or out of the local scene, or nothing happened worth a notice.
 void update_member_notice(room &target, const player &member,
                           std::span<const player> previous,
-                          std::int32_t local_scene) {
+                          std::optional<std::int32_t> local_scene) {
     const player *old = previous_member(previous, member.info.id);
 
     if (old == nullptr) {
@@ -73,14 +74,14 @@ void update_member_notice(room &target, const player &member,
         return;
     }
 
-    if (local_scene < 0 || member.info.in_game == 0) {
+    if (!local_scene.has_value() || member.info.in_game == 0) {
         return;
     }
 
-    const bool now_local = member.info.scene == local_scene;
+    const bool now_local = member.info.scene == *local_scene;
 
     const bool was_local =
-        old->info.in_game != 0 && old->info.scene == local_scene;
+        old->info.in_game != 0 && old->info.scene == *local_scene;
 
     if (now_local && !was_local) {
         presence_notice(target, member.info,
@@ -93,7 +94,10 @@ void update_member_notice(room &target, const player &member,
         return;
     }
 
-    const std::string destination = scene_name(target, member.info.scene);
+    const std::string destination =
+        scene_name(target, member.info.scene >= 0
+                               ? std::optional<std::int32_t>{member.info.scene}
+                               : std::nullopt);
 
     if (destination.empty()) {
         return;
@@ -133,9 +137,9 @@ void speech_notice(room &target, std::string_view name, std::string_view text) {
 }
 
 void emit_room_notices(room &target, const room_member_lists &members,
-                       std::int32_t local_scene) {
-    /** The first state of a playback has no earlier one to compare against, so
-        every recorded member would otherwise look like a fresh join. */
+                       std::optional<std::int32_t> local_scene) {
+    // The first state of a playback has no earlier one to compare against, so
+    // every recorded member would otherwise look like a fresh join.
     if (members.previous.empty()) {
         return;
     }

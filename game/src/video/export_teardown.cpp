@@ -21,8 +21,10 @@ void remove_pcm(export_job_state &state) {
 } // namespace
 
 std::string make_pcm_path() {
-    return engine::platform::file::temp_path(engine::platform::file::join(
-        engine::platform::pref_directory(), "video_export_audio.pcm"));
+    return engine::platform::file::temp_path(engine::platform::file::join({
+        .directory = engine::platform::pref_directory(),
+        .name = "video_export_audio.pcm",
+    }));
 }
 
 void release_capture(export_job_state &state) {

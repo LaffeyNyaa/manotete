@@ -34,8 +34,8 @@ constexpr float history_text_line = 26.0F;
 constexpr float history_entry_gap = 14.0F;
 constexpr float history_utterance_gap = 10.0F;
 
-/** The AI annotation and a speakerless broadcast are one small secondary line,
-    kept identical so both read as the same aside rather than two styles. */
+/// The AI annotation and a speakerless broadcast are one small secondary line,
+/// kept identical so both read as the same aside rather than two styles.
 constexpr int history_small_size = 14;
 
 constexpr float history_small_line = 18.0F;
@@ -45,8 +45,8 @@ constexpr int history_voice_button_size = 14;
 constexpr float history_voice_button_height = 26.0F;
 constexpr float history_voice_column_gap = 12.0F;
 
-/** Folds every field a history line's measured blocks depend on, so a line
-    rewritten in place is re-measured while its untouched neighbours are not. */
+/// Folds every field a history line's measured blocks depend on, so a line
+/// rewritten in place is re-measured while its untouched neighbours are not.
 std::uint64_t history_source_hash(const play::history_line &entry) {
     std::uint64_t hash = engine::core::fnv1a(entry.text);
 
@@ -74,13 +74,13 @@ std::uint64_t history_source_hash(const play::history_line &entry) {
 }
 } // namespace
 
-/** Defined in `play_panels.cpp` beside the other panel bodies. */
+/// Defined in `play_panels.cpp` beside the other panel bodies.
 float draw_empty(frame_state &frame, const rect &body, std::string_view text,
                  float opacity);
 
-/** The localized AI annotations a measured history line draws as its own small
-    line, bundled so the three views can never be handed over in the wrong
-   order. */
+/// The localized AI annotations a measured history line draws as its own small
+/// line, bundled so the three views can never be handed over in the wrong
+/// order.
 struct history_notices {
     std::string_view text;
     std::string_view voice;
@@ -88,7 +88,7 @@ struct history_notices {
 };
 
 namespace {
-/** Measures one history row: its blocks, annotation and wrapped heights. */
+/// Measures one history row: its blocks, annotation and wrapped heights.
 history_layout_entry measure_history_entry(const play::history_line &entry,
                                            frame_state &frame,
                                            const text_style &body_style,
@@ -99,13 +99,13 @@ history_layout_entry measure_history_entry(const play::history_line &entry,
     measured.id = entry.id;
     measured.source_hash = history_source_hash(entry);
 
-    /** A broadcast line has no speaker, so it takes only its text's height;
-        an empty name would leave a blank band above it. */
+    // A broadcast line has no speaker, so it takes only its text's height;
+    // an empty name would leave a blank band above it.
     const float name_height = entry.name.empty() ? 0.0F : history_name_height;
 
-    /** A speakerless broadcast is drawn as one small secondary line rather than
-        a normal utterance, and it carries no voice or bot, so it never earns an
-        annotation either. */
+    // A speakerless broadcast is drawn as one small secondary line rather than
+    // a normal utterance, and it carries no voice or bot, so it never earns an
+    // annotation either.
     const bool broadcast = entry.name.empty();
 
     const text_style &line_style = broadcast ? small_style : body_style;
@@ -134,9 +134,9 @@ history_layout_entry measure_history_entry(const play::history_line &entry,
         measured.blocks.push_back(std::move(block));
     }
 
-    /** The annotation is now a small line under the body, not inline text, so
-        the leading space the localized strings carried to separate them from an
-        inline utterance is trimmed before they stand alone. */
+    // The annotation is now a small line under the body, not inline text, so
+    // the leading space the localized strings carried to separate them from an
+    // inline utterance is trimmed before they stand alone.
     if (entry.voiced) {
         if (!entry.preset_voiced) {
             measured.blocks.back().notice =
@@ -180,10 +180,10 @@ history_layout_entry measure_history_entry(const play::history_line &entry,
 }
 } // namespace
 
-/** The measured list survives between frames: the room's history revision says
-    whether any line changed, its source hash decides which one, and a language,
-    width or scale change re-measures the whole list because it moves the wrap
-    and the localized annotations. */
+/// The measured list survives between frames: the room's history revision says
+/// whether any line changed, its source hash decides which one, and a language,
+/// width or scale change re-measures the whole list because it moves the wrap
+/// and the localized annotations.
 void refresh_history_layout(const play::room &room, frame_state &frame,
                             history_layout_view &layout,
                             const text_style &body_style,
@@ -243,7 +243,7 @@ void refresh_history_layout(const play::room &room, frame_state &frame,
 }
 
 namespace {
-/** A Play/Stop button inside the history column. */
+/// A Play/Stop button inside the history column.
 bool draw_voice_button(frame_state &frame, const rect &body, widget_id id,
                        const rect &box, std::string_view label, bool enabled,
                        float opacity) {
@@ -259,7 +259,7 @@ bool draw_voice_button(frame_state &frame, const rect &body, widget_id id,
     return engine::ui::button(frame, id, box, label, style);
 }
 
-/** The styles, labels and widths every history row draws with. */
+/// The styles, labels and widths every history row draws with.
 struct history_paint {
     play::driver *driver;
     float opacity;
@@ -273,7 +273,7 @@ struct history_paint {
     text_style small_style;
 };
 
-/** Draws one utterance block of a row and its voice control. */
+/// Draws one utterance block of a row and its voice control.
 void draw_history_block(play_state &state, frame_state &frame, const rect &body,
                         const history_paint &paint,
                         const play::history_line &entry,
@@ -352,9 +352,9 @@ void draw_history_block(play_state &state, frame_state &frame, const rect &body,
     }
 }
 
-/** A restored line carries the voiced flag but no utterance ids, so its
-    control stays visible and disabled instead of claiming the voice is
-    still here. */
+/// A restored line carries the voiced flag but no utterance ids, so its
+/// control stays visible and disabled instead of claiming the voice is
+/// still here.
 void draw_restored_voice(frame_state &frame, const rect &body,
                          const history_paint &paint,
                          const play::history_line &entry,
@@ -382,7 +382,7 @@ void draw_restored_voice(frame_state &frame, const rect &body,
                       box, paint.play_label, false, paint.opacity);
 }
 
-/** Draws one visible history row: name, blocks and voice controls. */
+/// Draws one visible history row: name, blocks and voice controls.
 void draw_history_row(play_state &state, frame_state &frame, const rect &body,
                       const history_paint &paint,
                       const play::history_line &entry,
@@ -464,9 +464,9 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
     text_style distant_style = body_style;
     distant_style.tint = engine::ui::theme::secondary.scaled_alpha(opacity);
 
-    /** The shared small secondary style: one for a speakerless broadcast's
-       whole line and one for every AI annotation, so both asides read
-       identically and fade with the panel like the body. */
+    // The shared small secondary style: one for a speakerless broadcast's
+    // whole line and one for every AI annotation, so both asides read
+    // identically and fade with the panel like the body.
     text_style small_style = engine::ui::make_text_style(
         history_small_size, engine::ui::theme::secondary.scaled_alpha(opacity),
         text_align::Left, history_small_line);
@@ -500,10 +500,10 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
         std::max(1.0F, body.w - engine::ui::widget_detail::scroll_gutter -
                            column_width - history_voice_column_gap);
 
-    /** The measured list survives between frames: the room's history revision
-        says whether any line changed, its source hash decides which one, and a
-        language, width or scale change re-measures the whole list because it
-        moves the wrap and the localized annotations. */
+    // The measured list survives between frames: the room's history revision
+    // says whether any line changed, its source hash decides which one, and a
+    // language, width or scale change re-measures the whole list because it
+    // moves the wrap and the localized annotations.
     history_layout_view &layout = state.history_layout;
 
     const std::string_view language = engine::i18n::language();
@@ -551,11 +551,11 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
         y += measured.entry_height;
     }
 
-    /** The history opens on its newest line the way the conversation pane does.
-        `y` left off at the drawn bottom of the last row, so the rectangle given
-        to the reveal is the one just painted, and the panel settles at its end
-        within the fade's first frames; once the fade is over the player's own
-        position is left alone. */
+    // The history opens on its newest line the way the conversation pane does.
+    // `y` left off at the drawn bottom of the last row, so the rectangle given
+    // to the reveal is the one just painted, and the panel settles at its end
+    // within the fade's first frames; once the fade is over the player's own
+    // position is left alone.
     if (opacity < 1.0F && !layout.entries.empty()) {
         const history_layout_entry &newest = layout.entries.back();
 

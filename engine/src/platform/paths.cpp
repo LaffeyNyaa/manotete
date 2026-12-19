@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <iterator>
+#include <memory>
+#include <ranges>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 
 #include <SDL3/SDL.h>
@@ -21,8 +24,8 @@ bool directory_exists(const std::string &path) {
            info.type == SDL_PATHTYPE_DIRECTORY;
 }
 
-/** The asset folders relative to the executable, from the nearest one outwards.
-    Views because the search only joins them onto a base path. */
+/// The asset folders relative to the executable, from the nearest one outwards.
+/// Views because the search only joins them onto a base path.
 constexpr std::array<std::string_view, 4> suffixes = {
     "assets",
     "../assets",
@@ -30,24 +33,25 @@ constexpr std::array<std::string_view, 4> suffixes = {
     "../../../assets",
 };
 
-/** The folders the game keeps under the user data directory. Views because
-    they are only joined onto the user path. */
+/// The folders the game keeps under the user data directory. Views because
+/// they are only joined onto the user path.
 constexpr std::array<std::string_view, 6> directories = {
     "characters", "maps", "cache", "cache/blobs", "cache/digests", "session",
 };
 
-/** The asset folder under `base`, or empty when none of the suffixes exists. */
+/// The asset folder under `base`, or empty when none of the suffixes exists.
 std::string find_assets(std::string_view base) {
     const auto found =
         std::ranges::find_if(suffixes, [&base](std::string_view suffix) {
-            return directory_exists(file::join(base, suffix));
+            return directory_exists(
+                file::join({.directory = base, .name = suffix}));
         });
 
     if (found == std::end(suffixes)) {
         return {};
     }
 
-    return file::join(base, *found);
+    return file::join({.directory = base, .name = *found});
 }
 } // namespace
 
@@ -88,7 +92,8 @@ paths::paths() : impl_(std::make_unique<impl>()) {
     }
 
     for (std::string_view directory : directories) {
-        file::make_dir(file::join(impl_->user, directory));
+        file::make_dir(
+            file::join({.directory = impl_->user, .name = directory}));
     }
 
     core::log_info(i18n::key::logUserDataDirectory, impl_->user);
@@ -103,6 +108,6 @@ const std::string &paths::user() const { return impl_->user; }
 const std::string &paths::assets() const { return impl_->assets; }
 
 std::string paths::user_join(std::string_view path) const {
-    return file::join(impl_->user, path);
+    return file::join({.directory = impl_->user, .name = path});
 }
 } // namespace manotete::engine::platform

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstdint>
 #include <initializer_list>
 #include <vector>
 
@@ -18,8 +19,8 @@ using manotete::game::play::standing_group_size;
 using manotete::game::play::standing_join_anchor;
 using manotete::game::play::standing_leave_anchor;
 
-/** Wire identity of one fixture player: its id and virtual-role tag, bundled so
-    the two integers cannot trade places at a call. */
+/// Wire identity of one fixture player: its id and virtual-role tag, bundled so
+/// the two integers cannot trade places at a call.
 struct member_seed {
     std::uint32_t id = 0;
     std::uint8_t virtual_role = 0;
@@ -34,8 +35,8 @@ player make_player(const member_seed &seed, bool in_game, bool joined) {
     return member;
 }
 
-/** Standing fixture: one presence's identity, the group pointer it carries, the
-    scene it stands in, and which presences are on the stage at all. */
+/// Standing fixture: one presence's identity, the group pointer it carries, the
+/// scene it stands in, and which presences are on the stage at all.
 struct stand_seed {
     std::uint32_t id = 0;
     std::uint32_t stand = 0;

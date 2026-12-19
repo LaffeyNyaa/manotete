@@ -10,7 +10,7 @@
 
 namespace manotete::apps {
 namespace {
-/** Reports the missing value here so the caller can refuse the whole launch. */
+/// Reports the missing value here so the caller can refuse the whole launch.
 std::optional<std::string_view> option_value(std::span<char *> argv,
                                              std::size_t index) {
     if (index + 1 < argv.size()) {
@@ -32,7 +32,7 @@ std::optional<std::string_view> option_value(std::span<char *> argv,
     return std::nullopt;
 }
 
-/** A mistyped run also names the arguments that would have worked. */
+/// A mistyped run also names the arguments that would have worked.
 void report_unknown(std::string_view argument) {
     manotete::engine::core::log_error(
         manotete::engine::i18n::key::cliUnknownArgument, argument);
@@ -41,14 +41,14 @@ void report_unknown(std::string_view argument) {
         manotete::engine::i18n::key::cliSupportedArguments);
 }
 
-/** The flag and its value of one headless mode; bundled so a call can never
-    swap the two adjacent texts. */
+/// The flag and its value of one headless mode; bundled so a call can never
+/// swap the two adjacent texts.
 struct mode_option {
     std::string_view flag;
     std::string_view value;
 };
 
-/** One launch never mixes the two headless runs. */
+/// One launch never mixes the two headless runs.
 bool choose_mode(command_line &parsed, launch_mode mode,
                  const mode_option &option) {
     if (parsed.mode != launch_mode::Windowed) {

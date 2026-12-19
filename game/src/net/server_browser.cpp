@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <iterator>
 #include <limits>
 #include <map>
@@ -46,8 +47,8 @@ const server_probe_status &unknown_status() {
     return status;
 }
 
-/** One saved server's probe while it is queued, connecting or waiting for its
-    reply. The status outlives a failed probe so its row keeps the last name. */
+/// One saved server's probe while it is queued, connecting or waiting for its
+/// reply. The status outlives a failed probe so its row keeps the last name.
 struct probe_record {
     std::string host;
     std::uint16_t port = 0;

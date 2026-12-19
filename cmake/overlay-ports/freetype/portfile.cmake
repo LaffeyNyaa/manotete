@@ -2,6 +2,17 @@ if("subpixel-rendering" IN_LIST FEATURES)
     set(SUBPIXEL_RENDERING_PATCH "subpixel-rendering.patch")
 endif()
 
+# Only Windows resolves the engine's font list to glyf TrueType files; Linux and
+# Android ship OpenType/CFF collections that the picker does open, so the
+# PostScript backends are dead weight on Windows and load-bearing elsewhere.
+# Keep FT_CONFIG_OPTION_POSTSCRIPT_NAMES defined: switching it off would compile
+# the built-in Macintosh name table back into the truetype driver, undoing part
+# of what this patch removes, while ttpost.c already answers "unimplemented"
+# when the psnames service is gone.  See the patch for the reference analysis.
+if(VCPKG_TARGET_IS_WINDOWS)
+    set(WINDOWS_TYPE1_PATCH "prune-type1-modules-windows.patch")
+endif()
+
 string(REPLACE "." "-" VERSION_HYPHEN "${VERSION}")
 
 vcpkg_from_gitlab(
@@ -23,6 +34,7 @@ vcpkg_from_gitlab(
     bzip2.patch
     fix-exports.patch
     prune-modules.patch
+    ${WINDOWS_TYPE1_PATCH}
     ${SUBPIXEL_RENDERING_PATCH})
 
 vcpkg_check_features(

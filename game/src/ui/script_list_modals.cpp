@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -32,7 +33,7 @@ constexpr float dialog_error_height = 22.0F;
 constexpr float dialog_field_gap = 10.0F;
 constexpr float dialog_footer_gap = 16.0F;
 
-/** The localized message for a key; its `{}` takes `name` when present. */
+/// The localized message for a key; its `{}` takes `name` when present.
 std::string localized_message(std::string_view key,
                               std::string_view name = {}) {
     if (name.empty()) {
@@ -78,8 +79,9 @@ void confirm_create(core::state &game, script_state &state) {
 
     created.map_id = bound.id;
 
-    const int scene = created.scene_add(data::script_scene_name(created),
-                                        bound.scenes.empty() ? -1 : 0);
+    const int scene = created.scene_add(
+        data::script_scene_name(created),
+        bound.scenes.empty() ? std::optional<int>{} : std::optional<int>{0});
 
     if (scene >= 0) {
         created.line_add(static_cast<std::size_t>(scene), std::string{});
@@ -213,7 +215,7 @@ void draw_create(core::state &game, frame_state &frame, script_state &state,
 
     dropdown_state map_dropdown{
         .open = state.create_map_open,
-        .selected = state.create_map_index,
+        .selected = static_cast<std::size_t>(state.create_map_index),
     };
 
     panel_block covered(frame);
@@ -226,7 +228,9 @@ void draw_create(core::state &game, frame_state &frame, script_state &state,
         !maps.empty(), alpha);
 
     state.create_map_open = map_dropdown.open;
-    state.create_map_index = map_dropdown.selected;
+
+    state.create_map_index =
+        static_cast<int>(map_dropdown.selected.value_or(0));
 
     draw_name_error(frame, error, content.x,
                     map_row.control.bottom() + dialog_field_gap, content.w,

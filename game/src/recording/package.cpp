@@ -7,9 +7,12 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
+#include <ios>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -34,19 +37,18 @@ using engine::platform::file::native_path;
 
 constexpr std::size_t manifest_limit = std::size_t{1} << 20U;
 
-/** A hostile package must not exhaust memory, so the importer refuses one
-    larger than this before reading it; the limit lives in docs/RECORDING.md. */
+/// A hostile package must not exhaust memory, so the importer refuses one
+/// larger than this before reading it; the limit lives in docs/RECORDING.md.
 constexpr std::uint64_t max_package_bytes = 512ULL * 1024ULL * 1024ULL;
 
-class temp_file {
-  public:
+struct temp_file {
     temp_file() = default;
 
-    explicit temp_file(std::string path) : path_(std::move(path)) {}
+    explicit temp_file(std::string path) : file_path(std::move(path)) {}
 
     ~temp_file() {
-        if (!path_.empty()) {
-            engine::platform::file::remove_quiet(path_);
+        if (!file_path.empty()) {
+            engine::platform::file::remove_quiet(file_path);
         }
     }
 
@@ -55,25 +57,24 @@ class temp_file {
     temp_file(temp_file &&) = delete;
     temp_file &operator=(temp_file &&) = delete;
 
-    void set(std::string path) { path_ = std::move(path); }
+    void set(std::string path) { file_path = std::move(path); }
 
-    /** Keeps the staged file at `path_`, which a successful rename moved away.
-     */
-    void release() { path_.clear(); }
+    /// Keeps the staged file at `path_`, which a successful rename moved away.
+    void release() { file_path.clear(); }
 
-    [[nodiscard]] const std::string &path() const { return path_; }
+    [[nodiscard]] const std::string &path() const { return file_path; }
 
-  private:
-    std::string path_;
+    /// file_path is this file's deletion claim: only the destructor removes the
+    /// file, and only a commit step hands the path over before that.
+    std::string file_path;
 };
 
-class temp_directory {
-  public:
-    explicit temp_directory(std::string path) : path_(std::move(path)) {}
+struct temp_directory {
+    explicit temp_directory(std::string path) : dir_path(std::move(path)) {}
 
     ~temp_directory() {
-        if (!path_.empty()) {
-            engine::platform::file::remove_tree_quiet(path_);
+        if (!dir_path.empty()) {
+            engine::platform::file::remove_tree_quiet(dir_path);
         }
     }
 
@@ -82,19 +83,20 @@ class temp_directory {
     temp_directory(temp_directory &&) = delete;
     temp_directory &operator=(temp_directory &&) = delete;
 
-    /** Keeps the staged directory at `path_`, which a successful rename moved
-        away. */
-    void release() { path_.clear(); }
+    /// Keeps the staged directory at `path_`, which a successful rename moved
+    /// away.
+    void release() { dir_path.clear(); }
 
-  private:
-    std::string path_;
+    /// dir_path is this directory's deletion claim: only the destructor removes
+    /// the tree, and only a commit step hands the path over before that.
+    std::string dir_path;
 };
 
 enum class extract_status : std::uint8_t { Ok = 0, Invalid, Failed };
 
 std::string temporary_path(std::string_view prefix) {
     return engine::platform::file::temp_path(engine::platform::file::join(
-        engine::platform::pref_directory(), prefix));
+        {.directory = engine::platform::pref_directory(), .name = prefix}));
 }
 
 std::string path_text(const fs::path &path) {
@@ -253,9 +255,9 @@ bool valid_archive_name(const std::string &name) {
     }
 }
 
-/** Two entries that resolve to one path would make the later write silently
-    replace the earlier one, so the archive is refused before extraction. A
-    case-insensitive comparison also covers a directory entry and its file. */
+/// Two entries that resolve to one path would make the later write silently
+/// replace the earlier one, so the archive is refused before extraction. A
+/// case-insensitive comparison also covers a directory entry and its file.
 bool duplicate_entry_names(const std::vector<archive_entry> &entries) {
     std::vector<std::string> names;
     names.reserve(entries.size());
@@ -337,8 +339,8 @@ extract_status extract_entries(const std::vector<archive_entry> &entries,
             return extract_status::Invalid;
         }
 
-        const std::string target =
-            engine::platform::file::join(directory, name);
+        const std::string target = engine::platform::file::join(
+            {.directory = directory, .name = name});
 
         if (directory_entry) {
             std::error_code code;
@@ -368,8 +370,10 @@ extract_status extract_entries(const std::vector<archive_entry> &entries,
 }
 } // namespace
 
-bool export_archive(const std::string &directory, const std::string &output,
-                    std::string &error) {
+bool export_archive(const export_request &request, std::string &error) {
+    const std::string directory(request.directory);
+    const std::string output(request.output);
+
     error.clear();
 
     std::error_code code;
@@ -386,7 +390,8 @@ bool export_archive(const std::string &directory, const std::string &output,
             return fail(error, engine::i18n::key::packageErrorSave);
         }
 
-        if (!engine::platform::file::copy_stream(temporary.path(), output)) {
+        if (!engine::platform::file::copy_stream(
+                {.source = temporary.path(), .destination = output})) {
             return fail(error, engine::i18n::key::packageErrorSave);
         }
 
@@ -409,7 +414,8 @@ bool export_archive(const std::string &directory, const std::string &output,
         return fail(error, engine::i18n::key::packageErrorSave);
     }
 
-    if (!engine::platform::file::rename(staged.path(), output)) {
+    if (!engine::platform::file::rename(
+            {.source = staged.path(), .destination = output})) {
         return fail(error, engine::i18n::key::packageErrorSave);
     }
 
@@ -417,8 +423,12 @@ bool export_archive(const std::string &directory, const std::string &output,
     return true;
 }
 
-bool import_archive(const std::string &source, const std::string &root,
-                    std::string &imported_directory, std::string &error) {
+bool import_archive(const import_request &request, import_result &result) {
+    const std::string source(request.source);
+    const std::string root(request.root);
+    std::string &error = result.error;
+    std::string &imported_directory = result.imported_directory;
+
     error.clear();
     imported_directory.clear();
 
@@ -432,7 +442,8 @@ bool import_archive(const std::string &source, const std::string &root,
     if (engine::platform::file::is_content_uri(source)) {
         temporary.set(temporary_path(".manotete_uri_import_"));
 
-        if (!engine::platform::file::copy_stream(source, temporary.path())) {
+        if (!engine::platform::file::copy_stream(
+                {.source = source, .destination = temporary.path()})) {
             return fail(error, engine::i18n::key::packageErrorOpen);
         }
 
@@ -486,16 +497,18 @@ bool import_archive(const std::string &source, const std::string &root,
         return fail(error, engine::i18n::key::packageErrorImport);
     }
 
-    /* Creating the directory is the only way to reserve its name: a second
-       window importing the same package takes the next counter instead of
-       extracting into the recording this one is building. */
+    // Creating the directory is the only way to reserve its name: a second
+    // window importing the same package takes the next counter instead of
+    // extracting into the recording this one is building.
     const std::string unique = claim_recording_directory(root, recording);
 
     if (unique.empty()) {
         return fail(error, engine::i18n::key::packageErrorImport);
     }
 
-    const std::string target = engine::platform::file::join(root, unique);
+    const std::string target =
+        engine::platform::file::join({.directory = root, .name = unique});
+
     const std::string staging = engine::platform::file::temp_path(target);
 
     fs::create_directories(native_path(staging), code);
@@ -523,9 +536,9 @@ bool import_archive(const std::string &source, const std::string &root,
 
     std::error_code rename_code;
 
-    /* The reservation is released only now: a rename onto a directory that
-       still exists fails on Windows, and an importer that lost the name in the
-       meantime reports instead of overwriting what won it. */
+    // The reservation is released only now: a rename onto a directory that
+    // still exists fails on Windows, and an importer that lost the name in the
+    // meantime reports instead of overwriting what won it.
     engine::platform::file::remove_tree_quiet(target);
 
     fs::rename(native_path(staging), native_path(target), rename_code);

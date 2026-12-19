@@ -37,11 +37,9 @@ std::uint32_t cpt_at(std::span<const std::uint32_t> cpts, std::uint64_t pos) {
     return cpts.subspan(static_cast<std::size_t>(pos), 1).front();
 }
 
-/**
- * Position plus the values read from it. The scanners test the same code point
- * repeatedly, so the lookups are taken once per step and passed as one block;
- * bundling them also keeps an index from being exchanged with a flag word.
- */
+/// Position plus the values read from it. The scanners test the same code point
+/// repeatedly, so the lookups are taken once per step and passed as one block;
+/// bundling them also keeps an index from being exchanged with a flag word.
 struct qwen2_step {
     std::span<const std::uint32_t> cpts;
     std::uint64_t pos = 0;
@@ -53,8 +51,7 @@ std::uint16_t qwen2_flags_at(const qwen2_step &step, std::uint64_t at) {
     return cpt_flags_at(step.cpts, at);
 }
 
-/** Contraction: `'s`, `'t`, ... end after two code points, `'re` after three.
- */
+/// Contraction: `'s`, `'t`, ... end after two code points, `'re` after three.
 std::optional<std::uint64_t> qwen2_apostrophe(const qwen2_step &step) {
     if (step.cpt != '\'' || step.pos + 1 >= step.cpts.size()) {
         return std::nullopt;
@@ -82,8 +79,7 @@ std::optional<std::uint64_t> qwen2_apostrophe(const qwen2_step &step) {
     return std::nullopt;
 }
 
-/** A word: the letter run starting here, also when the next code point is one.
- */
+/// A word: the letter run starting here, also when the next code point is one.
 std::optional<std::uint64_t> qwen2_letter_run(const qwen2_step &step) {
     const bool breaks = step.cpt == '\r' || step.cpt == '\n' ||
                         (step.flags & unicode_flag_number) != 0;
@@ -105,10 +101,8 @@ std::optional<std::uint64_t> qwen2_letter_run(const qwen2_step &step) {
     return pos;
 }
 
-/**
- * Runs of punctuation and symbols. A space is absorbed into the run that
- * follows it, and a trailing newline sequence is kept with the same chunk.
- */
+/// Runs of punctuation and symbols. A space is absorbed into the run that
+/// follows it, and a trailing newline sequence is kept with the same chunk.
 std::optional<std::uint64_t> qwen2_symbol_run(const qwen2_step &step) {
     const std::uint16_t initial_flags =
         step.cpt == ' ' ? qwen2_flags_at(step, step.pos + 1) : step.flags;
@@ -139,10 +133,8 @@ std::optional<std::uint64_t> qwen2_symbol_run(const qwen2_step &step) {
     return pos;
 }
 
-/**
- * Whitespace run: a chunk ends just after the last newline it contains, so the
- * line break stays attached to what preceded it.
- */
+/// Whitespace run: a chunk ends just after the last newline it contains, so the
+/// line break stays attached to what preceded it.
 std::optional<std::uint64_t> qwen2_newline_run(const qwen2_step &step) {
     std::uint64_t num_whitespaces = 0;
     std::uint64_t last_end_r_or_n = 0;
@@ -210,21 +202,21 @@ void pretokenize_qwen2(std::span<const std::uint32_t> cpts,
 }
 
 bool is_hy_ascii_punct(std::uint32_t cpt) {
-    return (cpt >= 0x21u && cpt <= 0x2Fu) || (cpt >= 0x3Au && cpt <= 0x40u) ||
-           (cpt >= 0x5Bu && cpt <= 0x60u) || (cpt >= 0x7Bu && cpt <= 0x7Eu);
+    return (cpt >= 0x21U && cpt <= 0x2FU) || (cpt >= 0x3AU && cpt <= 0x40U) ||
+           (cpt >= 0x5BU && cpt <= 0x60U) || (cpt >= 0x7BU && cpt <= 0x7EU);
 }
 
 bool is_ascii_letter(std::uint32_t cpt) {
-    return (cpt >= 0x41u && cpt <= 0x5Au) || (cpt >= 0x61u && cpt <= 0x7Au);
+    return (cpt >= 0x41U && cpt <= 0x5AU) || (cpt >= 0x61U && cpt <= 0x7AU);
 }
 
 bool is_hy_cjk(std::uint32_t cpt) {
-    return (cpt >= 0x4E00u && cpt <= 0x9FA5u) ||
-           (cpt >= 0x3040u && cpt <= 0x309Fu) ||
-           (cpt >= 0x30A0u && cpt <= 0x30FFu);
+    return (cpt >= 0x4E00U && cpt <= 0x9FA5U) ||
+           (cpt >= 0x3040U && cpt <= 0x309FU) ||
+           (cpt >= 0x30A0U && cpt <= 0x30FFU);
 }
 
-/** Position plus the values read from it, as the qwen2 scanner does. */
+/// Position plus the values read from it, as the qwen2 scanner does.
 struct hy_step {
     std::span<const std::uint32_t> cpts;
     std::uint64_t end = 0;
@@ -268,7 +260,7 @@ std::uint64_t hy_match_cjk(std::span<const std::uint32_t> cpts,
     return j - pos;
 }
 
-/** Punctuation followed by ASCII letters, which reads as one Latin word. */
+/// Punctuation followed by ASCII letters, which reads as one Latin word.
 std::uint64_t hy_punct_word(const hy_step &step) {
     if (!is_hy_ascii_punct(step.cpt)) {
         return 0;
@@ -283,10 +275,8 @@ std::uint64_t hy_punct_word(const hy_step &step) {
     return j > step.pos + 1 ? j - step.pos : 0;
 }
 
-/**
- * Letters that begin right after a separator the main class does not cover:
- * the separator alone never forms a chunk.
- */
+/// Letters that begin right after a separator the main class does not cover:
+/// the separator alone never forms a chunk.
 std::uint64_t hy_trailing_word(const hy_step &step) {
     const bool breaks =
         step.cpt == '\r' || step.cpt == '\n' ||
@@ -329,7 +319,7 @@ std::uint64_t hy_letter_run(const hy_step &step) {
     return j - step.pos;
 }
 
-/** A space plus the punctuation run behind it, keeping trailing newlines. */
+/// A space plus the punctuation run behind it, keeping trailing newlines.
 std::uint64_t hy_symbol_run(const hy_step &step) {
     std::uint64_t j = step.pos + (step.cpt == ' ' ? 1 : 0);
 
@@ -352,10 +342,8 @@ std::uint64_t hy_symbol_run(const hy_step &step) {
     return j - step.pos;
 }
 
-/**
- * Whitespace run, cut before the last newline so a line break attaches to the
- * text that follows rather than the text it ends.
- */
+/// Whitespace run, cut before the last newline so a line break attaches to the
+/// text that follows rather than the text it ends.
 std::uint64_t hy_newline_run(const hy_step &step) {
     std::uint64_t ws_end = step.pos;
 
@@ -477,7 +465,7 @@ std::vector<text_window> pretokenize(pre mode, std::string_view text,
     std::uint64_t byte_pos = word.offset;
 
     while (byte_pos < word.offset + word.length) {
-        std::uint32_t cpt = 0xFFFDu;
+        std::uint32_t cpt = 0xFFFDU;
         const std::uint64_t start = byte_pos;
         unicode_cpt_from_utf8(bound, &byte_pos, &cpt);
         offsets.at(count) = start;

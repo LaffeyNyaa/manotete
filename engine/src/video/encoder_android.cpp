@@ -13,6 +13,7 @@
 #include <media/NdkMediaFormat.h>
 #include <sys/types.h>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/video/android_muxer.h"
 #include "manotete/engine/video/codec_input_layout.h"
 #include "manotete/engine/video/platform_encoder.h"
@@ -40,10 +41,9 @@ constexpr std::int64_t dequeue_timeout_us = 10'000;
 constexpr std::int64_t input_deadline_ms = 2'000;
 constexpr std::int64_t flush_deadline_ms = 5'000;
 
-class android_encoder final : public platform_encoder {
-  public:
+struct android_encoder final : public platform_encoder {
     ~android_encoder() override {
-        if (!finished_ && !cancelled_) {
+        if (!finished && !cancelled) {
             cancel();
         }
     }
@@ -53,9 +53,8 @@ class android_encoder final : public platform_encoder {
     bool write_audio(const std::int16_t *pcm, std::size_t frames) override;
     bool finish() override;
     void cancel() override;
-    encoder_error error() const override { return error_; }
+    encoder_error error() const override { return last_error; }
 
-  private:
     bool fail(encoder_error failure);
     bool configure_video();
     bool configure_audio();
@@ -74,22 +73,22 @@ class android_encoder final : public platform_encoder {
     void release_codecs();
     void teardown();
 
-    android_muxer muxer_;
-    AMediaCodec *video_codec_ = nullptr;
-    AMediaCodec *audio_codec_ = nullptr;
-    bool video_eos_ = false;
-    bool audio_eos_ = false;
-    bool semi_planar_ = true;
-    bool finished_ = false;
-    bool cancelled_ = false;
-    int width_ = 0;
-    int height_ = 0;
-    int video_stride_ = 0;
-    int video_slice_height_ = 0;
-    int frame_rate_ = 0;
-    std::int64_t frame_index_ = 0;
-    std::int64_t audio_frames_ = 0;
-    encoder_error error_ = encoder_error::None;
+    android_muxer muxer;
+    AMediaCodec *video_codec = nullptr;
+    AMediaCodec *audio_codec = nullptr;
+    bool video_eos = false;
+    bool audio_eos = false;
+    bool semi_planar = true;
+    bool finished = false;
+    bool cancelled = false;
+    int width = 0;
+    int height = 0;
+    int video_stride = 0;
+    int video_slice_height = 0;
+    int frame_rate = 0;
+    std::int64_t frame_index = 0;
+    std::int64_t audio_frames = 0;
+    encoder_error last_error = encoder_error::None;
 };
 
 bool android_encoder::open(const encoder::config &settings) {
@@ -102,11 +101,11 @@ bool android_encoder::open(const encoder::config &settings) {
         return fail(encoder_error::OpenFailed);
     }
 
-    width_ = settings.width;
-    height_ = settings.height;
-    frame_rate_ = settings.frame_rate;
+    width = settings.width;
+    height = settings.height;
+    frame_rate = settings.frame_rate;
 
-    if (!muxer_.open(settings.path)) {
+    if (!muxer.open(settings.path)) {
         teardown();
         return fail(encoder_error::OpenFailed);
     }
@@ -125,21 +124,21 @@ bool android_encoder::open(const encoder::config &settings) {
 }
 
 bool android_encoder::write_video(const std::uint8_t *rgba) {
-    if (video_codec_ == nullptr || cancelled_ || finished_ || rgba == nullptr) {
+    if (video_codec == nullptr || cancelled || finished || rgba == nullptr) {
         return fail(encoder_error::VideoFailed);
     }
 
-    const std::int64_t time = frame_index_ * time_base / frame_rate_;
+    const std::int64_t time = frame_index * time_base / frame_rate;
 
     const std::span<const std::uint8_t> frame{
-        rgba, static_cast<std::size_t>(width_) *
-                  static_cast<std::size_t>(height_) * 4u};
+        rgba, static_cast<std::size_t>(width) *
+                  static_cast<std::size_t>(height) * 4u};
 
     if (!queue_video_frame(std::as_bytes(frame), time)) {
         return false;
     }
 
-    ++frame_index_;
+    ++frame_index;
 
     return drain(false) && drain(true);
 }
@@ -149,7 +148,7 @@ bool android_encoder::write_audio(const std::int16_t *pcm, std::size_t frames) {
         return true;
     }
 
-    if (audio_codec_ == nullptr || cancelled_ || finished_ || pcm == nullptr) {
+    if (audio_codec == nullptr || cancelled || finished || pcm == nullptr) {
         return fail(encoder_error::AudioFailed);
     }
 
@@ -164,21 +163,21 @@ bool android_encoder::write_audio(const std::int16_t *pcm, std::size_t frames) {
                 return fail(encoder_error::AudioFailed);
             }
 
-            const ssize_t index = AMediaCodec_dequeueInputBuffer(
-                audio_codec_, dequeue_timeout_us);
+            const ssize_t index =
+                AMediaCodec_dequeueInputBuffer(audio_codec, dequeue_timeout_us);
 
             if (index >= 0) {
                 std::size_t capacity = 0;
 
                 std::uint8_t *buffer = AMediaCodec_getInputBuffer(
-                    audio_codec_, static_cast<std::size_t>(index), &capacity);
+                    audio_codec, static_cast<std::size_t>(index), &capacity);
 
                 const std::size_t capacity_frames =
                     capacity / audio_bytes_per_frame;
 
                 if (buffer == nullptr || capacity_frames == 0) {
                     AMediaCodec_queueInputBuffer(
-                        audio_codec_, static_cast<std::size_t>(index), 0, 0, 0,
+                        audio_codec, static_cast<std::size_t>(index), 0, 0, 0,
                         0);
 
                     return fail(encoder_error::AudioFailed);
@@ -190,13 +189,12 @@ bool android_encoder::write_audio(const std::int16_t *pcm, std::size_t frames) {
                 const std::size_t byte_count = chunk * audio_bytes_per_frame;
                 std::memcpy(buffer, pcm + offset * audio_channels, byte_count);
 
-                const std::int64_t time =
-                    audio_frames_ * time_base / audio_rate;
+                const std::int64_t time = audio_frames * time_base / audio_rate;
 
-                audio_frames_ += static_cast<std::int64_t>(chunk);
+                audio_frames += static_cast<std::int64_t>(chunk);
 
                 if (AMediaCodec_queueInputBuffer(
-                        audio_codec_, static_cast<std::size_t>(index), 0,
+                        audio_codec, static_cast<std::size_t>(index), 0,
                         byte_count, static_cast<std::uint64_t>(time),
                         0) != AMEDIA_OK) {
                     return fail(encoder_error::AudioFailed);
@@ -220,18 +218,18 @@ bool android_encoder::write_audio(const std::int16_t *pcm, std::size_t frames) {
 }
 
 bool android_encoder::finish() {
-    if (finished_ || cancelled_ ||
-        (video_codec_ == nullptr && audio_codec_ == nullptr)) {
+    if (finished || cancelled ||
+        (video_codec == nullptr && audio_codec == nullptr)) {
         return fail(encoder_error::FinishFailed);
     }
 
     bool eos_queued = true;
 
-    if (frame_index_ > 0 && !queue_eos(true)) {
+    if (frame_index > 0 && !queue_eos(true)) {
         eos_queued = false;
     }
 
-    if (audio_frames_ > 0 && !queue_eos(false)) {
+    if (audio_frames > 0 && !queue_eos(false)) {
         eos_queued = false;
     }
 
@@ -239,47 +237,47 @@ bool android_encoder::finish() {
         const auto deadline = std::chrono::steady_clock::now() +
                               std::chrono::milliseconds(flush_deadline_ms);
 
-        if (frame_index_ > 0) {
+        if (frame_index > 0) {
             drain_until_eos(true, deadline);
         }
 
-        if (audio_frames_ > 0) {
+        if (audio_frames > 0) {
             drain_until_eos(false, deadline);
         }
     }
 
-    if (!muxer_.ensure_started(false) || !muxer_.started()) {
+    if (!muxer.ensure_started(false) || !muxer.started()) {
         teardown();
         return fail(encoder_error::FinishFailed);
     }
 
-    if (error_ != encoder_error::None) {
+    if (last_error != encoder_error::None) {
         teardown();
         return false;
     }
 
-    if (!muxer_.finish()) {
+    if (!muxer.finish()) {
         release_codecs();
         return fail(encoder_error::FinishFailed);
     }
 
     release_codecs();
-    finished_ = true;
+    finished = true;
     return true;
 }
 
 void android_encoder::cancel() {
-    if (cancelled_ || finished_) {
+    if (cancelled || finished) {
         return;
     }
 
-    cancelled_ = true;
+    cancelled = true;
     teardown();
 }
 
 bool android_encoder::fail(encoder_error failure) {
-    if (error_ == encoder_error::None) {
-        error_ = failure;
+    if (last_error == encoder_error::None) {
+        last_error = failure;
     }
 
     return false;
@@ -297,43 +295,43 @@ bool android_encoder::configure_video() {
     }
 
     AMediaFormat_setString(format, AMEDIAFORMAT_KEY_MIME, "video/avc");
-    AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_WIDTH, width_);
-    AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_HEIGHT, height_);
+    AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_WIDTH, width);
+    AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_HEIGHT, height);
 
     AMediaFormat_setInt32(
         format, AMEDIAFORMAT_KEY_BIT_RATE,
-        static_cast<std::int32_t>(video_bitrate(width_, height_, frame_rate_)));
+        static_cast<std::int32_t>(video_bitrate(width, height, frame_rate)));
 
-    AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_FRAME_RATE, frame_rate_);
+    AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_FRAME_RATE, frame_rate);
     AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_I_FRAME_INTERVAL, 1);
 
     AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_MAX_INPUT_SIZE,
                           static_cast<std::int32_t>(yuv420_frame_bytes(
-                              yuv420_aligned_dimension(width_),
-                              yuv420_aligned_dimension(height_))));
+                              yuv420_aligned_dimension(width),
+                              yuv420_aligned_dimension(height))));
 
     bool configured = false;
 
     for (const std::int32_t color_format : color_formats) {
-        video_codec_ = AMediaCodec_createEncoderByType("video/avc");
+        video_codec = AMediaCodec_createEncoderByType("video/avc");
 
-        if (video_codec_ == nullptr) {
+        if (video_codec == nullptr) {
             break;
         }
 
         AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_COLOR_FORMAT,
                               color_format);
 
-        if (AMediaCodec_configure(video_codec_, format, nullptr, nullptr,
+        if (AMediaCodec_configure(video_codec, format, nullptr, nullptr,
                                   AMEDIACODEC_CONFIGURE_FLAG_ENCODE) ==
             AMEDIA_OK) {
-            semi_planar_ = color_format != video_color_format_planar;
+            semi_planar = color_format != video_color_format_planar;
             configured = true;
             break;
         }
 
-        AMediaCodec_delete(video_codec_);
-        video_codec_ = nullptr;
+        AMediaCodec_delete(video_codec);
+        video_codec = nullptr;
     }
 
     AMediaFormat_delete(format);
@@ -343,12 +341,12 @@ bool android_encoder::configure_video() {
     }
 
     const codec_input_layout layout =
-        query_codec_input_layout(video_codec_, width_, height_);
+        query_codec_input_layout(video_codec, width, height);
 
-    video_stride_ = layout.stride;
-    video_slice_height_ = layout.slice_height;
+    video_stride = layout.stride;
+    video_slice_height = layout.slice_height;
 
-    if (AMediaCodec_start(video_codec_) != AMEDIA_OK) {
+    if (AMediaCodec_start(video_codec) != AMEDIA_OK) {
         return fail(encoder_error::OpenFailed);
     }
 
@@ -356,9 +354,9 @@ bool android_encoder::configure_video() {
 }
 
 bool android_encoder::configure_audio() {
-    audio_codec_ = AMediaCodec_createEncoderByType("audio/mp4a-latm");
+    audio_codec = AMediaCodec_createEncoderByType("audio/mp4a-latm");
 
-    if (audio_codec_ == nullptr) {
+    if (audio_codec == nullptr) {
         return fail(encoder_error::OpenFailed);
     }
 
@@ -381,7 +379,7 @@ bool android_encoder::configure_audio() {
                           audio_max_input_size);
 
     const media_status_t configured =
-        AMediaCodec_configure(audio_codec_, format, nullptr, nullptr,
+        AMediaCodec_configure(audio_codec, format, nullptr, nullptr,
                               AMEDIACODEC_CONFIGURE_FLAG_ENCODE);
 
     AMediaFormat_delete(format);
@@ -390,7 +388,7 @@ bool android_encoder::configure_audio() {
         return fail(encoder_error::OpenFailed);
     }
 
-    if (AMediaCodec_start(audio_codec_) != AMEDIA_OK) {
+    if (AMediaCodec_start(audio_codec) != AMEDIA_OK) {
         return fail(encoder_error::OpenFailed);
     }
 
@@ -402,10 +400,9 @@ bool android_encoder::queue_video_frame(const core::const_byte_span rgba,
     const auto deadline = std::chrono::steady_clock::now() +
                           std::chrono::milliseconds(input_deadline_ms);
 
-    const yuv420_layout layout{width_, height_, video_stride_,
-                               video_slice_height_};
+    const yuv420_layout layout{width, height, video_stride, video_slice_height};
 
-    const std::size_t needed = yuv420_layout_bytes(layout, semi_planar_);
+    const std::size_t needed = yuv420_layout_bytes(layout, semi_planar);
 
     for (;;) {
         if (std::chrono::steady_clock::now() >= deadline) {
@@ -413,17 +410,17 @@ bool android_encoder::queue_video_frame(const core::const_byte_span rgba,
         }
 
         const ssize_t index =
-            AMediaCodec_dequeueInputBuffer(video_codec_, dequeue_timeout_us);
+            AMediaCodec_dequeueInputBuffer(video_codec, dequeue_timeout_us);
 
         if (index >= 0) {
             std::size_t capacity = 0;
 
             std::uint8_t *buffer = AMediaCodec_getInputBuffer(
-                video_codec_, static_cast<std::size_t>(index), &capacity);
+                video_codec, static_cast<std::size_t>(index), &capacity);
 
             if (buffer == nullptr || capacity < needed) {
                 AMediaCodec_queueInputBuffer(
-                    video_codec_, static_cast<std::size_t>(index), 0, 0,
+                    video_codec, static_cast<std::size_t>(index), 0, 0,
                     static_cast<std::uint64_t>(time), 0);
 
                 return fail(encoder_error::VideoFailed);
@@ -432,10 +429,10 @@ bool android_encoder::queue_video_frame(const core::const_byte_span rgba,
             const core::byte_span target =
                 std::as_writable_bytes(std::span{buffer, needed});
 
-            convert_rgba_to_yuv420(target, rgba, layout, semi_planar_);
+            convert_rgba_to_yuv420(target, rgba, layout, semi_planar);
 
             if (AMediaCodec_queueInputBuffer(
-                    video_codec_, static_cast<std::size_t>(index), 0, needed,
+                    video_codec, static_cast<std::size_t>(index), 0, needed,
                     static_cast<std::uint64_t>(time), 0) != AMEDIA_OK) {
                 return fail(encoder_error::VideoFailed);
             }
@@ -454,7 +451,7 @@ bool android_encoder::queue_video_frame(const core::const_byte_span rgba,
 }
 
 bool android_encoder::queue_eos(bool video) {
-    AMediaCodec *codec = video ? video_codec_ : audio_codec_;
+    AMediaCodec *codec = video ? video_codec : audio_codec;
 
     if (codec == nullptr) {
         return true;
@@ -495,7 +492,7 @@ bool android_encoder::queue_eos(bool video) {
 }
 
 bool android_encoder::drain(bool video) {
-    AMediaCodec *codec = video ? video_codec_ : audio_codec_;
+    AMediaCodec *codec = video ? video_codec : audio_codec;
 
     if (codec == nullptr) {
         return true;
@@ -531,9 +528,9 @@ bool android_encoder::drain(bool video) {
 
         if ((info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) != 0) {
             if (video) {
-                video_eos_ = true;
+                video_eos = true;
             } else {
-                audio_eos_ = true;
+                audio_eos = true;
             }
 
             return ok;
@@ -547,7 +544,7 @@ bool android_encoder::drain(bool video) {
 
 bool android_encoder::handle_output(bool video, std::size_t index,
                                     const AMediaCodecBufferInfo &info) {
-    AMediaCodec *codec = video ? video_codec_ : audio_codec_;
+    AMediaCodec *codec = video ? video_codec : audio_codec;
     bool ok = true;
 
     const bool skip = info.size <= 0 ||
@@ -566,7 +563,7 @@ bool android_encoder::handle_output(bool video, std::size_t index,
             AMediaCodecBufferInfo payload = info;
             payload.offset = 0;
 
-            if (!muxer_.write(video, buffer + info.offset, payload)) {
+            if (!muxer.write(video, buffer + info.offset, payload)) {
                 ok = fail(encoder_error::FinishFailed);
             }
         }
@@ -581,11 +578,11 @@ bool android_encoder::handle_output(bool video, std::size_t index,
 }
 
 bool android_encoder::add_track(bool video) {
-    if (muxer_.has_track(video)) {
+    if (muxer.has_track(video)) {
         return true;
     }
 
-    AMediaCodec *codec = video ? video_codec_ : audio_codec_;
+    AMediaCodec *codec = video ? video_codec : audio_codec;
     AMediaFormat *format = AMediaCodec_getOutputFormat(codec);
 
     if (format == nullptr) {
@@ -593,19 +590,19 @@ bool android_encoder::add_track(bool video) {
                           : encoder_error::AudioFailed);
     }
 
-    if (!muxer_.add_track(video, format)) {
+    if (!muxer.add_track(video, format)) {
         return fail(video ? encoder_error::VideoFailed
                           : encoder_error::AudioFailed);
     }
 
-    return muxer_.ensure_started(true) ? true
-                                       : fail(encoder_error::FinishFailed);
+    return muxer.ensure_started(true) ? true
+                                      : fail(encoder_error::FinishFailed);
 }
 
 void android_encoder::drain_until_eos(
     bool video, std::chrono::steady_clock::time_point deadline) {
     for (;;) {
-        if (video ? video_eos_ : audio_eos_) {
+        if (video ? video_eos : audio_eos) {
             return;
         }
 
@@ -622,22 +619,22 @@ void android_encoder::drain_until_eos(
 }
 
 void android_encoder::release_codecs() {
-    if (video_codec_ != nullptr) {
-        AMediaCodec_stop(video_codec_);
-        AMediaCodec_delete(video_codec_);
-        video_codec_ = nullptr;
+    if (video_codec != nullptr) {
+        AMediaCodec_stop(video_codec);
+        AMediaCodec_delete(video_codec);
+        video_codec = nullptr;
     }
 
-    if (audio_codec_ != nullptr) {
-        AMediaCodec_stop(audio_codec_);
-        AMediaCodec_delete(audio_codec_);
-        audio_codec_ = nullptr;
+    if (audio_codec != nullptr) {
+        AMediaCodec_stop(audio_codec);
+        AMediaCodec_delete(audio_codec);
+        audio_codec = nullptr;
     }
 }
 
 void android_encoder::teardown() {
     release_codecs();
-    muxer_.abort();
+    muxer.abort();
 }
 } // namespace
 

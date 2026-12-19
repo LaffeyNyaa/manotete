@@ -75,8 +75,8 @@ bool is_marker(std::string_view bracket) {
     return bracket.find("hy_") != std::string_view::npos;
 }
 
-/** The model echoes hunyuan control markers into its output; they must not
-    reach the translated text. */
+/// The model echoes hunyuan control markers into its output; they must not
+/// reach the translated text.
 std::string strip_markers(std::string_view text) {
     std::string clean;
     std::size_t pos = 0;
@@ -213,7 +213,7 @@ std::string generate(translator &model, text::tokenizer &tok,
     }
 
     std::uint32_t budget =
-        (static_cast<std::uint32_t>(prompt_tokens.size()) * 2u) +
+        (static_cast<std::uint32_t>(prompt_tokens.size()) * 2U) +
         min_output_tokens;
 
     budget = std::min(budget, max_output_tokens);

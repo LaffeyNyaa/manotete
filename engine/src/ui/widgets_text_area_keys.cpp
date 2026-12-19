@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -22,14 +23,7 @@ using text_detail::text_offset_at;
 using text_detail::text_row_at;
 using text_detail::text_row_position;
 
-/** Consumes the keys and the input method text the focused area owns; the input
-    method keeps the keys while it composes, and an edit replaces the selection
-    before the length limit is checked. Ctrl+Left and Ctrl+Right jump between
-    logical lines, looking past a newline the caret already sits on, Ctrl+Home
-    and Ctrl+End reach the document ends, and Up and Down keep the caret's x
-    position so it stays near its old place across wrapped rows of a different
-    length. */
-/** The offset of the word boundary left of the caret. */
+/// The offset of the word boundary left of the caret.
 std::size_t left_control_offset(const text_area_session &session) {
     const std::size_t caret = session.state->caret;
     const std::string &text = (*session.text);
@@ -48,7 +42,7 @@ std::size_t left_control_offset(const text_area_session &session) {
     return newline == std::string_view::npos ? 0 : newline + 1;
 }
 
-/** The offset one character left, crossing into the row above. */
+/// The offset one character left, crossing into the row above.
 std::size_t left_caret_offset(const text_area_session &session) {
     const auto layout = text_area_layout(session);
     const std::string &text = (*session.text);
@@ -58,19 +52,27 @@ std::size_t left_caret_offset(const text_area_session &session) {
 
     if (position.column > 0) {
         return text_offset_at(
-            *layout, text, position.row,
-            utf8_previous(layout->lines.at(position.row), position.column));
+            *layout, text,
+            {
+                .row = position.row,
+                .column = utf8_previous(layout->lines.at(position.row),
+                                        position.column),
+            });
     }
 
     if (position.row > 0) {
-        return text_offset_at(*layout, text, position.row - 1,
-                              layout->lines.at(position.row - 1).size());
+        return text_offset_at(
+            *layout, text,
+            {
+                .row = position.row - 1,
+                .column = layout->lines.at(position.row - 1).size(),
+            });
     }
 
     return 0;
 }
 
-/** The offset of the word boundary right of the caret. */
+/// The offset of the word boundary right of the caret.
 std::size_t right_control_offset(const text_area_session &session) {
     const std::size_t caret = session.state->caret;
     const std::string &text = (*session.text);
@@ -84,7 +86,7 @@ std::size_t right_control_offset(const text_area_session &session) {
     return newline == std::string_view::npos ? text.size() : newline;
 }
 
-/** The offset one character right, crossing into the row below. */
+/// The offset one character right, crossing into the row below.
 std::size_t right_caret_offset(const text_area_session &session) {
     const auto layout = text_area_layout(session);
     const std::string &text = (*session.text);
@@ -95,40 +97,45 @@ std::size_t right_caret_offset(const text_area_session &session) {
     const std::string &row_text = layout->lines.at(position.row);
 
     if (position.column < row_text.size()) {
-        return text_offset_at(*layout, text, position.row,
-                              utf8_next(row_text, position.column));
+        return text_offset_at(
+            *layout, text,
+            {
+                .row = position.row,
+                .column = utf8_next(row_text, position.column),
+            });
     }
 
     if (position.row + 1 < layout->lines.size()) {
-        return text_offset_at(*layout, text, position.row + 1, 0);
+        return text_offset_at(*layout, text,
+                              {.row = position.row + 1, .column = 0});
     }
 
     return text.size();
 }
 
-/** The offset of the row start under the caret. */
+/// The offset of the row start under the caret.
 std::size_t home_row_offset(const text_area_session &session) {
     const auto layout = text_area_layout(session);
 
     const std::size_t row =
         text_row_at(*layout, (*session.text), session.state->caret).row;
 
-    return text_offset_at(*layout, (*session.text), row, 0);
+    return text_offset_at(*layout, (*session.text), {.row = row, .column = 0});
 }
 
-/** The offset of the row end under the caret. */
+/// The offset of the row end under the caret.
 std::size_t end_row_offset(const text_area_session &session) {
     const auto layout = text_area_layout(session);
 
     const std::size_t row =
         text_row_at(*layout, (*session.text), session.state->caret).row;
 
-    return text_offset_at(*layout, (*session.text), row,
-                          layout->lines.at(row).size());
+    return text_offset_at(*layout, (*session.text),
+                          {.row = row, .column = layout->lines.at(row).size()});
 }
 
-/** Moves the caret one row up or down, keeping the horizontal position so it
-    stays near its old place across wrapped rows of a different length. */
+/// Moves the caret one row up or down, keeping the horizontal position so it
+/// stays near its old place across wrapped rows of a different length.
 void move_caret_vertically(text_area_session &session, bool up, bool extend) {
     frame_state &frame = (*session.frame);
     const auto layout = text_area_layout(session);
@@ -156,10 +163,12 @@ void move_caret_vertically(text_area_session &session, bool up, bool extend) {
         layout->lines.at(target), session.style, column);
 
     text_area_move_to(
-        session, text_offset_at(*layout, text, target, target_column), extend);
+        session,
+        text_offset_at(*layout, text, {.row = target, .column = target_column}),
+        extend);
 }
 
-/** Deletes the selected range, or the character before the caret. */
+/// Deletes the selected range, or the character before the caret.
 void key_backspace(text_area_session &session) {
     if (text_area_erase_selection(session)) {
         return;
@@ -179,7 +188,7 @@ void key_backspace(text_area_session &session) {
     }
 }
 
-/** Deletes the selected range, or the character after the caret. */
+/// Deletes the selected range, or the character after the caret.
 void key_delete(text_area_session &session) {
     if (text_area_erase_selection(session)) {
         return;
@@ -199,7 +208,7 @@ void key_delete(text_area_session &session) {
     }
 }
 
-/** Inserts one string and reports the edit to the screen. */
+/// Inserts one string and reports the edit to the screen.
 void insert_typed_text(text_area_session &session, std::string_view incoming) {
     if (!text_area_insert(session, incoming)) {
         return;
@@ -255,8 +264,8 @@ void key_redo(text_area_session &session) {
     text_area_replay(session, false);
 }
 
-/** Moves the caret for the arrow/Home/End keys, honouring the word-level jump
-    that Ctrl adds and keeping or extending the selection per Shift. */
+/// Moves the caret for the arrow/Home/End keys, honouring the word-level jump
+/// that Ctrl adds and keeping or extending the selection per Shift.
 void move_for_key(text_area_session &session, const key_event &key) {
     const bool extend = (key.modifiers & SDL_KMOD_SHIFT) != 0;
     const bool control = (key.modifiers & SDL_KMOD_CTRL) != 0;
@@ -292,8 +301,8 @@ void move_for_key(text_area_session &session, const key_event &key) {
     }
 }
 
-/** Runs the Ctrl clipboard and history commands, ignoring them entirely when
-    Ctrl is not held so the same keys still type normally. */
+/// Runs the Ctrl clipboard and history commands, ignoring them entirely when
+/// Ctrl is not held so the same keys still type normally.
 void apply_command(text_area_session &session, const key_event &key) {
     if ((key.modifiers & SDL_KMOD_CTRL) == 0) {
         return;
@@ -324,6 +333,13 @@ void apply_command(text_area_session &session, const key_event &key) {
 }
 } // namespace
 
+/// Consumes the keys and the input method text the focused area owns; the input
+/// method keeps the keys while it composes, and an edit replaces the selection
+/// before the length limit is checked. Ctrl+Left and Ctrl+Right jump between
+/// logical lines, looking past a newline the caret already sits on, Ctrl+Home
+/// and Ctrl+End reach the document ends, and Up and Down keep the caret's x
+/// position so it stays near its old place across wrapped rows of a different
+/// length.
 void handle_text_area_keys(text_area_session &session) {
     if (!session.focused) {
         return;
@@ -365,6 +381,11 @@ void handle_text_area_keys(text_area_session &session) {
         }
     }
 
+    // A finished string is applied even while a composition stays open: the
+    // platform reports only committed text here, so refusing it for the
+    // duration of the composition would lose a candidate confirmed in the same
+    // frame the next one began. `text_input` keeps the same rule for
+    // single-line fields.
     if (!frame.text_input.empty()) {
         const std::string incoming = strip_carriage_returns(frame.text_input);
         frame.text_input.clear();

@@ -14,9 +14,9 @@
 namespace manotete::engine::inference::detail {
 #ifdef _WIN32
 
-/** File name of the shared inference library, resolved next to the
-    executable. A view because the name never changes and the loader only
-    reads it. */
+/// File name of the shared inference library, resolved next to the
+/// executable. A view because the name never changes and the loader only
+/// reads it.
 inline constexpr std::string_view inference_module = "manotete_inference.dll";
 
 #else
@@ -25,16 +25,16 @@ inline constexpr std::string_view inference_module = "libmanotete_inference.so";
 
 #endif
 
-/** The translation model the module opens, relative to the executable. A view
-    because it is only ever joined onto the executable's directory. */
+/// The translation model the module opens, relative to the executable. A view
+/// because it is only ever joined onto the executable's directory.
 inline constexpr std::string_view inference_translation =
     "models/Hy-MT2-1.8B-Q4_K_M.gguf";
 
-/** How many layers the module offloads: every one it can fit. */
+/// How many layers the module offloads: every one it can fit.
 inline constexpr std::int32_t inference_gpu_layers = -1;
 
-/** One glossary entry in the module's C ABI; the fixed arrays keep the struct
-    free of allocation so it crosses the library boundary unchanged. */
+/// One glossary entry in the module's C ABI; the fixed arrays keep the struct
+/// free of allocation so it crosses the library boundary unchanged.
 struct term_blob {
     std::array<char, 256> source;
     std::array<char, 256> target;
@@ -66,25 +66,25 @@ using translate_fn = bool (*)(manotete_inference *handle, const char *text,
 
 using set_log_fn = void (*)(manotete_log_callback callback, void *userdata);
 
-/** Copies `text` into one fixed ABI field, truncating and terminating it. */
+/// Copies `text` into one fixed ABI field, truncating and terminating it.
 void copy_term_text(std::span<char> destination, const std::string &text);
 
-/** The module's diagnostic records, forwarded into the engine's log. */
+/// The module's diagnostic records, forwarded into the engine's log.
 void log_trampoline(void *userdata, manotete_log_level level,
                     manotete_log_stage stage, std::int64_t first,
                     std::int64_t second, std::int64_t third, const char *text);
 
-/** The cancellation callback the module runs; `userdata` is the function
-    handed over through `cancel_userdata`. */
+/// The cancellation callback the module runs; `userdata` is the function
+/// handed over through `cancel_userdata`.
 bool cancel_trampoline(void *userdata);
 
-/** Hands a cancellation function to the C ABI, which only calls it while the
-    surrounding call runs, so the pointer never outlives the caller's. */
+/// Hands a cancellation function to the C ABI, which only calls it while the
+/// surrounding call runs, so the pointer never outlives the caller's.
 void *cancel_userdata(std::function<bool()> &cancelled);
 
-/** Resolves `relative` against the executable's directory; empty when the file
-    is missing. The relative part is a view because every caller passes a
-    constant that outlives the call. */
+/// Resolves `relative` against the executable's directory; empty when the file
+/// is missing. The relative part is a view because every caller passes a
+/// constant that outlives the call.
 std::string locate(std::string_view relative);
 } // namespace manotete::engine::inference::detail
 

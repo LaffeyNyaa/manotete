@@ -22,8 +22,8 @@ namespace theme = engine::ui::theme;
 
 using engine::ui::frame_state;
 
-/** Routes the details transition, swapping the painted entry only while the
-    panel is transparent; returning to the outgoing entry reverses the fade. */
+/// Routes the details transition, swapping the painted entry only while the
+/// panel is transparent; returning to the outgoing entry reverses the fade.
 void update_details(const recording::recording_info *entry,
                     recording_manager_state &state) {
     const std::string wanted =
@@ -64,7 +64,7 @@ void update_details(const recording::recording_info *entry,
     }
 }
 
-/** Reports a finished library operation under the dialog that asked for it. */
+/// Reports a finished library operation under the dialog that asked for it.
 void report_result(core::state &game, recording_manager_state &state) {
     const recording::library_result result = game.recordings->take_result();
 
@@ -108,7 +108,7 @@ void enter_recording_manager(core::state &game) {
     game.recordings->refresh();
 }
 
-/** Point the details thumbnail at the shown recording and prefetch it. */
+/// Point the details thumbnail at the shown recording and prefetch it.
 void sync_details_thumbnail(
     core::state &game, const std::vector<recording::recording_info> &entries,
     recording_manager_state &state) {

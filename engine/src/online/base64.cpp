@@ -1,5 +1,6 @@
 #include "manotete/engine/online/base64.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>

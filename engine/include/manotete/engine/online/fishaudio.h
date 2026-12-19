@@ -19,18 +19,18 @@ inline constexpr std::array<std::string_view, 5> fishaudio_tts_model_ids = {
 
 inline constexpr std::uint32_t fishaudio_sample_rate = 44100;
 
-/** Builds the native Fish request, keeping the synthesis model header separate
-    from the speaker's reference id. */
+/// Builds the native Fish request, keeping the synthesis model header separate
+/// from the speaker's reference id.
 http_request fishaudio_tts_request(const std::string &api_key,
                                    const std::string &model,
                                    const std::string &text,
                                    const std::string &voice);
 
-/** Only a successful binary response may reach the PCM decoder. */
+/// Only a successful binary response may reach the PCM decoder.
 bool fishaudio_audio_response(const http_response &response);
 
-/** Client for Fish speech using the shared HTTP
-    transport and the same streamed PCM contract as other speech providers. */
+/// Client for Fish speech using the shared HTTP
+/// transport and the same streamed PCM contract as other speech providers.
 class fishaudio_client {
   public:
     fishaudio_client();

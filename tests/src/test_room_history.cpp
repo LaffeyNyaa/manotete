@@ -32,8 +32,8 @@ player make_player(std::uint32_t id, std::string_view character_name,
     return member;
 }
 
-/** Who spoke one wire history line and what they said. Bundled because a name
-    and its text are both string_views a call could trade silently. */
+/// Who spoke one wire history line and what they said. Bundled because a name
+/// and its text are both string_views a call could trade silently.
 struct line_words {
     std::string_view name;
     std::string_view text;

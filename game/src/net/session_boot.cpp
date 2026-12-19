@@ -1,7 +1,11 @@
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <exception>
 #include <format>
 #include <memory>
 #include <mutex>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -30,16 +34,16 @@ constexpr float boot_progress_hash_span = 0.07F;
 constexpr float boot_progress_connect = 0.12F;
 constexpr float boot_progress_wait = 0.15F;
 
-/** The band the local translation model loading crawls through; the loader
-    reports no numeric progress, so the bar advances on an estimate while the
-    detail text names the model that is loading. */
+/// The band the local translation model loading crawls through; the loader
+/// reports no numeric progress, so the bar advances on an estimate while the
+/// detail text names the model that is loading.
 constexpr float boot_progress_mt_from = 0.30F;
 
 constexpr float boot_progress_mt_span = 0.08F;
 
-/** The band the host clones its own role voices through. It must stay at or
-    below `boot_progress_done`, because the bar never moves backwards once the
-    sync phase takes over. */
+/// The band the host clones its own role voices through. It must stay at or
+/// below `boot_progress_done`, because the bar never moves backwards once the
+/// sync phase takes over.
 constexpr float boot_progress_clone_from = 0.38F;
 
 constexpr float boot_progress_clone_span = 0.02F;
@@ -50,7 +54,7 @@ constexpr std::uint64_t boot_mt_estimate_ms = 60000;
 
 constexpr float boot_progress_done = 0.40F;
 
-/** Collects, on the main thread, the files whose digests the server needs. */
+/// Collects, on the main thread, the files whose digests the server needs.
 std::vector<std::string> snapshot_boot_paths(const session &session_data) {
     std::vector<std::string> paths;
     core::state &game = *session_data.game;
@@ -91,20 +95,24 @@ void submit_boot_hash(session &session_data, std::string_view path) {
     slot->path.assign(path);
     session *owner = &session_data;
 
-    const bool submitted = session_data.hashes->submit([owner, slot] {
-        try {
-            slot->ok = engine::platform::file::exists(slot->path);
+    const bool submitted = session_data.hashes->submit({
+        .work =
+            [owner, slot] {
+                try {
+                    slot->ok = engine::platform::file::exists(slot->path);
 
-            if (slot->ok) {
-                slot->digest = engine::core::sha256_file(slot->path);
-            }
-        } catch (const std::exception &) {
-            slot->ok = false;
-        }
+                    if (slot->ok) {
+                        slot->digest = engine::core::sha256_file(slot->path);
+                    }
+                } catch (const std::exception &) {
+                    slot->ok = false;
+                }
 
-        const std::scoped_lock lock(owner->boot_mutex);
+                const std::scoped_lock lock(owner->boot_mutex);
 
-        owner->boot_done.push_back(slot);
+                owner->boot_done.push_back(slot);
+            },
+        .discard = {},
     });
 
     if (submitted) {
@@ -144,18 +152,18 @@ void start_voice(session &session_data) {
     }
 }
 
-/** Catalogues one file this machine serves straight from its data directory.
-    A room without a client has nothing else to offer its players, so the host
-    serves them itself; the file stays owned so this machine keeps reading that
-    original instead of a cached copy of it. */
+/// Catalogues one file this machine serves straight from its data directory.
+/// A room without a client has nothing else to offer its players, so the host
+/// serves them itself; the file stays owned so this machine keeps reading that
+/// original instead of a cached copy of it.
 bool publish_room_file(session &session_data, resource_kind kind,
                        std::string_view rel) {
     return ::manotete::game::net::publish_local_file(
         session_data, *session_data.server_state, kind, rel, true);
 }
 
-/** Publishes one prepared role's character document, then the art and voices
-    it points at; nothing travels when the document itself is unservable. */
+/// Publishes one prepared role's character document, then the art and voices
+/// it points at; nothing travels when the document itself is unservable.
 void publish_character_files(session &session_data,
                              const data::character &character_data) {
     if (!publish_room_file(
@@ -182,8 +190,8 @@ void publish_character_files(session &session_data,
     }
 }
 
-/** Publishes the files behind every prepared role, matched by id against the
-    local character table. */
+/// Publishes the files behind every prepared role, matched by id against the
+/// local character table.
 void publish_prepared_roles(session &session_data) {
     if (!session_data.game->lobby.host_roles) {
         return;
@@ -204,8 +212,8 @@ void publish_prepared_roles(session &session_data) {
     }
 }
 
-/** Publishes the map the room plays and, when the room supplies the role list,
-    the characters it can be played with. */
+/// Publishes the map the room plays and, when the room supplies the role list,
+/// the characters it can be played with.
 void publish_local_room(session &session_data) {
     const data::map *map_data = server_map(*session_data.server_state);
 
@@ -252,8 +260,8 @@ void bind_server(session &session_data) {
         return;
     }
 
-    /** The capacity applies to players who entered the room, so the connections
-        of everyone still on the join screen are kept on top of it. */
+    // The capacity applies to players who entered the room, so the connections
+    // of everyone still on the join screen are kept on top of it.
     const std::size_t max_clients =
         static_cast<std::size_t>(session_data.capacity) + lobby_viewer_slots;
 

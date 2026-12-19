@@ -8,16 +8,16 @@
 #include <string_view>
 
 namespace manotete::inference::gpu {
-/** Handle of a device buffer; 0 is the invalid sentinel. */
+/// Handle of a device buffer; 0 is the invalid sentinel.
 using buffer_id = std::uint32_t;
 
-/** Weight buffers are read only constants; storage buffers back activations. */
+/// Weight buffers are read only constants; storage buffers back activations.
 enum class buffer_kind : std::uint8_t { Storage = 0, Weight = 1 };
 
-/** Which model owns a device buffer; one device serves both models. */
+/// Which model owns a device buffer; one device serves both models.
 enum class buffer_owner : std::uint8_t { Translation = 0 };
 
-/** 64 byte std140 parameter block submitted with every dispatch. */
+/// 64 byte std140 parameter block submitted with every dispatch.
 struct param_block {
     std::uint32_t rows;
     std::uint32_t dim;
@@ -37,13 +37,13 @@ struct param_block {
     float f1;
 };
 
-/** Binds a buffer to one shader binding slot from 1 to 7. */
+/// Binds a buffer to one shader binding slot from 1 to 7.
 struct binding {
     std::uint32_t slot;
     buffer_id buffer;
 };
 
-/** Device compute context. The constructor throws when no device exists. */
+/// Device compute context. The constructor throws when no device exists.
 class device {
   public:
     device();
@@ -54,7 +54,7 @@ class device {
     device(device &&) = delete;
     device &operator=(device &&) = delete;
 
-    /** Allocates a device buffer zero padded to a 16 byte multiple. */
+    /// Allocates a device buffer zero padded to a 16 byte multiple.
     buffer_id create_buffer(std::size_t bytes, buffer_kind kind,
                             buffer_owner owner);
 
@@ -62,7 +62,7 @@ class device {
 
     void destroy_owned(buffer_owner owner);
 
-    /** Copies host bytes into the buffer; offset must be a multiple of four. */
+    /// Copies host bytes into the buffer; offset must be a multiple of four.
     void buffer_upload(buffer_id id, std::span<const std::byte> data,
                        std::size_t offset);
 
@@ -77,13 +77,13 @@ class device {
                   std::uint32_t groups_y, std::uint32_t groups_z,
                   const param_block &params, std::span<const binding> bindings);
 
-    /** True while this launch still has to compile its kernels. */
+    /// True while this launch still has to compile its kernels.
     [[nodiscard]] bool shader_cache_pending() const;
 
-    /** True once the device or context is gone; no further work can run. */
+    /// True once the device or context is gone; no further work can run.
     [[nodiscard]] bool lost() const;
 
-    /** Compiles every embedded kernel once; later calls return immediately. */
+    /// Compiles every embedded kernel once; later calls return immediately.
     bool prewarm();
 
     [[nodiscard]] std::size_t allocated_bytes() const;

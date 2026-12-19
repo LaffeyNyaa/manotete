@@ -42,13 +42,13 @@ constexpr float options_minimum_share = 0.32F;
 constexpr float options_maximum_share = 0.60F;
 constexpr float options_maximum_height_share = 0.68F;
 
-/** The menu rows sit over the dimmed stage, so their faces stay see-through at
-    a constant share; `style.alpha` keeps the whole panel's fade and multiplies
-    on top of this. */
+/// The menu rows sit over the dimmed stage, so their faces stay see-through at
+/// a constant share; `style.alpha` keeps the whole panel's fade and multiplies
+/// on top of this.
 constexpr float option_face_alpha = 0.5F;
 
-/** The character name a stand option shows, copied because the cached row
-    must stay valid after the session data behind it changes mid-fade. */
+/// The character name a stand option shows, copied because the cached row
+/// must stay valid after the session data behind it changes mid-fade.
 std::string character_label(const play::player &player) {
     if (!player.character.name.empty()) {
         return player.character.name;
@@ -59,12 +59,12 @@ std::string character_label(const play::player &player) {
 
 void build_move_rows(const play::room &room,
                      std::vector<menu_option_row> &rows) {
-    const int scene = play::current_scene(room);
+    const std::optional<std::int32_t> scene = play::current_scene(room);
 
-    if (scene >= 0 &&
-        static_cast<std::size_t>(scene) < room.map.scenes.size()) {
+    if (scene.has_value() &&
+        static_cast<std::size_t>(*scene) < room.map.scenes.size()) {
         const play::scene &entry =
-            room.map.scenes.at(static_cast<std::size_t>(scene));
+            room.map.scenes.at(static_cast<std::size_t>(*scene));
 
         const std::size_t scene_count = room.map.scenes.size();
 
@@ -125,9 +125,9 @@ void build_stand_rows(const play::room &room,
     });
 
     for (const play::player &player : room.players) {
-        /** An observer is invisible to everybody and stands nowhere, so a row
-           for it would carry an empty character name and lead to an empty
-           group. */
+        // An observer is invisible to everybody and stands nowhere, so a row
+        // for it would carry an empty character name and lead to an empty
+        // group.
         if (!play::standing_counts(player.info) ||
             player.info.id == self->info.id ||
             player.info.scene != self->info.scene) {
@@ -180,8 +180,8 @@ void build_expression_rows(const play::room &room,
         });
 }
 
-/** The tone menu lists the selectable tones in `data::tts_tone_values`, with
-    the tone the player already picked marked like the active expression. */
+/// The tone menu lists the selectable tones in `data::tts_tone_values`, with
+/// the tone the player already picked marked like the active expression.
 void build_tone_rows(const play_state &state,
                      std::vector<menu_option_row> &rows) {
     std::ranges::transform(
@@ -199,8 +199,8 @@ void build_tone_rows(const play_state &state,
         });
 }
 
-/** The preset menu lists the local character's canned utterances in their
-    configured order; one row sends that preset with its recorded voice. */
+/// The preset menu lists the local character's canned utterances in their
+/// configured order; one row sends that preset with its recorded voice.
 void build_preset_rows(const play::room &room,
                        std::vector<menu_option_row> &rows) {
     const play::player *self = room.self();
@@ -221,8 +221,8 @@ void build_preset_rows(const play::room &room,
         });
 }
 
-/** The teleport menu lists every presence an observer can watch: played
-    characters and the unplayed unique roles, each followed by its player. */
+/// The teleport menu lists every presence an observer can watch: played
+/// characters and the unplayed unique roles, each followed by its player.
 void build_teleport_rows(const play::room &room,
                          std::vector<menu_option_row> &rows) {
     for (const play::player &player : room.players) {
@@ -293,8 +293,8 @@ void activate_option(core::state &game, play_state &state,
     play::close_menus(state);
 }
 
-/** What activating a row does; the close row and the empty placeholders carry
-    `None`, so they only close the menu. */
+/// What activating a row does; the close row and the empty placeholders carry
+/// `None`, so they only close the menu.
 menu_option_kind open_menu_kind(const play_state &state) {
     if (state.expression_menu_open) {
         return menu_option_kind::Expression;
@@ -320,8 +320,8 @@ menu_option_kind open_menu_kind(const play_state &state) {
                                 : menu_option_kind::None;
 }
 
-/** Captures the rows and the widest label once, so the option list keeps the
-    options the player opened it with and never measures them again. */
+/// Captures the rows and the widest label once, so the option list keeps the
+/// options the player opened it with and never measures them again.
 void capture_rows(core::state &game, frame_state &frame, play_state &state,
                   menu_option_kind kind) {
     const play::room &room = *core::active_play_room(game);
@@ -371,10 +371,10 @@ void capture_rows(core::state &game, frame_state &frame, play_state &state,
 void draw_options(core::state &game, frame_state &frame, play_state &state) {
     const menu_option_kind kind = open_menu_kind(state);
 
-    /** A menu is built once and held until its fade ends so a scene change
-        cannot swap the options under the player, but a HUD button closes the
-        old menu and opens its own in the same frame: the list belongs to the
-        kind the player asked for, and its offset to the kind that just left. */
+    // A menu is built once and held until its fade ends so a scene change
+    // cannot swap the options under the player, but a HUD button closes the
+    // old menu and opens its own in the same frame: the list belongs to the
+    // kind the player asked for, and its offset to the kind that just left.
     const bool fresh = kind != menu_option_kind::None &&
                        (state.menus.target == 0.0F || kind != state.menus_kind);
 
@@ -434,9 +434,9 @@ void draw_options(core::state &game, frame_state &frame, play_state &state) {
         .h = height,
     };
 
-    /** The rows keep only the width the bar leaves when the panel really
-        scrolls, so its thumb never sits over the right end of a button that
-        fills the panel, and a short list spends every dp on its labels. */
+    // The rows keep only the width the bar leaves when the panel really
+    // scrolls, so its thumb never sits over the right end of a button that
+    // fills the panel, and a short list spends every dp on its labels.
     const float row_width = engine::ui::widget_detail::scroll_content_width(
         container, content_height);
 

@@ -12,11 +12,11 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
-/** One frame's working set of the multi-line editor: the frame, the widget and
-    the buffer it edits, plus the flags the split halves hand to each other, so
-    no half has to re-derive the geometry or rebuild the style. The targets live
-    in the frame's own state, so the session holds pointers: reference members
-    would make this aggregate non-assignable and lifetime-hostile. */
+/// One frame's working set of the multi-line editor: the frame, the widget and
+/// the buffer it edits, plus the flags the split halves hand to each other, so
+/// no half has to re-derive the geometry or rebuild the style. The targets live
+/// in the frame's own state, so the session holds pointers: reference members
+/// would make this aggregate non-assignable and lifetime-hostile.
 struct text_area_session {
     frame_state *frame = nullptr;
     widget_id id = 0;

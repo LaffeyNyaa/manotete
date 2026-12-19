@@ -22,9 +22,9 @@ using manotete::tests::localized;
 using manotete::tests::temp_dir;
 using manotete::tests::write_file;
 
-/** Which stored map the fixture exports: its store directory and display name.
-    Bundled because a store path and a map name are plain strings a call could
-    trade without any type error. */
+/// Which stored map the fixture exports: its store directory and display name.
+/// Bundled because a store path and a map name are plain strings a call could
+/// trade without any type error.
 struct level_ref {
     std::string directory;
     std::string name;

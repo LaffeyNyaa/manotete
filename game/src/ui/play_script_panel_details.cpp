@@ -35,13 +35,13 @@ using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
-/** The dropdown index of the teleport scene, None first. */
+/// The dropdown index of the teleport scene, None first.
 int teleport_index(const play_state &state) {
-    return state.script_teleport + 1;
+    return state.script_teleport.value_or(-1) + 1;
 }
 
-/** The counts line of the selected script, rebuilt only when the selection or
-    the number it shows changes. */
+/// The counts line of the selected script, rebuilt only when the selection or
+/// the number it shows changes.
 std::string_view script_counts(play_state &state,
                                const play::script_entry &entry) {
     if (state.script_counts_scenes == entry.scenes &&
@@ -61,15 +61,15 @@ std::string_view script_counts(play_state &state,
     return state.script_counts;
 }
 
-/** Where the detail lines start and how visible they are; a struct so the two
-    floats cannot trade places. */
+/// Where the detail lines start and how visible they are; a struct so the two
+/// floats cannot trade places.
 struct details_lines {
     float top = 0.0F;
     float opacity = 1.0F;
 };
 
-/** The name, the counts and the status of the selected script, each one row
-    below the previous; returns the top of the next row. */
+/// The name, the counts and the status of the selected script, each one row
+/// below the previous; returns the top of the next row.
 float draw_script_details_lines(frame_state &frame, play_state &state,
                                 const play::script_entry *selected,
                                 std::string_view playing, const rect &details,
@@ -140,14 +140,14 @@ float draw_script_details_lines(frame_state &frame, play_state &state,
     return next + engine::ui::row_height + script_pane_gap;
 }
 
-/** The teleport target dropdown: the scene everybody moves to once the playback
-    ends, chosen from the room map. */
+/// The teleport target dropdown: the scene everybody moves to once the playback
+/// ends, chosen from the room map.
 void draw_script_teleport(frame_state &frame, play_state &state,
                           const rect &details, float top, bool ready,
                           std::string_view playing, float opacity) {
-    /** The teleport label names a whole sentence in both languages, so it takes
-        a line of its own instead of sharing one with the dropdown and standing
-        clipped under it. */
+    // The teleport label names a whole sentence in both languages, so it takes
+    // a line of its own instead of sharing one with the dropdown and standing
+    // clipped under it.
     field_label(
         frame,
         {.x = details.x, .y = top, .w = details.w, .h = engine::ui::row_height},
@@ -176,15 +176,16 @@ void draw_script_teleport(frame_state &frame, play_state &state,
                 return;
             }
 
-            state.script_teleport = picked - 1;
+            state.script_teleport =
+                picked <= 0 ? std::nullopt : std::optional<int>(picked - 1);
         },
         teleport_enabled, opacity);
 
     state.script_teleport_dropdown_open = teleport_dropdown.open;
 }
 
-/** The play control: it starts the selected script, or stops the one playing,
-    and stays disabled until the selection can be played. */
+/// The play control: it starts the selected script, or stops the one playing,
+/// and stays disabled until the selection can be played.
 void draw_script_action_button(frame_state &frame, play_state &state,
                                play::driver *driver, const rect &action_box,
                                const play::script_entry *selected,
@@ -227,8 +228,8 @@ void draw_script_action_button(frame_state &frame, play_state &state,
 }
 } // namespace
 
-/** The right pane: the selected script's details, its teleport target and the
-    play control. */
+/// The right pane: the selected script's details, its teleport target and the
+/// play control.
 void draw_script_details_pane(frame_state &frame, play_state &state,
                               play::driver *driver, const rect &pane,
                               const play::script_entry *selected,

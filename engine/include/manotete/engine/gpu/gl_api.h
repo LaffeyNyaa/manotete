@@ -6,8 +6,8 @@
 #include <string_view>
 
 namespace manotete::engine::gpu::gl {
-/** Constants and entry points of the OpenGL backend, shared by desktop GL and
-    GLES. */
+/// Constants and entry points of the OpenGL backend, shared by desktop GL and
+/// GLES.
 inline constexpr std::uint32_t false_value = 0U;
 
 inline constexpr std::uint32_t true_value = 1U;
@@ -53,8 +53,8 @@ inline constexpr std::uint32_t framebuffer = 0x8D40U;
 inline constexpr std::uint32_t color_attachment0 = 0x8CE0U;
 inline constexpr std::uint32_t framebuffer_complete = 0x8CD5U;
 
-/** One entry per GL function the renderer needs, resolved for the current
-    context. */
+/// One entry per GL function the renderer needs, resolved for the current
+/// context.
 struct functions {
     void (*clear)(std::uint32_t mask);
     void (*clear_color)(float red, float green, float blue, float alpha);
@@ -161,20 +161,20 @@ struct functions {
     const char *(*get_string)(std::uint32_t name);
 };
 
-/** Resolves every entry for the current GL context; false when one is
-    missing. */
+/// Resolves every entry for the current GL context; false when one is
+/// missing.
 bool load(functions &api);
 
-/** The two shader sources a program is built from, bundled so a swapped vertex
-    and fragment pair can never compile into a silently broken program. */
+/// The two shader sources a program is built from, bundled so a swapped vertex
+/// and fragment pair can never compile into a silently broken program.
 struct shader_sources {
     std::string_view vertex;
     std::string_view fragment;
 };
 
-/** Compiles and links the given sources into a program; attribute locations
-    and uniform block bindings come from the generated GLSL source. Returns 0
-    on failure. */
+/// Compiles and links the given sources into a program; attribute locations
+/// and uniform block bindings come from the generated GLSL source. Returns 0
+/// on failure.
 std::uint32_t program_create(const functions &api,
                              const shader_sources &sources);
 } // namespace manotete::engine::gpu::gl

@@ -1,5 +1,12 @@
 #include "manotete/game/core/state.h"
 
+#include <cmath>
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/net/server_browser.h"

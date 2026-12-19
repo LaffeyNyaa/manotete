@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <format>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -41,6 +43,22 @@ constexpr std::array<std::string_view, 7> tts_tone_labels = {
     engine::i18n::key::toneGentle,  engine::i18n::key::toneExcited,
     engine::i18n::key::toneFearful,
 };
+
+/// Rounds `scaled` to the nearest integer with ties to even, the rule
+/// std::format applies to the last printed digit of a fixed presentation.
+long long round_to_nearest_even(double scaled) {
+    const double lower = std::floor(scaled);
+
+    auto value = static_cast<long long>(lower);
+
+    const double fraction = scaled - lower;
+
+    if (fraction > 0.5 || (fraction == 0.5 && value % 2 != 0)) {
+        ++value;
+    }
+
+    return value;
+}
 } // namespace
 
 expression &character::expression_add(const std::string &expression_name,
@@ -167,16 +185,20 @@ void map::scene_remove(std::size_t index) {
         scene_data.adjacent = std::move(kept);
     }
 
-    if (std::cmp_equal(spawn_scene, index)) {
-        spawn_scene = !scenes.empty() ? 0 : -1;
-    } else if (std::cmp_greater(spawn_scene, index)) {
-        --spawn_scene;
+    if (spawn_scene.has_value() && std::cmp_equal(*spawn_scene, index)) {
+        spawn_scene =
+            scenes.empty() ? std::optional<int>{} : std::optional<int>{0};
+    } else if (spawn_scene.has_value() &&
+               std::cmp_greater(*spawn_scene, index)) {
+        --*spawn_scene;
     }
 
-    if (spawn_scene >= 0 &&
-        static_cast<std::size_t>(spawn_scene) >= scenes.size()) {
+    if (spawn_scene.has_value() &&
+        static_cast<std::size_t>(*spawn_scene) >= scenes.size()) {
         spawn_scene =
-            !scenes.empty() ? static_cast<int>(scenes.size()) - 1 : -1;
+            scenes.empty()
+                ? std::optional<int>{}
+                : std::optional<int>{static_cast<int>(scenes.size()) - 1};
     }
 }
 
@@ -230,7 +252,41 @@ std::string floor_label(float y) {
         return std::format("{}{}F", prefix, static_cast<int>(rounded));
     }
 
-    return std::format("{}{:.1f}F", prefix, surface);
+    return std::format("{}{}F", prefix,
+                       fixed_text({.value = surface, .digits = 1}));
+}
+
+std::string fixed_text(fixed_text_spec spec) {
+    const std::size_t digits = spec.digits;
+    const double value = spec.value;
+
+    long long scale = 1;
+
+    for (std::size_t step = 0; step < digits; ++step) {
+        scale *= 10;
+    }
+
+    const auto scaled =
+        round_to_nearest_even(std::fabs(value) * static_cast<double>(scale));
+
+    std::string text;
+
+    if (std::signbit(value)) {
+        text.push_back('-');
+    }
+
+    text += std::to_string(scaled / scale);
+
+    if (digits != 0) {
+        text.push_back('.');
+
+        const std::string fraction = std::to_string(scaled % scale);
+
+        text.append(digits - fraction.size(), '0');
+        text += fraction;
+    }
+
+    return text;
 }
 
 std::string name_trim(std::string_view name) {

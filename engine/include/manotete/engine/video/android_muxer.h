@@ -9,9 +9,9 @@
 #include <media/NdkMediaFormat.h>
 
 namespace manotete::engine::video::video_detail {
-/** The MP4 muxer and output file behind the Android encoder. The encoder feeds
-    it encoded packets, while it owns the temporary-file dance a content URI
-    target needs, so codec handling and file output stay separate. */
+/// The MP4 muxer and output file behind the Android encoder. The encoder feeds
+/// it encoded packets, while it owns the temporary-file dance a content URI
+/// target needs, so codec handling and file output stay separate.
 class android_muxer {
   public:
     android_muxer();
@@ -20,31 +20,31 @@ class android_muxer {
     android_muxer(const android_muxer &) = delete;
     android_muxer &operator=(const android_muxer &) = delete;
 
-    /** Opens the output path or content URI; a failure leaves nothing to
-        release and removes any partial file. */
+    /// Opens the output path or content URI; a failure leaves nothing to
+    /// release and removes any partial file.
     bool open(const std::string &target);
 
     bool has_track(bool video) const;
 
-    /** Adds the codec's output format as one track and takes ownership of the
-        format. */
+    /// Adds the codec's output format as one track and takes ownership of the
+    /// format.
     bool add_track(bool video, AMediaFormat *format);
 
-    /** Starts the file once both tracks exist, or once `require_both` is false
-        and any track does. */
+    /// Starts the file once both tracks exist, or once `require_both` is false
+    /// and any track does.
     bool ensure_started(bool require_both);
 
     bool started() const;
 
-    /** Writes one encoded packet, holding it until the muxer starts. */
+    /// Writes one encoded packet, holding it until the muxer starts.
     bool write(bool video, const std::uint8_t *data,
                const AMediaCodecBufferInfo &info);
 
-    /** Stops and closes the file, publishing a content URI's temporary file to
-        its target; false when anything could not be finalized. */
+    /// Stops and closes the file, publishing a content URI's temporary file to
+    /// its target; false when anything could not be finalized.
     bool finish();
 
-    /** Releases the muxer and removes the partial file. */
+    /// Releases the muxer and removes the partial file.
     void abort();
 
   private:

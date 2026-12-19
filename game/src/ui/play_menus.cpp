@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <ranges>
+#include <string>
 #include <string_view>
 
 #include <SDL3/SDL.h>
@@ -40,8 +41,8 @@ constexpr float hud_action_floor = 116.0F;
 constexpr float hud_top_minimum = 124.0F;
 constexpr float time_shadow_alpha = 0.55F;
 
-/** The HUD sits over the played stage, so its buttons keep a see-through face
-    at a constant share while the border and label stay solid. */
+/// The HUD sits over the played stage, so its buttons keep a see-through face
+/// at a constant share while the border and label stay solid.
 constexpr float hud_face_alpha = 0.5F;
 
 button_style hud_button_style() {
@@ -51,8 +52,47 @@ button_style hud_button_style() {
     return style;
 }
 
-/** Measures the fixed HUD labels once per play session, so the frame pass does
-    not measure seven unchanged labels every frame. */
+/// The two clock readings the timeline caption renders. Bundled so the seconds
+/// can never land in the duration's slot.
+struct timeline_marks {
+    double position = 0.0;
+    double duration = 0.0;
+};
+
+/// The replay clock moves one integer step per second at most, so the formatted
+/// caption waits behind the two integers and the language it renders.
+struct timeline_caption {
+    static timeline_caption &instance() {
+        static timeline_caption caption;
+        return caption;
+    }
+
+    const std::string &text(timeline_marks marks) {
+        const int shown_position = static_cast<int>(marks.position);
+        const int shown_duration = static_cast<int>(marks.duration);
+        const std::string_view code = engine::i18n::language();
+
+        if (shown_position != position || shown_duration != duration ||
+            code != lang_code) {
+            position = shown_position;
+            duration = shown_duration;
+            lang_code = std::string(code);
+
+            label_text = engine::i18n::format(engine::i18n::key::playTimeline,
+                                              shown_position, shown_duration);
+        }
+
+        return label_text;
+    }
+
+    std::optional<int> position;
+    std::optional<int> duration;
+    std::string lang_code;
+    std::string label_text;
+};
+
+/// Measures the fixed HUD labels once per play session, so the frame pass does
+/// not measure seven unchanged labels every frame.
 void measure_hud(core::state &game, frame_state &frame, play_state &state) {
     if (state.hud_measured) {
         return;
@@ -110,10 +150,10 @@ void measure_hud(core::state &game, frame_state &frame, play_state &state) {
     state.hud_measured = true;
 }
 
-/** Which row of the action stack each button sits in, and how many rows the
-    stack needs: the row is right-aligned above the dialog box and can only grow
-    left to the screen's own margin, so a button that would pass it starts a row
-    of its own rather than sliding out of reach. */
+/// Which row of the action stack each button sits in, and how many rows the
+/// stack needs: the row is right-aligned above the dialog box and can only grow
+/// left to the screen's own margin, so a button that would pass it starts a row
+/// of its own rather than sliding out of reach.
 struct hud_action_rows {
     std::array<int, 5> row{};
     int count = 1;
@@ -140,8 +180,8 @@ hud_action_rows stack_hud_actions(const play_state &state, float available) {
     return rows;
 }
 
-/** Where each action button starts: its row's widths summed and right-aligned
-    to the dialog box, then walked off left to right. */
+/// Where each action button starts: its row's widths summed and right-aligned
+/// to the dialog box, then walked off left to right.
 std::array<float, 5> hud_action_lefts(const play_state &state,
                                       const hud_action_rows &rows,
                                       float right) {
@@ -177,7 +217,7 @@ std::array<float, 5> hud_action_lefts(const play_state &state,
     return lefts;
 }
 
-/** The playback row: pause toggle, a seekable progress bar and the clock. */
+/// The playback row: pause toggle, a seekable progress bar and the clock.
 void draw_replay_timeline(core::state &game, frame_state &frame,
                           play_state &state, const rect &dialog_box,
                           float actions_top) {
@@ -310,9 +350,10 @@ void draw_replay_timeline(core::state &game, frame_state &frame,
         }
     }
 
-    const std::string time_text = engine::i18n::format(
-        engine::i18n::key::playTimeline, static_cast<int>(game.play_position),
-        static_cast<int>(duration));
+    const std::string &time_text = timeline_caption::instance().text({
+        .position = game.play_position,
+        .duration = duration,
+    });
 
     text_style time_style;
     time_style.size = engine::ui::theme::small_size;
@@ -410,9 +451,9 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
 
     const rect dialog_box = play_dialogue_box(frame);
 
-    /** The row hangs from the dialog's right edge and can only grow left to the
-        screen's own margin, so a button that would pass it takes a row above
-        instead of an unreachable place off screen. */
+    // The row hangs from the dialog's right edge and can only grow left to the
+    // screen's own margin, so a button that would pass it takes a row above
+    // instead of an unreachable place off screen.
     const float available = dialog_box.right() - hud_side;
 
     const hud_action_rows rows = stack_hud_actions(state, available);
@@ -425,8 +466,8 @@ void draw_hud(core::state &game, frame_state &frame, play_state &state) {
     const float rows_top = dialog_box.y - play_dialogue_top_gap - hud_height -
                            ((static_cast<float>(rows.count) - 1.0F) * pitch_y);
 
-    /** The stack grows upward from the row nearest the dialog and stops short
-        of the Back button rather than climbing over it. */
+    // The stack grows upward from the row nearest the dialog and stops short
+    // of the Back button rather than climbing over it.
     const float first_row_y =
         std::max(hud_top + hud_height + hud_gap, rows_top);
 
@@ -480,11 +521,11 @@ void draw_play_menus(core::state &game, frame_state &frame, play_state &state) {
         return;
     }
 
-    /** A playback takes every control away from the players: the menus, the
-        chat row and the status line wait for the script to end. The dialog box
-        draws the observer way and so takes no pointer input by itself, yet it
-        must keep its scroll, so a long line stays readable past the fixed
-        height. */
+    // A playback takes every control away from the players: the menus, the
+    // chat row and the status line wait for the script to end. The dialog box
+    // draws the observer way and so takes no pointer input by itself, yet it
+    // must keep its scroll, so a long line stays readable past the fixed
+    // height.
     if (core::active_play_room(game)->script.active) {
         play::close_menus(state);
         draw_play_dialog(game, frame, state);

@@ -7,8 +7,11 @@
 #include <exception>
 #include <filesystem>
 #include <iterator>
+#include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -30,6 +33,10 @@ namespace fs = std::filesystem;
 
 using json = nlohmann::ordered_json;
 namespace fields = json_fields;
+
+// -1 is the contract value for "no spawn scene" in the package JSON on disk;
+// in memory the field is an empty optional.
+constexpr std::int32_t no_spawn_scene_json = -1;
 
 bool read_float_array(const json &object, std::string_view key,
                       std::array<float, 3> &out) {
@@ -225,20 +232,27 @@ bool character_from_line(std::string_view line, character_definition &out) {
 } // namespace
 
 std::string asset_path(const std::string &directory, const std::string &rel) {
-    return engine::platform::file::join(
-        engine::platform::file::join(directory, assets_name), rel);
+    return engine::platform::file::join({
+        .directory = engine::platform::file::join(
+            {.directory = directory, .name = assets_name}),
+        .name = rel,
+    });
 }
 
 std::string voice_path(const std::string &directory, const std::string &rel) {
-    return engine::platform::file::join(
-        engine::platform::file::join(directory, voices_name), rel);
+    return engine::platform::file::join({
+        .directory = engine::platform::file::join(
+            {.directory = directory, .name = voices_name}),
+        .name = rel,
+    });
 }
 
 bool read_map_definition(const std::string &directory, map_definition &out,
                          std::string &error) {
     error.clear();
 
-    const std::string path = engine::platform::file::join(directory, map_name);
+    const std::string path = engine::platform::file::join(
+        {.directory = directory, .name = map_name});
 
     if (!engine::platform::file::exists(path)) {
         return fail(error, engine::i18n::key::packageErrorOpen);
@@ -260,11 +274,19 @@ bool read_map_definition(const std::string &directory, map_definition &out,
 
     map_definition result;
 
+    std::int32_t spawn_scene = no_spawn_scene_json;
+
     if (!fields::read_string(root, "id", result.id) ||
         !fields::read_string(root, "name", result.name) ||
         !fields::read_string(root, "thumbnail", result.thumbnail) ||
-        !fields::read_int(root, "spawn_scene", result.spawn_scene)) {
+        !fields::read_int(root, "spawn_scene", spawn_scene)) {
         return fail(error, engine::i18n::key::packageErrorFormat);
+    }
+
+    if (spawn_scene >= 0) {
+        result.spawn_scene = spawn_scene;
+    } else {
+        result.spawn_scene = std::nullopt;
     }
 
     if (const auto scenes = root.find("scenes"); scenes != root.end()) {
@@ -315,7 +337,10 @@ bool write_map_definition(const std::string &directory,
     root.update({{"id", value.id}});
     root.update({{"name", value.name}});
     root.update({{"thumbnail", value.thumbnail}});
-    root.update({{"spawn_scene", value.spawn_scene}});
+
+    // -1 is the contract value for "no spawn scene" in the package JSON.
+    root.update(
+        {{"spawn_scene", value.spawn_scene.value_or(no_spawn_scene_json)}});
 
     json scenes = json::array();
 
@@ -340,7 +365,8 @@ bool write_map_definition(const std::string &directory,
         return fail(error, engine::i18n::key::packageErrorSave);
     }
 
-    const std::string path = engine::platform::file::join(directory, map_name);
+    const std::string path = engine::platform::file::join(
+        {.directory = directory, .name = map_name});
 
     try {
         engine::platform::file::write_atomic_text(path, root.dump(2));
@@ -391,8 +417,8 @@ bool append_character_definition(const std::string &directory,
         return fail(error, engine::i18n::key::packageErrorSave);
     }
 
-    const std::string path =
-        engine::platform::file::join(directory, characters_name);
+    const std::string path = engine::platform::file::join(
+        {.directory = directory, .name = characters_name});
 
     if (!append_line(path, root.dump() + "\n")) {
         return fail(error, engine::i18n::key::packageErrorSave);
@@ -407,8 +433,8 @@ bool read_character_definitions(const std::string &directory,
     error.clear();
     out.clear();
 
-    const std::string path =
-        engine::platform::file::join(directory, characters_name);
+    const std::string path = engine::platform::file::join(
+        {.directory = directory, .name = characters_name});
 
     if (!engine::platform::file::exists(path)) {
         return true;

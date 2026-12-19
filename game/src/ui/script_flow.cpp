@@ -1,5 +1,6 @@
 #include "manotete/game/ui/script_flow.h"
 
+#include <cstddef>
 #include <memory>
 
 #include "manotete/game/core/state.h"

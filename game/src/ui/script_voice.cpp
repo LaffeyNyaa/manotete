@@ -39,9 +39,9 @@ job_manager &jobs(core::state &game) {
     return *game.script_voice_jobs;
 }
 
-/** The pool that runs voice work: every job calls the online speech API, so it
-    belongs with the other network work instead of blocking the import pool on a
-    socket. */
+/// The pool that runs voice work: every job calls the online speech API, so it
+/// belongs with the other network work instead of blocking the import pool on a
+/// socket.
 engine::core::task_pool *job_pool(const core::state &game) {
     return game.online_tasks.get();
 }
@@ -51,15 +51,19 @@ assets::voice_online_config online_config_of(const core::state &game) {
 
     config.tts_provider = game.settings.online_tts_provider;
 
-    config.tts_key = engine::online::resolve_api_key(
-        game.settings.online_tts_provider, game.settings.online_tts_key);
+    config.tts_key = engine::online::resolve_api_key({
+        .provider = game.settings.online_tts_provider,
+        .key = game.settings.online_tts_key,
+    });
 
     config.tts_model = game.settings.online_tts_model;
 
     config.mt_provider = game.settings.online_mt_provider;
 
-    config.mt_key = engine::online::resolve_api_key(
-        game.settings.online_mt_provider, game.settings.online_mt_key);
+    config.mt_key = engine::online::resolve_api_key({
+        .provider = game.settings.online_mt_provider,
+        .key = game.settings.online_mt_key,
+    });
 
     config.mt_model = game.settings.online_mt_model;
 
@@ -84,15 +88,18 @@ make_job(core::state &game, const data::script_document &script,
     job->text = line.text;
     job->tone = line.tone;
 
-    job->voice_rel = engine::platform::file::join(
-        engine::platform::file::join("scripts", script.id),
-        engine::platform::file::join("voices", voice_name));
+    job->voice_rel = engine::platform::file::join({
+        .directory = engine::platform::file::join(
+            {.directory = "scripts", .name = script.id}),
+        .name = engine::platform::file::join(
+            {.directory = "voices", .name = voice_name}),
+    });
 
-    job->voice_dir_abs =
-        engine::platform::file::join(game.data->script_dir(script), "voices");
+    job->voice_dir_abs = engine::platform::file::join(
+        {.directory = game.data->script_dir(script), .name = "voices"});
 
-    job->voice_abs =
-        engine::platform::file::join(job->voice_dir_abs, voice_name);
+    job->voice_abs = engine::platform::file::join(
+        {.directory = job->voice_dir_abs, .name = voice_name});
 
     job->mt_online = game.settings.online_mt;
     job->cancelled = cancelled;
@@ -146,10 +153,14 @@ void submit_job(core::state &game, job_manager &state,
 
     engine::core::task_pool *pool = job_pool(game);
 
-    if (pool == nullptr || !pool->submit([&state, job] {
-            run_job(state, *job);
-            finish_job(state, job);
-        })) {
+    if (pool == nullptr || !pool->submit({
+                               .work =
+                                   [&state, job] {
+                                       run_job(state, *job);
+                                       finish_job(state, job);
+                                   },
+                               .discard = {},
+                           })) {
         job->error = failure::Backend;
         finish_job(state, job);
     }
@@ -160,7 +171,7 @@ void begin_batch(job_manager &state, ui::script_state &view,
     state.cancelled = std::make_shared<std::atomic<bool>>(false);
     state.failed = 0;
     state.asset_failed = 0;
-    state.status_phase = -1;
+    state.status_phase = std::nullopt;
     set_phase(state, phase::Idle);
     view.voice_busy = true;
     view.voice_total = total;
@@ -170,8 +181,8 @@ void begin_batch(job_manager &state, ui::script_state &view,
         std::string(engine::i18n::tr(engine::i18n::key::scriptVoiceBusy));
 }
 
-/** Rebuilds the stage line only when its step or count changed, since the
-    editor redraws every frame while the batch runs. */
+/// Rebuilds the stage line only when its step or count changed, since the
+/// editor redraws every frame while the batch runs.
 void set_stage_status(job_manager &state, ui::script_state &view, phase value,
                       std::size_t line, std::size_t total) {
     const int step = static_cast<int>(value);
@@ -193,8 +204,8 @@ void set_stage_status(job_manager &state, ui::script_state &view, phase value,
                              static_cast<unsigned long long>(total));
 }
 
-/** Polls the voice pool before finished results are read, because the pool is
-    what finalises a submitted worker. */
+/// Polls the voice pool before finished results are read, because the pool is
+/// what finalises a submitted worker.
 void poll_finished_pool(core::state &game) {
     engine::core::task_pool *pool = job_pool(game);
 
@@ -203,8 +214,8 @@ void poll_finished_pool(core::state &game) {
     }
 }
 
-/** Stores a finished job's voice into its line; false when the editor moved to
-    another script, the line is gone, or the job failed. */
+/// Stores a finished job's voice into its line; false when the editor moved to
+/// another script, the line is gone, or the job failed.
 bool store_finished_line(data::script_document *script, const voice_job &job) {
     if (script == nullptr || script->id != job.script_id ||
         job.scene_index >= script->scenes.size()) {
@@ -235,8 +246,8 @@ void count_failure(job_manager &state, const voice_job &job) {
     }
 }
 
-/** The line shown once the batch finished: a backend failure wins over a
-    missing asset, and a clean batch reports success. */
+/// The line shown once the batch finished: a backend failure wins over a
+/// missing asset, and a clean batch reports success.
 std::string_view result_status_key(const job_manager &state) {
     if (state.failed > 0) {
         return engine::i18n::key::scriptVoiceFailed;
@@ -249,8 +260,8 @@ std::string_view result_status_key(const job_manager &state) {
     return engine::i18n::key::scriptVoiceGenerated;
 }
 
-/** Collects every finished job into its line and, once the last one is in,
-    replaces the per-step status with the batch's outcome. */
+/// Collects every finished job into its line and, once the last one is in,
+/// replaces the per-step status with the batch's outcome.
 void collect_finished(core::state &game, job_manager &state,
                       ui::script_state &view,
                       const std::deque<std::shared_ptr<voice_job>> &finished,
@@ -377,8 +388,8 @@ void remove(core::state &game, const script_line_target &target) {
     std::ignore = game.data->script_save(script);
 
     if (!voice.empty()) {
-        /* Quiet: a second window auditioning this very voice has the file open
-           on purpose, and the script already dropped its reference. */
+        // Quiet: a second window auditioning this very voice has the file open
+        // on purpose, and the script already dropped its reference.
         engine::platform::file::remove_quiet(game.data->path(voice));
     }
 }
@@ -442,7 +453,7 @@ void cancel(core::state &game) {
 
             state.done.clear();
             state.cancelled.reset();
-            state.status_phase = -1;
+            state.status_phase = std::nullopt;
         }
     }
 

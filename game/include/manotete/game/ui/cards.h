@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -41,18 +42,15 @@ struct card_grid_style {
     float gap = 12.0F;
 };
 
-/** The grid metrics a screen gets when it does not restyle the cards. */
+/// The grid metrics a screen gets when it does not restyle the cards.
 inline constexpr card_grid_style default_card_grid_style{};
 
-/** Index that stands for no card in a grid result. */
-inline constexpr std::size_t no_card = static_cast<std::size_t>(-1);
-
 struct card_grid_result {
-    std::size_t pressed = no_card;
-    std::size_t deleted = no_card;
+    std::optional<std::size_t> pressed;
+    std::optional<std::size_t> deleted;
     bool plus_pressed = false;
-    std::size_t moved_from = no_card;
-    std::size_t moved_to = no_card;
+    std::optional<std::size_t> moved_from;
+    std::optional<std::size_t> moved_to;
 };
 
 struct card_grid_layout {
@@ -65,9 +63,9 @@ card_grid_layout measure_card_grid(const rect &area, std::size_t count,
                                    bool plus,
                                    const card_grid_style &style = {});
 
-/** Draws a wrapped grid of cards followed by a plus card whose label is
-    `plus_label`; an empty label leaves the plus card out. A non-null
-    `reorder` turns body presses into drag reordering instead of clicks. */
+/// Draws a wrapped grid of cards followed by a plus card whose label is
+/// `plus_label`; an empty label leaves the plus card out. A non-null
+/// `reorder` turns body presses into drag reordering instead of clicks.
 card_grid_result
 draw_card_grid(frame_state &frame, std::string_view family, const rect &area,
                const std::vector<card_view> &cards, std::string_view plus_label,
@@ -79,8 +77,8 @@ enum class card_dialog_action : std::uint8_t { None, Confirm, Cancel };
 card_dialog_action draw_delete_modal(frame_state &frame, float opacity,
                                      bool interactive, std::string_view text);
 
-/** Draws the dialog of an import that is waiting for its answer; `cancel`
-    leaves the footer without the cancel button. */
+/// Draws the dialog of an import that is waiting for its answer; `cancel`
+/// leaves the footer without the cancel button.
 card_dialog_action draw_package_modal(frame_state &frame, float opacity,
                                       bool interactive, std::string_view title,
                                       std::string_view text,
@@ -91,8 +89,8 @@ card_dialog_action draw_message_modal(frame_state &frame, float opacity,
                                       bool interactive, std::string_view title,
                                       std::string_view text);
 
-/** Whether a message modal has fully closed, so its text may be released
-    without resizing the dialog while it is still fading out. */
+/// Whether a message modal has fully closed, so its text may be released
+/// without resizing the dialog while it is still fading out.
 bool message_modal_closed(const fade &modal);
 
 std::string delete_confirm_text(core::state &game);

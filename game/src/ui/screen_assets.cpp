@@ -1,6 +1,10 @@
 #include "manotete/game/ui/screen_assets.h"
 
+#include <cstddef>
+#include <functional>
 #include <string>
+#include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "manotete/game/assets/cache.h"
@@ -29,10 +33,63 @@ bool is_absolute_path(const std::string &path) {
            (path.at(2) == '/' || path.at(2) == '\\');
 }
 
-/** Stored assets are relative to the user dir, while session assets such as
-    role previews and the room thumbnail already arrive absolute. */
-std::string screen_path(core::state &game, const std::string &path) {
-    return is_absolute_path(path) ? path : core::absolute_path(game, path);
+/// Views find their key without building a string first.
+struct path_hash {
+    using is_transparent = void;
+
+    std::size_t operator()(std::string_view path) const {
+        return std::hash<std::string_view>{}(path);
+    }
+};
+
+/// Prefetching a settled list repeats the same joins every frame, and only a
+/// store rebuild moves the directory the join prepends.
+struct screen_path_memo {
+    static screen_path_memo &instance() {
+        static screen_path_memo memo;
+        return memo;
+    }
+
+    const std::string &resolve(core::state &game, std::string_view relative) {
+        const std::string &directory = game.data->user_dir();
+
+        if (directory != root) {
+            entries.clear();
+            root = directory;
+        }
+
+        const auto found = entries.find(relative);
+
+        if (found != entries.end()) {
+            return found->second;
+        }
+
+        if (entries.size() >= memo_limit) {
+            entries.clear();
+        }
+
+        const std::string joined =
+            core::absolute_path(game, std::string(relative));
+
+        return entries.emplace(std::string(relative), joined).first->second;
+    }
+
+    static constexpr std::size_t memo_limit = 4096;
+
+    std::string root;
+
+    std::unordered_map<std::string, std::string, path_hash, std::equal_to<>>
+        entries;
+};
+
+/// Stored assets are relative to the user dir, while session assets such as
+/// role previews and the room thumbnail already arrive absolute.
+std::string_view screen_path(core::state &game, const std::string &path) {
+    if (is_absolute_path(path)) {
+        return path;
+    }
+
+    return screen_path_memo::instance().resolve(game, path);
 }
 
 void append_texture(std::vector<std::string> &paths,
@@ -211,7 +268,7 @@ bool screen_paths_ready(core::state &game,
     bool ready = true;
 
     for (const std::string &path : paths) {
-        const std::string resolved = screen_path(game, path);
+        const std::string_view resolved = screen_path(game, path);
 
         game.assets->prefetch(resolved);
 

@@ -53,7 +53,7 @@ bool bpe_vocab::is_control(std::uint32_t id) const {
     }
 
     return (impl_->state.tokens.at(id).attr &
-            (token_attr_control | token_attr_unknown)) != 0u;
+            (token_attr_control | token_attr_unknown)) != 0U;
 }
 
 const std::vector<std::uint32_t> &bpe_vocab::specials() const {

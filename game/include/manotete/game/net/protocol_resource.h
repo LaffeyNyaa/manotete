@@ -7,9 +7,9 @@
 #include "manotete/game/net/protocol_core.h"
 
 namespace manotete::game::net {
-/** One resource the room knows. `available` reports whether the room's server
-    already holds the bytes, so a client only asks for what can be served and
-    never polls a resource that is still being uploaded. */
+/// One resource the room knows. `available` reports whether the room's server
+/// already holds the bytes, so a client only asks for what can be served and
+/// never polls a resource that is still being uploaded.
 struct message_catalog_entry {
     std::array<std::uint8_t, hash_size> hash{};
     std::uint32_t size = 0;
@@ -22,8 +22,8 @@ struct message_catalog_entry {
 
 static_assert(sizeof(message_catalog_entry) == 556);
 
-/** The catalog end marker only terminates the entry stream, so `count` stays on
-    the wire as reserved and the message layout needs no protocol bump. */
+/// The catalog end marker only terminates the entry stream, so `count` stays on
+/// the wire as reserved and the message layout needs no protocol bump.
 struct message_catalog_end {
     std::uint32_t count = 0;
 };
@@ -47,9 +47,9 @@ struct message_upload_offer {
 
 static_assert(sizeof(message_upload_offer) == 556);
 
-/** The upload end marker only signals that every offer was sent, so `count`
-    stays on the wire as reserved and the message layout needs no protocol
-    bump. */
+/// The upload end marker only signals that every offer was sent, so `count`
+/// stays on the wire as reserved and the message layout needs no protocol
+/// bump.
 struct message_upload_end {
     std::uint32_t count = 0;
 };
@@ -62,8 +62,8 @@ struct message_upload_request {
 
 static_assert(sizeof(message_upload_request) == 32);
 
-/** The upload done marker carries no data; its field stays on the wire as
-    reserved so the message keeps its fixed layout. */
+/// The upload done marker carries no data; its field stays on the wire as
+/// reserved so the message keeps its fixed layout.
 struct message_upload_done {
     std::uint32_t unused = 0;
 };
@@ -93,8 +93,8 @@ struct message_catalog_state {
 
 static_assert(sizeof(message_catalog_state) == 4);
 
-/** Announced when the room's server finished receiving one catalogued resource,
-    so its owner does not have to poll every resource it knows about. */
+/// Announced when the room's server finished receiving one catalogued resource,
+/// so its owner does not have to poll every resource it knows about.
 struct message_resource_ready {
     std::array<std::uint8_t, hash_size> hash{};
 };

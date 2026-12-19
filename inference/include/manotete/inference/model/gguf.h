@@ -10,7 +10,7 @@
 #include <vector>
 
 namespace manotete::inference::model {
-/** GGUF metadata value types. */
+/// GGUF metadata value types.
 enum class gguf_type : std::uint8_t {
     Uint8 = 0,
     Int8 = 1,
@@ -27,7 +27,9 @@ enum class gguf_type : std::uint8_t {
     Float64 = 12,
 };
 
-/** Tensor storage types, using the GGML type ids found in GGUF files. */
+// Enumerator names mirror upstream ggml type ids; PascalCase is intentionally
+// waived here.
+/// Tensor storage types, using the GGML type ids found in GGUF files.
 enum class ggml_type : std::uint8_t {
     F32 = 0,
     F16 = 1,
@@ -57,8 +59,8 @@ enum class ggml_type : std::uint8_t {
     Q2_0 = 42,
 };
 
-/** A GGUF metadata value. Multi-byte array elements keep the little-endian byte
- * order of the file. */
+/// A GGUF metadata value. Multi-byte array elements keep the little-endian byte
+/// order of the file.
 // The tagged scalar storage of the file format. gguf_type names the active
 // member.
 // NOLINTBEGIN(cppcoreguidelines-pro-type-union-access)
@@ -85,7 +87,7 @@ struct gguf_value {
     std::vector<std::uint8_t> packed;
 };
 
-/** Tensor directory entry. */
+/// Tensor directory entry.
 struct gguf_tensor {
     std::string name;
     std::uint32_t dim_count = 0;
@@ -101,16 +103,14 @@ struct ggml_type_info {
     std::uint64_t block_bytes;
 };
 
-/**
- * Read only view of one GGUF container (versions 2 and 3). Metadata and the
- * tensor directory are parsed on construction; tensor payloads are read on
- * demand. IO and format errors throw std::runtime_error.
- */
+/// Read only view of one GGUF container (versions 2 and 3). Metadata and the
+/// tensor directory are parsed on construction; tensor payloads are read on
+/// demand. IO and format errors throw std::runtime_error.
 class gguf {
   public:
-    /** The path goes straight into the platform's open call, so the view must
-        be NUL-terminated: only views of whole strings or literals are
-        usable, never slices. */
+    /// The path goes straight into the platform's open call, so the view must
+    /// be NUL-terminated: only views of whole strings or literals are
+    /// usable, never slices.
     explicit gguf(std::string_view path);
 
     ~gguf();
@@ -138,8 +138,8 @@ class gguf {
 
     [[nodiscard]] std::optional<bool> get_bool(std::string_view key) const;
 
-    /** The view points into the parsed metadata and stays valid while the
-        container lives. */
+    /// The view points into the parsed metadata and stays valid while the
+    /// container lives.
     [[nodiscard]] std::optional<std::string_view>
     get_string(std::string_view key) const;
 
@@ -155,11 +155,13 @@ class gguf {
     [[nodiscard]] const gguf_tensor &tensor(std::uint64_t index) const;
 
     [[nodiscard]] std::optional<std::uint64_t>
-    find_tensor(std::string_view name) const; /** Reads the raw bytes of a
-     tensor into buffer, which must hold byte_size bytes. */
+    find_tensor(std::string_view name) const;
+
+    /// Reads the raw bytes of a tensor into buffer, which must hold
+    /// byte_size bytes.
     void read_tensor(const gguf_tensor &tensor, void *buffer) const;
 
-    /** Dequantizes a tensor into a new float array. */
+    /// Dequantizes a tensor into a new float array.
     [[nodiscard]] std::vector<float>
     read_tensor_float(const gguf_tensor &tensor) const;
 

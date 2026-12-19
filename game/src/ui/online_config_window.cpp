@@ -108,7 +108,7 @@ void open_voices(core::state &game, online_api_state &state,
     fields::reload(game, voices_of(state, screen), key);
 }
 
-/** The dialog's footer button ids. */
+/// The dialog's footer button ids.
 std::pair<engine::ui::widget_id, engine::ui::widget_id>
 footer_keys(online_config_dialog dialog) {
     if (dialog == online_config_dialog::Mt) {
@@ -131,7 +131,7 @@ footer_keys(online_config_dialog dialog) {
     };
 }
 
-/** The cloned voices button, active once the configured key resolves. */
+/// The cloned voices button, active once the configured key resolves.
 void draw_voices_button(core::state &game, frame_state &frame,
                         online_api_state &state,
                         const online_config_modal &modal, const rect &box,
@@ -142,7 +142,10 @@ void draw_voices_button(core::state &game, frame_state &frame,
 
     voices_style.disabled =
         engine::online::resolve_api_key(
-            std::string(engine::online::dashscope_provider_id), modal.key)
+            {
+                .provider = engine::online::dashscope_provider_id,
+                .key = modal.key,
+            })
             .empty();
 
     if (engine::ui::button(frame, widget_key("online-voice-list"), box,
@@ -152,7 +155,7 @@ void draw_voices_button(core::state &game, frame_state &frame,
     }
 }
 
-/** Takes the key field's focus once the dialog settles without a held press. */
+/// Takes the key field's focus once the dialog settles without a held press.
 void take_key_focus(frame_state &frame, online_config_modal &modal,
                     fields::stage which) {
     if (modal.focus_request && !frame.mouse_down) {
@@ -161,7 +164,7 @@ void take_key_focus(frame_state &frame, online_config_modal &modal,
     }
 }
 
-/** Applies the dialog result: settings on confirm, then the fade close. */
+/// Applies the dialog result: settings on confirm, then the fade close.
 bool finish_config(core::state &game, frame_state &frame,
                    online_api_state &state, online_config_modal &modal,
                    online_config_dialog dialog, dialog_action action) {

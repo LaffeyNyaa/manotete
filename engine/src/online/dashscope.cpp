@@ -3,8 +3,11 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <iterator>
+#include <memory>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <stdexcept>
@@ -27,10 +30,12 @@
 #include "manotete/engine/platform/env.h"
 
 namespace manotete::engine::online {
-std::string resolve_api_key(const std::string &provider,
-                            const std::string &key) {
+std::string resolve_api_key(const api_key_source &source) {
+    const std::string_view provider = source.provider;
+    const std::string_view key = source.key;
+
     if (!key.empty()) {
-        return key;
+        return std::string(key);
     }
 
     if (provider == tokenhub_provider_id) {
@@ -53,8 +58,8 @@ std::string resolve_api_key(const std::string &provider,
 }
 
 namespace {
-/** The provider's base address and the paths of its services, as views because
-    a request only ever reads the pair it picked. */
+/// The provider's base address and the paths of its services, as views because
+/// a request only ever reads the pair it picked.
 constexpr std::string_view base_url = "https://maas.qianwenaiapi.com";
 
 constexpr std::string_view tts_path =
@@ -111,8 +116,8 @@ std::string message_of(const nlohmann::json &body) {
     return {};
 }
 
-/** The service-reported failure text, absent when the body carries no error
-    marker. */
+/// The service-reported failure text, absent when the body carries no error
+/// marker.
 std::optional<std::string> service_failure(const nlohmann::json &body) {
     if (body.contains("code")) {
         return message_of(body);
@@ -144,7 +149,7 @@ bool supported_language_hint(const std::string &hint) {
 
 void assign_string_field(const nlohmann::json &object, std::string_view key,
                          std::string &out) {
-    /* nlohmann's key lookups take std::string, not a view. */
+    // nlohmann's key lookups take std::string, not a view.
     const std::string name{key};
 
     if (object.contains(name) && object.at(name).is_string()) {
@@ -205,8 +210,8 @@ nlohmann::json customization_post(const http_client &http,
     return parsed;
 }
 
-/** Accumulates the decoded PCM of one streamed TTS response across events, so
-    the per-event branch ladder lives outside the callback that drives it. */
+/// Accumulates the decoded PCM of one streamed TTS response across events, so
+/// the per-event branch ladder lives outside the callback that drives it.
 struct tts_relay {
     std::vector<std::int16_t> samples;
     std::string decoded;

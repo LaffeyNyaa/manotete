@@ -1,6 +1,9 @@
 #include "manotete/game/ui/drag_list.h"
 
 #include <cmath>
+#include <cstddef>
+#include <optional>
+#include <vector>
 
 namespace manotete::game::ui {
 namespace {
@@ -108,13 +111,15 @@ void drag_list_animate(reorder_list_view &view, float delta,
     }
 }
 
-std::size_t drag_list_end(reorder_list_view &view) {
+std::optional<std::size_t> drag_list_end(reorder_list_view &view) {
     if (!view.dragging) {
-        return no_slot;
+        return std::nullopt;
     }
 
-    const std::size_t pressed =
-        (view.moved || view.touch_drag) ? no_slot : view.dragged;
+    const std::optional<std::size_t> pressed =
+        (view.moved || view.touch_drag)
+            ? std::nullopt
+            : std::optional<std::size_t>{view.dragged};
 
     view.dragging = false;
     view.moved = false;

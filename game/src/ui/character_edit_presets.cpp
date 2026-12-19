@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -33,9 +34,9 @@ void reset_preset_editors(frame_state &frame) {
 }
 
 namespace {
-/** Whether every preset can be committed: at most `max_presets` entries, each
-    with a unique trimmed name and a non-empty speech text, all within their
-    byte capacities. Reports the first problem in the modal's message line. */
+/// Whether every preset can be committed: at most `max_presets` entries, each
+/// with a unique trimmed name and a non-empty speech text, all within their
+/// byte capacities. Reports the first problem in the modal's message line.
 bool presets_valid(core::state &game, const data::character &entry) {
     if (entry.presets.size() > data::max_presets) {
         set_presets_message(game, engine::i18n::key::presetsErrorLimit);
@@ -94,8 +95,8 @@ void remove_voice_file(core::state &game, std::string_view relative) {
         game.data->path(std::string(relative)));
 }
 
-/** Deletes the given stored voice paths that no preset references any more, so
-    a replaced or removed voice never leaves its file behind. */
+/// Deletes the given stored voice paths that no preset references any more, so
+/// a replaced or removed voice never leaves its file behind.
 void remove_unreferenced_voices(core::state &game, const data::character &entry,
                                 const std::vector<std::string> &candidates) {
     for (const std::string &relative : candidates) {

@@ -26,20 +26,20 @@ struct term_view {
     std::string_view target;
 };
 
-/** Packed so a request can never feed the utterance to a language slot. */
+/// Packed so a request can never feed the utterance to a language slot.
 struct translation_request {
     std::string_view text;
     std::string_view source_language;
     std::string_view target_language;
 };
 
-/** The hunyuan-dense translation model; construction throws std::runtime_error
-    when loading fails. */
+/// The hunyuan-dense translation model; construction throws std::runtime_error
+/// when loading fails.
 class translator {
   public:
-    /** The path reaches the C open call through the container, so the view
-        must be NUL-terminated: only views of whole strings or literals are
-        usable. */
+    /// The path reaches the C open call through the container, so the view
+    /// must be NUL-terminated: only views of whole strings or literals are
+    /// usable.
     explicit translator(std::string_view path);
 
     ~translator();
@@ -49,8 +49,8 @@ class translator {
     translator(translator &&) = delete;
     translator &operator=(translator &&) = delete;
 
-    /** Teacher forces a prompt after the longest KV prefix shared with the
-        previous prompt, so a repeated instruction block is not run again. */
+    /// Teacher forces a prompt after the longest KV prefix shared with the
+    /// previous prompt, so a repeated instruction block is not run again.
     void prefill_prompt(std::span<const std::uint32_t> tokens);
 
     void step(std::uint32_t token);
@@ -60,14 +60,14 @@ class translator {
 
     [[nodiscard]] std::size_t gpu_fixed_bytes() const;
 
-    /** Makes layers resident on the device, which must outlive the model. */
+    /// Makes layers resident on the device, which must outlive the model.
     std::uint32_t gpu_attach(gpu::device &device,
                              std::uint32_t requested_layers);
 
     void gpu_detach();
 
-    /** Replicates the prompt format, sampling chain and postprocessing of the
-        historical llama.cpp translator, so output stays comparable with it. */
+    /// Replicates the prompt format, sampling chain and postprocessing of the
+    /// historical llama.cpp translator, so output stays comparable with it.
     std::string translate(text::tokenizer &tok,
                           const translation_request &request,
                           std::span<const term_view> terms,

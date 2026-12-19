@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <exception>
@@ -7,16 +8,105 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/sha256.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/net/local_offer.h"
+#include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
 
 namespace manotete::game::net {
+std::string catalog_row_key(std::uint32_t owner, std::string_view rel) {
+    std::string key;
+    key.reserve(rel.size() + sizeof(owner));
+
+    for (int shift = 24; shift >= 0; shift -= 8) {
+        key.push_back(static_cast<char>(
+            (owner >> static_cast<std::uint32_t>(shift)) & 0xFFU));
+    }
+
+    key.append(rel);
+    return key;
+}
+
+const server_catalog_entry *catalog_find(const server_state &state,
+                                         std::uint32_t owner,
+                                         std::string_view rel) {
+    const std::string key = catalog_row_key(owner, rel);
+
+    const auto recorded = state.catalog_rows.find(key);
+
+    if (recorded != state.catalog_rows.end() &&
+        recorded->second < state.catalog.size()) {
+        const server_catalog_entry &entry = state.catalog.at(recorded->second);
+
+        if (entry.owner == owner && entry.rel == rel) {
+            return &entry;
+        }
+    }
+
+    for (std::size_t index = 0; index < state.catalog.size(); ++index) {
+        const server_catalog_entry &entry = state.catalog.at(index);
+
+        if (entry.owner == owner && entry.rel == rel) {
+            state.catalog_rows.insert_or_assign(key, index);
+            return &entry;
+        }
+    }
+
+    return nullptr;
+}
+
+server_catalog_entry *catalog_find(server_state &state, std::uint32_t owner,
+                                   std::string_view rel) {
+    const std::string key = catalog_row_key(owner, rel);
+
+    const auto recorded = state.catalog_rows.find(key);
+
+    if (recorded != state.catalog_rows.end() &&
+        recorded->second < state.catalog.size()) {
+        server_catalog_entry &entry = state.catalog.at(recorded->second);
+
+        if (entry.owner == owner && entry.rel == rel) {
+            return &entry;
+        }
+    }
+
+    for (std::size_t index = 0; index < state.catalog.size(); ++index) {
+        server_catalog_entry &entry = state.catalog.at(index);
+
+        if (entry.owner == owner && entry.rel == rel) {
+            state.catalog_rows.insert_or_assign(key, index);
+            return &entry;
+        }
+    }
+
+    return nullptr;
+}
+
+void rebuild_rows(server_state &state) {
+    state.catalog_rows.clear();
+    state.resource_rows.clear();
+
+    for (std::size_t index = 0; index < state.catalog.size(); ++index) {
+        const server_catalog_entry &entry = state.catalog.at(index);
+
+        state.catalog_rows.insert_or_assign(
+            catalog_row_key(entry.owner, entry.rel), index);
+    }
+
+    for (std::size_t index = 0; index < state.resources.size(); ++index) {
+        state.resource_rows.emplace(digest_key(std::as_bytes(std::span(
+                                        state.resources.at(index).hash))),
+                                    index);
+    }
+}
+
 server_catalog_entry *
 server_state::catalog_add(const message_upload_offer &offer) {
     const std::string_view rel = wire_text(offer.rel);
@@ -25,13 +115,12 @@ server_state::catalog_add(const message_upload_offer &offer) {
         return nullptr;
     }
 
-    for (server_catalog_entry &entry : catalog) {
-        if (entry.owner == offer.owner && entry.rel == rel) {
-            entry.hash = offer.hash;
-            entry.size = offer.size;
-            entry.kind = offer.kind;
-            return &entry;
-        }
+    if (server_catalog_entry *existing =
+            catalog_find(*this, offer.owner, rel)) {
+        existing->hash = offer.hash;
+        existing->size = offer.size;
+        existing->kind = offer.kind;
+        return existing;
     }
 
     server_catalog_entry entry;
@@ -41,13 +130,33 @@ server_state::catalog_add(const message_upload_offer &offer) {
     entry.kind = offer.kind;
     entry.rel = std::string(rel);
     catalog.push_back(std::move(entry));
+
+    catalog_rows.insert_or_assign(catalog_row_key(offer.owner, rel),
+                                  catalog.size() - 1);
+
     return &catalog.back();
 }
 
 server_resource *
 server_state::resource_find(engine::core::const_byte_span hash) {
-    for (server_resource &resource : resources) {
+    const std::string key = digest_key(hash);
+
+    const auto recorded = resource_rows.find(key);
+
+    if (recorded != resource_rows.end() &&
+        recorded->second < resources.size()) {
+        server_resource &resource = resources.at(recorded->second);
+
         if (hash_equals(std::as_bytes(std::span(resource.hash)), hash)) {
+            return &resource;
+        }
+    }
+
+    for (std::size_t index = 0; index < resources.size(); ++index) {
+        server_resource &resource = resources.at(index);
+
+        if (hash_equals(std::as_bytes(std::span(resource.hash)), hash)) {
+            resource_rows.emplace(key, index);
             return &resource;
         }
     }
@@ -57,8 +166,24 @@ server_state::resource_find(engine::core::const_byte_span hash) {
 
 const server_resource *
 server_state::resource_find(engine::core::const_byte_span hash) const {
-    for (const server_resource &resource : resources) {
+    const std::string key = digest_key(hash);
+
+    const auto recorded = resource_rows.find(key);
+
+    if (recorded != resource_rows.end() &&
+        recorded->second < resources.size()) {
+        const server_resource &resource = resources.at(recorded->second);
+
         if (hash_equals(std::as_bytes(std::span(resource.hash)), hash)) {
+            return &resource;
+        }
+    }
+
+    for (std::size_t index = 0; index < resources.size(); ++index) {
+        const server_resource &resource = resources.at(index);
+
+        if (hash_equals(std::as_bytes(std::span(resource.hash)), hash)) {
+            resource_rows.emplace(key, index);
             return &resource;
         }
     }
@@ -86,6 +211,9 @@ server_state::resource_ensure(engine::core::const_byte_span hash,
     }
 
     resources.push_back(std::move(resource));
+
+    resource_rows.emplace(digest_key(hash), resources.size() - 1);
+
     return &resources.back();
 }
 
@@ -102,21 +230,55 @@ void server_state::announce_available(server_resource &resource) {
     broadcast(msg::ResourceReady, &message, sizeof(message), false);
 }
 
+namespace server_detail {
+message_catalog_entry catalog_message(const server_catalog_entry &entry,
+                                      const server_resource *resource) {
+    message_catalog_entry message{};
+    message.hash = entry.hash;
+    message.size = entry.size;
+    message.owner = entry.owner;
+    message.kind = entry.kind;
+    message.available = resource != nullptr && resource->available ? 1 : 0;
+    wire_copy(message.rel, entry.rel);
+
+    return message;
+}
+
+void broadcast_catalog_entries(server_state &state,
+                               std::span<const message_catalog_entry> entries) {
+    std::vector<std::uint8_t> packet;
+    encode_catalog_batch(entries, packet);
+    state.broadcast(msg::CatalogEntry, packet.data(), packet.size(), false);
+}
+} // namespace server_detail
+
 void server_state::send_catalog(std::uint32_t peer_id) {
+    // The rows go out in batches, so a joining peer's catalog burst is a
+    // handful of reliable messages instead of one per file: a library of
+    // thousands of rows used to queue thousands of packets behind the join.
+    std::vector<message_catalog_entry> batch;
+
+    batch.reserve(catalog_batch_limit);
+    std::vector<std::uint8_t> packet;
+
     for (const server_catalog_entry &entry : catalog) {
-        const server_resource *resource =
-            resource_find(std::as_bytes(std::span(entry.hash)));
+        batch.push_back(server_detail::catalog_message(
+            entry, resource_find(std::as_bytes(std::span(entry.hash)))));
 
-        message_catalog_entry message{};
-        message.hash = entry.hash;
-        message.size = entry.size;
-        message.owner = entry.owner;
-        message.kind = entry.kind;
+        if (batch.size() < catalog_batch_limit) {
+            continue;
+        }
 
-        message.available = resource != nullptr && resource->available ? 1 : 0;
+        packet.clear();
+        encode_catalog_batch(batch, packet);
+        send(peer_id, msg::CatalogEntry, packet.data(), packet.size());
+        batch.clear();
+    }
 
-        wire_copy(message.rel, entry.rel);
-        send(peer_id, msg::CatalogEntry, &message, sizeof(message));
+    if (!batch.empty()) {
+        packet.clear();
+        encode_catalog_batch(batch, packet);
+        send(peer_id, msg::CatalogEntry, packet.data(), packet.size());
     }
 
     message_catalog_end end{};
@@ -178,14 +340,9 @@ void handle_offer(server_state &state, server_peer &peer,
     const server_resource *resource =
         state.resource_find(std::as_bytes(std::span(entry->hash)));
 
-    message_catalog_entry message{};
-    message.hash = entry->hash;
-    message.size = entry->size;
-    message.owner = entry->owner;
-    message.kind = entry->kind;
-    message.available = resource != nullptr && resource->available ? 1 : 0;
-    wire_copy(message.rel, entry->rel);
-    state.broadcast(msg::CatalogEntry, &message, sizeof(message), false);
+    const message_catalog_entry message = catalog_message(*entry, resource);
+
+    broadcast_catalog_entries(state, {&message, 1});
 }
 } // namespace server_detail
 
@@ -222,22 +379,18 @@ bool register_local_offer(session &session_data, server_state &state,
         owned_add(session_data, digest, rel, path, kind, 0);
     }
 
-    message_catalog_entry message{};
-    message.hash = entry->hash;
-    message.size = entry->size;
-    message.owner = entry->owner;
-    message.kind = entry->kind;
-    message.available = resource->available ? 1 : 0;
-    wire_copy(message.rel, entry->rel);
-    state.broadcast(msg::CatalogEntry, &message, sizeof(message), false);
+    const message_catalog_entry message =
+        server_detail::catalog_message(*entry, resource);
+
+    server_detail::broadcast_catalog_entries(state, {&message, 1});
 
     return true;
 }
 
 bool publish_local_file(session &session_data, server_state &state,
                         resource_kind kind, std::string_view rel, bool owned) {
-    /** The data library still names its files by owning string, so the view is
-        materialized for that call alone. */
+    // The data library still names its files by owning string, so the view is
+    // materialized for that call alone.
     const std::string rel_name{rel};
 
     const std::string path = session_data.game->data->path(rel_name);

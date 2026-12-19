@@ -15,8 +15,8 @@
 
 namespace manotete::game::net {
 namespace {
-/** Wire-clipped copy of one conversation line, so a long utterance cannot
-    overflow the entry message; the cut follows code points, never bytes. */
+/// Wire-clipped copy of one conversation line, so a long utterance cannot
+/// overflow the entry message; the cut follows code points, never bytes.
 std::string_view clip_entry_text(std::string_view text) {
     const std::size_t limit = bot_entry_capacity - 1;
 
@@ -39,7 +39,7 @@ std::string_view clip_entry_text(std::string_view text) {
     return text.substr(0, end);
 }
 
-/** Sends one bot entry message to every admin window. */
+/// Sends one bot entry message to every admin window.
 void bot_send_entry(server_state &state, const message_bot_entry &message) {
     for (const server_peer &peer : state.peers) {
         if (holds_slot(peer) && peer.admin) {
@@ -85,8 +85,8 @@ void bot_push_entry(server_state &state, server_bot &bot, bot_entry_kind kind,
     entry.ordinal = ordinal;
     bot.context.push_back(std::move(entry));
 
-    /** A script playback feeds a line per beat and calls nothing, so nothing
-        folds meanwhile and the tail needs its own ceiling. */
+    // A script playback feeds a line per beat and calls nothing, so nothing
+    // folds meanwhile and the tail needs its own ceiling.
     bot_cap_unfolded(bot);
 
     message_bot_entry message{};

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -53,7 +54,7 @@ const color floor_face_press = rgb(0x0D0D12);
 
 constexpr std::string_view glyph_down = "\xE2\x96\xBC";
 
-/** Draws one context menu row and returns whether it was activated. */
+/// Draws one context menu row and returns whether it was activated.
 bool menu_item(frame_state &frame, widget_id id, const rect &area,
                std::string_view text, float opacity) {
     widget_state &state = frame.state(id);
@@ -91,8 +92,8 @@ bool menu_item(frame_state &frame, widget_id id, const rect &area,
     return activated;
 }
 
-/** Appends a scene at the spot the menu was opened on, adopting it as the
-    spawn while the map still has none. */
+/// Appends a scene at the spot the menu was opened on, adopting it as the
+/// spawn while the map still has none.
 void add_scene_from_menu(core::state &game, data::map &target,
                          core::map_editor_state &editor) {
     const int index =
@@ -110,7 +111,7 @@ void add_scene_from_menu(core::state &game, data::map &target,
     if (index >= 0) {
         std::ignore = game.data->map_save(target);
 
-        if (target.spawn_scene < 0) {
+        if (!target.spawn_scene.has_value()) {
             target.spawn_scene = index;
             std::ignore = game.data->map_save(target);
         }
@@ -119,7 +120,7 @@ void add_scene_from_menu(core::state &game, data::map &target,
     editor.context_menu_open = false;
 }
 
-/** Hands the scene deletion over to the shared confirmation dialog. */
+/// Hands the scene deletion over to the shared confirmation dialog.
 void open_scene_delete(core::state &game, core::map_editor_state &editor) {
     if (!editor.context_scene_index) {
         return;
@@ -216,14 +217,18 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
         floors, std::back_inserter(options),
         [](float value) { return data::floor_label(value); });
 
-    dropdown_state floor_choice{.open = view.floor_open, .selected = selected};
+    dropdown_state floor_choice{
+        .open = view.floor_open,
+        .selected = static_cast<std::size_t>(selected),
+    };
 
-    const int picked = dropdown_animated(frame, id, box, options, floor_choice);
+    const auto picked =
+        dropdown_animated(frame, id, box, options, floor_choice);
 
     view.floor_open = floor_choice.open;
 
-    if (picked >= 0 && static_cast<std::size_t>(picked) < floors.size()) {
-        editor.floor_y = floors.at(static_cast<std::size_t>(picked));
+    if (picked.has_value() && *picked < floors.size()) {
+        editor.floor_y = floors.at(*picked);
     }
 }
 
@@ -237,11 +242,19 @@ void draw_coordinates(frame_state &frame, const map_layout &layout,
     const std::string text{
         engine::i18n::format(
             engine::i18n::key::mapCoordinates,
-            static_cast<double>(
-                (frame.mouse.x - layout.canvas_inner.x - editor.pan_x) / unit),
-            static_cast<double>(-(frame.mouse.y - layout.canvas_inner.y -
-                                  editor.pan_y - editor::map_top) /
-                                unit)),
+            data::fixed_text({
+                .value = static_cast<double>(
+                    (frame.mouse.x - layout.canvas_inner.x - editor.pan_x) /
+                    unit),
+                .digits = 2,
+            }),
+            data::fixed_text({
+                .value = static_cast<double>(-(frame.mouse.y -
+                                               layout.canvas_inner.y -
+                                               editor.pan_y - editor::map_top) /
+                                             unit),
+                .digits = 2,
+            })),
     };
 
     const rect readout = coordinates_overlay_box(layout.canvas_inner);

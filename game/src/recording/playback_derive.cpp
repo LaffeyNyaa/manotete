@@ -6,7 +6,9 @@
 #include <exception>
 #include <format>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -29,21 +31,21 @@ void push_result(const std::shared_ptr<replay_derive_sink> &sink,
     sink->results.push_back(std::move(result));
 }
 
-/** Whether the manifest on disk names another format version, so the load can
-    report a version mismatch instead of plain corruption. */
+/// Whether the manifest on disk names another format version, so the load can
+/// report a version mismatch instead of plain corruption.
 bool format_version_mismatch(const std::string &directory) {
     const std::optional<int> version = manifest_format_version(directory);
     return version.has_value() && !format_version_supported(*version);
 }
 
-/** Reads the manifest and rejects one this build cannot open or that a newer
-    build wrote, filling the result's error so the caller only has to stop. */
+/// Reads the manifest and rejects one this build cannot open or that a newer
+/// build wrote, filling the result's error so the caller only has to stop.
 bool read_manifest_for_load(const std::string &directory, manifest &loaded,
                             replay_derive_result &result) {
     std::string error;
 
-    const std::string manifest_file =
-        engine::platform::file::join(directory, manifest_name);
+    const std::string manifest_file = engine::platform::file::join(
+        {.directory = directory, .name = manifest_name});
 
     if (!read_manifest(directory, loaded, error)) {
         std::string_view key = engine::i18n::key::recordingErrorOpen;
@@ -73,8 +75,8 @@ bool read_manifest_for_load(const std::string &directory, manifest &loaded,
     return true;
 }
 
-/** Reads every definition of the recording and keeps it shared, so the derived
-    rooms of later seeks all point at the same immutable source. */
+/// Reads every definition of the recording and keeps it shared, so the derived
+/// rooms of later seeks all point at the same immutable source.
 bool read_source_for_load(const std::string &directory, const manifest &loaded,
                           replay_derive_result &result,
                           std::shared_ptr<const replay_source> &shared) {
@@ -101,9 +103,9 @@ bool read_source_for_load(const std::string &directory, const manifest &loaded,
         source.duration_ms = loaded.duration_ms;
     }
 
-    /** Filled after allocation because a constructor run inside `make_shared`
-        counts as part of the allocation, which a type holding strings and maps
-        cannot promise not to throw. */
+    // Filled after allocation because a constructor run inside `make_shared`
+    // counts as part of the allocation, which a type holding strings and maps
+    // cannot promise not to throw.
     auto owned = std::make_shared<replay_source>();
 
     *owned = std::move(source);

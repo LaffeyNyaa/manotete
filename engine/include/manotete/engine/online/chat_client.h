@@ -8,8 +8,8 @@
 #include "manotete/engine/online/chat.h"
 
 namespace manotete::engine::online {
-/** Client for the OpenAI-compatible chat-completion providers the computer
-    players talk to. */
+/// Client for the OpenAI-compatible chat-completion providers the computer
+/// players talk to.
 class chat_client {
   public:
     chat_client();
@@ -20,11 +20,11 @@ class chat_client {
     chat_client(chat_client &&) = delete;
     chat_client &operator=(chat_client &&) = delete;
 
-    /** Runs one non-streaming chat completion to the end and returns the
-        parsed result. Throws std::runtime_error when the provider refuses the
-        request or the transport fails; the message holds the technical detail
-        (status and a short body excerpt). `cancelled` is polled during the
-        call and aborts it with a std::runtime_error. */
+    /// Runs one non-streaming chat completion to the end and returns the
+    /// parsed result. Throws std::runtime_error when the provider refuses the
+    /// request or the transport fails; the message holds the technical detail
+    /// (status and a short body excerpt). `cancelled` is polled during the
+    /// call and aborts it with a std::runtime_error.
     chat_result complete(const chat_options &options,
                          const std::vector<chat_message> &messages,
                          const std::vector<chat_tool> &tools,

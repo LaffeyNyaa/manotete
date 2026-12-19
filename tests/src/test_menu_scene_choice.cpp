@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <random>
 #include <string_view>
 
@@ -20,8 +21,8 @@ room make_room(int scenes) {
     return state;
 }
 
-/** A fixture player: its id and the scene it stands in, bundled so neither of
-    the two ints can land in the other's slot. */
+/// A fixture player: its id and the scene it stands in, bundled so neither of
+/// the two ints can land in the other's slot.
 struct member_scene {
     std::uint32_t id = 0;
     int scene = 0;
@@ -55,21 +56,24 @@ TEST_CASE("scene choice keeps the camera on the conversation",
         bool held = true;
 
         for (int draw = 0; draw < 64; ++draw) {
-            held = held && choose_scene(state, {.current = 0, .speaking = -1},
-                                        random) == 1;
+            held = held &&
+                   choose_scene(state, {.current = 0, .speaking = std::nullopt},
+                                random) == 1;
         }
 
         REQUIRE(held);
         room elsewhere = make_room(3);
         add_player(elsewhere, {.id = 1, .scene = 2});
-        REQUIRE(choose_scene(elsewhere, {-1, -1}, random) == 2);
+
+        REQUIRE(choose_scene(elsewhere, {std::nullopt, std::nullopt}, random) ==
+                2);
     }
 
     SECTION("two players offer both of their scenes") {
         room state = make_room(3);
         add_player(state, {.id = 1, .scene = 1});
         add_player(state, {.id = 2, .scene = 2});
-        REQUIRE(choose_scene(state, {0, -1}, random) != 0);
+        REQUIRE(choose_scene(state, {0, std::nullopt}, random) != 0);
     }
 
     SECTION("the camera never stays on the scene it leaves") {
@@ -78,16 +82,21 @@ TEST_CASE("scene choice keeps the camera on the conversation",
         bool stays_valid = true;
 
         for (int draw = 0; draw < 64; ++draw) {
-            const int chosen =
-                choose_scene(state, {.current = 1, .speaking = -1}, random);
+            const std::optional<int> chosen = choose_scene(
+                state, {.current = 1, .speaking = std::nullopt}, random);
 
             stays_away = stays_away && chosen != 1;
-            stays_valid = stays_valid && chosen >= 0;
+            stays_valid = stays_valid && chosen.has_value();
         }
 
         REQUIRE(stays_away);
         REQUIRE(stays_valid);
-        REQUIRE(choose_scene(make_room(1), {0, -1}, random) == -1);
-        REQUIRE(choose_scene(make_room(0), {-1, -1}, random) == -1);
+
+        REQUIRE_FALSE(
+            choose_scene(make_room(1), {0, std::nullopt}, random).has_value());
+
+        REQUIRE_FALSE(
+            choose_scene(make_room(0), {std::nullopt, std::nullopt}, random)
+                .has_value());
     }
 }

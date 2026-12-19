@@ -1,13 +1,16 @@
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <vector>
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/core/sha256.h"
 #include "manotete/engine/i18n/locale.h"
@@ -18,16 +21,16 @@
 
 namespace manotete::game::net {
 namespace {
-/** A need that received nothing for this long is reported once, so a transfer
-    that never answers stays visible in the log without flooding it. */
+/// A need that received nothing for this long is reported once, so a transfer
+/// that never answers stays visible in the log without flooding it.
 constexpr std::uint64_t download_stall_warn_ms = 5000;
 
-/** A ResourceNeed is repeated this quickly while nothing comes back: the
-    server drops one it cannot start yet, and a single long timeout per
-    resource would stall the whole sync for seconds at a time. */
+/// A ResourceNeed is repeated this quickly while nothing comes back: the
+/// server drops one it cannot start yet, and a single long timeout per
+/// resource would stall the whole sync for seconds at a time.
 constexpr std::uint64_t download_retry_ms = 300;
 
-/** Whether a resource is needed before the player has picked a role. */
+/// Whether a resource is needed before the player has picked a role.
 bool is_preview_resource(const session &session_data,
                          const resource_entry &entry) {
     if (entry.kind == static_cast<std::uint8_t>(resource_kind::MapThumbnail)) {
@@ -53,30 +56,23 @@ bool download_active(const session &session_data) {
         return true;
     }
 
-    for (std::size_t index = 0;
-         index < session_data.resources->entries().size(); ++index) {
-        if (session_data.resources->downloading(static_cast<int>(index))) {
-            return true;
-        }
-    }
-
-    return false;
+    return session_data.resources->first_downloading().has_value();
 }
 
 std::optional<int> active_download_index(const session &session_data) {
-    for (std::size_t index = 0;
-         index < session_data.resources->entries().size(); ++index) {
-        if (session_data.resources->downloading(static_cast<int>(index))) {
-            return static_cast<int>(index);
-        }
+    const std::optional<std::size_t> index =
+        session_data.resources->first_downloading();
+
+    if (!index.has_value()) {
+        return {};
     }
 
-    return {};
+    return static_cast<int>(*index);
 }
 
 namespace {
-/** Whether this content already waits for an answer, so the start pass never
-    asks for it twice. */
+/// Whether this content already waits for an answer, so the start pass never
+/// asks for it twice.
 bool need_pending(const session &session_data,
                   engine::core::const_byte_span hash) {
     return std::ranges::any_of(
@@ -86,8 +82,8 @@ bool need_pending(const session &session_data,
         });
 }
 
-/** Drops needs that can no longer be answered: the resource left the catalog,
-    is already present, or its first chunk has arrived. */
+/// Drops needs that can no longer be answered: the resource left the catalog,
+/// is already present, or its first chunk has arrived.
 void prune_pending_downloads(session &session_data) {
     std::vector<pending_download> &pending = session_data.pending_downloads;
 
@@ -116,9 +112,9 @@ void prune_pending_downloads(session &session_data) {
     }
 }
 
-/** Repeats every need the server has not answered yet, and reports one that
-    stays unanswered past the stall interval exactly once, so a broken transfer
-    stays visible in the log without a line per retry. */
+/// Repeats every need the server has not answered yet, and reports one that
+/// stays unanswered past the stall interval exactly once, so a broken transfer
+/// stays visible in the log without a line per retry.
 void retry_pending_downloads(session &session_data, std::uint64_t now) {
     for (pending_download &pending : session_data.pending_downloads) {
         if (now - pending.requested_ticks < download_retry_ms) {
@@ -172,8 +168,8 @@ void resolve_library_entries(session &session_data) {
         engine::core::sha256_digest digest;
         std::memcpy(digest.data(), entry.hash.data(), digest.size());
 
-        /** A catalog entry was only waiting for the index; a match now makes
-            the room read this machine's own file and skip the download. */
+        // A catalog entry was only waiting for the index; a match now makes
+        // the room read this machine's own file and skip the download.
         const std::string path = session_data.library->find(digest);
 
         if (!path.empty()) {
@@ -202,8 +198,8 @@ void request_downloads(session &session_data, bool preview_only) {
         return;
     }
 
-    /** Nothing may be downloaded before the library index is complete, or a
-        manual import and the download would race for the same resource. */
+    // Nothing may be downloaded before the library index is complete, or a
+    // manual import and the download would race for the same resource.
     if (session_data.library == nullptr || !session_data.library->ready()) {
         return;
     }
@@ -214,24 +210,26 @@ void request_downloads(session &session_data, bool preview_only) {
     retry_pending_downloads(session_data, now);
 
     std::size_t in_flight = session_data.pending_downloads.size();
+    const std::size_t entries = session_data.resources->entries().size();
 
-    for (std::size_t index = 0;
-         index < session_data.resources->entries().size(); ++index) {
+    // One pass both counts the running transfers and fills the free slots:
+    // counting them separately scanned the whole catalog an extra time on
+    // every loading frame.
+    for (std::size_t index = 0; index < entries; ++index) {
         if (session_data.resources->downloading(static_cast<int>(index))) {
             ++in_flight;
+            continue;
         }
-    }
 
-    for (std::size_t index = 0;
-         index < session_data.resources->entries().size() &&
-         in_flight < static_cast<std::size_t>(max_parallel_transfers);
-         ++index) {
+        if (in_flight >= static_cast<std::size_t>(max_parallel_transfers)) {
+            continue;
+        }
+
         resource_entry &entry = *session_data.resources->at(index);
 
-        /** A resource the server does not hold yet can only be uploaded, so
-            asking for it would be ignored and waste a slot. */
-        if (entry.available || !entry.fetchable ||
-            session_data.resources->downloading(static_cast<int>(index))) {
+        // A resource the server does not hold yet can only be uploaded, so
+        // asking for it would be ignored and waste a slot.
+        if (entry.available || !entry.fetchable) {
             continue;
         }
 
@@ -239,8 +237,8 @@ void request_downloads(session &session_data, bool preview_only) {
             continue;
         }
 
-        /** A running cache check may prove this file is already present, so
-            wait for its verdict instead of downloading a second copy. */
+        // A running cache check may prove this file is already present, so
+        // wait for its verdict instead of downloading a second copy.
         if (session_data.resources->cache_check_pending(
                 std::as_bytes(std::span(entry.hash)), entry.rel)) {
             continue;

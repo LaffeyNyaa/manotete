@@ -14,12 +14,12 @@
 #include "manotete/inference/translate/gpu_pipeline.h"
 
 namespace manotete::inference::translate {
-inline constexpr std::uint32_t context_tokens = 1024u;
-inline constexpr std::uint32_t batch_tokens = 256u;
+inline constexpr std::uint32_t context_tokens = 1024U;
+inline constexpr std::uint32_t batch_tokens = 256U;
 
-/** State one loaded translation model owns. The class pimpl holds it so the
-    loading and forward passes live in their own translation units while the
-    pimpl itself stays defined in a single one. */
+/// State one loaded translation model owns. The class pimpl holds it so the
+/// loading and forward passes live in their own translation units while the
+/// pimpl itself stays defined in a single one.
 struct model_state {
     std::uint32_t vocab_size = 0;
     std::uint32_t n_embd = 0;
@@ -30,10 +30,10 @@ struct model_state {
     std::uint32_t n_ff = 0;
     std::uint32_t context_size = 0;
     std::uint32_t batch_size = 0;
-    float rms_eps = 0.0f;
-    float rope_freq_base = 0.0f;
-    float sampling_top_p = 0.0f;
-    float sampling_temp = 0.0f;
+    float rms_eps = 0.0F;
+    float rope_freq_base = 0.0F;
+    float sampling_top_p = 0.0F;
+    float sampling_temp = 0.0F;
     std::int32_t sampling_top_k = 0;
     ops::packed_weight token_embd{};
     ops::packed_weight output{};
@@ -50,8 +50,8 @@ struct model_state {
 
 void model_release(model_state &state);
 
-/** The path reaches the C open call unchanged, so the view must be
-    NUL-terminated: only views of whole strings or literals are usable. */
+/// The path reaches the C open call unchanged, so the view must be
+/// NUL-terminated: only views of whole strings or literals are usable.
 void model_load(model_state &state, std::string_view path);
 
 model_view model_device_view(model_state &state);

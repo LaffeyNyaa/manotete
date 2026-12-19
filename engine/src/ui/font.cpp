@@ -17,8 +17,8 @@
 
 namespace manotete::engine::ui {
 namespace {
-/** The font files tried for the body text, best first. Views because a file
-    name is only ever joined onto a directory. */
+/// The font files tried for the body text, best first. Views because a file
+/// name is only ever joined onto a directory.
 constexpr std::array<std::string_view, 11> body_files = {
     "msyh.ttc",
     "msyhbd.ttc",
@@ -33,8 +33,8 @@ constexpr std::array<std::string_view, 11> body_files = {
     "DroidSansFallback.ttf",
 };
 
-/** The font files tried for the title text, best first. Views because a file
-    name is only ever joined onto a directory. */
+/// The font files tried for the title text, best first. Views because a file
+/// name is only ever joined onto a directory.
 constexpr std::array<std::string_view, 11> title_files = {
     "msyhbd.ttc",
     "simhei.ttf",
@@ -49,14 +49,13 @@ constexpr std::array<std::string_view, 11> title_files = {
     "DroidSansFallback.ttf",
 };
 
-/** The font folder to try at `index`; empty past the last one. The result may
-    name the caller's `scratch`, so it lives only until `scratch` next changes.
- */
+/// The font folder to try at `index`; empty past the last one. The result may
+/// name the caller's `scratch`, so it lives only until `scratch` next changes.
 std::string_view font_directory(std::size_t index,
                                 [[maybe_unused]] std::string &scratch) {
 #ifdef __ANDROID__
-    /** The system font folders, searched in order. Views because a folder name
-        is only ever read by the enumeration. */
+    // The system font folders, searched in order. Views because a folder name
+    // is only ever read by the enumeration.
     static constexpr std::string_view directories[] = {
         "/system/fonts",
         "/product/fonts",
@@ -105,7 +104,7 @@ std::string_view font_directory(std::size_t index,
 #endif
 }
 
-/** The first known font that exists under a searched folder. */
+/// The first known font that exists under a searched folder.
 std::optional<std::string>
 pick_known_file(const std::span<const std::string_view> files) {
     std::string scratch;
@@ -232,8 +231,8 @@ std::optional<std::string> find_fallback(FT_Library library) {
             .depth = 0,
         };
 
-        /* Every folder view spans a whole literal or the current `scratch`, so
-           its data stays NUL-terminated for the enumerator. */
+        // Every folder view spans a whole literal or the current `scratch`, so
+        // its data stays NUL-terminated for the enumerator.
         // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
         SDL_EnumerateDirectory(directory.data(), visit_fallback, &search);
 

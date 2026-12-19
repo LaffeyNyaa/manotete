@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -38,8 +39,8 @@ using detail::unload_translation_fn;
 
 template <typename Fn>
 Fn load_function(SDL_SharedObject *module, std::string_view name) {
-    /* Every caller names an export with a literal, so the view always ends at
-       a terminator the loader can read. */
+    // Every caller names an export with a literal, so the view always ends at
+    // a terminator the loader can read.
     // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
     const SDL_FunctionPointer address = SDL_LoadFunction(module, name.data());
     // SDL hands the symbol back as an object pointer that only a

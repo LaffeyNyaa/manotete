@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include "manotete/engine/core/hash.h"
 
@@ -77,7 +78,7 @@ widget_id widget_key(std::string_view name, std::size_t index) {
     return core::fnv1a(name, seed);
 }
 
-widget_id widget_key(std::string_view name, std::string_view suffix) {
-    return core::fnv1a(name, core::fnv1a(suffix));
+widget_id widget_key(widget_suffix key) {
+    return core::fnv1a(key.prefix, core::fnv1a(key.suffix));
 }
 } // namespace manotete::engine::ui

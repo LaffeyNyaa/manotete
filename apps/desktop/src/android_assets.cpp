@@ -1,5 +1,6 @@
 #include "manotete/apps/android_assets.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <string>
@@ -19,7 +20,7 @@ bool assets_current(std::string_view base, std::string_view version) {
 
     try {
         stored = manotete::engine::platform::file::read_text(
-            manotete::engine::platform::file::join(base, "assets.version"));
+            manotete::engine::platform::file::join({base, "assets.version"}));
     } catch (const std::exception &) {
         return false;
     }
@@ -29,16 +30,16 @@ bool assets_current(std::string_view base, std::string_view version) {
 
 void write_asset_marker(std::string_view base, std::string_view version) {
     manotete::engine::platform::file::write_text(
-        manotete::engine::platform::file::join(base, "assets.version"),
+        manotete::engine::platform::file::join({base, "assets.version"}),
         version);
 }
 
 bool extract_asset(std::string_view base, std::string_view name) {
     const std::string source =
-        manotete::engine::platform::file::join("assets", name);
+        manotete::engine::platform::file::join({"assets", name});
 
     const std::string target = manotete::engine::platform::file::join(
-        manotete::engine::platform::file::join(base, "assets"), name);
+        {manotete::engine::platform::file::join({base, "assets"}), name});
 
     const std::size_t slash = target.find_last_of("/\\");
 
@@ -79,7 +80,7 @@ void extract_android_assets(std::string_view version) {
 
     try {
         list = manotete::engine::platform::file::read_text(
-            manotete::engine::platform::file::join("assets", "assets.list"));
+            manotete::engine::platform::file::join({"assets", "assets.list"}));
     } catch (const std::exception &error) {
         manotete::engine::core::log_error(
             manotete::engine::i18n::key::logUnexpectedError, error.what());

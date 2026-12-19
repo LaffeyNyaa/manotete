@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <numeric>
+#include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 
@@ -35,20 +37,53 @@ constexpr float nav_height = 38.0F;
 constexpr float readout_indent = -3.0F;
 constexpr float bar_row_indent = -3.0F;
 
-/** The back button keeps a floor width so labels stay one row. */
+/// The back button keeps a floor width so labels stay one row.
 float back_button_width(const frame_state &frame) {
     return std::max(
         146.0F,
         button_width(frame, engine::i18n::tr(engine::i18n::key::commonBack)));
 }
 
-std::string bar_readout(std::size_t index, std::size_t total,
-                        std::string_view label) {
-    const std::size_t shown = total == 0 ? 0 : index + 1;
+/// The two readout rows repeat the same caption every frame until navigation
+/// moves, so the string waits behind the numbers and language it shows.
+struct bar_readouts {
+    static bar_readouts &instance() {
+        static bar_readouts readouts;
+        return readouts;
+    }
 
-    return std::to_string(shown) + "/" + std::to_string(total) + " " +
-           std::string(engine::i18n::tr(label));
-}
+    const std::string &text(bool scene_row, std::size_t index,
+                            std::size_t total) {
+        readout_slot &slot = scene_row ? scene : line;
+
+        const std::string_view label = engine::i18n::tr(
+            scene_row ? engine::i18n::key::scriptSceneLabel
+                      : engine::i18n::key::scriptDialogueLabel);
+
+        if (slot.index != index || slot.total != total || slot.label != label) {
+            slot.index = index;
+            slot.total = total;
+            slot.label = std::string(label);
+
+            const std::size_t shown = total == 0 ? 0 : index + 1;
+
+            slot.text = std::to_string(shown) + "/" + std::to_string(total) +
+                        " " + slot.label;
+        }
+
+        return slot.text;
+    }
+
+    struct readout_slot {
+        std::size_t index = 0;
+        std::size_t total = 0;
+        std::string label;
+        std::string text;
+    };
+
+    readout_slot scene;
+    readout_slot line;
+};
 
 void draw_back_and_title(core::state &game, frame_state &frame, float alpha,
                          float &right_edge) {
@@ -90,24 +125,31 @@ void draw_back_and_title(core::state &game, frame_state &frame, float alpha,
     right_edge = title_left + 13.0F + title_width;
 }
 
-/** The "3 / 12" caption between the navigation arrows. */
-std::string bar_readout_text(const script_state &state,
-                             const data::script_document *script,
-                             const data::script_scene_entry *scene,
-                             bool scene_row) {
-    if (scene_row) {
-        return script == nullptr
-                   ? std::string()
-                   : bar_readout(state.scene_index, script->scenes.size(),
-                                 engine::i18n::key::scriptSceneLabel);
+/// The "3 / 12" caption between the navigation arrows.
+const std::string &bar_readout_text(const script_state &state,
+                                    const data::script_document *script,
+                                    const data::script_scene_entry *scene,
+                                    bool scene_row) {
+    if (scene_row && script == nullptr) {
+        static const std::string empty;
+        return empty;
     }
 
-    return bar_readout(state.line_index,
-                       scene == nullptr ? 0 : scene->lines.size(),
-                       engine::i18n::key::scriptDialogueLabel);
+    std::size_t index = 0;
+    std::size_t total = 0;
+
+    if (scene_row) {
+        index = state.scene_index;
+        total = script->scenes.size();
+    } else {
+        index = state.line_index;
+        total = scene == nullptr ? 0 : scene->lines.size();
+    }
+
+    return bar_readouts::instance().text(scene_row, index, total);
 }
 
-/** Which edit operations the selected row currently allows. */
+/// Which edit operations the selected row currently allows.
 std::array<bool, 6> enabled_ops(std::size_t index, bool scene_row,
                                 std::size_t count,
                                 const data::script_document *script,
@@ -127,7 +169,7 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
     data::script_document *script = current_script(game);
     const data::script_scene_entry *scene = selected_scene(game);
 
-    const std::string readout =
+    const std::string &readout =
         bar_readout_text(state, script, scene, scene_row);
 
     const std::size_t scene_count =
@@ -188,7 +230,7 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
     if (chrome_button(frame,
                       widget_key("script-scene-prev", scene_row ? 0U : 1U),
                       {.x = x, .y = y, .w = nav_width, .h = nav_height}, "<",
-                      alpha, false, false, index > 0)) {
+                      alpha, {.enabled = index > 0})) {
         if (scene_row) {
             --state.scene_index;
             state.line_index = 0;
@@ -196,8 +238,8 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
             --state.line_index;
         }
 
-        state.text_scene = SIZE_MAX;
-        state.text_line = SIZE_MAX;
+        state.text_scene = std::nullopt;
+        state.text_line = std::nullopt;
         reset_column_scroll(game);
     }
 
@@ -222,8 +264,8 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
 
         if (chrome_button(frame, id,
                           {.x = x, .y = y, .w = width, .h = bar_height},
-                          op_labels.at(item), alpha, false, false,
-                          enabled.at(item), 15)) {
+                          op_labels.at(item), alpha,
+                          {.enabled = enabled.at(item), .size = 15})) {
             if (scene_row) {
                 run_scene_op(game, ops.at(item));
             } else {
@@ -237,7 +279,7 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
     if (chrome_button(
             frame, widget_key("script-scene-next", scene_row ? 0U : 1U),
             {.x = x + 6.0F, .y = y, .w = nav_width, .h = nav_height}, ">",
-            alpha, false, false, count > 0 && index + 1 < count)) {
+            alpha, {.enabled = count > 0 && index + 1 < count})) {
         if (scene_row) {
             ++state.scene_index;
             state.line_index = 0;
@@ -245,8 +287,8 @@ void draw_bar_row(core::state &game, frame_state &frame, script_state &state,
             ++state.line_index;
         }
 
-        state.text_scene = SIZE_MAX;
-        state.text_line = SIZE_MAX;
+        state.text_scene = std::nullopt;
+        state.text_line = std::nullopt;
         reset_column_scroll(game);
     }
 }
@@ -338,8 +380,8 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
     };
 
     if (chrome_button(frame, widget_key("script-preview-scene"), scene_button,
-                      preview_scene_label, alpha, false, false,
-                      preview_scene_ready)) {
+                      preview_scene_label, alpha,
+                      {.enabled = preview_scene_ready})) {
         begin_script_preview(game, true);
     }
 
@@ -351,8 +393,8 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
     };
 
     if (chrome_button(frame, widget_key("script-preview-script"), script_button,
-                      preview_script_label, alpha, false, false,
-                      preview_script_ready)) {
+                      preview_script_label, alpha,
+                      {.enabled = preview_script_ready})) {
         begin_script_preview(game, false);
     }
 
@@ -365,8 +407,8 @@ void draw_top_bar(core::state &game, frame_state &frame, script_state &state,
         };
 
         if (chrome_button(frame, widget_key("script-export-video"),
-                          export_button, export_label, alpha, false, false,
-                          export_ready)) {
+                          export_button, export_label, alpha,
+                          {.enabled = export_ready})) {
             ui::script_export::open_settings(game);
         }
     }

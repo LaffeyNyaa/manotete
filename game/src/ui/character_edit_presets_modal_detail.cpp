@@ -29,9 +29,9 @@ constexpr float detail_label_max_share = 0.34F;
 constexpr float voice_label_gap = 10.0F;
 constexpr float voice_button_gap = 8.0F;
 
-/** The share the detail rows give their label, measured from the widest of
-    their labels so the name and voice controls line up while the voice row
-    still leaves room for its buttons. */
+/// The share the detail rows give their label, measured from the widest of
+/// their labels so the name and voice controls line up while the voice row
+/// still leaves room for its buttons.
 float detail_label_share(frame_state &frame, const rect &pane) {
     const text_style style = engine::ui::make_text_style(
         static_cast<int>(engine::ui::theme::small_size),
@@ -56,8 +56,8 @@ std::string_view file_name(std::string_view path) {
     return slash == std::string_view::npos ? path : path.substr(slash + 1);
 }
 
-/** The item a running voice preview belongs to, so selecting another preset
-    stops the preview even when two presets share a voice file. */
+/// The item a running voice preview belongs to, so selecting another preset
+/// stops the preview even when two presets share a voice file.
 std::string preset_preview_key(const data::character &entry,
                                std::size_t index) {
     if (index >= entry.presets.size()) {
@@ -67,9 +67,9 @@ std::string preset_preview_key(const data::character &entry,
     return std::to_string(index) + '\n' + entry.presets.at(index).voice;
 }
 
-/** The four controls of the voice row plus the block height they need: the
-    three buttons keep their measured widths right-aligned and the file name
-    takes the rest, dropping the buttons to a second row when one is narrow. */
+/// The four controls of the voice row plus the block height they need: the
+/// three buttons keep their measured widths right-aligned and the file name
+/// takes the rest, dropping the buttons to a second row when one is narrow.
 struct preset_voice_boxes {
     rect play;
     rect import;
@@ -172,8 +172,8 @@ void draw_preset_voice_display(frame_state &frame, const rect &display_box,
     frame.draw->pop_clip();
 }
 
-/** The preview, import and remove buttons of the voice row; the preview button
-    reports the preset it belongs to so stopping it targets the same item. */
+/// The preview, import and remove buttons of the voice row; the preview button
+/// reports the preset it belongs to so stopping it targets the same item.
 void draw_preset_voice_buttons(core::state &game, frame_state &frame,
                                data::preset &item,
                                const preset_voice_boxes &boxes,
@@ -233,8 +233,8 @@ void draw_preset_voice_buttons(core::state &game, frame_state &frame,
 }
 } // namespace
 
-/** Lays out the right detail pane of the preset the list selected, including
-    its recorded-voice preview button. */
+/// Lays out the right detail pane of the preset the list selected, including
+/// its recorded-voice preview button.
 void draw_preset_detail(core::state &game, frame_state &frame,
                         data::character &entry, character_state &view,
                         const rect &pane, float body_bottom, bool ready,
@@ -305,8 +305,8 @@ void draw_preset_detail(core::state &game, frame_state &frame,
                               alpha, ready);
 }
 
-/** Stops the preview once the modal stops being interactive or the list moved
-    the selection to another preset. */
+/// Stops the preview once the modal stops being interactive or the list moved
+/// the selection to another preset.
 void sync_preset_preview(core::state &game, data::character &entry,
                          character_state &view, bool ready) {
     voice_preview *preview = game.preset_voice_preview.get();

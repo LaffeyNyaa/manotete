@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -23,10 +24,10 @@ void read_optional_string(const json &root, std::string_view key,
     }
 }
 
-/** Reads the scene's own name and map index, clamping an index below `-1` to
-    `-1` so a corrupt value never indexes a map. */
+/// Reads the scene's own name and map index, clamping an index below `-1` to
+/// `-1` so a corrupt value never indexes a map.
 void read_scene_header(const json &scene_item, std::string &scene_name,
-                       int &map_scene) {
+                       std::optional<int> &map_scene) {
     if (const auto name = scene_item.find("name");
         name != scene_item.end() && name->is_string()) {
         scene_name = name->get<std::string>();
@@ -34,12 +35,18 @@ void read_scene_header(const json &scene_item, std::string &scene_name,
 
     if (const auto index = scene_item.find("map_scene");
         index != scene_item.end() && index->is_number()) {
-        map_scene = std::max(index->get<int>(), -1);
+        // -1 is the package contract value for "no map scene".
+        const int stored =
+            std::max(index->get<int>(), data::no_map_scene_value);
+
+        if (stored >= 0) {
+            map_scene = stored;
+        }
     }
 }
 
-/** Reads the scalar fields of one line; a tone outside the enum is ignored
-    instead of narrowing an arbitrary number. */
+/// Reads the scalar fields of one line; a tone outside the enum is ignored
+/// instead of narrowing an arbitrary number.
 void read_line_fields(const json &line_item, data::script_line &line) {
     if (const auto music_id = line_item.find("music_id");
         music_id != line_item.end() && music_id->is_string()) {
@@ -76,8 +83,8 @@ void read_line_fields(const json &line_item, data::script_line &line) {
     }
 }
 
-/** Reads the actor list of one line, stopping at the character limit so a
-    package cannot grow a cast the stage cannot draw. */
+/// Reads the actor list of one line, stopping at the character limit so a
+/// package cannot grow a cast the stage cannot draw.
 void read_line_actors(const json &line_item, data::script_line &line) {
     const auto actors = line_item.find("actors");
 
@@ -115,8 +122,8 @@ void read_line_actors(const json &line_item, data::script_line &line) {
     }
 }
 
-/** Adds one stored line to the document and fills the fields the package
-    carries; the text decides the line, everything else refines it. */
+/// Adds one stored line to the document and fills the fields the package
+/// carries; the text decides the line, everything else refines it.
 void read_line(const json &line_item, data::script_document &result,
                int scene_index, data::script_scene_entry &entry) {
     std::string text_value;
@@ -140,8 +147,8 @@ void read_line(const json &line_item, data::script_document &result,
     read_line_actors(line_item, line);
 }
 
-/** Reads every stored scene, keeping the document's own defaults for the
-    fields a package leaves out. */
+/// Reads every stored scene, keeping the document's own defaults for the
+/// fields a package leaves out.
 void read_scenes(const json &scenes, data::script_document &result) {
     for (const json &scene_item : scenes) {
         if (!scene_item.is_object()) {
@@ -150,7 +157,7 @@ void read_scenes(const json &scenes, data::script_document &result) {
 
         std::string scene_name(engine::i18n::tr(engine::i18n::key::labelScene));
 
-        int map_scene = -1;
+        std::optional<int> map_scene;
 
         read_scene_header(scene_item, scene_name, map_scene);
 
@@ -188,7 +195,12 @@ json script_to_json(const data::script_document &script) {
     for (const data::script_scene_entry &entry : script.scenes) {
         json scene_item;
         scene_item.update({{"name", entry.name}});
-        scene_item.update({{"map_scene", entry.map_scene}});
+
+        // -1 is the package contract value for "no map scene".
+        const int stored_map_scene =
+            entry.map_scene.value_or(data::no_map_scene_value);
+
+        scene_item.update({{"map_scene", stored_map_scene}});
 
         json lines = json::array();
 
@@ -234,7 +246,13 @@ json map_to_json(const data::map *map_data) {
     root.update({{"id", map_data->id}});
     root.update({{"name", map_data->name}});
     root.update({{"thumbnail", map_data->thumbnail}});
-    root.update({{"spawn_scene", map_data->spawn_scene}});
+    root.update({{"background", map_data->background}});
+
+    // -1 is the package contract value for "no spawn scene".
+    const int stored_spawn_scene =
+        map_data->spawn_scene.value_or(data::no_spawn_scene_value);
+
+    root.update({{"spawn_scene", stored_spawn_scene}});
 
     json scenes = json::array();
 

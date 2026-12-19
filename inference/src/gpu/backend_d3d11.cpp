@@ -39,7 +39,7 @@ constexpr std::array<D3D_FEATURE_LEVEL, 1> feature_levels = {
     D3D_FEATURE_LEVEL_11_1,
 };
 
-constexpr std::size_t staging_granularity = 1u << 16u;
+constexpr std::size_t staging_granularity = 1U << 16U;
 
 template <typename T> void release(T *&pointer) {
     if (pointer != nullptr) {
@@ -485,8 +485,8 @@ bool dispatch(backend_state *state, void *kernel, std::uint32_t gx,
     };
 
     static constexpr std::array<UINT, 8> null_counts = {
-        0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu,
-        0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu,
+        0xFFFFFFFFU, 0xFFFFFFFFU, 0xFFFFFFFFU, 0xFFFFFFFFU,
+        0xFFFFFFFFU, 0xFFFFFFFFU, 0xFFFFFFFFU, 0xFFFFFFFFU,
     };
 
     auto *d3d = static_cast<d3d11 *>(state->platform);

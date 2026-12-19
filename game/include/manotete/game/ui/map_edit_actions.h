@@ -40,8 +40,8 @@ void draw_modals(core::state &game, engine::ui::frame_state &frame,
 void draw_map_music_modal(core::state &game, engine::ui::frame_state &frame,
                           map_state &view);
 
-/** Stops the preview this screen started and hands the audible music back to
-    the owner that had it, instead of silencing it. */
+/// Stops the preview this screen started and hands the audible music back to
+/// the owner that had it, instead of silencing it.
 void stop_music_preview(core::state &game);
 } // namespace manotete::game::ui
 

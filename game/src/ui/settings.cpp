@@ -1,8 +1,12 @@
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
+#include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -11,6 +15,7 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/input_block.h"
@@ -42,31 +47,30 @@ constexpr std::array<std::string_view, 2> display_mode_keys = {
     engine::i18n::key::settingsWindowed,
 };
 
-/** Localized dropdown labels. The dropdown panel takes string vectors, so the
-    names are cached and rebuilt only when the language changes; the option
-    sets themselves are fixed. */
+/// Localized dropdown labels. The dropdown panel takes string vectors, so the
+/// names are cached and rebuilt only when the language changes; the option
+/// sets themselves are fixed.
 struct localized_labels {
     std::string language;
     std::vector<std::string> display_modes;
     std::vector<std::string> languages;
 };
 
-/** Holds the cached labels because both dropdowns read them on every frame. */
-class dropdown_label_cache {
-  public:
+/// Holds the cached labels because both dropdowns read them on every frame.
+struct dropdown_label_cache {
     const localized_labels &labels() {
         const std::string_view language = engine::i18n::language();
 
-        if (cache_.language == language) {
-            return cache_;
+        if (cache.language == language) {
+            return cache;
         }
 
-        cache_.language = language;
-        cache_.display_modes.clear();
-        cache_.languages.clear();
+        cache.language = language;
+        cache.display_modes.clear();
+        cache.languages.clear();
 
         std::ranges::transform(display_mode_keys,
-                               std::back_inserter(cache_.display_modes),
+                               std::back_inserter(cache.display_modes),
                                [](std::string_view key) {
                                    return std::string(engine::i18n::tr(key));
                                });
@@ -74,18 +78,17 @@ class dropdown_label_cache {
         const std::vector<engine::i18n::language_option> &options =
             engine::i18n::available_languages();
 
-        cache_.languages.reserve(options.size());
+        cache.languages.reserve(options.size());
 
-        std::ranges::transform(options, std::back_inserter(cache_.languages),
+        std::ranges::transform(options, std::back_inserter(cache.languages),
                                [](const engine::i18n::language_option &item) {
                                    return item.name;
                                });
 
-        return cache_;
+        return cache;
     }
 
-  private:
-    localized_labels cache_;
+    localized_labels cache;
 };
 
 const localized_labels &dropdown_labels() {
@@ -104,7 +107,7 @@ rect tab_row_box(const frame_state &frame) {
     return {.x = body.x, .y = body.y, .w = body.w, .h = header_height};
 }
 
-/** The area a tab page draws its rows into. */
+/// The area a tab page draws its rows into.
 rect content_box(const frame_state &frame) {
     const rect row = tab_row_box(frame);
     const rect body = page_body(frame, tab_row_gap);
@@ -117,8 +120,8 @@ rect content_box(const frame_state &frame) {
     };
 }
 
-/** How many control rows the visible tab stacks, which is what its scroll band
-    is measured from; an unknown tab keeps the shortest page. */
+/// How many control rows the visible tab stacks, which is what its scroll band
+/// is measured from; an unknown tab keeps the shortest page.
 float tab_row_count(const settings_state &state) {
     switch (state.tab) {
     case 1:
@@ -139,7 +142,7 @@ void draw_tabs(core::state &game, settings_state &state, bool enabled) {
         return engine::i18n::tr(key);
     });
 
-    const int shown = state.pending_tab >= 0 ? state.pending_tab : state.tab;
+    const int shown = state.pending_tab.value_or(state.tab);
 
     const int picked = engine::ui::tab_strip(frame, widget_key("settings-tabs"),
                                              tab_row_box(frame), shown, labels);
@@ -154,16 +157,16 @@ void draw_tabs(core::state &game, settings_state &state, bool enabled) {
     engine::ui::scroll_reset(frame, widget_key("settings-page"));
 }
 
-/** Fades the current page out, swaps to the pending tab, then fades it in. */
+/// Fades the current page out, swaps to the pending tab, then fades it in.
 void advance_tab_fade(frame_state &frame, settings_state &state) {
     const float step = frame.dt * tab_fade_speed;
 
-    if (state.pending_tab >= 0) {
+    if (state.pending_tab.has_value()) {
         state.tab_fade = std::max(0.0F, state.tab_fade - step);
 
         if (state.tab_fade <= 0.0F) {
-            state.tab = state.pending_tab;
-            state.pending_tab = -1;
+            state.tab = *state.pending_tab;
+            state.pending_tab = std::nullopt;
         }
     } else if (state.tab_fade < 1.0F) {
         state.tab_fade = std::min(1.0F, state.tab_fade + step);
@@ -272,7 +275,7 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
 
     for (std::size_t index = 0; index < languages.size(); ++index) {
         if (languages.at(index).code == game.settings.language) {
-            view.selected = static_cast<int>(index);
+            view.selected = index;
             break;
         }
     }
@@ -322,8 +325,7 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
             const std::vector<engine::i18n::language_option> &options =
                 engine::i18n::available_languages();
 
-            if (index < 0 ||
-                static_cast<std::size_t>(index) >= options.size()) {
+            if (static_cast<std::size_t>(index) >= options.size()) {
                 return;
             }
 
@@ -359,7 +361,8 @@ void draw_settings(core::state &game) {
 
     advance_tab_fade(frame, state);
 
-    const bool settled = state.pending_tab < 0 && state.tab_fade >= 1.0F;
+    const bool settled =
+        !state.pending_tab.has_value() && state.tab_fade >= 1.0F;
 
     if (settled && escape_pressed(frame)) {
         if (frame.focus_id != 0) {

@@ -33,8 +33,8 @@ using text_detail::rebuild_atlas;
 using text_detail::text_engine_state;
 using text_detail::text_layout;
 
-/** Em of slack added above and below a line that may be skipped whole, because
-    a glyph bitmap can stick out of its line box. */
+/// Em of slack added above and below a line that may be skipped whole, because
+/// a glyph bitmap can stick out of its line box.
 constexpr float line_band_slack = 2.0F;
 
 void paint_line(draw_list &out, text_engine_state &state, font_face face,

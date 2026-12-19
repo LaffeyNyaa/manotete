@@ -10,12 +10,12 @@
 
 namespace manotete::apps {
 namespace {
-/* One frame may spend only this long packing baked glyphs so the progress bar
-   keeps animating. */
+// One frame may spend only this long packing baked glyphs so the progress bar
+// keeps animating.
 constexpr std::uint64_t font_bake_budget_microseconds = 1500;
 
-/* The shader warm-up is a short fixed stage, so it owns only a small first
-   slice of the one axis both stages share and the bar never restarts. */
+// The shader warm-up is a short fixed stage, so it owns only a small first
+// slice of the one axis both stages share and the bar never restarts.
 constexpr float shader_progress_share = 0.15F;
 
 float loading_progress(manotete::engine::gpu::renderer &gpu, bool shader_phase,

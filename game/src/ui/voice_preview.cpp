@@ -3,6 +3,7 @@
 #include <atomic>
 #include <exception>
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "manotete/engine/core/background_task_set.h"
@@ -10,8 +11,8 @@
 
 namespace manotete::game::ui {
 namespace {
-/** One decode in flight; the worker keeps its own reference, so stopping the
-    preview never frees a job that is still writing its clip. */
+/// One decode in flight; the worker keeps its own reference, so stopping the
+/// preview never frees a job that is still writing its clip.
 struct preview_decode {
     engine::media::clip clip;
     bool ok = false;

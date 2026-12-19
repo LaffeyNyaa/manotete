@@ -10,20 +10,20 @@
 #include "manotete/game/recording/recording_text.h"
 
 namespace manotete::game::recording {
-/** Lists the recordings under the root from their manifests alone: a finished
-    recording's journal is never read and no directory size is measured, so the
-    scan cost grows only with the number of recordings, not with how much data
-    they hold. A directory an interrupted session left behind is still finalized
-    on the way, which needs its journal. */
+/// Lists the recordings under the root from their manifests alone: a finished
+/// recording's journal is never read and no directory size is measured, so the
+/// scan cost grows only with the number of recordings, not with how much data
+/// they hold. A directory an interrupted session left behind is still finalized
+/// on the way, which needs its journal.
 std::vector<recording_info> scan_root(const std::string &root);
 
-/** Deletes finished recordings shorter than three minutes, leaving the
-    protected directories alone. */
+/// Deletes finished recordings shorter than three minutes, leaving the
+/// protected directories alone.
 void prune_short_recordings(
     const std::string &root,
     const std::vector<std::string> &protected_directories);
 
-/** The kinds of work one library worker lane runs, in queue order. */
+/// The kinds of work one library worker lane runs, in queue order.
 enum class operation_kind : std::uint8_t {
     Scan,
     Rename,
@@ -33,14 +33,14 @@ enum class operation_kind : std::uint8_t {
     PruneShort,
 };
 
-/** One library operation, produced on the main thread and run on a worker. */
+/// One library operation, produced on the main thread and run on a worker.
 struct mutation_job {
     operation_kind type = operation_kind::Rename;
     std::atomic<bool> finished{false};
 
-    /** The library root travels with the job so the worker never reads the
-        manager's live state, and so the closure that runs the job stays
-       copyable without allocating. */
+    /// The library root travels with the job so the worker never reads the
+    /// manager's live state, and so the closure that runs the job stays
+    /// copyable without allocating.
     std::string root;
 
     std::string directory;
@@ -53,11 +53,10 @@ struct mutation_job {
     std::vector<recording_info> entries;
 };
 
-/** The localized message shown when `type` failed without a more specific one.
- */
+/// The localized message shown when `type` failed without a more specific one.
 std::string fallback_message(operation_kind type);
 
-/** Runs one mutation, then replaces `job.entries` with a fresh scan. */
+/// Runs one mutation, then replaces `job.entries` with a fresh scan.
 void run_mutation(const std::string &root, mutation_job &job);
 } // namespace manotete::game::recording
 

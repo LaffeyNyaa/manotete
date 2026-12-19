@@ -10,35 +10,35 @@
 namespace manotete::game::data {
 enum class package_kind : std::uint8_t { Map, Character };
 
-/** Result of a package operation; the error is already localized. */
+/// Result of a package operation; the error is already localized.
 struct package_result {
     bool ok = false;
     std::string error;
 };
 
-/** Identity of the entity described by a package. */
+/// Identity of the entity described by a package.
 struct package_info {
     package_kind kind = package_kind::Map;
 
-    /** The folder the package was exported from; packages made before ids
-        became display names carry a generated id here. */
+    /// The folder the package was exported from; packages made before ids
+    /// became display names carry a generated id here.
     std::string source_id;
 
-    /** The trimmed display name, which is also the id and folder the entity
-        lands in. */
+    /// The trimmed display name, which is also the id and folder the entity
+    /// lands in.
     std::string id;
 
     std::string name;
 };
 
-/** Result of reading a package manifest without writing anything. */
+/// Result of reading a package manifest without writing anything.
 struct package_probe_result {
     bool ok = false;
     package_info info;
     std::string error;
 };
 
-/** Reads only the manifest of a package. */
+/// Reads only the manifest of a package.
 package_probe_result probe_package(const std::string &package_path);
 
 package_result export_map(const store &data, const map &target,
@@ -47,18 +47,18 @@ package_result export_map(const store &data, const map &target,
 package_result export_character(const store &data, const character &target,
                                 const std::string &output_path);
 
-/** Imports a map package, replacing an existing map only when allowed. */
+/// Imports a map package, replacing an existing map only when allowed.
 package_result import_map(const store &data, const std::string &package_path,
                           bool overwrite, std::string &imported_id);
 
-/** Imports a character package, replacing an existing character only when
-    allowed. */
+/// Imports a character package, replacing an existing character only when
+/// allowed.
 package_result import_character(const store &data,
                                 const std::string &package_path, bool overwrite,
                                 std::string &imported_id);
 
-/** The suffix an exported package carries, so a file the user typed by hand
-    keeps the name the importer looks for. */
+/// The suffix an exported package carries, so a file the user typed by hand
+/// keeps the name the importer looks for.
 inline constexpr std::string_view map_package_extension = ".manotetemap";
 
 inline constexpr std::string_view character_package_extension =

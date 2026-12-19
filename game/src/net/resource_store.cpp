@@ -1,172 +1,157 @@
 #include "manotete/game/net/resource_store.h"
 
 #include <algorithm>
+#include <bit>
+#include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <format>
+#include <fstream>
+#include <ios>
 #include <memory>
 #include <mutex>
 #include <numeric>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <span>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/core/sha256.h"
 #include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
+#include "manotete/game/net/resource_store_state.h"
 
 namespace manotete::game::net {
-namespace {
-constexpr std::size_t max_extension_length = 16;
 constexpr std::uint32_t max_resource_chunks = 4096U;
 
 constexpr std::uint64_t max_resource_bytes =
     static_cast<std::uint64_t>(chunk_size) * max_resource_chunks;
 
-bool is_extension_char(char ch) {
-    return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
-           (ch >= '0' && ch <= '9');
+void resource_state::rebuild_indexes() {
+    by_rel.clear();
+    by_hash.clear();
+
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        const resource_entry &entry = entries.at(index);
+
+        by_rel.insert_or_assign(rel_key(entry.owner, entry.rel), index);
+
+        by_hash.emplace(digest_key(std::as_bytes(std::span(entry.hash))),
+                        index);
+    }
 }
 
-std::string_view extension_of(std::string_view rel) {
-    const std::size_t dot = rel.find_last_of('.');
+void resource_state::drop_partial(const std::string &path) {
+    const auto found = partials.find(path);
 
-    if (dot == std::string_view::npos || dot + 1 >= rel.size() ||
-        rel.size() - dot > max_extension_length) {
+    if (found == partials.end()) {
+        return;
+    }
+
+    partial_bytes -= found->second.total;
+    found->second.stream->close();
+    engine::platform::file::remove_quiet(found->second.part);
+    partials.erase(found);
+}
+
+void resource_state::prune_partials() {
+    std::vector<std::string> doomed;
+
+    for (const auto &partial : partials) {
+        bool wanted = false;
+
+        for (const resource_entry &entry : entries) {
+            if (!entry.available &&
+                cache_path(std::as_bytes(std::span(entry.hash)), entry.rel) ==
+                    partial.first) {
+                wanted = true;
+                break;
+            }
+        }
+
+        if (!wanted) {
+            doomed.push_back(partial.first);
+        }
+    }
+
+    for (const std::string &path : doomed) {
+        drop_partial(path);
+    }
+}
+
+void resource_state::drop_all_partials() {
+    for (auto &partial : partials) {
+        partial.second.stream.reset();
+        engine::platform::file::remove_quiet(partial.second.part);
+    }
+
+    partials.clear();
+    partial_bytes = 0;
+}
+
+std::string resource_state::cache_path(engine::core::const_byte_span hash,
+                                       std::string_view rel) const {
+    if (!is_safe_rel(rel)) {
         return {};
     }
 
-    for (std::size_t index = dot + 1; index < rel.size(); ++index) {
-        if (!is_extension_char(rel.at(index))) {
-            return {};
-        }
-    }
+    engine::core::sha256_digest sha;
+    hash_store(hash, sha);
 
-    return rel.substr(dot);
+    return std::format("{}/{}{}", cache_dir, engine::core::sha256_hex(sha),
+                       extension_of(rel));
 }
-
-/** True when `rel` can only ever resolve to a name inside the cache. */
-bool is_safe_rel(std::string_view rel) {
-    if (rel.empty() || rel.size() > rel_capacity || rel.front() == '/' ||
-        rel.back() == '/') {
-        return false;
-    }
-
-    std::size_t start = 0;
-
-    while (start < rel.size()) {
-        const std::size_t end = rel.find('/', start);
-
-        const std::size_t length =
-            end == std::string_view::npos ? rel.size() - start : end - start;
-
-        if (length == 0) {
-            return false;
-        }
-
-        bool all_dots = true;
-
-        for (std::size_t index = start; index < start + length; ++index) {
-            const char ch = rel.at(index);
-
-            if (ch == '\\' || ch == ':' || ch == '\0') {
-                return false;
-            }
-
-            if (ch != '.') {
-                all_dots = false;
-            }
-        }
-
-        if (all_dots) {
-            return false;
-        }
-
-        if (end == std::string_view::npos) {
-            break;
-        }
-
-        start = end + 1;
-    }
-
-    return true;
-}
-
-/** The verdict of one cache verification, produced by a worker. */
-struct cache_check {
-    std::string path;
-    bool valid = false;
-    std::uint64_t size = 0;
-};
-
-/** The hand-over point between the main thread and the cache verifiers; the
-    jobs hold their own share, so a store destroyed mid-check leaks nothing. */
-struct cache_sink {
-    std::mutex mutex;
-    std::vector<cache_check> done;
-};
-} // namespace
-
-struct resource_store::impl {
-    std::string cache_dir;
-    engine::core::task_pool *workers = nullptr;
-    std::shared_ptr<cache_sink> sink = std::make_shared<cache_sink>();
-
-    /** Verdicts already known; a path is re-hashed only once per session. */
-    std::unordered_map<std::string, cache_check> checked;
-
-    /** Paths whose verification is running, so a frame does not queue it
-        twice. */
-    std::set<std::string> pending;
-
-    /** The catalogued resources in the order add() produced them, which is the
-        index every caller hands in; the class header hides the vector so the
-        store stays its only owner. */
-    std::vector<resource_entry> entries;
-
-    [[nodiscard]] std::string cache_path(engine::core::const_byte_span hash,
-                                         std::string_view rel) const {
-        if (!is_safe_rel(rel)) {
-            return {};
-        }
-
-        engine::core::sha256_digest sha;
-        hash_store(hash, sha);
-
-        return std::format("{}/{}{}", cache_dir, engine::core::sha256_hex(sha),
-                           extension_of(rel));
-    }
-};
 
 resource_store::resource_store(std::string_view user_dir,
                                engine::core::task_pool *workers)
-    : impl_(std::make_unique<impl>()) {
-    impl_->cache_dir = engine::platform::file::join(
-        engine::platform::file::join(user_dir, "cache"), "resource_store");
+    : impl_(std::make_unique<resource_state>()) {
+    impl_->cache_dir = engine::platform::file::join({
+        .directory = engine::platform::file::join(
+            {.directory = user_dir, .name = "cache"}),
+        .name = "resource_store",
+    });
 
     impl_->workers = workers;
 }
 
-resource_store::~resource_store() = default;
-
-bool hash_equals(const engine::core::const_byte_span left,
-                 const engine::core::const_byte_span right) {
-    return left.size() == hash_size && right.size() == hash_size &&
-           SDL_memcmp(left.data(), right.data(), hash_size) == 0;
+resource_store::~resource_store() {
+    // A store destroyed mid-transfer must not leave the appended halves of its
+    // `.part` files behind: the rename only happens on a verified whole. The
+    // cleanup pre-built every path it touches, so it cannot allocate and the
+    // destructor has nothing to catch.
+    impl_->drop_all_partials();
 }
 
 std::optional<int> resource_store::find(std::uint32_t owner,
                                         std::string_view rel) const {
-    for (std::size_t index = 0; index < impl_->entries.size(); ++index) {
+    resource_state &api = *impl_;
+    const std::string key = rel_key(owner, rel);
+
+    const auto recorded = api.by_rel.find(key);
+
+    if (recorded != api.by_rel.end() && recorded->second < api.entries.size()) {
+        const resource_entry &entry = api.entries.at(recorded->second);
+
+        if (entry.owner == owner && entry.rel == rel) {
+            return static_cast<int>(recorded->second);
+        }
+    }
+
+    for (std::size_t index = 0; index < api.entries.size(); ++index) {
         const resource_entry &entry = impl_->entries.at(index);
 
         if (entry.owner == owner && entry.rel == rel) {
+            api.by_rel.insert_or_assign(key, index);
             return static_cast<int>(index);
         }
     }
@@ -176,9 +161,24 @@ std::optional<int> resource_store::find(std::uint32_t owner,
 
 std::optional<int>
 resource_store::find_hash(const engine::core::const_byte_span hash) const {
-    for (std::size_t index = 0; index < impl_->entries.size(); ++index) {
+    resource_state &api = *impl_;
+    const std::string key = digest_key(hash);
+
+    const auto recorded = api.by_hash.find(key);
+
+    if (recorded != api.by_hash.end() &&
+        recorded->second < api.entries.size()) {
+        const resource_entry &entry = api.entries.at(recorded->second);
+
+        if (hash_equals(std::as_bytes(std::span(entry.hash)), hash)) {
+            return static_cast<int>(recorded->second);
+        }
+    }
+
+    for (std::size_t index = 0; index < api.entries.size(); ++index) {
         if (hash_equals(std::as_bytes(std::span(impl_->entries.at(index).hash)),
                         hash)) {
+            api.by_hash.emplace(key, index);
             return static_cast<int>(index);
         }
     }
@@ -188,13 +188,13 @@ resource_store::find_hash(const engine::core::const_byte_span hash) const {
 
 const resource_entry *resource_store::find_rel(std::uint32_t owner,
                                                std::string_view rel) const {
-    for (const resource_entry &entry : impl_->entries) {
-        if (entry.owner == owner && entry.rel == rel) {
-            return &entry;
-        }
+    const std::optional<int> index = find(owner, rel);
+
+    if (!index.has_value()) {
+        return nullptr;
     }
 
-    return nullptr;
+    return &impl_->entries.at(static_cast<std::size_t>(*index));
 }
 
 std::optional<int> resource_store::add(const engine::core::const_byte_span hash,
@@ -206,32 +206,48 @@ std::optional<int> resource_store::add(const engine::core::const_byte_span hash,
         return {};
     }
 
+    resource_state &api = *impl_;
     const auto wire_kind = static_cast<std::uint8_t>(kind);
     const std::optional<int> existing = find(owner, rel);
 
     if (existing.has_value()) {
-        resource_entry &entry =
-            impl_->entries.at(static_cast<std::size_t>(*existing));
+        const auto row = static_cast<std::size_t>(*existing);
+        resource_entry &entry = api.entries.at(row);
 
         if (entry.size == size && entry.kind == wire_kind &&
             hash_equals(std::as_bytes(std::span(entry.hash)), hash)) {
             return existing;
         }
 
+        // The content swapped: whatever was being streamed for the old digest
+        // is dead, and the row moves to a different table key.
+        api.drop_partial(
+            api.cache_path(std::as_bytes(std::span(entry.hash)), entry.rel));
+
+        const std::string stale =
+            digest_key(std::as_bytes(std::span(entry.hash)));
+
         hash_store(hash, entry.hash);
         entry.size = size;
         entry.kind = wire_kind;
         entry.available = false;
         entry.fetchable = false;
-        entry.incoming.clear();
         entry.incoming_chunks = 0;
         entry.incoming_bytes = 0;
         entry.incoming_chunk_count = 0;
         entry.path.clear();
 
+        const auto held = api.by_hash.find(stale);
+
+        if (held != api.by_hash.end() && held->second == row) {
+            api.by_hash.erase(held);
+        }
+
+        api.by_hash.insert_or_assign(digest_key(hash), row);
+
         if (cache_hit(hash, rel, size)) {
             entry.available = true;
-            entry.path = impl_->cache_path(hash, rel);
+            entry.path = api.cache_path(hash, rel);
         }
 
         return existing;
@@ -246,11 +262,16 @@ std::optional<int> resource_store::add(const engine::core::const_byte_span hash,
 
     if (cache_hit(hash, rel, size)) {
         entry.available = true;
-        entry.path = impl_->cache_path(hash, rel);
+        entry.path = api.cache_path(hash, rel);
     }
 
-    impl_->entries.push_back(std::move(entry));
-    return static_cast<int>(impl_->entries.size() - 1);
+    api.entries.push_back(std::move(entry));
+
+    const std::size_t row = api.entries.size() - 1;
+    api.by_rel.insert_or_assign(rel_key(owner, rel), row);
+    api.by_hash.emplace(digest_key(hash), row);
+
+    return static_cast<int>(row);
 }
 
 resource_entry *resource_store::at(std::size_t index) {
@@ -278,17 +299,21 @@ bool resource_store::cache_hit(const engine::core::const_byte_span hash,
         return false;
     }
 
+    resource_state &api = *impl_;
+
+    // The remembered verdict answers before the disk is consulted: a poller
+    // that revisits every waiting resource would otherwise stat each one on
+    // every call, and a file this session already hashed cannot silently
+    // change shape.
+    if (const auto found = api.checked.find(path); found != api.checked.end()) {
+        return found->second.valid && found->second.size == size;
+    }
+
     const std::optional<std::size_t> cached =
         engine::platform::file::size(path);
 
     if (!cached.has_value() || *cached != size) {
         return false;
-    }
-
-    impl &api = *impl_;
-
-    if (const auto found = api.checked.find(path); found != api.checked.end()) {
-        return found->second.valid && found->second.size == size;
     }
 
     if (api.pending.contains(path) || api.workers == nullptr) {
@@ -300,40 +325,46 @@ bool resource_store::cache_hit(const engine::core::const_byte_span hash,
 
     auto sink = api.sink;
 
-    /** The task pool copies and destroys a submitted closure on a worker
-        where nothing may throw, so the path travels as shared storage. */
+    // The task pool copies and destroys a submitted closure on a worker
+    // where nothing may throw, so the path travels as shared storage.
     auto want_path = std::make_shared<std::string>(path);
 
-    const bool submitted = api.workers->submit([sink, want_path, digest] {
-        /** The worker thread has no caller to unwind into, so nothing it runs
-            may escape here; a lost verdict only leaves the path unchecked,
-            and the next need re-verifies or downloads the file. */
-        cache_check check;
+    const bool submitted = api.workers->submit({
+        .work =
+            [sink, want_path, digest] {
+                // The worker thread has no caller to unwind into, so nothing
+                // it runs may escape here; a lost verdict only leaves the path
+                // unchecked, and the next need re-verifies or downloads the
+                // file.
+                cache_check check;
 
-        try {
-            check.path = *want_path;
+                try {
+                    check.path = *want_path;
 
-            /** A digest taken now is the only proof the file still carries the
-                announced bytes; the length alone proves nothing. */
-            try {
-                const std::vector<std::uint8_t> bytes =
-                    engine::platform::file::read(*want_path);
+                    // A digest taken now is the only proof the file still
+                    // carries the announced bytes; the length alone proves
+                    // nothing.
+                    try {
+                        const std::vector<std::uint8_t> bytes =
+                            engine::platform::file::read(*want_path);
 
-                check.size = bytes.size();
+                        check.size = bytes.size();
 
-                const engine::core::sha256_digest actual =
-                    engine::core::sha256(bytes.data(), bytes.size());
+                        const engine::core::sha256_digest actual =
+                            engine::core::sha256(bytes.data(), bytes.size());
 
-                check.valid = actual == digest;
-            } catch (const std::exception &) {
-                check.valid = false;
-            }
+                        check.valid = actual == digest;
+                    } catch (const std::exception &) {
+                        check.valid = false;
+                    }
 
-            const std::scoped_lock lock(sink->mutex);
-            sink->done.push_back(std::move(check));
-        } catch (...) {
-            check.valid = false;
-        }
+                    const std::scoped_lock lock(sink->mutex);
+                    sink->done.push_back(std::move(check));
+                } catch (...) {
+                    check.valid = false;
+                }
+            },
+        .discard = {},
     });
 
     if (submitted) {
@@ -344,7 +375,7 @@ bool resource_store::cache_hit(const engine::core::const_byte_span hash,
 }
 
 void resource_store::pump() {
-    impl &api = *impl_;
+    resource_state &api = *impl_;
     std::vector<cache_check> done;
 
     {
@@ -355,8 +386,8 @@ void resource_store::pump() {
     bool gained = false;
 
     for (cache_check &check : done) {
-        /** A download that finished meanwhile already proved the bytes; its
-            verdict replaces anything a check read before the write. */
+        // A download that finished meanwhile already proved the bytes; its
+        // verdict replaces anything a check read before the write.
         if (api.pending.erase(check.path) == 0) {
             continue;
         }
@@ -407,31 +438,6 @@ bool resource_store::cache_check_pending(
     return !path.empty() && impl_->pending.contains(path);
 }
 
-bool resource_store::downloading(int index) const {
-    if (index < 0 || static_cast<std::size_t>(index) >= impl_->entries.size()) {
-        return false;
-    }
-
-    const resource_entry &entry =
-        impl_->entries.at(static_cast<std::size_t>(index));
-
-    return entry.incoming_chunk_count != 0;
-}
-
-void resource_store::reset_download(int index) {
-    if (index < 0 || static_cast<std::size_t>(index) >= impl_->entries.size()) {
-        return;
-    }
-
-    resource_entry &entry = impl_->entries.at(static_cast<std::size_t>(index));
-
-    entry.incoming.clear();
-    entry.incoming.shrink_to_fit();
-    entry.incoming_chunks = 0;
-    entry.incoming_chunk_count = 0;
-    entry.incoming_bytes = 0;
-}
-
 void resource_store::note_verified(const engine::core::const_byte_span hash,
                                    std::string_view rel, std::uint32_t size) {
     const std::string path = impl_->cache_path(hash, rel);
@@ -471,10 +477,10 @@ resource_store::store_verified(const engine::core::const_byte_span hash,
         engine::platform::file::make_dir(path.substr(0, slash));
     }
 
-    /* The cache is shared by every window on the machine, so a resource arrives
-       through a staging sibling: two instances downloading the same one would
-       otherwise interleave their writes into a corrupt cache file. A failure
-       leaves whatever valid copy already sits at `path` untouched. */
+    // The cache is shared by every window on the machine, so a resource arrives
+    // through a staging sibling: two instances downloading the same one would
+    // otherwise interleave their writes into a corrupt cache file. A failure
+    // leaves whatever valid copy already sits at `path` untouched.
     try {
         engine::platform::file::write_atomic(path, bytes.data(), bytes.size());
     } catch (const std::exception &) {
@@ -503,9 +509,20 @@ void resource_store::remove_owner(std::uint32_t owner) {
     });
 
     impl_->entries.shrink_to_fit();
+
+    // Rows shifted, so every recording is meaningless until rebuilt, and a
+    // file nobody's catalog asked for any more is dropped by the scan.
+    impl_->prune_partials();
+
+    impl_->rebuild_indexes();
 }
 
-void resource_store::clear() { impl_->entries.clear(); }
+void resource_store::clear() {
+    impl_->drop_all_partials();
+    impl_->by_rel.clear();
+    impl_->by_hash.clear();
+    impl_->entries.clear();
+}
 
 void resource_store::refresh() {
     for (resource_entry &entry : impl_->entries) {
@@ -555,101 +572,5 @@ std::uint64_t resource_store::received_bytes() const {
             return total +
                    (entry.available ? entry.size : entry.incoming_bytes);
         });
-}
-
-bool resource_store::begin_download(int index, std::uint32_t chunk_count,
-                                    std::uint32_t total_size) {
-    if (index < 0 || chunk_count == 0 || chunk_count > max_resource_chunks ||
-        total_size == 0 ||
-        static_cast<std::uint64_t>(total_size) > max_resource_bytes ||
-        chunk_count != chunk_count_of(total_size)) {
-        return false;
-    }
-
-    resource_entry *entry = at(static_cast<std::size_t>(index));
-
-    if (entry == nullptr || entry->available) {
-        return false;
-    }
-
-    entry->incoming.assign(total_size, 0);
-    entry->incoming_chunks = 0;
-    entry->incoming_bytes = 0;
-    entry->incoming_chunk_count = chunk_count;
-    return true;
-}
-
-bool resource_store::receive_chunk(int index,
-                                   const resource_chunk_header &chunk,
-                                   std::uint32_t offset,
-                                   engine::core::const_byte_span data,
-                                   bool *out_completed) {
-    if (out_completed != nullptr) {
-        *out_completed = false;
-    }
-
-    if (index < 0) {
-        return false;
-    }
-
-    resource_entry *entry = at(static_cast<std::size_t>(index));
-
-    if (entry == nullptr || entry->available || data.empty()) {
-        return false;
-    }
-
-    if (entry->incoming.empty()) {
-        if (!begin_download(index, chunk.chunk_count, chunk.total_size)) {
-            return false;
-        }
-
-        entry = at(static_cast<std::size_t>(index));
-    }
-
-    const std::uint64_t begin =
-        static_cast<std::uint64_t>(chunk.chunk_index) * chunk_size;
-
-    const std::uint64_t end = begin + data.size();
-
-    if (entry == nullptr || chunk.chunk_index >= chunk.chunk_count ||
-        chunk.chunk_count != entry->incoming_chunk_count ||
-        static_cast<std::uint64_t>(offset) != begin ||
-        end > entry->incoming.size()) {
-        return false;
-    }
-
-    SDL_memcpy(std::span<std::uint8_t>{entry->incoming}
-                   .subspan(begin, data.size())
-                   .data(),
-               data.data(), data.size());
-
-    ++entry->incoming_chunks;
-    entry->incoming_bytes += static_cast<std::uint32_t>(data.size());
-
-    if (entry->incoming_chunks < entry->incoming_chunk_count) {
-        return true;
-    }
-
-    const std::string cache_path = store_verified(
-        std::as_bytes(std::span(entry->hash)), entry->rel, entry->incoming);
-
-    entry->incoming.clear();
-    entry->incoming.shrink_to_fit();
-    entry->incoming_chunks = 0;
-    entry->incoming_bytes = 0;
-    entry->incoming_chunk_count = 0;
-
-    if (cache_path.empty()) {
-        return false;
-    }
-
-    entry->available = true;
-    entry->path = cache_path;
-
-    if (out_completed != nullptr) {
-        *out_completed = true;
-    }
-
-    return true;
 }
 } // namespace manotete::game::net

@@ -32,15 +32,15 @@ int pacing_frames(double seconds, int frame_rate) {
     return std::max(1, static_cast<int>(std::ceil(seconds * frame_rate)));
 }
 
-/** Where a flat preview index lands in the script; a struct so the two out
-    indices cannot be handed to each other's place. */
+/// Where a flat preview index lands in the script; a struct so the two out
+/// indices cannot be handed to each other's place.
 struct flat_place {
     std::size_t scene = 0;
     std::size_t line = 0;
 };
 
-/** The flat preview index as a scene and line index, without flattening the
-    whole script every frame. */
+/// The flat preview index as a scene and line index, without flattening the
+/// whole script every frame.
 bool flat_line_location(const data::script_document &script, std::size_t index,
                         flat_place &place) {
     for (std::size_t current = 0; current < script.scenes.size(); ++current) {
@@ -68,7 +68,7 @@ const data::script_line *line_at(const data::script_document &script,
     return &script.scenes.at(scene).lines.at(line);
 }
 
-/** What the stage should show this frame: the scene, line and map image. */
+/// What the stage should show this frame: the scene, line and map image.
 struct stage_target {
     std::size_t scene = 0;
     std::size_t line_index = 0;
@@ -76,7 +76,7 @@ struct stage_target {
     const std::string *image = nullptr;
 };
 
-/** Moves the target onto the preview cursor while a preview runs. */
+/// Moves the target onto the preview cursor while a preview runs.
 void sync_preview_target(const data::script_document &script,
                          const script_state &state, bool preview,
                          stage_target &target) {
@@ -97,7 +97,7 @@ void sync_preview_target(const data::script_document &script,
     }
 }
 
-/** The map scene image the target resolves to, if the map has one. */
+/// The map scene image the target resolves to, if the map has one.
 const std::string *target_image(const data::map *map,
                                 const data::script_document &script,
                                 std::size_t scene) {
@@ -107,15 +107,15 @@ const std::string *target_image(const data::map *map,
 
     const data::script_scene_entry &entry = script.scenes.at(scene);
 
-    if (map == nullptr || entry.map_scene < 0 ||
-        static_cast<std::size_t>(entry.map_scene) >= map->scenes.size()) {
+    if (map == nullptr || !entry.map_scene.has_value() ||
+        static_cast<std::size_t>(*entry.map_scene) >= map->scenes.size()) {
         return nullptr;
     }
 
-    return &map->scenes.at(static_cast<std::size_t>(entry.map_scene)).image;
+    return &map->scenes.at(static_cast<std::size_t>(*entry.map_scene)).image;
 }
 
-/** Starts the cross-fade when the scene or background shown has changed. */
+/// Starts the cross-fade when the scene or background shown has changed.
 void begin_stage_fade_if_changed(script_state &state, bool preview,
                                  const stage_target &target,
                                  std::string_view background) {
@@ -142,8 +142,8 @@ void begin_stage_fade_if_changed(script_state &state, bool preview,
         state.preview_shown_line.has_value()) {
         start_stage_fade(state,
                          {
-                             .scene = state.preview_shown_scene.value(),
-                             .line = state.preview_shown_line.value(),
+                             .scene = state.preview_shown_scene,
+                             .line = state.preview_shown_line,
                          },
                          state.stage_background);
     } else {
@@ -153,7 +153,7 @@ void begin_stage_fade_if_changed(script_state &state, bool preview,
     }
 }
 
-/** Walks the fade in export frames instead of wall time. */
+/// Walks the fade in export frames instead of wall time.
 void advance_export_fade(script_state &state, bool fading_in) {
     const int limit = pacing_frames(
         static_cast<double>(play::stage_motion::scene_fade_seconds),
@@ -185,7 +185,7 @@ void advance_export_fade(script_state &state, bool fading_in) {
     }
 }
 
-/** Advances the stage cross-fade one frame. */
+/// Advances the stage cross-fade one frame.
 void advance_stage_fade(script_state &state, float dt) {
     const bool fading_in = state.stage_fade.phase == stage_fade_phase::In;
 
@@ -217,7 +217,7 @@ void advance_stage_fade(script_state &state, float dt) {
     }
 }
 
-/** Makes the current target the scene and line the stage shows. */
+/// Makes the current target the scene and line the stage shows.
 void commit_shown_stage(script_state &state, bool preview,
                         const stage_target &target,
                         std::string_view background) {
@@ -233,7 +233,7 @@ void commit_shown_stage(script_state &state, bool preview,
     state.stage_initialized = true;
 }
 
-/** A new dialogue line restarts the scroll of its box. */
+/// A new dialogue line restarts the scroll of its box.
 void reset_dialogue_scroll(frame_state &frame, script_state &state,
                            bool fade_active, const stage_target &target) {
     if (fade_active) {
@@ -252,7 +252,7 @@ void reset_dialogue_scroll(frame_state &frame, script_state &state,
                              engine::ui::widget_key(dialogue_scroll_name));
 }
 
-/** In export the typewriter runs on a frame budget instead of time. */
+/// In export the typewriter runs on a frame budget instead of time.
 void advance_preview_typing(script_state &state, const stage_target &target) {
     if (!state.export_mode) {
         return;
@@ -275,7 +275,7 @@ void advance_preview_typing(script_state &state, const stage_target &target) {
     }
 }
 
-/** Drives the auto-advance of the script preview once it may run. */
+/// Drives the auto-advance of the script preview once it may run.
 void run_preview_flow(core::state &game, frame_state &frame,
                       script_state &state, const data::map *map,
                       const stage_target &target) {
@@ -322,8 +322,8 @@ void run_preview_flow(core::state &game, frame_state &frame,
     }
 }
 
-/** Stands in for the dialogue during a scene fade, so the box keeps its shape
-    on the mask instead of vanishing with the stage. */
+/// Stands in for the dialogue during a scene fade, so the box keeps its shape
+/// on the mask instead of vanishing with the stage.
 const data::script_line empty_line{};
 } // namespace
 
@@ -388,11 +388,11 @@ void draw_script_edit_stage(core::state &game) {
     const std::string *draw_image = target.image;
 
     if (state.stage_fade.phase == stage_fade_phase::In) {
-        const std::size_t fade_scene = state.stage_fade.scene;
-        const std::size_t fade_line = state.stage_fade.line;
+        const auto fade_scene = state.stage_fade.scene;
+        const auto fade_line = state.stage_fade.line;
 
-        draw_line = fade_scene != SIZE_MAX && fade_line != SIZE_MAX
-                        ? line_at(*script, fade_scene, fade_line)
+        draw_line = fade_scene.has_value() && fade_line.has_value()
+                        ? line_at(*script, *fade_scene, *fade_line)
                         : nullptr;
 
         draw_image = &state.stage_fade.background;

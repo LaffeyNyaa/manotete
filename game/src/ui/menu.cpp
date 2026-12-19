@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -10,6 +11,7 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/image.h"
 #include "manotete/engine/ui/frame.h"
@@ -37,9 +39,9 @@ constexpr float first_row_margin = 10.0F;
 constexpr float version_gap = 8.0F;
 constexpr int menu_font = 20;
 
-/** The menu hangs over the backdrop recording, so its buttons keep a
-    see-through face at a constant share while their borders and labels stay
-    solid. */
+/// The menu hangs over the backdrop recording, so its buttons keep a
+/// see-through face at a constant share while their borders and labels stay
+/// solid.
 constexpr float menu_face_alpha = 0.5F;
 
 void enter_settings(core::state &game) {
@@ -131,24 +133,24 @@ constexpr std::array<menu_entry, 4> right_rows = {
     },
 };
 
-/** Where the version badge sits: the last dp row above the bottom margin, from
-    which both button columns and the repository link hang. */
+/// Where the version badge sits: the last dp row above the bottom margin, from
+/// which both button columns and the repository link hang.
 float menu_version_top(float height) {
     return height - column_margin - version_height;
 }
 
-/** The top edge of a column of `count` rows whose last row ends at `bottom`.
-    The menu keeps its reference spacing, but every column hangs from the
-    frame's own height: the boost and the safe area both shrink the dp frame,
-    and a bottom pinned to the old 720 reference buries a row under the edge. */
+/// The top edge of a column of `count` rows whose last row ends at `bottom`.
+/// The menu keeps its reference spacing, but every column hangs from the
+/// frame's own height: the boost and the safe area both shrink the dp frame,
+/// and a bottom pinned to the old 720 reference buries a row under the edge.
 float column_top(float bottom, std::size_t count) {
     return bottom - (static_cast<float>(count) * button_step) +
            first_row_margin;
 }
 
-/** The button column hangs from its bottom edge like before, but a window too
-    short for the whole stack keeps its first row at the viewport top and
-    scrolls the rest below it, instead of burying rows above the frame edge. */
+/// The button column hangs from its bottom edge like before, but a window too
+/// short for the whole stack keeps its first row at the viewport top and
+/// scrolls the rest below it, instead of burying rows above the frame edge.
 void draw_column(core::state &game, engine::ui::widget_id id,
                  const engine::ui::rect &view,
                  std::span<const menu_entry> rows) {
@@ -217,8 +219,7 @@ engine::gpu::texture_id repository_icon(core::state &game) {
     icon.premultiply_alpha();
 
     game.github_icon = game.gpu->texture_create_rgba8(
-        icon.pixels.data(), static_cast<std::uint32_t>(icon.width),
-        static_cast<std::uint32_t>(icon.height));
+        icon.pixels.data(), {.width = icon.width, .height = icon.height});
 
     return game.github_icon;
 }

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <memory>
 #include <numbers>
+#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -15,8 +16,8 @@
 namespace manotete::inference::ops {
 namespace {
 constexpr int fa_block = 64;
-constexpr float fa_max_offset = 3.0f * std::numbers::ln2_v<float>;
-constexpr float fa_init_max = -1.70141184e38f;
+constexpr float fa_max_offset = 3.0F * std::numbers::ln2_v<float>;
+constexpr float fa_init_max = -1.70141184e38F;
 
 struct attention_qkv_rows {
     const float *q;
@@ -62,7 +63,7 @@ void attention_row(const attention_qkv_rows &rows,
         const std::span<const float> krow = k.subspan(p * stride, dim);
         auto qc = q.begin();
         auto kc = krow.begin();
-        float a = 0.0f;
+        float a = 0.0F;
 
         while (kc != krow.end()) {
             a += *qc++ * *kc++;
@@ -72,7 +73,7 @@ void attention_row(const attention_qkv_rows &rows,
     }
 
     softmax(scores.data(), view.kv_len);
-    fill(out.data(), fill_request{.value = 0.0f, .count = view.head_dim});
+    fill(out.data(), fill_request{.value = 0.0F, .count = view.head_dim});
 
     for (std::size_t p = 0; p != len; ++p) {
         const float w = scores.subspan(p, 1).front();
@@ -102,13 +103,13 @@ void attention_row_fa(const attention_qkv_rows &rows,
     const std::span<float> out{writes.out, dim};
 
     float m = fa_init_max;
-    float l = 0.0f;
+    float l = 0.0F;
     std::array<float, fa_block> p{};
 
     std::ranges::transform(
         q, qs.begin(), [scale](float value) { return fa_f16(value * scale); });
 
-    std::ranges::fill(out, 0.0f);
+    std::ranges::fill(out, 0.0F);
 
     for (int base = 0; base < view.kv_len; base += fa_block) {
         const int end =
@@ -125,7 +126,7 @@ void attention_row_fa(const attention_qkv_rows &rows,
 
             auto qc = qs.begin();
             auto kc = krow.begin();
-            float a = 0.0f;
+            float a = 0.0F;
 
             while (kc != krow.end()) {
                 a += *qc++ * fa_f16(*kc++);
@@ -166,7 +167,7 @@ void attention_row_fa(const attention_qkv_rows &rows,
         }
     }
 
-    const float lrcp = l == 0.0f ? 0.0f : 1.0f / l;
+    const float lrcp = l == 0.0F ? 0.0F : 1.0F / l;
 
     std::ranges::transform(out, out.begin(),
                            [lrcp](float value) { return value * lrcp; });
@@ -285,7 +286,7 @@ float *kv_cache::v() { return impl_->v.data(); }
 const float *kv_cache::v() const { return impl_->v.data(); }
 
 namespace {
-/** Cache geometry shared by the causal grouped query attention variants. */
+/// Cache geometry shared by the causal grouped query attention variants.
 struct attention_kv_plan {
     int head_dim;
     float scale;
@@ -316,7 +317,7 @@ void attention_kv_plan_for(const kv_cache &cache,
                              static_cast<std::size_t>(cache.head_dim());
 
     plan.head_dim = cache.head_dim();
-    plan.scale = 1.0f / std::sqrt(static_cast<float>(plan.head_dim));
+    plan.scale = 1.0F / std::sqrt(static_cast<float>(plan.head_dim));
     plan.group = n_q_head / cache.n_kv_head();
     plan.head_stride = static_cast<std::size_t>(seq_q) * plan.head_dim;
 

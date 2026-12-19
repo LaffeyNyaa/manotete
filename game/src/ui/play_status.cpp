@@ -42,7 +42,7 @@ std::string_view voice_status_label(net::voice_status_phase phase) {
 void draw_voice_status(core::state &game, frame_state &frame,
                        play_state &state) {
     const play::room &room = *core::active_play_room(game);
-    const std::int32_t listener_scene = room.current_scene();
+    const std::optional<std::int32_t> listener_scene = room.current_scene();
 
     const net::voice_status_phase phase =
         room.voice_status.scene == listener_scene

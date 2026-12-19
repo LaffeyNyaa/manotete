@@ -1,0 +1,63 @@
+# Build packages shared by the Linux CI job and the Dockerfile's builder
+# stage; one list so the two environments cannot drift apart. Keep the
+# ordering grouped by purpose.
+
+# Toolchain and build system.
+build-essential
+clang
+lld
+llvm
+cmake
+ninja-build
+
+# Fetching and unpacking (vcpkg ports).
+ca-certificates
+git
+curl
+zip
+unzip
+tar
+file
+
+# Autotools-era port dependencies.
+pkg-config
+autoconf
+autoconf-archive
+automake
+libtool
+libltdl-dev
+bison
+flex
+patchelf
+perl
+
+# Python for the build scripts and ports.
+python3
+python3-venv
+
+# SDL3's X11/Wayland display backends (runtime loads of the windowed game).
+libx11-dev
+libxext-dev
+libxrandr-dev
+libxcursor-dev
+libxfixes-dev
+libxi-dev
+libxss-dev
+libxtst-dev
+libxkbcommon-dev
+libwayland-dev
+libwayland-bin
+wayland-protocols
+
+# OpenGL/GLES dispatch headers SDL and the renderer probe at build time.
+libegl1-mesa-dev
+libgl1-mesa-dev
+libgles2-mesa-dev
+
+# SDL3 input plumbing.
+libibus-1.0-dev
+libdbus-1-dev
+
+# SDL3's ALSA/PulseAudio backends dlopen at runtime, but a build missing these dev headers/pc files has sdlchecks.cmake silently drop the drivers (configure still exits 0).
+libasound2-dev
+libpulse-dev

@@ -4,12 +4,17 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <span>
+#include <string>
+#include <utility>
+#include <vector>
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -46,7 +51,7 @@ bool is_webp(const core::const_byte_span bytes) {
            std::memcmp(bytes.subspan(8).data(), "WEBP", 4) == 0;
 }
 
-/** Views opaque byte storage as the unsigned bytes both decoders expect. */
+/// Views opaque byte storage as the unsigned bytes both decoders expect.
 [[nodiscard]] const std::uint8_t *decoder_view(core::const_byte_span bytes) {
     // The span keeps the caller's storage opaque; only the element type
     // changes here.
@@ -54,8 +59,8 @@ bool is_webp(const core::const_byte_span bytes) {
     return std::bit_cast<const std::uint8_t *>(bytes.data());
 }
 
-/** Decodes either supported encoder into RGBA; failure is a missing value
-    rather than a half-filled output object. */
+/// Decodes either supported encoder into RGBA; failure is a missing value
+/// rather than a half-filled output object.
 std::optional<image> decode_memory(const core::const_byte_span bytes) {
     if (bytes.empty() || bytes.size() > static_cast<std::size_t>(
                                             std::numeric_limits<int>::max())) {
@@ -113,12 +118,72 @@ std::optional<image> decode_memory(const core::const_byte_span bytes) {
     return out;
 }
 
-/** A pixel area's width and height; one POD because four bare ints in a row
-    let a caller hand width where height belongs. */
+/// A pixel area's width and height; one POD because four bare ints in a row
+/// let a caller hand width where height belongs.
 struct image_extent {
     int width = 0;
     int height = 0;
 };
+
+/// Where one target index lands on a source axis: the byte offsets of the two
+/// texels it straddles plus the weight of the farther one, so the horizontal
+/// and the vertical walk read the same way and a row offset can never arrive
+/// where a column offset belongs.
+struct axis_sample {
+    std::size_t first = 0;
+    std::size_t second = 0;
+    float weight = 0.0F;
+};
+
+/// One axis of a bilinear lookup: `stride` is the byte step between two
+/// neighbours along that axis. Bundled as a value because the four numbers mean
+/// nothing in any other order.
+struct axis_probe {
+    int index = 0;
+    int size = 0;
+    float scale = 1.0F;
+    std::size_t stride = 0;
+};
+
+axis_sample sample_axis(const axis_probe &probe) {
+    const float source_at =
+        ((static_cast<float>(probe.index) + 0.5F) * probe.scale) - 0.5F;
+
+    const int low = static_cast<int>(std::floor(source_at));
+
+    return axis_sample{
+        .first = static_cast<std::size_t>(SDL_clamp(low, 0, probe.size - 1)) *
+                 probe.stride,
+        .second =
+            static_cast<std::size_t>(SDL_clamp(low + 1, 0, probe.size - 1)) *
+            probe.stride,
+        .weight = source_at - static_cast<float>(low),
+    };
+}
+
+/// One texel of the result: every channel is the weighted sum of the four
+/// texels surrounding the sampled point.
+std::array<std::uint8_t, 4>
+blend_texel(const std::vector<std::uint8_t> &source,
+            const std::array<std::size_t, 4> &offsets,
+            const std::array<float, 4> &weights) {
+    std::array<std::uint8_t, 4> texel{};
+
+    for (std::size_t channel = 0; channel < texel.size(); ++channel) {
+        float value = 0.0F;
+
+        for (std::size_t sample = 0; sample < offsets.size(); ++sample) {
+            value +=
+                static_cast<float>(source.at(offsets.at(sample) + channel)) *
+                weights.at(sample);
+        }
+
+        texel.at(channel) =
+            static_cast<std::uint8_t>(SDL_clamp(value, 0.0F, 255.0F));
+    }
+
+    return texel;
+}
 
 std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
                                         const image_extent &source_extent,
@@ -147,47 +212,33 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
     const std::span<std::uint8_t> surface{target};
 
     for (int y = 0; y < target_height; ++y) {
-        const float source_y =
-            ((static_cast<float>(y) + 0.5F) * scale_y) - 0.5F;
-
-        const int y0 = static_cast<int>(std::floor(source_y));
-        const float fy = source_y - static_cast<float>(y0);
-
-        const std::size_t top_row =
-            static_cast<std::size_t>(SDL_clamp(y0, 0, source_height - 1)) *
-            source_stride;
-
-        const std::size_t bottom_row =
-            static_cast<std::size_t>(SDL_clamp(y0 + 1, 0, source_height - 1)) *
-            source_stride;
+        const axis_sample rows = sample_axis({
+            .index = y,
+            .size = source_height,
+            .scale = scale_y,
+            .stride = source_stride,
+        });
 
         for (int x = 0; x < target_width; ++x) {
-            const float source_x =
-                ((static_cast<float>(x) + 0.5F) * scale_x) - 0.5F;
-
-            const int x0 = static_cast<int>(std::floor(source_x));
-            const float fx = source_x - static_cast<float>(x0);
-
-            const std::size_t left =
-                static_cast<std::size_t>(SDL_clamp(x0, 0, source_width - 1)) *
-                4U;
-
-            const std::size_t right = static_cast<std::size_t>(SDL_clamp(
-                                          x0 + 1, 0, source_width - 1)) *
-                                      4U;
+            const axis_sample columns = sample_axis({
+                .index = x,
+                .size = source_width,
+                .scale = scale_x,
+                .stride = 4U,
+            });
 
             const std::array<std::size_t, 4> offsets = {
-                top_row + left,
-                top_row + right,
-                bottom_row + left,
-                bottom_row + right,
+                rows.first + columns.first,
+                rows.first + columns.second,
+                rows.second + columns.first,
+                rows.second + columns.second,
             };
 
             const std::array<float, 4> weights = {
-                (1.0F - fx) * (1.0F - fy),
-                fx * (1.0F - fy),
-                (1.0F - fx) * fy,
-                fx * fy,
+                (1.0F - columns.weight) * (1.0F - rows.weight),
+                columns.weight * (1.0F - rows.weight),
+                (1.0F - columns.weight) * rows.weight,
+                columns.weight * rows.weight,
             };
 
             const std::size_t slot =
@@ -197,23 +248,8 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
             const std::span<std::uint8_t> destination =
                 surface.subspan(slot, 4);
 
-            std::array<std::uint8_t, 4> texel{};
-
-            for (int channel = 0; channel < 4; ++channel) {
-                float value = 0.0F;
-
-                for (int sample = 0; sample < 4; ++sample) {
-                    value += static_cast<float>(
-                                 source.at(offsets.at(sample) +
-                                           static_cast<std::size_t>(channel))) *
-                             weights.at(sample);
-                }
-
-                texel.at(channel) =
-                    static_cast<std::uint8_t>(SDL_clamp(value, 0.0F, 255.0F));
-            }
-
-            std::ranges::copy(texel, destination.begin());
+            std::ranges::copy(blend_texel(source, offsets, weights),
+                              destination.begin());
         }
     }
 

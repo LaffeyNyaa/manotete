@@ -44,15 +44,15 @@ float dialog_panel_height(frame_state &frame, std::string_view text) {
            dialog_footer_gap + engine::ui::theme::modal_footer_height + inset;
 }
 
-/** The dialog's three texts; bundled because swapping two of them at a call
-    site still compiles and silently shows the wrong word. */
+/// The dialog's three texts; bundled because swapping two of them at a call
+/// site still compiles and silently shows the wrong word.
 struct dialog_copy {
     std::string_view title;
     std::string_view text;
     std::string_view confirm;
 
-    /** Whether the confirm button is a destructive action; only the delete
-        confirmation sets it. */
+    /// Whether the confirm button is a destructive action; only the delete
+    /// confirmation sets it.
     bool danger = false;
 };
 

@@ -29,17 +29,17 @@ std::uint64_t hash(const hash_input &input) {
 
     for (const unsigned char unit : bytes) {
         value ^= unit;
-        value *= 0x100000001b3ull;
+        value *= 0x100000001b3ULL;
     }
 
     return value;
 }
 
 namespace {
-/** Reads one environment variable safely: the lock serializes every lookup in
-    this library and the value is copied before it returns, so no pointer into
-    the environment block escapes. The dll owns its own copy because it ships
-    as a standalone binary and cannot link the engine's platform helper. */
+/// Reads one environment variable safely: the lock serializes every lookup in
+/// this library and the value is copied before it returns, so no pointer into
+/// the environment block escapes. The dll owns its own copy because it ships
+/// as a standalone binary and cannot link the engine's platform helper.
 std::optional<std::string> read_env(std::string_view name) {
     static std::mutex gate;
 
@@ -66,7 +66,7 @@ std::string cache_concat(std::string_view first, std::string_view second) {
                            second.front() != '/';
 
     std::string joined;
-    joined.reserve(first.size() + second.size() + (separator ? 1u : 0u));
+    joined.reserve(first.size() + second.size() + (separator ? 1U : 0U));
     joined += first;
 
     if (separator) {

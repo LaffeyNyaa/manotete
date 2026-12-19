@@ -18,11 +18,11 @@
 
 namespace manotete::game::ui::script_edit {
 namespace {
-/** Seconds each direction of the preview's black mask takes. */
+/// Seconds each direction of the preview's black mask takes.
 constexpr float preview_black_fade = 0.5F;
 
-/** Minimum time the mask stays fully black, so both ends of a preview read as a
-    deliberate transition rather than a flash. */
+/// Minimum time the mask stays fully black, so both ends of a preview read as a
+/// deliberate transition rather than a flash.
 constexpr float preview_black_hold = 1.0F;
 
 std::size_t total_lines(const data::script_document &script) {

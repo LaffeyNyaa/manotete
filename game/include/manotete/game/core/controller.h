@@ -12,7 +12,7 @@
 #include "manotete/engine/ui/context.h"
 
 namespace manotete::game::core {
-/** The whole game module: menus, editors, lobby, networking and play. */
+/// The whole game module: menus, editors, lobby, networking and play.
 class controller {
   public:
     struct config {
@@ -23,7 +23,7 @@ class controller {
         std::string version;
     };
 
-    /** Throws std::runtime_error when the user data cannot be loaded. */
+    /// Throws std::runtime_error when the user data cannot be loaded.
     explicit controller(const config &source);
 
     ~controller();
@@ -33,7 +33,11 @@ class controller {
     controller &operator=(controller &&) = delete;
 
     void handle_event(const SDL_Event &event);
-    void update(int width, int height, int pixel_width, int pixel_height);
+
+    /// Steps one frame. `window` carries the dp and pixel sizes together, the
+    /// same block `draw` receives, so a screen can never read a width where its
+    /// height belongs.
+    void update(const engine::platform::frame &window);
 
     void draw(const engine::platform::frame &frame);
 

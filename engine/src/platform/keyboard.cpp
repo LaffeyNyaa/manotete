@@ -14,9 +14,9 @@ namespace {
 
 constexpr std::uint64_t query_interval_ns = 50'000'000;
 
-/** Reads the height of the input method from the window insets of the activity.
-    The game window is never resized for the keyboard, so the insets are the
-    only place that reports how much of it the keyboard covers. */
+/// Reads the height of the input method from the window insets of the activity.
+/// The game window is never resized for the keyboard, so the insets are the
+/// only place that reports how much of it the keyboard covers.
 int android_keyboard_height() {
     auto *env = static_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
 
@@ -180,39 +180,39 @@ int android_keyboard_height() {
     return height > 0 ? height : 0;
 }
 
-/** Caches the keyboard height because reading it crosses into the activity's
-    Java layer, which is too expensive to repeat every frame. */
-class keyboard_probe {
-  public:
+/// Caches the keyboard height because reading it crosses into the activity's
+/// Java layer, which is too expensive to repeat every frame. The probe is
+/// process-wide state, so it lives in a small state class reached through
+/// `instance` rather than as a bare static.
+struct keyboard_probe {
+    static keyboard_probe &instance() {
+        static keyboard_probe probe;
+        return probe;
+    }
+
     int height() {
         const std::uint64_t now = SDL_GetTicksNS();
 
-        if (last_query_ns_ != 0 && now - last_query_ns_ < query_interval_ns) {
-            return height_;
+        if (last_query_ns != 0 && now - last_query_ns < query_interval_ns) {
+            return cached_height;
         }
 
-        last_query_ns_ = now;
-        height_ = android_keyboard_height();
+        last_query_ns = now;
+        cached_height = android_keyboard_height();
 
-        return height_;
+        return cached_height;
     }
 
-  private:
-    std::uint64_t last_query_ns_ = 0;
-    int height_ = 0;
+    std::uint64_t last_query_ns = 0;
+    int cached_height = 0;
 };
-
-keyboard_probe &probe() {
-    static keyboard_probe instance;
-    return instance;
-}
 
 #endif
 } // namespace
 
 int on_screen_keyboard_height() {
 #ifdef SDL_PLATFORM_ANDROID
-    return probe().height();
+    return keyboard_probe::instance().height();
 #else
     return 0;
 #endif

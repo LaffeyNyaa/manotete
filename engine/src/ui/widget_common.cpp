@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 
@@ -17,8 +19,8 @@
 
 namespace manotete::engine::ui::widget_detail {
 namespace {
-/** How far the pointer must travel from where it went down before a press
-    becomes a drag, so a plain click never extends a selection. */
+/// How far the pointer must travel from where it went down before a press
+/// becomes a drag, so a plain click never extends a selection.
 constexpr float drag_threshold = 2.0F;
 } // namespace
 

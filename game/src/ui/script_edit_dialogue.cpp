@@ -18,8 +18,8 @@ constexpr float dialogue_bottom = 0.08F;
 constexpr float dialogue_width = 0.88F;
 constexpr float dialogue_height = 210.0F;
 
-/** The bright text tint keeps the speaker name readable when its character was
-    deleted after the script saved. */
+/// The bright text tint keeps the speaker name readable when its character was
+/// deleted after the script saved.
 engine::ui::color character_tint(const data::character *speaker) {
     if (speaker == nullptr) {
         return engine::ui::theme::body_text_hover;

@@ -9,16 +9,16 @@
 
 namespace manotete::game::net {
 namespace {
-/** The host bytes one retained context entry costs, close enough to what the
-    vector holds to size the budget. */
+/// The host bytes one retained context entry costs, close enough to what the
+/// vector holds to size the budget.
 std::size_t bot_entry_bytes(const bot_context_entry &entry) {
     return sizeof(bot_context_entry) + entry.speaker.size() + entry.text.size();
 }
 
-/** Drops the oldest folded context entries until the host-side copy fits its
-    budget; the provider transcript already holds everything folded, while the
-    entries the next fold still has to read are never touched, so an unfolded
-    bundle that alone exceeds the budget survives whole. */
+/// Drops the oldest folded context entries until the host-side copy fits its
+/// budget; the provider transcript already holds everything folded, while the
+/// entries the next fold still has to read are never touched, so an unfolded
+/// bundle that alone exceeds the budget survives whole.
 void bot_trim_context(server_bot &bot) {
     std::size_t bytes =
         std::accumulate(bot.context.begin(), bot.context.end(), std::size_t{0},
@@ -43,21 +43,21 @@ void bot_trim_context(server_bot &bot) {
 }
 } // namespace
 
-/** Copies every context entry the transcript does not hold yet into it, in
-    ordinal order: all lines the bot experienced since the last fold --heard
-    utterances, observed events, the situational prompt, the not-spoken notice
-    and the moderation-refused notice --bundle into one user message, so a
-    round starts from a single message carrying everything it saw, while a
-    reply folds as the assistant message it already was. Tool traffic is
-    skipped because the brain appends its real provider messages itself when
-    the call completes. Only the two notices that report a line never spoken
-    fold as user lines: the model must learn what it said reached nobody or was
-    refused, so it neither assumes it spoke nor repeats a refused line, while
-    every other notice stays admin-window-only. A cooldown-rejected reply never
-    reaches the context at all because the room says nothing about it to
-    anybody, so it needs no line here. Once the watermark covers the entries,
-    the host-side copy drops the oldest folded ones if it outgrew its budget,
-    so only the admin window's retained history shrinks. */
+/// Copies every context entry the transcript does not hold yet into it, in
+/// ordinal order: all lines the bot experienced since the last fold --heard
+/// utterances, observed events, the situational prompt, the not-spoken notice
+/// and the moderation-refused notice --bundle into one user message, so a
+/// round starts from a single message carrying everything it saw, while a
+/// reply folds as the assistant message it already was. Tool traffic is
+/// skipped because the brain appends its real provider messages itself when
+/// the call completes. Only the two notices that report a line never spoken
+/// fold as user lines: the model must learn what it said reached nobody or was
+/// refused, so it neither assumes it spoke nor repeats a refused line, while
+/// every other notice stays admin-window-only. A cooldown-rejected reply never
+/// reaches the context at all because the room says nothing about it to
+/// anybody, so it needs no line here. Once the watermark covers the entries,
+/// the host-side copy drops the oldest folded ones if it outgrew its budget,
+/// so only the admin window's retained history shrinks.
 void bot_fold_entries(server_bot &bot) {
     std::string lines;
 
@@ -92,12 +92,12 @@ void bot_fold_entries(server_bot &bot) {
             break;
 
         case bot_entry_kind::Notice:
-            if (entry.text == "botsNoticeNobody") {
+            if (entry.text == bots_notice_nobody) {
                 line = "Your utterance was not spoken: nobody can hear it.";
                 break;
             }
 
-            if (entry.text == "botsNoticeRefused") {
+            if (entry.text == bots_notice_refused) {
                 line = "Your utterance was refused by the room's moderation "
                        "and was not spoken.";
 
@@ -158,10 +158,10 @@ void bot_cap_unfolded(server_bot &bot) {
         return;
     }
 
-    /** A fold only ever appends plain messages, so it must not land between an
-        assistant message carrying tool calls and the tool results answering it,
-       nor restate a reply whose traffic is still arriving: an oversized tail in
-       the middle of one round waits for the finish that closes the round. */
+    // A fold only ever appends plain messages, so it must not land between an
+    // assistant message carrying tool calls and the tool results answering it,
+    // nor restate a reply whose traffic is still arriving: an oversized tail in
+    // the middle of one round waits for the finish that closes the round.
     if (!bot.context.empty()) {
         const bot_entry_kind tail = bot.context.back().kind;
 
@@ -172,12 +172,12 @@ void bot_cap_unfolded(server_bot &bot) {
         }
     }
 
-    /** A line the model has not read yet is never dropped, because the room's
-       copy of it would be the only place it existed: the tail is folded into
-       the transcript instead, which keeps it inside the conversation the next
-       call sends and lets the compression over the 100K threshold summarize it
-       later. The fold that follows then trims only entries the transcript
-       already holds. */
+    // A line the model has not read yet is never dropped, because the room's
+    // copy of it would be the only place it existed: the tail is folded into
+    // the transcript instead, which keeps it inside the conversation the next
+    // call sends and lets the compression over the 100K threshold summarize it
+    // later. The fold that follows then trims only entries the transcript
+    // already holds.
     bot_fold_entries(bot);
 }
 } // namespace manotete::game::net

@@ -12,7 +12,9 @@ BLACK: str = "black"
 NPX: str = "npx"
 
 
-PRETTIER: str = "prettier"
+# Pinned so a prettier release that reshapes JSON/Markdown/YAML cannot
+# silently rewrite committed files; bump deliberately.
+PRETTIER: str = "prettier@3.10.3"
 
 
 PRETTIER_TAB_WIDTH: str = "2"

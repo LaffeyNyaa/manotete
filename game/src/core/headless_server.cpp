@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <iterator>
@@ -22,14 +23,14 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_ops.h"
 #include "manotete/game/net/session.h"
 
 namespace manotete::game::core {
 namespace {
-/** The map the room opens, matched by its display name the way the map card
-    shows it, then by id so a copied id also works. Several maps under one name
-    resolve to the one whose id was given, or else the first by id, and say so.
- */
+/// The map the room opens, matched by its display name the way the map card
+/// shows it, then by id so a copied id also works. Several maps under one name
+/// resolve to the one whose id was given, or else the first by id, and say so.
 std::optional<std::size_t> find_map(const state &game, std::string_view query) {
     const std::vector<data::map> &maps = game.data->maps();
     const std::string folded = data::name_folded(query);
@@ -76,8 +77,8 @@ std::optional<std::size_t> find_map(const state &game, std::string_view query) {
     return static_cast<std::size_t>(found - maps.begin());
 }
 
-/** Copies the saved new-game options into the host's room form, mirroring what
-    the new game screen would have passed to the room it started. */
+/// Copies the saved new-game options into the host's room form, mirroring what
+/// the new game screen would have passed to the room it started.
 void fill_room(state &game, std::size_t map_index) {
     lobby_state &lobby = game.lobby;
     const data::map &map_data = game.data->maps().at(map_index);
@@ -118,15 +119,19 @@ void fill_room(state &game, std::size_t map_index) {
     }
 }
 
-/** Decides the room's speech stages. A headless room has no local inference,
-    so a stage runs only through its online API, and a stage whose configuration
-    is incomplete is disabled with a warning instead of falling back. */
+/// Decides the room's speech stages. A headless room has no local inference,
+/// so a stage runs only through its online API, and a stage whose configuration
+/// is incomplete is disabled with a warning instead of falling back.
 void apply_voice(net::session_config &config, const state &game) {
-    const std::string online_tts_key = engine::online::resolve_api_key(
-        game.settings.online_tts_provider, game.settings.online_tts_key);
+    const std::string online_tts_key = engine::online::resolve_api_key({
+        .provider = game.settings.online_tts_provider,
+        .key = game.settings.online_tts_key,
+    });
 
-    const std::string online_mt_key = engine::online::resolve_api_key(
-        game.settings.online_mt_provider, game.settings.online_mt_key);
+    const std::string online_mt_key = engine::online::resolve_api_key({
+        .provider = game.settings.online_mt_provider,
+        .key = game.settings.online_mt_key,
+    });
 
     const bool online_tts_ready =
         !online_tts_key.empty() && !game.settings.online_tts_model.empty();
@@ -165,8 +170,8 @@ void apply_voice(net::session_config &config, const state &game) {
     config.voice_backend.online.mt_model = game.settings.online_mt_model;
 }
 
-/** Tells every guest why the served room is going away before the session is
-    torn down, because only a closed socket would reach them afterwards. */
+/// Tells every guest why the served room is going away before the session is
+/// torn down, because only a closed socket would reach them afterwards.
 void close_served_room(state &game, std::string_view reason_key) {
     if (game.session == nullptr || game.session->server_state == nullptr) {
         return;
@@ -241,8 +246,10 @@ bool headless_server::open(std::string_view map_query) {
     config.bots_provider = game.settings.bots_provider;
     config.bots_model = game.settings.bots_model;
 
-    config.bots_key = engine::online::resolve_api_key(
-        game.settings.bots_provider, game.settings.bots_key);
+    config.bots_key = engine::online::resolve_api_key({
+        .provider = game.settings.bots_provider,
+        .key = game.settings.bots_key,
+    });
 
     apply_voice(config, game);
 

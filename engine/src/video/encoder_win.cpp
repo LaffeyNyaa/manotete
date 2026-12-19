@@ -23,7 +23,7 @@
 
 namespace manotete::engine::video::video_detail {
 namespace {
-/** Media Foundation sample times are 100 ns ticks. */
+/// Media Foundation sample times are 100 ns ticks.
 constexpr std::int64_t time_base = 10'000'000;
 
 constexpr int audio_rate = 48'000;
@@ -37,8 +37,7 @@ constexpr std::uint32_t audio_block_alignment = 4;
 
 constexpr std::size_t audio_chunk_frames = 16'384;
 
-template <typename type> class com_ptr {
-  public:
+template <typename type> struct com_ptr {
     com_ptr() = default;
     com_ptr(const com_ptr &) = delete;
     com_ptr &operator=(const com_ptr &) = delete;
@@ -47,58 +46,54 @@ template <typename type> class com_ptr {
 
     ~com_ptr() { reset(); }
 
-    [[nodiscard]] type *get() const { return pointer_; }
+    [[nodiscard]] type *get() const { return pointer; }
 
     type **put() {
         reset();
-        return &pointer_;
+        return &pointer;
     }
 
-    type *operator->() const { return pointer_; }
+    type *operator->() const { return pointer; }
 
-    explicit operator bool() const { return pointer_ != nullptr; }
+    explicit operator bool() const { return pointer != nullptr; }
 
     void reset() {
-        if (pointer_ != nullptr) {
-            pointer_->Release();
-            pointer_ = nullptr;
+        if (pointer != nullptr) {
+            pointer->Release();
+            pointer = nullptr;
         }
     }
 
-  private:
-    type *pointer_ = nullptr;
+    type *pointer = nullptr;
 };
 
-/** Media Foundation startup is process-wide, so its one-shot status lives in a
-    state class rather than a file-scope variable. */
-class foundation_state {
-  public:
+/// Media Foundation startup is process-wide, so its one-shot status lives in a
+/// state class rather than a file-scope variable.
+struct foundation_state {
     static foundation_state &instance() {
         static foundation_state state;
         return state;
     }
 
     bool ready() {
-        std::call_once(start_flag_, [this] {
-            start_status_ = MFStartup(MF_VERSION, MFSTARTUP_FULL);
+        std::call_once(start_flag, [this] {
+            start_status = MFStartup(MF_VERSION, MFSTARTUP_FULL);
         });
 
-        return SUCCEEDED(start_status_);
+        return SUCCEEDED(start_status);
     }
 
-  private:
-    std::once_flag start_flag_;
-    HRESULT start_status_ = E_FAIL;
+    std::once_flag start_flag;
+    HRESULT start_status = E_FAIL;
 };
 
-/** Media Foundation needs COM on the calling thread, which is a worker thread
-    the game creates and the encoder does not own. */
-class com_apartment {
-  public:
-    com_apartment() : result_(CoInitializeEx(nullptr, COINIT_MULTITHREADED)) {}
+/// Media Foundation needs COM on the calling thread, which is a worker thread
+/// the game creates and the encoder does not own.
+struct com_apartment {
+    com_apartment() : result(CoInitializeEx(nullptr, COINIT_MULTITHREADED)) {}
 
     ~com_apartment() {
-        if (SUCCEEDED(result_)) {
+        if (SUCCEEDED(result)) {
             CoUninitialize();
         }
     }
@@ -109,11 +104,12 @@ class com_apartment {
     com_apartment &operator=(com_apartment &&) = delete;
 
     [[nodiscard]] bool usable() const {
-        return SUCCEEDED(result_) || result_ == RPC_E_CHANGED_MODE;
+        return SUCCEEDED(result) || result == RPC_E_CHANGED_MODE;
     }
 
-  private:
-    HRESULT result_;
+    /// result caches the CoInitializeEx outcome so the destructor runs
+    /// CoUninitialize exactly when init succeeded; nothing else may reseat it.
+    HRESULT result;
 };
 
 bool com_ready() {
@@ -121,7 +117,7 @@ bool com_ready() {
     return apartment.usable();
 }
 
-/** The frame geometry and rate an encoder negotiates into a media type. */
+/// The frame geometry and rate an encoder negotiates into a media type.
 struct video_mode {
     int width = 0;
     int height = 0;
@@ -185,12 +181,11 @@ bool write_timed_sample(IMFSinkWriter *writer, DWORD stream, IMFSample *sample,
            SUCCEEDED(writer->WriteSample(stream, sample));
 }
 
-class windows_encoder final : public platform_encoder {
-  public:
+struct windows_encoder final : public platform_encoder {
     windows_encoder() = default;
 
     ~windows_encoder() override {
-        if (!finished_ && !cancelled_) {
+        if (!finished && !cancelled) {
             cancel();
         }
     }
@@ -205,30 +200,29 @@ class windows_encoder final : public platform_encoder {
     bool write_audio(const std::int16_t *pcm, std::size_t frames) override;
     bool finish() override;
     void cancel() override;
-    [[nodiscard]] encoder_error error() const override { return error_; }
+    [[nodiscard]] encoder_error error() const override { return last_error; }
 
-  private:
     bool fail(encoder_error failure);
     bool create_output();
     bool create_video_stream();
     bool create_audio_stream();
     void release_output();
 
-    com_ptr<IMFSinkWriter> writer_;
-    com_ptr<IMFByteStream> stream_;
-    DWORD video_stream_ = 0;
-    DWORD audio_stream_ = 0;
-    encoder_error error_ = encoder_error::None;
-    bool video_ready_ = false;
-    bool audio_ready_ = false;
-    bool finished_ = false;
-    bool cancelled_ = false;
-    int width_ = 0;
-    int height_ = 0;
-    int frame_rate_ = 0;
-    std::int64_t frame_index_ = 0;
-    std::int64_t audio_frames_ = 0;
-    std::string path_;
+    com_ptr<IMFSinkWriter> writer;
+    com_ptr<IMFByteStream> stream;
+    DWORD video_stream = 0;
+    DWORD audio_stream = 0;
+    encoder_error last_error = encoder_error::None;
+    bool video_ready = false;
+    bool audio_ready = false;
+    bool finished = false;
+    bool cancelled = false;
+    int width = 0;
+    int height = 0;
+    int frame_rate = 0;
+    std::int64_t frame_index = 0;
+    std::int64_t audio_frames = 0;
+    std::string path;
 };
 
 bool windows_encoder::open(const encoder::config &settings) {
@@ -237,10 +231,10 @@ bool windows_encoder::open(const encoder::config &settings) {
         return fail(encoder_error::OpenFailed);
     }
 
-    width_ = settings.width;
-    height_ = settings.height;
-    frame_rate_ = settings.frame_rate;
-    path_ = settings.path;
+    width = settings.width;
+    height = settings.height;
+    frame_rate = settings.frame_rate;
+    path = settings.path;
 
     if (!com_ready() || !foundation_state::instance().ready()) {
         return fail(encoder_error::OpenFailed);
@@ -248,7 +242,7 @@ bool windows_encoder::open(const encoder::config &settings) {
 
     if (!create_output()) {
         release_output();
-        platform::file::remove(path_);
+        platform::file::remove(path);
         return false;
     }
 
@@ -256,7 +250,7 @@ bool windows_encoder::open(const encoder::config &settings) {
 }
 
 bool windows_encoder::write_video(const std::uint8_t *rgba) {
-    if (cancelled_ || finished_ || !video_ready_ || rgba == nullptr) {
+    if (cancelled || finished || !video_ready || rgba == nullptr) {
         return fail(encoder_error::VideoFailed);
     }
 
@@ -265,7 +259,7 @@ bool windows_encoder::write_video(const std::uint8_t *rgba) {
     }
 
     const std::size_t pixel_count =
-        static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_);
+        static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
 
     const auto byte_count = static_cast<DWORD>(pixel_count * 4U);
 
@@ -299,15 +293,15 @@ bool windows_encoder::write_video(const std::uint8_t *rgba) {
         return fail(encoder_error::VideoFailed);
     }
 
-    const std::int64_t timestamp = frame_index_ * time_base / frame_rate_;
-    const std::int64_t duration = time_base / frame_rate_;
+    const std::int64_t timestamp = frame_index * time_base / frame_rate;
+    const std::int64_t duration = time_base / frame_rate;
 
-    if (!write_timed_sample(writer_.get(), video_stream_, sample.get(),
-                            timestamp, duration)) {
+    if (!write_timed_sample(writer.get(), video_stream, sample.get(), timestamp,
+                            duration)) {
         return fail(encoder_error::VideoFailed);
     }
 
-    ++frame_index_;
+    ++frame_index;
     return true;
 }
 
@@ -316,7 +310,7 @@ bool windows_encoder::write_audio(const std::int16_t *pcm, std::size_t frames) {
         return true;
     }
 
-    if (cancelled_ || finished_ || !audio_ready_ || pcm == nullptr) {
+    if (cancelled || finished || !audio_ready || pcm == nullptr) {
         return fail(encoder_error::AudioFailed);
     }
 
@@ -351,12 +345,12 @@ bool windows_encoder::write_audio(const std::int16_t *pcm, std::size_t frames) {
             return fail(encoder_error::AudioFailed);
         }
 
-        const std::int64_t start = audio_frames_ * time_base / audio_rate;
-        audio_frames_ += static_cast<std::int64_t>(chunk);
-        const std::int64_t end = audio_frames_ * time_base / audio_rate;
+        const std::int64_t start = audio_frames * time_base / audio_rate;
+        audio_frames += static_cast<std::int64_t>(chunk);
+        const std::int64_t end = audio_frames * time_base / audio_rate;
 
-        if (!write_timed_sample(writer_.get(), audio_stream_, sample.get(),
-                                start, end - start)) {
+        if (!write_timed_sample(writer.get(), audio_stream, sample.get(), start,
+                                end - start)) {
             return fail(encoder_error::AudioFailed);
         }
 
@@ -367,7 +361,7 @@ bool windows_encoder::write_audio(const std::int16_t *pcm, std::size_t frames) {
 }
 
 bool windows_encoder::finish() {
-    if (cancelled_ || finished_ || !writer_) {
+    if (cancelled || finished || !writer) {
         return fail(encoder_error::FinishFailed);
     }
 
@@ -375,14 +369,14 @@ bool windows_encoder::finish() {
         return fail(encoder_error::FinishFailed);
     }
 
-    const HRESULT finalized = writer_->Finalize();
+    const HRESULT finalized = writer->Finalize();
 
     release_output();
-    finished_ = true;
+    finished = true;
 
-    if (FAILED(finalized) || error_ != encoder_error::None) {
+    if (FAILED(finalized) || last_error != encoder_error::None) {
         fail(encoder_error::FinishFailed);
-        platform::file::remove(path_);
+        platform::file::remove(path);
         return false;
     }
 
@@ -390,28 +384,28 @@ bool windows_encoder::finish() {
 }
 
 void windows_encoder::cancel() {
-    if (cancelled_ || finished_) {
+    if (cancelled || finished) {
         return;
     }
 
-    cancelled_ = true;
+    cancelled = true;
     release_output();
 
-    if (!path_.empty()) {
-        platform::file::remove(path_);
+    if (!path.empty()) {
+        platform::file::remove(path);
     }
 }
 
 bool windows_encoder::fail(encoder_error failure) {
-    if (error_ == encoder_error::None) {
-        error_ = failure;
+    if (last_error == encoder_error::None) {
+        last_error = failure;
     }
 
     return false;
 }
 
 bool windows_encoder::create_output() {
-    const std::filesystem::path native = platform::file::native_path(path_);
+    const std::filesystem::path native = platform::file::native_path(path);
 
     if (native.empty()) {
         return fail(encoder_error::OpenFailed);
@@ -419,7 +413,7 @@ bool windows_encoder::create_output() {
 
     if (FAILED(MFCreateFile(MF_ACCESSMODE_READWRITE,
                             MF_OPENMODE_DELETE_IF_EXIST, MF_FILEFLAGS_NONE,
-                            native.c_str(), stream_.put()))) {
+                            native.c_str(), stream.put()))) {
         return fail(encoder_error::OpenFailed);
     }
 
@@ -436,8 +430,8 @@ bool windows_encoder::create_output() {
         return fail(encoder_error::OpenFailed);
     }
 
-    if (FAILED(MFCreateSinkWriterFromURL(nullptr, stream_.get(),
-                                         attributes.get(), writer_.put()))) {
+    if (FAILED(MFCreateSinkWriterFromURL(nullptr, stream.get(),
+                                         attributes.get(), writer.put()))) {
         return fail(encoder_error::OpenFailed);
     }
 
@@ -449,7 +443,7 @@ bool windows_encoder::create_output() {
         return false;
     }
 
-    if (FAILED(writer_->BeginWriting())) {
+    if (FAILED(writer->BeginWriting())) {
         return fail(encoder_error::OpenFailed);
     }
 
@@ -465,12 +459,12 @@ bool windows_encoder::create_video_stream() {
 
     fill_video_type(
         output.get(), MFVideoFormat_H264,
-        {.width = width_, .height = height_, .frame_rate = frame_rate_});
+        {.width = width, .height = height, .frame_rate = frame_rate});
 
     output->SetUINT32(MF_MT_AVG_BITRATE,
-                      video_bitrate(width_, height_, frame_rate_));
+                      video_bitrate(width, height, frame_rate));
 
-    if (FAILED(writer_->AddStream(output.get(), &video_stream_))) {
+    if (FAILED(writer->AddStream(output.get(), &video_stream))) {
         return fail(encoder_error::OpenFailed);
     }
 
@@ -482,16 +476,15 @@ bool windows_encoder::create_video_stream() {
 
     fill_video_type(
         input.get(), MFVideoFormat_RGB32,
-        {.width = width_, .height = height_, .frame_rate = frame_rate_});
+        {.width = width, .height = height, .frame_rate = frame_rate});
 
-    input->SetUINT32(MF_MT_DEFAULT_STRIDE, static_cast<UINT32>(width_) * 4U);
+    input->SetUINT32(MF_MT_DEFAULT_STRIDE, static_cast<UINT32>(width) * 4U);
 
-    if (FAILED(
-            writer_->SetInputMediaType(video_stream_, input.get(), nullptr))) {
+    if (FAILED(writer->SetInputMediaType(video_stream, input.get(), nullptr))) {
         return fail(encoder_error::OpenFailed);
     }
 
-    video_ready_ = true;
+    video_ready = true;
     return true;
 }
 
@@ -514,7 +507,7 @@ bool windows_encoder::create_audio_stream() {
     output->SetUINT32(MF_MT_AAC_PAYLOAD_TYPE, 0);
     output->SetUINT32(MF_MT_AAC_AUDIO_PROFILE_LEVEL_INDICATION, 0x29);
 
-    if (FAILED(writer_->AddStream(output.get(), &audio_stream_))) {
+    if (FAILED(writer->AddStream(output.get(), &audio_stream))) {
         return fail(encoder_error::OpenFailed);
     }
 
@@ -534,18 +527,17 @@ bool windows_encoder::create_audio_stream() {
     input->SetUINT32(MF_MT_AUDIO_AVG_BYTES_PER_SECOND,
                      audio_pcm_bytes_per_second);
 
-    if (FAILED(
-            writer_->SetInputMediaType(audio_stream_, input.get(), nullptr))) {
+    if (FAILED(writer->SetInputMediaType(audio_stream, input.get(), nullptr))) {
         return fail(encoder_error::OpenFailed);
     }
 
-    audio_ready_ = true;
+    audio_ready = true;
     return true;
 }
 
 void windows_encoder::release_output() {
-    writer_.reset();
-    stream_.reset();
+    writer.reset();
+    stream.reset();
 }
 } // namespace
 

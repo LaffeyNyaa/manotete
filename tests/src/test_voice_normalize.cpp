@@ -28,8 +28,8 @@ struct block_shape {
     bool spike = false;
 };
 
-/** `milliseconds` of a constant 16-bit amplitude, with an optional full-scale
-    first sample standing in for a plosive onset. */
+/// `milliseconds` of a constant 16-bit amplitude, with an optional full-scale
+/// first sample standing in for a plosive onset.
 std::vector<std::int16_t> pcm_block(block_shape shape) {
     const std::size_t count =
         static_cast<std::size_t>(rate) * shape.milliseconds / 1000U;
@@ -43,8 +43,8 @@ std::vector<std::int16_t> pcm_block(block_shape shape) {
     return samples;
 }
 
-/** The gain the exact stored integer level implies, so the assertions never
-    reintroduce the float->int16 rounding the block itself dropped. */
+/// The gain the exact stored integer level implies, so the assertions never
+/// reintroduce the float->int16 rounding the block itself dropped.
 float expected_gain(float amplitude) {
     return voice_target_rms /
            (static_cast<float>(level_of(amplitude)) / full_scale);

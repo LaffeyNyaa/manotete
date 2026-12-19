@@ -20,8 +20,8 @@ using manotete::game::play::room;
 using manotete::tests::message_named;
 
 namespace {
-/** Wire identities of one fixture player: its nickname and the character it
-    picked. Bundled because both are string_views a call could swap silently. */
+/// Wire identities of one fixture player: its nickname and the character it
+/// picked. Bundled because both are string_views a call could swap silently.
 struct member_names {
     std::string_view nickname;
     std::string_view character;

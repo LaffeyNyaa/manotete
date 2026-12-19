@@ -1,6 +1,7 @@
 #include "manotete/game/ui/script_assets.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <ranges>
 #include <string>
 #include <vector>
@@ -21,8 +22,8 @@ void append(core::state &game, std::vector<std::string> &paths,
     }
 }
 
-/** Adds a sprite per actor, falling back to the character's first expression
-    exactly like the stage, so the preview never stalls on a missing one. */
+/// Adds a sprite per actor, falling back to the character's first expression
+/// exactly like the stage, so the preview never stalls on a missing one.
 void append_sprites(core::state &game, const data::script_scene_entry &scene,
                     std::vector<std::string> &paths) {
     for (const data::script_line &line : scene.lines) {
@@ -56,17 +57,18 @@ void append_scene(core::state &game, const data::script_document &script,
 
     const data::script_scene_entry &scene = script.scenes.at(index);
 
-    if (map != nullptr && scene.map_scene >= 0 &&
-        static_cast<std::size_t>(scene.map_scene) < map->scenes.size()) {
-        append(game, paths,
-               map->scenes.at(static_cast<std::size_t>(scene.map_scene)).image);
+    if (map != nullptr && scene.map_scene.has_value() &&
+        static_cast<std::size_t>(*scene.map_scene) < map->scenes.size()) {
+        append(
+            game, paths,
+            map->scenes.at(static_cast<std::size_t>(*scene.map_scene)).image);
     }
 
     append_sprites(game, scene, paths);
 }
 
-/** One actor repeats across the lines of a scene, so drop the repeats before a
-    per-frame `ready` walks the list. */
+/// One actor repeats across the lines of a scene, so drop the repeats before a
+/// per-frame `ready` walks the list.
 void dedupe(std::vector<std::string> &paths) {
     std::ranges::sort(paths);
     paths.erase(std::ranges::unique(paths).begin(), paths.end());

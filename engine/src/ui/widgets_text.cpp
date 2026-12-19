@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 
@@ -22,9 +23,9 @@ using core::utf8_next;
 using core::utf8_previous;
 
 namespace {
-/** Rebuilds the bullet run a password field paints; the field caches it because
-    the run only changes with the code point count of the real text, which a
-    frame that merely moves the caret must not pay for. */
+/// Rebuilds the bullet run a password field paints; the field caches it because
+/// the run only changes with the code point count of the real text, which a
+/// frame that merely moves the caret must not pay for.
 void refresh_password_mask(widget_state &state, const std::string &text) {
     const std::size_t codepoints = utf8_codepoints_before(text, text.size());
 
@@ -42,9 +43,9 @@ void refresh_password_mask(widget_state &state, const std::string &text) {
     state.mask_codepoints = codepoints;
 }
 
-/** The layout offset one byte of the real text occupies in the run the field
-    paints: a password field lays out a three-byte bullet per code point, so the
-    two offsets differ even though they name the same caret. */
+/// The layout offset one byte of the real text occupies in the run the field
+/// paints: a password field lays out a three-byte bullet per code point, so the
+/// two offsets differ even though they name the same caret.
 std::size_t shown_offset(bool password, const std::string &text,
                          std::size_t byte) {
     if (!password) {
@@ -54,7 +55,7 @@ std::size_t shown_offset(bool password, const std::string &text,
     return utf8_codepoints_before(text, byte) * 3U;
 }
 
-/** The byte of the real text under one layout offset of the painted run. */
+/// The byte of the real text under one layout offset of the painted run.
 std::size_t text_offset(bool password, const std::string &text,
                         std::size_t shown_byte) {
     if (!password) {
@@ -64,8 +65,8 @@ std::size_t text_offset(bool password, const std::string &text,
     return utf8_byte_at(text, shown_byte / 3U);
 }
 
-/** The caret byte the pointer landed on, resolved from the painted run back to
-    the real text. */
+/// The caret byte the pointer landed on, resolved from the painted run back to
+/// the real text.
 std::size_t pointer_caret(frame_state &frame, const widget_state &state,
                           const rect &content, std::string_view shown,
                           const text_style &style, bool password,
@@ -76,7 +77,7 @@ std::size_t pointer_caret(frame_state &frame, const widget_state &state,
     return text_offset(password, text, shown_byte);
 }
 
-/** Backspace: the selection first, then one code point before the caret. */
+/// Backspace: the selection first, then one code point before the caret.
 void erase_backward(std::string &text, widget_state &state, bool &changed) {
     if (erase_selected_text(text, state.caret, state.anchor)) {
         changed = true;
@@ -95,7 +96,7 @@ void erase_backward(std::string &text, widget_state &state, bool &changed) {
     changed = true;
 }
 
-/** Delete: the selection first, then one code point after the caret. */
+/// Delete: the selection first, then one code point after the caret.
 void erase_forward(std::string &text, widget_state &state, bool &changed) {
     if (erase_selected_text(text, state.caret, state.anchor)) {
         changed = true;
@@ -112,8 +113,8 @@ void erase_forward(std::string &text, widget_state &state, bool &changed) {
     changed = true;
 }
 
-/** Moves the caret for one cursor key, dropping the anchor unless Shift extends
-    the selection. */
+/// Moves the caret for one cursor key, dropping the anchor unless Shift extends
+/// the selection.
 void move_caret(std::uint32_t keycode, bool extend, std::string &text,
                 widget_state &state) {
     if (keycode == SDLK_LEFT) {
@@ -131,9 +132,9 @@ void move_caret(std::uint32_t keycode, bool extend, std::string &text,
     }
 }
 
-/** The Ctrl shortcuts of a field: select all, copy, cut and paste. A copy still
-    runs on a plain C because the platform clipboard must keep the selection
-    even when only the cut erases it. */
+/// The Ctrl shortcuts of a field: select all, copy, cut and paste. A copy still
+/// runs on a plain C because the platform clipboard must keep the selection
+/// even when only the cut erases it.
 void clipboard_key(const key_event &key, std::string &text, widget_state &state,
                    std::size_t max_length, text_charset charset,
                    bool &changed) {
@@ -170,7 +171,7 @@ void clipboard_key(const key_event &key, std::string &text, widget_state &state,
     }
 }
 
-/** One key press applied to the focused field. */
+/// One key press applied to the focused field.
 void apply_field_key(const key_event &key, std::string &text,
                      widget_state &state, std::size_t max_length,
                      text_charset charset, text_input_result &result) {
@@ -204,8 +205,8 @@ void apply_field_key(const key_event &key, std::string &text,
     }
 }
 
-/** Applies this frame's keys and typed text to the focused field; the input
-    method owns the keys while it is composing, so the keys wait then. */
+/// Applies this frame's keys and typed text to the focused field; the input
+/// method owns the keys while it is composing, so the keys wait then.
 void edit_focused_field(frame_state &frame, bool focused, std::string &text,
                         widget_state &state, std::size_t max_length,
                         text_charset charset, text_input_result &result) {
@@ -233,7 +234,7 @@ void edit_focused_field(frame_state &frame, bool focused, std::string &text,
     frame.text_input.clear();
 }
 
-/** Scrolls the field so the caret stays inside its content box. */
+/// Scrolls the field so the caret stays inside its content box.
 void follow_caret(widget_state &state, float caret_x, float width) {
     if (caret_x - state.scroll > width) {
         state.scroll = caret_x - width;
@@ -246,8 +247,8 @@ void follow_caret(widget_state &state, float caret_x, float width) {
     state.scroll = std::max(state.scroll, 0.0F);
 }
 
-/** Paints the selection highlight behind the text; the caller clipped the draw
-    list to the content box already. */
+/// Paints the selection highlight behind the text; the caller clipped the draw
+/// list to the content box already.
 void paint_selection(frame_state &frame, const widget_state &state,
                      const rect &content, std::string_view shown,
                      const text_style &style, bool password,
@@ -270,9 +271,9 @@ void paint_selection(frame_state &frame, const widget_state &state,
         theme::selection.scaled_alpha(alpha));
 }
 
-/** The pointer half of a field: it takes the focus on a press, extends the
-    selection while the pointer drags and releases the edit when it lifts;
-    reports whether this frame's press landed inside the field. */
+/// The pointer half of a field: it takes the focus on a press, extends the
+/// selection while the pointer drags and releases the edit when it lifts;
+/// reports whether this frame's press landed inside the field.
 bool begin_pointer(frame_state &frame, widget_id id, widget_state &state,
                    const rect &content, std::string_view shown,
                    const text_style &style, bool password,
@@ -308,9 +309,9 @@ bool begin_pointer(frame_state &frame, widget_id id, widget_state &state,
     return clicked;
 }
 
-/** Paints the field under the text: its face, the selection, the run it shows,
-    the composition it is composing unless the password hides it, and the caret
-    at `caret`. */
+/// Paints the field under the text: its face, the selection, the run it shows,
+/// the composition it is composing unless the password hides it, and the caret
+/// at `caret`.
 void draw_field(frame_state &frame, widget_id id, const rect &box,
                 widget_state &state, const rect &content,
                 std::string_view shown, const text_style &style, bool password,

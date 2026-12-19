@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 #include <nlohmann/json.hpp>
@@ -28,8 +29,8 @@ bool read_manifest(const std::string &directory, manifest &out,
                    std::string &error) {
     error.clear();
 
-    const std::string path =
-        engine::platform::file::join(directory, manifest_name);
+    const std::string path = engine::platform::file::join(
+        {.directory = directory, .name = manifest_name});
 
     if (!engine::platform::file::exists(path)) {
         return fail(error, engine::i18n::key::packageErrorOpen);
@@ -91,8 +92,8 @@ bool read_manifest(const std::string &directory, manifest &out,
 }
 
 std::optional<int> manifest_format_version(const std::string &directory) {
-    const std::string path =
-        engine::platform::file::join(directory, manifest_name);
+    const std::string path = engine::platform::file::join(
+        {.directory = directory, .name = manifest_name});
 
     if (!engine::platform::file::exists(path)) {
         return std::nullopt;
@@ -148,8 +149,8 @@ bool write_manifest(const std::string &directory, const manifest &value,
         return fail(error, engine::i18n::key::packageErrorSave);
     }
 
-    const std::string path =
-        engine::platform::file::join(directory, manifest_name);
+    const std::string path = engine::platform::file::join(
+        {.directory = directory, .name = manifest_name});
 
     try {
         engine::platform::file::write_atomic_text(path, root.dump(2));

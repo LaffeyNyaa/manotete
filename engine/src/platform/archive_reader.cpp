@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <zlib.h>
@@ -21,28 +22,29 @@
 
 namespace manotete::engine::platform::archive::detail {
 namespace {
-class zip_reader {
-  public:
+struct zip_reader {
     explicit zip_reader(const std::string &path)
-        : stream_(file::native_path(path), std::ios::binary) {
-        if (!stream_.good()) {
+        : stream(file::native_path(path), std::ios::binary) {
+        if (!stream.good()) {
             return;
         }
 
-        stream_.seekg(0, std::ios::end);
+        stream.seekg(0, std::ios::end);
 
-        if (!stream_.good()) {
+        if (!stream.good()) {
             return;
         }
 
-        const std::streampos end = stream_.tellg();
+        const std::streampos end = stream.tellg();
 
         if (end < std::streampos(0)) {
             return;
         }
 
-        size_ = static_cast<std::uint64_t>(static_cast<std::streamoff>(end));
-        valid_ = true;
+        file_size =
+            static_cast<std::uint64_t>(static_cast<std::streamoff>(end));
+
+        opened = true;
     }
 
     zip_reader(const zip_reader &) = delete;
@@ -51,53 +53,52 @@ class zip_reader {
     zip_reader &operator=(zip_reader &&) = delete;
     ~zip_reader() = default;
 
-    [[nodiscard]] bool valid() const { return valid_; }
-    [[nodiscard]] std::uint64_t size() const { return size_; }
+    [[nodiscard]] bool valid() const { return opened; }
+    [[nodiscard]] std::uint64_t size() const { return file_size; }
 
     bool seek(std::uint64_t position) {
-        if (position > size_) {
+        if (position > file_size) {
             return false;
         }
 
-        stream_.clear();
-        stream_.seekg(static_cast<std::streamoff>(position), std::ios::beg);
+        stream.clear();
+        stream.seekg(static_cast<std::streamoff>(position), std::ios::beg);
 
-        if (!stream_.good()) {
+        if (!stream.good()) {
             return false;
         }
 
-        position_ = position;
+        cursor = position;
         return true;
     }
 
     bool read(void *data, std::size_t size) {
-        if (size > size_ - position_) {
+        if (size > file_size - cursor) {
             return false;
         }
 
-        stream_.read(static_cast<char *>(data),
-                     static_cast<std::streamsize>(size));
+        stream.read(static_cast<char *>(data),
+                    static_cast<std::streamsize>(size));
 
-        if (stream_.gcount() != static_cast<std::streamsize>(size)) {
+        if (stream.gcount() != static_cast<std::streamsize>(size)) {
             return false;
         }
 
-        position_ += size;
+        cursor += size;
         return true;
     }
 
-  private:
-    std::ifstream stream_;
-    std::uint64_t size_ = 0;
-    std::uint64_t position_ = 0;
-    bool valid_ = false;
+    std::ifstream stream;
+    std::uint64_t file_size = 0;
+    std::uint64_t cursor = 0;
+    bool opened = false;
 };
 
 constexpr std::uint64_t eocd_search_window =
     eocd_length + static_cast<std::uint64_t>(0xFFFFU);
 
-/** Fixed-offset header reads: a span bounds the window so no raw offset
-    arithmetic ever reaches the parsed buffer. */
+/// Fixed-offset header reads: a span bounds the window so no raw offset
+/// arithmetic ever reaches the parsed buffer.
 std::uint16_t u16_at(const std::span<const std::uint8_t> bytes,
                      std::size_t offset) {
     return core::get_u16_le(bytes.subspan(offset, 2).data());
@@ -108,21 +109,20 @@ std::uint32_t u32_at(const std::span<const std::uint8_t> bytes,
     return core::get_u32_le(bytes.subspan(offset, 4).data());
 }
 
-/** A real package stays far below the 2 GiB that the recording library keeps
-    across all recordings, so a legitimate export never approaches this bound.
- */
+/// A real package stays far below the 2 GiB that the recording library keeps
+/// across all recordings, so a legitimate export never approaches this bound.
 constexpr std::uint64_t max_uncompressed_bytes =
     2ULL * 1024ULL * 1024ULL * 1024ULL;
 
-/** Even a marathon session writes one voice file per utterance plus one file
-   per used asset, so this half of the ZIP format's 65535-entry ceiling stays
-   far above any real package while it still bounds a crafted central directory.
- */
+/// Even a marathon session writes one voice file per utterance plus one file
+/// per used asset, so this half of the ZIP format's 65535-entry ceiling stays
+/// far above any real package while it still bounds a crafted central
+/// directory.
 constexpr std::uint32_t max_entries = 32768;
 
-/** Rejects malformed names before they reach the game's path handling; a real
-    U+FFFD is three bytes and decodes to the same code point, so only the
-    one-byte replacement marks a broken sequence. */
+/// Rejects malformed names before they reach the game's path handling; a real
+/// U+FFFD is three bytes and decodes to the same code point, so only the
+/// one-byte replacement marks a broken sequence.
 bool valid_utf8(std::string_view value) {
     std::size_t offset = 0;
 
@@ -139,35 +139,35 @@ bool valid_utf8(std::string_view value) {
     return true;
 }
 
-/** The windows one archive read reuses for every entry it walks, so a package
-    holding thousands of files pays for them once instead of twice per entry.
-    They stay on the reading call's stack rather than in the reader, because the
-    recording library may unpack several packages on different worker threads
-    at the same time. */
+/// The windows one archive read reuses for every entry it walks, so a package
+/// holding thousands of files pays for them once instead of twice per entry.
+/// They stay on the reading call's stack rather than in the reader, because the
+/// recording library may unpack several packages on different worker threads
+/// at the same time.
 struct unpack_scratch {
     std::vector<std::uint8_t> input;
     std::vector<std::uint8_t> output;
 };
 
-/** Grows a window to one chunk and never shrinks it, so the entry loop below
-    keeps paying nothing after the first entry and nothing relies on the stale
-    content of an earlier entry. */
+/// Grows a window to one chunk and never shrinks it, so the entry loop below
+/// keeps paying nothing after the first entry and nothing relies on the stale
+/// content of an earlier entry.
 void require_chunk(std::vector<std::uint8_t> &buffer) {
     if (buffer.size() < chunk_size) {
         buffer.resize(chunk_size);
     }
 }
 
-/** The two sizes one central-directory entry declares. Kept together because
-    they are the same width and only their mismatch, never a swap, exposes that
-    the pair was read in the wrong order. */
+/// The two sizes one central-directory entry declares. Kept together because
+/// they are the same width and only their mismatch, never a swap, exposes that
+/// the pair was read in the wrong order.
 struct entry_sizes {
     std::uint32_t compressed = 0;
     std::uint32_t uncompressed = 0;
 };
 
-/** Copies a STORED entry straight through, validating its CRC, for a caller
-    that has already cleared `bytes` and seeded `crc`. */
+/// Copies a STORED entry straight through, validating its CRC, for a caller
+/// that has already cleared `bytes` and seeded `crc`.
 bool inflate_stored(zip_reader &reader, entry_sizes sizes,
                     unpack_scratch &scratch, std::vector<std::uint8_t> &bytes,
                     std::uint32_t &crc) {
@@ -314,16 +314,16 @@ std::optional<std::uint64_t> find_eocd(zip_reader &reader) {
     return std::nullopt;
 }
 
-/** The remaining central-directory window a single entry is parsed against:
-    its start cursor and the offset just past the directory. Bundled so the two
-    same-typed offsets can never be passed in the wrong order. */
+/// The remaining central-directory window a single entry is parsed against:
+/// its start cursor and the offset just past the directory. Bundled so the two
+/// same-typed offsets can never be passed in the wrong order.
 struct central_window {
     std::uint64_t cursor = 0;
     std::uint64_t central_end = 0;
 };
 
-/** Everything read_zip needs from one central-directory header to fetch and
-    validate the entry it describes. */
+/// Everything read_zip needs from one central-directory header to fetch and
+/// validate the entry it describes.
 struct central_info {
     entry_sizes sizes;
     std::uint32_t expected_crc = 0;
@@ -333,8 +333,8 @@ struct central_info {
     std::uint16_t method = 0;
 };
 
-/** Parses and sanity-checks one central-directory header, refusing encrypted,
-    unknown-method or over-budget entries and reading its stored name. */
+/// Parses and sanity-checks one central-directory header, refusing encrypted,
+/// unknown-method or over-budget entries and reading its stored name.
 bool read_central_entry(zip_reader &reader, central_window window,
                         std::uint64_t &total_uncompressed, central_info &out) {
     std::array<std::uint8_t, central_header_length> central{};
@@ -392,8 +392,8 @@ bool read_central_entry(zip_reader &reader, central_window window,
     return valid_utf8(out.name) && out.name.find('\0') == std::string::npos;
 }
 
-/** Reads and validates the matching local header, then inflates the entry body
-    and checks its CRC against the central directory. */
+/// Reads and validates the matching local header, then inflates the entry body
+/// and checks its CRC against the central directory.
 bool read_local_and_inflate(zip_reader &reader, central_info &info,
                             unpack_scratch &scratch, entry &out) {
     const std::uint64_t local = info.local_offset;

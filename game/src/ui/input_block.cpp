@@ -9,14 +9,14 @@
 
 namespace manotete::game::ui {
 namespace {
-/** The largest guard state this file allocates; a request no larger than this
-    takes a pool slot, so every slot can host any guard and the pool stays a
-    plain array. */
+/// The largest guard state this file allocates; a request no larger than this
+/// takes a pool slot, so every slot can host any guard and the pool stays a
+/// plain array.
 constexpr std::size_t slot_bytes = 64;
 
-/** One frame nests at most a guard per drawn region and its popups, which stays
-    far under this depth; a deeper nesting still works by falling back to the
-    heap, so the cap only bounds memory. */
+/// One frame nests at most a guard per drawn region and its popups, which stays
+/// far under this depth; a deeper nesting still works by falling back to the
+/// heap, so the cap only bounds memory.
 constexpr std::size_t slot_count = 32;
 
 struct guard_slot {
@@ -24,12 +24,11 @@ struct guard_slot {
     bool busy = false;
 };
 
-/** Only one thread draws the interface, so these slots need no lock. The pool
-    lives in a state class because the storage must outlive the guard's own heap
-    block while the header keeps its single-TU pimpl and never names this type;
-    the slots are trivially destructible, so exit order never matters. */
-class guard_pool {
-  public:
+/// Only one thread draws the interface, so these slots need no lock. The pool
+/// lives in a state class because the storage must outlive the guard's own heap
+/// block while the header keeps its single-TU pimpl and never names this type;
+/// the slots are trivially destructible, so exit order never matters.
+struct guard_pool {
     static guard_pool &instance() {
         static guard_pool pool;
         return pool;
@@ -46,7 +45,7 @@ class guard_pool {
             return nullptr;
         }
 
-        for (guard_slot &slot : slots_) {
+        for (guard_slot &slot : slots) {
             if (!slot.busy) {
                 slot.busy = true;
                 return &slot;
@@ -59,7 +58,7 @@ class guard_pool {
     bool release(void *pointer) {
         auto *address = static_cast<std::byte *>(pointer);
 
-        for (guard_slot &slot : slots_) {
+        for (guard_slot &slot : slots) {
             if (slot.storage.data() == address) {
                 slot.busy = false;
                 return true;
@@ -69,10 +68,9 @@ class guard_pool {
         return false;
     }
 
-  private:
     guard_pool() = default;
 
-    std::array<guard_slot, slot_count> slots_;
+    std::array<guard_slot, slot_count> slots;
 };
 } // namespace
 

@@ -2,7 +2,9 @@
 #define MANOTETE_GAME_NET_SCRIPT_HOST_H
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -14,41 +16,41 @@
 namespace manotete::game::net {
 struct server_state;
 
-/** The first utterance id a script voice takes; the range stays clear of both
-    the synthesized and the preset ranges so the room never reuses an id. */
+/// The first utterance id a script voice takes; the range stays clear of both
+/// the synthesized and the preset ranges so the room never reuses an id.
 inline constexpr std::uint32_t script_utterance_base = 0xC0000000U;
 
-/** One character a running script stage shows, resolved on the host so a client
-    needs neither the script nor its bound map to draw it. */
+/// One character a running script stage shows, resolved on the host so a client
+/// needs neither the script nor its bound map to draw it.
 struct server_script_actor {
     std::string sprite;
     std::uint32_t position = 1;
     bool humanoid = true;
 };
 
-/** One line of the running script, flattened from the host's script library:
-    the background and cast files, the recorded voice file and the room playlist
-    slot to switch to. Only the lines a running playback actually needs stay
-    resident; the document itself is the library's own copy, so nothing here
-    duplicates it. */
+/// One line of the running script, flattened from the host's script library:
+/// the background and cast files, the recorded voice file and the room playlist
+/// slot to switch to. Only the lines a running playback actually needs stay
+/// resident; the document itself is the library's own copy, so nothing here
+/// duplicates it.
 struct server_script_line {
     std::string background;
     std::string name;
     std::array<std::uint8_t, 3> color{};
     std::string text;
 
-    /** The text the line's voice was synthesized from, which a translated line
-        keeps apart from the text the dialogue box shows; empty means `text`. */
+    /// The text the line's voice was synthesized from, which a translated line
+    /// keeps apart from the text the dialogue box shows; empty means `text`.
     std::string speech;
 
     std::string voice;
     std::uint32_t music = no_music_index;
     std::vector<server_script_actor> actors;
 
-    /** The speaking character as the room runtime wants it, held once per
-        distinct character in `server_script_playback::speakers`, so a long
-        script does not copy a whole glossary into every line; an unnamed line
-        keeps `has_speaker` false and the index meaningless. */
+    /// The speaking character as the room runtime wants it, held once per
+    /// distinct character in `server_script_playback::speakers`, so a long
+    /// script does not copy a whole glossary into every line; an unnamed line
+    /// keeps `has_speaker` false and the index meaningless.
     std::uint32_t speaker = 0;
 
     bool has_speaker = false;
@@ -56,15 +58,15 @@ struct server_script_line {
     data::tts_tone tone = data::tts_tone::Default;
 };
 
-/** The playback the room runs: the flattened lines, the line the room is on and
-    the tick the next line may start. */
+/// The playback the room runs: the flattened lines, the line the room is on and
+/// the tick the next line may start.
 struct server_script_playback {
     bool active = false;
     std::string name;
     std::vector<server_script_line> lines;
 
-    /** The resolved speaking characters the lines index into, so the synthesis
-        pipeline reads one copy of each character's settings. */
+    /// The resolved speaking characters the lines index into, so the synthesis
+    /// pipeline reads one copy of each character's settings.
     std::vector<play::character> speakers;
 
     std::size_t line = 0;
@@ -74,16 +76,16 @@ struct server_script_playback {
     std::uint32_t voice_scene = 0;
     std::uint32_t music = no_music_index;
 
-    /** The room's playlist position the playback took over, so the room's own
-        music comes back on the track it was on once the playback ends. */
+    /// The room's playlist position the playback took over, so the room's own
+    /// music comes back on the track it was on once the playback ends.
     std::uint32_t resume_music = no_music_index;
 
-    std::int32_t teleport_scene = -1;
+    std::optional<std::int32_t> teleport_scene;
 };
 
-/** One script the room holds. The document itself is the host library's own
-    copy, so the room keeps only the identity, the counts and how far the
-    publishing of its asset files has come. */
+/// One script the room holds. The document itself is the host library's own
+/// copy, so the room keeps only the identity, the counts and how far the
+/// publishing of its asset files has come.
 struct server_script {
     std::string name;
     std::uint32_t scenes = 0;
@@ -91,13 +93,13 @@ struct server_script {
     std::uint32_t pending = 0;
     bool published = false;
 
-    /** Which add produced this entry; a publish batch the entry does not match
-        any more is the leftover of a removed script and registers nowhere. */
+    /// Which add produced this entry; a publish batch the entry does not match
+    /// any more is the leftover of a removed script and registers nowhere.
     std::uint32_t generation = 0;
 };
 
-/** One file of one script a worker hashes; a batch groups the files of one
-    script so the registering pass keeps the publish order. */
+/// One file of one script a worker hashes; a batch groups the files of one
+/// script so the registering pass keeps the publish order.
 struct script_publish_file {
     resource_kind kind = resource_kind::ScriptJson;
     std::string rel;
@@ -107,9 +109,9 @@ struct script_publish_file {
     bool ok = false;
 };
 
-/** The files of one script hashed as one worker job; `generation` pins the
-    batch to the add that queued it, so a stale batch of a removed and re-added
-    script never registers into the new entry. */
+/// The files of one script hashed as one worker job; `generation` pins the
+/// batch to the add that queued it, so a stale batch of a removed and re-added
+/// script never registers into the new entry.
 struct script_publish_batch {
     std::string name;
     std::uint32_t generation = 0;
@@ -117,40 +119,40 @@ struct script_publish_batch {
 };
 
 namespace server_detail {
-/** Adds one host-library script to the room and publishes every asset it
-    references on a worker; false when the library has no such script, the
-    script carries no line, or it is already added. */
+/// Adds one host-library script to the room and publishes every asset it
+/// references on a worker; false when the library has no such script, the
+/// script carries no line, or it is already added.
 bool script_add(server_state &state, std::string_view name);
 
-/** Removes one script the room holds; the catalog entries it published stay,
-    because a peer may still be transferring one of them, so a removal only
-    promises that the room no longer plays the script. A running playback of it
-    stops first. */
+/// Removes one script the room holds; the catalog entries it published stay,
+/// because a peer may still be transferring one of them, so a removal only
+/// promises that the room no longer plays the script. A running playback of it
+/// stops first.
 void script_remove(server_state &state, std::string_view name);
 
-/** Registers the files the publish workers hashed, in batch order. */
+/// Registers the files the publish workers hashed, in batch order.
 void collect_script_publishes(server_state &state);
 
-/** Whether every added script published all its assets and every player in the
-    room already downloaded them. */
+/// Whether every added script published all its assets and every player in the
+/// room already downloaded them.
 bool scripts_ready(const server_state &state);
 
-/** Starts playing one added script for the whole room; false while the room is
-    not ready, the script is not one the room added, or it is still
-    publishing. */
+/// Starts playing one added script for the whole room; false while the room is
+/// not ready, the script is not one the room added, or it is still
+/// publishing.
 bool script_play(server_state &state, std::string_view name,
-                 std::int32_t teleport_scene);
+                 std::optional<std::int32_t> teleport_scene);
 
-/** Ends a running playback; `teleport` decides whether everybody moves to the
-    configured scene, so an admin's Stop leaves them where they are. */
+/// Ends a running playback; `teleport` decides whether everybody moves to the
+/// configured scene, so an admin's Stop leaves them where they are.
 void script_stop(server_state &state, bool teleport);
 
-/** Advances the running playback: stages the next line and, once the room's
-    voice for the current line drained, waits the line gap and moves on. */
+/// Advances the running playback: stages the next line and, once the room's
+/// voice for the current line drained, waits the line gap and moves on.
 void update_script_playback(server_state &state);
 
-/** Sends one peer the playback state and the current line, so a late joiner
-    joins the running script at once. */
+/// Sends one peer the playback state and the current line, so a late joiner
+/// joins the running script at once.
 void script_send_state(server_state &state, std::uint32_t peer);
 } // namespace server_detail
 } // namespace manotete::game::net

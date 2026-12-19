@@ -16,7 +16,7 @@ struct voice_prep_state {
     std::size_t total = 0;
 };
 
-/** What the host weighs before letting a peer into the room. */
+/// What the host weighs before letting a peer into the room.
 struct voice_gate_inputs {
     bool synthesis_enabled = false;
     bool model_ready = false;
@@ -29,15 +29,15 @@ voice_gate_block voice_gate_block_of(const voice_gate_inputs &inputs);
 
 void voice_prep_queue(session &session_data);
 
-/** Queues the voice of every character the room's host supplies. A room that
-    serves its own role list, such as a recording, has nothing to queue. */
+/// Queues the voice of every character the room's host supplies. A room that
+/// serves its own role list, such as a recording, has nothing to queue.
 void voice_prep_queue_roles(session &session_data);
 
-/** Also queues any role that appeared since the last call. */
+/// Also queues any role that appeared since the last call.
 bool voice_prep_waiting(session &session_data);
 
-/** Whether the peer may enter now; `block` receives the reason when it may
-    not, and an admitted peer's sample is queued for cloning on the spot. */
+/// Whether the peer may enter now; `block` receives the reason when it may
+/// not, and an admitted peer's sample is queued for cloning on the spot.
 bool voice_prep_gate(session &session_data, const play::player &player,
                      voice_gate_block *block = nullptr);
 

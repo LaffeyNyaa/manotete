@@ -1,4 +1,5 @@
 #include <array>
+#include <cstdint>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -61,12 +62,13 @@ TEST_CASE("data round trips through the user directory", "[data_io]") {
     }
 
     SECTION("stored json is sanitised on load") {
-        const std::string dir = file::join(user_dir, "characters/c_1");
+        const std::string dir =
+            file::join({.directory = user_dir, .name = "characters/c_1"});
 
         file::make_dir(dir);
 
         write_file(
-            file::join(dir, "character.json"),
+            file::join({.directory = dir, .name = "character.json"}),
             R"({"id":"c_1","name":"雪乃","color":[300,-20,100],"gender":5,
                  "expressions":[{"name":"普通","sprite":"a.webp"},{"name":"坏行"},"not an object"],
                  "presets":[{"name":"  Greeting  ","text":"hello","voice":"characters/c_1/presets/greeting.mp3"},{"name":"   ","text":"blank name"},{"name":"NoSpeech","text":"   "},{"name":"NoText"},{"name":"Extra","text":"kept","voice":4},"not an object"]})");
@@ -81,10 +83,12 @@ TEST_CASE("data round trips through the user directory", "[data_io]") {
     }
 
     SECTION("scenes carry their position, yaw and adjacency") {
-        const std::string map_dir = file::join(user_dir, "maps/m_1");
+        const std::string map_dir =
+            file::join({.directory = user_dir, .name = "maps/m_1"});
+
         file::make_dir(map_dir);
 
-        write_file(file::join(map_dir, "map.json"),
+        write_file(file::join({.directory = map_dir, .name = "map.json"}),
                    R"({"id":"m_1","name":"校园","spawn_scene":9,"scenes":[
                        {"name":"教室","image":"classroom.webp","position":[1.5,3.0,2.5],"yaw":90.0,"adjacent":[1,1,0,5]},
                        {"name":"走廊","adjacent":[0]}]})");

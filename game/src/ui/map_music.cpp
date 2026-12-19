@@ -43,9 +43,9 @@ using engine::ui::widget_state;
 
 constexpr float panel_width = 560.0F;
 
-/** The margin the dialog keeps from every edge of the safe viewport, so a
-    window shorter than the wanted panel clamps its list instead of pushing the
-    footer and the rows off screen. */
+/// The margin the dialog keeps from every edge of the safe viewport, so a
+/// window shorter than the wanted panel clamps its list instead of pushing the
+/// footer and the rows off screen.
 constexpr float modal_margin = 12.0F;
 
 constexpr float content_title_height = 80.0F;
@@ -69,14 +69,13 @@ constexpr float button_height = 34.0F;
 constexpr int head_size = 14;
 constexpr float hover_speed = 8.0F;
 
-/** The map editor's music preview as the owner of the audible track; its
-    address is the identity, so the preview only stops the track it started and
-    the music director's own background music survives the editor's teardown. */
+/// The map editor's music preview as the owner of the audible track; its
+/// address is the identity, so the preview only stops the track it started and
+/// the music director's own background music survives the editor's teardown.
 constexpr char music_preview_owner = 0;
 
-/** The face and line color steps of one button, so the resting, hover and press
-    variants travel together instead of trading places in a long parameter list.
- */
+/// The face and line color steps of one button, so the resting, hover and press
+/// variants travel together instead of trading places in a long parameter list.
 struct button_scheme {
     color face;
     color hover_face;
@@ -87,18 +86,18 @@ struct button_scheme {
     color tint;
 };
 
-/** Both complete color tiers of a mode button, bundled so the idle and engaged
-    steps can never trade places: the face glides between the tiers when the
-    engaged flag flips instead of snapping on the swap frame. */
+/// Both complete color tiers of a mode button, bundled so the idle and engaged
+/// steps can never trade places: the face glides between the tiers when the
+/// engaged flag flips instead of snapping on the swap frame.
 struct button_pair {
     button_scheme idle;
     button_scheme engaged;
 };
 
-/** Draws a button whose three color steps are given by the caller, so the stop
-    and delete faces can pair theme steps the plain button states never mix.
-    `engaged` names the tier pair's lit state; a button without one passes equal
-    tiers and the blend never moves. */
+/// Draws a button whose three color steps are given by the caller, so the stop
+/// and delete faces can pair theme steps the plain button states never mix.
+/// `engaged` names the tier pair's lit state; a button without one passes equal
+/// tiers and the blend never moves.
 bool color_button(frame_state &frame, widget_id id, const rect &box,
                   std::string_view text, const button_pair &pair, bool engaged,
                   float opacity) {

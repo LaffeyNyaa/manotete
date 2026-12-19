@@ -134,7 +134,16 @@ def verify_keystore_alias(java: str) -> None:
         keytool = "keytool"
 
     code, output = common.process.capture(
-        [keytool, "-list", "-keystore", store, "-storepass", password],
+        # The password travels as an environment reference, not an argv slot
+        # every local process listing can read.
+        [
+            keytool,
+            "-list",
+            "-keystore",
+            store,
+            "-storepass:env",
+            "ANDROID_KEYSTORE_PASSWORD",
+        ],
         pathlib.Path.cwd(),
     )
 

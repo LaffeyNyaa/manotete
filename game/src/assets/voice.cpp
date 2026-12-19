@@ -6,6 +6,7 @@
 #include <exception>
 #include <memory>
 #include <mutex>
+#include <ranges>
 #include <string>
 #include <thread>
 #include <utility>
@@ -71,9 +72,9 @@ void run_loader(voice_detail::voice_runtime &runtime) {
     runtime.condition.notify_all();
 }
 
-/** The unit of work one worker turn runs: an utterance, or a clone when the
-    prepare queue won. `stop` marks that the worker must leave before the
-    queues were ever inspected. */
+/// The unit of work one worker turn runs: an utterance, or a clone when the
+/// prepare queue won. `stop` marks that the worker must leave before the
+/// queues were ever inspected.
 struct worker_unit {
     bool stop = false;
     bool prepare = false;
@@ -82,9 +83,9 @@ struct worker_unit {
     engine::inference::bridge *model = nullptr;
 };
 
-/** Waits for the next unit of work and takes it off the queues under the
-    runtime lock; the wait predicate is one compound condition on purpose, so
-    a settling stage change always wakes the worker. */
+/// Waits for the next unit of work and takes it off the queues under the
+/// runtime lock; the wait predicate is one compound condition on purpose, so
+/// a settling stage change always wakes the worker.
 worker_unit take_unit(voice_detail::voice_runtime &runtime, bool needs_local) {
     std::unique_lock<std::mutex> lock(runtime.mutex);
 

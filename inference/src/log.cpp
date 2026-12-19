@@ -1,33 +1,33 @@
 #include "manotete/inference/log.h"
 
 #include <chrono>
+#include <cstdint>
 #include <string>
+#include <string_view>
 
 namespace manotete::inference {
 namespace {
-class log_sink {
-  public:
+struct log_sink {
     void install(log_callback callback, void *userdata) {
-        callback_ = callback;
-        userdata_ = userdata;
+        installed_callback = callback;
+        installed_userdata = userdata;
     }
 
     void dispatch(manotete_log_level level, manotete_log_stage stage,
                   std::int64_t first, std::int64_t second, std::int64_t third,
-                  std::string_view text) {
-        if (callback_ == nullptr) {
+                  std::string_view text) const {
+        if (installed_callback == nullptr) {
             return;
         }
 
         const std::string message(text);
 
-        callback_(userdata_, level, stage, first, second, third,
-                  message.empty() ? nullptr : message.c_str());
+        installed_callback(installed_userdata, level, stage, first, second,
+                           third, message.empty() ? nullptr : message.c_str());
     }
 
-  private:
-    log_callback callback_ = nullptr;
-    void *userdata_ = nullptr;
+    log_callback installed_callback = nullptr;
+    void *installed_userdata = nullptr;
 };
 
 log_sink &sink() {

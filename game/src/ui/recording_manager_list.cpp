@@ -104,9 +104,9 @@ std::array<std::string_view, 4> action_labels() {
     };
 }
 
-/** Draws the library actions with one shared width per fold row; `origin`
-   anchors the band and `opacity` gates the group so a future column fade takes
-   the buttons along. */
+/// Draws the library actions with one shared width per fold row; `origin`
+/// anchors the band and `opacity` gates the group so a future column fade takes
+/// the buttons along.
 void draw_actions(core::state &game, frame_state &frame,
                   recording_manager_state &state, const action_group &group,
                   const point &origin, float opacity) {

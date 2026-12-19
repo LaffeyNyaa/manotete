@@ -1,8 +1,10 @@
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <utility>
 
@@ -24,8 +26,8 @@ void show_script_message(core::state &game, std::string message) {
     game.script_view->message_modal.sync(true);
 }
 
-/** The script the export acts on: the editor's selection while editing it,
-    otherwise the one the list last synced. */
+/// The script the export acts on: the editor's selection while editing it,
+/// otherwise the one the list last synced.
 std::size_t export_script_index(const core::state &game) {
     std::size_t index = game.script_editor.script_index;
 
@@ -53,25 +55,27 @@ void import_script_package(core::state &game, const std::string &path) {
     game.script_package = std::move(job);
     game.package_busy = true;
 
-    const bool submitted = game.tasks->submit(
-        [raw, store] {
-            try {
-                const script::package_result result =
-                    script::stage_script_import(
-                        *store, raw->path, raw->document, raw->imported_id);
+    const bool submitted = game.tasks->submit({
+        .work =
+            [raw, store] {
+                try {
+                    const script::package_result result =
+                        script::stage_script_import(
+                            *store, raw->path, raw->document, raw->imported_id);
 
-                raw->ok = result.ok;
-                raw->error = result.error;
-            } catch (const std::exception &) {
-                raw->ok = false;
+                    raw->ok = result.ok;
+                    raw->error = result.error;
+                } catch (const std::exception &) {
+                    raw->ok = false;
 
-                raw->error = std::string(engine::i18n::tr(
-                    engine::i18n::key::scriptErrorInvalidPackage));
-            }
+                    raw->error = std::string(engine::i18n::tr(
+                        engine::i18n::key::scriptErrorInvalidPackage));
+                }
 
-            raw->finished.store(true, std::memory_order_release);
-        },
-        [] {});
+                raw->finished.store(true, std::memory_order_release);
+            },
+        .discard = [] {},
+    });
 
     if (!submitted) {
         game.script_package.reset();
@@ -107,24 +111,26 @@ void export_script_package(core::state &game, const std::string &path) {
     game.script_package = std::move(job);
     game.package_export_busy = true;
 
-    const bool submitted = game.tasks->submit(
-        [raw, store] {
-            try {
-                const script::package_result result =
-                    script::export_script(*store, raw->document, raw->path);
+    const bool submitted = game.tasks->submit({
+        .work =
+            [raw, store] {
+                try {
+                    const script::package_result result =
+                        script::export_script(*store, raw->document, raw->path);
 
-                raw->ok = result.ok;
-                raw->error = result.error;
-            } catch (const std::exception &) {
-                raw->ok = false;
+                    raw->ok = result.ok;
+                    raw->error = result.error;
+                } catch (const std::exception &) {
+                    raw->ok = false;
 
-                raw->error = std::string(
-                    engine::i18n::tr(engine::i18n::key::scriptErrorSave));
-            }
+                    raw->error = std::string(
+                        engine::i18n::tr(engine::i18n::key::scriptErrorSave));
+                }
 
-            raw->finished.store(true, std::memory_order_release);
-        },
-        [] {});
+                raw->finished.store(true, std::memory_order_release);
+            },
+        .discard = [] {},
+    });
 
     if (!submitted) {
         game.script_package.reset();

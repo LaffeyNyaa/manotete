@@ -16,7 +16,9 @@ std::string shader_cache_directory() {
         return {};
     }
 
-    const std::string directory = platform::file::join(user, "cache/shaders");
+    const std::string directory =
+        platform::file::join({.directory = user, .name = "cache/shaders"});
+
     platform::file::make_dir(directory);
     return directory;
 }

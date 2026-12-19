@@ -7,6 +7,8 @@
 #include <iterator>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -35,8 +37,8 @@ using engine::ui::widget_key;
 namespace i18n = engine::i18n;
 namespace theme = engine::ui::theme;
 
-/** Parameters of one voice operation; the worker owns its copy so no job object
-    has to outlive it. */
+/// Parameters of one voice operation; the worker owns its copy so no job object
+/// has to outlive it.
 struct voice_call {
     std::string api_key;
     std::string voice_id;
@@ -45,13 +47,13 @@ struct voice_call {
     std::string_view screen;
     std::uint64_t session = 0;
 
-    /** Set when the worker died before posting its completion, so the dropped
-        job is at least recorded on the call that outlives it. */
+    /// Set when the worker died before posting its completion, so the dropped
+    /// job is at least recorded on the call that outlives it.
     bool dropped = false;
 };
 
-/** Result of one finished voice operation, handed back to the opening of the
-    screen that queued it. */
+/// Result of one finished voice operation, handed back to the opening of the
+/// screen that queued it.
 struct voice_completion {
     std::string_view screen;
     std::uint64_t session = 0;
@@ -60,26 +62,25 @@ struct voice_completion {
     std::vector<std::string> voice_ids;
 };
 
-/** Handoffs between a finished voice worker and the screen that queued it; the
-    worker runs on a background task, so the queue needs its own lock. */
-class voice_completion_queue {
-  public:
+/// Handoffs between a finished voice worker and the screen that queued it; the
+/// worker runs on a background task, so the queue needs its own lock.
+struct voice_completion_queue {
     void post(voice_completion completion) {
-        const std::scoped_lock lock(mutex_);
-        completions_.push_back(std::move(completion));
+        const std::scoped_lock lock(mutex);
+        completions.push_back(std::move(completion));
     }
 
     std::vector<voice_completion> take(std::string_view screen) {
         std::vector<voice_completion> taken;
 
-        const std::scoped_lock lock(mutex_);
+        const std::scoped_lock lock(mutex);
 
-        for (std::size_t index = 0; index < completions_.size();) {
-            if (completions_.at(index).screen == screen) {
-                taken.push_back(std::move(completions_.at(index)));
+        for (std::size_t index = 0; index < completions.size();) {
+            if (completions.at(index).screen == screen) {
+                taken.push_back(std::move(completions.at(index)));
 
-                completions_.erase(completions_.begin() +
-                                   static_cast<std::ptrdiff_t>(index));
+                completions.erase(completions.begin() +
+                                  static_cast<std::ptrdiff_t>(index));
             } else {
                 ++index;
             }
@@ -88,9 +89,8 @@ class voice_completion_queue {
         return taken;
     }
 
-  private:
-    std::mutex mutex_;
-    std::vector<voice_completion> completions_;
+    std::mutex mutex;
+    std::vector<voice_completion> completions;
 };
 
 voice_completion_queue &completion_queue() {
@@ -199,20 +199,23 @@ void submit_voice_job(core::state &game, voices value, voice_call call,
     pending->delete_operation = call.delete_operation;
     pending->delete_all_operation = call.delete_all_operation;
 
-    if (pool != nullptr && pool->submit(
-                               [pending] {
-                                   try {
-                                       run_voice_job(*pending);
-                                   } catch (const std::exception &) {
-                                       // The completion never reaches the
-                                       // screen, so the job is dropped instead
-                                       // of applying a half-built result; the
-                                       // catch body stays trivial so nothing
-                                       // throws from it.
-                                       pending->dropped = true;
-                                   }
-                               },
-                               [] {})) {
+    if (pool != nullptr && pool->submit({
+                               .work =
+                                   [pending] {
+                                       try {
+                                           run_voice_job(*pending);
+                                       } catch (const std::exception &) {
+                                           // The completion never reaches
+                                           // the screen, so the job is
+                                           // dropped instead of applying
+                                           // a half-built result; the
+                                           // catch body stays trivial so
+                                           // nothing throws from it.
+                                           pending->dropped = true;
+                                       }
+                                   },
+                               .discard = [] {},
+                           })) {
         return;
     }
 
@@ -243,8 +246,8 @@ rect model_box(const rect &content, float top, trailing_space model_trailing) {
     return box;
 }
 
-/** The label ids of the provider, model and key rows of one stage; the chat
-    stage labels them with its own chat keys. */
+/// The label ids of the provider, model and key rows of one stage; the chat
+/// stage labels them with its own chat keys.
 std::string_view provider_label_key(stage which) {
     if (which == stage::Tts) {
         return i18n::key::roomOnlineTtsProvider;
@@ -428,12 +431,12 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
     return drawn;
 }
 
-/** The panels of the two dropdowns run in a separate pass from the form's
-    buttons — the modal body draws the rows first and the panels last, over
-    every other control — and a press on one button must close the other field
-    before either panel animates. `dropdown_field` composites one button with
-    its own panel in a single call, so this pair keeps the raw
-    `dropdown_animated` split across `draw_form` and `draw_panels`. */
+/// The panels of the two dropdowns run in a separate pass from the form's
+/// buttons — the modal body draws the rows first and the panels last, over
+/// every other control — and a press on one button must close the other field
+/// before either panel animates. `dropdown_field` composites one button with
+/// its own panel in a single call, so this pair keeps the raw
+/// `dropdown_animated` split across `draw_form` and `draw_panels`.
 form_result draw_panels(frame_state &frame, const labels &options, stage which,
                         form value, const rect &content, float top,
                         trailing_space model_trailing, float opacity) {
@@ -450,15 +453,16 @@ form_result draw_panels(frame_state &frame, const labels &options, stage which,
 
     dropdown_state provider{
         .open = (*value.provider_open),
-        .selected = (*value.provider_index),
+        .selected = static_cast<std::size_t>(*value.provider_index),
     };
 
     result.provider_picked =
         dropdown_animated(frame, provider_id(which), provider_row.control,
-                          providers, provider, opacity) >= 0;
+                          providers, provider, opacity)
+            .has_value();
 
     *value.provider_open = provider.open;
-    *value.provider_index = provider.selected;
+    *value.provider_index = static_cast<int>(provider.selected.value_or(0));
 
     if (result.provider_picked) {
         if ((*value.provider_index) != previous_provider) {
@@ -472,15 +476,16 @@ form_result draw_panels(frame_state &frame, const labels &options, stage which,
 
     dropdown_state model{
         .open = (*value.model_open),
-        .selected = (*value.model_index),
+        .selected = static_cast<std::size_t>(*value.model_index),
     };
 
     result.model_picked =
         dropdown_animated(frame, model_id(which), model_control, models, model,
-                          opacity) >= 0;
+                          opacity)
+            .has_value();
 
     *value.model_open = model.open;
-    *value.model_index = model.selected;
+    *value.model_index = static_cast<int>(model.selected.value_or(0));
 
     return result;
 }
@@ -498,8 +503,10 @@ float list_height(std::size_t count) {
 }
 
 void reload(core::state &game, voices value, const std::string &key) {
-    const std::string resolved = engine::online::resolve_api_key(
-        std::string(engine::online::dashscope_provider_id), key);
+    const std::string resolved = engine::online::resolve_api_key({
+        .provider = engine::online::dashscope_provider_id,
+        .key = key,
+    });
 
     if (resolved != (*value.api_key)) {
         value.ids->clear();
@@ -650,7 +657,7 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
     style.font_size = theme::small_size;
     style.alpha = alpha;
 
-    std::size_t removed = SIZE_MAX;
+    std::optional<std::size_t> removed;
 
     for (std::size_t index = 0; index < value.ids->size(); ++index) {
         const rect row{
@@ -702,8 +709,8 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
         frame, scroll_id, box,
         {.content_height = rows_height, .offset = offset}, alpha);
 
-    if (removed != SIZE_MAX) {
-        remove(game, value, removed);
+    if (removed.has_value()) {
+        remove(game, value, *removed);
     }
 }
 } // namespace manotete::game::ui::online_config_fields

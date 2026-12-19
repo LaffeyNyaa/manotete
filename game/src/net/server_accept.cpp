@@ -1,20 +1,23 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <ranges>
 #include <utility>
+#include <vector>
 
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/net/accept_wait.h"
+#include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/voice_prep.h"
 
 namespace manotete::game::net {
 namespace {
-/** The reason one peer's own loading progress holds it back. */
+/// The reason one peer's own loading progress holds it back.
 accept_wait progress_reason(const server_peer &peer) {
     return accept_wait_progress_of({
         .ready = peer.ready,
@@ -23,8 +26,8 @@ accept_wait progress_reason(const server_peer &peer) {
     });
 }
 
-/** The first other peer whose progress still holds the room, or nullptr when
-    every other peer may enter. */
+/// The first other peer whose progress still holds the room, or nullptr when
+/// every other peer may enter.
 const server_peer *loading_peer(const server_state &state,
                                 std::uint32_t self_id) {
     for (const server_peer &peer : state.peers) {
@@ -40,15 +43,15 @@ const server_peer *loading_peer(const server_state &state,
     return nullptr;
 }
 
-/** What one client still waits for and which player blocks it. */
+/// What one client still waits for and which player blocks it.
 struct accept_view {
     accept_wait reason = accept_wait::None;
     std::uint32_t player = 0;
     std::uint32_t missing = 0;
 };
 
-/** The wait status of one client, measured against its own progress, then the
-    rest of the room, then its pending voice work. */
+/// The wait status of one client, measured against its own progress, then the
+/// rest of the room, then its pending voice work.
 accept_view view_of(server_state &state, server_peer &peer) {
     accept_view view;
     view.player = peer.id;
@@ -148,7 +151,9 @@ void send_cooldown(server_state &state, const server_peer &peer) {
             std::min<std::uint64_t>(remaining, server_chat_cooldown_ms));
     }
 
-    state.send(peer.id, msg::Cooldown, &cooldown, sizeof(cooldown));
+    std::vector<std::uint8_t> packet;
+    encode_cooldown_batch({&cooldown, 1}, packet);
+    state.send(peer.id, msg::Cooldown, packet.data(), packet.size());
 }
 
 bool accept_pending(const server_state &state) {
@@ -158,8 +163,8 @@ bool accept_pending(const server_state &state) {
 }
 
 namespace {
-/** Whether any waiting peer stands cleared at the voice gate right now, the
-    host's cue to refresh the room's runtime before accepting anybody. */
+/// Whether any waiting peer stands cleared at the voice gate right now, the
+/// host's cue to refresh the room's runtime before accepting anybody.
 bool is_gate_reachable(server_state &state) {
     return std::ranges::any_of(state.peers, [&state](const server_peer &peer) {
         return peer.hello && peer.entered && !peer.ingame &&
@@ -168,8 +173,8 @@ bool is_gate_reachable(server_state &state) {
     });
 }
 
-/** Reports one peer's wait status and accepts it once every check clears;
-    true means the peer just entered, so the caller has to refresh the room. */
+/// Reports one peer's wait status and accepts it once every check clears;
+/// true means the peer just entered, so the caller has to refresh the room.
 bool accept_ready_peer(server_state &state, std::int32_t spawn,
                        server_peer &peer, std::uint64_t now) {
     const accept_view view = view_of(state, peer);
@@ -203,12 +208,12 @@ bool accept_ready_peer(server_state &state, std::int32_t spawn,
     peer.info.expression = unique ? role->info.expression : 0;
     peer.info.stand = 0;
 
-    /** A player entering the middle of a playback joins it at once, so its
-        screen starts with the script instead of the room. */
+    // A player entering the middle of a playback joins it at once, so its
+    // screen starts with the script instead of the room.
     server_detail::script_send_state(state, peer.id);
 
-    /** An observer never speaks and never stands in a scene, so the bots
-        cannot perceive it and its entry is not announced to them. */
+    // An observer never speaks and never stands in a scene, so the bots
+    // cannot perceive it and its entry is not announced to them.
     if (!peer.observer) {
         bot_observe_join(state, server_detail::presence_name(peer.info));
     }

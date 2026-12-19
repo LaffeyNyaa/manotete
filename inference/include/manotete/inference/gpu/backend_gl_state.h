@@ -123,7 +123,7 @@ extern gl_get_integerv_t gl_get_integerv;
 extern gl_get_string_t gl_get_string;
 extern gl_get_stringi_t gl_get_stringi;
 
-/** EGL display, context and the buffers shared by every dispatch. */
+/// EGL display, context and the buffers shared by every dispatch.
 struct gpu_gl {
     EGLDisplay display;
     EGLContext context;
@@ -140,7 +140,7 @@ struct gl_buffer {
     GLuint name;
 };
 
-/** Makes the context current on a thread, flagging it lost when EGL says so. */
+/// Makes the context current on a thread, flagging it lost when EGL says so.
 bool gl_ensure_current(gpu_gl *gl);
 
 bool gl_backend_create(backend_state *state);

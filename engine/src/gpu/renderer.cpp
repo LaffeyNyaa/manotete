@@ -1,6 +1,9 @@
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -39,10 +42,10 @@ struct renderer::impl {
 };
 
 namespace {
-/** Leaves the cross-fade path off and its slot reading the transparent
-   fallback: the ui shader references both samplers whether or not a batch
-   blends, so even a frame that never cross-fades has to bind something where
-   its second image would go. */
+/// Leaves the cross-fade path off and its slot reading the transparent
+/// fallback: the ui shader references both samplers whether or not a batch
+/// blends, so even a frame that never cross-fades has to bind something where
+/// its second image would go.
 void clear_crossfade(backend &target, state &frame_state,
                      std::uintptr_t fallback_handle) {
     target.bind_texture(frame_state, crossfade_slot, fallback_handle);
@@ -73,8 +76,8 @@ renderer::renderer(const config &renderer_config)
 
     const std::array<std::uint8_t, 4> transparent = {0, 0, 0, 0};
 
-    impl_->fallback =
-        create_texture(texture_format::Rgba8, transparent.data(), 1, 1);
+    impl_->fallback = create_texture(texture_format::Rgba8, transparent.data(),
+                                     {.width = 1, .height = 1});
 
     if (impl_->fallback == texture_none) {
         throw std::runtime_error("failed to create the fallback texture");
@@ -100,8 +103,10 @@ SDL_Window *renderer::window() const { return impl_->window; }
 
 texture_id renderer::create_texture(texture_format format,
                                     const std::uint8_t *pixels,
-                                    std::uint32_t width, std::uint32_t height) {
+                                    pixel_size surface) {
     state &frame_state = impl_->frame_state;
+    const auto width = static_cast<std::uint32_t>(surface.width);
+    const auto height = static_cast<std::uint32_t>(surface.height);
 
     if (pixels == nullptr || width == 0 || height == 0) {
         return texture_none;
@@ -174,28 +179,23 @@ void renderer::update_texture(texture_format format, texture_id id,
         return;
     }
 
-    impl_->platform_backend->texture_update(
-        impl_->frame_state, slot->handle, format, region.x, region.y,
-        region.width, region.height, pixels);
+    impl_->platform_backend->texture_update(impl_->frame_state, slot->handle,
+                                            format, region, pixels);
 }
 
 texture_id renderer::texture_create_rgba8(const std::uint8_t *pixels,
-                                          std::uint32_t width,
-                                          std::uint32_t height) {
-    return create_texture(texture_format::Rgba8, pixels, width, height);
+                                          pixel_size surface) {
+    return create_texture(texture_format::Rgba8, pixels, surface);
 }
 
 texture_id renderer::texture_create_r8(const std::uint8_t *pixels,
-                                       std::uint32_t width,
-                                       std::uint32_t height) {
-    return create_texture(texture_format::R8, pixels, width, height);
+                                       pixel_size surface) {
+    return create_texture(texture_format::R8, pixels, surface);
 }
 
-void renderer::texture_update_r8(texture_id id, int x, int y,
-                                 std::uint32_t width, std::uint32_t height,
+void renderer::texture_update_r8(texture_id id, const texture_rect &region,
                                  const std::uint8_t *pixels) {
-    update_texture(texture_format::R8, id,
-                   {.x = x, .y = y, .width = width, .height = height}, pixels);
+    update_texture(texture_format::R8, id, region, pixels);
 }
 
 void renderer::texture_destroy(texture_id id) {
@@ -228,9 +228,8 @@ std::pair<int, int> renderer::texture_size(texture_id id) const {
     return {slot->width, slot->height};
 }
 
-void renderer::begin_frame(int pixel_width, int pixel_height) {
-    impl_->platform_backend->begin_frame(impl_->frame_state, pixel_width,
-                                         pixel_height);
+void renderer::begin_frame(pixel_size surface) {
+    impl_->platform_backend->begin_frame(impl_->frame_state, surface);
 
     clear_crossfade(*impl_->platform_backend, impl_->frame_state,
                     impl_->fallback_handle);
@@ -240,17 +239,15 @@ void renderer::present() {
     impl_->platform_backend->present(impl_->frame_state);
 }
 
-void renderer::draw_ui_prepare(int pixel_width, int pixel_height) {
-    impl_->platform_backend->use_frame(impl_->frame_state, pixel_width,
-                                       pixel_height);
+void renderer::draw_ui_prepare(pixel_size surface) {
+    impl_->platform_backend->use_frame(impl_->frame_state, surface);
 
     clear_crossfade(*impl_->platform_backend, impl_->frame_state,
                     impl_->fallback_handle);
 }
 
-bool renderer::capture_begin(int pixel_width, int pixel_height) {
-    return impl_->platform_backend->capture_begin(impl_->frame_state,
-                                                  pixel_width, pixel_height);
+bool renderer::capture_begin(pixel_size surface) {
+    return impl_->platform_backend->capture_begin(impl_->frame_state, surface);
 }
 
 bool renderer::capture_frame_begin() {
@@ -261,10 +258,10 @@ void renderer::capture_frame_end() {
     impl_->platform_backend->capture_frame_end(impl_->frame_state);
 }
 
-bool renderer::capture_read(std::vector<std::uint8_t> &pixels, int &width,
-                            int &height) {
+bool renderer::capture_read(std::vector<std::uint8_t> &pixels,
+                            pixel_size &surface) {
     return impl_->platform_backend->capture_read(impl_->frame_state, pixels,
-                                                 width, height);
+                                                 surface);
 }
 
 void renderer::capture_end() {
@@ -277,9 +274,8 @@ bool renderer::draw_ui_upload(const void *vertices, std::size_t vertex_bytes,
         impl_->frame_state, vertices, vertex_bytes, indices, index_bytes);
 }
 
-void renderer::draw_ui_pipeline(pipeline kind, int width, int height) {
-    impl_->platform_backend->use_pipeline(impl_->frame_state, kind, width,
-                                          height);
+void renderer::draw_ui_pipeline(pipeline kind, pixel_size surface) {
+    impl_->platform_backend->use_pipeline(impl_->frame_state, kind, surface);
 }
 
 void renderer::draw_ui_clip(std::span<const float> clip) {

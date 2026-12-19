@@ -19,9 +19,9 @@
 
 namespace manotete::game::net {
 namespace {
-/** Turns a guest away while the host has not reached its role cards, so nobody
-    can look into a room that is still being set up. The client turns the key
-    into its own language, the way it does for every rejection. */
+/// Turns a guest away while the host has not reached its role cards, so nobody
+/// can look into a room that is still being set up. The client turns the key
+/// into its own language, the way it does for every rejection.
 void reject_unopened_room(session &session_data, std::uint32_t peer_id) {
     server_peer *peer = peer_find(*session_data.server_state, peer_id);
 
@@ -39,8 +39,8 @@ void reject_unopened_room(session &session_data, std::uint32_t peer_id) {
     session_data.server_state->send(peer_id, msg::Reject, &reject,
                                     sizeof(reject));
 
-    /** The reason needs a moment on the wire before the peer goes: an immediate
-        disconnect discards the reliable packet ENet has not sent yet. */
+    // The reason needs a moment on the wire before the peer goes: an immediate
+    // disconnect discards the reliable packet ENet has not sent yet.
     peer->disconnect_at = SDL_GetTicks() + server_kick_delay_ms;
 
     engine::core::log_info(engine::i18n::key::logPlayerRejected, text.c_str());
@@ -100,8 +100,8 @@ void pump_upload_request(session &session_data) {
         session_data.upload_loading = false;
     }
 
-    /** The room moved on while the file was being read, so these bytes are no
-        longer wanted. */
+    // The room moved on while the file was being read, so these bytes are no
+    // longer wanted.
     if (!session_data.client || !session_data.upload_data.empty()) {
         return;
     }
@@ -129,8 +129,8 @@ void pump_upload_request(session &session_data) {
         return;
     }
 
-    /** The file changed after it was offered, so the room is told the new
-        content instead of receiving bytes that no longer match the catalog. */
+    // The file changed after it was offered, so the room is told the new
+    // content instead of receiving bytes that no longer match the catalog.
     engine::core::log_warning(engine::i18n::key::logResourceChanged,
                               job->rel.c_str());
 

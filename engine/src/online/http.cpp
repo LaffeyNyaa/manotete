@@ -14,8 +14,8 @@ namespace manotete::engine::online {
 namespace {
 constexpr long low_speed_limit_bytes_per_second = 1;
 
-/** The single libcurl seam: the options and info APIs are variadic by design,
-    so every call funnels through these typed wrappers. */
+/// The single libcurl seam: the options and info APIs are variadic by design,
+/// so every call funnels through these typed wrappers.
 template <typename T>
 void set_option(CURL *curl, CURLoption option, const T &value) {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) -- libcurl variadic
@@ -27,18 +27,19 @@ template <typename T> void query_info(CURL *curl, CURLINFO info, T *value) {
     curl_easy_getinfo(curl, info, value);
 }
 
-/** Process-wide curl runtime: one global init whose outcome every client
-    records, so a failed init never reaches an uninitialized transfer. */
-class curl_runtime {
-  public:
+/// Process-wide curl runtime: one global init whose outcome every client
+/// records, so a failed init never reaches an uninitialized transfer.
+struct curl_runtime {
     static const curl_runtime &instance() {
         static const curl_runtime runtime;
         return runtime;
     }
 
+    // initialized freezes the one global-init outcome: only the constructor
+    // writes it; every later user only reads it and no second instance is ever
+    // built.
     bool initialized;
 
-  private:
     curl_runtime()
         : initialized(curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK) {}
 };
@@ -79,8 +80,8 @@ std::size_t read_header(char *bytes, std::size_t size, std::size_t count,
     return total;
 }
 
-/** `CURLOPT_XFERINFOFUNCTION` target: libcurl pins this signature, so the four
-    byte counters stay as adjacent parameters instead of a bundled POD. */
+/// `CURLOPT_XFERINFOFUNCTION` target: libcurl pins this signature, so the four
+/// byte counters stay as adjacent parameters instead of a bundled POD.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 int check_progress(void *userdata, [[maybe_unused]] curl_off_t dltotal,
                    [[maybe_unused]] curl_off_t dlnow,
@@ -131,9 +132,8 @@ struct header_list_deleter {
 } // namespace
 
 struct http_client::impl {
-    /** The client carries the outcome of the process-wide init, so a client
-        built while curl failed to start never runs an uninitialized transfer.
-     */
+    /// The client carries the outcome of the process-wide init, so a client
+    /// built while curl failed to start never runs an uninitialized transfer.
     bool curl_ready = curl_runtime::instance().initialized;
 };
 
@@ -213,10 +213,10 @@ http_result http_client::send(
             return result;
         }
 
-        /* `curl_slist_append` hands back the head of the list it extended, so a
-           non-empty list keeps its head and only the first node is new:
-           adopting with a reset in the other case would free the list being
-           adopted. */
+        // `curl_slist_append` hands back the head of the list it extended, so a
+        // non-empty list keeps its head and only the first node is new:
+        // adopting with a reset in the other case would free the list being
+        // adopted.
         if (appended != headers.get()) {
             headers.reset(appended);
         }

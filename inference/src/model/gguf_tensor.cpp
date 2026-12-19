@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -77,8 +78,8 @@ constexpr std::array<type_entry, ggml_type_count> type_table =
 static_assert(static_cast<std::size_t>(ggml_type::Q2_0) < ggml_type_count,
               "ggml type table does not cover every declared type");
 
-/** The container window a tensor's data range is checked against, bundled so a
-    swapped offset and size cannot compile. */
+/// The container window a tensor's data range is checked against, bundled so a
+/// swapped offset and size cannot compile.
 struct tensor_bounds {
     std::uint64_t data_offset;
     std::uint64_t file_size;

@@ -52,11 +52,13 @@ void snapshot_plan(export_job_state &state, core::state &game) {
         const data::script_scene_entry &scene = script->scenes.at(scene_index);
 
         const bool map_scene_valid =
-            map != nullptr && scene.map_scene >= 0 &&
-            static_cast<std::size_t>(scene.map_scene) < map->scenes.size();
+            map != nullptr && scene.map_scene.has_value() &&
+            std::cmp_less(*scene.map_scene, map->scenes.size());
 
         const bool indoor_echo =
-            map_scene_valid && map->scenes.at(scene.map_scene).indoor_echo;
+            map_scene_valid &&
+            map->scenes.at(static_cast<std::size_t>(*scene.map_scene))
+                .indoor_echo;
 
         for (const data::script_line &line : scene.lines) {
             export_line out;

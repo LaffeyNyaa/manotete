@@ -40,8 +40,8 @@ std::string parent_directory_of(const std::string &path) {
     return slash == std::string::npos ? std::string() : path.substr(0, slash);
 }
 
-/** A missing source only degrades the recording, so it is never reported as a
-    file failure that would open the shared error dialog. */
+/// A missing source only degrades the recording, so it is never reported as a
+/// file failure that would open the shared error dialog.
 void warn_missing(const std::string &rel) {
     const std::string reason = localized(keys::scriptErrorAsset);
 
@@ -56,42 +56,40 @@ void warn_copy_failed(const std::string &rel) {
                               detail.c_str());
 }
 
-/** The asset-relative path the resource store registered for each local path,
-    built once per recording so every lookup costs a hash instead of a scan. */
-class asset_index {
-  public:
+/// The asset-relative path the resource store registered for each local path,
+/// built once per recording so every lookup costs a hash instead of a scan.
+struct asset_index {
     explicit asset_index(const net::session &session) {
         if (session.resources == nullptr) {
             return;
         }
 
-        rel_by_path_.reserve(session.resources->entries().size() +
-                             session.owned.size());
+        rel_by_path.reserve(session.resources->entries().size() +
+                            session.owned.size());
 
         for (const net::resource_entry &entry : session.resources->entries()) {
             if (entry.available && !entry.rel.empty()) {
-                rel_by_path_.emplace(entry.path, entry.rel);
+                rel_by_path.emplace(entry.path, entry.rel);
             }
         }
 
         for (const net::owned_resource &owned : session.owned) {
             if (!owned.rel.empty()) {
-                rel_by_path_.emplace(owned.path, owned.rel);
+                rel_by_path.emplace(owned.path, owned.rel);
             }
         }
     }
 
     [[nodiscard]] const std::string *find(const std::string &path) const {
-        const auto found = rel_by_path_.find(path);
-        return found == rel_by_path_.end() ? nullptr : &found->second;
+        const auto found = rel_by_path.find(path);
+        return found == rel_by_path.end() ? nullptr : &found->second;
     }
 
-  private:
-    std::unordered_map<std::string, std::string> rel_by_path_;
+    std::unordered_map<std::string, std::string> rel_by_path;
 };
 
-/** The asset-relative path the resource store registered for a local path;
-    empty when the path never passed through the store. */
+/// The asset-relative path the resource store registered for a local path;
+/// empty when the path never passed through the store.
 std::string stored_rel(const asset_index &index, const std::string &path) {
     if (path.empty()) {
         return {};
@@ -116,8 +114,8 @@ void add_copy(std::vector<asset_copy> &copies,
     copies.push_back(asset_copy{.source = source, .rel = rel});
 }
 
-/** Stores one map asset under its store path, or under a name derived from the
-    map id and the source file name when the store does not know it. */
+/// Stores one map asset under its store path, or under a name derived from the
+/// map id and the source file name when the store does not know it.
 std::string add_map_asset(const asset_index &index, const std::string &map_id,
                           const std::string &source,
                           std::vector<asset_copy> &copies,
@@ -178,8 +176,8 @@ net::message_room_state initial_room_state(const net::session &session) {
 
     const auto fish_flag = static_cast<std::uint8_t>(fish_online ? 1 : 0);
 
-    /** A joined client never receives the host's provider config, so only the
-        room snapshots tell it whether the room speaks through Fish. */
+    // A joined client never receives the host's provider config, so only the
+    // room snapshots tell it whether the room speaks through Fish.
     snapshot.voice_fish = session.room_state_seen
                               ? session.last_room_state.voice_fish
                               : fish_flag;
@@ -193,8 +191,8 @@ net::message_room_state initial_room_state(const net::session &session) {
 
     const auto tone_flag = static_cast<std::uint8_t>(tone_online ? 1 : 0);
 
-    /** A joined client never receives the host's provider config, so only the
-        room snapshots tell it the backend's delivery capability. */
+    // A joined client never receives the host's provider config, so only the
+    // room snapshots tell it the backend's delivery capability.
     snapshot.voice_tone = session.room_state_seen
                               ? session.last_room_state.voice_tone
                               : tone_flag;
@@ -346,7 +344,7 @@ void copy_asset(const std::string &recording_directory,
 
     make_directories(parent_directory_of(target));
 
-    if (!file::copy_stream(copy.source, target)) {
+    if (!file::copy_stream({.source = copy.source, .destination = target})) {
         warn_copy_failed(copy.rel);
     }
 }

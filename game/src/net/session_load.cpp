@@ -1,15 +1,21 @@
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <exception>
 #include <format>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include <SDL3/SDL.h>
 #include <nlohmann/json.hpp>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
@@ -60,23 +66,44 @@ owned_resource *owned_add(session &session_data,
                           engine::core::const_byte_span hash,
                           std::string_view rel, std::string_view path,
                           resource_kind kind, std::uint32_t owner) {
-    for (owned_resource &owned : session_data.owned) {
-        if (owned.rel != rel) {
-            continue;
-        }
+    const std::string key(rel);
+    const auto recorded = session_data.owned_rel_rows.find(key);
 
-        /** A file offered again after its contents changed has to be served
-            under its new digest, or the upload request that arrives for the
-            new hash finds nothing here and the room waits forever. */
+    const auto rel_hit = [&path, &kind, &owner, &hash, &session_data](
+                             std::size_t index, owned_resource &owned) {
+        // A file offered again after its contents changed has to be served
+        // under its new digest, or the upload request that arrives for the
+        // new hash finds nothing here and the room waits forever.
         if (!hash_equals(std::as_bytes(std::span(owned.hash)), hash)) {
             hash_store(hash, owned.hash);
             owned.path.assign(path);
+
+            session_data.owned_hash_rows.insert_or_assign(digest_key(hash),
+                                                          index);
         }
 
         owned.kind = static_cast<std::uint8_t>(kind);
         owned.owner = owner;
 
         return &owned;
+    };
+
+    if (recorded != session_data.owned_rel_rows.end() &&
+        recorded->second < session_data.owned.size()) {
+        owned_resource &owned = session_data.owned.at(recorded->second);
+
+        if (owned.rel == rel) {
+            return rel_hit(recorded->second, owned);
+        }
+    }
+
+    for (std::size_t index = 0; index < session_data.owned.size(); ++index) {
+        owned_resource &owned = session_data.owned.at(index);
+
+        if (owned.rel == rel) {
+            session_data.owned_rel_rows.insert_or_assign(key, index);
+            return rel_hit(index, owned);
+        }
     }
 
     owned_resource owned;
@@ -86,26 +113,66 @@ owned_resource *owned_add(session &session_data,
     owned.kind = static_cast<std::uint8_t>(kind);
     owned.owner = owner;
     session_data.owned.push_back(std::move(owned));
+
+    const std::size_t row = session_data.owned.size() - 1;
+    session_data.owned_rel_rows.insert_or_assign(key, row);
+    session_data.owned_hash_rows.emplace(digest_key(hash), row);
+
     return &session_data.owned.back();
 }
 
 const owned_resource *owned_find_hash(const session &session_data,
                                       engine::core::const_byte_span hash) {
-    const auto found = std::ranges::find_if(
-        session_data.owned, [hash](const owned_resource &owned) {
-            return hash_equals(std::as_bytes(std::span(owned.hash)), hash);
-        });
+    const std::string key = digest_key(hash);
 
-    return found != session_data.owned.end() ? &*found : nullptr;
+    const auto recorded = session_data.owned_hash_rows.find(key);
+
+    if (recorded != session_data.owned_hash_rows.end() &&
+        recorded->second < session_data.owned.size()) {
+        const owned_resource &owned = session_data.owned.at(recorded->second);
+
+        if (hash_equals(std::as_bytes(std::span(owned.hash)), hash)) {
+            return &owned;
+        }
+    }
+
+    for (std::size_t index = 0; index < session_data.owned.size(); ++index) {
+        const owned_resource &owned = session_data.owned.at(index);
+
+        if (hash_equals(std::as_bytes(std::span(owned.hash)), hash)) {
+            session_data.owned_hash_rows.emplace(key, index);
+            return &owned;
+        }
+    }
+
+    return nullptr;
 }
 
 const owned_resource *owned_find_rel(const session &session_data,
                                      std::string_view rel) {
-    const auto found = std::ranges::find_if(
-        session_data.owned,
-        [&rel](const owned_resource &owned) { return owned.rel == rel; });
+    const std::string key(rel);
 
-    return found != session_data.owned.end() ? &*found : nullptr;
+    const auto recorded = session_data.owned_rel_rows.find(key);
+
+    if (recorded != session_data.owned_rel_rows.end() &&
+        recorded->second < session_data.owned.size()) {
+        const owned_resource &owned = session_data.owned.at(recorded->second);
+
+        if (owned.rel == rel) {
+            return &owned;
+        }
+    }
+
+    for (std::size_t index = 0; index < session_data.owned.size(); ++index) {
+        const owned_resource &owned = session_data.owned.at(index);
+
+        if (owned.rel == rel) {
+            session_data.owned_rel_rows.insert_or_assign(key, index);
+            return &owned;
+        }
+    }
+
+    return nullptr;
 }
 
 void release_character(session &session_data, session_player &player) {
@@ -128,8 +195,8 @@ void release_character(session &session_data, session_player &player) {
 void map_clear(session_map &map_data) { map_data = session_map{}; }
 
 namespace {
-/** Reads one string member of a JSON object; reports whether the field was
-    there, so callers keep their own default when it is not. */
+/// Reads one string member of a JSON object; reports whether the field was
+/// there, so callers keep their own default when it is not.
 bool json_string(const json &object, std::string_view key, std::string *out) {
     const auto found = object.find(key);
 
@@ -198,8 +265,8 @@ bool json_bool(const json &object, std::string_view key,
     return true;
 }
 
-/** One scene document: name, floor image, standing spot, echo flag, linked
-    music and the neighbours walking allows. */
+/// One scene document: name, floor image, standing spot, echo flag, linked
+/// music and the neighbours walking allows.
 void load_map_scene(session &session_data, const json &item) {
     session_scene target;
 
@@ -262,8 +329,8 @@ void load_map_scenes(session &session_data, const json &root) {
     }
 }
 
-/** One music document: only tracks carrying both an id and a path enter the
-    table, and the gain is clamped on read exactly as the editor clamps it. */
+/// One music document: only tracks carrying both an id and a path enter the
+/// table, and the gain is clamped on read exactly as the editor clamps it.
 void load_map_music(session &session_data, const json &item) {
     std::string id;
     std::string rel;
@@ -337,10 +404,18 @@ bool map_load(session &session_data) {
     map_clear(session_data.map);
     session_data.map.id = session_data.map_id;
     session_data.map.name = session_data.map_name;
-    session_data.map.spawn_scene = -1;
+    session_data.map.spawn_scene = std::nullopt;
 
     json_string(root, "name", &session_data.map.name);
-    json_int(root, "spawn_scene", &session_data.map.spawn_scene);
+
+    // -1 is the wire and old-save contract value for "no spawn scene".
+    std::int32_t spawn_scene = data::no_spawn_scene_value;
+
+    json_int(root, "spawn_scene", &spawn_scene);
+
+    if (spawn_scene >= 0) {
+        session_data.map.spawn_scene = spawn_scene;
+    }
 
     std::string thumbnail;
 
@@ -360,7 +435,7 @@ bool map_load(session &session_data) {
     return session_data.map_loaded;
 }
 
-/** Overwrites only the color channels the document actually names. */
+/// Overwrites only the color channels the document actually names.
 void apply_parsed_color(const character_json &parsed,
                         session_character &character_data) {
     if (!parsed.color) {
@@ -374,8 +449,8 @@ void apply_parsed_color(const character_json &parsed,
     }
 }
 
-/** Lays the parsed document over the wire identity: name, color, gender and
-    the sample voice, each only where the document carries it. */
+/// Lays the parsed document over the wire identity: name, color, gender and
+/// the sample voice, each only where the document carries it.
 void apply_character_json(session &session_data, session_player &player,
                           const character_json &parsed) {
     session_character &character_data = player.character;
@@ -415,7 +490,7 @@ void apply_character_json(session &session_data, session_player &player,
     }
 }
 
-/** Copies the presets over, stopping at the runtime cap the editor enforces. */
+/// Copies the presets over, stopping at the runtime cap the editor enforces.
 void apply_parsed_presets(session &session_data, const session_player &player,
                           const character_json &parsed,
                           session_character &character_data) {
@@ -442,9 +517,9 @@ void apply_parsed_presets(session &session_data, const session_player &player,
     }
 }
 
-/** Copies the expressions over and resolves each sprite against its provider's
-    catalog. An expression whose document names no framing predates the
-    per-expression flag and inherits the character-level one. */
+/// Copies the expressions over and resolves each sprite against its provider's
+/// catalog. An expression whose document names no framing predates the
+/// per-expression flag and inherits the character-level one.
 void apply_parsed_expressions(const session &session_data,
                               const session_player &player,
                               const character_json &parsed,
@@ -546,8 +621,8 @@ void resolve_character(session &session_data, session_player &player) {
     }
 }
 
-/** Keeps the channels the three-slot color array actually carries; a partial
-    array still counts as a color, the rest keeps the caller's default. */
+/// Keeps the channels the three-slot color array actually carries; a partial
+/// array still counts as a color, the rest keeps the caller's default.
 void parse_color_array(const json &color, character_json &parsed) {
     character_color_json parsed_color;
 

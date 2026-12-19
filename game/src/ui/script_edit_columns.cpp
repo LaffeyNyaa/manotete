@@ -57,8 +57,8 @@ float left_content_height(core::state &game) {
            (static_cast<float>(actors) * actor_card_band_height());
 }
 
-/** The music labels of the script's bound map, shared with the popup and
-    rebuilt only when the map or the language changes. */
+/// The music labels of the script's bound map, shared with the popup and
+/// rebuilt only when the map or the language changes.
 std::shared_ptr<const std::vector<std::string>>
 cached_music_options(script_state &view, core::state &game) {
     const data::map *map = bound_map(game);
@@ -118,8 +118,8 @@ int music_selected(core::state &game, const data::script_line *line) {
     return index.has_value() ? static_cast<int>(*index) + 1 : 0;
 }
 
-/** The scene labels of the script's bound map, shared with the popup and
-    rebuilt only when the map or the language changes. */
+/// The scene labels of the script's bound map, shared with the popup and
+/// rebuilt only when the map or the language changes.
 std::shared_ptr<const std::vector<std::string>>
 cached_scene_options(script_state &view, core::state &game) {
     const data::map *map = bound_map(game);
@@ -166,16 +166,16 @@ int scene_selected(core::state &game) {
     const data::script_scene_entry *scene = selected_scene(game);
     const data::map *map = bound_map(game);
 
-    if (scene == nullptr || map == nullptr || scene->map_scene < 0 ||
-        static_cast<std::size_t>(scene->map_scene) >= map->scenes.size()) {
+    if (scene == nullptr || map == nullptr || !scene->map_scene.has_value() ||
+        static_cast<std::size_t>(*scene->map_scene) >= map->scenes.size()) {
         return 0;
     }
 
-    return scene->map_scene;
+    return *scene->map_scene;
 }
 
-/** The character labels of the speaker dropdown, shared with its popup and
-    rebuilt only when the character list or the language changes. */
+/// The character labels of the speaker dropdown, shared with its popup and
+/// rebuilt only when the character list or the language changes.
 std::shared_ptr<const std::vector<std::string>>
 cached_speaker_options(script_state &view, core::state &game) {
     const std::vector<data::character> &characters = game.data->characters();
@@ -214,7 +214,7 @@ int speaker_selected(core::state &game, const data::script_line *line) {
     return static_cast<int>(found - characters.begin()) + 1;
 }
 
-/** The label and dropdown boxes of one props row. */
+/// The label and dropdown boxes of one props row.
 struct props_row {
     rect label;
     rect box;
@@ -235,8 +235,8 @@ props_row props_row_boxes(const rect &content, float y) {
     };
 }
 
-/** The scene music row; picking a track also plays it so the editor previews
-    the scene the way the stage would. */
+/// The scene music row; picking a track also plays it so the editor previews
+/// the scene the way the stage would.
 void draw_music_row(core::state &game, frame_state &frame, const rect &view,
                     script_state &state, const data::script_line *line,
                     const rect &content, float y, const text_style &label_style,
@@ -286,8 +286,8 @@ void draw_music_row(core::state &game, frame_state &frame, const rect &view,
     }
 }
 
-/** The map scene the line's scene entry points at; disabled while the bound map
-    has no scenes. */
+/// The map scene the line's scene entry points at; disabled while the bound map
+/// has no scenes.
 void draw_scene_row(core::state &game, frame_state &frame, const rect &view,
                     script_state &state, const rect &content, float y,
                     const text_style &label_style, float alpha) {
@@ -383,8 +383,8 @@ void draw_speaker_row(core::state &game, frame_state &frame, const rect &view,
     }
 }
 
-/** The dialogue text caption and its editor, the last row of the props block;
-    the editor is disabled while a preview owns the text. */
+/// The dialogue text caption and its editor, the last row of the props block;
+/// the editor is disabled while a preview owns the text.
 void draw_dialogue_text_row(core::state &game, frame_state &frame,
                             script_state &state, data::script_line *line,
                             float alpha, const rect &content, float &y) {

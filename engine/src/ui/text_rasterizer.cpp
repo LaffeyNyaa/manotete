@@ -25,7 +25,7 @@ constexpr std::uint32_t missing_codepoint = 0x003FU;
 } // namespace
 
 struct text_rasterizer::impl {
-    /** One opened face with the vertical metrics read once at the bake size. */
+    /// One opened face with the vertical metrics read once at the bake size.
     struct slot {
         FT_Face face = nullptr;
         float ascent = 0.0F;
@@ -34,8 +34,8 @@ struct text_rasterizer::impl {
 
     FT_Library library = nullptr;
 
-    /** Kept alive because every face reads its glyphs straight out of the
-        shared bytes instead of a private copy. */
+    /// Kept alive because every face reads its glyphs straight out of the
+    /// shared bytes instead of a private copy.
     std::shared_ptr<const font_set> fonts;
 
     std::vector<slot> slots;
@@ -117,15 +117,15 @@ struct text_rasterizer::impl {
         return body;
     }
 
-    /** A resolved bake target: the face to draw from and the glyph index
-        inside it. */
+    /// A resolved bake target: the face to draw from and the glyph index
+    /// inside it.
     struct face_glyph {
         FT_Face face = nullptr;
         FT_UInt index = 0;
     };
 
-    /** Picks the face that shows `codepoint`, preferring the fallback face for
-        a glyph the requested one lacks. */
+    /// Picks the face that shows `codepoint`, preferring the fallback face for
+    /// a glyph the requested one lacks.
     [[nodiscard]] std::optional<face_glyph>
     resolve(font_face face, std::uint32_t codepoint) const {
         const std::optional<std::size_t> selected = slot_for(face);

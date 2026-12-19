@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -22,14 +23,14 @@
 
 namespace manotete::engine::gpu {
 namespace {
-/** Marks the cached programs as belonging to this backend; a view because the
-    fingerprint hashes it and the metadata compares against it, both without
-    copying. */
+/// Marks the cached programs as belonging to this backend; a view because the
+/// fingerprint hashes it and the metadata compares against it, both without
+/// copying.
 constexpr std::string_view shader_cache_format = "manoteteglsl2";
 
-/** Reads one whitespace-separated integer from the front of `source`, advancing
-    it past the consumed digits; the cache metadata is machine-written, so a
-    malformed line is simply treated as a miss. */
+/// Reads one whitespace-separated integer from the front of `source`, advancing
+/// it past the consumed digits; the cache metadata is machine-written, so a
+/// malformed line is simply treated as a miss.
 template <typename Number>
 bool read_number(std::string_view &source, Number &value, int base) {
     const std::size_t start = source.find_first_not_of(" \t\n\r");
@@ -102,7 +103,7 @@ std::uint64_t gl_program_cache::impl::fingerprint(gl::functions &api) const {
 
 bool gl_program_cache::impl::read_meta(std::uint64_t identity,
                                        unsigned int &format, int &length) {
-    const std::string path = platform::file::join(directory, "program.meta");
+    const std::string path = platform::file::join({directory, "program.meta"});
 
     std::string meta;
 
@@ -135,7 +136,7 @@ std::optional<std::vector<std::uint8_t>>
 gl_program_cache::impl::read_binary(int length) {
     try {
         std::vector<std::uint8_t> binary = platform::file::read(
-            platform::file::join(directory, "program.bin"));
+            platform::file::join({directory, "program.bin"}));
 
         if (binary.size() != static_cast<std::size_t>(length)) {
             return std::nullopt;
@@ -214,7 +215,7 @@ void gl_program_cache::impl::store(gl::functions &api, std::uint32_t program) {
         return;
     }
 
-    if (!platform::file::write(platform::file::join(directory, "program.bin"),
+    if (!platform::file::write(platform::file::join({directory, "program.bin"}),
                                binary.data(),
                                static_cast<std::size_t>(written))) {
         return;
@@ -224,8 +225,8 @@ void gl_program_cache::impl::store(gl::functions &api, std::uint32_t program) {
         std::format("{} {:016x} {} {}\n", shader_cache_format, fingerprint(api),
                     format, written);
 
-    platform::file::write_text(platform::file::join(directory, "program.meta"),
-                               meta);
+    platform::file::write_text(
+        platform::file::join({directory, "program.meta"}), meta);
 }
 
 gl_program_cache::gl_program_cache(std::string directory)

@@ -48,8 +48,8 @@ bool illegal_file_name_character(unsigned char value) {
     }
 }
 
-/** A proposed path component and the stand-in when it sanitizes away; bundled
-    so a swapped pair cannot compile. */
+/// A proposed path component and the stand-in when it sanitizes away; bundled
+/// so a swapped pair cannot compile.
 struct component_text {
     std::string_view value;
     std::string_view fallback;
@@ -88,10 +88,10 @@ template <int Width> std::string pad_number(std::int64_t value) {
     return text;
 }
 
-/** The lock files of one recording directory. Listed through the filesystem
-    iterator instead of the shared glob because a sweep has to see a name that
-    starts with a dot: trusting what a glob decides about hidden entries would
-    silently unlock every recording the glob hides. */
+/// The lock files of one recording directory. Listed through the filesystem
+/// iterator instead of the shared glob because a sweep has to see a name that
+/// starts with a dot: trusting what a glob decides about hidden entries would
+/// silently unlock every recording the glob hides.
 std::vector<std::string> lock_names(const std::string &directory) {
     std::vector<std::string> found;
     std::error_code error;
@@ -115,24 +115,23 @@ std::vector<std::string> lock_names(const std::string &directory) {
     return found;
 }
 
-/** Memoizes this process's lock identity in the small state class the project
-    uses in place of a bare mutable file-scope static. */
-class activity_identity {
-  public:
+/// Memoizes this process's lock identity in the small state class the project
+/// uses in place of a bare mutable file-scope static.
+struct activity_identity {
     static std::string_view token();
 
-  private:
-    std::string token_ = file::random_token(8);
+    std::string identity_token = file::random_token(8);
 };
 
 std::string_view activity_identity::token() {
     static const activity_identity instance;
-    return instance.token_;
+    return instance.identity_token;
 }
 } // namespace
 
 std::string recordings_root(const std::string &user_dir) {
-    return engine::platform::file::join(user_dir, recordings_directory_name);
+    return engine::platform::file::join(
+        {.directory = user_dir, .name = recordings_directory_name});
 }
 
 std::string recording_name(const recording_labels &labels,
@@ -202,7 +201,8 @@ std::string claim_recording_directory(const std::string &root,
     for (std::uint64_t index = 1; index <= max_name_claims; ++index) {
         const std::string candidate = numbered_recording_name(base, index);
 
-        if (file::make_dir_exclusive(file::join(root, candidate))) {
+        if (file::make_dir_exclusive(
+                file::join({.directory = root, .name = candidate}))) {
             return candidate;
         }
     }
@@ -225,7 +225,7 @@ std::string entry_name(std::string_view path) {
 }
 
 std::string trash_directory(std::string_view root) {
-    return file::join(root, trash_directory_name);
+    return file::join({.directory = root, .name = trash_directory_name});
 }
 
 std::string trash_entry_name(const trash_label &label) {
@@ -249,8 +249,10 @@ bool trash_recording(const trash_request &request) {
         .token = file::random_token(8),
     });
 
-    return file::rename(std::string(request.directory),
-                        file::join(trash, entry));
+    return file::rename({
+        .source = request.directory,
+        .destination = file::join({.directory = trash, .name = entry}),
+    });
 }
 
 void sweep_trash(const std::string &root) {
@@ -258,7 +260,8 @@ void sweep_trash(const std::string &root) {
 
     for (const std::string &name :
          file::entries(trash, "*", file::entry_filter::All)) {
-        const std::string entry = file::join(trash, name);
+        const std::string entry =
+            file::join({.directory = trash, .name = name});
 
         if (file::is_directory(entry)) {
             file::remove_tree_quiet(entry);
@@ -282,7 +285,7 @@ activity_claim take_activity_claim(const std::string &directory,
     const std::string name =
         std::string(lock_file_prefix) + std::string(activity_owner_token());
 
-    claim.lock_path = file::join(directory, name);
+    claim.lock_path = file::join({.directory = directory, .name = name});
     claim.next_beat = now_ticks + lock_beat_ms;
     return claim;
 }
@@ -296,9 +299,9 @@ bool activity_beat_due(activity_claim &claim, std::uint64_t now_ticks) {
     return true;
 }
 
-/* Lock bookkeeping runs on background workers that must not throw: a beat that
-   never lands only costs the staleness window, so an allocation failure here is
-   swallowed rather than escaping the worker that carries it. */
+// Lock bookkeeping runs on background workers that must not throw: a beat that
+// never lands only costs the staleness window, so an allocation failure here is
+// swallowed rather than escaping the worker that carries it.
 void write_activity_lock(const activity_claim &claim) noexcept {
     try {
         const std::string text =
@@ -331,9 +334,9 @@ bool activity_recent(const activity_clock &clock, std::int64_t written_ms) {
 }
 
 namespace {
-/** SDL reports path timestamps in nanoseconds since the epoch, while lock and
-    journal freshness is weighed against the wall clock in milliseconds; reading
-    through this keeps that unit choice in one place. */
+/// SDL reports path timestamps in nanoseconds since the epoch, while lock and
+/// journal freshness is weighed against the wall clock in milliseconds; reading
+/// through this keeps that unit choice in one place.
 constexpr std::int64_t time_ns_per_ms = 1'000'000;
 
 std::optional<std::int64_t> modified_ms(const std::string &path) {
@@ -352,21 +355,23 @@ bool recording_locked(const std::string &directory) {
 
     return std::ranges::any_of(
         lock_names(directory), [&](const std::string &name) {
-            const std::string lock = file::join(directory, name);
+            const std::string lock =
+                file::join({.directory = directory, .name = name});
+
             const std::optional<std::int64_t> stamp = modified_ms(lock);
 
-            /* A lock the reader cannot weigh at all
-               came from someone who is certainly still
-               holding the recording. */
+            // A lock the reader cannot weigh at all
+            // came from someone who is certainly still
+            // holding the recording.
             if (!stamp.has_value() || activity_recent(clock, *stamp)) {
                 return true;
             }
 
-            /* A lock nobody rewrote belongs to a window
-               that died without releasing it, and taking
-               it away here keeps a crash from littering
-               every recording it touched with a file no
-               reader believes any more. */
+            // A lock nobody rewrote belongs to a window
+            // that died without releasing it, and taking
+            // it away here keeps a crash from littering
+            // every recording it touched with a file no
+            // reader believes any more.
             file::remove_quiet(lock);
 
             return false;
@@ -374,12 +379,12 @@ bool recording_locked(const std::string &directory) {
 }
 
 bool recording_being_written(const std::string &directory) {
-    if (file::exists(file::join(directory, done_name))) {
+    if (file::exists(file::join({.directory = directory, .name = done_name}))) {
         return false;
     }
 
     const std::optional<std::int64_t> journal =
-        modified_ms(file::join(directory, events_name));
+        modified_ms(file::join({.directory = directory, .name = events_name}));
 
     return journal.has_value() &&
            activity_recent({.now_ms = wall_clock_ms()}, *journal);

@@ -33,8 +33,8 @@ int typing_frames(std::size_t codepoints, int frame_rate) {
                                                export_typing_speed)));
 }
 
-/** The per-frame walk of the line scheduler: every field is the state one frame
-    advances, split so each rule reads on its own. */
+/// The per-frame walk of the line scheduler: every field is the state one frame
+/// advances, split so each rule reads on its own.
 struct timeline_walk {
     const export_plan *plan = nullptr;
     const std::vector<double> *voice_seconds = nullptr;
@@ -63,12 +63,13 @@ struct timeline_walk {
     bool voice_mode = false;
     bool voice_finished = false;
 
-    /** Runs one frame of the scheduler and returns the final frame count. */
+    /// Runs one frame of the scheduler and returns the final frame count.
     int run() {
         while (line_index < plan->lines.size()) {
             tick_voice();
 
-            const int scene = plan->lines.at(line_index).script_scene;
+            const std::optional<int> scene =
+                plan->lines.at(line_index).script_scene;
 
             if (!typer_line || *typer_line != line_index) {
                 reset_line();
@@ -144,8 +145,8 @@ struct timeline_walk {
             typing_frames(engine::core::utf8_count(line.text), frame_rate);
     }
 
-    /** Scene fade bookkeeping; true when the fade still hides the line. */
-    bool step_fade(int scene) {
+    /// Scene fade bookkeeping; true when the fade still hides the line.
+    bool step_fade(std::optional<int> scene) {
         if (fade == fade_state::None && shown_scene && scene != *shown_scene) {
             fade = fade_state::In;
             line_fade_frames = 0;
@@ -181,7 +182,7 @@ struct timeline_walk {
         return false;
     }
 
-    /** The line's first visible frame: record it and arm its voice. */
+    /// The line's first visible frame: record it and arm its voice.
     void begin_line() {
         played = true;
         typer_frames = 0;
@@ -213,7 +214,7 @@ struct timeline_walk {
         }
     }
 
-    /** Voice-driven hold: the line stays until its voice and typing finish. */
+    /// Voice-driven hold: the line stays until its voice and typing finish.
     walk_step advance_voice_gate() {
         if (!voice_finished || !typer_complete) {
             return walk_step::Repeat;
@@ -227,7 +228,7 @@ struct timeline_walk {
         return walk_step::Repeat;
     }
 
-    /** Delay hold: the line stays until the reader had its pause. */
+    /// Delay hold: the line stays until the reader had its pause.
     walk_step advance_delay_gate() {
         ++delay_frame_count;
 

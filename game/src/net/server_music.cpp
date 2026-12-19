@@ -2,10 +2,12 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -20,18 +22,18 @@
 
 namespace manotete::game::net {
 namespace {
-/** What a probe holds until the worker answers; afterwards the slot holds the
-    track length in milliseconds, or zero when the file could not be read. */
+/// What a probe holds until the worker answers; afterwards the slot holds the
+/// track length in milliseconds, or zero when the file could not be read.
 constexpr std::uint64_t probe_open = std::numeric_limits<std::uint64_t>::max();
 
-/** How long a room that came up without a playlist waits before looking again.
-    The room opens before its map finishes loading, so the playlist is unknown
-    rather than empty at that moment; the wait is short because a map that
-    carries tracks should start within a few frames of arriving. */
+/// How long a room that came up without a playlist waits before looking again.
+/// The room opens before its map finishes loading, so the playlist is unknown
+/// rather than empty at that moment; the wait is short because a map that
+/// carries tracks should start within a few frames of arriving.
 constexpr std::uint64_t playlist_retry_interval_ms = 250;
 
-/** Abandons the probe in flight, so its late answer is never taken for the next
-    request's. */
+/// Abandons the probe in flight, so its late answer is never taken for the next
+/// request's.
 void discard_probe(server_state &state) {
     state.music_probe_token += 1;
 
@@ -45,8 +47,8 @@ void report_probe_failure(std::string_view path) {
     engine::core::log_warning(engine::i18n::key::logUnexpectedError, path);
 }
 
-/** Whether the track at `index` can actually be played: a playlist entry whose
-    file never arrived would otherwise be selected and heard as silence. */
+/// Whether the track at `index` can actually be played: a playlist entry whose
+/// file never arrived would otherwise be selected and heard as silence.
 bool track_available(const play::map &map_data, std::size_t index) {
     return index < map_data.musics.size() &&
            !map_data.musics.at(index).path.empty() &&
@@ -65,9 +67,9 @@ first_available(const std::vector<std::size_t> &playlist,
     return {};
 }
 
-/** The next playable track after `after`, wrapping to the start of the playlist
-    once; clients resolve the same ordinals out of their own copy of the map, so
-    nothing but the ordinal travels. */
+/// The next playable track after `after`, wrapping to the start of the playlist
+/// once; clients resolve the same ordinals out of their own copy of the map, so
+/// nothing but the ordinal travels.
 std::optional<std::size_t>
 next_available(const std::vector<std::size_t> &playlist,
                const play::map &map_data, std::size_t after) {
@@ -82,11 +84,11 @@ next_available(const std::vector<std::size_t> &playlist,
     return {};
 }
 
-/** Measures the track at `map_index` on the hashing pool. The clock stays
-    stopped until the answer arrives, so a track is never given time its file
-   did not define and the switch to the next one waits until this one really
-   ended. The wire ordinal is the playlist position, which is not the map index
-   once the playlist skips non-global tracks. */
+/// Measures the track at `map_index` on the hashing pool. The clock stays
+/// stopped until the answer arrives, so a track is never given time its file
+/// did not define and the switch to the next one waits until this one really
+/// ended. The wire ordinal is the playlist position, which is not the map index
+/// once the playlist skips non-global tracks.
 void request_probe(server_state &state, std::size_t map_index) {
     session &session_data = *state.owner;
 
@@ -104,33 +106,38 @@ void request_probe(server_state &state, std::size_t map_index) {
     auto slot = std::make_shared<std::atomic<std::uint64_t>>(probe_open);
     probe.length_ms = slot;
 
-    /** The task pool copies and destroys a submitted closure on a worker where
-        nothing may throw, so a closure may only hold pointer-sized state: the
-        path travels as shared storage, never as a captured string. */
+    // The task pool copies and destroys a submitted closure on a worker where
+    // nothing may throw, so a closure may only hold pointer-sized state: the
+    // path travels as shared storage, never as a captured string.
     auto want_path = std::make_shared<std::string>(path);
 
     bool submitted = false;
 
     if (session_data.hashes != nullptr) {
-        submitted = session_data.hashes->submit([slot, want_path] {
-            /** The worker thread has no caller to unwind into, so nothing it
-                runs may escape here; a probe that failed to compute reads as
-                the zero length an unreadable file already yields. */
-            std::uint64_t milliseconds = 0;
+        submitted = session_data.hashes->submit({
+            .work =
+                [slot, want_path] {
+                    // The worker thread has no caller to unwind into, so
+                    // nothing it runs may escape here; a probe that failed to
+                    // compute reads as the zero length an unreadable file
+                    // already yields.
+                    std::uint64_t milliseconds = 0;
 
-            try {
-                const double seconds =
-                    engine::media::music_length_seconds(*want_path);
+                    try {
+                        const double seconds =
+                            engine::media::music_length_seconds(*want_path);
 
-                if (seconds > 0.0) {
-                    milliseconds = static_cast<std::uint64_t>(
-                        std::llround(seconds * 1000.0));
-                }
-            } catch (const std::exception &) {
-                milliseconds = 0;
-            }
+                        if (seconds > 0.0) {
+                            milliseconds = static_cast<std::uint64_t>(
+                                std::llround(seconds * 1000.0));
+                        }
+                    } catch (const std::exception &) {
+                        milliseconds = 0;
+                    }
 
-            slot->store(milliseconds, std::memory_order_release);
+                    slot->store(milliseconds, std::memory_order_release);
+                },
+            .discard = {},
         });
     }
 

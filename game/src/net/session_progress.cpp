@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -22,16 +23,16 @@ namespace manotete::game::net {
 namespace {
 constexpr std::uint64_t sync_speed_window_ms = 1000;
 
-/** Copies a formatted line into a caller-owned fixed detail buffer, truncating
-    exactly the way the loading screen's text fields expect. */
+/// Copies a formatted line into a caller-owned fixed detail buffer, truncating
+/// exactly the way the loading screen's text fields expect.
 void store_line(char *detail, std::size_t capacity, std::string_view value) {
     if (detail == nullptr || capacity == 0) {
         return;
     }
 
-    /** The detail line carries names the room or another machine supplied, so a
-        truncation steps back off a split sequence instead of handing the
-       loading screen a dangling lead byte. */
+    // The detail line carries names the room or another machine supplied, so a
+    // truncation steps back off a split sequence instead of handing the
+    // loading screen a dangling lead byte.
     const std::size_t length = text::utf8_prefix_length(value, capacity - 1);
 
     const std::span<char> out{detail, capacity};
@@ -42,7 +43,7 @@ void store_line(char *detail, std::size_t capacity, std::string_view value) {
     out.subspan(length, 1).front() = '\0';
 }
 
-/** The loading title for one explicit wait reason. */
+/// The loading title for one explicit wait reason.
 std::string_view wait_title(accept_wait reason) {
     switch (reason) {
     case accept_wait::Ready:
@@ -88,8 +89,8 @@ void wait_detail(session &session_data, char *detail, std::size_t capacity) {
     }
 }
 
-/** The host clones the voices of the roles it supplies, and a joining client
-    prepares the ones it plays; both show the same counts. */
+/// The host clones the voices of the roles it supplies, and a joining client
+/// prepares the ones it plays; both show the same counts.
 void voice_progress_text(const voice_prep_state &prep, std::string_view &title,
                          char *detail, std::size_t capacity) {
     title = engine::i18n::key::loadingVoiceClone;
@@ -99,13 +100,13 @@ void voice_progress_text(const voice_prep_state &prep, std::string_view &title,
                                     prep.done, prep.total));
 }
 
-/** Whether a resource transfer is still running, so the wait screen keeps
-    showing the sync line while the player waits for others. */
+/// Whether a resource transfer is still running, so the wait screen keeps
+/// showing the sync line while the player waits for others.
 bool sync_transfer_active(const session &session_data) {
     return download_active(session_data) || !session_data.upload_data.empty();
 }
 
-/** The asset label the sync line names, matching the Sync phase wording. */
+/// The asset label the sync line names, matching the Sync phase wording.
 std::string_view sync_asset_label(const session &session_data) {
     const std::optional<int> index = active_download_index(session_data);
 
@@ -132,8 +133,8 @@ std::string_view sync_asset_label(const session &session_data) {
     return engine::i18n::key::loadingSyncResources;
 }
 
-/** Fills the localized speed + MB/MB line for an active download, or for the
-    upload of the file currently being sent when nothing is coming down. */
+/// Fills the localized speed + MB/MB line for an active download, or for the
+/// upload of the file currently being sent when nothing is coming down.
 void format_sync_stats(const session &session_data, char *detail,
                        std::size_t capacity) {
     std::uint64_t available = 0;
@@ -161,8 +162,8 @@ void format_sync_stats(const session &session_data, char *detail,
             static_cast<double>(static_cast<float>(total) / 1048576.0F)));
 }
 
-/** The load-phase bar: near-done once textures still upload, else the share
-    of the per-player load tasks this machine has run. */
+/// The load-phase bar: near-done once textures still upload, else the share
+/// of the per-player load tasks this machine has run.
 float load_phase_target(std::uint32_t pending, const session &session_data) {
     if (pending > 0) {
         return 0.97F;
@@ -189,8 +190,8 @@ std::string_view load_phase_key(std::uint32_t pending,
     return engine::i18n::key::netReadingCharacters;
 }
 
-/** The held-before-the-door display: entering, or the reason the host keeps
-    this machine waiting, plus live sync stats while bytes still move. */
+/// The held-before-the-door display: entering, or the reason the host keeps
+/// this machine waiting, plus live sync stats while bytes still move.
 void wait_progress(session &session_data, std::string_view &title, char *detail,
                    std::size_t capacity) {
     const bool entering = !session_data.wait_status_received ||
@@ -216,8 +217,8 @@ void wait_progress(session &session_data, std::string_view &title, char *detail,
     session_data.loading_sync_detail = sync_detail.data();
 }
 
-/** Voice trouble never stops the loading bar, but the screen must say the
-    room now runs without it. */
+/// Voice trouble never stops the loading bar, but the screen must say the
+/// room now runs without it.
 void note_voice_failure(session &session_data) {
     const bool in_voice_phase =
         session_data.loading_step == loading_phase::VoiceClone ||

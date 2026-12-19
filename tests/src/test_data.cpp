@@ -103,7 +103,7 @@ TEST_CASE("a map keeps its scene links and its spawn", "[data]") {
         value.scene_remove(7);
         REQUIRE(value.scenes.size() == 1);
         value.scene_remove(0);
-        REQUIRE(value.spawn_scene == -1);
+        REQUIRE_FALSE(value.spawn_scene.has_value());
     }
 }
 

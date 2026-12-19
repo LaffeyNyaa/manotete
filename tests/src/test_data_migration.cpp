@@ -27,15 +27,19 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
 
     SECTION("ids rewind to the display name everywhere") {
         write_file(
-            file::join(user_dir, "characters/c_1/character.json"),
+            file::join({
+                .directory = user_dir,
+                .name = "characters/c_1/character.json",
+            }),
             R"({"id":"c_1","name":"雪乃","voice":"characters/c_1/voice.mp3","expressions":[{"name":"微笑","sprite":"characters/c_1/smile.webp"}]})");
 
         write_file(
-            file::join(user_dir, "maps/m_1/map.json"),
+            file::join({.directory = user_dir, .name = "maps/m_1/map.json"}),
             R"({"id":"m_1","name":"校园","thumbnail":"maps/m_1/thumb.webp","scenes":[{"name":"教室","image":"maps/m_1/classroom.webp"}]})");
 
         write_file(
-            file::join(user_dir, "scripts/s_1/script.json"),
+            file::join(
+                {.directory = user_dir, .name = "scripts/s_1/script.json"}),
             R"({"id":"s_1","name":"序章","map_id":"m_1","scenes":[{"name":"教室","lines":[{"text":"hi","voice":"scripts/s_1/voices/s001_l001.mp3","actors":[{"character_id":"c_1","expression":"微笑"}]}]}]})");
 
         {
@@ -64,10 +68,16 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
     }
 
     SECTION("folded duplicates get a suffix") {
-        write_file(file::join(user_dir, "characters/x1/character.json"),
+        write_file(file::join({
+                       .directory = user_dir,
+                       .name = "characters/x1/character.json",
+                   }),
                    R"({"id": "x1", "name": "Alice"})");
 
-        write_file(file::join(user_dir, "characters/x2/character.json"),
+        write_file(file::join({
+                       .directory = user_dir,
+                       .name = "characters/x2/character.json",
+                   }),
                    R"({"id": "x2", "name": "alice"})");
 
         store data(user_dir);
@@ -79,7 +89,10 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
 
     SECTION("the character framing flag falls through to each expression") {
         write_file(
-            file::join(user_dir, "characters/旧角色/character.json"),
+            file::join({
+                .directory = user_dir,
+                .name = "characters/旧角色/character.json",
+            }),
             R"({"id":"旧角色","name":"旧角色","humanoid":false,"expressions":[{"name":"全身","sprite":"full.webp"}]})");
 
         store data(user_dir);
@@ -94,7 +107,10 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
 
     SECTION("an expression names its own framing") {
         write_file(
-            file::join(user_dir, "characters/雪乃/character.json"),
+            file::join({
+                .directory = user_dir,
+                .name = "characters/雪乃/character.json",
+            }),
             R"({"id":"雪乃","name":"雪乃","expressions":[{"name":"全身","sprite":"full.webp","non_humanoid":true},{"name":"半身","sprite":"bust.webp"}]})");
 
         store data(user_dir);
@@ -104,10 +120,16 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
     }
 
     SECTION("swapped names move through a staged folder") {
-        write_file(file::join(user_dir, "characters/a/character.json"),
+        write_file(file::join({
+                       .directory = user_dir,
+                       .name = "characters/a/character.json",
+                   }),
                    R"({"id": "a", "name": "B"})");
 
-        write_file(file::join(user_dir, "characters/b/character.json"),
+        write_file(file::join({
+                       .directory = user_dir,
+                       .name = "characters/b/character.json",
+                   }),
                    R"({"id": "b", "name": "A"})");
 
         store data(user_dir);

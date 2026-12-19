@@ -20,16 +20,16 @@
 
 namespace manotete::game::net {
 namespace {
-/** A served room copies the whole catalog into its own resource store, and that
-    copy scans every entry, so it waits for a change or this interval instead of
-    running on every frame. */
+/// A served room copies the whole catalog into its own resource store, and that
+/// copy scans every entry, so it waits for a change or this interval instead of
+/// running on every frame.
 constexpr std::uint64_t catalog_mirror_interval_ms = 100;
 
-/** The store row this catalog row already occupies, or nothing when the store
-    holds no exact copy of it. A recorded index is trusted only while the store
-    still holds exactly this owner, name, digest, length and kind, so a row
-    another pass shifted away is added again under its own name instead of
-    rewriting a neighbour. */
+/// The store row this catalog row already occupies, or nothing when the store
+/// holds no exact copy of it. A recorded index is trusted only while the store
+/// still holds exactly this owner, name, digest, length and kind, so a row
+/// another pass shifted away is added again under its own name instead of
+/// rewriting a neighbour.
 std::optional<int> mirrored_index(const session &session_data,
                                   const server_catalog_entry &entry,
                                   std::span<const resource_entry> mirrored) {
@@ -126,10 +126,10 @@ void serve_room(session &session_data) {
         return;
     }
 
-    /** A shorter catalog means an owner left, so its rows are gone from the
-        store and every later index shifted; dropping the record table keeps it
-        free of keys nothing can match again, and the next pass rebuilds what
-       the store still holds. */
+    // A shorter catalog means an owner left, so its rows are gone from the
+    // store and every later index shifted; dropping the record table keeps it
+    // free of keys nothing can match again, and the next pass rebuilds what
+    // the store still holds.
     if (state->catalog.size() < session_data.mirror_entries) {
         session_data.mirror_index.clear();
     }
@@ -138,8 +138,8 @@ void serve_room(session &session_data) {
     session_data.mirror_ticks = now;
 
     for (const server_catalog_entry &entry : state->catalog) {
-        /** Adding a row can extend the store, so the span is taken per row
-            rather than once before the loop. */
+        // Adding a row can extend the store, so the span is taken per row
+        // rather than once before the loop.
         std::optional<int> index = mirrored_index(
             session_data, entry, session_data.resources->entries());
 

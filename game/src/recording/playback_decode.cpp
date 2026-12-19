@@ -17,7 +17,7 @@
 
 namespace manotete::game::recording::playback_detail {
 namespace {
-/** Decoded clips kept for re-playback after a seek. */
+/// Decoded clips kept for re-playback after a seek.
 constexpr std::size_t voice_cache_limit = 8;
 } // namespace
 
@@ -71,8 +71,8 @@ void push_result(const std::shared_ptr<voice_decode_sink> &sink,
     sink->results.push_back(std::move(result));
 }
 
-/** Decodes one recorded voice; a seek result keeps only the part from the
-    target on. Runs on a worker thread. */
+/// Decodes one recorded voice; a seek result keeps only the part from the
+/// target on. Runs on a worker thread.
 void run_voice_job(const std::shared_ptr<voice_decode_sink> &sink,
                    std::size_t event, const std::string &path,
                    std::uint64_t epoch, bool for_seek, std::uint64_t offset_ms,
@@ -125,10 +125,14 @@ bool submit_voice_decode(engine::core::task_pool &workers,
                          std::string path, bool for_seek,
                          std::uint64_t offset_ms, bool history,
                          std::uint32_t utterance) {
-    return workers.submit([sink, event, path = std::move(path), epoch, for_seek,
-                           offset_ms, history, utterance] {
-        run_voice_job(sink, event, path, epoch, for_seek, offset_ms, history,
-                      utterance);
+    return workers.submit({
+        .work =
+            [sink, event, path = std::move(path), epoch, for_seek, offset_ms,
+             history, utterance] {
+                run_voice_job(sink, event, path, epoch, for_seek, offset_ms,
+                              history, utterance);
+            },
+        .discard = {},
     });
 }
 

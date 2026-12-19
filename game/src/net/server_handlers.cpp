@@ -12,18 +12,18 @@
 
 namespace manotete::game::net {
 namespace {
-/** An older hello ends after the protocol number, so a short packet is read
-    only as far as the version and never as the newer layout. */
+/// An older hello ends after the protocol number, so a short packet is read
+/// only as far as the version and never as the newer layout.
 struct legacy_hello_version {
     std::uint32_t version;
 };
 
 static_assert(sizeof(legacy_hello_version) == 4);
 
-/** Answers a join screen's probe and schedules the peer's removal. A probe
-    never enters the room, so it holds no slot: the reply is the only thing the
-    peer is here for, and the room keeps the connection just long enough for
-    that reply to drain. */
+/// Answers a join screen's probe and schedules the peer's removal. A probe
+/// never enters the room, so it holds no slot: the reply is the only thing the
+/// peer is here for, and the room keeps the connection just long enough for
+/// that reply to drain.
 void handle_query(server_state &state, server_peer &peer,
                   const message_query &query) {
     if (peer.hello || peer.disconnect_at != 0) {
@@ -54,10 +54,16 @@ void handle_query(server_state &state, server_peer &peer,
 
 namespace server_detail {
 void reject_peer(server_state &state, server_peer &peer,
-                 std::string_view reason) {
+                 std::string_view reason, bool warning) {
     const std::string text{engine::i18n::tr(reason)};
 
-    engine::core::log_info(engine::i18n::key::logPlayerRejected, text.c_str());
+    if (warning) {
+        engine::core::log_warning(engine::i18n::key::logPlayerRejected,
+                                  text.c_str());
+    } else {
+        engine::core::log_info(engine::i18n::key::logPlayerRejected,
+                               text.c_str());
+    }
 
     message_reject reject{};
     wire_copy(reject.reason, reason);
@@ -83,7 +89,7 @@ void receive(server_state &state, std::uint32_t peer_id, msg type,
 
             if (legacy->version != protocol_version) {
                 server_detail::reject_peer(
-                    state, *peer, engine::i18n::key::netVersionMismatch);
+                    state, *peer, engine::i18n::key::netVersionMismatch, true);
 
                 return;
             }

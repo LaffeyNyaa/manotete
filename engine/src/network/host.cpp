@@ -3,11 +3,16 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <memory>
 #include <ranges>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
+#include <unordered_map>
 
 #include <enet/enet.h>
 
@@ -16,21 +21,21 @@ namespace {
 constexpr std::uint32_t max_packet_payload = 4U * 1024U * 1024U;
 constexpr std::size_t channel_count = 2;
 
-/** ENet derives its reliable window from the bandwidth given to
-    enet_host_create and never allows more than 64 KiB, which is far below what
-    a content sync needs. The window is therefore raised through the peer
-    struct, ENet's only writable path for it. */
+/// ENet derives its reliable window from the bandwidth given to
+/// enet_host_create and never allows more than 64 KiB, which is far below what
+/// a content sync needs. The window is therefore raised through the peer
+/// struct, ENet's only writable path for it.
 constexpr std::uint32_t reliable_window_bytes = 1024U * 1024U;
 
-/** ENet's own buffers hold 256 KiB, so a frame's worth of raised-window bulk
-    data overflows them and is silently dropped until a retransmission timeout
-    fires; the sockets must hold a whole frame burst. */
+/// ENet's own buffers hold 256 KiB, so a frame's worth of raised-window bulk
+/// data overflows them and is silently dropped until a retransmission timeout
+/// fires; the sockets must hold a whole frame burst.
 constexpr std::uint32_t socket_buffer_bytes = 4U * 1024U * 1024U;
 
-/** A frozen packet throttle keeps ENet's RTT-based congestion control from
-    collapsing the window to a single fragment: the game services the hosts
-    once per frame, so ACK timing looks uneven against the best round trip of
-    the epoch and the throttle would otherwise reach zero within a second. */
+/// A frozen packet throttle keeps ENet's RTT-based congestion control from
+/// collapsing the window to a single fragment: the game services the hosts
+/// once per frame, so ACK timing looks uneven against the best round trip of
+/// the epoch and the throttle would otherwise reach zero within a second.
 constexpr std::uint32_t throttle_interval_ms = 5000;
 
 struct message_header {
@@ -38,27 +43,27 @@ struct message_header {
     std::uint32_t size = 0;
 };
 
-/** Pairs enet initialization and deinitialization through a reference count. */
-class enet_library {
-  public:
+/// Pairs enet initialization and deinitialization through a reference count.
+struct enet_library {
     void acquire() {
-        if (count_ == 0 && enet_initialize() != 0) {
+        if (count == 0 && enet_initialize() != 0) {
             throw std::runtime_error("failed to initialize enet");
         }
 
-        ++count_;
+        ++count;
     }
 
     void release() {
-        --count_;
+        --count;
 
-        if (count_ == 0) {
+        if (count == 0) {
             enet_deinitialize();
         }
     }
 
-  private:
-    int count_ = 0;
+    // count is the enet_initialize/enet_deinitialize pairing state: only
+    // acquire() and release() move it.
+    int count = 0;
 };
 
 enet_library &library() {
@@ -80,9 +85,9 @@ void enlarge_socket_buffers(ENetHost *host) {
                                static_cast<int>(socket_buffer_bytes)));
 }
 
-/** Applies the bulk-transfer tuning to one connected peer. ENet resets the
-    window on its 1 s bandwidth-limit epoch, so every poll repeats it instead
-    of configuring once. */
+/// Applies the bulk-transfer tuning to one connected peer. ENet resets the
+/// window on its 1 s bandwidth-limit epoch, so every poll repeats it instead
+/// of configuring once.
 void tune_peer(ENetPeer *peer) {
     if (peer == nullptr || peer->state != ENET_PEER_STATE_CONNECTED) {
         return;
@@ -105,6 +110,12 @@ void tune_peers(ENetHost *host) {
 struct host::impl {
     ENetHost *host = nullptr;
     ENetPeer *client_peer = nullptr;
+
+    /// Last ENet peer found per game id; emptied whenever the host services or
+    /// flushes, when a disconnect is asked for, and when a fresh host takes
+    /// over, so a recording never outlives the peer it named.
+    std::unordered_map<std::uint32_t, ENetPeer *> peer_cache;
+
     bool is_server = false;
     bool connected = false;
     std::uint32_t next_peer_id = 0;
@@ -140,6 +151,8 @@ bool host::listen(listen_limits limits) {
 
     impl_->is_server = true;
     impl_->connected = true;
+
+    impl_->peer_cache.clear();
     return true;
 }
 
@@ -177,16 +190,23 @@ bool host::connect(const std::string &remote_address, std::uint16_t port) {
 
     impl_->is_server = false;
     impl_->connected = false;
+
+    impl_->peer_cache.clear();
     return true;
 }
 
 namespace {
-ENetPeer *find_peer(ENetHost *enet_host, std::uint32_t peer_id) {
+/// Resolves a game peer id to its live ENet peer. Every send, queue probe and
+/// disconnect pays for this walk, and a busy room calls it a hundred times a
+/// frame, so the last answer is remembered per id; a recording only counts
+/// while the peer still answers to that id, which is also what makes a pointer
+/// to a peer that died fail the check instead of reaching a stranger.
+ENetPeer *find_peer(ENetHost *enet_host,
+                    std::unordered_map<std::uint32_t, ENetPeer *> &cache,
+                    std::uint32_t peer_id) {
     if (enet_host == nullptr || peer_id == 0) {
         return nullptr;
     }
-
-    const std::span<ENetPeer> peers(enet_host->peers, enet_host->peerCount);
 
     const auto live = [peer_id](const ENetPeer &peer) {
         if (peer.state == ENET_PEER_STATE_DISCONNECTED ||
@@ -199,25 +219,46 @@ ENetPeer *find_peer(ENetHost *enet_host, std::uint32_t peer_id) {
                    std::bit_cast<std::uintptr_t>(peer.data)) == peer_id;
     };
 
+    const auto recorded = cache.find(peer_id);
+
+    if (recorded != cache.end()) {
+        if (live(*recorded->second)) {
+            return recorded->second;
+        }
+
+        cache.erase(recorded);
+    }
+
+    const std::span<ENetPeer> peers(enet_host->peers, enet_host->peerCount);
+
     const auto matched = std::ranges::find_if(peers, live);
 
-    return matched == std::ranges::end(peers) ? nullptr : &*matched;
+    if (matched == std::ranges::end(peers)) {
+        return nullptr;
+    }
+
+    cache.insert_or_assign(peer_id, &*matched);
+    return &*matched;
 }
 
-/** ENet's intrusive list keeps the command's list node as the first member, so
-    the walk recovers the owner from the node pointer through its C ABI. */
+/// ENet's intrusive list keeps the command's list node as the first member, so
+/// the walk recovers the owner from the node pointer through its C ABI.
 ENetOutgoingCommand *command_at(ENetListIterator iterator) {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast) -- ENet ABI
     return reinterpret_cast<ENetOutgoingCommand *>(iterator);
 }
 
-std::size_t queued_command_bytes(ENetList &commands) {
+std::size_t queued_command_bytes(ENetList &commands, std::size_t cap) {
     std::size_t total = 0;
 
     for (ENetListIterator iterator = enet_list_begin(&commands);
          iterator != enet_list_end(&commands);
          iterator = enet_list_next(iterator)) {
         total += command_at(iterator)->fragmentLength;
+
+        if (total >= cap) {
+            return total;
+        }
     }
 
     return total;
@@ -339,12 +380,14 @@ void host::poll(const event_fn &on_event) {
 
     tune_peers(impl_->host);
     enet_host_flush(impl_->host);
+    impl_->peer_cache.clear();
 }
 
 void host::flush() {
     if (impl_->host != nullptr) {
         tune_peers(impl_->host);
         enet_host_flush(impl_->host);
+        impl_->peer_cache.clear();
     }
 }
 
@@ -355,7 +398,7 @@ bool host::send(message_target target, const void *data, std::size_t size,
         return false;
     }
 
-    ENetPeer *peer = find_peer(impl_->host, target.peer);
+    ENetPeer *peer = find_peer(impl_->host, impl_->peer_cache, target.peer);
 
     if (peer == nullptr) {
         return false;
@@ -390,20 +433,33 @@ bool host::send(message_target target, const void *data, std::size_t size,
     return true;
 }
 
-std::size_t host::queued_bytes(std::uint32_t peer) const {
+std::size_t host::queued_bytes(queue_probe probe) const {
     if (impl_->host == nullptr) {
         return 0;
     }
 
-    ENetPeer *target = find_peer(impl_->host, peer);
+    ENetPeer *target = find_peer(impl_->host, impl_->peer_cache, probe.peer);
 
     if (target == nullptr) {
         return 0;
     }
 
-    return static_cast<std::size_t>(target->reliableDataInTransit) +
-           queued_command_bytes(target->outgoingSendReliableCommands) +
-           queued_command_bytes(target->outgoingCommands);
+    const std::size_t cap = probe.cap;
+
+    auto total = static_cast<std::size_t>(target->reliableDataInTransit);
+
+    if (total >= cap) {
+        return total;
+    }
+
+    total +=
+        queued_command_bytes(target->outgoingSendReliableCommands, cap - total);
+
+    if (total >= cap) {
+        return total;
+    }
+
+    return total + queued_command_bytes(target->outgoingCommands, cap - total);
 }
 
 void host::disconnect(std::uint32_t peer) {
@@ -411,12 +467,14 @@ void host::disconnect(std::uint32_t peer) {
         return;
     }
 
-    ENetPeer *target = find_peer(impl_->host, peer);
+    ENetPeer *target = find_peer(impl_->host, impl_->peer_cache, peer);
 
     if (target != nullptr) {
         enet_peer_disconnect(target, 0);
         enet_host_flush(impl_->host);
     }
+
+    impl_->peer_cache.clear();
 }
 
 void host::disconnect_all() {
@@ -433,6 +491,7 @@ void host::disconnect_all() {
     });
 
     enet_host_flush(impl_->host);
+    impl_->peer_cache.clear();
 }
 
 bool host::peer_is_local(std::uint32_t peer) const {
@@ -440,7 +499,7 @@ bool host::peer_is_local(std::uint32_t peer) const {
         return false;
     }
 
-    const ENetPeer *target = find_peer(impl_->host, peer);
+    const ENetPeer *target = find_peer(impl_->host, impl_->peer_cache, peer);
 
     if (target == nullptr) {
         return false;

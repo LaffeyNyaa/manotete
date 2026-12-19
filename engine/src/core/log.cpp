@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <ctime>
 #include <exception>
@@ -10,6 +11,7 @@
 #include <iterator>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -18,6 +20,7 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/env.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/engine/platform/paths.h"
 
@@ -27,9 +30,18 @@ namespace manotete::engine::core {
 namespace {
 constexpr std::size_t max_log_files = 8;
 
-/** The folder the log files live in, under the user data directory. A view
-    because it is only ever joined onto that directory. */
+/// How long a non-error record may wait in the stream buffer before the file
+/// is forced to disk; errors always flush at once.
+constexpr std::uint64_t flush_interval_ms = 1000;
+
+/// The folder the log files live in, under the user data directory. A view
+/// because it is only ever joined onto that directory.
 constexpr std::string_view log_subdirectory = "logs";
+
+/// Environment variable that relocates the whole log folder. The test suite
+/// sets it so running the tests never writes to, or prunes, the player's own
+/// logs; a shipped game never sets it, so its logs stay where they were.
+constexpr std::string_view log_directory_env = "MANOTETE_LOG_DIR";
 
 struct calendar {
     int year = 1970;
@@ -81,27 +93,34 @@ std::string log_head(log_level level, const calendar &stamp) {
 }
 
 std::string log_directory() {
+    const std::optional<std::string> relocated =
+        platform::read_env(log_directory_env);
+
+    if (relocated.has_value() && !relocated->empty()) {
+        return *relocated;
+    }
+
     const std::string base = platform::pref_directory();
 
     if (base.empty()) {
         return {};
     }
 
-    return platform::file::join(base, log_subdirectory);
+    return platform::file::join({.directory = base, .name = log_subdirectory});
 }
 
 std::string log_file_name(const calendar &stamp) {
-    /* The token keeps two windows launched in the same second apart: both would
-       otherwise append to one file and interleave their lines. The timestamp
-       stays the fixed-width prefix, so the newest-first name sort that keeps
-       the most recent files is unaffected. */
+    // The token keeps two windows launched in the same second apart: both would
+    // otherwise append to one file and interleave their lines. The timestamp
+    // stays the fixed-width prefix, so the newest-first name sort that keeps
+    // the most recent files is unaffected.
     return std::format("{:04}{:02}{:02}-{:02}{:02}{:02}-{:03}-{}.log",
                        stamp.year, stamp.month, stamp.day, stamp.hour,
                        stamp.minute, stamp.second, stamp.millisecond,
                        platform::file::random_token(6));
 }
 
-/** Removes every log file older than the newest `max_log_files` of them. */
+/// Removes every log file older than the newest `max_log_files` of them.
 void prune_logs(const std::string &directory, const std::string &current) {
     int count = 0;
 
@@ -142,14 +161,14 @@ void prune_logs(const std::string &directory, const std::string &current) {
                                   return;
                               }
 
-                              platform::file::remove_quiet(
-                                  platform::file::join(directory, name));
+                              platform::file::remove_quiet(platform::file::join(
+                                  {.directory = directory, .name = name}));
                           });
 }
 
-/** Writes one composed line straight to the console. The game's own lines
-    never pass through SDL's logger, so the console shows them exactly as the
-    log file does, without a duplicated priority prefix. */
+/// Writes one composed line straight to the console. The game's own lines
+/// never pass through SDL's logger, so the console shows them exactly as the
+/// log file does, without a duplicated priority prefix.
 void console_write(log_level level, const std::string &line) {
     std::FILE *out = level == log_level::Info ? stdout : stderr;
 
@@ -164,14 +183,17 @@ void print_console(log_level level, const std::vector<std::string> &lines) {
     });
 }
 
-void append_line(SDL_IOStream *stream, const std::string &line) {
-    SDL_WriteIO(stream, line.data(), line.size());
-    SDL_WriteIO(stream, "\n", 1);
-    SDL_FlushIO(stream);
+/// Copies every line of one record into the buffered stream; the flush policy
+/// lives in the caller so ordinary frames pay no syscall.
+void append_lines(SDL_IOStream *stream, const std::vector<std::string> &lines) {
+    for (const std::string &line : lines) {
+        SDL_WriteIO(stream, line.data(), line.size());
+        SDL_WriteIO(stream, "\n", 1);
+    }
 }
 
-/** Routes the messages other SDL users log into the same console and file, so
-    nothing the engine libraries report can silently disappear. */
+/// Routes the messages other SDL users log into the same console and file, so
+/// nothing the engine libraries report can silently disappear.
 void SDLCALL sdl_log_output(void *userdata, int category,
                             SDL_LogPriority priority, const char *message) {
     (void)userdata;
@@ -194,14 +216,13 @@ void SDLCALL sdl_log_output(void *userdata, int category,
     log_write(level, tagged);
 }
 
-class log_state {
-  public:
+struct log_state {
     void write(log_level level, std::string_view text) {
         try {
-            const std::scoped_lock lock(mutex_);
+            const std::scoped_lock lock(mutex);
 
-            if (!routed_) {
-                routed_ = true;
+            if (!routed) {
+                routed = true;
                 SDL_SetLogOutputFunction(sdl_log_output, nullptr);
             }
 
@@ -210,52 +231,65 @@ class log_state {
 
             print_console(level, lines);
 
-            if (!attempted_) {
-                attempted_ = true;
-                open_ = open_file(now_calendar());
+            if (!attempted) {
+                attempted = true;
+                open = open_file(now_calendar());
 
-                if (!open_) {
+                if (!open) {
                     warn_open_failure();
                 }
             }
 
-            if (open_ && stream_ != nullptr) {
-                std::ranges::for_each(lines, [this](const std::string &line) {
-                    append_line(stream_, line);
-                });
+            if (open && stream != nullptr) {
+                append_lines(stream, lines);
+                maybe_flush(level);
             }
         } catch (...) {
-            /* A record must never escape through the logger, and the logger
-               cannot report its own failure, so the file sink is abandoned and
-               every later line stays console-only. */
-            open_ = false;
+            // A record must never escape through the logger, and the logger
+            // cannot report its own failure, so the file sink is abandoned and
+            // every later line stays console-only.
+            open = false;
         }
     }
 
     void close() {
         try {
-            const std::scoped_lock lock(mutex_);
-            closed_ = true;
+            const std::scoped_lock lock(mutex);
+            closed = true;
 
-            if (stream_ != nullptr) {
-                SDL_FlushIO(stream_);
-                SDL_CloseIO(stream_);
-                stream_ = nullptr;
+            if (stream != nullptr) {
+                SDL_FlushIO(stream);
+                SDL_CloseIO(stream);
+                stream = nullptr;
             }
 
-            open_ = false;
+            open = false;
         } catch (...) {
-            /* The lock itself is the only thing here that can throw, so the
-               stream stays open; marking the log closed still stops every
-               later write from reaching it. */
-            closed_ = true;
-            open_ = false;
+            // The lock itself is the only thing here that can throw, so the
+            // stream stays open; marking the log closed still stops every
+            // later write from reaching it.
+            closed = true;
+            open = false;
         }
     }
 
-  private:
+    /// An ERROR must survive an abrupt stop, so it flushes at once; the steady
+    /// stream of informational records instead flushes once per interval so a
+    /// busy frame pays no syscall.
+    void maybe_flush(log_level level) {
+        const std::uint64_t now = SDL_GetTicks();
+        const bool urgent = level == log_level::Error;
+
+        if (!urgent && now - last_flush < flush_interval_ms) {
+            return;
+        }
+
+        last_flush = now;
+        SDL_FlushIO(stream);
+    }
+
     bool open_file(const calendar &stamp) {
-        if (closed_) {
+        if (closed) {
             return false;
         }
 
@@ -266,11 +300,13 @@ class log_state {
         }
 
         const std::string name = log_file_name(stamp);
-        const std::string path = platform::file::join(directory, name);
 
-        stream_ = SDL_IOFromFile(path.c_str(), "a");
+        const std::string path =
+            platform::file::join({.directory = directory, .name = name});
 
-        if (stream_ == nullptr) {
+        stream = SDL_IOFromFile(path.c_str(), "a");
+
+        if (stream == nullptr) {
             return false;
         }
 
@@ -278,13 +314,13 @@ class log_state {
         return true;
     }
 
-    /** Reports a failed open once, on the console only. */
+    /// Reports a failed open once, on the console only.
     void warn_open_failure() {
-        if (warned_) {
+        if (warned) {
             return;
         }
 
-        warned_ = true;
+        warned = true;
 
         const std::string text =
             i18n::format(i18n::key::logFileUnavailable, SDL_GetError());
@@ -293,17 +329,18 @@ class log_state {
                       log_format_lines(log_level::Warning, text));
     }
 
-    /** Recursive because a failed log-directory creation is itself logged, so
-        that record re-enters `write` on the same thread while the first one
-        still holds the lock. */
-    std::recursive_mutex mutex_;
+    /// Recursive because a failed log-directory creation is itself logged, so
+    /// that record re-enters `write` on the same thread while the first one
+    /// still holds the lock.
+    std::recursive_mutex mutex;
 
-    SDL_IOStream *stream_ = nullptr;
-    bool attempted_ = false;
-    bool open_ = false;
-    bool closed_ = false;
-    bool warned_ = false;
-    bool routed_ = false;
+    SDL_IOStream *stream = nullptr;
+    std::uint64_t last_flush = 0;
+    bool attempted = false;
+    bool open = false;
+    bool closed = false;
+    bool warned = false;
+    bool routed = false;
 };
 
 log_state &state() {

@@ -1,8 +1,11 @@
 #include "manotete/game/ui/script_edit_voice_preview.h"
 
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -21,9 +24,9 @@ constexpr std::uint32_t preview_speaker = 0xFFFF0001U;
 
 constexpr char preview_voice_owner = 0;
 
-/** The decoders of `state`, created on first use and destroyed with it, so
-    closing the editor joins whatever still decodes instead of leaving the
-    thread detached. */
+/// The decoders of `state`, created on first use and destroyed with it, so
+/// closing the editor joins whatever still decodes instead of leaving the
+/// thread detached.
 engine::core::background_task_set &voice_decoders(script_state &state) {
     if (state.voice_decoders == nullptr) {
         state.voice_decoders =
@@ -34,9 +37,9 @@ engine::core::background_task_set &voice_decoders(script_state &state) {
 }
 } // namespace
 
-/** One in-flight decode shared with its worker; `done` publishes the result.
-    The path travels inside the job so the worker closure captures only the
-    shared pointer, which the task pool can copy without a throwing move. */
+/// One in-flight decode shared with its worker; `done` publishes the result.
+/// The path travels inside the job so the worker closure captures only the
+/// shared pointer, which the task pool can copy without a throwing move.
 struct preview_voice_job {
     std::string path;
     engine::media::clip clip;
@@ -55,17 +58,18 @@ voice_scene scene_of(core::state &game, std::size_t scene_index) {
         return context;
     }
 
-    const int map_scene = script->scenes.at(scene_index).map_scene;
+    const std::optional<int> map_scene =
+        script->scenes.at(scene_index).map_scene;
 
-    if (map_scene < 0 ||
-        static_cast<std::size_t>(map_scene) >= map->scenes.size()) {
+    if (!map_scene.has_value() ||
+        static_cast<std::size_t>(*map_scene) >= map->scenes.size()) {
         return context;
     }
 
     context.index = static_cast<int>(scene_index);
 
     context.indoor_echo =
-        map->scenes.at(static_cast<std::size_t>(map_scene)).indoor_echo;
+        map->scenes.at(static_cast<std::size_t>(*map_scene)).indoor_echo;
 
     return context;
 }
@@ -202,7 +206,7 @@ void stop_voice_preview(core::state &game, script_state &state) {
     state.voice_mode = voice_preview_mode::None;
     state.voice_finished = false;
     state.voice_remaining = 0.0F;
-    state.voice_source_scene = -1;
+    state.voice_source_scene = std::nullopt;
 
     if (game.audio != nullptr && !state.export_mode) {
         game.audio->stop_voices(&preview_voice_owner);

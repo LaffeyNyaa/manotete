@@ -7,6 +7,7 @@
 #include <exception>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -51,39 +52,39 @@ using recorder_detail::map_assets;
 
 constexpr int worker_count = 2;
 
-/** A shutdown that waits longer than this leaves the directory to the recovery
-    pass instead of keeping the player at a frozen window. */
+/// A shutdown that waits longer than this leaves the directory to the recovery
+/// pass instead of keeping the player at a frozen window.
 constexpr std::chrono::milliseconds shutdown_wait{30'000};
 
-/** One voice utterance being assembled from streamed chunks. */
+/// One voice utterance being assembled from streamed chunks.
 struct voice_assembly {
     std::vector<std::int16_t> samples;
     std::uint32_t sample_rate = 0;
-    std::int32_t scene = -1;
+    std::optional<std::int32_t> scene;
     std::uint64_t start_ms = 0;
     bool started = false;
 };
 
-/** One assembled utterance handed to the encoder on a worker. */
+/// One assembled utterance handed to the encoder on a worker.
 struct voice_job {
     std::vector<std::int16_t> samples;
     std::uint32_t speaker = 0;
-    std::int32_t scene = -1;
+    std::optional<std::int32_t> scene;
     std::uint32_t utterance = 0;
     std::uint32_t sample_rate = 0;
     std::uint64_t start_ms = 0;
     std::string file;
 };
 
-/** One copied asset waiting for a worker. Its strings sit behind the shared
-    pointer the closure captures because a closure the pool copies must not be
-    able to throw: only the worker body has a handler. */
+/// One copied asset waiting for a worker. Its strings sit behind the shared
+/// pointer the closure captures because a closure the pool copies must not be
+/// able to throw: only the worker body has a handler.
 struct asset_job {
     std::string directory;
     asset_copy copy;
 };
 
-/** The library pair one background prune reads, carried the same way. */
+/// The library pair one background prune reads, carried the same way.
 struct prune_job {
     std::string root;
     std::string keep_directory;
@@ -96,9 +97,9 @@ struct recorder::impl {
         const std::int64_t wall_ms = wall_clock_ms();
         const std::string root = recordings_root(game.data->user_dir());
 
-        /* Claiming the directory is the atomic step: a second window that
-           started this same millisecond takes the next counter instead of
-           writing into the recording made here. */
+        // Claiming the directory is the atomic step: a second window that
+        // started this same millisecond takes the next counter instead of
+        // writing into the recording made here.
         const std::string base = recording_name(
             {
                 .room = session_data.room_name,
@@ -109,18 +110,23 @@ struct recorder::impl {
         std::string name = claim_recording_directory(root, base);
 
         if (name.empty()) {
-            /* A disk that will not make a directory must still not let this
-               session write into a recording another window just claimed, so
-               the fallback carries a token rather than the next counter. */
+            // A disk that will not make a directory must still not let this
+            // session write into a recording another window just claimed, so
+            // the fallback carries a token rather than the next counter.
             name = base + "." + std::string(file::random_token(8));
             report_failure(localized(keys::errFileOperation));
         }
 
-        recording_directory = file::join(root, name);
-        events_path = file::join(recording_directory, events_name);
+        recording_directory = file::join({.directory = root, .name = name});
 
-        file::make_dir_exclusive(file::join(recording_directory, assets_name));
-        file::make_dir_exclusive(file::join(recording_directory, voices_name));
+        events_path =
+            file::join({.directory = recording_directory, .name = events_name});
+
+        file::make_dir_exclusive(file::join(
+            {.directory = recording_directory, .name = assets_name}));
+
+        file::make_dir_exclusive(file::join(
+            {.directory = recording_directory, .name = voices_name}));
 
         meta = manifest{};
         meta.format_version = format_version;
@@ -171,10 +177,10 @@ struct recorder::impl {
         journal = std::make_unique<recorder_detail::capture_journal>(
             std::move(setup));
 
-        /* The lock tells another window's sweeps that this directory is being
-           written right now. Its first beat goes out with the other startup
-           writes, and until it lands the fresh journal timestamp is what keeps
-           a sweep away. */
+        // The lock tells another window's sweeps that this directory is being
+        // written right now. Its first beat goes out with the other startup
+        // writes, and until it lands the fresh journal timestamp is what keeps
+        // a sweep away.
         lock = take_activity_claim(recording_directory, start_ticks);
 
         auto opening = std::make_shared<activity_claim>(lock);
@@ -192,11 +198,11 @@ struct recorder::impl {
         seed_music();
     }
 
-    /** Replays start from the room as it was when recording began; the
-        broadcast that produced that state arrived before the recorder existed,
-        so the roster known at entry is stored as the first snapshot. It carries
-        no event time, keeping the duration of an otherwise silent session at
-        its real length. */
+    /// Replays start from the room as it was when recording began; the
+    /// broadcast that produced that state arrived before the recorder existed,
+    /// so the roster known at entry is stored as the first snapshot. It carries
+    /// no event time, keeping the duration of an otherwise silent session at
+    /// its real length.
     void seed_room() const {
         if (session == nullptr) {
             return;
@@ -208,8 +214,8 @@ struct recorder::impl {
         journal->push_seed(std::move(value));
     }
 
-    /** The ordinal known when the play screen opened is the one a replay must
-        use before the first broadcast change arrives. */
+    /// The ordinal known when the play screen opened is the one a replay must
+    /// use before the first broadcast change arrives.
     void seed_music() {
         if (session == nullptr ||
             session->global_music_index == net::no_music_index) {
@@ -256,7 +262,12 @@ struct recorder::impl {
         value.time_ms = SDL_GetTicks() - start_ticks;
         value.kind = event_kind::Chat;
         value.chat.speaker = chat.speaker;
-        value.chat.scene = scene;
+
+        // The wire message carries -1 for an unknown scene.
+        if (scene >= 0) {
+            value.chat.scene = scene;
+        }
+
         value.chat.utterance = chat.utterance;
         value.chat.preset_voiced = chat.preset_voiced != 0;
 
@@ -265,9 +276,9 @@ struct recorder::impl {
         journal->push(std::move(value));
     }
 
-    /** A broadcast has no speaker and no scene of its own, so the event keeps
-        the chat defaults `speaker = 0` and `scene = -1` and only fills the
-        text. */
+    /// A broadcast has no speaker and no scene of its own, so the event keeps
+    /// the chat defaults `speaker = 0` and an absent scene, which the journal
+    /// writes as its contract -1, and only fills the text.
     void capture_broadcast(const net::message_broadcast &broadcast) {
         if (finishing_flag.load(std::memory_order_acquire)) {
             return;
@@ -303,7 +314,12 @@ struct recorder::impl {
 
             if (found == voice_assemblies.end()) {
                 voice_assembly fresh;
-                fresh.scene = message.scene;
+
+                // The wire message carries -1 for an unknown scene.
+                if (message.scene >= 0) {
+                    fresh.scene = message.scene;
+                }
+
                 found = voice_assemblies.emplace(key, std::move(fresh)).first;
             }
 
@@ -353,7 +369,12 @@ struct recorder::impl {
         value.time_ms = SDL_GetTicks() - start_ticks;
         value.kind = event_kind::VoiceStatus;
         value.status.speaker = message.speaker;
-        value.status.scene = message.scene;
+
+        // The wire message carries -1 for an unknown scene.
+        if (message.scene >= 0) {
+            value.status.scene = message.scene;
+        }
+
         value.status.phase = message.phase;
         journal->push(std::move(value));
     }
@@ -398,8 +419,8 @@ struct recorder::impl {
         journal->finish(wall_clock_ms(), std::chrono::milliseconds(
                                              SDL_GetTicks() - start_ticks));
 
-        /* Queued behind the done marker so no sweep can find the recording
-           finished while its lock is still believed. */
+        // Queued behind the done marker so no sweep can find the recording
+        // finished while its lock is still believed.
         auto release = std::make_shared<activity_claim>(lock);
 
         journal->submit([release]() noexcept { drop_activity_lock(*release); });
@@ -517,8 +538,8 @@ struct recorder::impl {
     std::atomic<bool> finishing_flag{false};
     std::atomic<bool> failed_flag{false};
 
-    /** Declared last so it is destroyed first: its pool joins the workers while
-        every member they reach is still alive. */
+    /// Declared last so it is destroyed first: its pool joins the workers while
+    /// every member they reach is still alive.
     std::unique_ptr<recorder_detail::capture_journal> journal;
 };
 
@@ -529,9 +550,9 @@ recorder::~recorder() {
     try {
         impl_->shutdown();
     } catch (const std::exception &error) {
-        /* A journal that refused its final submissions leaves locks that their
-           staleness window removes on their own; a teardown never trades place
-           with an escaping exception. */
+        // A journal that refused its final submissions leaves locks that their
+        // staleness window removes on their own; a teardown never trades place
+        // with an escaping exception.
         static_cast<void>(error);
     }
 }
@@ -621,15 +642,20 @@ void update_recording(core::state &game) {
         job->root = root;
         job->keep_directory = directory;
 
-        game.tasks->submit([job] {
-            try {
-                prune_recordings(job->root, job->keep_directory);
-            } catch (const std::exception &error) {
-                engine::core::log_warning(keys::logRecordingFailed,
-                                          error.what());
-            } catch (...) {
-                engine::core::log_warning(keys::logUnexpectedErrorUnknown);
-            }
+        game.tasks->submit({
+            .work =
+                [job] {
+                    try {
+                        prune_recordings(job->root, job->keep_directory);
+                    } catch (const std::exception &error) {
+                        engine::core::log_warning(keys::logRecordingFailed,
+                                                  error.what());
+                    } catch (...) {
+                        engine::core::log_warning(
+                            keys::logUnexpectedErrorUnknown);
+                    }
+                },
+            .discard = {},
         });
     }
 }

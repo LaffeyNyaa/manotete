@@ -4,7 +4,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <map>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -93,13 +95,13 @@ play::character make_character(const std::string &directory,
     return result;
 }
 
-int spawn_listener_scene(const play::map &room_map) {
+std::optional<int> spawn_listener_scene(const play::map &room_map) {
     if (room_map.scenes.empty()) {
-        return -1;
+        return std::nullopt;
     }
 
-    if (room_map.spawn_scene >= 0 &&
-        static_cast<std::size_t>(room_map.spawn_scene) <
+    if (room_map.spawn_scene.has_value() &&
+        static_cast<std::size_t>(*room_map.spawn_scene) <
             room_map.scenes.size()) {
         return room_map.spawn_scene;
     }
@@ -128,7 +130,8 @@ bool load_replay_source(const std::string &directory, replay_source &out,
 
     std::vector<event> events_recorded;
 
-    if (!read_events(engine::platform::file::join(directory, events_name),
+    if (!read_events(engine::platform::file::join(
+                         {.directory = directory, .name = events_name}),
                      events_recorded, error)) {
         return false;
     }
@@ -296,9 +299,9 @@ void apply_event(play::room &target, const event &value,
     case event_kind::Chat: {
         const std::uint32_t generation = target.dialog_generation;
 
-        /** A recorded broadcast keeps the speakerless chat event: speaker 0 is
-            not a player, so it replays as the speakerless utterance every
-            scene sees. */
+        // A recorded broadcast keeps the speakerless chat event: speaker 0 is
+        // not a player, so it replays as the speakerless utterance every
+        // scene sees.
         if (value.chat.speaker == 0) {
             play::handle_broadcast(target, value.chat.text);
         } else {
@@ -350,14 +353,14 @@ void apply_events_up_to(play::room &target, const replay_source &source,
     }
 }
 
-play::room derive_room(const replay_source &source, int camera_scene,
-                       bool voice_synthesis, const replay_position &position,
-                       replay_cursor &cursor) {
+play::room derive_room(const replay_source &source,
+                       std::optional<int> camera_scene, bool voice_synthesis,
+                       const replay_position &position, replay_cursor &cursor) {
     play::room target = base_room(source, position.history_revision_seed);
     cursor = replay_cursor{};
 
-    if (camera_scene >= 0 &&
-        static_cast<std::size_t>(camera_scene) < source.map.scenes.size()) {
+    if (camera_scene.has_value() &&
+        static_cast<std::size_t>(*camera_scene) < source.map.scenes.size()) {
         target.listener_scene = camera_scene;
     }
 

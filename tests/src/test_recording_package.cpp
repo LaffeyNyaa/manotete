@@ -1,7 +1,8 @@
-﻿#include <algorithm>
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <ranges>
 #include <string>
 #include <vector>
 
@@ -34,6 +35,7 @@ using manotete::tests::write_binary;
 using manotete::tests::write_file;
 using recording::export_archive;
 using recording::import_archive;
+using recording::import_result;
 using recording::write_manifest;
 
 std::vector<std::uint8_t> manifest_entry(const std::string &name) {
@@ -64,55 +66,100 @@ TEST_CASE("recording package round trips and rejects damage", "[recording]") {
     const temp_dir workspace;
     const temp_dir target;
     const std::string &base = workspace.path();
-    std::string imported;
     std::string error;
+    import_result outcome;
 
     SECTION("a recording package round trips its files") {
-        const std::string directory = join(base, "session");
-        const std::string package = join(base, "session.manoteterecord");
+        const std::string directory =
+            join({.directory = base, .name = "session"});
+
+        const std::string package =
+            join({.directory = base, .name = "session.manoteterecord"});
+
         REQUIRE(write_manifest(directory, sample_manifest(), error));
-        write_file(join(directory, "map.json"), R"({"id":"map_001"})");
-        write_file(join(directory, "events.jsonl"), "{\"t\":1}\n");
-        write_binary(join(directory, "assets/image.webp"), to_bytes("image"));
+
+        write_file(join({.directory = directory, .name = "map.json"}),
+                   R"({"id":"map_001"})");
+
+        write_file(join({.directory = directory, .name = "events.jsonl"}),
+                   "{\"t\":1}\n");
+
+        write_binary(
+            join({.directory = directory, .name = "assets/image.webp"}),
+            to_bytes("image"));
+
         const std::vector<std::string> expected = tree_of(directory);
-        REQUIRE(export_archive(directory, package, error));
+
+        REQUIRE(
+            export_archive({.directory = directory, .output = package}, error));
+
         REQUIRE(file::size(package).value_or(0) > 0);
-        REQUIRE(import_archive(package, target.path(), imported, error));
-        REQUIRE(tree_of(imported) == expected);
-        std::string second;
-        REQUIRE(import_archive(package, target.path(), second, error));
-        REQUIRE(second == join(target.path(), "session (2)"));
+
+        REQUIRE(import_archive({.source = package, .root = target.path()},
+                               outcome));
+
+        REQUIRE(tree_of(outcome.imported_directory) == expected);
+        import_result second;
+
+        REQUIRE(
+            import_archive({.source = package, .root = target.path()}, second));
+
+        REQUIRE(second.imported_directory ==
+                join({target.path(), "session (2)"}));
     }
 
     SECTION("a recording package import rejects damaged archives") {
         const std::string &root = target.path();
-        const std::string traversal = join(base, "traversal.manoteterecord");
+
+        const std::string traversal =
+            join({.directory = base, .name = "traversal.manoteterecord"});
 
         REQUIRE(archive::write(traversal,
                                {{"manifest.json", manifest_entry("evil")},
                                 {"../evil.txt", to_bytes("evil")}}));
 
-        REQUIRE_FALSE(import_archive(traversal, root, imported, error));
-        REQUIRE(error == localized(keys::packageErrorFormat));
-        const std::string duplicate = join(base, "duplicate.manoteterecord");
+        REQUIRE_FALSE(
+            import_archive({.source = traversal, .root = root}, outcome));
+
+        REQUIRE(outcome.error == localized(keys::packageErrorFormat));
+
+        const std::string duplicate =
+            join({.directory = base, .name = "duplicate.manoteterecord"});
 
         REQUIRE(
             archive::write(duplicate, {{"manifest.json", manifest_entry("dup")},
                                        {"events.jsonl", to_bytes("{}\n")},
                                        {"Events.jsonl", to_bytes("{}\n")}}));
 
-        REQUIRE_FALSE(import_archive(duplicate, root, imported, error));
-        REQUIRE(error == localized(keys::packageErrorFormat));
-        const std::string nameless = join(base, "nameless.manoteterecord");
+        REQUIRE_FALSE(
+            import_archive({.source = duplicate, .root = root}, outcome));
+
+        REQUIRE(outcome.error == localized(keys::packageErrorFormat));
+
+        const std::string nameless =
+            join({.directory = base, .name = "nameless.manoteterecord"});
+
         REQUIRE(archive::write(nameless, {{"events.jsonl", to_bytes("{}\n")}}));
-        REQUIRE_FALSE(import_archive(nameless, root, imported, error));
-        REQUIRE(error == localized(keys::packageErrorFormat));
-        const std::string broken = join(base, "broken.manoteterecord");
+
+        REQUIRE_FALSE(
+            import_archive({.source = nameless, .root = root}, outcome));
+
+        REQUIRE(outcome.error == localized(keys::packageErrorFormat));
+
+        const std::string broken =
+            join({.directory = base, .name = "broken.manoteterecord"});
+
         write_file(broken, "not a zip");
-        REQUIRE_FALSE(import_archive(broken, root, imported, error));
-        REQUIRE(error == localized(keys::packageErrorOpen));
-        REQUIRE(imported.empty());
-        REQUIRE_FALSE(export_archive(join(base, "nowhere"), broken, error));
+
+        REQUIRE_FALSE(
+            import_archive({.source = broken, .root = root}, outcome));
+
+        REQUIRE(outcome.error == localized(keys::packageErrorOpen));
+        REQUIRE(outcome.imported_directory.empty());
+
+        REQUIRE_FALSE(export_archive(
+            {.directory = join({base, "nowhere"}), .output = broken}, error));
+
         REQUIRE(error == localized(keys::packageErrorOpen));
     }
 }

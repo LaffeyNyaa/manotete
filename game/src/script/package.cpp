@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -36,7 +38,7 @@ package_result fail(std::string_view key) {
     return result;
 }
 
-/** Fills the single `{}` of a localized message with an entity name. */
+/// Fills the single `{}` of a localized message with an entity name.
 package_result fail_named(std::string_view key, const std::string &name) {
     package_result result;
     result.error = engine::i18n::format(key, name.c_str());
@@ -117,7 +119,8 @@ package_result export_script(const data::store &data,
         return fail(engine::i18n::key::scriptErrorSave);
     }
 
-    if (!engine::platform::file::rename(temporary, output_path)) {
+    if (!engine::platform::file::rename(
+            {.source = temporary, .destination = output_path})) {
         engine::platform::file::remove(temporary);
         return fail(engine::i18n::key::scriptErrorSave);
     }

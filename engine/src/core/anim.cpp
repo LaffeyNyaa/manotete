@@ -4,9 +4,9 @@
 
 namespace manotete::engine::core {
 namespace {
-/** A critically damped spring only approaches its target asymptotically, so an
-    animation would never settle on the exact value that other code compares
-    against; below these two thresholds distance and speed read as rest. */
+/// A critically damped spring only approaches its target asymptotically, so an
+/// animation would never settle on the exact value that other code compares
+/// against; below these two thresholds distance and speed read as rest.
 constexpr float settle_distance = 0.0005F;
 
 constexpr float settle_velocity = 0.005F;

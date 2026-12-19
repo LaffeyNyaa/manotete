@@ -94,7 +94,7 @@ std::string_view tts_label_of(int index) {
     return data::tts_label(static_cast<data::tts_language>(clamped));
 }
 
-/** Draws the text of an input in a custom tint, since fields have one color. */
+/// Draws the text of an input in a custom tint, since fields have one color.
 void tint_input_text(frame_state &frame, widget_id id, const rect &box,
                      std::string_view text, color tint) {
     if (text.empty()) {
@@ -121,10 +121,10 @@ void tint_input_text(frame_state &frame, widget_id id, const rect &box,
     frame.draw->pop_clip();
 }
 
-/** Shows the localized reason a rename was rejected in the shared error dialog
-    and clears the inline message, which remains for the editor's other
-    failures: the field is already back to the stored name, so a line about the
-    rejected text would point at text the player can no longer see. */
+/// Shows the localized reason a rename was rejected in the shared error dialog
+/// and clears the inline message, which remains for the editor's other
+/// failures: the field is already back to the stored name, so a line about the
+/// rejected text would point at text the player can no longer see.
 void report_name_error(core::state &game, std::string_view reason,
                        std::string_view name) {
     game.character_editor.message.at(0) = '\0';
@@ -136,9 +136,9 @@ void report_name_error(core::state &game, std::string_view reason,
     show_error(game, title, message);
 }
 
-/** Commits the name field once it loses focus or its edit is submitted; the
-    rename moves the folder and follows into every reference, or changes
-    nothing, puts the stored name back and reports why in the error dialog. */
+/// Commits the name field once it loses focus or its edit is submitted; the
+/// rename moves the folder and follows into every reference, or changes
+/// nothing, puts the stored name back and reports why in the error dialog.
 void commit_character_name(core::state &game, character_state &view,
                            data::character &entry) {
     // The field buffer is always null-terminated, so this avoids a copy on the
@@ -294,7 +294,7 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
         });
 
     view.gender_open = gender.open;
-    view.gender_index = gender.selected;
+    view.gender_index = static_cast<int>(gender.selected.value_or(0));
 
     const float terms_width =
         button_width(frame, engine::i18n::tr(engine::i18n::key::terms)) +
@@ -341,7 +341,7 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
         });
 
     view.tts_open = tts.open;
-    view.tts_index = tts.selected;
+    view.tts_index = static_cast<int>(tts.selected.value_or(0));
 
     if (engine::ui::button(frame, widget_key("char-terms"), terms_box,
                            engine::i18n::tr(engine::i18n::key::terms))) {

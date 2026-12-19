@@ -1,8 +1,10 @@
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -41,9 +43,9 @@ std::string_view phase_key(phase value) {
 }
 
 namespace {
-/** Marks the job with its failure and reports the stage as not done, so a
-    caller reads `return fail(job, failure::Backend);` instead of restating the
-    two-step convention at every exit. */
+/// Marks the job with its failure and reports the stage as not done, so a
+/// caller reads `return fail(job, failure::Backend);` instead of restating the
+/// two-step convention at every exit.
 bool fail(voice_job &job, failure value) {
     job.error = value;
     return false;
@@ -68,9 +70,9 @@ void encode_speech(voice_job &job, std::vector<std::int16_t> &pcm,
 
     engine::platform::file::make_dir(job.voice_dir_abs);
 
-    /* Encoding lands on a staging sibling and becomes the voice only once the
-       whole file is there: a second window that is playing this preset would
-       otherwise read an mp3 whose header has not been written yet. */
+    // Encoding lands on a staging sibling and becomes the voice only once the
+    // whole file is there: a second window that is playing this preset would
+    // otherwise read an mp3 whose header has not been written yet.
     const std::string staged = engine::platform::file::temp_path(job.voice_abs);
 
     try {
@@ -81,15 +83,16 @@ void encode_speech(voice_job &job, std::vector<std::int16_t> &pcm,
         throw;
     }
 
-    if (!engine::platform::file::rename(staged, job.voice_abs)) {
+    if (!engine::platform::file::rename(
+            {.source = staged, .destination = job.voice_abs})) {
         engine::platform::file::remove_quiet(staged);
         job.error = failure::Asset;
     }
 }
 
-/** Opens the local translation session a job that chose the local backend
-    needs, or reuses the one an earlier job of this batch already opened, so the
-    batch pays for the model load once. */
+/// Opens the local translation session a job that chose the local backend
+/// needs, or reuses the one an earlier job of this batch already opened, so the
+/// batch pays for the model load once.
 bool prepare_local_bridge(job_manager &state, voice_job &job,
                           const std::function<bool()> &cancelled) {
     const bool local_translation =
@@ -110,8 +113,8 @@ bool prepare_local_bridge(job_manager &state, voice_job &job,
     return true;
 }
 
-/** Translates `job.text` into `speech`; returns false after setting the job's
-    failure when the backend could not produce a translation. */
+/// Translates `job.text` into `speech`; returns false after setting the job's
+/// failure when the backend could not produce a translation.
 bool translate_speech(job_manager &state, voice_job &job,
                       const std::function<bool()> &cancelled,
                       std::string &speech) {
@@ -150,8 +153,8 @@ bool translate_speech(job_manager &state, voice_job &job,
     return true;
 }
 
-/** Clones the sample into the configured online voice and streams the speech
-    back; reports the failure through the job. */
+/// Clones the sample into the configured online voice and streams the speech
+/// back; reports the failure through the job.
 bool synthesize_online(job_manager &state, voice_job &job,
                        const std::string &speech,
                        const std::function<bool()> &cancelled,

@@ -15,7 +15,7 @@ struct frame {
     int pixel_height;
 };
 
-/** Owns the SDL window and the main loop. */
+/// Owns the SDL window and the main loop.
 class app {
   public:
     struct config {
@@ -28,14 +28,14 @@ class app {
     struct callbacks {
         std::function<void(const SDL_Event &)> on_event;
 
-        std::function<void(int width, int height, int pixel_width,
-                           int pixel_height)>
-            on_update;
+        /// Receives the same size block as `on_draw`, so the four measures of a
+        /// window cannot arrive in the wrong order in either callback.
+        std::function<void(const frame &)> on_update;
 
         std::function<void(const frame &)> on_draw;
     };
 
-    /** Throws std::runtime_error when SDL or the window cannot be created. */
+    /// Throws std::runtime_error when SDL or the window cannot be created.
     explicit app(const config &app_config);
 
     ~app();
@@ -44,7 +44,7 @@ class app {
     app(app &&) = delete;
     app &operator=(app &&) = delete;
 
-    /** Runs until stop is called or the window is closed. */
+    /// Runs until stop is called or the window is closed.
     void run(const callbacks &app_callbacks);
 
     void stop();

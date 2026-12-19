@@ -29,8 +29,8 @@ std::vector<sse_event> feed_byte_by_byte(sse_decoder &decoder,
     return events;
 }
 
-/** One SSE frame and the payload expected back. Bundled because two adjacent
-    string_views could trade places at a call without any type error. */
+/// One SSE frame and the payload expected back. Bundled because two adjacent
+/// string_views could trade places at a call without any type error.
 struct feed_case {
     std::string_view bytes;
     std::string_view data;

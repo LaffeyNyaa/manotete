@@ -12,7 +12,8 @@ vcpkg_from_github(
     PATCHES
     fix-freebsd.patch
     static-no-dynapi.patch
-    static-no-subsystem-refs.patch)
+    static-no-subsystem-refs.patch
+    static-no-surface-refs.patch)
 
 string(COMPARE EQUAL "${VCPKG_LIBRARY_LINKAGE}" "static" SDL_STATIC)
 string(COMPARE EQUAL "${VCPKG_LIBRARY_LINKAGE}" "dynamic" SDL_SHARED)
@@ -24,6 +25,19 @@ string(COMPARE EQUAL "${VCPKG_CRT_LINKAGE}" "static" FORCE_STATIC_VCRT)
 if(VCPKG_LIBRARY_LINKAGE STREQUAL "static")
     string(APPEND VCPKG_C_FLAGS " -DSDL_DYNAMIC_API=0")
     string(APPEND VCPKG_CXX_FLAGS " -DSDL_DYNAMIC_API=0")
+endif()
+
+# A static Windows link has no caller for the 2D surface layer: the renderer is
+# Direct3D, the toolkit records its own vertex stream, and the window icon comes
+# from the executable's resources, yet a handful of unguarded internal
+# references inside SDL keep the blit, conversion and image-decoding code alive.
+# The patch behind this macro drops only those references, and only on the
+# platform that never reaches them, so the Android and Linux builds keep
+# upstream behaviour -- app.cpp builds its icon surface on the non-Windows
+# branch.
+if(VCPKG_LIBRARY_LINKAGE STREQUAL "static" AND VCPKG_TARGET_IS_WINDOWS)
+    string(APPEND VCPKG_C_FLAGS " -DSDL_VIDEO_NO_SURFACE_API")
+    string(APPEND VCPKG_CXX_FLAGS " -DSDL_VIDEO_NO_SURFACE_API")
 endif()
 
 vcpkg_check_features(
@@ -91,6 +105,20 @@ endif()
 # option for not need to show windows
 list(APPEND FEATURE_OPTIONS -DSDL_UNIX_CONSOLE_BUILD=ON)
 
+# A Linux static build that selects no audio backend runs mute with no warning,
+# so give it the two backends that reach every desktop this game ships to:
+# native ALSA, and PulseAudio, which PipeWire desktops also expose through
+# pipewire-pulse.  Both dlopen() their client library (SDL_DEPS_SHARED is on
+# here), so they cost the driver object alone and add nothing to link, yet both
+# still need their development headers at build time or SDL quietly leaves the
+# driver out.  Jack and sndio would ask for more packages for no extra reach.
+# PipeWire's own driver stays off on purpose: sdlchecks.cmake globs
+# src/camera/pipewire whenever it finds that backend, so enabling it would
+# smuggle a camera driver into a build that has cameras switched off.
+if(VCPKG_TARGET_IS_LINUX)
+    vcpkg_list(APPEND FEATURE_OPTIONS -DSDL_ALSA=ON -DSDL_PULSEAUDIO=ON)
+endif()
+
 if(VCPKG_TARGET_IS_LINUX
    AND NOT "x11" IN_LIST FEATURES
    AND NOT "wayland" IN_LIST FEATURES)
@@ -117,8 +145,6 @@ vcpkg_cmake_configure(
     -DSDL_LIBTHAI=OFF
     -DSDL_LIBUDEV=OFF
     -DSDL_LIBURING=OFF
-    -DSDL_PIPEWIRE=OFF
-    -DSDL_PULSEAUDIO=OFF
     -DSDL_ROCKCHIP=OFF
     -DSDL_RPI=OFF
     -DSDL_SNDIO=OFF

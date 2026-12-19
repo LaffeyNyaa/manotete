@@ -51,11 +51,12 @@ def database_candidates(
 def collect_entries(
     root: pathlib.Path, build_dir: pathlib.Path
 ) -> tuple[list[tuple[pathlib.Path, dict]], int]:
-    """Return the project units of the database and the skipped entry count."""
+    """Return the project units of the database and the entries it folds."""
     path = build_dir / lint.constants.DATABASE
     entries = json.loads(path.read_bytes().decode("utf-8-sig"))
     units: list[tuple[pathlib.Path, dict]] = []
     seen: set[pathlib.Path] = set()
+    project_entries = 0
 
     for entry in entries:
         relative = lint.common.project_relative(root, str(entry.get("file", "")))
@@ -69,8 +70,14 @@ def collect_entries(
         ):
             continue
 
+        project_entries += 1
+
         if relative not in seen:
             seen.add(relative)
             units.append((relative, entry))
 
-    return units, len(entries) - len(units)
+    # Only a project source the database lists more than once (one entry per
+    # target or configuration) counts as folded away; third-party and
+    # generated entries were never candidates, and adding them inflated the
+    # report's skipped counter into the thousands.
+    return units, project_entries - len(units)

@@ -34,8 +34,8 @@ constexpr float row_pitch = engine::ui::row_height + list_row_gap;
 constexpr float list_gap = 10.0F;
 constexpr float list_padding = 6.0F;
 
-/** The add and delete buttons that flank the name list; returns the box the
-    delete button took, since the list frame ends one gap above it. */
+/// The add and delete buttons that flank the name list; returns the box the
+/// delete button took, since the list frame ends one gap above it.
 rect draw_preset_list_buttons(core::state &game, frame_state &frame,
                               data::character &entry, character_state &view,
                               const rect &content, float body_bottom,
@@ -94,8 +94,8 @@ rect draw_preset_list_buttons(core::state &game, frame_state &frame,
     return delete_box;
 }
 
-/** Draws one preset row of the scrolling list and reports whether it was
-    pressed. */
+/// Draws one preset row of the scrolling list and reports whether it was
+/// pressed.
 bool draw_preset_row(frame_state &frame, const rect &row, std::size_t index,
                      std::string_view name, bool selected, float alpha,
                      bool ready) {
@@ -148,8 +148,8 @@ bool draw_preset_row(frame_state &frame, const rect &row, std::size_t index,
 }
 } // namespace
 
-/** Lays out the left preset-name column inside its framed panel and reports the
-    pressed row, or null. */
+/// Lays out the left preset-name column inside its framed panel and reports the
+/// pressed row, or null.
 std::optional<std::size_t>
 draw_preset_names(core::state &game, frame_state &frame, data::character &entry,
                   character_state &view, const rect &content, float body_bottom,

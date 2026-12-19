@@ -17,27 +17,27 @@ enum class log_level : std::uint8_t {
     Error,
 };
 
-/** The bracketed tag a level gets in the console and in the log file. */
+/// The bracketed tag a level gets in the console and in the log file.
 std::string_view log_level_name(log_level level);
 
-/** Composes `[YYYY-MM-DD HH:MM:SS.mmm] [TAG] text` records out of a level and
-    its text; text spanning several lines yields one record per line. */
+/// Composes `[YYYY-MM-DD HH:MM:SS.mmm] [TAG] text` records out of a level and
+/// its text; text spanning several lines yields one record per line.
 std::vector<std::string> log_format_lines(log_level level,
                                           std::string_view text);
 
-/** Writes `text` to the console and the current log file, tagging every line
-    with its timestamp and level. */
+/// Writes `text` to the console and the current log file, tagging every line
+/// with its timestamp and level.
 void log_write(log_level level, std::string_view text);
 
-/** Flushes and closes the log file; later writes stay console-only. */
+/// Flushes and closes the log file; later writes stay console-only.
 void log_close();
 
-/** Writes the localized text of `key` at `level`, with no arguments to
-    format. */
+/// Writes the localized text of `key` at `level`, with no arguments to
+/// format.
 void log_message(log_level level, std::string_view key);
 
-/** Writes the localized text of `key` at `level`. Each argument must be
-    format-compatible with that text. */
+/// Writes the localized text of `key` at `level`. Each argument must be
+/// format-compatible with that text.
 template <typename... Args>
 void log_message(log_level level, std::string_view key, const Args &...args) {
     const std::string text(i18n::tr(key));

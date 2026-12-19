@@ -6,18 +6,18 @@ inline constexpr float body_gap = 12.0F;
 
 inline constexpr float message_gap = 16.0F;
 
-/** The top edge of every block on the character edit page, in page content
-    coordinates, and the height the page scroll area spans. */
+/// The top edge of every block on the character edit page, in page content
+/// coordinates, and the height the page scroll area spans.
 struct edit_metrics {
     float name_top = 0.0F;
     float color_top = 0.0F;
     float gender_top = 0.0F;
     float tts_top = 0.0F;
 
-    /** Top edge of the preset field row that opens the preset modal. */
+    /// Top edge of the preset field row that opens the preset modal.
     float presets_top = 0.0F;
 
-    /** Top edge of the persona box, taller than one field row. */
+    /// Top edge of the persona box, taller than one field row.
     float persona_top = 0.0F;
 
     float section_top = 0.0F;

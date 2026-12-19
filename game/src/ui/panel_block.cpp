@@ -1,5 +1,7 @@
 #include "manotete/game/ui/panel_block.h"
 
+#include <cstddef>
+#include <memory>
 #include <optional>
 
 #include "manotete/engine/ui/widgets.h"

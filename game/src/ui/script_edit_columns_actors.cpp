@@ -76,13 +76,13 @@ constexpr float add_button_height = 36.0F;
 constexpr float add_button_margin_top = 8.0F;
 constexpr float left_padding_bottom = 14.0F;
 
-/** How many characters' expression lists the speaker cards keep at once; the
-    stage shows at most three speakers, so the cache survives a line that mixes
-    their expressions without evicting one still on screen. */
+/// How many characters' expression lists the speaker cards keep at once; the
+/// stage shows at most three speakers, so the cache survives a line that mixes
+/// their expressions without evicting one still on screen.
 constexpr std::size_t actor_expression_cache_limit = 8;
 
-/** Position encoding of the center slot; a lone actor always stores it so the
-    data matches the single option its disabled dropdown shows. */
+/// Position encoding of the center slot; a lone actor always stores it so the
+/// data matches the single option its disabled dropdown shows.
 constexpr int lone_actor_position = 0;
 
 float actor_card_height() {
@@ -196,17 +196,17 @@ actor_expression_options(script_state &view, const data::character *character) {
     return lists.expressions.at(replaced).second;
 }
 
-/** Which dropdown of a speaker card is drawn: the field index and how many
-    actors stand on the line, which together decide its options. A struct so the
-    two counts cannot trade places. */
+/// Which dropdown of a speaker card is drawn: the field index and how many
+/// actors stand on the line, which together decide its options. A struct so the
+/// two counts cannot trade places.
 struct actor_field_place {
     std::size_t field = 0;
     std::size_t actors = 0;
 };
 
-/** The selected option of one card field; a field that shows a character's
-    expressions hands its list back through `expressions` because the dropdown
-    borrows it as its labels. */
+/// The selected option of one card field; a field that shows a character's
+/// expressions hands its list back through `expressions` because the dropdown
+/// borrows it as its labels.
 int actor_field_selected(core::state &game, script_state &state,
                          const data::script_actor &actor,
                          const actor_field_place &place,
@@ -254,7 +254,7 @@ int actor_field_selected(core::state &game, script_state &state,
     return std::clamp(actor.position, 0, 2);
 }
 
-/** Everything one speaker card needs that is measured once per column draw. */
+/// Everything one speaker card needs that is measured once per column draw.
 struct speaker_card_style {
     std::array<std::string_view, actor_fields> field_labels;
     std::array<float, actor_fields> field_label_widths;
@@ -268,8 +268,8 @@ struct speaker_card_style {
     rect view;
 };
 
-/** One labelled dropdown row of a speaker card; the picked index is applied by
-    `apply_actor_change`, which saves the script. */
+/// One labelled dropdown row of a speaker card; the picked index is applied by
+/// `apply_actor_change`, which saves the script.
 void draw_speaker_field(core::state &game, frame_state &frame,
                         script_state &state, data::script_line &line,
                         std::size_t row, const actor_field_place &place,
@@ -347,8 +347,8 @@ void draw_speaker_field(core::state &game, frame_state &frame,
     }
 }
 
-/** Draws one speaker card and reports whether it was removed, which stops the
-    column from laying out the cards that shifted up. */
+/// Draws one speaker card and reports whether it was removed, which stops the
+/// column from laying out the cards that shifted up.
 bool draw_speaker_card(core::state &game, frame_state &frame,
                        script_state &state, data::script_line &line,
                        std::size_t row, std::size_t actors,
@@ -391,8 +391,7 @@ bool draw_speaker_card(core::state &game, frame_state &frame,
     const widget_id remove_id = widget_key("script-actor-remove", row);
 
     if (chrome_button(frame, remove_id, remove_box, style.remove_label,
-                      style.alpha, false, true, true,
-                      engine::ui::theme::body_size)) {
+                      style.alpha, {.danger = true, .enabled = true})) {
         line.actors.erase(line.actors.begin() +
                           static_cast<std::ptrdiff_t>(row));
 
@@ -419,7 +418,7 @@ bool draw_speaker_card(core::state &game, frame_state &frame,
     return false;
 }
 
-/** The cards of one line, with the column cursor in `y`. */
+/// The cards of one line, with the column cursor in `y`.
 void draw_speaker_cards(core::state &game, frame_state &frame,
                         script_state &state, data::script_line &line,
                         std::size_t actors, const speaker_card_style &style,
@@ -550,8 +549,7 @@ void draw_add_actor(core::state &game, frame_state &frame, script_state &state,
     };
 
     if (chrome_button(frame, widget_key("script-speaker-add"), box, label,
-                      alpha, false, false, !state.preview_active,
-                      engine::ui::theme::body_size)) {
+                      alpha, {.enabled = !state.preview_active})) {
         line->actors.emplace_back();
 
         if (line->actors.size() == 2) {

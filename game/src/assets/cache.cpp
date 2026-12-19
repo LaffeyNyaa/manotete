@@ -1,18 +1,25 @@
 #include "manotete/game/assets/cache.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <exception>
+#include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/core/task_pool.h"
+#include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/image.h"
 
@@ -26,12 +33,21 @@ constexpr std::uint8_t max_attempts = 3;
 constexpr std::uint64_t retry_ms = 500;
 
 struct asset_entry {
-    std::string path;
     engine::gpu::texture_id texture = engine::gpu::texture_none;
     std::uint8_t attempts = 0;
     bool queued = false;
     std::uint64_t retry_ticks = 0;
     std::uint32_t serial = 0;
+};
+
+/// Transparent path hashing, so the per-frame lookups that carry a view need no
+/// temporary string; the map keeps its entries in stable nodes.
+struct path_hash {
+    using is_transparent = void;
+
+    std::size_t operator()(std::string_view path) const {
+        return std::hash<std::string_view>{}(path);
+    }
 };
 
 struct asset_job {
@@ -51,7 +67,7 @@ bool retryable(const asset_entry &entry) {
     return entry.attempts == 0 || SDL_GetTicks() >= entry.retry_ticks;
 }
 
-void failed(asset_entry &entry) {
+void failed(std::string_view path, asset_entry &entry) {
     ++entry.attempts;
 
     entry.retry_ticks = SDL_GetTicks() +
@@ -59,18 +75,18 @@ void failed(asset_entry &entry) {
 
     if (entry.attempts >= max_attempts) {
         engine::core::log_warning(engine::i18n::key::logImageLoadFailed,
-                                  entry.path.c_str(), SDL_GetError());
+                                  std::string(path).c_str(), SDL_GetError());
     }
 }
 
-/** Whether the entry still waits for exactly this job: a queue pointer may
-    already belong to a newer serial after a reload. */
+/// Whether the entry still waits for exactly this job: a queue pointer may
+/// already belong to a newer serial after a reload.
 bool queued_matches(const asset_entry *entry, const asset_job &job) {
     return entry != nullptr && entry->queued && entry->serial == job.serial;
 }
 
-/** Decodes one job on a pool worker and queues the settled job for the main
-    thread; it runs where no one can catch, so it owes exactly one result. */
+/// Decodes one job on a pool worker and queues the settled job for the main
+/// thread; it runs where no one can catch, so it owes exactly one result.
 void decode_job(std::deque<asset_job_ptr> &done, std::mutex &done_mutex,
                 const asset_job_ptr &job) {
     try {
@@ -96,38 +112,40 @@ void decode_job(std::deque<asset_job_ptr> &done, std::mutex &done_mutex,
 
 struct cache::impl {
     engine::gpu::renderer *gpu = nullptr;
-    std::vector<asset_entry> entries;
+
+    std::unordered_map<std::string, asset_entry, path_hash, std::equal_to<>>
+        entries;
+
     std::uint32_t serial_counter = 1;
     std::deque<asset_job_ptr> waiting;
     std::uint32_t in_flight = 0;
     std::mutex done_mutex;
     std::deque<asset_job_ptr> done;
 
-    /** Declared last so it is destroyed first: the pool joins its workers while
-        the mutex and queue they push into are still alive. */
+    /// Declared last so it is destroyed first: the pool joins its workers while
+    /// the mutex and queue they push into are still alive.
     std::unique_ptr<engine::core::task_pool> tasks;
 
     [[nodiscard]] const asset_entry *find(std::string_view path) const {
-        const auto found = std::ranges::find(entries, path, &asset_entry::path);
-        return found != entries.end() ? &*found : nullptr;
+        const auto found = entries.find(path);
+        return found != entries.end() ? &found->second : nullptr;
     }
 
     asset_entry *find(std::string_view path) {
-        const auto found = std::ranges::find(entries, path, &asset_entry::path);
-        return found != entries.end() ? &*found : nullptr;
+        const auto found = entries.find(path);
+        return found != entries.end() ? &found->second : nullptr;
     }
 
     asset_entry &insert(std::string_view path) {
-        asset_entry entry;
-        entry.path = std::string(path);
+        const auto placed = entries.emplace(std::string(path), asset_entry{});
+        asset_entry &entry = placed.first->second;
         entry.serial = serial_counter++;
-        entries.push_back(std::move(entry));
-        return entries.back();
+        return entry;
     }
 
-    bool enqueue(asset_entry &entry) {
+    bool enqueue(std::string_view path, asset_entry &entry) {
         auto job = std::make_shared<asset_job>();
-        job->path = entry.path;
+        job->path = std::string(path);
         job->serial = entry.serial;
         entry.queued = true;
         waiting.push_back(std::move(job));
@@ -146,12 +164,11 @@ struct cache::impl {
             if (job.ok) {
                 texture = gpu->texture_create_rgba8(
                     job.image.pixels.data(),
-                    static_cast<std::uint32_t>(job.image.width),
-                    static_cast<std::uint32_t>(job.image.height));
+                    {.width = job.image.width, .height = job.image.height});
             }
 
             if (texture == engine::gpu::texture_none) {
-                failed(*entry);
+                failed(job.path, *entry);
             } else {
                 if (entry->texture != engine::gpu::texture_none) {
                     gpu->texture_destroy(entry->texture);
@@ -182,8 +199,8 @@ engine::gpu::texture_id cache::texture(std::string_view path) {
         entry = &impl_->insert(path);
     }
 
-    if (retryable(*entry) && !impl_->enqueue(*entry)) {
-        failed(*entry);
+    if (retryable(*entry) && !impl_->enqueue(path, *entry)) {
+        failed(path, *entry);
     }
 
     return entry->texture;
@@ -232,9 +249,11 @@ void cache::pump() {
             continue;
         }
 
-        const bool submitted = impl_->tasks->submit(
-            [this, job] { decode_job(impl_->done, impl_->done_mutex, job); },
-            [] {});
+        const bool submitted = impl_->tasks->submit({
+            .work = [this,
+                     job] { decode_job(impl_->done, impl_->done_mutex, job); },
+            .discard = [] {},
+        });
 
         if (submitted) {
             ++impl_->in_flight;
@@ -245,13 +264,15 @@ void cache::pump() {
 
         if (queued_matches(owner, *job)) {
             owner->queued = false;
-            failed(*owner);
+            failed(job->path, *owner);
         }
     }
 
-    for (asset_entry &entry : impl_->entries) {
-        if (retryable(entry) && !impl_->enqueue(entry)) {
-            failed(entry);
+    for (auto &placed : impl_->entries) {
+        asset_entry &entry = placed.second;
+
+        if (retryable(entry) && !impl_->enqueue(placed.first, entry)) {
+            failed(placed.first, entry);
         }
     }
 }
@@ -269,11 +290,10 @@ std::uint32_t cache::pending() const {
 }
 
 bool cache::loaded(std::string_view path) const {
-    const auto found =
-        std::ranges::find(impl_->entries, path, &asset_entry::path);
+    const auto found = impl_->entries.find(path);
 
     return found != impl_->entries.end() &&
-           found->texture != engine::gpu::texture_none;
+           found->second.texture != engine::gpu::texture_none;
 }
 
 bool cache::settled(std::string_view path) const {
@@ -301,22 +321,23 @@ void cache::invalidate(std::string_view path) {
 }
 
 void cache::drop(std::string_view path) {
-    const auto found =
-        std::ranges::find(impl_->entries, path, &asset_entry::path);
+    const auto found = impl_->entries.find(path);
 
     if (found == impl_->entries.end()) {
         return;
     }
 
-    if (found->texture != engine::gpu::texture_none) {
-        impl_->gpu->texture_destroy(found->texture);
+    if (found->second.texture != engine::gpu::texture_none) {
+        impl_->gpu->texture_destroy(found->second.texture);
     }
 
     impl_->entries.erase(found);
 }
 
 void cache::clear() {
-    std::ranges::for_each(impl_->entries, [this](asset_entry &entry) {
+    std::ranges::for_each(impl_->entries, [this](const auto &placed) {
+        const asset_entry &entry = placed.second;
+
         if (entry.texture != engine::gpu::texture_none) {
             impl_->gpu->texture_destroy(entry.texture);
         }

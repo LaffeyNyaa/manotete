@@ -1,11 +1,13 @@
 #include "manotete/game/ui/script_edit_document.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/core/state.h"
@@ -183,7 +185,9 @@ void run_scene_op(core::state &game, edit_op op) {
         const std::string name = copying ? script->scenes.at(at).name
                                          : data::script_scene_name(*script);
 
-        const int map_scene = copying ? script->scenes.at(at).map_scene : -1;
+        const std::optional<int> map_scene =
+            copying ? script->scenes.at(at).map_scene : std::nullopt;
+
         const int added = script->scene_add(name, map_scene);
 
         if (added < 0) {
@@ -213,8 +217,8 @@ void run_scene_op(core::state &game, edit_op op) {
 
     state.scene_index = result;
     state.line_index = 0;
-    state.text_scene = SIZE_MAX;
-    state.text_line = SIZE_MAX;
+    state.text_scene = std::nullopt;
+    state.text_line = std::nullopt;
     reset_column_scroll(game);
     save_script(game);
 }
@@ -279,8 +283,8 @@ void run_line_op(core::state &game, edit_op op) {
     }
 
     state.line_index = result;
-    state.text_scene = SIZE_MAX;
-    state.text_line = SIZE_MAX;
+    state.text_scene = std::nullopt;
+    state.text_line = std::nullopt;
 
     if (op == edit_op::Add || op == edit_op::Insert ||
         op == edit_op::Duplicate) {

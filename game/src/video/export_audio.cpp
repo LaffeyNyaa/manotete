@@ -4,7 +4,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <fstream>
+#include <ios>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -21,8 +24,8 @@ constexpr int export_audio_rate = 48000;
 constexpr std::size_t export_block_frames = 4800U;
 constexpr float export_pcm_scale = 32767.0F;
 
-/** The duration pass decodes every voice up front, so it owns a fixed small
-    share of the preparation bar and the streaming mix owns the rest. */
+/// The duration pass decodes every voice up front, so it owns a fixed small
+/// share of the preparation bar and the streaming mix owns the rest.
 constexpr float export_decode_progress_share = 0.30F;
 
 enum class mix_status : std::uint8_t {
@@ -30,8 +33,8 @@ enum class mix_status : std::uint8_t {
     Cancelled,
 };
 
-/** One streaming block's worth of decode cursors: which line has begun and how
-    far its voice and music have advanced. */
+/// One streaming block's worth of decode cursors: which line has begun and how
+/// far its voice and music have advanced.
 struct soundtrack_mixer {
     std::size_t next_line = 0;
     std::size_t sample = 0;
@@ -50,8 +53,8 @@ struct soundtrack_mixer {
     bool music_active = false;
 };
 
-/** Decodes the line's voice and switches the looping music track when the line
-    asks for another one. */
+/// Decodes the line's voice and switches the looping music track when the line
+/// asks for another one.
 void start_line(soundtrack_mixer &mixer, const export_plan &plan,
                 std::size_t index) {
     const export_line &line = plan.lines.at(index);
@@ -79,7 +82,7 @@ void start_line(soundtrack_mixer &mixer, const export_plan &plan,
         mixer.voice_step = static_cast<double>(mixer.voice_clip.sample_rate) /
                            static_cast<double>(export_audio_rate);
 
-        mixer.voice_mode = line.indoor_echo && line.scene >= 0
+        mixer.voice_mode = line.indoor_echo && line.scene.has_value()
                                ? engine::media::reverb_send::Indoor
                                : engine::media::reverb_send::Dry;
     }
@@ -107,7 +110,7 @@ void start_line(soundtrack_mixer &mixer, const export_plan &plan,
     }
 }
 
-/** Adds the current voice's interpolated sample to the frame's levels. */
+/// Adds the current voice's interpolated sample to the frame's levels.
 void mix_voice_frame(soundtrack_mixer &mixer,
                      const engine::media::voice_gains &gains,
                      engine::media::voice_reverb &reverb,
@@ -144,7 +147,7 @@ void mix_voice_frame(soundtrack_mixer &mixer,
     mixer.voice_position += mixer.voice_step;
 }
 
-/** Adds the looping music track's frame to the levels. */
+/// Adds the looping music track's frame to the levels.
 void mix_music_frame(soundtrack_mixer &mixer,
                      engine::media::stereo_frame &levels) {
     if (!mixer.music_active) {
@@ -167,7 +170,7 @@ void mix_music_frame(soundtrack_mixer &mixer,
     }
 }
 
-/** Clamps and converts one block of stereo float to pcm16 for writing. */
+/// Clamps and converts one block of stereo float to pcm16 for writing.
 void quantize_block(const std::vector<float> &mix,
                     std::vector<std::int16_t> &pcm, std::size_t block_samples) {
     for (std::size_t index = 0; index < block_samples; ++index) {
@@ -194,8 +197,8 @@ void write_block(std::ofstream &output, const std::vector<std::int16_t> &pcm,
     throw std::runtime_error("cannot write export audio: " + pcm_path);
 }
 
-/** Streams block by block so a long script never keeps a whole soundtrack in
-    memory, and reports progress after each block. */
+/// Streams block by block so a long script never keeps a whole soundtrack in
+/// memory, and reports progress after each block.
 mix_status mix_soundtrack(const export_plan &plan,
                           const export_timeline &timeline,
                           std::ofstream &output, bool &write_failed,

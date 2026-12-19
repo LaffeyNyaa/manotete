@@ -27,48 +27,46 @@ using engine::ui::widget_key;
 
 namespace key = engine::i18n::key;
 
-/** The detail line and the bar with one gap between them and above the
-    footer. */
+/// The detail line and the bar with one gap between them and above the
+/// footer.
 const float progress_height = dialog_content_top + (row_gap * 2.0F) +
                               (2.0F * engine::ui::row_height) + footer_gap +
                               engine::ui::theme::modal_footer_height +
                               dialog_padding + engine::ui::theme::stroke;
 
-/** The detail line is constant for a whole job, so it is formatted once per
-    chosen setting and language instead of on every frame of the export. */
-class export_detail_cache {
-  public:
+/// The detail line is constant for a whole job, so it is formatted once per
+/// chosen setting and language instead of on every frame of the export.
+struct export_detail_cache {
     const std::string &text(const video::export_job::settings &chosen) {
         const std::string_view language = engine::i18n::language();
 
-        if (cached_.width == chosen.width && cached_.height == chosen.height &&
-            cached_.frame_rate == chosen.frame_rate &&
-            cached_.language == language) {
-            return cached_.text;
+        if (cached.width == chosen.width && cached.height == chosen.height &&
+            cached.frame_rate == chosen.frame_rate &&
+            cached.language == language) {
+            return cached.text;
         }
 
-        cached_.language = language;
-        cached_.width = chosen.width;
-        cached_.height = chosen.height;
-        cached_.frame_rate = chosen.frame_rate;
+        cached.language = language;
+        cached.width = chosen.width;
+        cached.height = chosen.height;
+        cached.frame_rate = chosen.frame_rate;
 
         const std::string size = engine::i18n::format(
             key::videoExportSize, chosen.width, chosen.height);
 
-        cached_.text =
+        cached.text =
             engine::i18n::format(key::videoExportInfo, size, chosen.frame_rate);
 
-        return cached_.text;
+        return cached.text;
     }
 
-  private:
     struct entry {
         std::string_view language;
         int width = 0;
         int height = 0;
         int frame_rate = 0;
         std::string text;
-    } cached_;
+    } cached;
 };
 
 const std::string &progress_detail(const video::export_job::settings &chosen) {
@@ -76,16 +74,16 @@ const std::string &progress_detail(const video::export_job::settings &chosen) {
     return instance.text(chosen);
 }
 
-/** How far the export has filled the bar and how visible the bar is; one struct
-    so the two floats cannot trade places. */
+/// How far the export has filled the bar and how visible the bar is; one struct
+/// so the two floats cannot trade places.
 struct bar_fade {
     float fraction = 0.0F;
     float opacity = 0.0F;
 };
 
-/** The bar of the progress dialog with its fade; the engine bar owns the track,
-    fill and label, so this binds the dialog's look to it and hands over the
-    localized percentage the export dialog shows. */
+/// The bar of the progress dialog with its fade; the engine bar owns the track,
+/// fill and label, so this binds the dialog's look to it and hands over the
+/// localized percentage the export dialog shows.
 void faded_progress_bar(frame_state &frame, const rect &box,
                         const bar_fade &fade) {
     const float amount = std::clamp(fade.fraction, 0.0F, 1.0F);
@@ -109,9 +107,9 @@ void faded_progress_bar(frame_state &frame, const rect &box,
                                                  amount, style);
 }
 
-/** How much of the whole job each phase owns; preparation reports its own
-    fraction, so the bar moves from the start and each phase hands over to the
-    next without moving backwards. */
+/// How much of the whole job each phase owns; preparation reports its own
+/// fraction, so the bar moves from the start and each phase hands over to the
+/// next without moving backwards.
 float overall_progress(const video::export_job &job) {
     switch (job.phase()) {
     case video::export_phase::Preparing:
@@ -133,16 +131,16 @@ float overall_progress(const video::export_job &job) {
     }
 }
 
-/** The phase the job reports and whether it is one the dialog lingers on before
-    it fades out. */
+/// The phase the job reports and whether it is one the dialog lingers on before
+/// it fades out.
 struct progress_state {
     video::export_phase phase;
     bool terminal;
 };
 
-/** Advances the dialog's fade and the bar's monotonic fraction; the encoder
-    reports completion before the finishing share advanced to its end, so a
-    successful job still fills the bar completely. */
+/// Advances the dialog's fade and the bar's monotonic fraction; the encoder
+/// reports completion before the finishing share advanced to its end, so a
+/// successful job still fills the bar completely.
 progress_state sync_progress(video_export_session &session,
                              frame_state &frame) {
     const video::export_phase phase = session.job->phase();
@@ -164,8 +162,8 @@ progress_state sync_progress(video_export_session &session,
     return {.phase = phase, .terminal = terminal};
 }
 
-/** Keeps one title for the whole fade out of a terminal state, so a finished
-    job does not rename itself while it fades. */
+/// Keeps one title for the whole fade out of a terminal state, so a finished
+/// job does not rename itself while it fades.
 void sync_progress_title(video_export_session &session,
                          video::export_phase phase, bool terminal) {
     std::string_view title = engine::i18n::tr(key::videoExporting);
@@ -193,8 +191,8 @@ void sync_progress_title(video_export_session &session,
     }
 }
 
-/** The cancel button and the input gate: the editor stays blocked until the job
-    ends, and the button only reacts on a settled frame. */
+/// The cancel button and the input gate: the editor stays blocked until the job
+/// ends, and the button only reacts on a settled frame.
 void draw_progress_cancel(frame_state &frame, video_export_session &session,
                           const rect &footer, float opacity, bool terminal) {
     const float cancel_gap = 8.0F;

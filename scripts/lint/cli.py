@@ -60,14 +60,17 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 def _select_units(
     root: pathlib.Path, candidates: list[pathlib.Path], patterns: list[str]
-) -> tuple[pathlib.Path, list[tuple[pathlib.Path, dict]], int]:
-    """Return the first candidate whose database matches the requested sources."""
+) -> tuple[pathlib.Path, list[tuple[pathlib.Path, dict]], int, set[str]]:
+    """Return the first candidate whose database matches the requested sources,
+    alongside every project path that database lists before filtering."""
+
     for build_dir in candidates:
         units, skipped = lint.database.collect_entries(root, build_dir)
+        listed = {relative.as_posix() for relative, _entry in units}
         units = _apply_patterns(units, patterns)
 
         if units:
-            return build_dir, units, skipped
+            return build_dir, units, skipped, listed
 
     names = ", ".join(build_dir.as_posix() for build_dir in candidates)
 
@@ -155,7 +158,7 @@ def main() -> int:
         return 1
 
     candidates = lint.database.database_candidates(root, args.build_dir)
-    build_dir, units, skipped = _select_units(root, candidates, args.paths)
+    build_dir, units, skipped, listed = _select_units(root, candidates, args.paths)
 
     jobs = max(1, args.jobs or min(os.cpu_count() or 1, lint.constants.MAX_WORKERS))
 
@@ -220,10 +223,15 @@ def main() -> int:
             "findings": [lint.cache.finding_to_json(f) for f in result.findings],
         }
 
+    # Entries are reused by key alone, so pruning by file existence kept stale
+    # rows forever once a source left the build database but stayed on disk,
+    # and a fingerprint that drifted would squat until that exact key was
+    # analyzed again. Keep only paths the selected database lists; a listed
+    # file whose fingerprint moved was just re-analyzed and overwritten.
     files = {
         key: value
         for key, value in files.items()
-        if (root / pathlib.Path(key)).is_file()
+        if key in listed and (root / pathlib.Path(key)).is_file()
     }
 
     lint.cache.save(cache_path, version, config_digest, files)

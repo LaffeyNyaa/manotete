@@ -1,9 +1,11 @@
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -100,7 +102,7 @@ std::optional<std::int32_t> merge_table_find(const vocab_state &state,
     return std::nullopt;
 }
 
-/** Work space for one word, kept across calls so merges stop reallocating. */
+/// Work space for one word, kept across calls so merges stop reallocating.
 struct encode_scratch {
     std::vector<char> encoded;
     std::vector<std::uint64_t> symbol_offsets;
@@ -197,7 +199,7 @@ void build_symbols(encode_scratch &scratch, std::string_view text,
     }
 }
 
-/** Queues the merge of two neighbouring symbols the model actually knows. */
+/// Queues the merge of two neighbouring symbols the model actually knows.
 void push_merge(const vocab_state &state, encode_scratch &scratch,
                 std::uint64_t left, std::uint64_t right) {
     const symbol &a = scratch.symbols.at(left);
@@ -232,10 +234,8 @@ void seed_merges(const vocab_state &state, encode_scratch &scratch) {
     }
 }
 
-/**
- * Applies merges in rank order. A queued bigram can go stale while earlier
- * merges run, so its bounds are re-checked before the list is rewritten.
- */
+/// Applies merges in rank order. A queued bigram can go stale while earlier
+/// merges run, so its bounds are re-checked before the list is rewritten.
 void apply_merges(const vocab_state &state, encode_scratch &scratch) {
     while (!scratch.heap.empty()) {
         const bigram pair = heap_pop(scratch.heap);

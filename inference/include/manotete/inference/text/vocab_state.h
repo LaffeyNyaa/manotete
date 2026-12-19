@@ -14,19 +14,19 @@ class gguf;
 }
 
 namespace manotete::inference::text {
-inline constexpr std::uint32_t token_attr_normal = 0x0001u;
-inline constexpr std::uint32_t token_attr_unknown = 0x0002u;
-inline constexpr std::uint32_t token_attr_control = 0x0004u;
-inline constexpr std::uint32_t token_attr_user_defined = 0x0008u;
-inline constexpr std::uint32_t token_attr_unused = 0x0010u;
-inline constexpr std::uint32_t token_attr_byte = 0x0020u;
-inline constexpr std::uint32_t token_attr_undefined = 0x0040u;
+inline constexpr std::uint32_t token_attr_normal = 0x0001U;
+inline constexpr std::uint32_t token_attr_unknown = 0x0002U;
+inline constexpr std::uint32_t token_attr_control = 0x0004U;
+inline constexpr std::uint32_t token_attr_user_defined = 0x0008U;
+inline constexpr std::uint32_t token_attr_unused = 0x0010U;
+inline constexpr std::uint32_t token_attr_byte = 0x0020U;
+inline constexpr std::uint32_t token_attr_undefined = 0x0040U;
 
-inline constexpr std::uint32_t token_id_invalid = 0xFFFFFFFFu;
+inline constexpr std::uint32_t token_id_invalid = 0xFFFFFFFFU;
 
 struct token_data {
     std::string text;
-    float score = 0.0f;
+    float score = 0.0F;
     std::uint32_t attr = token_attr_normal;
 };
 
@@ -41,7 +41,7 @@ struct merge_entry {
     std::int32_t rank = 0;
 };
 
-/** Vocabulary and merge tables behind one bpe_vocab handle. */
+/// Vocabulary and merge tables behind one bpe_vocab handle.
 struct vocab_state {
     std::uint32_t vocab_size = 0;
     std::vector<token_data> tokens;
@@ -51,8 +51,8 @@ struct vocab_state {
     std::vector<std::uint32_t> special_ids;
 };
 
-/** FNV-1a over a byte block: the tables hash raw token bytes with embedded
-    separators, not text, so the length travels in the span. */
+/// FNV-1a over a byte block: the tables hash raw token bytes with embedded
+/// separators, not text, so the length travels in the span.
 std::uint64_t vocab_hash_bytes(std::span<const char> bytes);
 
 void vocab_load(vocab_state &state, const model::gguf &gguf);

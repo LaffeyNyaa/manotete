@@ -79,6 +79,15 @@ list(APPEND MANOTETE_ENGINE_GENERATED_HEADERS "${MANOTETE_ICON_HEADER}")
 list(APPEND MANOTETE_ENGINE_GENERATED_SOURCES
      "${MANOTETE_ICON_GENERATED_SOURCE}")
 
+# The local translation model only ships when inference is built, and Android
+# never builds it.
+option(MANOTETE_BUILD_INFERENCE "Build the local translation inference module"
+       OFF)
+
+if(ANDROID)
+    set(MANOTETE_BUILD_INFERENCE OFF)
+endif()
+
 # The About screen is the license notice every distribution relies on, so its
 # texts — the licenses and the source offer — are compiled in instead of being
 # read from a path that differs between desktop and Android.
@@ -96,8 +105,10 @@ file(GLOB_RECURSE MANOTETE_LICENSE_TEXTS CONFIGURE_DEPENDS
 # the shader toolchain and package manager that no player binary ever runs — and
 # each TLS layer is embedded only where its platform links it (Mbed TLS ships
 # with Android's libcurl, OpenSSL only with Linux's; Gradle is Android's build
-# layer).
-set(MANOTETE_LICENSE_SKIP catch2.txt glslang.txt spirv-cross.txt
+# layer). The model text only ships with inference, and the mp3 decoder stays
+# out because its upstream dedicates the software to the public domain, so no
+# notice has to travel with the binary.
+set(MANOTETE_LICENSE_SKIP catch2.txt dr_mp3.txt glslang.txt spirv-cross.txt
                           spirv-headers.txt vcpkg.txt)
 
 if(ANDROID)
@@ -108,6 +119,10 @@ else()
     if(WIN32)
         list(APPEND MANOTETE_LICENSE_SKIP openssl.txt)
     endif()
+endif()
+
+if(NOT MANOTETE_BUILD_INFERENCE)
+    list(APPEND MANOTETE_LICENSE_SKIP hy-mt2.txt)
 endif()
 
 foreach(skip ${MANOTETE_LICENSE_SKIP})
@@ -166,13 +181,6 @@ add_custom_target(
 list(APPEND MANOTETE_GAME_GENERATED_SOURCES
      "${MANOTETE_GITHUB_ICON_GENERATED_SOURCE}")
 
-option(MANOTETE_BUILD_INFERENCE "Build the local translation inference module"
-       OFF)
-
-if(ANDROID)
-    set(MANOTETE_BUILD_INFERENCE OFF)
-endif()
-
 option(MANOTETE_BUILD_TESTS "Build the Catch2 test suite" ON)
 
 if(ANDROID)
@@ -187,59 +195,8 @@ find_package(CURL CONFIG REQUIRED)
 find_package(unofficial-enet CONFIG REQUIRED)
 find_package(mp3lame CONFIG REQUIRED)
 
-# vcpkg's mp3lame config checks a misspelled variable, so it never advertises
-# the debug library and a Debug build links the release CRT archives instead
-# (LNK4098, then a mixed-CRT executable). Point the imported target at the debug
-# archive it does ship.
-if(TARGET mp3lame::mp3lame)
-    get_target_property(MANOTETE_MP3LAME_RELEASE mp3lame::mp3lame
-                        IMPORTED_LOCATION_RELEASE)
-
-    if(MANOTETE_MP3LAME_RELEASE)
-        string(REPLACE "/lib/" "/debug/lib/" MANOTETE_MP3LAME_DEBUG
-                       "${MANOTETE_MP3LAME_RELEASE}")
-
-        if(EXISTS "${MANOTETE_MP3LAME_DEBUG}")
-            set_target_properties(
-                mp3lame::mp3lame PROPERTIES IMPORTED_LOCATION_DEBUG
-                                            "${MANOTETE_MP3LAME_DEBUG}")
-
-            set_property(
-                TARGET mp3lame::mp3lame
-                APPEND
-                PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
-        endif()
-        unset(MANOTETE_MP3LAME_DEBUG)
-    endif()
-    unset(MANOTETE_MP3LAME_RELEASE)
-endif()
-
-if(TARGET mp3lame::mpghip)
-    get_target_property(MANOTETE_MPGHIP_RELEASE mp3lame::mpghip
-                        IMPORTED_LOCATION_RELEASE)
-
-    if(MANOTETE_MPGHIP_RELEASE)
-        string(REPLACE "/lib/" "/debug/lib/" MANOTETE_MPGHIP_DEBUG
-                       "${MANOTETE_MPGHIP_RELEASE}")
-
-        if(EXISTS "${MANOTETE_MPGHIP_DEBUG}")
-            set_target_properties(
-                mp3lame::mpghip PROPERTIES IMPORTED_LOCATION_DEBUG
-                                           "${MANOTETE_MPGHIP_DEBUG}")
-
-            set_property(
-                TARGET mp3lame::mpghip
-                APPEND
-                PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
-        endif()
-        unset(MANOTETE_MPGHIP_DEBUG)
-    endif()
-    unset(MANOTETE_MPGHIP_RELEASE)
-endif()
-
 find_package(Vorbis CONFIG REQUIRED)
 find_package(ZLIB REQUIRED)
-find_path(MINIMP3_INCLUDE_DIRS "minimp3/minimp3.h" REQUIRED)
 find_path(MANOTETE_STB_INCLUDE_DIR stb_image.h REQUIRED)
 
 set(MANOTETE_ENGINE_SOURCES
@@ -294,6 +251,7 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/ui/context.cpp
     engine/src/ui/draw_list.cpp
     engine/src/ui/font.cpp
+    engine/src/ui/font_bake_cache.cpp
     engine/src/ui/font_set.cpp
     engine/src/ui/scale_policy.cpp
     engine/src/ui/sdf_field.cpp
@@ -357,8 +315,11 @@ add_dependencies(manotete_engine manotete_engine_shaders manotete_locales
 target_include_directories(
     manotete_engine
     PUBLIC ${PROJECT_SOURCE_DIR}/engine/include ${CMAKE_BINARY_DIR}/generated
-    PRIVATE ${PROJECT_SOURCE_DIR}/inference/include ${MINIMP3_INCLUDE_DIRS}
-            ${MANOTETE_STB_INCLUDE_DIR})
+    PRIVATE ${PROJECT_SOURCE_DIR}/inference/include ${MANOTETE_STB_INCLUDE_DIR})
+
+# Vendored upstream headers stay verbatim, so they compile as system includes.
+target_include_directories(manotete_engine SYSTEM
+                           PRIVATE ${PROJECT_SOURCE_DIR}/third_party)
 
 target_link_libraries(
     manotete_engine
@@ -425,8 +386,12 @@ set(MANOTETE_GAME_SOURCES
     game/src/net/accept_wait.cpp
     game/src/net/moderation.cpp
     game/src/net/protocol.cpp
+    game/src/net/protocol_wire.cpp
     game/src/net/bot_brain.cpp
+    game/src/net/bot_brain_apply.cpp
     game/src/net/resource_store.cpp
+    game/src/net/resource_store_download.cpp
+    game/src/net/resource_paths.cpp
     game/src/net/roles.cpp
     game/src/net/server.cpp
     game/src/net/server_accept.cpp
@@ -439,6 +404,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/net/server_bots_speech.cpp
     game/src/net/server_bot_brain.cpp
     game/src/net/server_bot_brain_call.cpp
+    game/src/net/server_bot_brain_reply.cpp
     game/src/net/server_bot_brain_context.cpp
     game/src/net/server_broadcast.cpp
     game/src/net/server_handlers.cpp
@@ -671,7 +637,20 @@ if(ANDROID)
 else()
     if(WIN32)
         enable_language(RC)
-        set(MANOTETE_DESKTOP_RESOURCES apps/desktop/manotete.rc)
+
+        set(MANOTETE_RC_ICON "${PROJECT_SOURCE_DIR}/assets/icons/manotete.ico")
+
+        set(MANOTETE_VERSION_TUPLE
+            "${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},0"
+        )
+
+        # VERSIONINFO stays in sync with the single project() version; the icon
+        # path is absolute because the rendered .rc lives in the build tree.
+        configure_file("${PROJECT_SOURCE_DIR}/apps/desktop/manotete.rc.in"
+                       "${CMAKE_BINARY_DIR}/generated/manotete.rc" @ONLY)
+
+        set(MANOTETE_DESKTOP_RESOURCES
+            "${CMAKE_BINARY_DIR}/generated/manotete.rc")
 
         set(MANOTETE_DESKTOP_PLATFORM_SOURCES
             apps/desktop/src/console_attach.cpp)

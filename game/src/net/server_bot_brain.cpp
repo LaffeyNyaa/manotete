@@ -24,13 +24,13 @@ void bot_brain_prepare(server_bot &bot) {
     bot.messages.clear();
     bot.messages.push_back(std::move(system));
 
-    /** Entries fed before the persona arrived, such as a held role's history,
-        stay unfolded so the first update replays them after the fresh system
-        prompt. */
+    // Entries fed before the persona arrived, such as a held role's history,
+    // stay unfolded so the first update replays them after the fresh system
+    // prompt.
     bot.folded_ordinal = 0;
 
-    /** A fresh brain has called nobody yet, so the admin window reports an
-        empty context, no cache share and no compression debt. */
+    // A fresh brain has called nobody yet, so the admin window reports an
+    // empty context, no cache share and no compression debt.
     bot.context_tokens = 0;
 
     bot.cache_permille = 0;
@@ -40,18 +40,18 @@ void bot_brain_prepare(server_bot &bot) {
     bot.call_running = false;
     bot.next_call_ticks = SDL_GetTicks() + bot_call_interval_ms;
 
-    /** A fresh brain, whether it entered for the first time or took over a
-        role, owns no audio from before it existed. */
+    // A fresh brain, whether it entered for the first time or took over a
+    // role, owns no audio from before it existed.
     bot_reset_voice_wait(bot);
 }
 
 void bot_brain_update(server_state &state, server_bot &bot) {
     const std::uint64_t now = SDL_GetTicks();
 
-    /** A playback hides the room's own dialogue, so a bot neither starts a call
-        nor speaks: a call already running still finishes, and its result is
-        dropped instead of published, because it answered a world the script
-        has replaced. The lines the playback appends stay in its context. */
+    // A playback hides the room's own dialogue, so a bot neither starts a call
+    // nor speaks: a call already running still finishes, and its result is
+    // dropped instead of published, because it answered a world the script
+    // has replaced. The lines the playback appends stay in its context.
     if (state.script_playback.active) {
         bot_discard_pending_call(state, bot);
         return;
@@ -62,9 +62,9 @@ void bot_brain_update(server_state &state, server_bot &bot) {
     if (!bot.call_running && bot.status == bot_status::Joined &&
         state.bot_tasks != nullptr && now >= bot.next_call_ticks &&
         bot.voice_wait_count == 0) {
-        /** A context the last call already reported as over the window must be
-            summarized before it is sent again, because an ordinary call would
-            hand the provider an oversized prompt it can only reject. */
+        // A context the last call already reported as over the window must be
+        // summarized before it is sent again, because an ordinary call would
+        // hand the provider an oversized prompt it can only reject.
         bot_start_call(state, bot,
                        bot_context_needs_compression(bot.context_tokens), now);
     }

@@ -19,9 +19,9 @@ namespace manotete::engine::media {
 namespace {
 constexpr int fallback_mix_frames = 4096;
 
-/** Reserves the callback's mix buffer once, before the device can call it, so
-    the callback never allocates. The stream callback counts frames in the
-    stream's own rate, so a device buffer at another rate is converted. */
+/// Reserves the callback's mix buffer once, before the device can call it, so
+/// the callback never allocates. The stream callback counts frames in the
+/// stream's own rate, so a device buffer at another rate is converted.
 void reserve_mix_buffer(audio_detail::audio_state &state) {
     int frames = fallback_mix_frames;
 

@@ -10,16 +10,16 @@
 namespace manotete::engine::ui {
 struct font_set;
 
-/** Pixels one em covers when a glyph is baked; every rasterizer and the disk
-    cache of baked glyphs share this one decision. */
+/// Pixels one em covers when a glyph is baked; every rasterizer and the disk
+/// cache of baked glyphs share this one decision.
 inline constexpr int bake_pixels_per_em = 48;
 
-/** Distance-field texels carried on each side of a glyph bitmap; the atlas pads
-    its slots by the same amount. */
+/// Distance-field texels carried on each side of a glyph bitmap; the atlas pads
+/// its slots by the same amount.
 inline constexpr int spread_texels = 6;
 
-/** One glyph rasterized at the bake size: its distance field texels plus its
-    metrics, all in em so any dp size can be laid out from them. */
+/// One glyph rasterized at the bake size: its distance field texels plus its
+/// metrics, all in em so any dp size can be laid out from them.
 struct baked_glyph {
     font_face face = font_face::Body;
     std::uint32_t codepoint = 0;
@@ -34,12 +34,12 @@ struct baked_glyph {
     std::vector<std::uint8_t> texels;
 };
 
-/** Rasterizes glyphs into distance fields on the calling thread. The font files
-    are read once and shared, so several rasterizers on several threads cost one
-    copy of each face instead of one per instance. */
+/// Rasterizes glyphs into distance fields on the calling thread. The font files
+/// are read once and shared, so several rasterizers on several threads cost one
+/// copy of each face instead of one per instance.
 class text_rasterizer {
   public:
-    /** Throws std::runtime_error when `fonts` has no usable body face. */
+    /// Throws std::runtime_error when `fonts` has no usable body face.
     explicit text_rasterizer(std::shared_ptr<const font_set> fonts);
 
     ~text_rasterizer();
@@ -48,23 +48,23 @@ class text_rasterizer {
     text_rasterizer(const text_rasterizer &) = delete;
     text_rasterizer &operator=(const text_rasterizer &) = delete;
 
-    /** Height of the ascent above the baseline, in em. */
+    /// Height of the ascent above the baseline, in em.
     [[nodiscard]] float ascent_em(font_face face) const;
 
-    /** Depth of the descent below the baseline, in em. */
+    /// Depth of the descent below the baseline, in em.
     [[nodiscard]] float descent_em(font_face face) const;
 
-    /** Rasterizes one glyph, falling back to the fallback face and then to a
-        question mark the requested face cannot show. */
+    /// Rasterizes one glyph, falling back to the fallback face and then to a
+    /// question mark the requested face cannot show.
     bool bake(font_face face, std::uint32_t codepoint, baked_glyph &out);
 
-    /** Advance of one glyph in em, measured without rasterizing it, so a layout
-        never has to wait for a bake. */
+    /// Advance of one glyph in em, measured without rasterizing it, so a layout
+    /// never has to wait for a bake.
     float advance_em(font_face face, std::uint32_t codepoint);
 
-    /** The face whose glyphs a role actually draws: when the device has no
-        distinct title font, both roles resolve to the body face and share one
-        set of baked glyphs and atlas texels instead of two. */
+    /// The face whose glyphs a role actually draws: when the device has no
+    /// distinct title font, both roles resolve to the body face and share one
+    /// set of baked glyphs and atlas texels instead of two.
     [[nodiscard]] font_face canonical_face(font_face face) const;
 
   private:

@@ -1,5 +1,7 @@
 #include "manotete/inference/ops/weights.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <iterator>
 
@@ -10,9 +12,9 @@ namespace manotete::inference::ops {
 std::size_t weight_row_bytes(weight_type type, std::uint64_t row_elems) {
     switch (type) {
     case weight_type::F32:
-        return static_cast<std::size_t>(row_elems) * 4u;
+        return static_cast<std::size_t>(row_elems) * 4U;
     case weight_type::F16:
-        return static_cast<std::size_t>(row_elems) * 2u;
+        return static_cast<std::size_t>(row_elems) * 2U;
     case weight_type::Q4K:
         return static_cast<std::size_t>(row_elems / quant_group_size) *
                q4_k_block_bytes;
@@ -42,7 +44,7 @@ void weight_row(const packed_weight &weight, std::uint64_t row_elems,
     if (weight.type == weight_type::F32) {
         std::memcpy(dst,
                     std::next(base, static_cast<std::ptrdiff_t>(
-                                        row * row_elems * 4ull)),
+                                        row * row_elems * 4ULL)),
                     static_cast<std::size_t>(row_elems) * sizeof(float));
 
         return;
@@ -50,7 +52,7 @@ void weight_row(const packed_weight &weight, std::uint64_t row_elems,
 
     if (weight.type == weight_type::F16) {
         dequantize_f16(std::next(base, static_cast<std::ptrdiff_t>(
-                                           row * row_elems * 2ull)),
+                                           row * row_elems * 2ULL)),
                        row_elems, dst);
 
         return;

@@ -11,8 +11,8 @@ namespace {
 using manotete::game::net::chat_capacity;
 using manotete::game::play::sanitize_room_text;
 
-/** The bounds the sanitizing enforces, spelled out here so loosening one shows
-    up as a failing expectation instead of a quietly adjusted test. */
+/// The bounds the sanitizing enforces, spelled out here so loosening one shows
+/// up as a failing expectation instead of a quietly adjusted test.
 constexpr std::size_t text_limit = 8 * chat_capacity;
 
 constexpr std::size_t line_limit = 96;
@@ -45,17 +45,16 @@ TEST_CASE("room text sanitizing keeps what the room may hold", "[play]") {
     SECTION("a split sequence is repaired instead of left dangling") {
         const std::string split = "\xE6\x97\xA5\xE6\x97";
 
-        /** The truncated sequence decodes as two stray bytes, and each becomes
-           the replacement character, so what reaches the layout always decodes
-           whole.
-        */
+        // The truncated sequence decodes as two stray bytes, and each becomes
+        // the replacement character, so what reaches the layout always decodes
+        // whole.
         REQUIRE(sanitize_room_text(split) ==
                 "\xE6\x97\xA5\xEF\xBF\xBD\xEF\xBF\xBD");
 
         REQUIRE(sanitize_room_text("\x80") == "\xEF\xBF\xBD");
 
-        /** A replacement character the speaker really sent stays one character
-            instead of multiplying into three more bytes of its own. */
+        // A replacement character the speaker really sent stays one character
+        // instead of multiplying into three more bytes of its own.
         REQUIRE(sanitize_room_text("\xEF\xBF\xBD") == "\xEF\xBF\xBD");
     }
 

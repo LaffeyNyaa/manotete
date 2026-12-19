@@ -1,0 +1,22 @@
+name: Read vcpkg baseline
+description: Extract the builtin-baseline commit pinned in vcpkg.json.
+
+outputs:
+  commit:
+    description: The 40-character vcpkg commit the project resolves ports against.
+    value: ${{ steps.read.outputs.commit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Read baseline
+      id: read
+      shell: bash
+      run: |
+        set -euo pipefail
+        commit="$(grep -oE '"builtin-baseline"[[:space:]]*:[[:space:]]*"[0-9a-f]+"' vcpkg.json | grep -oE '[0-9a-f]{40}')"
+        if [ -z "$commit" ]; then
+          echo "error: vcpkg.json carries no 40-character builtin-baseline" >&2
+          exit 1
+        fi
+        echo "commit=$commit" >> "$GITHUB_OUTPUT"

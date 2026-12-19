@@ -4,6 +4,7 @@
 #include <deque>
 #include <exception>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -113,8 +114,9 @@ struct library::impl {
     template <typename job_type>
     bool submit_job(const std::shared_ptr<job_type> &job,
                     engine::core::task_pool::job work) {
-        return workers->submit(std::move(work), [job] {
-            job->finished.store(true, std::memory_order_release);
+        return workers->submit({
+            std::move(work),
+            [job] { job->finished.store(true, std::memory_order_release); },
         });
     }
 

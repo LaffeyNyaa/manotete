@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 
+#include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/draw_list.h"
 #include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/text_engine.h"
@@ -33,17 +34,17 @@ constexpr int plus_mark_size = 56;
 
 const color plus_mark_color = theme::secondary;
 
-/* The cross face keeps named aliases here rather than the bare theme tokens it
-   resolves to: draw_card_cross hands the three steps to with_state
-   positionally, and the plain danger_* names read as swappable arguments.
-   Elsewhere the tokens are passed by field or mixed inline, so they need no
-   renaming. */
+// The cross face keeps named aliases here rather than the bare theme tokens it
+// resolves to: draw_card_cross hands the three steps to with_state
+// positionally, and the plain danger_* names read as swappable arguments.
+// Elsewhere the tokens are passed by field or mixed inline, so they need no
+// renaming.
 const color cross_background = theme::danger_press;
 const color cross_hover = theme::danger;
 const color cross_active = theme::danger_deep;
 
-/** The face's corner is always one stroke tighter than the box's, floored so a
-    deeply zoomed card still rounds. */
+/// The face's corner is always one stroke tighter than the box's, floored so a
+/// deeply zoomed card still rounds.
 corners face_corners(float radius) {
     return engine::ui::uniform_corners(std::max(1.0F, radius - theme::stroke));
 }

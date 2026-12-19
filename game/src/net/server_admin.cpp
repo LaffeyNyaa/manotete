@@ -13,8 +13,8 @@ void handle_admin_login(server_state &state, server_peer &peer,
                         const message_admin_login &login) {
     const std::string_view configured = state.owner->admin_password;
 
-    /** An empty configured password keeps the room shut instead of letting an
-        empty wire field pass as a match. */
+    // An empty configured password keeps the room shut instead of letting an
+    // empty wire field pass as a match.
     const bool accepted =
         !configured.empty() && wire_text(login.password) == configured;
 
@@ -31,8 +31,8 @@ void handle_kick(server_state &state, server_peer &peer,
         return;
     }
 
-    /** A bot has no peer to message or disconnect, so it leaves the room at
-        once and the bot removal path announces it to the admin windows. */
+    // A bot has no peer to message or disconnect, so it leaves the room at
+    // once and the bot removal path announces it to the admin windows.
     if (bot_find(state, kick.target) != nullptr) {
         bot_remove(state, kick.target);
         return;

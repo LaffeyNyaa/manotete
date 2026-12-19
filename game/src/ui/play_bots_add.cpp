@@ -36,15 +36,15 @@ namespace theme = engine::ui::theme;
 
 constexpr float bots_add_window_width = 520.0F;
 
-/** The add window grew past the unframed list's height so the framed role list
-    keeps the old visible row count once the top gap and the frame's padding
-    moved in. */
+/// The add window grew past the unframed list's height so the framed role list
+/// keeps the old visible row count once the top gap and the frame's padding
+/// moved in.
 constexpr float bots_add_window_height = 456.0F;
 
 constexpr float bots_dot_size = 12.0F;
 
-/** The gap between the framed role list and the denial line below it in the
-    add window. */
+/// The gap between the framed role list and the denial line below it in the
+/// add window.
 constexpr float bots_list_denial_gap = 12.0F;
 
 std::string_view bot_denial_label(net::bot_add_reason reason) {
@@ -64,8 +64,8 @@ std::string_view bot_denial_label(net::bot_add_reason reason) {
     }
 }
 
-/** The room's answer to the last add arrives here: an acceptance closes the
-    window, a refusal shows its reason until the next attempt. */
+/// The room's answer to the last add arrives here: an acceptance closes the
+/// window, a refusal shows its reason until the next attempt.
 void handle_add_result(net::session &session_data, play_state &state) {
     if (!session_data.bot_result_seen) {
         return;
@@ -85,8 +85,8 @@ void handle_add_result(net::session &session_data, play_state &state) {
     state.bots_add_pending = false;
 }
 
-/** Draws the framed role list; a row submits its role through the driver, which
-    is why the list needs the driver as well as the roles. */
+/// Draws the framed role list; a row submits its role through the driver, which
+/// is why the list needs the driver as well as the roles.
 void draw_role_rows(frame_state &frame, play_state &state,
                     const std::vector<net::playable_role> &roles,
                     play::driver *driver, const rect &list_box, bool ready,
@@ -98,8 +98,8 @@ void draw_role_rows(frame_state &frame, play_state &state,
     const float stride = engine::ui::row_height + bots_row_gap;
     const float list_content = stride * static_cast<float>(roles.size());
 
-    /** The bar's band comes off the rows only while the list scrolls: a library
-        of two roles spends every dp on their names. */
+    // The bar's band comes off the rows only while the list scrolls: a library
+    // of two roles spends every dp on their names.
     const float row_width =
         engine::ui::widget_detail::scroll_content_width(inner, list_content);
 
@@ -176,8 +176,8 @@ void draw_role_rows(frame_state &frame, play_state &state,
         {.content_height = list_content, .offset = offset}, opacity);
 }
 
-/** The Close button of the add window, so its footer reads like the one the
-    role list and the conversation window draw. */
+/// The Close button of the add window, so its footer reads like the one the
+/// role list and the conversation window draw.
 void draw_add_footer(frame_state &frame, play_state &state, const rect &footer,
                      float opacity, bool ready) {
     const std::string_view close_label = engine::i18n::tr(key::commonClose);
@@ -236,8 +236,8 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
         .h = theme::modal_footer_height,
     };
 
-    /** The body starts under the title divider, so the framed role list never
-        touches it, and ends one footer gap above the Close button. */
+    // The body starts under the title divider, so the framed role list never
+    // touches it, and ends one footer gap above the Close button.
     const float body_top = area.y + bots_window_top_gap;
 
     const rect body{

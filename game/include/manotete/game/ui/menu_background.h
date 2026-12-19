@@ -15,15 +15,15 @@ struct state;
 namespace manotete::game::ui {
 struct menu_subtitle;
 
-/** Plays one recording as the main menu backdrop: the scene, its standing
-    sprites and a fading subtitle for the audible utterance. The recording's
-    timeline advances in real time while the watched scene wanders on its own,
-    preferring a scene somebody talks in, then one where people are or next to
-    people, and only then an empty one. A switch of the watched scene never
-    interrupts the subtitle, whose line fades on its own schedule. */
+/// Plays one recording as the main menu backdrop: the scene, its standing
+/// sprites and a fading subtitle for the audible utterance. The recording's
+/// timeline advances in real time while the watched scene wanders on its own,
+/// preferring a scene somebody talks in, then one where people are or next to
+/// people, and only then an empty one. A switch of the watched scene never
+/// interrupts the subtitle, whose line fades on its own schedule.
 class menu_background {
   public:
-    /** Starts loading `directory` on a worker thread. */
+    /// Starts loading `directory` on a worker thread.
     menu_background(core::state &game, std::string directory);
 
     ~menu_background();
@@ -33,28 +33,28 @@ class menu_background {
     menu_background(menu_background &&) = delete;
     menu_background &operator=(menu_background &&) = delete;
 
-    /** Advances the recording, the camera changes and the subtitle. */
+    /// Advances the recording, the camera changes and the subtitle.
     void update();
 
     void draw(engine::ui::frame_state &frame);
 
-    /** True once the recording and its first random position are ready. */
+    /// True once the recording and its first random position are ready.
     [[nodiscard]] bool ready() const;
 
-    /** True once the recording cannot serve as a backdrop: it failed to open
-        or holds less than the start margin the backdrop seeks past. */
+    /// True once the recording cannot serve as a backdrop: it failed to open
+    /// or holds less than the start margin the backdrop seeks past.
     [[nodiscard]] bool failed() const;
 
-    /** True once the recording played to its end. */
+    /// True once the recording played to its end.
     [[nodiscard]] bool ended() const;
 
-    /** The loaded recording, so the rotation can tell which directory is
-        playing and drop it from the bag even while its successor is still
-        loading. */
+    /// The loaded recording, so the rotation can tell which directory is
+    /// playing and drop it from the bag even while its successor is still
+    /// loading.
     [[nodiscard]] const std::string &directory() const;
 
-    /** The line the watched recording is saying, so the overlay can draw the
-        subtitle on the readout layer above every screen. */
+    /// The line the watched recording is saying, so the overlay can draw the
+    /// subtitle on the readout layer above every screen.
     [[nodiscard]] const menu_subtitle &subtitle() const;
 
   private:

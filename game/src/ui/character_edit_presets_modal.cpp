@@ -34,8 +34,8 @@ constexpr std::size_t speech_lines = 8;
 constexpr std::size_t speech_min_lines = 3;
 constexpr float dialog_body_gap = 14.0F;
 
-/** Keeps the selected preset inside the list, which the rows themselves can
-    shrink below the stored selection. */
+/// Keeps the selected preset inside the list, which the rows themselves can
+/// shrink below the stored selection.
 void clamp_preset_index(data::character &entry, character_state &view) {
     const std::size_t count = entry.presets.size();
 
@@ -46,8 +46,8 @@ void clamp_preset_index(data::character &entry, character_state &view) {
     }
 }
 
-/** The heights the modal's body is laid out from; the speech box shrinks before
-    the dialog itself does, so the footer never leaves the screen. */
+/// The heights the modal's body is laid out from; the speech box shrinks before
+/// the dialog itself does, so the footer never leaves the screen.
 struct presets_modal_metrics {
     float line = 0.0F;
     float height = 0.0F;
@@ -97,8 +97,8 @@ presets_modal_metrics measure_presets_modal(frame_state &frame, float ceiling) {
     };
 }
 
-/** The two columns of the modal body: the name list on the left and the detail
-    pane of the selected preset on the right. */
+/// The two columns of the modal body: the name list on the left and the detail
+/// pane of the selected preset on the right.
 void draw_presets_body(core::state &game, frame_state &frame,
                        data::character &entry, character_state &view,
                        const rect &content, float body_top, float body_bottom,
@@ -140,8 +140,8 @@ void draw_presets_body(core::state &game, frame_state &frame,
     }
 }
 
-/** Where the footer sits and where its optional message line sits above
-    it. */
+/// Where the footer sits and where its optional message line sits above
+/// it.
 struct footer_place {
     float top = 0.0F;
     float message_top = 0.0F;

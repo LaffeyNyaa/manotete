@@ -2,6 +2,8 @@
 
 #include <atomic>
 #include <cstddef>
+#include <exception>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <utility>
@@ -12,8 +14,8 @@
 
 namespace manotete::engine::core {
 namespace {
-/** Publishes that a job returned, so a later reap can join its thread without
-    blocking on a job still running. */
+/// Publishes that a job returned, so a later reap can join its thread without
+/// blocking on a job still running.
 struct worker_mark {
     std::atomic<bool> finished{false};
 };
@@ -58,9 +60,9 @@ bool background_task_set::start(job work) {
 
     try {
         worker = std::thread([mark, work = std::move(work)] {
-            /* The job's own failure must not end the process, so it is reported
-               here and the completion below is still published; an unreported
-               throw would escape the thread and abort at once. */
+            // The job's own failure must not end the process, so it is reported
+            // here and the completion below is still published; an unreported
+            // throw would escape the thread and abort at once.
             try {
                 work();
             } catch (const std::exception &error) {

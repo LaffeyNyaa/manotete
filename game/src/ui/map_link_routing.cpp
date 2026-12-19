@@ -16,7 +16,7 @@ namespace manotete::game::ui {
 namespace {
 constexpr float link_gap = 14.0F;
 
-/** A detour needs room to read as a separate path, not as a card border. */
+/// A detour needs room to read as a separate path, not as a card border.
 constexpr float detour_gap = 24.0F;
 
 float centre_y(const link_card &card) { return card.y + (card.height * 0.5F); }
@@ -25,13 +25,13 @@ float centre_x(const link_card &card) { return card.x + (card.width * 0.5F); }
 
 float bottom(const link_card &card) { return card.y + card.height; }
 
-/** Negative when the two cards overlap vertically, i.e. share a row. */
+/// Negative when the two cards overlap vertically, i.e. share a row.
 float vertical_gap(const link_card &a, const link_card &b) {
     return std::abs(centre_y(a) - centre_y(b)) - ((a.height + b.height) * 0.5F);
 }
 
-/** A same-row link passes under the cards drawn over it, so it stays straight
-    instead of bending around a card that will hide that part of the line. */
+/// A same-row link passes under the cards drawn over it, so it stays straight
+/// instead of bending around a card that will hide that part of the line.
 bool same_row_link(const link_card &from, const link_card &to) {
     return vertical_gap(from, to) < 0.0F;
 }
@@ -68,7 +68,7 @@ struct row_layout {
     std::vector<int> card_rows;
 };
 
-/** Only requested, drawable cards may join or bridge a visual row. */
+/// Only requested, drawable cards may join or bridge a visual row.
 row_layout build_rows(const std::vector<link_card> &cards,
                       const std::vector<bool> &participating) {
     std::vector<int> indices;
@@ -312,7 +312,7 @@ void append_anchor(link_route &route, const link_anchor &point) {
     route.points.push_back(point);
 }
 
-/** A card can cover the bend itself, so both legs must detour as one path. */
+/// A card can cover the bend itself, so both legs must detour as one path.
 std::optional<std::vector<link_anchor>>
 detour_corner(const link_anchor &start, const link_anchor &corner,
               const link_anchor &finish, std::span<const link_card> hit,
@@ -379,7 +379,7 @@ detour_corner(const link_anchor &start, const link_anchor &corner,
     return best;
 }
 
-/** The cards a detour must respect: everything visible except the endpoints. */
+/// The cards a detour must respect: everything visible except the endpoints.
 std::vector<link_card> route_obstacles(const std::vector<link_card> &cards,
                                        std::size_t from, std::size_t to) {
     std::vector<link_card> obstacles;
@@ -395,7 +395,7 @@ std::vector<link_card> route_obstacles(const std::vector<link_card> &cards,
     return obstacles;
 }
 
-/** Moves an anchor along the segment axis by a signed amount. */
+/// Moves an anchor along the segment axis by a signed amount.
 link_anchor slid(const link_anchor &anchor, bool horizontal, float amount) {
     link_anchor value = anchor;
 
@@ -408,7 +408,7 @@ link_anchor slid(const link_anchor &anchor, bool horizontal, float amount) {
     return value;
 }
 
-/** The side-clearing offsets around the cards a segment hits. */
+/// The side-clearing offsets around the cards a segment hits.
 std::vector<float> detour_offsets(const std::vector<link_card> &hit,
                                   bool horizontal) {
     std::vector<float> offsets;
@@ -426,7 +426,7 @@ std::vector<float> detour_offsets(const std::vector<link_card> &hit,
     return offsets;
 }
 
-/** The nearest four-point detour across `offset` that clears every card. */
+/// The nearest four-point detour across `offset` that clears every card.
 std::optional<std::vector<link_anchor>>
 best_detour(const link_anchor &start, const link_anchor &finish,
             bool horizontal, const std::vector<float> &offsets,
@@ -458,7 +458,7 @@ best_detour(const link_anchor &start, const link_anchor &finish,
     return best;
 }
 
-/** The early sideways hop a vertical segment takes before the row it enters. */
+/// The early sideways hop a vertical segment takes before the row it enters.
 std::optional<std::vector<link_anchor>>
 early_turn(const link_anchor &start, const link_anchor &end, float shift,
            std::span<const link_card> hit,
@@ -497,7 +497,7 @@ early_turn(const link_anchor &start, const link_anchor &end, float shift,
     return best;
 }
 
-/** Routes the corner shared with the next segment around its own hits too. */
+/// Routes the corner shared with the next segment around its own hits too.
 std::optional<std::vector<link_anchor>>
 corner_detour(const link_anchor &start, const link_anchor &end,
               const link_anchor &next, std::span<const link_card> hit,
@@ -513,14 +513,14 @@ corner_detour(const link_anchor &start, const link_anchor &end,
     return detour_corner(start, end, next, corner_hits, obstacles);
 }
 
-/** Appends a detour path; the shared first anchor is already on the route. */
+/// Appends a detour path; the shared first anchor is already on the route.
 void append_detour(link_route &route, const std::vector<link_anchor> &path) {
     for (const link_anchor &point : path) {
         append_anchor(route, point);
     }
 }
 
-/** Applies the early hop and moves the shared endpoint onto its side lane. */
+/// Applies the early hop and moves the shared endpoint onto its side lane.
 bool apply_hop(link_route &route, std::vector<link_anchor> &original,
                std::size_t i, const link_anchor &start, const link_anchor &end,
                float shift, std::span<const link_card> hit,
@@ -538,7 +538,7 @@ bool apply_hop(link_route &route, std::vector<link_anchor> &original,
     return true;
 }
 
-/** Whether the bend shared with the next segment could be routed around. */
+/// Whether the bend shared with the next segment could be routed around.
 bool corner_route(link_route &route, const std::vector<link_anchor> &original,
                   std::size_t i, const link_anchor &start,
                   const link_anchor &end, std::span<const link_card> hit,
@@ -565,7 +565,7 @@ bool corner_route(link_route &route, const std::vector<link_anchor> &original,
     return true;
 }
 
-/** Detours only around cards actually hit, without changing the route ports. */
+/// Detours only around cards actually hit, without changing the route ports.
 void avoid_cards(link_route &route, const std::vector<link_card> &cards,
                  std::size_t from, std::size_t to) {
     const std::vector<link_card> obstacles = route_obstacles(cards, from, to);
@@ -639,7 +639,7 @@ link_route route_link(const link_card &from, const link_card &to, bool faint) {
 }
 
 namespace {
-/** The per-row-pair counters and trunk levels the cross-row routes need. */
+/// The per-row-pair counters and trunk levels the cross-row routes need.
 struct pair_stats {
     std::map<row_pair, int> counts;
     std::map<row_pair, int> vertical;
@@ -690,7 +690,7 @@ void collect_pair_stats(const std::vector<link_card> &cards,
     }
 }
 
-/** Routes a request whose cards live on different rows. */
+/// Routes a request whose cards live on different rows.
 link_route cross_row_route(const std::vector<link_card> &cards,
                            const link_request &request,
                            const row_layout &layout, pair_stats &stats) {

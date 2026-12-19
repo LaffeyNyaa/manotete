@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <numeric>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -58,15 +59,15 @@ std::uint64_t directory_size(const std::string &directory) {
     return total;
 }
 
-/** One recording the retention limits weigh, carrying the directory size
-    measured here so the ordinary list scan never has to walk a recording. */
+/// One recording the retention limits weigh, carrying the directory size
+/// measured here so the ordinary list scan never has to walk a recording.
 struct prune_candidate {
     recording_info info;
     std::uint64_t size = 0;
 };
 
-/** read_manifest reports a manifest of another format version as unreadable,
-    but such a recording must not be repaired as if it were interrupted. */
+/// read_manifest reports a manifest of another format version as unreadable,
+/// but such a recording must not be repaired as if it were interrupted.
 bool manifest_has_incompatible_version(const std::string &directory) {
     const std::optional<int> version = manifest_format_version(directory);
     return version.has_value() && !format_version_supported(*version);
@@ -78,18 +79,18 @@ bool fail_text(std::string &error, const std::string &detail,
     return false;
 }
 
-/** Turns an interrupted recording directory into a finalized one. The journal
-    holds every event and the partial manifest keeps whatever the session that
-    crashed already wrote, including the versions the legacy voice pairing
-    needs, so only a missing or zero version takes this build's value. */
+/// Turns an interrupted recording directory into a finalized one. The journal
+/// holds every event and the partial manifest keeps whatever the session that
+/// crashed already wrote, including the versions the legacy voice pairing
+/// needs, so only a missing or zero version takes this build's value.
 bool finalize_recording(const std::string &directory, std::string_view name,
                         const manifest *partial, manifest &out,
                         std::string &error) {
     std::vector<event> events;
     std::string journal_error;
 
-    if (!read_events(file::join(directory, events_name), events,
-                     journal_error)) {
+    if (!read_events(file::join({.directory = directory, .name = events_name}),
+                     events, journal_error)) {
         return fail_text(error, journal_error, keys::recordingErrorCorrupt);
     }
 
@@ -117,8 +118,9 @@ bool finalize_recording(const std::string &directory, std::string_view name,
         return fail_text(error, write_error, keys::packageErrorSave);
     }
 
-    if (!file::write_text(file::join(directory, done_name),
-                          std::string_view{})) {
+    if (!file::write_text(
+            file::join({.directory = directory, .name = done_name}),
+            std::string_view{})) {
         return fail_text(error, {}, keys::packageErrorSave);
     }
 
@@ -137,14 +139,16 @@ short_recordings(const std::string &root,
             continue;
         }
 
-        const std::string directory = file::join(root, name);
+        const std::string directory =
+            file::join({.directory = root, .name = name});
 
-        if (!file::exists(file::join(directory, done_name))) {
+        if (!file::exists(
+                file::join({.directory = directory, .name = done_name}))) {
             continue;
         }
 
-        /* Another window is replaying this recording right now: it is in use,
-           so the sweep leaves it for a later pass instead of deleting it. */
+        // Another window is replaying this recording right now: it is in use,
+        // so the sweep leaves it for a later pass instead of deleting it.
         if (recording_locked(directory)) {
             continue;
         }
@@ -182,18 +186,24 @@ std::vector<recording_info> scan_root(const std::string &root) {
             continue;
         }
 
-        const std::string directory = file::join(root, name);
+        const std::string directory =
+            file::join({.directory = root, .name = name});
 
         manifest meta;
         std::string error;
 
         const bool manifest_ok = read_manifest(directory, meta, error);
 
-        if (!manifest_ok && !file::exists(file::join(directory, events_name))) {
+        if (!manifest_ok && !file::exists(file::join({
+                                .directory = directory,
+                                .name = events_name,
+                            }))) {
             continue;
         }
 
-        const bool finalized = file::exists(file::join(directory, done_name));
+        const bool finalized = file::exists(
+            file::join({.directory = directory, .name = done_name}));
+
         const bool busy = recording_locked(directory);
 
         recording_info entry;
@@ -265,9 +275,9 @@ void prune_recordings(const std::string &root,
     std::vector<prune_candidate> candidates;
 
     for (recording_info &entry : entries) {
-        /* A recording another window is writing or has just stopped writing is
-           neither counted nor removed: its holder is the only one who knows how
-           large it will end up. */
+        // A recording another window is writing or has just stopped writing is
+        // neither counted nor removed: its holder is the only one who knows how
+        // large it will end up.
         if (recording_being_written(entry.directory)) {
             continue;
         }
@@ -309,9 +319,9 @@ void prune_recordings(const std::string &root,
             break;
         }
 
-        /* A victim that cannot even be moved out of the library is dropped
-           from this pass rather than aborting it: another window holds its
-           files, and the recordings behind it are still worth reclaiming. */
+        // A victim that cannot even be moved out of the library is dropped
+        // from this pass rather than aborting it: another window holds its
+        // files, and the recordings behind it are still worth reclaiming.
         const std::string directory = candidates.at(victim).info.directory;
         const std::string name = candidates.at(victim).info.name;
         const std::uint64_t freed = candidates.at(victim).size;
@@ -338,13 +348,15 @@ void recover_recordings(const std::string &root) {
             continue;
         }
 
-        const std::string directory = file::join(root, name);
+        const std::string directory =
+            file::join({.directory = root, .name = name});
 
         if (recording_locked(directory)) {
             continue;
         }
 
-        if (!file::exists(file::join(directory, events_name))) {
+        if (!file::exists(
+                file::join({.directory = directory, .name = events_name}))) {
             continue;
         }
 
@@ -357,7 +369,8 @@ void recover_recordings(const std::string &root) {
             continue;
         }
 
-        if (manifest_ok && file::exists(file::join(directory, done_name))) {
+        if (manifest_ok && file::exists(file::join(
+                               {.directory = directory, .name = done_name}))) {
             continue;
         }
 

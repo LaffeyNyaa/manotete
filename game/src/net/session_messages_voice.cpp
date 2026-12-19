@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -17,9 +18,9 @@
 
 namespace manotete::game::net {
 namespace {
-/** The rates a speech service really delivers. A chunk declaring anything else
-    would resample into a stream the listener cannot drain, or into a burst that
-    holds a voice channel no one can get rid of. */
+/// The rates a speech service really delivers. A chunk declaring anything else
+/// would resample into a stream the listener cannot drain, or into a burst that
+/// holds a voice channel no one can get rid of.
 constexpr int voice_rate_floor = 3000;
 
 constexpr int voice_rate_ceiling = 192000;
@@ -29,8 +30,8 @@ const std::int16_t *voice_samples(const void *data) {
         std::bit_cast<std::uintptr_t>(data) + sizeof(message_voice));
 }
 
-/** A chunk is playable only when it carries the frames it declares, names a
-    real speaker and stands on a scene the map actually has. */
+/// A chunk is playable only when it carries the frames it declares, names a
+/// real speaker and stands on a scene the map actually has.
 bool voice_chunk_sound(const session &session_data,
                        const message_voice &message, std::size_t frame_count,
                        bool last, std::size_t size) {
@@ -88,9 +89,9 @@ void handle_voice_chunk(session &session_data, const void *data,
     const std::size_t frame_count = message->frame_count;
     const bool last = (message->flags & voice_flag_last) != 0;
 
-    /** A script's voice belongs to no player position: every listener hears
-        it where it stands, although the host synthesizes it in its own
-        scene. */
+    // A script's voice belongs to no player position: every listener hears
+    // it where it stands, although the host synthesizes it in its own
+    // scene.
     const bool script_voice = message->utterance >= script_utterance_base;
 
     if (!voice_chunk_sound(session_data, *message, frame_count, last, size)) {
@@ -119,9 +120,9 @@ void handle_voice_chunk(session &session_data, const void *data,
         session_data, message->utterance, std::span<const float>(clip.samples),
         static_cast<int>(message->sample_rate), last);
 
-    /** A stream the client already stopped keeping is not sounded either: one
-        runaway utterance cannot then fill the audio channel as it filled the
-        cache. */
+    // A stream the client already stopped keeping is not sounded either: one
+    // runaway utterance cannot then fill the audio channel as it filled the
+    // cache.
     if (!within_budget) {
         return;
     }
@@ -131,18 +132,24 @@ void handle_voice_chunk(session &session_data, const void *data,
         return;
     }
 
-    std::int32_t scene = message->scene;
+    // -1 is the wire contract value for "no scene".
+    std::optional<std::int32_t> scene;
 
-    if (script_voice) {
-        scene = std::max<std::int32_t>(session_data.current_scene(), 0);
+    if (message->scene >= 0) {
+        scene = message->scene;
     }
 
-    if (static_cast<std::size_t>(scene) >= session_data.map.scenes.size()) {
+    if (script_voice) {
+        scene = session_data.current_scene().value_or(0);
+    }
+
+    if (!scene.has_value() ||
+        static_cast<std::size_t>(*scene) >= session_data.map.scenes.size()) {
         return;
     }
 
     const session_scene &source =
-        session_data.map.scenes.at(static_cast<std::size_t>(scene));
+        session_data.map.scenes.at(static_cast<std::size_t>(*scene));
 
     const engine::media::voice_pose source_pose = {
         .position = source.position,

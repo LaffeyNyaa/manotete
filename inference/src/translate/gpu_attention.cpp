@@ -4,11 +4,12 @@
 #include <cstdint>
 #include <span>
 
+#include "manotete/inference/gpu/device.h"
 #include "manotete/inference/translate/gpu_pipeline_internal.h"
 
 namespace manotete::inference::translate {
-/** The projection half of a layer: normalises the carried state, then
-    projects and rotates the query and key the mix stage gathers with. */
+/// The projection half of a layer: normalises the carried state, then
+/// projects and rotates the query and key the mix stage gathers with.
 attention_projection attention_project(gpu::device &device,
                                        const model_view &model,
                                        pass_state &pass,
@@ -33,7 +34,7 @@ attention_projection attention_project(gpu::device &device,
              .rows = seq,
              .dim = n_embd,
              .eps = model.rms_eps,
-             .src_off = 0u,
+             .src_off = 0U,
          });
 
     const gpu::buffer_id q_raw = device.arena_alloc(
@@ -96,7 +97,7 @@ attention_projection attention_project(gpu::device &device,
     split_heads(device, v_raw, v, kv_geometry);
 
     const float theta_scale =
-        std::pow(model.rope_freq_base, -2.0f / static_cast<float>(head_dim));
+        std::pow(model.rope_freq_base, -2.0F / static_cast<float>(head_dim));
 
     rope(device, q, pass.positions, q_geometry, theta_scale);
     rope(device, k, pass.positions, kv_geometry, theta_scale);
@@ -106,7 +107,7 @@ attention_projection attention_project(gpu::device &device,
              .rows = seq * n_head,
              .dim = head_dim,
              .eps = model.rms_eps,
-             .src_off = 0u,
+             .src_off = 0U,
          });
 
     norm(device, k, gpu_layer.attn_k_norm, kn,
@@ -114,14 +115,14 @@ attention_projection attention_project(gpu::device &device,
              .rows = seq * n_kv_head,
              .dim = head_dim,
              .eps = model.rms_eps,
-             .src_off = 0u,
+             .src_off = 0U,
          });
 
     return attention_projection{.qn = qn, .kn = kn, .v = v};
 }
 
-/** The cache append, the attention gather and the output projection, whose
-    delta lands on the carried state. */
+/// The cache append, the attention gather and the output projection, whose
+/// delta lands on the carried state.
 void attention_mix(gpu::device &device, const model_view &model,
                    pass_state &pass, const layer_state &gpu_layer,
                    const mix_launch &location,
@@ -185,7 +186,7 @@ void attention_mix(gpu::device &device, const model_view &model,
         params.aux0 = static_cast<std::uint32_t>(cache.n_kv());
         params.aux1 = max_seq;
         params.aux2 = n_kv_head;
-        params.scale = 1.0f / std::sqrt(static_cast<float>(head_dim));
+        params.scale = 1.0F / std::sqrt(static_cast<float>(head_dim));
 
         const auto bindings = std::to_array<gpu::binding>({
             gpu::binding{.slot = 1, .buffer = qn},
@@ -195,7 +196,7 @@ void attention_mix(gpu::device &device, const model_view &model,
             gpu::binding{.slot = 7, .buffer = scores},
         });
 
-        device.dispatch("attention_kv", n_head, seq, 1u, params, bindings);
+        device.dispatch("attention_kv", n_head, seq, 1U, params, bindings);
     }
 
     const gpu::buffer_id merged =
@@ -213,7 +214,7 @@ void attention_mix(gpu::device &device, const model_view &model,
            attn_delta);
 
     {
-        const std::uint32_t next = 1u - pass.x_current;
+        const std::uint32_t next = 1U - pass.x_current;
 
         const gpu::buffer_id x_next = x_slot(device, pass, next, rows, n_embd);
 

@@ -1,12 +1,16 @@
 #include "manotete/game/net/server.h"
 
+#include <algorithm>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include <SDL3/SDL.h>
 
@@ -19,6 +23,7 @@
 #include "manotete/game/assets/online_voice.h"
 #include "manotete/game/assets/voice.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/server_standing.h"
@@ -40,7 +45,8 @@ bool state_change_due(std::uint64_t &last_ticks, std::uint64_t now) {
 
 namespace {
 void broadcast_voice(server_state &state, std::uint32_t speaker,
-                     std::int32_t scene, std::uint32_t sample_rate,
+                     std::optional<std::int32_t> scene,
+                     std::uint32_t sample_rate,
                      std::span<const std::int16_t> samples,
                      std::uint32_t frame_count, std::uint32_t utterance,
                      bool last) {
@@ -60,10 +66,9 @@ void broadcast_voice(server_state &state, std::uint32_t speaker,
     const std::size_t payload =
         static_cast<std::size_t>(frame_count) * sizeof(std::int16_t);
 
-    /** The buffer lives on the room and is reused across a frame's chunks: the
-        network layer copies a packet before it returns, so the same storage can
-        serve the next chunk.
-     */
+    // The buffer lives on the room and is reused across a frame's chunks: the
+    // network layer copies a packet before it returns, so the same storage can
+    // serve the next chunk.
     std::vector<std::uint8_t> &buffer = state.voice_buffer;
 
     buffer.resize(sizeof(message_voice) + payload);
@@ -72,7 +77,8 @@ void broadcast_voice(server_state &state, std::uint32_t speaker,
         std::bit_cast<std::uintptr_t>(buffer.data()));
 
     message->speaker = speaker;
-    message->scene = scene;
+    // -1 is the wire contract value for "no scene".
+    message->scene = scene.value_or(no_scene_wire);
     message->sample_rate = sample_rate;
     message->frame_count = frame_count;
     message->utterance = utterance;
@@ -102,9 +108,10 @@ voice_status_phase wire_status_phase(assets::voice_status status) {
 
 namespace server_detail {
 void broadcast_voice_pcm(server_state &state, std::uint32_t speaker,
-                         std::int32_t scene, std::uint32_t sample_rate,
-                         const std::int16_t *samples, std::uint32_t frame_count,
-                         std::uint32_t utterance, bool last) {
+                         std::optional<std::int32_t> scene,
+                         std::uint32_t sample_rate, const std::int16_t *samples,
+                         std::uint32_t frame_count, std::uint32_t utterance,
+                         bool last) {
     std::span<const std::int16_t> pcm;
 
     if (frame_count > 0 && samples != nullptr) {
@@ -144,9 +151,9 @@ server_state::server_state(manotete::game::net::session &session_in,
     bots_model = owner->bots_model;
     bots_key = owner->bots_key;
 
-    /** The brains call the online chat model on workers, so a room with
-        computer players needs its own small pool; a room without runs without
-        one. */
+    // The brains call the online chat model on workers, so a room with
+    // computer players needs its own small pool; a room without runs without
+    // one.
     if (owner->bots_allowed) {
         bot_tasks = std::make_unique<engine::core::task_pool>(2);
     }
@@ -225,24 +232,40 @@ void pump_voice_streams(server_state &state, session &session_data) {
     }
 }
 
-/** A cached file only serves the room once the store verified its bytes on
-    a worker, so a verified blob is picked up here. */
+/// A cached file only serves the room once the store verified its bytes on
+/// a worker, so a verified blob is picked up here — but on a schedule, not
+/// every frame: a missing file doubles its wait up to the ceiling, while the
+/// bots' admission check keeps a row they actually wait on at the base
+/// interval, so polling hundreds of not-yet-arrived files never taxes the room
+/// each frame and a waiting bot still admits the frame its file lands.
 void pick_up_verified_resources(server_state &state, session &session_data) {
     if (session_data.resources == nullptr) {
         return;
     }
+
+    const std::uint64_t now = SDL_GetTicks();
 
     for (server_resource &resource : state.resources) {
         if (resource.available) {
             continue;
         }
 
-        if (!session_data.resources->cache_hit(
-                std::as_bytes(std::span(resource.hash)), resource.rel,
-                resource.size)) {
+        if (now - resource.check_ticks < resource.check_delay_ms) {
             continue;
         }
 
+        resource.check_ticks = now;
+
+        if (!session_data.resources->cache_hit(
+                std::as_bytes(std::span(resource.hash)), resource.rel,
+                resource.size)) {
+            resource.check_delay_ms = std::min<std::uint32_t>(
+                resource.check_delay_ms * 2, server_resource_check_max_ms);
+
+            continue;
+        }
+
+        resource.check_delay_ms = server_resource_check_interval_ms;
         resource.available = true;
 
         resource.path = session_data.resources->cache_file(
@@ -254,9 +277,9 @@ void pick_up_verified_resources(server_state &state, session &session_data) {
 
 void ping_peer(server_state &state, server_peer &peer, std::uint64_t now) {
     if (peer.ping_sent != 0) {
-        /** A connection that never answers its heartbeat is a zombie:
-            it would keep its slot and its transfers forever, so the
-            room drops it the same way a failed handshake is dropped. */
+        // A connection that never answers its heartbeat is a zombie:
+        // it would keep its slot and its transfers forever, so the
+        // room drops it the same way a failed handshake is dropped.
         if (now - peer.ping_sent > server_ping_timeout_ms) {
             peer.disconnect_at = now + server_kick_delay_ms;
 
@@ -279,6 +302,11 @@ void update(server_state &state) {
     session &session_data = *state.owner;
     const std::uint64_t now = SDL_GetTicks();
 
+    // Opening the frame with a new number gives the first room broadcast of
+    // the frame its immediate slot; everything merged after it waits for the
+    // frame-end flush.
+    ++state.room_frame;
+
     pump_voice_streams(state, session_data);
 
     server_detail::update_preset_voices(state);
@@ -289,8 +317,8 @@ void update(server_state &state) {
         }
     }
 
-    /** A running playback owns the room's music, so the playlist neither
-        advances nor starts a track under it. */
+    // A running playback owns the room's music, so the playlist neither
+    // advances nor starts a track under it.
     if (state.room_open && !state.script_playback.active) {
         advance_room_music(state);
     }
@@ -304,14 +332,14 @@ void update(server_state &state) {
     server_detail::collect_script_publishes(state);
     server_detail::update_script_playback(state);
 
-    /** A finished brain call's pool node is freed here; the result itself was
-        already published, and a room queues one call after another. */
+    // A finished brain call's pool node is freed here; the result itself was
+    // already published, and a room queues one call after another.
     while (state.bot_tasks != nullptr && state.bot_tasks->poll()) {
     }
 
-    /** The passes above are where resources get or lose their last reference:
-        the prune runs only after all of them, so no pointer taken this frame
-        survives across it. */
+    // The passes above are where resources get or lose their last reference:
+    // the prune runs only after all of them, so no pointer taken this frame
+    // survives across it.
     if (now - state.reclaim_ticks >= server_reclaim_interval_ms) {
         state.reclaim_ticks = now;
         state.reclaim_resources();
@@ -322,10 +350,17 @@ void update(server_state &state) {
         state.log_memory();
     }
 
-    /** A resource can become available anywhere in the passes above, so the
-        bots' admission check runs after all of them; the brains drive on the
-        server thread right after. */
+    // A resource can become available anywhere in the passes above, so the
+    // bots' admission check runs after all of them; the brains drive on the
+    // server thread right after.
     bot_update(state);
+
+    // The snapshot the room deferred this frame — a merged event or a command
+    // flood — ships once its last full broadcast is old enough.
+    if (state.room_dirty &&
+        now - state.room_broadcast_ticks >= server_room_broadcast_interval_ms) {
+        broadcast_room(state);
+    }
 
     if (accept_pending(state)) {
         try_accept(state);
@@ -361,19 +396,19 @@ void close_room(server_state &state, std::string_view reason_key) {
 
     state.room_open = false;
 
-    /** The room's brains must stop before the room tears down under them,
-        since every bot leaves with it. */
+    // The room's brains must stop before the room tears down under them,
+    // since every bot leaves with it.
     for (server_bot &bot : state.bots) {
         bot_brain_detach(bot);
     }
 
-    /** A running playback must not outlive its room; stopping it here needs no
-        ScriptState broadcast, because the RoomClosed below sends everybody
-        home, and no music resume, because the room ends either way. */
+    // A running playback must not outlive its room; stopping it here needs no
+    // ScriptState broadcast, because the RoomClosed below sends everybody
+    // home, and no music resume, because the room ends either way.
     state.script_playback = {};
 
-    /** The key travels rather than the host's text, so every client shows the
-        reason in its own language. */
+    // The key travels rather than the host's text, so every client shows the
+    // reason in its own language.
     message_room_closed closed{};
 
     wire_copy(closed.reason, reason_key);
@@ -474,8 +509,32 @@ message_room_state room_snapshot(const session &session_data,
 }
 
 void broadcast_room(server_state &state) {
+    // The frame already shipped a snapshot: the change rides the next merged
+    // one instead of broadcasting the same players twice.
+    if (state.room_frame == state.room_flushed_frame) {
+        state.room_dirty = true;
+        return;
+    }
+
     const message_room_state room = room_snapshot(*state.owner, state);
-    state.broadcast(msg::RoomState, &room, sizeof(room), false);
+
+    state.room_packet.clear();
+    encode_room_state(room, state.room_packet);
+
+    state.broadcast(msg::RoomState, state.room_packet.data(),
+                    state.room_packet.size(), false);
+
+    state.room_flushed_frame = state.room_frame;
+    state.room_broadcast_ticks = SDL_GetTicks();
+    state.room_dirty = false;
+}
+
+void request_room_refresh(server_state &state) {
+    // A peer command never claims the frame's immediate slot: the flood of
+    // them is exactly what the merge exists to absorb, so the refresh only
+    // marks the snapshot pending.
+    state.room_dirty = true;
+    state.room_flushed_frame = state.room_frame;
 }
 
 void remove_peer(server_state &state, std::size_t index) {
@@ -483,14 +542,14 @@ void remove_peer(server_state &state, std::size_t index) {
     const std::uint32_t id = peer.id;
     const message_player departed = peer.info;
 
-    /** Only a peer standing in the map was one the bots could perceive, so a
-        member lost on the join screen or while loading was never there. */
+    // Only a peer standing in the map was one the bots could perceive, so a
+    // member lost on the join screen or while loading was never there.
     if (peer.ingame && !peer.observer) {
         bot_observe_leave(state, server_detail::presence_name(peer.info), id);
     }
 
-    /** The voice this peer still had playing ends with it, so a bot waiting on
-        that audio must stop waiting. */
+    // The voice this peer still had playing ends with it, so a bot waiting on
+    // that audio must stop waiting.
     server_detail::voice_stream_forget_speaker(state, id);
 
     const std::uint32_t owner =
@@ -513,9 +572,12 @@ void remove_peer(server_state &state, std::size_t index) {
         return entry.owner == owner;
     });
 
-    /** A serving-only host has no local client to receive the CatalogRemove
-        below, so the mirror store it keeps for its own room is reclaimed here
-        instead of waiting for a message it never gets. */
+    // Rows shifted under the recordings, so both tables are re-recorded.
+    rebuild_rows(state);
+
+    // A serving-only host has no local client to receive the CatalogRemove
+    // below, so the mirror store it keeps for its own room is reclaimed here
+    // instead of waiting for a message it never gets.
     if (state.owner != nullptr && state.owner->resources != nullptr) {
         state.owner->resources->remove_owner(owner);
     }
@@ -528,23 +590,23 @@ void remove_peer(server_state &state, std::size_t index) {
 
     state.peers.erase(state.peers.begin() + static_cast<std::ptrdiff_t>(index));
 
-    /** Whoever stood with the departing player keeps standing with the rest of
-        its group: a member lost to a disconnect or a kick hands the group to
-       one of the members that remain instead of dissolving it. A player that
-       held a unique role already handed its group to the character's presence
-       above. */
+    // Whoever stood with the departing player keeps standing with the rest of
+    // its group: a member lost to a disconnect or a kick hands the group to
+    // one of the members that remain instead of dissolving it. A player that
+    // held a unique role already handed its group to the character's presence
+    // above.
     standing_leave(state, departed);
 
-    /** A computer player still waiting for this peer's character can never
-        finish syncing, so it leaves through the ordinary removal path and its
-        slot returns to the room instead of being retried forever. */
+    // A computer player still waiting for this peer's character can never
+    // finish syncing, so it leaves through the ordinary removal path and its
+    // slot returns to the room instead of being retried forever.
     for (const std::uint32_t bot_id : orphaned_bot_ids(state.bots, id)) {
         bot_remove(state, bot_id);
     }
 
-    /** Only this peer's catalog rows and transfers could still reference the
-        resources it provided, so they are dropped before the room announces
-        the removal. */
+    // Only this peer's catalog rows and transfers could still reference the
+    // resources it provided, so they are dropped before the room announces
+    // the removal.
     state.reclaim_resources();
 
     if (was_member) {

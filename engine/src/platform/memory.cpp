@@ -12,8 +12,8 @@ namespace manotete::engine::platform {
 namespace {
 #if defined(__linux__) || defined(__ANDROID__)
 
-/** Reads one `VmRSS`/`VmHWM` field from /proc/self/status, which reports
-    kibibytes; the field name distinguishes the two readings. */
+/// Reads one `VmRSS`/`VmHWM` field from /proc/self/status, which reports
+/// kibibytes; the field name distinguishes the two readings.
 std::optional<std::size_t> status_bytes(std::string_view field) {
     std::ifstream status("/proc/self/status");
 

@@ -4,12 +4,11 @@
 #include "manotete/engine/ui/frame.h"
 
 namespace manotete::game::ui {
-/** Turns the frame's interactivity off for one scope and restores it on exit,
-    so every screen that opens a modal or full-screen panel closes the layers
-    beneath it through the same guard, and a call that throws before restoring
-    cannot leave every later frame non-interactive. */
-class interactivity_scope {
-  public:
+/// Turns the frame's interactivity off for one scope and restores it on exit,
+/// so every screen that opens a modal or full-screen panel closes the layers
+/// beneath it through the same guard, and a call that throws before restoring
+/// cannot leave every later frame non-interactive.
+struct interactivity_scope {
     engine::ui::frame_state &frame;
     bool restore;
 

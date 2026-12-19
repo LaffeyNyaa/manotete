@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -108,7 +109,8 @@ void session::submit_script_remove(std::string_view name) {
     server_detail::script_remove(*server_state, name);
 }
 
-void session::submit_script_play(std::string_view name, int teleport_scene) {
+void session::submit_script_play(std::string_view name,
+                                 std::optional<int> teleport_scene) {
     if (!script_available() || !admin_logged) {
         return;
     }

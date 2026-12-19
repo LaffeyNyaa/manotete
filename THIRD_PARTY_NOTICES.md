@@ -20,9 +20,11 @@ separate copies, each carrying its own copyright lines: zlib and libWebP both us
 and store 1002 and 2932 bytes respectively, and the MIT and BSD-3-Clause texts likewise appear
 once per component rather than once per identifier.
 
-Every text was downloaded from the upstream project at the tag vcpkg resolved for the pinned
-baseline and then compared with the copy vcpkg already had in its build tree
-(`buildtrees/<port>/src/<resolved directory>`) by `SHA256`; all of them matched. The bytes and
+Every text that arrives through a vcpkg port was downloaded from the upstream project at the tag
+vcpkg resolved for the pinned baseline and then compared with the copy vcpkg already had in its
+build tree (`buildtrees/<port>/src/<resolved directory>`) by `SHA256`; all of them matched.
+Components that do not come from a vcpkg port record their own upstream source — a tag, a
+revision, or the commit a vendored file was taken from — in their sections below. The bytes and
 hash quoted per component below are of the stored file, so the check can be repeated with
 `Get-FileHash licenses/<component>.txt -Algorithm SHA256`.
 
@@ -59,11 +61,12 @@ Two display notes, neither of which changes a stored byte:
 - Linked into the shipped binaries: on Windows the libraries are static (triplet
   `x64-windows-static-md`), on Linux they are static too (`x64-linux-static`), and on Android
   they are dynamic, from a custom triplet. The set is SDL 3,
-  FreeType, zlib, libWebP, LAME, minimp3 (vcpkg port), libvorbis, libogg, ENet, libcurl,
+  FreeType, zlib, libWebP, LAME, dr_mp3 (vendored header), libvorbis, libogg, ENet, libcurl,
   nlohmann-json, stb, plus the platform's TLS library — Mbed TLS on Android, OpenSSL outside
   Windows and Android.
 - Every one of them has its own text in `licenses/`, and each binary compiles the texts of the components that actually ship inside it on its
-  platform — never a build-time tool's, the test framework's, or a TLS library another platform links — stored deflate-compressed and shown
+  platform — never a build-time tool's, the test framework's, a TLS library another platform links, or a component whose license needs no
+  notice in a binary distribution — stored deflate-compressed and shown
   byte for byte; no package — desktop or Android — carries separate license files, and each release publishes the complete source of the same
   tag alongside the packages.
 - The complete corresponding source of the game and of the statically linked LGPL library is
@@ -86,8 +89,9 @@ Two display notes, neither of which changes a stored byte:
   from `ubuntu:24.04`; the runtime layer installs Ubuntu's `ca-certificates`, `jq` and `unzip`.
   The image carries the same game binary as the desktop archives, whose About screen holds the texts of the components that
   binary ships with, and each Ubuntu package's own license text travels inside the image under `/usr/share/doc`.
-- The About screen lists exactly the components that ship: everything above under "linked into
-  the shipped binaries", the Octicon image asset and the translation model; its `Source Offer` row
+- The About screen lists exactly the components whose texts ship inside the binary: everything
+  above under "linked into the shipped binaries" except the public-domain decoder, the Octicon
+  image asset and, in builds that include inference, the translation model; its `Source Offer` row
   additionally carries the written offer of `SOURCE_OFFER.md` instead of a component's text.
 - Downloaded on demand by `--inference` from <https://huggingface.co/LaffeyNyaa/manotete>, which
   publishes the model license and attribution; not shipped in the source tree or the default build.
@@ -191,36 +195,52 @@ Version 2, June 1991`)
   > `Copyrights (c) 1995,1996,1997 by Michael Hipp: mpglib`
 
 - Upstream `README` also notes: "LAME uses the MPGLIB decoding engine, from the mpg123 package,
-  written by Michael Hipp" — that engine is compiled in through the same `COPYING` terms.
+  written by Michael Hipp" — that engine falls under the same `COPYING` terms. The project's overlay
+  port leaves it uncompiled on Windows (see the next bullet), so the shipped desktop binaries
+  contain none of it.
+- Overlay port: LAME builds through `cmake/overlay-ports/mp3lame`, which adds one project patch,
+  `remove-decode-on-the-fly.patch`, on top of the baseline port's four. LAME's on-the-fly decoding
+  — re-decoding its own output to measure ReplayGain peaks — is a path this game never enables, yet
+  the stock Windows build references it from the encoder's own translation units, dragging about
+  143 KiB of mpglib decoder into every executable. With the macro left undefined, every such
+  reference drops out and the encoding API this project uses is untouched. The overlay also fixes
+  the port's misspelled debug-library check, so no in-tree workaround is needed.
 - Compliance: LAME is linked statically into the shipped game. The LGPL requires that users be
   able to relink with a modified library; the sources of this project and its build script
   (`python scripts/build.py`) allow that, the license text is provided here, and the license's
   notice requirements are met by this section.
 - Source availability, as LGPL-2.0 §6 requires: [SOURCE_OFFER.md](SOURCE_OFFER.md) lives in the
   repository and in the published source of every release, and carries the written offer for the
-  complete machine-readable source of the library as compiled (LAME 3.100 plus the four patches
-  the vcpkg port applies), together with the offer for this project's own source under AGPL-3.0
-  §6.
+  complete machine-readable source of the library as compiled (LAME 3.100 plus the four patches of
+  the vcpkg port and the project's overlay patch), together with the offer for this project's own
+  source under AGPL-3.0 §6.
 - Used for: converting imported voice samples to MP3 in the character editor.
 
-## minimp3 (vcpkg port, upstream commit `ea99364`) — direct dependency
+## dr_mp3 v0.7.4 (vendored) — direct dependency
 
-- Upstream: <https://github.com/lieff/minimp3>
-- Provided by the `minimp3` vcpkg port at the manifest's builtin baseline, which
-  installs `minimp3.h` and `minimp3_ex.h` from commit
-  [`ea99364f61c14656440e8d77e9c233ccf3124633`](https://github.com/lieff/minimp3/commit/ea99364f61c14656440e8d77e9c233ccf3124633)
-  (2026-07-27) plus the upstream `LICENSE` in its `share/minimp3/copyright`.
-- SPDX: `CC0-1.0`
-- License file: [licenses/minimp3.txt](licenses/minimp3.txt) — 6556 bytes, SHA-256
-  `6a1ee543e5282cd9061881edf462e6fdab181f328da71fc2c9a6950a80e94d01`, from
-  <https://raw.githubusercontent.com/lieff/minimp3/ea99364f61c14656440e8d77e9c233ccf3124633/LICENSE>;
-  identical to the resolved tree in vcpkg's build tree.
-- Notice lines, as they appear in `minimp3.h` and in the stored CC0 text:
+- Upstream: <https://github.com/mackron/dr_libs>
+- Vendored verbatim as [third_party/dr_mp3/dr_mp3.h](third_party/dr_mp3/dr_mp3.h) — 198998 bytes,
+  SHA-256 `f5c8020eeebb79877184432efdd2651f24869f5bb8f379d45450fd0aed1ee915` — from upstream commit
+  [`aec2dd20667f54acfdb66031217df6d240f56c52`](https://github.com/mackron/dr_libs/commit/aec2dd20667f54acfdb66031217df6d240f56c52),
+  the release commit of dr_mp3 v0.7.4 (2026-10-31). It is a header-only library: the implementation
+  is compiled exactly once, from `engine/src/media/audio_mp3.cpp`, which is the only file that
+  defines `DR_MP3_IMPLEMENTATION`.
+- SPDX: `Unlicense` — upstream offers the choice of public domain or MIT-0; this project uses
+  dr_mp3 under the public-domain grant.
+- License file: [licenses/dr_mp3.txt](licenses/dr_mp3.txt) — 2598 bytes, SHA-256
+  `dd1c647e6f767f8ff4b2dfae0fed314726600a01e0cf1ef556afddd5fa96ff15`, the upstream `LICENSE` of the
+  same commit byte for byte; it carries both alternative grants.
+- The text is not compiled into the binaries and the About screen shows no row for it: the
+  public-domain grant places no notice condition on a binary distribution, and the About screen is
+  scoped to texts a build must carry. The file stays in `licenses/` so a build can be traced.
+- Notice lines, as they appear at the top of `dr_mp3.h` and in the stored license:
 
-  > `To the extent possible under law, the author(s) have dedicated all copyright and related and neighboring rights to this software to the public domain worldwide.`
-  > `This software is distributed without any warranty.`
-  > `For more information, please see <http://creativecommons.org/publicdomain/zero/1.0/>`
+  > `MP3 audio decoder. Choice of public domain or MIT-0. See license statements at the end of this file.`
+  > `This is free and unencumbered software released into the public domain.`
 
+- dr_mp3's decoder derives from minimp3 (the header says so and quotes its CC0 dedication at the
+  bottom); the project no longer uses the `minimp3` vcpkg port, so that port's separate text is
+  gone with it.
 - Used for: decoding MP3 files, including imported voice samples and recorded voices.
 
 ## GitHub Octicon `mark-github-16` — image asset
@@ -564,7 +584,8 @@ upstream tree. Provenance is recorded in
 The GGUF file is not part of this repository. `python scripts/build.py --inference` downloads
 it from <https://huggingface.co/LaffeyNyaa/manotete> into the gitignored `assets/models`. The
 upstream model card is the authoritative source for model details and limitations. The model
-is Apache-2.0, and the About page lists it with its own license text:
+is Apache-2.0; a build that carries inference embeds its license text and the About page lists
+the model with it, while a build without inference ships no model and embeds no model text:
 
 | Model (file)                            | Upstream                                          | License    | Text                  |
 | --------------------------------------- | ------------------------------------------------- | ---------- | --------------------- |

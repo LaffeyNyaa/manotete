@@ -42,10 +42,9 @@ void append_u32(std::vector<std::uint8_t> &bytes, std::uint32_t value) {
                      value);
 }
 
-class zip_writer {
-  public:
+struct zip_writer {
     explicit zip_writer(const std::string &path)
-        : stream_(file::native_path(path), std::ios::binary) {}
+        : stream(file::native_path(path), std::ios::binary) {}
 
     zip_writer(const zip_writer &) = delete;
     zip_writer &operator=(const zip_writer &) = delete;
@@ -53,30 +52,29 @@ class zip_writer {
     zip_writer &operator=(zip_writer &&) = delete;
     ~zip_writer() = default;
 
-    [[nodiscard]] bool valid() const { return stream_.good(); }
+    [[nodiscard]] bool valid() const { return stream.good(); }
 
     bool write(const void *data, std::size_t size) {
-        stream_.write(static_cast<const char *>(data),
-                      static_cast<std::streamsize>(size));
+        stream.write(static_cast<const char *>(data),
+                     static_cast<std::streamsize>(size));
 
-        if (!stream_.good()) {
+        if (!stream.good()) {
             return false;
         }
 
-        position_ += size;
+        write_position += size;
         return true;
     }
 
-    [[nodiscard]] std::uint64_t position() const { return position_; }
+    [[nodiscard]] std::uint64_t position() const { return write_position; }
 
     bool finish() {
-        stream_.close();
-        return !stream_.fail();
+        stream.close();
+        return !stream.fail();
     }
 
-  private:
-    std::ofstream stream_;
-    std::uint64_t position_ = 0;
+    std::ofstream stream;
+    std::uint64_t write_position = 0;
 };
 
 struct central_record {
@@ -87,15 +85,15 @@ struct central_record {
     std::string name;
 };
 
-/** What compressing one entry yields. The size stays wider than the ZIP field
-    so an oversized entry reads as a rejected length, never as a wrapped one. */
+/// What compressing one entry yields. The size stays wider than the ZIP field
+/// so an oversized entry reads as a rejected length, never as a wrapped one.
 struct compressed_entry {
     std::uint32_t crc;
     std::uint64_t compressed_size;
 };
 
-/** Streams one freshly produced deflate block to the writer, refusing to cross
-    the 32-bit size ceiling a local data descriptor can record. */
+/// Streams one freshly produced deflate block to the writer, refusing to cross
+/// the 32-bit size ceiling a local data descriptor can record.
 bool emit_chunk(zip_writer &writer, compressed_entry &outcome,
                 const std::vector<std::uint8_t> &output, std::size_t produced) {
     if (produced == 0) {
@@ -116,8 +114,8 @@ bool emit_chunk(zip_writer &writer, compressed_entry &outcome,
     return true;
 }
 
-/** zlib's z_stream only exposes a non-const Bytef* input pointer, so feeding it
-    a read-only chunk has to cross the const boundary at this one seam. */
+/// zlib's z_stream only exposes a non-const Bytef* input pointer, so feeding it
+/// a read-only chunk has to cross the const boundary at this one seam.
 Bytef *deflate_input(const core::const_byte_span chunk) {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast,cppcoreguidelines-pro-type-reinterpret-cast)
     return reinterpret_cast<Bytef *>(const_cast<std::byte *>(chunk.data()));
@@ -248,8 +246,8 @@ bool write_central_header(zip_writer &writer, const central_record &record) {
     return write_header(writer, header, record.name);
 }
 
-/** Writes one entry's local header, deflated body and data descriptor, and
-    records its central-directory entry, setting `failure` on any problem. */
+/// Writes one entry's local header, deflated body and data descriptor, and
+/// records its central-directory entry, setting `failure` on any problem.
 bool write_local_entry(zip_writer &writer, const entry &item,
                        std::vector<central_record> &records,
                        std::string &failure) {
@@ -315,8 +313,8 @@ bool write_local_entry(zip_writer &writer, const entry &item,
     return true;
 }
 
-/** Emits every central-directory header and the end-of-central-directory
-    record, setting `failure` on the first write that cannot complete. */
+/// Emits every central-directory header and the end-of-central-directory
+/// record, setting `failure` on the first write that cannot complete.
 void write_central_directory(zip_writer &writer,
                              const std::vector<central_record> &records,
                              std::string &failure) {

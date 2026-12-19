@@ -4,8 +4,8 @@
 #include <guiddef.h>
 
 namespace manotete::engine::gpu::d3d11_detail {
-/** Releases a COM-style resource and clears the pointer, so a second release
-    cannot happen. */
+/// Releases a COM-style resource and clears the pointer, so a second release
+/// cannot happen.
 template <typename T> void release(T *&pointer) {
     if (pointer != nullptr) {
         pointer->Release();
@@ -13,15 +13,15 @@ template <typename T> void release(T *&pointer) {
     }
 }
 
-/** The COM out-parameter ABI: callees fill a `void **` that aliases the typed
-    interface pointer slot, so the cast lives in exactly one place. */
+/// The COM out-parameter ABI: callees fill a `void **` that aliases the typed
+/// interface pointer slot, so the cast lives in exactly one place.
 template <typename T> void **com_out(T **pointer) {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast) -- COM ABI
     return reinterpret_cast<void **>(pointer);
 }
 
-/** The interface id of `Interface`, kept in one place so the D3D11 sources do
-    not each carry the `__uuidof` language extension guard. */
+/// The interface id of `Interface`, kept in one place so the D3D11 sources do
+/// not each carry the `__uuidof` language extension guard.
 template <typename Interface> const IID &iid_of() {
 #ifdef __clang__
 #pragma clang diagnostic push

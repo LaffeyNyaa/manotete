@@ -6,6 +6,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -76,27 +77,31 @@ void submit_package_probe(core::state &game) {
     raw->stage = core::package_stage::Probe;
     game.package_busy = true;
 
-    const bool submitted = game.tasks->submit(
-        [raw] {
-            try {
-                const data::package_probe_result result =
-                    data::probe_package(raw->path);
+    const bool submitted = game.tasks->submit({
+        .work =
+            [raw] {
+                try {
+                    const data::package_probe_result result =
+                        data::probe_package(raw->path);
 
-                raw->probe_ok = result.ok;
-                raw->probe_error = result.error;
-                raw->id = result.info.id;
-                raw->name = result.info.name;
-                raw->probe_is_map = result.info.kind == data::package_kind::Map;
-            } catch (const std::exception &) {
-                raw->probe_ok = false;
+                    raw->probe_ok = result.ok;
+                    raw->probe_error = result.error;
+                    raw->id = result.info.id;
+                    raw->name = result.info.name;
 
-                raw->probe_error = std::string(
-                    engine::i18n::tr(engine::i18n::key::packageErrorFormat));
-            }
+                    raw->probe_is_map =
+                        result.info.kind == data::package_kind::Map;
+                } catch (const std::exception &) {
+                    raw->probe_ok = false;
 
-            raw->finished.store(true, std::memory_order_release);
-        },
-        [] {});
+                    raw->probe_error = std::string(engine::i18n::tr(
+                        engine::i18n::key::packageErrorFormat));
+                }
+
+                raw->finished.store(true, std::memory_order_release);
+            },
+        .discard = [] {},
+    });
 
     if (!submitted) {
         game.package_busy = false;
@@ -118,28 +123,30 @@ void submit_package_import(core::state &game) {
     raw->stage = core::package_stage::Import;
     game.package_busy = true;
 
-    const bool submitted = game.tasks->submit(
-        [raw, store, is_map, overwrite] {
-            try {
-                const data::package_result result =
-                    is_map
-                        ? data::import_map(*store, raw->path, overwrite,
-                                           raw->imported_id)
-                        : data::import_character(*store, raw->path, overwrite,
-                                                 raw->imported_id);
+    const bool submitted = game.tasks->submit({
+        .work =
+            [raw, store, is_map, overwrite] {
+                try {
+                    const data::package_result result =
+                        is_map ? data::import_map(*store, raw->path, overwrite,
+                                                  raw->imported_id)
+                               : data::import_character(*store, raw->path,
+                                                        overwrite,
+                                                        raw->imported_id);
 
-                raw->import_ok = result.ok;
-                raw->import_error = result.error;
-            } catch (const std::exception &) {
-                raw->import_ok = false;
+                    raw->import_ok = result.ok;
+                    raw->import_error = result.error;
+                } catch (const std::exception &) {
+                    raw->import_ok = false;
 
-                raw->import_error = std::string(
-                    engine::i18n::tr(engine::i18n::key::packageErrorImport));
-            }
+                    raw->import_error = std::string(engine::i18n::tr(
+                        engine::i18n::key::packageErrorImport));
+                }
 
-            raw->finished.store(true, std::memory_order_release);
-        },
-        [] {});
+                raw->finished.store(true, std::memory_order_release);
+            },
+        .discard = [] {},
+    });
 
     if (!submitted) {
         game.package_busy = false;
@@ -187,9 +194,8 @@ void invalidate_package_assets(core::state &game, bool is_map,
     }
 }
 
-/** Handles the probe worker's result: a failure ends the job, a same-id clash
-    without approval opens the overwrite dialog, and success queues the import.
- */
+/// Handles the probe worker's result: a failure ends the job, a same-id clash
+/// without approval opens the overwrite dialog, and success queues the import.
 void poll_probe_stage(core::state &game, core::package_import_job &job,
                       bool is_map) {
     game.package_busy = false;
@@ -249,7 +255,7 @@ void poll_probe_stage(core::state &game, core::package_import_job &job,
     submit_package_import(game);
 }
 
-/** Handles the import worker's result, reloading the library entry it wrote. */
+/// Handles the import worker's result, reloading the library entry it wrote.
 void poll_import_stage(core::state &game, core::package_import_job &job,
                        bool is_map) {
     game.package_busy = false;
@@ -434,26 +440,29 @@ void do_package_export(core::state &game, const std::string &path,
     game.package_busy = true;
     raw->finished.store(false, std::memory_order_release);
 
-    const bool submitted = game.tasks->submit(
-        [raw, store, is_map, map_snapshot, character_snapshot] {
-            try {
-                const data::package_result result =
-                    is_map ? data::export_map(*store, map_snapshot, raw->path)
-                           : data::export_character(*store, character_snapshot,
-                                                    raw->path);
+    const bool submitted = game.tasks->submit({
+        .work =
+            [raw, store, is_map, map_snapshot, character_snapshot] {
+                try {
+                    const data::package_result result =
+                        is_map
+                            ? data::export_map(*store, map_snapshot, raw->path)
+                            : data::export_character(*store, character_snapshot,
+                                                     raw->path);
 
-                raw->ok = result.ok;
-                raw->error = result.error;
-            } catch (const std::exception &) {
-                raw->ok = false;
+                    raw->ok = result.ok;
+                    raw->error = result.error;
+                } catch (const std::exception &) {
+                    raw->ok = false;
 
-                raw->error = std::string(
-                    engine::i18n::tr(engine::i18n::key::packageErrorSave));
-            }
+                    raw->error = std::string(
+                        engine::i18n::tr(engine::i18n::key::packageErrorSave));
+                }
 
-            raw->finished.store(true, std::memory_order_release);
-        },
-        [] {});
+                raw->finished.store(true, std::memory_order_release);
+            },
+        .discard = [] {},
+    });
 
     if (!submitted) {
         game.package_export_busy = false;

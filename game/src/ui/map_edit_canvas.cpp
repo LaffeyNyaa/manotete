@@ -50,8 +50,8 @@ bool same_floor(float left, float right) {
            std::lround(right / data::floor_height);
 }
 
-/** Folds what the metadata panel shows, so the canvas compares a hash instead
-    of concatenating a fresh signature string every frame. */
+/// Folds what the metadata panel shows, so the canvas compares a hash instead
+/// of concatenating a fresh signature string every frame.
 std::uint64_t meta_source_hash(core::state &game, const data::map &map_data) {
     std::uint64_t hash = engine::core::fnv1a(map_data.name);
 
@@ -71,15 +71,16 @@ std::uint64_t meta_source_hash(core::state &game, const data::map &map_data) {
         hash = engine::core::fnv1a_bytes(&floor, sizeof(floor), {hash});
     }
 
-    const auto spawn = static_cast<std::uint32_t>(map_data.spawn_scene);
+    const auto spawn = static_cast<std::uint32_t>(
+        map_data.spawn_scene.value_or(data::no_spawn_scene_value));
 
     hash = engine::core::fnv1a_bytes(&spawn, sizeof(spawn), {hash});
 
     return hash;
 }
 
-/** Folds the storey of every scene, so the sorted storey list is rebuilt only
-    when a scene moves to another floor. */
+/// Folds the storey of every scene, so the sorted storey list is rebuilt only
+/// when a scene moves to another floor.
 std::uint64_t floor_source_hash(const data::map &map_data) {
     std::uint64_t hash = engine::core::fnv1a(map_data.id);
 
@@ -93,8 +94,8 @@ std::uint64_t floor_source_hash(const data::map &map_data) {
     return hash;
 }
 
-/** Marks the off-storey scenes that keep a card on the shown storey, so their
-    floor can be read instead of vanishing from the canvas. */
+/// Marks the off-storey scenes that keep a card on the shown storey, so their
+/// floor can be read instead of vanishing from the canvas.
 void mark_ghosts(const data::map &map_data, float floor_y,
                  std::vector<bool> &ghosts) {
     const std::size_t count = map_data.scenes.size();
@@ -138,7 +139,7 @@ bool same_segment(const link_segment &left, const link_segment &right) {
            left.faint == right.faint;
 }
 
-/** The yaw arrow direction nearest to `yaw`, as canvas cards cannot rotate. */
+/// The yaw arrow direction nearest to `yaw`, as canvas cards cannot rotate.
 int yaw_step(float yaw) {
     int step = static_cast<int>(std::lround(yaw * 180.0F / pi / 90.0F)) % 4;
 
@@ -149,8 +150,8 @@ int yaw_step(float yaw) {
     return step;
 }
 
-/** A solid triangle in `box`, pointing along `step` (0 up, 1 right, 2 down,
-    3 left). The font has no rotated triangle, so it is drawn row by row. */
+/// A solid triangle in `box`, pointing along `step` (0 up, 1 right, 2 down,
+/// 3 left). The font has no rotated triangle, so it is drawn row by row.
 void draw_arrow(frame_state &frame, const rect &box, int step,
                 const color &tint) {
     const int rows = std::max(1, static_cast<int>(std::lround(box.h)));
@@ -349,8 +350,7 @@ void draw_scene_card(core::state &game, frame_state &frame,
                engine::ui::theme::body_text.scaled_alpha(opacity));
 }
 
-/** The opacity a scene card fades to: ghosts stay dim, off-storey cards hide.
- */
+/// The opacity a scene card fades to: ghosts stay dim, off-storey cards hide.
 float card_target_alpha(const link_card &place) {
     if (place.ghost) {
         return 0.4F;
@@ -455,7 +455,7 @@ void sync_canvas(frame_state &frame, map_state &view,
 void draw_canvas_body(core::state &game, frame_state &frame, map_state &view,
                       data::map &map_data, const map_layout &layout,
                       const canvas_camera &camera, bool assets_ready,
-                      int hovered, bool card_pressed) {
+                      std::optional<std::size_t> hovered, bool card_pressed) {
     engine::ui::panel_surface(
         frame, layout.canvas,
         {.face = canvas_face, .line = engine::ui::theme::border});
@@ -468,7 +468,7 @@ void draw_canvas_body(core::state &game, frame_state &frame, map_state &view,
         for (std::size_t index = 0;
              index < view.cards.size() && index < map_data.scenes.size();
              ++index) {
-            const bool active_card = std::cmp_equal(hovered, index);
+            const bool active_card = hovered.has_value() && *hovered == index;
 
             widget_state &interaction =
                 frame.state(widget_key("map-scene-card", index));

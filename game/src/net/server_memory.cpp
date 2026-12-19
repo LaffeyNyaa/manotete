@@ -2,22 +2,30 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <numeric>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/network/host.h"
 #include "manotete/engine/platform/memory.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_internal.h"
 
 namespace manotete::game::net {
 namespace {
-/** One megabyte in the units the memory log reports. */
+/// One megabyte in the units the memory log reports.
 constexpr std::size_t megabyte = std::size_t{1024} * 1024;
+
+/// The memory report is the one caller that wants a peer's whole backlog, so it
+/// lifts the bound every bulk sender hands the queue walk.
+constexpr std::size_t whole_backlog = std::numeric_limits<std::size_t>::max();
 
 unsigned long long megabytes_of(std::size_t bytes) {
     return static_cast<unsigned long long>(bytes / megabyte);
@@ -79,8 +87,8 @@ bool server_state::transfer_recent(const server_peer &peer,
 }
 
 namespace {
-/** True when no catalog row, peer pending/uploading hash, in-flight transfer or
-    running read still names this hash, so the resource can go. */
+/// True when no catalog row, peer pending/uploading hash, in-flight transfer or
+/// running read still names this hash, so the resource can go.
 bool hash_unreferenced(const server_state &state,
                        engine::core::const_byte_span hash) {
     for (const server_catalog_entry &entry : state.catalog) {
@@ -120,10 +128,12 @@ void server_state::reclaim_resources() {
                                  std::as_bytes(std::span(resource.hash)));
     });
 
-    /** The erased entries leave their buffers behind unless the vector gives
-        the capacity back, which is the memory the prune exists to reclaim. */
+    // The erased entries leave their buffers behind unless the vector gives
+    // the capacity back, which is the memory the prune exists to reclaim.
     if (resources.size() != before) {
         resources.shrink_to_fit();
+        // Rows shifted under the recordings; the catalog shares the tables.
+        rebuild_rows(*this);
     }
 }
 
@@ -144,7 +154,8 @@ void server_state::log_memory() {
         outbound = std::accumulate(
             peers.begin(), peers.end(), std::size_t{0},
             [this](std::size_t total, const server_peer &peer) {
-                return total + owner->server->queued_bytes(peer.id);
+                return total + owner->server->queued_bytes(
+                                   {.peer = peer.id, .cap = whole_backlog});
             });
     }
 

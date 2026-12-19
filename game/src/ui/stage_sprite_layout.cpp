@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/play/stage_motion.h"
 
@@ -14,14 +15,14 @@ constexpr engine::ui::color sprite_blend_tint{
     .a = 255,
 };
 
-/** The ratio a sprite box is sized by; a side with no size yet counts as
-   square, since nothing of it reaches the screen. */
+/// The ratio a sprite box is sized by; a side with no size yet counts as
+/// square, since nothing of it reaches the screen.
 float face_aspect(float width, float height) {
     return height <= 0.0F ? 1.0F : width / height;
 }
 
-/** A sprite's box is already sized by its own texture, so the blend crops
-   nothing inside it and passes no ratio to crop by. */
+/// A sprite's box is already sized by its own texture, so the blend crops
+/// nothing inside it and passes no ratio to crop by.
 engine::ui::image_face sprite_face(const engine::ui::rect &viewport,
                                    const sprite_fit &fit, bool humanoid,
                                    engine::gpu::texture_id texture) {

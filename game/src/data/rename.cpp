@@ -1,5 +1,6 @@
 #include "manotete/game/data/rename.h"
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <tuple>

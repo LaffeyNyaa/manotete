@@ -91,19 +91,25 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
     SECTION("load_scripts parses defensively and keeps tones") {
         const temp_dir strict;
 
-        write_file(file::join(strict.path(), "scripts/s_1/script.json"),
+        write_file(file::join({
+                       .directory = strict.path(),
+                       .name = "scripts/s_1/script.json",
+                   }),
                    clamps);
 
         data::store parsed(strict.path());
         REQUIRE(parsed.scripts().size() == 1);
         const data::script_document &script = parsed.scripts().at(0);
-        REQUIRE(script.scenes.at(0).map_scene == -1);
+        REQUIRE_FALSE(script.scenes.at(0).map_scene.has_value());
         REQUIRE(script.scenes.at(0).lines.size() == 1);
         REQUIRE(script.scenes.at(0).lines.at(0).actors.size() == 3);
         REQUIRE(script.scenes.at(0).lines.at(0).actors.at(1).position == 0);
         const temp_dir lenient;
 
-        write_file(file::join(lenient.path(), "scripts/s_1/script.json"),
+        write_file(file::join({
+                       .directory = lenient.path(),
+                       .name = "scripts/s_1/script.json",
+                   }),
                    tones);
 
         data::store toned(lenient.path());

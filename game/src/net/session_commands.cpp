@@ -11,8 +11,8 @@
 
 namespace manotete::game::net {
 namespace {
-/** Sends one chat message the room will publish; every utterance shares the
-    same pending flag and timeout, so two chats or presets never overlap. */
+/// Sends one chat message the room will publish; every utterance shares the
+/// same pending flag and timeout, so two chats or presets never overlap.
 void send_chat_message(session &session_data, const message_chat &chat) {
     if (!session_data.can_speak()) {
         return;

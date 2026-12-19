@@ -1,5 +1,7 @@
 #include "manotete/engine/video/encoder.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 
 #include "manotete/engine/video/platform_encoder.h"

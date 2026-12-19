@@ -3,9 +3,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <span>
 #include <vector>
 
+#include "manotete/inference/gpu/device.h"
 #include "manotete/inference/translate/gpu_pipeline_internal.h"
 
 namespace manotete::inference::translate {
@@ -56,7 +58,7 @@ int begin(gpu_state &state, const model_view &model, pass_state &pass,
             gpu::binding{.slot = 5, .buffer = pass.x.at(0)},
         });
 
-        device.dispatch("gather", groups(model.n_embd), rows, 1u, params,
+        device.dispatch("gather", groups(model.n_embd), rows, 1U, params,
                         bindings);
 
         pass.x_on_gpu = true;
@@ -141,14 +143,14 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
     try {
         gpu::device &device = *state.device;
         const std::uint32_t n_embd = model.n_embd;
-        const std::uint32_t last_row = rows - 1u;
+        const std::uint32_t last_row = rows - 1U;
 
         if (state.output == 0 || state.output_norm == 0) {
             const int sync = sync_host(state, model, pass, rows, x);
             return sync != 0 ? sync : fallback;
         }
 
-        std::uint32_t src_off = 0u;
+        std::uint32_t src_off = 0U;
 
         if (!pass.x_on_gpu) {
             const std::size_t row_bytes =
@@ -158,7 +160,7 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
                 pass.x.at(0) = device.arena_alloc(
                     row_bytes, gpu::buffer_owner::Translation);
 
-                src_off = 0u;
+                src_off = 0U;
             } else {
                 src_off = last_row * n_embd;
             }
@@ -172,7 +174,7 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
                     static_cast<std::size_t>(n_embd)}),
                 static_cast<std::size_t>(src_off) * sizeof(float));
 
-            pass.x_current = 0u;
+            pass.x_current = 0U;
             pass.x_on_gpu = true;
         } else {
             src_off = last_row * n_embd;
@@ -184,7 +186,7 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
 
         norm(device, pass.x.at(pass.x_current), state.output_norm, normed,
              norm_launch{
-                 .rows = 1u,
+                 .rows = 1U,
                  .dim = n_embd,
                  .eps = model.rms_eps,
                  .src_off = src_off,
@@ -196,7 +198,7 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
 
         matmul(device, normed, state.output, model.token_embd.type,
                matmul_shape{
-                   .rows = 1u,
+                   .rows = 1U,
                    .in_dim = n_embd,
                    .out_dim = model.vocab_size,
                },

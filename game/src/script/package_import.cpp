@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <exception>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -25,34 +26,34 @@ namespace {
 using package_payload = std::pair<std::string, std::vector<std::uint8_t>>;
 
 void rollback_writes(std::vector<pending_write> &writes) {
-    for (auto it = writes.rbegin(); it != writes.rend(); ++it) {
-        if (it->had_original) {
+    for (auto &item : writes | std::views::reverse) {
+        if (item.had_original) {
             try {
                 engine::platform::file::write_atomic(
-                    it->path, it->original.data(), it->original.size());
+                    item.path, item.original.data(), item.original.size());
             } catch (const std::exception &error) {
                 // The engine already reported this restore, and the remaining
                 // files still need theirs, so the rollback keeps going.
                 engine::core::log_warning(engine::i18n::key::logFileWriteFailed,
-                                          it->path.c_str(), error.what());
+                                          item.path.c_str(), error.what());
             }
         } else {
-            engine::platform::file::remove(it->path);
+            engine::platform::file::remove(item.path);
         }
     }
 }
 
-/** The three sub-objects a script package manifest is built from. They travel
-   as one value because three output `json &` in a row assign a map document
-   into the script slot without any type error. */
+/// The three sub-objects a script package manifest is built from. They travel
+/// as one value because three output `json &` in a row assign a map document
+/// into the script slot without any type error.
 struct manifest_parts {
     json script;
     json map;
     json assets;
 };
 
-/** Reads the archive and validates the manifest shape every import relies on,
-    handing the three sub-objects out so the caller never re-checks a field. */
+/// Reads the archive and validates the manifest shape every import relies on,
+/// handing the three sub-objects out so the caller never re-checks a field.
 bool read_package_manifest(
     const std::string &package_path,
     std::vector<engine::platform::archive::entry> &entries,
@@ -99,8 +100,8 @@ bool read_package_manifest(
     return true;
 }
 
-/** Validates the imported name the way every user-facing import does, so a
-    blank, unusable or already taken name never reaches the filesystem. */
+/// Validates the imported name the way every user-facing import does, so a
+/// blank, unusable or already taken name never reaches the filesystem.
 std::optional<package_result>
 validate_import_name(const data::store &data, const std::string &destination) {
     if (destination.empty()) {
@@ -114,7 +115,7 @@ validate_import_name(const data::store &data, const std::string &destination) {
     const bool taken =
         !data::script_name_available(data, destination) ||
         engine::platform::file::exists(engine::platform::file::join(
-            data.user_dir(), "scripts/" + destination));
+            {.directory = data.user_dir(), .name = "scripts/" + destination}));
 
     if (taken) {
         return fail(engine::i18n::key::scriptErrorNameTaken);
@@ -123,8 +124,8 @@ validate_import_name(const data::store &data, const std::string &destination) {
     return std::nullopt;
 }
 
-/** The map id the script was packaged with, and the map name the package wants
-    the import to move it to; both stay empty when the manifest omits them. */
+/// The map id the script was packaged with, and the map name the package wants
+/// the import to move it to; both stay empty when the manifest omits them.
 struct imported_map_ids {
     std::string old_id;
     std::string new_id;
@@ -146,8 +147,8 @@ imported_map_ids read_map_ids(const json &map_root) {
     return ids;
 }
 
-/** Collects every asset the manifest names, keeping each relative path unique
-    and refusing one that leaves the package's own tree. */
+/// Collects every asset the manifest names, keeping each relative path unique
+/// and refusing one that leaves the package's own tree.
 bool collect_import_assets(
     const json &assets_root,
     std::vector<engine::platform::archive::entry> &entries,
@@ -188,8 +189,8 @@ bool collect_import_assets(
     return true;
 }
 
-/** Moves the imported document and its assets from the id they were packaged
-    under to the name this library stores them as. */
+/// Moves the imported document and its assets from the id they were packaged
+/// under to the name this library stores them as.
 void rewrite_imported_paths(data::script_document &imported,
                             std::vector<package_payload> &payloads,
                             const std::string &old_id,
@@ -229,8 +230,8 @@ void rewrite_imported_paths(data::script_document &imported,
     }
 }
 
-/** Stores the imported document under the name this library keeps it as, so the
-    document, its asset paths and its map reference all carry the new name. */
+/// Stores the imported document under the name this library keeps it as, so the
+/// document, its asset paths and its map reference all carry the new name.
 void adopt_import_names(data::script_document &imported,
                         std::vector<package_payload> &payloads,
                         const std::string &destination,
@@ -250,15 +251,16 @@ void adopt_import_names(data::script_document &imported,
                            new_map_id);
 }
 
-/** Writes the assets and the stored document into the staging directory; a
-    failure leaves the caller to remove the whole directory. */
+/// Writes the assets and the stored document into the staging directory; a
+/// failure leaves the caller to remove the whole directory.
 bool assemble_import(const std::string &temporary_dir,
                      const std::vector<package_payload> &payloads,
                      const data::script_document &imported,
                      const std::string &destination) {
     for (const package_payload &payload : payloads) {
         if (!write_bytes(
-                engine::platform::file::join(temporary_dir, payload.first),
+                engine::platform::file::join(
+                    {.directory = temporary_dir, .name = payload.first}),
                 payload.second)) {
             return false;
         }
@@ -268,13 +270,15 @@ bool assemble_import(const std::string &temporary_dir,
     const std::string stored_text = stored.dump(4);
 
     return write_bytes(
-        engine::platform::file::join(temporary_dir,
-                                     "scripts/" + destination + "/script.json"),
+        engine::platform::file::join({
+            .directory = temporary_dir,
+            .name = "scripts/" + destination + "/script.json",
+        }),
         std::vector<std::uint8_t>(stored_text.begin(), stored_text.end()));
 }
 
-/** Commits each staged file over its final path, keeping a rollback copy of
-    every replaced file so a mid-way failure restores the previous library. */
+/// Commits each staged file over its final path, keeping a rollback copy of
+/// every replaced file so a mid-way failure restores the previous library.
 bool commit_import(const data::store &data, const std::string &temporary_dir,
                    const std::vector<package_payload> &payloads,
                    const std::string &destination) {
@@ -306,8 +310,8 @@ bool commit_import(const data::store &data, const std::string &temporary_dir,
         std::vector<std::uint8_t> bytes;
 
         try {
-            bytes = engine::platform::file::read(
-                engine::platform::file::join(temporary_dir, relative));
+            bytes = engine::platform::file::read(engine::platform::file::join(
+                {.directory = temporary_dir, .name = relative}));
         } catch (const std::exception &) {
             committed = false;
             return;
@@ -375,9 +379,11 @@ package_result stage_script_import(const data::store &data,
     adopt_import_names(imported, payloads, destination, map_ids.old_id,
                        map_ids.new_id);
 
-    const std::string temporary_dir = engine::platform::file::join(
-        data.user_dir(),
-        ".manotetescript_import_" + engine::platform::file::random_token(16));
+    const std::string temporary_dir = engine::platform::file::join({
+        .directory = data.user_dir(),
+        .name = ".manotetescript_import_" +
+                engine::platform::file::random_token(16),
+    });
 
     if (!engine::platform::file::make_dir(temporary_dir)) {
         return fail(engine::i18n::key::scriptErrorLoad);

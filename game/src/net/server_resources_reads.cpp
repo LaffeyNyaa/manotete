@@ -1,17 +1,22 @@
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <exception>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include <SDL3/SDL.h>
 
+#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/core/sha256.h"
 #include "manotete/engine/i18n/locale.h"
@@ -19,13 +24,14 @@
 #include "manotete/game/net/protocol_core.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/server_resource_read.h"
 
 namespace manotete::game::net {
 namespace {
-/** How often one client's repeated request for a resource the room does not
-    hold yet may reach the log; the request itself is repeated every frame until
-    the transfer starts, so the warning must not follow that cadence. */
+/// How often one client's repeated request for a resource the room does not
+/// hold yet may reach the log; the request itself is repeated every frame until
+/// the transfer starts, so the warning must not follow that cadence.
 constexpr std::uint64_t need_warn_interval_ms = 5000;
 } // namespace
 
@@ -42,9 +48,9 @@ void warn_read_failed(server_state &state, std::string_view path) {
 }
 
 namespace {
-/** Replaces the digest a changed file was catalogued under with the digest of
-    its new bytes, so the room keeps addressing the resource by content and no
-    peer ever receives bytes that no longer match what it asked for. */
+/// Replaces the digest a changed file was catalogued under with the digest of
+/// its new bytes, so the room keeps addressing the resource by content and no
+/// peer ever receives bytes that no longer match what it asked for.
 void republish_resource(server_state &state, const resource_read &job) {
     const std::uint32_t size = job.size;
 
@@ -63,20 +69,14 @@ void republish_resource(server_state &state, const resource_read &job) {
         const server_resource *resource =
             state.resource_find(std::as_bytes(std::span(entry.hash)));
 
-        message_catalog_entry message{};
-        std::memcpy(message.hash.data(), entry.hash.data(), hash_size);
-        message.size = entry.size;
-        message.owner = entry.owner;
-        message.kind = entry.kind;
+        const message_catalog_entry message =
+            server_detail::catalog_message(entry, resource);
 
-        message.available = resource != nullptr && resource->available ? 1 : 0;
-
-        wire_copy(message.rel, entry.rel);
-        state.broadcast(msg::CatalogEntry, &message, sizeof(message), false);
+        server_detail::broadcast_catalog_entries(state, {&message, 1});
     }
 
-    /** Another answer already republished this file, so nothing is left to
-        correct and the warning stays one line. */
+    // Another answer already republished this file, so nothing is left to
+    // correct and the warning stays one line.
     if (updated == 0) {
         return;
     }
@@ -84,9 +84,9 @@ void republish_resource(server_state &state, const resource_read &job) {
     engine::core::log_warning(engine::i18n::key::logResourceChanged,
                               job.rel.c_str());
 
-    /** A peer still receiving the old digest, or still providing it, is dropped
-        back to the corrected catalog instead of finishing bytes the room can no
-        longer address. */
+    // A peer still receiving the old digest, or still providing it, is dropped
+    // back to the corrected catalog instead of finishing bytes the room can no
+    // longer address.
     for (server_peer &peer : state.peers) {
         std::erase_if(peer.transfers, [&job](const server_transfer &transfer) {
             return hash_equals(std::as_bytes(std::span(transfer.hash)),
@@ -124,11 +124,11 @@ void republish_resource(server_state &state, const resource_read &job) {
     }
 }
 
-/** Submits one cache read to the room's hash worker and records the peer's
-    wait; the worker re-hashes the file off the frame loop, because bytes that
-    changed after the catalog was built must never reach the room. False means
-    the worker refused the job, so the peer's marker stays clear and its repeat
-    need may retry. */
+/// Submits one cache read to the room's hash worker and records the peer's
+/// wait; the worker re-hashes the file off the frame loop, because bytes that
+/// changed after the catalog was built must never reach the room. False means
+/// the worker refused the job, so the peer's marker stays clear and its repeat
+/// need may retry.
 bool submit_resource_read(server_state &state, server_peer &peer,
                           const server_resource &resource,
                           engine::core::const_byte_span hash) {
@@ -140,46 +140,50 @@ bool submit_resource_read(server_state &state, server_peer &peer,
 
     server_state *state_ptr = &state;
 
-    /** The task pool copies and destroys a submitted closure on a worker where
-        nothing may throw, so the job carries the path the worker reads: a
-        captured string would put heap teardown inside that closure. */
-    const bool submitted = state.owner->hashes->submit([state_ptr, job] {
-        /** The worker thread has no caller to unwind into, so nothing it
-            runs may escape here; a dropped job leaves the read unmatched,
-            and the peer's repeat need simply asks again. */
-        try {
-            try {
-                const std::optional<std::size_t> size =
-                    engine::platform::file::size(job->path);
+    // The task pool copies and destroys a submitted closure on a worker where
+    // nothing may throw, so the job carries the path the worker reads: a
+    // captured string would put heap teardown inside that closure.
+    const bool submitted = state.owner->hashes->submit({
+        .work =
+            [state_ptr, job] {
+                // The worker thread has no caller to unwind into, so nothing
+                // it runs may escape here; a dropped job leaves the read
+                // unmatched, and the peer's repeat need simply asks again.
+                try {
+                    try {
+                        const std::optional<std::size_t> size =
+                            engine::platform::file::size(job->path);
 
-                if (size.has_value() && *size <= max_offer_bytes) {
-                    job->size = static_cast<std::uint32_t>(*size);
+                        if (size.has_value() && *size <= max_offer_bytes) {
+                            job->size = static_cast<std::uint32_t>(*size);
 
-                    const engine::core::sha256_digest digest =
-                        engine::core::sha256_file(job->path);
+                            const engine::core::sha256_digest digest =
+                                engine::core::sha256_file(job->path);
 
-                    std::memcpy(job->actual.data(), digest.data(), hash_size);
+                            std::memcpy(job->actual.data(), digest.data(),
+                                        hash_size);
 
-                    job->matched =
-                        hash_equals(std::as_bytes(std::span(job->actual)),
-                                    std::as_bytes(std::span(job->hash)));
+                            job->matched = hash_equals(
+                                std::as_bytes(std::span(job->actual)),
+                                std::as_bytes(std::span(job->hash)));
+                        }
+                    } catch (const std::exception &) {
+                        job->size = 0;
+                        job->matched = false;
+                    }
+
+                    const std::scoped_lock lock(state_ptr->reads_mutex);
+
+                    state_ptr->reads_done.push_back(job);
+                } catch (...) {
+                    // A log call could itself throw on this worker, so the
+                    // job records the drop: an unmatched read simply invites
+                    // the peer's repeat need to ask again.
+                    job->size = 0;
+                    job->matched = false;
                 }
-            } catch (const std::exception &) {
-                job->size = 0;
-                job->matched = false;
-            }
-
-            const std::scoped_lock lock(state_ptr->reads_mutex);
-
-            state_ptr->reads_done.push_back(job);
-        } catch (...) {
-            /** A log call could itself throw on this worker, so the job
-                records the drop: an unmatched read simply invites the
-                peer's repeat need to ask again. */
-            job->size = 0;
-
-            job->matched = false;
-        }
+            },
+        .discard = {},
     });
 
     if (!submitted) {
@@ -192,7 +196,7 @@ bool submit_resource_read(server_state &state, server_peer &peer,
     return true;
 }
 
-/** The peer with this id, or nullptr once it left the room. */
+/// The peer with this id, or nullptr once it left the room.
 server_peer *peer_by_id(server_state &state, std::uint32_t id) {
     for (server_peer &candidate : state.peers) {
         if (candidate.id == id) {
@@ -203,8 +207,8 @@ server_peer *peer_by_id(server_state &state, std::uint32_t id) {
     return nullptr;
 }
 
-/** Queues the transfer of one matched read, unless the peer can no longer take
-    it; the peer's repeat need then finds the transfer already queued. */
+/// Queues the transfer of one matched read, unless the peer can no longer take
+/// it; the peer's repeat need then finds the transfer already queued.
 void queue_read_transfer(server_peer &peer, const resource_read &job) {
     const std::uint32_t size = job.size;
     const std::uint32_t chunks = chunk_count_of(size);
@@ -262,8 +266,8 @@ void server_state::handle_resource_need(server_peer &peer,
 
     const std::uint64_t now = SDL_GetTicks();
 
-    /** The client repeats its need every frame until the first chunk arrives,
-        so the transfer just queued must not be queued again meanwhile. */
+    // The client repeats its need every frame until the first chunk arrives,
+    // so the transfer just queued must not be queued again meanwhile.
     if (transfer_recent(peer, std::as_bytes(std::span(need.hash)), now)) {
         return;
     }
@@ -330,16 +334,16 @@ void server_state::collect_reads() {
 
         server_peer *peer = peer_by_id(*this, job->peer);
 
-        /** The read is over, so the marker no longer means the peer waits for
-            anything; leaving it set would pin the resource in the prune. */
+        // The read is over, so the marker no longer means the peer waits for
+        // anything; leaving it set would pin the resource in the prune.
         if (peer != nullptr &&
             hash_equals(std::as_bytes(std::span(peer->pending_hash)),
                         std::as_bytes(std::span(job->hash)))) {
             peer->pending_hash.fill(0);
         }
 
-        /** The file changed after it was catalogued: the room is corrected
-            instead of receiving bytes that no longer match its digest. */
+        // The file changed after it was catalogued: the room is corrected
+        // instead of receiving bytes that no longer match its digest.
         if (!job->matched) {
             if (job->size != 0 && job->size <= max_offer_bytes) {
                 republish_resource(*this, *job);

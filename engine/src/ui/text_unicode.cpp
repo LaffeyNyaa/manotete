@@ -1,5 +1,7 @@
 #include "manotete/engine/ui/text_unicode.h"
 
+#include <cstdint>
+
 namespace manotete::engine::ui::text_detail {
 bool is_wide(std::uint32_t codepoint) {
     return (codepoint >= 0x1100U && codepoint <= 0x115FU) ||

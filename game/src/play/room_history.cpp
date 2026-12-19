@@ -15,19 +15,19 @@
 
 namespace manotete::game::play {
 namespace {
-/** Memory-only cap on the local history panel: it trims only the oldest
-    lines and is never synced whole, so it may run wider than what the server
-    retains; `history_restore_limit` governs the networked restore count. */
+/// Memory-only cap on the local history panel: it trims only the oldest
+/// lines and is never synced whole, so it may run wider than what the server
+/// retains; `history_restore_limit` governs the networked restore count.
 constexpr std::size_t history_limit = 500;
 
-/** How much utterance text one room entry may hold. A wire field carries less,
-    so the bound only ever bites text that arrives from a recording or a script
-    document, where nothing on the wire sized it. */
+/// How much utterance text one room entry may hold. A wire field carries less,
+/// so the bound only ever bites text that arrives from a recording or a script
+/// document, where nothing on the wire sized it.
 constexpr std::size_t room_text_limit = 8 * net::chat_capacity;
 
-/** How many code points one line of that text may hold. Both the dialog box and
-    a history row measure their text wrapped, so an over-long line is broken
-    rather than dropped: the whole utterance stays readable either way. */
+/// How many code points one line of that text may hold. Both the dialog box and
+/// a history row measure their text wrapped, so an over-long line is broken
+/// rather than dropped: the whole utterance stays readable either way.
 constexpr std::size_t room_line_limit = 96;
 
 constexpr std::uint32_t line_feed = 0x0AU;
@@ -35,16 +35,16 @@ constexpr std::uint32_t horizontal_tab = 0x09U;
 constexpr std::uint32_t carriage_return = 0x0DU;
 constexpr std::uint32_t replacement_code = 0xFFFDU;
 
-/** The UTF-8 encoding of U+FFFD, emitted in place of a byte that was not valid
-    UTF-8 so the room never holds a split sequence to draw. */
+/// The UTF-8 encoding of U+FFFD, emitted in place of a byte that was not valid
+/// UTF-8 so the room never holds a split sequence to draw.
 constexpr std::string_view replacement_text = "\xEF\xBF\xBD";
 
-/** Whether a code point draws nothing or reorders what follows it: the C0 and
-   C1 controls apart from the line feed and the tab, and the zero-width and bidi
-    formats a leaked log or a crafted clip carries. A recorded utterance with
-    these inside reaches the layout, the locale templates and the recording all
-   at once, so they are dropped where the text enters the room instead of at
-   each site. */
+/// Whether a code point draws nothing or reorders what follows it: the C0 and
+/// C1 controls apart from the line feed and the tab, and the zero-width and
+/// bidi formats a leaked log or a crafted clip carries. A recorded utterance
+/// with these inside reaches the layout, the locale templates and the recording
+/// all at once, so they are dropped where the text enters the room instead of
+/// at each site.
 bool invisible_code(std::uint32_t code) {
     if (code < 0x20U || (code >= 0x7FU && code <= 0x9FU)) {
         return true;
@@ -55,14 +55,14 @@ bool invisible_code(std::uint32_t code) {
            (code >= 0x2060U && code <= 0x2064U) || code == 0xFEFFU;
 }
 
-/** Whether a code point separates lines without being a line feed, so it is
-    folded into one instead of dropping. */
+/// Whether a code point separates lines without being a line feed, so it is
+/// folded into one instead of dropping.
 bool break_code(std::uint32_t code) {
     return code == carriage_return || code == 0x2028U || code == 0x2029U;
 }
 
-/** A room seeds itself from the clock only when no caller carried a revision
-    over, so two unrelated rooms never hand out the same revision. */
+/// A room seeds itself from the clock only when no caller carried a revision
+/// over, so two unrelated rooms never hand out the same revision.
 void bump_history_revision(room &target) {
     if (target.next_history_revision == 0) {
         target.next_history_revision = static_cast<std::uint64_t>(
@@ -100,10 +100,10 @@ std::string sanitize_room_text(std::string_view text) {
         const auto code = static_cast<std::uint32_t>(unit.code);
 
         if (code == line_feed || break_code(code)) {
-            /** Every break shape folds into a single line feed: a run of them
-               would stack empty rows in the history and blank pages in the
-               dialog box, and one at either end only pads what the row already
-               shows. */
+            // Every break shape folds into a single line feed: a run of them
+            // would stack empty rows in the history and blank pages in the
+            // dialog box, and one at either end only pads what the row already
+            // shows.
             if (!out.empty() && out.back() != '\n') {
                 out.push_back('\n');
                 line = 0;
@@ -112,8 +112,8 @@ std::string sanitize_room_text(std::string_view text) {
             continue;
         }
 
-        /** A tab still separates what it joins, so it survives as a space
-           instead of gluing two words together. */
+        // A tab still separates what it joins, so it survives as a space
+        // instead of gluing two words together.
         if (code == horizontal_tab) {
             out.push_back(' ');
             ++line;
@@ -142,8 +142,8 @@ std::string sanitize_room_text(std::string_view text) {
         ++line;
     }
 
-    /** The reveal counts a line feed as more characters to type out, so padding
-        left at the end is dropped instead of animated. */
+    // The reveal counts a line feed as more characters to type out, so padding
+    // left at the end is dropped instead of animated.
     while (!out.empty() && out.back() == '\n') {
         out.pop_back();
     }
@@ -216,8 +216,8 @@ void append_history(room &target, const player &speaker, std::string_view text,
         entry.utterance_texts.emplace_back(text);
     }
 
-    /** The shared push, so a live utterance is trimmed by the same limit as a
-        restored one instead of growing the panel without bound. */
+    // The shared push, so a live utterance is trimmed by the same limit as a
+    // restored one instead of growing the panel without bound.
     push_history_entry(target, std::move(entry));
 }
 
@@ -228,9 +228,9 @@ void handle_broadcast(room &target, std::string_view text) {
         return;
     }
 
-    /** A broadcast has no speaker, so the dialog shows bare text in every
-        scene without an audibility check, and the standing group stays as the
-        last utterance left it. */
+    // A broadcast has no speaker, so the dialog shows bare text in every
+    // scene without an audibility check, and the standing group stays as the
+    // last utterance left it.
     target.dialog_speaker_name.clear();
 
     target.dialog_color = {};
@@ -241,8 +241,8 @@ void handle_broadcast(room &target, std::string_view text) {
     target.dialog_bot = false;
     target.dialog_preset_voiced = false;
 
-    /** Each broadcast keeps its own history line: a merge would pretend a
-        speaker repeated itself. */
+    // Each broadcast keeps its own history line: a merge would pretend a
+    // speaker repeated itself.
     history_line entry;
 
     entry.id = target.history_next_id++;
@@ -258,9 +258,9 @@ void apply_script_line(room &target, const script_line &line) {
     target.script.total_lines = line.total_lines;
     ++target.script.line_generation;
 
-    /** A script line carries its own speaker identity, so it shows in the
-        dialog of every scene without an audibility check and never becomes a
-        standing group: the cast the room draws is the script's own. */
+    // A script line carries its own speaker identity, so it shows in the
+    // dialog of every scene without an audibility check and never becomes a
+    // standing group: the cast the room draws is the script's own.
     target.dialog_speaker_name = speaker;
 
     target.dialog_color = line.color;

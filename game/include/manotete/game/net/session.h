@@ -2,6 +2,7 @@
 #define MANOTETE_GAME_NET_SESSION_H
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <memory>
@@ -31,8 +32,8 @@ namespace manotete::game::net {
 class resource_store;
 struct server_state;
 
-/** `Serving` marks a host whose room is up although this machine never joined
-    it as a player, so nothing local is drawn and nobody waits for it. */
+/// `Serving` marks a host whose room is up although this machine never joined
+/// it as a player, so nothing local is drawn and nobody waits for it.
 enum class stage : std::uint8_t {
     Idle = 0,
     Connecting,
@@ -51,8 +52,8 @@ enum class loading_phase : std::uint8_t {
     Wait,
 };
 
-/** The steps the host walks through to bring the room up without blocking the
-    main thread. */
+/// The steps the host walks through to bring the room up without blocking the
+/// main thread.
 enum class boot_step : std::uint8_t {
     BindServer = 0,
     PrepareRoles,
@@ -65,8 +66,8 @@ enum class boot_step : std::uint8_t {
 struct session_config {
     bool host = false;
 
-    /** Runs the room without a local client, so this machine only hosts: no
-        window needs the room, and the room never waits for it. */
+    /// Runs the room without a local client, so this machine only hosts: no
+    /// window needs the room, and the room never waits for it.
     bool serve_only = false;
 
     std::string room_name;
@@ -78,8 +79,8 @@ struct session_config {
     assets::voice_backend voice_backend;
     bool host_roles = false;
 
-    /** Hosts computer players; their brains run on the serving machine and
-        read this provider configuration. */
+    /// Hosts computer players; their brains run on the serving machine and
+    /// read this provider configuration.
     bool bots = false;
 
     std::string bots_provider;
@@ -108,14 +109,14 @@ struct owned_resource {
     std::string rel;
     std::string path;
 
-    /** The wire identity the room knows this file by, kept so a file that
-        changed after it was offered can be re-offered as a new resource. */
+    /// The wire identity the room knows this file by, kept so a file that
+    /// changed after it was offered can be re-offered as a new resource.
     std::uint8_t kind = 0;
 
     std::uint32_t owner = 0;
 };
 
-/** A resource queued for background hashing and upload offering. */
+/// A resource queued for background hashing and upload offering.
 struct offer_job {
     std::string rel;
     std::string path;
@@ -126,9 +127,9 @@ struct offer_job {
     std::uint32_t size = 0;
 };
 
-/** A resource file being read and re-verified on a worker in answer to the
-    server's upload request; only bytes that still hash to the requested digest
-    may be sent, so a file changed after it was offered never travels stale. */
+/// A resource file being read and re-verified on a worker in answer to the
+/// server's upload request; only bytes that still hash to the requested digest
+/// may be sent, so a file changed after it was offered never travels stale.
 struct upload_job {
     std::string rel;
     std::string path;
@@ -140,21 +141,21 @@ struct upload_job {
     bool read = false;
 };
 
-/** A ResourceNeed the server has not answered with data yet, kept with the
-    request time so a lost request is repeated quickly instead of stalling the
-    whole sync on a 5 s timeout. */
+/// A ResourceNeed the server has not answered with data yet, kept with the
+/// request time so a lost request is repeated quickly instead of stalling the
+/// whole sync on a 5 s timeout.
 struct pending_download {
     std::array<std::uint8_t, hash_size> hash{};
     std::uint64_t requested_ticks = 0;
 
-    /** When this need was first sent, so one that still received nothing after
-        the stall interval is reported once instead of on every retry. */
+    /// When this need was first sent, so one that still received nothing after
+    /// the stall interval is reported once instead of on every retry.
     std::uint64_t first_requested_ticks = 0;
 
     bool stall_warned = false;
 };
 
-/** One computer player the admin window lists, as the server reports it. */
+/// One computer player the admin window lists, as the server reports it.
 struct bot_info {
     std::uint32_t player_id = 0;
     bot_status status = bot_status::WaitingSync;
@@ -162,12 +163,12 @@ struct bot_info {
     std::uint32_t cache_permille = 0;
     std::string character_name;
 
-    /** True when the window has already received the whole conversation. */
+    /// True when the window has already received the whole conversation.
     bool log_complete = false;
 };
 
-/** One conversation line of a computer player; notice texts carry a
-    localization key instead of display text. */
+/// One conversation line of a computer player; notice texts carry a
+/// localization key instead of display text.
 struct bot_log_entry {
     std::uint32_t player_id = 0;
     std::uint32_t ordinal = 0;
@@ -176,26 +177,26 @@ struct bot_log_entry {
     std::string text;
 };
 
-/** The float PCM of one utterance this client received, kept so the history
-    panel can replay it without asking the room to synthesize it again. */
+/// The float PCM of one utterance this client received, kept so the history
+/// panel can replay it without asking the room to synthesize it again.
 struct retained_voice {
     std::uint32_t utterance = 0;
     int sample_rate = 0;
 
-    /** Set by the terminal voice chunk; a still-streaming utterance is not
-        playable, because the history would cut it off. */
+    /// Set by the terminal voice chunk; a still-streaming utterance is not
+    /// playable, because the history would cut it off.
     bool complete = false;
 
-    /** Set once this utterance passed what a single clip may hold: the stream
-       is then dropped instead of growing, because a synthesis service that
-       never ends its delivery would otherwise fill the machine with PCM. */
+    /// Set once this utterance passed what a single clip may hold: the stream
+    /// is then dropped instead of growing, because a synthesis service that
+    /// never ends its delivery would otherwise fill the machine with PCM.
     bool capped = false;
 
     std::vector<float> samples;
 };
 
-/** One net session: a client socket, a host server when this machine hosts, and
-    the room state both sides share. */
+/// One net session: a client socket, a host server when this machine hosts, and
+/// the room state both sides share.
 struct session : public play::room, public play::driver {
     session(core::state &game_state, const session_config &config);
 
@@ -255,17 +256,20 @@ struct session : public play::room, public play::driver {
     [[nodiscard]] std::string script_playing_name() const override;
     void submit_script_add(std::string_view name) override;
     void submit_script_remove(std::string_view name) override;
-    void submit_script_play(std::string_view name, int teleport_scene) override;
+
+    void submit_script_play(std::string_view name,
+                            std::optional<int> teleport_scene) override;
+
     void submit_script_stop() override;
 
-    /** The error that closed the session, already localized. */
+    /// The error that closed the session, already localized.
     [[nodiscard]] std::string_view error_text() const;
 
     core::state *game = nullptr;
 
     bool host = false;
 
-    /** Serves the room without a local client, so no window waits for it. */
+    /// Serves the room without a local client, so no window waits for it.
     bool serve_only = false;
 
     std::size_t map_index = 0;
@@ -285,7 +289,7 @@ struct session : public play::room, public play::driver {
 
     boot_step boot = boot_step::BindServer;
 
-    /** Filled by the boot hashing workers, consumed when the server starts. */
+    /// Filled by the boot hashing workers, consumed when the server starts.
     boot_digests digests;
 
     std::size_t boot_hash_total = 0;
@@ -293,7 +297,7 @@ struct session : public play::room, public play::driver {
 
     std::vector<std::string> boot_hash_paths;
 
-    /** Guards `boot_done`; the workers push, the main thread drains. */
+    /// Guards `boot_done`; the workers push, the main thread drains.
     std::mutex boot_mutex;
 
     std::deque<std::shared_ptr<boot_hash_slot>> boot_done;
@@ -303,65 +307,76 @@ struct session : public play::room, public play::driver {
     std::unique_ptr<resource_store> resources;
     std::vector<owned_resource> owned;
 
-    /** Matches the room's catalog against this machine's libraries, so a manual
-        import is never downloaded a second time. */
+    /// Rows of `owned` remembered from the last lookup, the way the mirror
+    /// index tracks the catalog: every catalog line and every upload request
+    /// asks this table one question, and a scan per question made a catalog
+    /// burst quadratic. The table is only ever appended to, so a recording
+    /// cannot shift out of place; the rel key stays exact, and a remembered
+    /// digest may name any row of the same content, because byte-identical
+    /// rows serve identically.
+    mutable std::unordered_map<std::string, std::size_t> owned_rel_rows;
+
+    mutable std::unordered_map<std::string, std::size_t> owned_hash_rows;
+
+    /// Matches the room's catalog against this machine's libraries, so a manual
+    /// import is never downloaded a second time.
     std::unique_ptr<data::library_index> library;
 
     bool library_resolved = false;
 
-    /** Entry count of the last library match, so catalog entries that arrive
-        after the index finished are matched against it too. */
+    /// Entry count of the last library match, so catalog entries that arrive
+    /// after the index finished are matched against it too.
     std::size_t resolved_entries = 0;
 
-    /** The served room's catalog is mirrored in chunks, not on every frame. */
+    /// The served room's catalog is mirrored in chunks, not on every frame.
     std::size_t mirror_entries = 0;
 
     std::uint64_t mirror_ticks = 0;
 
-    /** The store row every served catalog row was already mirrored into, keyed
-        by the owner and the name the store indexes by; a scan then adds only
-        what the store does not hold yet instead of replaying the whole catalog
-        against its linear lookup. A recorded index is consulted only while the
-        store still holds exactly that row, because a removed owner's entries
-        shift every later one. */
+    /// The store row every served catalog row was already mirrored into, keyed
+    /// by the owner and the name the store indexes by; a scan then adds only
+    /// what the store does not hold yet instead of replaying the whole catalog
+    /// against its linear lookup. A recorded index is consulted only while the
+    /// store still holds exactly that row, because a removed owner's entries
+    /// shift every later one.
     std::unordered_map<std::uint32_t,
                        std::unordered_map<std::string, std::size_t>>
         mirror_index;
 
     assets::voice_backend voice_backend;
 
-    /** The room supplies the role list instead of this machine. */
+    /// The room supplies the role list instead of this machine.
     bool host_characters = false;
 
-    /** This machine provides the room's role list. */
+    /// This machine provides the room's role list.
     bool host_roles = false;
 
-    /** The room was created with computer players allowed, so the host's
-        server wires their brains up; reported to clients by the Welcome
-        message as `bots_enabled`. */
+    /// The room was created with computer players allowed, so the host's
+    /// server wires their brains up; reported to clients by the Welcome
+    /// message as `bots_enabled`.
     bool bots_allowed = false;
 
     std::string bots_provider;
     std::string bots_model;
     std::string bots_key;
 
-    /** The room was created with computer players allowed, so an admin may
-        open their window; reported by the Welcome message. */
+    /// The room was created with computer players allowed, so an admin may
+    /// open their window; reported by the Welcome message.
     bool bots_enabled = false;
 
     std::unique_ptr<assets::voice> voice;
 
     std::uint64_t voice_started = 0;
 
-    /** Recently received PCM of the utterances this client's own history shows;
-        the oldest utterance drops first, and one that dropped shows a disabled
-        button. */
+    /// Recently received PCM of the utterances this client's own history shows;
+    /// the oldest utterance drops first, and one that dropped shows a disabled
+    /// button.
     std::deque<retained_voice> retained_voices;
 
     std::size_t retained_voice_size = 0;
 
-    /** The history utterance this client is replaying. Its clip lives under a
-        token nothing else uses, so stopping it never cuts the room's voices. */
+    /// The history utterance this client is replaying. Its clip lives under a
+    /// token nothing else uses, so stopping it never cuts the room's voices.
     play::history_voice_playback history_voice;
 
     std::string admin_password;
@@ -377,9 +392,9 @@ struct session : public play::room, public play::driver {
     bool thumbnail_warned = false;
     bool welcome_received = false;
 
-    /** The local player clicked into the room, so the server counts it from now
-        on; kept apart from the sent flag because the join message must wait for
-        the Welcome that carries this client's player id. */
+    /// The local player clicked into the room, so the server counts it from now
+    /// on; kept apart from the sent flag because the join message must wait for
+    /// the Welcome that carries this client's player id.
     bool joined = false;
 
     bool join_sent = false;
@@ -390,8 +405,8 @@ struct session : public play::room, public play::driver {
     bool enter_accepted = false;
     std::int32_t spawn_scene = 0;
 
-    /** The wait reason the host last reported, so the loading screen can name
-        what it waits for and who blocks it. */
+    /// The wait reason the host last reported, so the loading screen can name
+    /// what it waits for and who blocks it.
     accept_wait wait_reason = accept_wait::None;
 
     std::uint32_t wait_player = 0;
@@ -406,20 +421,24 @@ struct session : public play::room, public play::driver {
     std::uint32_t offers_sent = 0;
     std::unique_ptr<engine::core::task_pool> hashes;
 
-    /** Guards `offer_done`; the workers push, the main thread drains. */
+    /// Guards `offer_done`; the workers push, the main thread drains.
     std::mutex offer_mutex;
 
     std::deque<std::shared_ptr<offer_job>> offer_done;
-    std::vector<offer_job> offer_queue;
+
+    /// A FIFO drained one job at a time while the manifest is in flight, so a
+    /// queue of a whole library never moves its survivors on every pop.
+    std::deque<offer_job> offer_queue;
+
     std::vector<std::shared_ptr<offer_job>> offer_running;
     std::uint32_t last_reported_missing = 0;
 
-    /** Kept so a recorder started when the play screen opens can still write
-        the entry state. */
+    /// Kept so a recorder started when the play screen opens can still write
+    /// the entry state.
     message_room_state last_room_state{};
 
-    /** Host-authoritative global playlist ordinal; snapshots carry it too, so a
-        player joining mid-session starts on the current track. */
+    /// Host-authoritative global playlist ordinal; snapshots carry it too, so a
+    /// player joining mid-session starts on the current track.
     std::uint32_t global_music_index = no_music_index;
 
     bool room_state_seen = false;
@@ -434,16 +453,16 @@ struct session : public play::room, public play::driver {
     std::string loading_title;
     std::string loading_detail;
 
-    /** The optional resource-sync progress line shown during the wait phase
-        while transfers are still active; empty otherwise. */
+    /// The optional resource-sync progress line shown during the wait phase
+    /// while transfers are still active; empty otherwise.
     std::string loading_sync_detail;
 
-    /** Already localized and formatted; empty while nothing failed. The room
-        still runs, because an unusable voice only silences one character. */
+    /// Already localized and formatted; empty while nothing failed. The room
+    /// still runs, because an unusable voice only silences one character.
     std::string loading_error;
 
-    /** Resources the room announced it can serve but has not started sending
-        yet; several may wait at once, so one slow file never idles the sync. */
+    /// Resources the room announced it can serve but has not started sending
+    /// yet; several may wait at once, so one slow file never idles the sync.
     std::vector<pending_download> pending_downloads;
 
     std::uint32_t upload_index = 0;
@@ -451,8 +470,8 @@ struct session : public play::room, public play::driver {
     std::vector<std::uint8_t> upload_data;
     std::array<std::uint8_t, hash_size> upload_hash{};
 
-    /** One request at a time, so a later verification never overtakes an
-        earlier one. */
+    /// One request at a time, so a later verification never overtakes an
+    /// earlier one.
     bool upload_loading = false;
 
     std::mutex upload_mutex;
@@ -460,9 +479,9 @@ struct session : public play::room, public play::driver {
 
     std::uint64_t speed_ticks = 0;
 
-    /** Bytes taken in during the current speed window, kept apart from the
-        upload side so the loading screen reports the direction actually
-        carrying data instead of their sum. */
+    /// Bytes taken in during the current speed window, kept apart from the
+    /// upload side so the loading screen reports the direction actually
+    /// carrying data instead of their sum.
     std::uint64_t speed_received_bytes = 0;
 
     std::uint64_t speed_sent_bytes = 0;
@@ -471,25 +490,25 @@ struct session : public play::room, public play::driver {
     std::uint32_t load_task = 0;
     std::uint32_t load_tasks = 0;
 
-    /** The room's voice sample paths already queued with the voice worker. */
+    /// The room's voice sample paths already queued with the voice worker.
     std::vector<std::string> voice_prep_paths;
 
     bool chat_pending = false;
     std::uint64_t chat_sent_ticks = 0;
 
-    /** The computer players and their conversations the server pushes to the
-        admin windows; empty when the room runs without bots. */
+    /// The computer players and their conversations the server pushes to the
+    /// admin windows; empty when the room runs without bots.
     std::vector<bot_info> bots;
 
     std::vector<bot_log_entry> bot_log;
 
-    /** The local character the add window last offered a bot from; the room's
-        acceptance then publishes this machine's files for it the way a claim
-        does, and any outcome clears it. */
+    /// The local character the add window last offered a bot from; the room's
+    /// acceptance then publishes this machine's files for it the way a claim
+    /// does, and any outcome clears it.
     std::string bot_offer_pending;
 
-    /** The outcome of the last add the room answered; the window shows the
-        acceptance or the localized refusal once and then clears the pair. */
+    /// The outcome of the last add the room answered; the window shows the
+    /// acceptance or the localized refusal once and then clears the pair.
     bool bot_result_seen = false;
 
     bot_add_reason bot_result = bot_add_reason::None;
@@ -497,14 +516,14 @@ struct session : public play::room, public play::driver {
     std::vector<playable_role> role_catalog;
 };
 
-/** Queues a reliable client message to the server. */
+/// Queues a reliable client message to the server.
 void client_send(session &session, msg type, const void *data,
                  std::size_t size);
 
-/** Closes the session with a localized error message. */
+/// Closes the session with a localized error message.
 void set_error(session &session_data, std::string_view key);
 
-/** Advances the session's boot sequence by one non-blocking step. */
+/// Advances the session's boot sequence by one non-blocking step.
 void advance_boot(session &session);
 
 float boot_progress(const session &session);
@@ -515,29 +534,29 @@ void apply_room_state(session &session, const message_room_state &state);
 
 void apply_global_music(session &session, std::uint32_t index);
 
-/** Publishes the host's change to the room and its own recorder. */
+/// Publishes the host's change to the room and its own recorder.
 void broadcast_global_music(session &session, std::uint32_t index);
 
 void handle_chat(session &session, const message_chat &chat);
 
-/** Keeps one decoded voice chunk for later history playback; the terminal chunk
-    marks the utterance complete and therefore playable. False when the
-    utterance passed its own budget, so the caller stops sounding a stream that
-    is no longer being kept either. */
+/// Keeps one decoded voice chunk for later history playback; the terminal chunk
+/// marks the utterance complete and therefore playable. False when the
+/// utterance passed its own budget, so the caller stops sounding a stream that
+/// is no longer being kept either.
 bool retain_voice_chunk(session &session_data, std::uint32_t utterance,
                         std::span<const float> samples, int sample_rate,
                         bool last);
 
-/** Adds one computer player from the admin window: the claim mirrors a
-    joining player's claim, and for a room without its own role list the
-    character comes from the asking machine's library. */
+/// Adds one computer player from the admin window: the claim mirrors a
+/// joining player's claim, and for a room without its own role list the
+/// character comes from the asking machine's library.
 void send_bot_add(session &session, const message_claim &claim);
 
-/** Asks the room for the current computer players and their conversations. */
+/// Asks the room for the current computer players and their conversations.
 void send_bot_list_request(session &session);
 
-/** Asks the room for `count` older conversation lines of one computer player;
-    the newest loaded ordinal is the one the window has already read. */
+/// Asks the room for `count` older conversation lines of one computer player;
+/// the newest loaded ordinal is the one the window has already read.
 void send_bot_history_request(session &session,
                               const play::bot_history_ref &request);
 
@@ -561,8 +580,8 @@ void handle_net_event(session &session, bool from_server,
 
 void queue_manifest(session &session);
 
-/** Sends the role claim the local player asked for, as soon as the server has
-    given this client an id. */
+/// Sends the role claim the local player asked for, as soon as the server has
+/// given this client an id.
 void try_send_claim(session &session);
 
 std::uint32_t self_resource_owner(const session &session);
@@ -575,12 +594,12 @@ owned_resource *owned_add(session &session, engine::core::const_byte_span hash,
                           std::string_view rel, std::string_view path,
                           resource_kind kind, std::uint32_t owner);
 
-/** Points every unresolved catalog entry at a manual import whose content
-    matches, once the library index is complete. */
+/// Points every unresolved catalog entry at a manual import whose content
+/// matches, once the library index is complete.
 void resolve_library_entries(session &session);
 
-/** Verified bytes go out; a file that changed since it was offered is
-    re-offered instead of sending bytes that no longer match the catalog. */
+/// Verified bytes go out; a file that changed since it was offered is
+/// re-offered instead of sending bytes that no longer match the catalog.
 void pump_upload_request(session &session);
 
 const owned_resource *owned_find_hash(const session &session,
@@ -591,9 +610,9 @@ const owned_resource *owned_find_rel(const session &session,
 
 void release_character(session &session, session_player &player);
 
-/** The cached file path of a resource, or an empty view when the room does
-    not hold the file yet. The view borrows from the session, so it stays
-    valid only as long as the session does. */
+/// The cached file path of a resource, or an empty view when the room does
+/// not hold the file yet. The view borrows from the session, so it stays
+/// valid only as long as the session does.
 std::string_view resource_path(const session &session, std::uint32_t owner,
                                std::string_view rel);
 
@@ -601,21 +620,21 @@ void map_clear(session_map &map);
 
 void refresh_runtime(session &session);
 
-/** Keeps a served room's own copy of its players, roles and resources current,
-    so the host can gate, load and voice them without a local client. */
+/// Keeps a served room's own copy of its players, roles and resources current,
+/// so the host can gate, load and voice them without a local client.
 void serve_room(session &session);
 
 void send_upload_chunks(session &session);
 
-/** Asks the room for every resource it announced as ready that fits in the
-    transfer window, so the next file starts as soon as one finishes. */
+/// Asks the room for every resource it announced as ready that fits in the
+/// transfer window, so the next file starts as soon as one finishes.
 void request_downloads(session &session, bool preview_only);
 
-/** Whether any resource is being downloaded or awaited right now. */
+/// Whether any resource is being downloaded or awaited right now.
 bool download_active(const session &session);
 
-/** The first entry whose chunks are arriving, or -1. */
-/** The first entry whose chunks are arriving; empty when none is. */
+/// The first entry whose chunks are arriving, or -1.
+/// The first entry whose chunks are arriving; empty when none is.
 std::optional<int> active_download_index(const session &session);
 
 void report_catalog_state(session &session);

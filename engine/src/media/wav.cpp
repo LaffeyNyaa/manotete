@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <ranges>
 #include <span>
 #include <vector>
 
@@ -14,8 +15,8 @@ namespace {
 constexpr std::size_t wav_header_size = 44;
 constexpr float wav_peak = 32767.0F;
 
-/** The RIFF chunk tags as byte tables: writing them with a range copy keeps
-    string literals out of the header entirely. */
+/// The RIFF chunk tags as byte tables: writing them with a range copy keeps
+/// string literals out of the header entirely.
 constexpr std::array<std::uint8_t, 4> riff_tag = {'R', 'I', 'F', 'F'};
 
 constexpr std::array<std::uint8_t, 4> wave_tag = {'W', 'A', 'V', 'E'};

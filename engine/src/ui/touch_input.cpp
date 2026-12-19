@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
+#include <utility>
 
 namespace manotete::engine::ui::touch_detail {
 namespace {

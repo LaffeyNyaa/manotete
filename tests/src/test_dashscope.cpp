@@ -1,4 +1,5 @@
-﻿#include <algorithm>
+#include <algorithm>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>

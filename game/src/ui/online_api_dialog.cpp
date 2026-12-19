@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <iterator>
 #include <memory>
+#include <string_view>
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/game/core/state.h"
@@ -17,8 +18,8 @@ namespace fields = online_config_fields;
 
 constexpr float fade_speed = 8.0F;
 
-/** Advances the fade of one modal towards what its open and closing flags ask
-    for. */
+/// Advances the fade of one modal towards what its open and closing flags ask
+/// for.
 void advance(frame_state &frame, online_config_modal &modal) {
     frame.approach(modal.fade,
                    engine::ui::glide{
@@ -41,9 +42,9 @@ void advance(frame_state &frame, online_voices_modal &modal) {
                    });
 }
 
-/** Releases the state a configuration modal held once its fade out ended;
-    since only this function clears `open`, a finished fade out is detected by
-    `closing` alone. */
+/// Releases the state a configuration modal held once its fade out ended;
+/// since only this function clears `open`, a finished fade out is detected by
+/// `closing` alone.
 void release(online_config_modal &modal) {
     modal.open = false;
     modal.closing = false;
@@ -53,17 +54,17 @@ void release(online_config_modal &modal) {
     modal.focus_request = false;
 }
 
-/** Marks every queued operation unwanted, so a result that outlives its list
-    never applies to a later opening. */
+/// Marks every queued operation unwanted, so a result that outlives its list
+/// never applies to a later opening.
 void cancel_jobs(online_voices_modal &modal) {
     for (std::unique_ptr<online_voice_job> &job : modal.jobs) {
         job->wanted = false;
     }
 }
 
-/** Releases the state a cloned voice modal held once its fade out ended;
-    since only this function clears `open`, a finished fade out is detected by
-    `closing` alone. */
+/// Releases the state a cloned voice modal held once its fade out ended;
+/// since only this function clears `open`, a finished fade out is detected by
+/// `closing` alone.
 void release(online_voices_modal &modal) {
     cancel_jobs(modal);
 

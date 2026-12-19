@@ -12,10 +12,10 @@ struct script_state;
 }
 
 namespace manotete::game::video::export_detail {
-/** Points `game.script_view` at one script state for the duration of a block,
-    restoring the editor's state even when drawing throws. Ownership moves with
-    the pointer, so exactly one owner exists at a time and nothing can delete a
-    preview another owner still holds; `owner` must outlive the block. */
+/// Points `game.script_view` at one script state for the duration of a block,
+/// restoring the editor's state even when drawing throws. Ownership moves with
+/// the pointer, so exactly one owner exists at a time and nothing can delete a
+/// preview another owner still holds; `owner` must outlive the block.
 class view_swap {
   public:
     view_swap(core::state &game, std::unique_ptr<ui::script_state> &owner);

@@ -4,9 +4,12 @@
 #include <array>
 #include <cerrno>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <format>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -16,6 +19,7 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/utf8.h"
+#include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/assets/cache.h"
 
@@ -260,7 +264,8 @@ std::string unique_file(const std::string &directory,
         const std::string name =
             std::format("{}_{:03}.{}", parts.prefix, index, parts.extension);
 
-        const std::string path = engine::platform::file::join(directory, name);
+        const std::string path = engine::platform::file::join(
+            {.directory = directory, .name = name});
 
         if (!engine::platform::file::exists(path)) {
             return path;

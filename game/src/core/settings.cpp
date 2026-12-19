@@ -34,9 +34,9 @@ using engine::online::tokenhub_provider_id;
 
 namespace i18n = engine::i18n;
 
-/** The chat model each provider falls back to while none is stored. The
-    dropdown tables live in the game UI, so settings pin only each
-    provider's first chat model. */
+/// The chat model each provider falls back to while none is stored. The
+/// dropdown tables live in the game UI, so settings pin only each
+/// provider's first chat model.
 constexpr std::string_view dashscope_bots_model_id = "qwen3.8-flash";
 
 constexpr std::string_view tokenhub_bots_model_id = "hy4-flash";
@@ -51,17 +51,17 @@ constexpr std::array mt_provider_ids = std::to_array<std::string_view>(
 constexpr std::array bots_provider_ids = std::to_array<std::string_view>(
     {dashscope_provider_id, tokenhub_provider_id, deepseek_provider_id});
 
-/** Names the setting a bad provider id came from and the id it falls back to.
-    One struct because both are views: swapped, the log would blame the value it
-    is about to write. */
+/// Names the setting a bad provider id came from and the id it falls back to.
+/// One struct because both are views: swapped, the log would blame the value it
+/// is about to write.
 struct provider_reset {
     std::string_view field;
     std::string_view fallback;
 };
 
-/** A stored provider id is only a hint: the chat endpoint throws on an unknown
-    one, and that throw would escape from a computer player's turn, so an id
-    nobody serves falls back to the default instead of propagating. */
+/// A stored provider id is only a hint: the chat endpoint throws on an unknown
+/// one, and that throw would escape from a computer player's turn, so an id
+/// nobody serves falls back to the default instead of propagating.
 void reset_unknown_provider(std::string &provider,
                             std::span<const std::string_view> allowed,
                             provider_reset reset) {
@@ -116,8 +116,8 @@ void fill_online_defaults(settings &target) {
     }
 }
 
-/** Reads one optional scalar, keeping the current value when the key is
-    missing or the stored type moved. */
+/// Reads one optional scalar, keeping the current value when the key is
+/// missing or the stored type moved.
 void load_number(const json &root, std::string_view key, int &target) {
     const auto it = root.find(key);
 

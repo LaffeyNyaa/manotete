@@ -2,7 +2,10 @@
 #include <array>
 #include <cctype>
 #include <fstream>
+#include <ios>
 #include <optional>
+#include <ranges>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>

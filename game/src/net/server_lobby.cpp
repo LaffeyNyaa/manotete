@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cstdint>
+#include <ranges>
 #include <string>
 #include <string_view>
 
@@ -11,16 +12,18 @@
 
 namespace manotete::game::net {
 namespace {
-/** Records that a peer entered the room, so every later snapshot lists it and
-    the capacity counts it. The capacity is checked here rather than at one
-    message, so no path can make a peer a member into a room that already
-    filled up. */
+/// Records that a peer entered the room, so every later snapshot lists it and
+/// the capacity counts it. The capacity is checked here rather than at one
+/// message, so no path can make a peer a member into a room that already
+/// filled up.
 join_admission mark_joined(server_state &state, server_peer &peer) {
     const join_admission admission =
         admit_member(peer.joined, member_count(state), state.owner->capacity);
 
     if (admission == join_admission::Full) {
-        server_detail::reject_peer(state, peer, engine::i18n::key::netRoomFull);
+        server_detail::reject_peer(state, peer, engine::i18n::key::netRoomFull,
+                                   false);
+
         return admission;
     }
 
@@ -37,7 +40,7 @@ join_admission mark_joined(server_state &state, server_peer &peer) {
     return admission;
 }
 
-/** Tells a player that the role it asked for is not available. */
+/// Tells a player that the role it asked for is not available.
 void deny_claim(server_state &state, server_peer &peer,
                 std::string_view character_id) {
     message_role_denied denied{};
@@ -49,7 +52,7 @@ void deny_claim(server_state &state, server_peer &peer,
                               std::string(character_id).c_str());
 }
 
-/** Binds a room-provided role, or refuses the claim when it is taken. */
+/// Binds a room-provided role, or refuses the claim when it is taken.
 bool claim_room_role(server_state &state, server_peer &peer,
                      std::string_view character_id) {
     server_role *role = role_find(state, character_id);
@@ -77,34 +80,36 @@ bool claim_room_role(server_state &state, server_peer &peer,
 namespace server_detail {
 void handle_hello(server_state &state, server_peer &peer,
                   const message_hello &hello) {
-    /** A peer that has already been told to leave cannot claim a place while
-        its disconnect waits for the rejection to reach it. */
+    // A peer that has already been told to leave cannot claim a place while
+    // its disconnect waits for the rejection to reach it.
     if (peer.hello || peer.disconnect_at != 0) {
         return;
     }
 
     if (hello.version != protocol_version) {
-        reject_peer(state, peer, engine::i18n::key::netVersionMismatch);
+        reject_peer(state, peer, engine::i18n::key::netVersionMismatch, true);
         return;
     }
 
     if (!game_version_matches(hello, MANOTETE_PROJECT_VERSION)) {
-        reject_peer(state, peer, engine::i18n::key::netGameVersionMismatch);
+        reject_peer(state, peer, engine::i18n::key::netGameVersionMismatch,
+                    true);
+
         return;
     }
 
-    /** The room's capacity counts everyone in the single player list, so a
-        computer player already holds a slot of it like a peer does. */
+    // The room's capacity counts everyone in the single player list, so a
+    // computer player already holds a slot of it like a peer does.
     if (admit_member(false, member_count(state), state.owner->capacity) ==
         join_admission::Full) {
-        reject_peer(state, peer, engine::i18n::key::netRoomFull);
+        reject_peer(state, peer, engine::i18n::key::netRoomFull, false);
         return;
     }
 
     peer.hello = true;
     peer.info.id = peer.id;
     peer.info.resource_owner = 0;
-    peer.info.scene = -1;
+    peer.info.scene = no_scene_wire;
     peer.info.ping = 0;
     peer.info.in_game = 0;
     peer.info.joined = 0;
@@ -154,8 +159,8 @@ void handle_hello(server_state &state, server_peer &peer,
     broadcast_room(state);
 }
 
-/** A client tells the room it clicked into it, which is the moment it becomes
-    a member: merely previewing the room on the join screen does not count. */
+/// A client tells the room it clicked into it, which is the moment it becomes
+/// a member: merely previewing the room on the join screen does not count.
 void handle_join(server_state &state, server_peer &peer) {
     if (!peer.hello || peer.disconnect_at != 0 ||
         mark_joined(state, peer) != join_admission::Joined) {
@@ -165,17 +170,17 @@ void handle_join(server_state &state, server_peer &peer) {
     broadcast_room(state);
 }
 
-/** Binds the claimed character to the peer and lets it enter the room. An
-    empty claim joins as an observer, which plays no character. */
+/// Binds the claimed character to the peer and lets it enter the room. An
+/// empty claim joins as an observer, which plays no character.
 void handle_enter(server_state &state, server_peer &peer,
                   const message_claim &claim) {
     if (!peer.hello || peer.entered || peer.disconnect_at != 0) {
         return;
     }
 
-    /** Entering implies membership, or a client that skipped the join message
-        would play in the room while missing from every player list. A full
-        room refuses the claim before any of it is applied. */
+    // Entering implies membership, or a client that skipped the join message
+    // would play in the room while missing from every player list. A full
+    // room refuses the claim before any of it is applied.
     if (mark_joined(state, peer) == join_admission::Full) {
         return;
     }

@@ -47,16 +47,21 @@ def copy_tree(source: pathlib.Path, target: pathlib.Path) -> None:
 
 
 def write_gradle_properties(apk: pathlib.Path, root: pathlib.Path) -> None:
-    """Write gradle.properties with the JVM settings."""
-    lines = [
-        "org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8",
-        "android.useAndroidX=true",
-        "android.nonTransitiveRClass=true",
-        "android.suppressUnsupportedCompileSdk=36",
-        f"manoteteSdlJavaDir={(root / 'third_party' / 'sdl3' / 'android' / 'java').as_posix()}",
-    ]
+    """Add the checkout-specific SDL java path to the staged gradle.properties."""
+    # The committed apps/android/gradle.properties owns the shared settings and
+    # staging already copied it; rewriting the whole file would shadow any edit
+    # to it, so only the path that varies per machine is upserted.
+    properties = apk / "gradle.properties"
+    entry = f"manoteteSdlJavaDir={(root / 'third_party' / 'sdl3' / 'android' / 'java').as_posix()}"
 
-    (apk / "gradle.properties").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if properties.is_file():
+        lines = properties.read_text(encoding="utf-8").splitlines()
+    else:
+        lines = []
+
+    lines = [line for line in lines if not line.startswith("manoteteSdlJavaDir=")]
+    lines.append(entry)
+    properties.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def write_local_properties(apk: pathlib.Path, sdk: pathlib.Path) -> None:

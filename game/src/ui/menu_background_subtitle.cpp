@@ -1,6 +1,7 @@
 #include "manotete/game/ui/menu_background_subtitle.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -24,22 +25,22 @@ using engine::ui::text_style;
 constexpr float subtitle_fade_in_seconds = 0.25F;
 constexpr float subtitle_fade_out_seconds = 0.3F;
 
-/** A text-only line has no audio end to follow, so it keeps the subtitle up for
-    a fixed reading time; a voiced line whose clip never arrives falls back to
-    the same time instead of staying up forever. */
+/// A text-only line has no audio end to follow, so it keeps the subtitle up for
+/// a fixed reading time; a voiced line whose clip never arrives falls back to
+/// the same time instead of staying up forever.
 constexpr double subtitle_text_hold_ms = 6500.0;
 
 constexpr float subtitle_width_share = 0.72F;
 constexpr float subtitle_bottom_margin = 56.0F;
 constexpr int subtitle_text_size = 24;
 
-/** The shadow fades with the subtitle but stays dimmer than the text, so it
-    reads as depth instead of a second line. */
+/// The shadow fades with the subtitle but stays dimmer than the text, so it
+/// reads as depth instead of a second line.
 constexpr float subtitle_shadow_alpha_share = 0.65F;
 
-/** Formats the localized speaker and line; a line with no speaker, such as a
-    broadcast, shows as bare text instead of an empty name before the
-    separator. */
+/// Formats the localized speaker and line; a line with no speaker, such as a
+/// broadcast, shows as bare text instead of an empty name before the
+/// separator.
 std::string format_subtitle(std::string_view name, std::string_view text) {
     if (name.empty()) {
         return std::string{text};
@@ -48,24 +49,24 @@ std::string format_subtitle(std::string_view name, std::string_view text) {
     return engine::i18n::format(key::menuBackgroundSubtitle, name, text);
 }
 
-/** The scene a freshly heard utterance came from: the standing group latched
-    the speaker's scene with the line, and the last history entry still names
-    the speaker when it left that group already. */
-int dialog_scene(const play::room &room) {
-    if (room.shown.active && room.shown.scene >= 0) {
-        return static_cast<int>(room.shown.scene);
+/// The scene a freshly heard utterance came from: the standing group latched
+/// the speaker's scene with the line, and the last history entry still names
+/// the speaker when it left that group already.
+std::optional<int> dialog_scene(const play::room &room) {
+    if (room.shown.active && room.shown.scene.has_value()) {
+        return *room.shown.scene;
     }
 
     if (!room.history.empty()) {
         const play::player *speaker =
             room.player_by_id(room.history.back().speaker);
 
-        if (speaker != nullptr) {
-            return static_cast<int>(speaker->info.scene);
+        if (speaker != nullptr && speaker->info.scene >= 0) {
+            return speaker->info.scene;
         }
     }
 
-    return static_cast<int>(room.current_scene());
+    return room.current_scene();
 }
 } // namespace
 
@@ -76,7 +77,7 @@ void reset_menu_subtitle(menu_subtitle &subtitle, std::uint64_t playhead_ms) {
     subtitle.voiced = false;
     subtitle.voice_seen = false;
     subtitle.dialog_ms = 0;
-    subtitle.scene = -1;
+    subtitle.scene = std::nullopt;
     subtitle.floor_ms = playhead_ms;
 }
 
@@ -156,10 +157,10 @@ void advance_menu_subtitle(menu_subtitle &subtitle,
     }
 }
 
-int menu_subtitle_scene(const menu_subtitle &subtitle) {
+std::optional<int> menu_subtitle_scene(const menu_subtitle &subtitle) {
     if (subtitle.state == menu_subtitle::phase::Hidden ||
         subtitle.state == menu_subtitle::phase::FadeOut) {
-        return -1;
+        return std::nullopt;
     }
 
     return subtitle.scene;

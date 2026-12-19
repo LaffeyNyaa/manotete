@@ -46,7 +46,7 @@ constexpr float thumbnail_gap = 20.0F;
 constexpr float thumbnail_radius = 10.0F;
 constexpr int preview_row_count = 3;
 
-/** The join screen shows the server list or a panel over a pending session. */
+/// The join screen shows the server list or a panel over a pending session.
 enum class join_variant : std::uint8_t {
     Form = 0,
     Connecting,
@@ -54,10 +54,10 @@ enum class join_variant : std::uint8_t {
     Failed,
 };
 
-/** Falls a stale join view back to the list. The view outlives the session,
-    because the screen keeps drawing its panel through the fade out and the
-    session is released only once the cover reaches the next screen; a preview
-    or failed panel left behind would otherwise read a session that is gone. */
+/// Falls a stale join view back to the list. The view outlives the session,
+/// because the screen keeps drawing its panel through the fade out and the
+/// session is released only once the cover reaches the next screen; a preview
+/// or failed panel left behind would otherwise read a session that is gone.
 void reset_join_view(join_state &view) {
     view.variant = static_cast<int>(join_variant::Form);
     view.fade.current = 1.0F;
@@ -65,7 +65,7 @@ void reset_join_view(join_state &view) {
     view.leave_pending = false;
     view.refreshed = false;
     view.click_timer = 0.0F;
-    view.click_index = static_cast<std::size_t>(-1);
+    view.click_index = std::nullopt;
 }
 
 join_variant desired_variant(const core::state &game) {
@@ -87,7 +87,7 @@ join_variant desired_variant(const core::state &game) {
     }
 }
 
-/** The height the content of a join variant needs, panel padding excluded. */
+/// The height the content of a join variant needs, panel padding excluded.
 float variant_height(join_variant variant) {
     if (variant == join_variant::Connecting) {
         return (status_padding * 2.0F) + line_height;
@@ -171,7 +171,7 @@ void draw_failed(core::state &game, join_state &view,
     }
 }
 
-/** The thumbnail the room offers, empty until its texture is uploaded. */
+/// The thumbnail the room offers, empty until its texture is uploaded.
 image preview_thumbnail(core::state &game, const net::session &current) {
     image result;
 
@@ -301,8 +301,8 @@ void draw_preview(core::state &game, join_state &view,
     }
 }
 
-/** Keeps the join panel faded with the desired variant, switching views only
-    between frames where it is fully transparent. */
+/// Keeps the join panel faded with the desired variant, switching views only
+/// between frames where it is fully transparent.
 void advance_join_view(core::state &game, frame_state &frame, join_state &view,
                        int wanted) {
     if (game.session == nullptr &&
@@ -335,7 +335,7 @@ void advance_join_view(core::state &game, frame_state &frame, join_state &view,
     }
 }
 
-/** The pending-session panel: connecting, the room preview or the failure. */
+/// The pending-session panel: connecting, the room preview or the failure.
 void draw_joined_panel(core::state &game, join_state &view, frame_state &frame,
                        join_variant shown, float opacity) {
     const net::session *current = game.session.get();
@@ -359,7 +359,7 @@ void draw_joined_panel(core::state &game, join_state &view, frame_state &frame,
     }
 }
 
-/** The saved-server add and delete dialogs with their interactive windows. */
+/// The saved-server add and delete dialogs with their interactive windows.
 void draw_server_dialogs(core::state &game, frame_state &frame,
                          join_state &view) {
     if (view.add_modal.alive()) {

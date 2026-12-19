@@ -21,22 +21,22 @@ struct buffer {
 };
 
 struct kernel {
-    const shader *shader;
+    const struct shader *shader;
     void *backend;
     bool from_cache;
 };
 
 struct binding_ref {
     std::uint32_t slot;
-    buffer *buffer;
+    struct buffer *buffer;
 };
 
-/** State shared by the public device wrapper and the platform backend. */
+/// State shared by the public device wrapper and the platform backend.
 struct backend_state {
     void *platform = nullptr;
 };
 
-/** One implementation of this table is compiled per platform. */
+/// One implementation of this table is compiled per platform.
 struct backend {
     bool (*create)(backend_state *state);
     void (*destroy)(backend_state *state);
@@ -67,7 +67,7 @@ struct backend {
                      const param_block *params, const binding_ref *bindings,
                      std::size_t binding_count);
 
-    /** True when the device or context is gone and no further work can run. */
+    /// True when the device or context is gone and no further work can run.
     bool (*device_lost)(const backend_state *state);
 
     std::size_t (*adapter_total_bytes)(const backend_state *state);
@@ -75,20 +75,20 @@ struct backend {
     bool supports_slot_alias;
 };
 
-/** Defined by the compiled backend translation unit. */
+/// Defined by the compiled backend translation unit.
 extern const backend backend_ops;
 
-/** The bytes and seed one FNV-1a pass consumes, kept together so a swapped
-    size and seed can never compile; the hashed byte sequence is unchanged. */
+/// The bytes and seed one FNV-1a pass consumes, kept together so a swapped
+/// size and seed can never compile; the hashed byte sequence is unchanged.
 struct hash_input {
     const void *data;
     std::size_t size;
     std::uint64_t seed;
 };
 
-/** FNV-1a over the bytes, seeded so hashes chain. Held here because the
-    backends fingerprint their adapter with it and the kernel cache keys off
-    the combined result. */
+/// FNV-1a over the bytes, seeded so hashes chain. Held here because the
+/// backends fingerprint their adapter with it and the kernel cache keys off
+/// the combined result.
 std::uint64_t hash(const hash_input &input);
 } // namespace manotete::inference::gpu
 

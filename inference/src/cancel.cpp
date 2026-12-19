@@ -2,20 +2,19 @@
 
 namespace manotete::inference {
 namespace {
-class cancel_registry {
-  public:
+struct cancel_registry {
     void install(cancel_callback callback, void *userdata) {
-        callback_ = callback;
-        userdata_ = userdata;
+        installed_callback = callback;
+        installed_userdata = userdata;
     }
 
     [[nodiscard]] bool cancelled() const {
-        return callback_ != nullptr && callback_(userdata_);
+        return installed_callback != nullptr &&
+               installed_callback(installed_userdata);
     }
 
-  private:
-    cancel_callback callback_ = nullptr;
-    void *userdata_ = nullptr;
+    cancel_callback installed_callback = nullptr;
+    void *installed_userdata = nullptr;
 };
 
 cancel_registry &registry() {

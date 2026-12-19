@@ -19,11 +19,11 @@ struct kv_entry {
     gguf_value value;
 };
 
-/** The parsed container behind one gguf handle. */
+/// The parsed container behind one gguf handle.
 struct gguf_state {
-    /** The handle is always opened read-only, so a failed close loses no data
-        and the stream is already released; the state also dies while an
-        exception unwinds, where nothing can act on a diagnostic. */
+    /// The handle is always opened read-only, so a failed close loses no data
+    /// and the stream is already released; the state also dies while an
+    /// exception unwinds, where nothing can act on a diagnostic.
     struct file_closer {
         void operator()(std::FILE *handle) const noexcept {
             if (handle != nullptr) {
@@ -37,10 +37,10 @@ struct gguf_state {
     gguf_state() = default;
     ~gguf_state() = default;
 
-    /** The state owns one open handle and the indices built for it, and the
-        loader fills it where it lives: relocating it would run the index maps'
-        potentially-throwing move on a path that cannot recover, so a state
-       never leaves its own storage. */
+    /// The state owns one open handle and the indices built for it, and the
+    /// loader fills it where it lives: relocating it would run the index maps'
+    /// potentially-throwing move on a path that cannot recover, so a state
+    /// never leaves its own storage.
     gguf_state(const gguf_state &) = delete;
 
     gguf_state(gguf_state &&) = delete;
@@ -58,10 +58,10 @@ struct gguf_state {
     std::unordered_map<std::string, std::size_t> tensor_index;
 };
 
-/** Parses the whole container into `state`, which only the thrower's own
-    destructor may touch again when this reports failure. `path` reaches the
-    C open call byte for byte, so it must be NUL-terminated: whole strings or
-    literals, never slices. */
+/// Parses the whole container into `state`, which only the thrower's own
+/// destructor may touch again when this reports failure. `path` reaches the
+/// C open call byte for byte, so it must be NUL-terminated: whole strings or
+/// literals, never slices.
 void gguf_open(gguf_state &state, std::string_view path);
 
 const gguf_value *gguf_find_value(const gguf_state &state,

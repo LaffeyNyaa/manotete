@@ -40,6 +40,7 @@ foreach(source ${MANOTETE_INFERENCE_SHADER_SOURCES})
                     --output "${hlsl}"
             COMMAND "${MANOTETE_FXC}" /nologo /T cs_5_0 /E main /O3 /Fo
                     "${final}" "${hlsl}"
+            BYPRODUCTS "${spv}" "${hlsl}"
             DEPENDS "${source}"
             COMMENT "Generating ${name} (DXBC)"
             VERBATIM)
@@ -54,6 +55,7 @@ foreach(source ${MANOTETE_INFERENCE_SHADER_SOURCES})
                     "${spv}" "${source}"
             COMMAND "${MANOTETE_SPIRV_CROSS}" ${MANOTETE_SPIRV_CROSS_FLAGS}
                     "${spv}" --output "${final}"
+            BYPRODUCTS "${spv}"
             DEPENDS "${source}"
             COMMENT "Generating ${name} (${MANOTETE_SPIRV_CROSS_FLAGS})"
             VERBATIM)

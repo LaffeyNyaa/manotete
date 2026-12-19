@@ -5,9 +5,10 @@ on:
     tags:
       - "v*"
 
+# Actions stay pinned to full commit SHAs (with the tag they name beside them)
+# so a mutable major tag cannot redirect a release build to new code.
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -20,7 +21,7 @@ jobs:
     outputs:
       version: ${{ steps.read.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Compare tag with CMake version
         id: read
         shell: bash
@@ -43,10 +44,10 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           lfs: true
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
       # The MSVC STL of VS 18 rejects a Clang older than 22, so the build
@@ -62,13 +63,17 @@ jobs:
           tarball="$(ls "$RUNNER_TEMP"/llvm/*.tar)"
           "C:/Program Files/7-Zip/7z.exe" x -y "$tarball" -o"$RUNNER_TEMP/llvm" > /dev/null
           echo "$(ls -d "$RUNNER_TEMP"/llvm/clang+llvm-*/bin)" >> "$GITHUB_PATH"
+      - name: Read vcpkg baseline
+        id: baseline
+        uses: ./.github/actions/vcpkg-baseline
       - name: Set up vcpkg
         shell: bash
+        env:
+          BASELINE: ${{ steps.baseline.outputs.commit }}
         run: |
           set -euo pipefail
-          baseline="$(grep -oE '"builtin-baseline"[[:space:]]*:[[:space:]]*"[0-9a-f]+"' vcpkg.json | grep -oE '[0-9a-f]{40}')"
           git clone --filter=blob:none https://github.com/microsoft/vcpkg.git "$RUNNER_TEMP/vcpkg"
-          git -C "$RUNNER_TEMP/vcpkg" checkout "$baseline"
+          git -C "$RUNNER_TEMP/vcpkg" checkout "$BASELINE"
           # The runner image ships a bootstrapped vcpkg; downloading the release
           # asset has failed with a nonstandard HTTP 618, so prefer the image's
           # binary and only fall back to the bootstrap download.
@@ -81,7 +86,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/vcpkg-binary-cache"
           echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
           echo "VCPKG_DEFAULT_BINARY_CACHE=$RUNNER_TEMP/vcpkg-binary-cache" >> "$GITHUB_ENV"
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             ${{ runner.temp }}/vcpkg/downloads
@@ -101,7 +106,7 @@ jobs:
           mkdir -p "staging/${name}"
           cp build/clang-release/dist/manotete.exe "staging/${name}/"
           (cd staging && "C:/Program Files/7-Zip/7z.exe" a -tzip "../${name}.zip" "${name}")
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: windows
           path: manotete-*-windows-x64.zip
@@ -113,12 +118,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           lfs: true
       - name: Install build dependencies
         run: |
           set -euo pipefail
+          # docker/build-deps.txt is the single list shared with the container
+          # builder, so the runner job and the image cannot drift apart.
+          packages="$(grep -vE '^[[:space:]]*(#|$)' docker/build-deps.txt | tr '\n' ' ')"
           # GitHub-hosted runners cannot reliably reach Canonical's public
           # archive hosts; apt runs against the Azure mirror first and falls
           # back to the default mirror on the last attempt.
@@ -126,14 +134,7 @@ jobs:
           sudo sed -i -E 's#https?://(archive|security)\.ubuntu\.com/ubuntu/?#http://azure.archive.ubuntu.com/ubuntu/#g' "$sources"
           for attempt in 1 2 3; do
             if sudo apt-get update \
-                && sudo apt-get install -y --no-install-recommends \
-                  build-essential clang lld llvm cmake ninja-build git curl zip unzip \
-                  tar file pkg-config autoconf autoconf-archive automake libtool libltdl-dev \
-                  bison flex python3 python3-venv perl patchelf libx11-dev libxext-dev \
-                  libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev \
-                  libxtst-dev libxkbcommon-dev libwayland-dev libwayland-bin \
-                  wayland-protocols libegl1-mesa-dev libgl1-mesa-dev \
-                  libgles2-mesa-dev libibus-1.0-dev libdbus-1-dev; then
+                && sudo apt-get install -y --no-install-recommends $packages; then
               break
             fi
             if [ "$attempt" = 3 ]; then
@@ -145,13 +146,17 @@ jobs:
               sudo sed -i 's#azure\.archive\.ubuntu\.com#archive.ubuntu.com#g' "$sources"
             fi
           done
+      - name: Read vcpkg baseline
+        id: baseline
+        uses: ./.github/actions/vcpkg-baseline
       - name: Set up vcpkg
         shell: bash
+        env:
+          BASELINE: ${{ steps.baseline.outputs.commit }}
         run: |
           set -euo pipefail
-          baseline="$(grep -oE '"builtin-baseline"[[:space:]]*:[[:space:]]*"[0-9a-f]+"' vcpkg.json | grep -oE '[0-9a-f]{40}')"
           git clone --filter=blob:none https://github.com/microsoft/vcpkg.git "$RUNNER_TEMP/vcpkg"
-          git -C "$RUNNER_TEMP/vcpkg" checkout "$baseline"
+          git -C "$RUNNER_TEMP/vcpkg" checkout "$BASELINE"
           # The runner image ships a bootstrapped vcpkg; downloading the release
           # asset has failed with a nonstandard HTTP 618, so prefer the image's
           # binary and only fall back to the bootstrap download.
@@ -164,7 +169,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/vcpkg-binary-cache"
           echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
           echo "VCPKG_DEFAULT_BINARY_CACHE=$RUNNER_TEMP/vcpkg-binary-cache" >> "$GITHUB_ENV"
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             ${{ runner.temp }}/vcpkg/downloads
@@ -184,7 +189,7 @@ jobs:
           mkdir -p "staging/${name}"
           cp build/clang-release/dist/manotete "staging/${name}/"
           tar -czf "${name}.tar.gz" -C staging "${name}"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: linux
           path: manotete-*-linux-x64.tar.gz
@@ -196,10 +201,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           lfs: true
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: "17"
@@ -211,13 +216,17 @@ jobs:
           yes | "$sdkmanager" --licenses > /dev/null || true
           "$sdkmanager" "platforms;android-36" "build-tools;35.0.0" "ndk;27.2.12479018"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Read vcpkg baseline
+        id: baseline
+        uses: ./.github/actions/vcpkg-baseline
       - name: Set up vcpkg
         shell: bash
+        env:
+          BASELINE: ${{ steps.baseline.outputs.commit }}
         run: |
           set -euo pipefail
-          baseline="$(grep -oE '"builtin-baseline"[[:space:]]*:[[:space:]]*"[0-9a-f]+"' vcpkg.json | grep -oE '[0-9a-f]{40}')"
           git clone --filter=blob:none https://github.com/microsoft/vcpkg.git "$RUNNER_TEMP/vcpkg"
-          git -C "$RUNNER_TEMP/vcpkg" checkout "$baseline"
+          git -C "$RUNNER_TEMP/vcpkg" checkout "$BASELINE"
           # The runner image ships a bootstrapped vcpkg; downloading the release
           # asset has failed with a nonstandard HTTP 618, so prefer the image's
           # binary and only fall back to the bootstrap download.
@@ -230,13 +239,20 @@ jobs:
           mkdir -p "$RUNNER_TEMP/vcpkg-binary-cache"
           echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
           echo "VCPKG_DEFAULT_BINARY_CACHE=$RUNNER_TEMP/vcpkg-binary-cache" >> "$GITHUB_ENV"
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             ${{ runner.temp }}/vcpkg/downloads
             ${{ runner.temp }}/vcpkg-binary-cache
           key: vcpkg-android-${{ hashFiles('vcpkg.json') }}
           restore-keys: vcpkg-android-
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: gradle-${{ hashFiles('apps/android/**/*.gradle', 'apps/android/gradle/wrapper/gradle-wrapper.properties', 'apps/android/gradle.properties') }}
+          restore-keys: gradle-
       - name: Decode signing keystore
         shell: bash
         env:
@@ -258,7 +274,7 @@ jobs:
         run: |
           set -euo pipefail
           cp build/android-release/dist/manotete-release.apk "manotete-${VERSION}-android-arm64.apk"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: android
           path: manotete-*-android-arm64.apk
@@ -269,24 +285,41 @@ jobs:
     needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 240
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           lfs: true
       - name: Read vcpkg baseline
         id: baseline
+        uses: ./.github/actions/vcpkg-baseline
+      - name: Decide image tags
+        id: tags
         shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          baseline="$(grep -oE '"builtin-baseline"[[:space:]]*:[[:space:]]*"[0-9a-f]+"' vcpkg.json | grep -oE '[0-9a-f]{40}')"
-          echo "commit=$baseline" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+          git fetch --tags --quiet
+          # :latest must always name the newest release, so it moves only when
+          # no published tag sorts higher than this build's version; re-running
+          # an older tag publishes the version tag alone.
+          highest="$(git tag -l 'v*' | sed 's/^v//' | sort -V | tail -n 1)"
+          tags="ghcr.io/laffeynyaa/manotete:${VERSION}"
+          if [ -z "$highest" ] || \
+             [ "$(printf '%s\n%s\n' "$highest" "$VERSION" | sort -V | tail -n 1)" = "$VERSION" ]; then
+            tags="${tags},ghcr.io/laffeynyaa/manotete:latest"
+          fi
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: docker/Dockerfile
@@ -294,9 +327,7 @@ jobs:
           push: true
           build-args: |
             VCPKG_COMMIT=${{ steps.baseline.outputs.commit }}
-          tags: |
-            ghcr.io/laffeynyaa/manotete:${{ needs.version.outputs.version }}
-            ghcr.io/laffeynyaa/manotete:latest
+          tags: ${{ steps.tags.outputs.tags }}
           cache-from: type=gha,scope=docker
           cache-to: type=gha,scope=docker,mode=max
         env:
@@ -305,12 +336,60 @@ jobs:
           # of the run, so it would land next to the game packages.
           DOCKER_BUILD_RECORD_UPLOAD: false
 
-  release:
-    name: Publish release
-    needs: [version, windows, linux, android, docker]
+  source:
+    name: Source archive
+    needs: version
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          lfs: true
+      - name: Pack every tracked file with LFS contents
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          # GitHub's automatic tag archives export Git LFS pointer files, not
+          # the assets a build needs, so the release ships its own source
+          # tarball made from the LFS-materialized working tree: every tracked
+          # path under one versioned prefix, with fixed ownership and the
+          # commit time so re-running the job reproduces the archive.
+          name="manotete-${VERSION}-source"
+          commit_time="$(git log -1 --format=%ct)"
+          git ls-files -z \
+            | tar --null --files-from - \
+                  --sort=name \
+                  --create --xz \
+                  --format=gnu \
+                  --owner=0 --group=0 --numeric-owner \
+                  --mtime="@${commit_time}" \
+                  --transform="s,^,${name}/," \
+                  --file "${name}.tar.xz"
+          # Spot-check that the largest class of LFS assets really landed.
+          sample="$(git lfs ls-files --name-only | head -n 1)"
+          if [ -n "$sample" ]; then
+            if tar -xOjf "${name}.tar.xz" "${name}/${sample}" 2> /dev/null \
+              | head -c 200 | grep -q 'git-lfs.github.com/spec'; then
+              echo "error: ${name}/${sample} is an LFS pointer, not its content" >&2
+              exit 1
+            fi
+          fi
+          echo "source archive: $(du -h "${name}.tar.xz" | cut -f1)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: source
+          path: manotete-*-source.tar.xz
+          retention-days: 7
+
+  release:
+    name: Publish release
+    needs: [version, windows, linux, android, docker, source]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: artifacts
       - name: Create or update GitHub Release

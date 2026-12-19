@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <random>
 #include <ranges>
 #include <string>
@@ -29,35 +30,35 @@ namespace manotete::game::ui {
 namespace {
 using play::stage_motion::sprite_minimum_opacity;
 
-/** The backdrop never starts inside the last stretch of a recording, or it
-    would pick another recording just as the menu settles. */
+/// The backdrop never starts inside the last stretch of a recording, or it
+/// would pick another recording just as the menu settles.
 constexpr double start_margin_seconds = 30.0;
 
-/** How long before a chosen utterance the backdrop starts, so the menu opens
-    just before somebody speaks instead of landing in the middle of the
-    silence. */
+/// How long before a chosen utterance the backdrop starts, so the menu opens
+/// just before somebody speaks instead of landing in the middle of the
+/// silence.
 constexpr double utterance_lead_seconds = 3.0;
 
-/** How long the backdrop watches one scene before it switches. */
+/// How long the backdrop watches one scene before it switches.
 constexpr double camera_interval_seconds = 5.0;
 
-/** The watched-scene switch fades through black over the same duration as the
-    played game's scene transition. */
+/// The watched-scene switch fades through black over the same duration as the
+/// played game's scene transition.
 constexpr float scene_fade_seconds = 0.35F;
 
-/** Silence that has to follow an audible voice before the camera may leave the
-    scene, so a line is never cut in the middle. */
+/// Silence that has to follow an audible voice before the camera may leave the
+/// scene, so a line is never cut in the middle.
 constexpr double camera_voice_pause_seconds = 5.0;
 
-/** How long a text-only line stays the focus of the camera after it appeared;
-    aligned with the subtitle so the text is gone before the scene changes. */
+/// How long a text-only line stays the focus of the camera after it appeared;
+/// aligned with the subtitle so the text is gone before the scene changes.
 constexpr double camera_text_pause_ms = 7000.0;
 } // namespace
 
 struct menu_background::impl {
-    /** The black mask one watched-scene switch fades through, matching the
-        played game's scene transition: fade out, switch at full black, fade
-        in. */
+    /// The black mask one watched-scene switch fades through, matching the
+    /// played game's scene transition: fade out, switch at full black, fade
+    /// in.
     enum class scene_fade_phase : std::uint8_t { None, Out, Black, In };
 
     core::state *game = nullptr;
@@ -69,7 +70,7 @@ struct menu_background::impl {
     bool ready = false;
     bool failed = false;
 
-    /** Set once the first watched scene was picked on the settled seek. */
+    /// Set once the first watched scene was picked on the settled seek.
     bool scene_picked = false;
 
     double camera_elapsed = 0.0;
@@ -80,7 +81,7 @@ struct menu_background::impl {
 
     scene_fade_phase scene_fade = scene_fade_phase::None;
     float scene_fade_alpha = 0.0F;
-    int pending_scene = -1;
+    std::optional<int> pending_scene;
 
     menu_subtitle subtitle;
     menu_stage_images stage;
@@ -94,22 +95,22 @@ struct menu_background::impl {
         return static_cast<std::uint64_t>(playback->position() * 1000.0);
     }
 
-    /** The scene the camera should watch next; -1 keeps the camera where it is
-        when the map has no other scene. */
-    int choose_camera_scene(int current) {
+    /// The scene the camera should watch next; empty keeps the camera where it
+    /// is when the map has no other scene.
+    std::optional<int> choose_camera_scene(std::optional<int> current) {
         return choose_scene(
             playback->room(),
             {.current = current, .speaking = menu_subtitle_scene(subtitle)},
             random);
     }
 
-    /** Starts three seconds before one randomly chosen utterance, so the menu
-        opens just before somebody speaks; a recording without any utterance
-        starts at a random point instead. The scene itself is picked once that
-        seek settled, and the menu stays black until playback reports the
-        re-derived state. A recording shorter than the start margin would end
-        before it shows anything, so it is reported as failed and the rotation
-        moves on. */
+    /// Starts three seconds before one randomly chosen utterance, so the menu
+    /// opens just before somebody speaks; a recording without any utterance
+    /// starts at a random point instead. The scene itself is picked once that
+    /// seek settled, and the menu stays black until playback reports the
+    /// re-derived state. A recording shorter than the start margin would end
+    /// before it shows anything, so it is reported as failed and the rotation
+    /// moves on.
     void start() {
         started = true;
 
@@ -165,10 +166,10 @@ struct menu_background::impl {
         reset_menu_subtitle(subtitle, switch_ms);
     }
 
-    /** Picks the first watched scene on the room the seek settled on, so the
-        pick judges who stands where at the seek point rather than at the start
-        of the recording, then waits for that derive and for the textures of the
-        chosen scene before the menu may fade in. */
+    /// Picks the first watched scene on the room the seek settled on, so the
+    /// pick judges who stands where at the seek point rather than at the start
+    /// of the recording, then waits for that derive and for the textures of the
+    /// chosen scene before the menu may fade in.
     void await_first_scene() {
         if (playback->busy()) {
             return;
@@ -177,9 +178,9 @@ struct menu_background::impl {
         if (!scene_picked) {
             scene_picked = true;
 
-            const int scene = choose_camera_scene(-1);
+            const std::optional<int> scene = choose_camera_scene(std::nullopt);
 
-            if (scene >= 0) {
+            if (scene.has_value()) {
                 playback->set_camera_scene(scene);
             }
         }
@@ -210,23 +211,23 @@ struct menu_background::impl {
         return elapsed_ms < camera_text_pause_ms;
     }
 
-    /** Leaves the watched scene without touching the subtitle: the line belongs
-        to the utterance, not to the scene, so it keeps fading on its own
-        schedule while the mask hides the change of stage underneath. */
+    /// Leaves the watched scene without touching the subtitle: the line belongs
+    /// to the utterance, not to the scene, so it keeps fading on its own
+    /// schedule while the mask hides the change of stage underneath.
     void switch_camera() {
         if (scene_fade != scene_fade_phase::None) {
             return;
         }
 
-        const int current = playback->camera_scene();
-        const int next = choose_camera_scene(current);
+        const std::optional<int> current = playback->camera_scene();
+        const std::optional<int> next = choose_camera_scene(current);
 
         camera_elapsed = 0.0;
         camera_interval = camera_interval_seconds;
         voice_wait = false;
         no_voice_elapsed = 0.0;
 
-        if (next < 0 || next == current) {
+        if (!next.has_value() || next == current) {
             return;
         }
 
@@ -236,8 +237,8 @@ struct menu_background::impl {
         scene_fade_alpha = 0.0F;
     }
 
-    /** Fades the watched scene out, switches it at full black once the playback
-        prepared the new state, and fades it back in. */
+    /// Fades the watched scene out, switches it at full black once the playback
+    /// prepared the new state, and fades it back in.
     void advance_scene_fade(double dt) {
         const float step = static_cast<float>(dt) / scene_fade_seconds;
 
@@ -254,9 +255,9 @@ struct menu_background::impl {
 
                 switch_ms = position_ms();
 
-                if (pending_scene >= 0) {
+                if (pending_scene.has_value()) {
                     playback->set_camera_scene(pending_scene);
-                    pending_scene = -1;
+                    pending_scene = std::nullopt;
                 }
             }
 
@@ -283,9 +284,9 @@ struct menu_background::impl {
         }
     }
 
-    /** Leaves the watched scene on a timer, but never while a voice is audible,
-        while a text-only line is still fresh or in the five seconds after a
-        voice. */
+    /// Leaves the watched scene on a timer, but never while a voice is audible,
+    /// while a text-only line is still fresh or in the five seconds after a
+    /// voice.
     void advance_camera(double dt) {
         if (scene_fade != scene_fade_phase::None) {
             return;
@@ -332,21 +333,21 @@ struct menu_background::impl {
         return static_cast<double>(game->ui->frame().dt);
     }
 
-    [[nodiscard]] int watched_scene() const {
+    [[nodiscard]] std::optional<int> watched_scene() const {
         const play::room &state = playback->room();
-        const int scene = state.current_scene();
-        return scene >= 0 ? scene : playback->camera_scene();
+        const std::optional<int> scene = state.current_scene();
+        return scene.has_value() ? scene : playback->camera_scene();
     }
 
-    /** Starts loading every texture the watched scene draws, so
-        `watched_resources_ready` can wait for the cache to settle them. */
+    /// Starts loading every texture the watched scene draws, so
+    /// `watched_resources_ready` can wait for the cache to settle them.
     void prefetch_watched_resources() const {
         if (game->assets == nullptr) {
             return;
         }
 
         const play::room &state = playback->room();
-        const int scene = watched_scene();
+        const std::optional<int> scene = watched_scene();
 
         const std::string_view image = state.scene_image(scene);
 
@@ -369,16 +370,16 @@ struct menu_background::impl {
         }
     }
 
-    /** The menu only fades in once the background and the sprites of the
-        watched scene are on the GPU; `settled` also accepts a permanently
-        failed asset so a broken image cannot hold the menu black forever. */
+    /// The menu only fades in once the background and the sprites of the
+    /// watched scene are on the GPU; `settled` also accepts a permanently
+    /// failed asset so a broken image cannot hold the menu black forever.
     [[nodiscard]] bool watched_resources_ready() const {
         if (game->assets == nullptr) {
             return true;
         }
 
         const play::room &state = playback->room();
-        const int scene = watched_scene();
+        const std::optional<int> scene = watched_scene();
 
         const std::string_view image = state.scene_image(scene);
 
@@ -452,7 +453,7 @@ void menu_background::draw(engine::ui::frame_state &frame) {
     frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
 
     const play::room &state = impl_->playback->room();
-    const int scene = impl_->watched_scene();
+    const std::optional<int> scene = impl_->watched_scene();
 
     draw_menu_stage(*impl_->game, frame, state, scene, impl_->stage);
     draw_menu_stage_mask(frame, impl_->scene_fade_alpha);

@@ -146,15 +146,15 @@ bool render_frame(export_job_state &state, core::state &game) {
             ui.render();
         }
 
-        int width = 0;
-        int height = 0;
+        engine::gpu::pixel_size surface;
 
         const std::size_t expected =
             static_cast<std::size_t>(state.capture_width) *
             static_cast<std::size_t>(state.capture_height) * 4U;
 
-        ok = game.gpu->capture_read(state.captured, width, height) &&
-             width == state.capture_width && height == state.capture_height &&
+        ok = game.gpu->capture_read(state.captured, surface) &&
+             surface.width == state.capture_width &&
+             surface.height == state.capture_height &&
              state.captured.size() == expected;
 
         if (ok && (state.capture_width != state.output_width ||

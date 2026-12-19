@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -92,13 +93,129 @@ std::string latency_text(const net::server_probe_status &status) {
     }
 }
 
-/** The four texts of one server row; bundled because four adjacent string views
-    can silently be passed in the wrong slots. */
+/// The four texts of one server row; bundled because four adjacent string views
+/// can silently be passed in the wrong slots.
 struct server_row_labels {
     std::string_view name;
     std::string_view address;
     std::string_view players;
     std::string_view latency;
+};
+
+/// The probe status is a plain aggregate without an equality of its own, so
+/// the cache compares the fields it reads.
+bool same_probe(const net::server_probe_status &left,
+                const net::server_probe_status &right) {
+    return left.reach == right.reach && left.name == right.name &&
+           left.players == right.players && left.capacity == right.capacity &&
+           left.latency_ms == right.latency_ms &&
+           left.protocol_mismatch == right.protocol_mismatch;
+}
+
+/// The list rows carry the same few texts every frame, so the formatting runs
+/// only when the probe, the stored entry or the language moved, and the sort
+/// order is re-asked only when a probe that could change it did.
+struct server_rows {
+    static server_rows &instance() {
+        static server_rows rows;
+        return rows;
+    }
+
+    server_row_labels labels(core::state &game, std::size_t index,
+                             const core::lobby_server &entry) {
+        row &slot = slot_for(game, index, entry);
+
+        return {
+            .name = slot.name,
+            .address = entry.address,
+            .players = slot.players,
+            .latency = slot.latency,
+        };
+    }
+
+    /// The order only follows reach and latency, so a name-only probe answer
+    /// rewrites no text row and triggers no resort.
+    const std::vector<std::size_t> &order(core::state &game) {
+        const std::vector<core::lobby_server> &servers =
+            game.settings.lobby_servers;
+
+        rows.resize(servers.size());
+
+        bool changed = sort_order.size() != servers.size();
+
+        for (std::size_t index = 0; index < servers.size() && !changed;
+             ++index) {
+            const net::server_probe_status &status =
+                probe(game, servers.at(index).address);
+
+            row &slot = rows.at(index);
+
+            if (slot.probe.reach != status.reach ||
+                slot.probe.latency_ms != status.latency_ms) {
+                changed = true;
+            }
+
+            slot.probe = status;
+        }
+
+        if (changed) {
+            sort_order = net::server_display_order(game);
+        }
+
+        return sort_order;
+    }
+
+    /// Reach of the last cached probe; `labels` refreshes it for the row.
+    [[nodiscard]] bool incompatible(std::size_t index) const {
+        return rows.at(index).probe.reach == net::server_reach::Incompatible;
+    }
+
+    struct row {
+        net::server_probe_status probe;
+        std::string entry_name;
+        std::string entry_address;
+        std::string language;
+        std::string name;
+        std::string players;
+        std::string latency;
+    };
+
+    /// The browser answers with a reference; the by-value net wrapper would
+    /// copy the probe's name on every visible row of every frame.
+    static const net::server_probe_status &probe(const core::state &game,
+                                                 std::string_view address) {
+        if (game.server_browser == nullptr) {
+            static const net::server_probe_status unknown;
+            return unknown;
+        }
+
+        return game.server_browser->status(address);
+    }
+
+    row &slot_for(core::state &game, std::size_t index,
+                  const core::lobby_server &entry) {
+        rows.resize(game.settings.lobby_servers.size());
+
+        row &slot = rows.at(index);
+        const net::server_probe_status &status = probe(game, entry.address);
+        const std::string_view code = engine::i18n::language();
+
+        if (!same_probe(slot.probe, status) || slot.entry_name != entry.name ||
+            slot.entry_address != entry.address || slot.language != code) {
+            slot.probe = status;
+            slot.entry_name = entry.name;
+            slot.entry_address = entry.address;
+            slot.language = std::string(code);
+            slot.name = entry_label(game, index, status);
+            slot.players = players_text(status);
+            slot.latency = latency_text(status);
+        }
+
+        return slot;
+    }
+
+    std::vector<row> rows;
+    std::vector<std::size_t> sort_order;
 };
 
 bool row_pressed(frame_state &frame, widget_id id, const rect &box,
@@ -249,12 +366,11 @@ std::array<std::string_view, 4> toolbar_labels() {
     };
 }
 
-/** The server toolbar's four actions form one equal-width group that fills the
-    page and folds onto more rows when the labels grow, so nothing clips or
-    spills past the edge. Here the delete action is a plain neutral button (only
-    the confirmation stays red); Join keeps its primary emphasis. `group`
-   carries the shared width the caller measured for the same band it reserved.
- */
+/// The server toolbar's four actions form one equal-width group that fills the
+/// page and folds onto more rows when the labels grow, so nothing clips or
+/// spills past the edge. Here the delete action is a plain neutral button (only
+/// the confirmation stays red); Join keeps its primary emphasis. `group`
+/// carries the shared width the caller measured for the same band it reserved.
 void draw_toolbar(core::state &game, const rect &area,
                   const action_group &group, float opacity, bool interactive) {
     frame_state &frame = game.ui->frame();
@@ -378,7 +494,9 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
             view.selected = servers.size() - 1;
         }
 
-        const std::vector<std::size_t> order = net::server_display_order(game);
+        const std::vector<std::size_t> &order =
+            server_rows::instance().order(game);
+
         const float step = row_height + row_gap;
 
         const float list_height =
@@ -411,19 +529,13 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
 
             const core::lobby_server &entry = servers.at(index);
 
-            const net::server_probe_status &status =
-                net::probe_status(game, entry.address);
+            const server_row_labels row_labels =
+                server_rows::instance().labels(game, index, entry);
 
             const bool pressed = row_pressed(
-                frame, widget_key("join-server", index), row,
-                {
-                    .name = entry_label(game, index, status),
-                    .address = entry.address,
-                    .players = players_text(status),
-                    .latency = latency_text(status),
-                },
+                frame, widget_key("join-server", index), row, row_labels,
                 view.selected == index,
-                status.reach == net::server_reach::Incompatible, opacity);
+                server_rows::instance().incompatible(index), opacity);
 
             if (!pressed || !interactive) {
                 continue;

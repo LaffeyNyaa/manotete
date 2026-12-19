@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <ranges>
 #include <span>
 #include <utility>
 
@@ -14,25 +15,24 @@
 
 namespace manotete::game::net {
 namespace {
-/** Most utterances retained for history playback; the oldest drop first, and a
-    dropped utterance shows a disabled button instead of a re-synthesis. */
+/// Most utterances retained for history playback; the oldest drop first, and a
+/// dropped utterance shows a disabled button instead of a re-synthesis.
 constexpr std::size_t retained_voice_limit = 128;
 
-/** Cap on retained PCM, 32 MiB, so a long talkative session cannot grow without
-    bound. */
+/// Cap on retained PCM, 32 MiB, so a long talkative session cannot grow without
+/// bound.
 constexpr std::size_t retained_voice_bytes_limit =
     std::size_t{32} * 1024 * 1024;
 
-/** Cap on the PCM of one utterance, 16 MiB. The total alone would let a single
-    stream that never terminates crowd out every clip the panel could otherwise
-    replay, and would keep appending to one buffer until the allocation fails.
- */
+/// Cap on the PCM of one utterance, 16 MiB. The total alone would let a single
+/// stream that never terminates crowd out every clip the panel could otherwise
+/// replay, and would keep appending to one buffer until the allocation fails.
 constexpr std::size_t retained_voice_utterance_bytes_limit =
     std::size_t{16} * 1024 * 1024;
 
-/** Stops keeping one utterance once it passed its own budget, and says so once:
-    a degraded clip the panel can still play beats an out-of-memory client, and
-    the notice belongs here because this is where the budget lives. */
+/// Stops keeping one utterance once it passed its own budget, and says so once:
+/// a degraded clip the panel can still play beats an out-of-memory client, and
+/// the notice belongs here because this is where the budget lives.
 void cap_retained_voice(retained_voice &entry) {
     if (entry.capped) {
         return;
@@ -62,8 +62,8 @@ const retained_voice *find_retained_voice(const session &session_data,
     return found != session_data.retained_voices.end() ? &*found : nullptr;
 }
 
-/** Sounds the history utterance the client picked and reports whether it
-    started; a missing or unfinished retention entry cannot sound. */
+/// Sounds the history utterance the client picked and reports whether it
+/// started; a missing or unfinished retention entry cannot sound.
 bool start_history_clip(session &session_data) {
     play::history_voice_playback &voice = session_data.history_voice;
 
@@ -112,14 +112,14 @@ bool retain_voice_chunk(session &session_data, std::uint32_t utterance,
     }
 
     if (entry == nullptr) {
-        /** A chunk larger than the whole cap can never be kept; dropping it
-            before the eviction below leaves the cache intact. */
+        // A chunk larger than the whole cap can never be kept; dropping it
+        // before the eviction below leaves the cache intact.
         if (samples.size() * sizeof(float) > retained_voice_bytes_limit) {
             return true;
         }
 
-        /** The room broadcasts voice chunks for scenes this listener cannot
-            hear; keeping those would evict the audio its own history shows. */
+        // The room broadcasts voice chunks for scenes this listener cannot
+        // hear; keeping those would evict the audio its own history shows.
         if (!history_mentions(session_data, utterance)) {
             return true;
         }
