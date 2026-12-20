@@ -17,10 +17,10 @@
 
 namespace manotete::engine::video::video_detail {
 namespace {
-constexpr std::size_t max_pending_bytes = 32u * 1024u * 1024u;
+constexpr std::size_t max_pending_bytes = std::size_t{32} * 1024 * 1024;
 
 bool is_content_uri(const std::string &path) {
-    return path.rfind("content://", 0) == 0;
+    return path.starts_with("content://");
 }
 
 /// Keeps the temporary names unique within one run, because two exports can
@@ -49,7 +49,7 @@ std::string make_temp_path() {
     const std::string name = "video-" + std::to_string(stamp) + "-" +
                              std::to_string(temp_names().next()) + ".mp4";
 
-    return platform::file::join({directory, name});
+    return platform::file::join({.directory = directory, .name = name});
 }
 } // namespace
 
@@ -88,7 +88,7 @@ struct android_muxer::impl {
     }
 
     bool flush_pending() {
-        const pending_tracks tracks{video_track, audio_track};
+        const pending_tracks tracks{.video = video_track, .audio = audio_track};
         return flush_pending_samples(pending, muxer, tracks);
     }
 };
@@ -108,6 +108,9 @@ bool android_muxer::open(const std::string &target) {
         return false;
     }
 
+    // The POSIX open signature carries its mode through a vararg tail; no
+    // non-vararg spelling exists.
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg)
     impl_->fd = ::open(impl_->temp.c_str(), O_CREAT | O_RDWR | O_TRUNC, 0644);
 
     if (impl_->fd < 0) {
@@ -219,7 +222,8 @@ bool android_muxer::finish() {
         return true;
     }
 
-    if (!platform::file::copy_stream({impl_->temp, impl_->target})) {
+    if (!platform::file::copy_stream(
+            {.source = impl_->temp, .destination = impl_->target})) {
         platform::file::remove(impl_->temp);
         impl_->temp.clear();
         return false;

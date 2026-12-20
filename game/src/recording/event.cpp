@@ -434,6 +434,9 @@ std::string encode_event(const event &value) {
     json root;
     root.update({{"t", value.time_ms}});
 
+    // The ranges algorithm returns a class iterator here, so the
+    // qualified-auto suggestion does not compile.
+    // NOLINTNEXTLINE(readability-qualified-auto)
     const auto found =
         std::ranges::find(event_codecs, value.kind, &event_codec::kind);
 
@@ -463,6 +466,9 @@ bool decode_event(std::string_view line, event &out) {
         const std::string kind = fields::text_or(root, "k");
         const std::string_view key{kind};
 
+        // The ranges algorithm returns a class iterator here, so the
+        // qualified-auto suggestion does not compile.
+        // NOLINTNEXTLINE(readability-qualified-auto)
         const auto found =
             std::ranges::find(event_codecs, key, &event_codec::name);
 

@@ -199,25 +199,22 @@ bool stage_asset_plan(const std::vector<archive_entry> &entries,
 /// be one of the declared assets.
 bool entries_in_plan(const std::vector<archive_entry> &entries,
                      const std::vector<std::string> &originals) {
-    for (const archive_entry &entry : entries) {
-        if (entry.name.empty() || entry.name.back() == '/' ||
-            entry.name == package_detail::manifest_name) {
-            continue;
-        }
+    return std::ranges::all_of(
+        entries, [&originals](const archive_entry &entry) {
+            if (entry.name.empty() || entry.name.back() == '/' ||
+                entry.name == package_detail::manifest_name) {
+                return true;
+            }
 
-        if (!entry.name.starts_with(package_detail::asset_prefix)) {
-            return false;
-        }
+            if (!entry.name.starts_with(package_detail::asset_prefix)) {
+                return false;
+            }
 
-        const std::string relative =
-            entry.name.substr(package_detail::asset_prefix.size());
+            const std::string relative =
+                entry.name.substr(package_detail::asset_prefix.size());
 
-        if (std::ranges::find(originals, relative) == originals.end()) {
-            return false;
-        }
-    }
-
-    return true;
+            return std::ranges::find(originals, relative) != originals.end();
+        });
 }
 
 /// Turns the staged entity document into its final bytes: parse, re-point the

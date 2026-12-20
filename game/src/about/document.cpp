@@ -61,6 +61,9 @@ void append_folded(std::string &out, std::string_view text) {
         if (decoded.code < 0x80U) {
             out.push_back(static_cast<char>(decoded.code));
         } else {
+            // The ranges algorithm returns a class iterator here, so the
+            // qualified-auto suggestion does not compile.
+            // NOLINTNEXTLINE(readability-qualified-auto)
             const auto found = std::ranges::lower_bound(
                 glyph_folds, decoded.code, {}, &glyph_fold::from);
 

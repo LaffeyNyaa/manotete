@@ -15,31 +15,47 @@
 
 namespace manotete::apps {
 namespace {
-bool assets_current(std::string_view base, std::string_view version) {
+/// The asset root plus the version its marker stores and compares.
+struct asset_version {
+    std::string_view base;
+    std::string_view version;
+};
+
+/// The asset root plus the listed file name to extract.
+struct asset_name {
+    std::string_view base;
+    std::string_view name;
+};
+
+bool assets_current(const asset_version &asset) {
     std::string stored;
 
     try {
         stored = manotete::engine::platform::file::read_text(
-            manotete::engine::platform::file::join({base, "assets.version"}));
+            manotete::engine::platform::file::join(
+                {.directory = asset.base, .name = "assets.version"}));
     } catch (const std::exception &) {
         return false;
     }
 
-    return stored == version;
+    return stored == asset.version;
 }
 
-void write_asset_marker(std::string_view base, std::string_view version) {
+void write_asset_marker(const asset_version &asset) {
     manotete::engine::platform::file::write_text(
-        manotete::engine::platform::file::join({base, "assets.version"}),
-        version);
+        manotete::engine::platform::file::join(
+            {.directory = asset.base, .name = "assets.version"}),
+        asset.version);
 }
 
-bool extract_asset(std::string_view base, std::string_view name) {
-    const std::string source =
-        manotete::engine::platform::file::join({"assets", name});
+bool extract_asset(const asset_name &asset) {
+    const std::string source = manotete::engine::platform::file::join(
+        {.directory = "assets", .name = asset.name});
 
     const std::string target = manotete::engine::platform::file::join(
-        {manotete::engine::platform::file::join({base, "assets"}), name});
+        {.directory = manotete::engine::platform::file::join(
+             {.directory = asset.base, .name = "assets"}),
+         .name = asset.name});
 
     const std::size_t slash = target.find_last_of("/\\");
 
@@ -72,7 +88,7 @@ void extract_android_assets(std::string_view version) {
 
     const std::string base = raw_base;
 
-    if (assets_current(base, version)) {
+    if (assets_current({.base = base, .version = version})) {
         return;
     }
 
@@ -100,13 +116,13 @@ void extract_android_assets(std::string_view version) {
 
         std::size_t stop = end;
 
-        if (stop > cursor && list[stop - 1] == '\r') {
+        if (stop > cursor && list.at(stop - 1) == '\r') {
             --stop;
         }
 
         const std::string name = list.substr(cursor, stop - cursor);
 
-        if (!name.empty() && !extract_asset(base, name)) {
+        if (!name.empty() && !extract_asset({.base = base, .name = name})) {
             manotete::engine::core::log_error(
                 manotete::engine::i18n::key::logAssetExtractFailed, name);
 
@@ -117,7 +133,7 @@ void extract_android_assets(std::string_view version) {
     }
 
     if (ok) {
-        write_asset_marker(base, version);
+        write_asset_marker({.base = base, .version = version});
     }
 }
 } // namespace manotete::apps

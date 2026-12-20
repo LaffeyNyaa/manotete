@@ -511,6 +511,9 @@ constexpr std::array<import_kind_entry, 7> import_kinds{
 };
 
 const import_kind_entry *identify_target(core::dialog_kind kind) {
+    // The ranges algorithm returns a class iterator here, so the
+    // qualified-auto suggestion does not compile.
+    // NOLINTNEXTLINE(readability-qualified-auto)
     const auto found =
         std::ranges::find(import_kinds, kind, &import_kind_entry::kind);
 

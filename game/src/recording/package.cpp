@@ -258,6 +258,17 @@ bool valid_archive_name(const std::string &name) {
 /// Two entries that resolve to one path would make the later write silently
 /// replace the earlier one, so the archive is refused before extraction. A
 /// case-insensitive comparison also covers a directory entry and its file.
+/// Folds the ASCII letters exactly as SDL_strcasecmp does, so the lowered
+/// copies below sort and scan for duplicates with plain comparisons.
+std::string ascii_folded(std::string name) {
+    std::ranges::transform(name, name.begin(), [](unsigned char letter) {
+        return static_cast<char>(
+            letter >= 'A' && letter <= 'Z' ? letter + ('a' - 'A') : letter);
+    });
+
+    return name;
+}
+
 bool duplicate_entry_names(const std::vector<archive_entry> &entries) {
     std::vector<std::string> names;
     names.reserve(entries.size());
@@ -269,18 +280,12 @@ bool duplicate_entry_names(const std::vector<archive_entry> &entries) {
             name.pop_back();
         }
 
-        names.push_back(std::move(name));
+        names.push_back(ascii_folded(std::move(name)));
     }
 
-    std::ranges::sort(
-        names, [](const std::string &left, const std::string &right) {
-            return SDL_strcasecmp(left.c_str(), right.c_str()) < 0;
-        });
+    std::ranges::sort(names);
 
-    return std::ranges::adjacent_find(
-               names, [](const std::string &left, const std::string &right) {
-                   return SDL_strcasecmp(left.c_str(), right.c_str()) == 0;
-               }) != names.end();
+    return std::ranges::adjacent_find(names) != names.end();
 }
 
 bool extract_file(const archive_entry &item, const std::string &target) {

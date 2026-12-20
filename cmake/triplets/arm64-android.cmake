@@ -18,5 +18,10 @@ endif()
 set(VCPKG_CHAINLOAD_TOOLCHAIN_FILE
     "$ENV{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake")
 
+# 16 KB page sizes are a Google Play requirement for apps targeting API 35+, and
+# the NDK's linker still defaults to 4 KB, so every shared library the APK
+# stages must align explicitly.
+set(VCPKG_LINKER_FLAGS "-Wl,-z,max-page-size=16384")
+
 set(VCPKG_CMAKE_CONFIGURE_OPTIONS "-DANDROID_ABI=arm64-v8a"
-                                  "-DANDROID_PLATFORM=android-28")
+                                  "-DANDROID_PLATFORM=android-21")

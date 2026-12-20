@@ -19,12 +19,14 @@ class android_muxer {
 
     android_muxer(const android_muxer &) = delete;
     android_muxer &operator=(const android_muxer &) = delete;
+    android_muxer(android_muxer &&) = delete;
+    android_muxer &operator=(android_muxer &&) = delete;
 
     /// Opens the output path or content URI; a failure leaves nothing to
     /// release and removes any partial file.
     bool open(const std::string &target);
 
-    bool has_track(bool video) const;
+    [[nodiscard]] bool has_track(bool video) const;
 
     /// Adds the codec's output format as one track and takes ownership of the
     /// format.
@@ -34,7 +36,7 @@ class android_muxer {
     /// and any track does.
     bool ensure_started(bool require_both);
 
-    bool started() const;
+    [[nodiscard]] bool started() const;
 
     /// Writes one encoded packet, holding it until the muxer starts.
     bool write(bool video, const std::uint8_t *data,

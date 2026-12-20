@@ -148,10 +148,10 @@ struct d3d11_backend final : public backend {
         states.set_crossfade(params);
     }
 
-    void bind_texture(state &frame_state, std::uint32_t slot,
-                      std::uintptr_t handle) override {
+    void bind_texture(state &frame_state,
+                      const texture_binding &binding) override {
         static_cast<void>(frame_state);
-        states.bind_texture({.slot = slot, .handle = handle});
+        states.bind_texture(binding);
     }
 
     void draw(state &frame_state, std::size_t first_index,

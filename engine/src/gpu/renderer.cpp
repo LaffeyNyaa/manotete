@@ -50,7 +50,9 @@ namespace {
 /// its second image would go.
 void clear_crossfade(backend &target, state &frame_state,
                      std::uintptr_t fallback_handle) {
-    target.bind_texture(frame_state, crossfade_slot, fallback_handle);
+    target.bind_texture(frame_state,
+                        {.slot = crossfade_slot, .handle = fallback_handle});
+
     target.set_crossfade(frame_state, {});
 }
 } // namespace
@@ -297,7 +299,8 @@ void renderer::draw_ui_texture(texture_id id) {
     const std::uintptr_t handle =
         entry != nullptr ? entry->handle : impl_->fallback_handle;
 
-    impl_->platform_backend->bind_texture(impl_->frame_state, 0, handle);
+    impl_->platform_backend->bind_texture(impl_->frame_state,
+                                          {.slot = 0, .handle = handle});
 }
 
 void renderer::draw_ui_crossfade(texture_id previous,
@@ -314,8 +317,8 @@ void renderer::draw_ui_crossfade(texture_id previous,
     const std::uintptr_t handle =
         entry != nullptr ? entry->handle : impl_->fallback_handle;
 
-    impl_->platform_backend->bind_texture(impl_->frame_state, crossfade_slot,
-                                          handle);
+    impl_->platform_backend->bind_texture(
+        impl_->frame_state, {.slot = crossfade_slot, .handle = handle});
 
     impl_->platform_backend->set_crossfade(impl_->frame_state, params);
 }

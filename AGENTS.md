@@ -76,7 +76,7 @@
 
 ## Android
 
-- Fixed to arm64-v8a, minimum API 28, package `com.laffeynyaa.manotete`. The signing key comes from `ANDROID_KEYSTORE_PATH` and `ANDROID_KEYSTORE_PASSWORD`, alias `manotete`.
+- Fixed to arm64-v8a, minimum API 21, target API 37, package `com.laffeynyaa.manotete`. Every shared library links with 16 KB page alignment, the Play Store requirement for apps targeting API 35+. The signing key comes from `ANDROID_KEYSTORE_PATH` and `ANDROID_KEYSTORE_PASSWORD`, alias `manotete`.
 - Always runs fullscreen, immersive and drawing behind the status bar and display cutout, enabled before the startup loading screen so the surface is never inset.
 - A custom vcpkg triplet links dependencies dynamically; a TLS library comes with the APK's libcurl too (Mbed TLS on Android, OpenSSL on Linux), and each binary compiles only the license texts of the components that ship inside it, so the APK carries the TLS text it links and the About screen shows exactly those.
 - The APK packs no separate license files: the About screen shows the embedded texts, and the complete source ships with the distribution.

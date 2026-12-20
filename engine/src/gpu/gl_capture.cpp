@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "manotete/engine/core/log.h"
@@ -80,50 +81,55 @@ bool create_target(gl::functions &api, capture_surface &surface,
     return false;
 }
 
-void flip_rows(std::uint8_t *data, int height, std::size_t row_bytes) {
+void flip_rows(std::span<std::uint8_t> data, int height,
+               std::size_t row_bytes) {
     for (int row = 0; row < height / 2; ++row) {
-        std::uint8_t *top = data + static_cast<std::size_t>(row) * row_bytes;
+        const auto top =
+            data.begin() + static_cast<std::ptrdiff_t>(
+                               static_cast<std::size_t>(row) * row_bytes);
 
-        std::uint8_t *bottom =
-            data + static_cast<std::size_t>(height - 1 - row) * row_bytes;
+        const auto bottom =
+            data.begin() +
+            static_cast<std::ptrdiff_t>(
+                static_cast<std::size_t>(height - 1 - row) * row_bytes);
 
-        std::swap_ranges(top, top + row_bytes, bottom);
+        std::swap_ranges(top, top + static_cast<std::ptrdiff_t>(row_bytes),
+                         bottom);
     }
 }
 } // namespace
 
 bool capture_surface_begin(gl::functions &api, capture_surface &surface,
-                           int max_texture_size, int pixel_width,
-                           int pixel_height) {
-    if (pixel_width <= 0 || pixel_height <= 0) {
+                           const capture_request &request) {
+    if (request.width <= 0 || request.height <= 0) {
         return false;
     }
 
     int limit = max_capture_dimension;
 
-    if (max_texture_size > 0) {
-        limit = std::min(limit, max_texture_size);
+    if (request.max_texture_size > 0) {
+        limit = std::min(limit, request.max_texture_size);
     }
 
-    if (pixel_width > limit || pixel_height > limit) {
+    if (request.width > limit || request.height > limit) {
         core::log_error(i18n::key::logTextureExceedsMax,
-                        static_cast<unsigned>(pixel_width),
-                        static_cast<unsigned>(pixel_height), limit);
+                        static_cast<unsigned>(request.width),
+                        static_cast<unsigned>(request.height), limit);
 
         return false;
     }
 
     capture_surface_release(api, surface);
 
-    surface.width = pixel_width;
-    surface.height = pixel_height;
+    surface.width = request.width;
+    surface.height = request.height;
 
-    if (!create_texture(api, surface, pixel_width, pixel_height)) {
+    if (!create_texture(api, surface, request.width, request.height)) {
         capture_surface_release(api, surface);
         return false;
     }
 
-    if (!create_target(api, surface, pixel_width, pixel_height)) {
+    if (!create_target(api, surface, request.width, request.height)) {
         capture_surface_release(api, surface);
         return false;
     }
@@ -154,14 +160,14 @@ void capture_surface_release(gl::functions &api, capture_surface &surface) {
 }
 
 bool capture_surface_read(gl::functions &api, capture_surface &surface,
-                          std::vector<std::uint8_t> &pixels, int &width,
-                          int &height) {
+                          std::vector<std::uint8_t> &pixels,
+                          pixel_size &reported) {
     if (!surface.active || !surface.drawn || surface.framebuffer == 0 ||
         surface.texture == 0) {
         return false;
     }
 
-    const std::size_t row_bytes = static_cast<std::size_t>(surface.width) * 4u;
+    const std::size_t row_bytes = static_cast<std::size_t>(surface.width) * 4U;
 
     pixels.resize(row_bytes * static_cast<std::size_t>(surface.height));
 
@@ -186,10 +192,10 @@ bool capture_surface_read(gl::functions &api, capture_surface &surface,
 
     // glReadPixels returns rows bottom-up, but video export expects the
     // top-left origin the interface is laid out in.
-    flip_rows(pixels.data(), surface.height, row_bytes);
+    flip_rows(pixels, surface.height, row_bytes);
 
-    width = surface.width;
-    height = surface.height;
+    reported.width = surface.width;
+    reported.height = surface.height;
     return true;
 }
 } // namespace manotete::engine::gpu::gl_detail

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "manotete/engine/gpu/gl_api.h"
+#include "manotete/engine/gpu/renderer.h"
 
 namespace manotete::engine::gpu::gl_detail {
 /// The offscreen colour target a capture draws into instead of the window: it
@@ -20,23 +21,29 @@ struct capture_surface {
     bool drawn = false;
 };
 
-/// Allocates the framebuffer and its RGBA8 texture for `pixel_width` x
-/// `pixel_height`, replacing any earlier surface; false when the size is out of
-/// range or a step fails. `max_texture_size` is the driver's limit, which caps
-/// the backend's own ceiling.
+/// The driver texture limit plus the pixel size a capture target is created
+/// for; the limit caps the backend's own ceiling.
+struct capture_request {
+    int max_texture_size = 0;
+    int width = 0;
+    int height = 0;
+};
+
+/// Allocates the framebuffer and its RGBA8 texture for `request`'s pixel size,
+/// replacing any earlier surface; false when the size is out of range or a
+/// step fails.
 bool capture_surface_begin(gl::functions &api, capture_surface &surface,
-                           int max_texture_size, int pixel_width,
-                           int pixel_height);
+                           const capture_request &request);
 
 /// Releases the framebuffer and the texture and clears the surface flags;
 /// safe when nothing was allocated.
 void capture_surface_release(gl::functions &api, capture_surface &surface);
 
 /// Reads the frame drawn into the surface back as tightly packed top-left RGBA8
-/// rows; false when no frame was drawn.
+/// rows; false when no frame was drawn. The reported size lands in `reported`.
 bool capture_surface_read(gl::functions &api, capture_surface &surface,
-                          std::vector<std::uint8_t> &pixels, int &width,
-                          int &height);
+                          std::vector<std::uint8_t> &pixels,
+                          pixel_size &reported);
 } // namespace manotete::engine::gpu::gl_detail
 
 #endif // MANOTETE_ENGINE_GPU_GL_CAPTURE_H

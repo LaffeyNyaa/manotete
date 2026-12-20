@@ -41,6 +41,9 @@ constexpr std::array<std::string_view, 6> directories = {
 
 /// The asset folder under `base`, or empty when none of the suffixes exists.
 std::string find_assets(std::string_view base) {
+    // The ranges algorithm returns a class iterator here, so the
+    // qualified-auto suggestion does not compile.
+    // NOLINTNEXTLINE(readability-qualified-auto)
     const auto found =
         std::ranges::find_if(suffixes, [&base](std::string_view suffix) {
             return directory_exists(

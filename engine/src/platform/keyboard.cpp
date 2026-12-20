@@ -18,7 +18,7 @@ constexpr std::uint64_t query_interval_ns = 50'000'000;
 /// Clears a pending Java exception and reports that the call failed, so the
 /// probe backs out instead of tripping over the pending state later.
 bool jni_failed(JNIEnv *env) {
-    if (!env->ExceptionCheck()) {
+    if (env->ExceptionCheck() == JNI_FALSE) {
         return false;
     }
 
@@ -55,7 +55,7 @@ jni_step call_jni_object(JNIEnv *env, jobject target, const char *name,
         return {};
     }
 
-    step.value = env->CallObjectMethod(target, method);
+    step.value = env->CallObjectMethodA(target, method, nullptr);
 
     if (jni_missing(env, step.value)) {
         return {};
@@ -74,7 +74,7 @@ int legacy_keyboard_bottom(JNIEnv *env, jobject insets, jclass insets_class) {
         return 0;
     }
 
-    const jint bottom = env->CallIntMethod(insets, get_bottom);
+    const jint bottom = env->CallIntMethodA(insets, get_bottom, nullptr);
 
     return jni_failed(env) ? 0 : static_cast<int>(bottom);
 }
@@ -93,7 +93,8 @@ int ime_keyboard_bottom(JNIEnv *env, jobject insets, jclass insets_class) {
         return 0;
     }
 
-    const jint ime_type = env->CallStaticIntMethod(type_class, ime_type_id);
+    const jint ime_type =
+        env->CallStaticIntMethodA(type_class, ime_type_id, nullptr);
 
     if (jni_failed(env)) {
         return 0;
@@ -106,8 +107,10 @@ int ime_keyboard_bottom(JNIEnv *env, jobject insets, jclass insets_class) {
         return 0;
     }
 
+    const jvalue arguments[] = {{.i = ime_type}};
+
     const jobject ime_insets =
-        env->CallObjectMethod(insets, get_insets, ime_type);
+        env->CallObjectMethodA(insets, get_insets, arguments);
 
     if (jni_missing(env, ime_insets)) {
         return 0;

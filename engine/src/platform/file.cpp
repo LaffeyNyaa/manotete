@@ -75,7 +75,8 @@ bool write_bytes(const std::string &path, const void *data, std::size_t size,
     if (is_content_uri(path)) {
         SDL_ClearError();
 
-        const stream_ptr stream = open_stream(path, output_mode);
+        // `release` is a non-const member, so the handle must stay mutable.
+        stream_ptr stream = open_stream(path, output_mode);
 
         if (stream == nullptr) {
             detail = last_error();
@@ -187,7 +188,7 @@ std::filesystem::path native_path(const std::string &utf8) {
     wide.resize(static_cast<std::size_t>(units) - 1);
     return {std::move(wide)};
 #else
-    return std::filesystem::path(utf8);
+    return {utf8};
 #endif
 }
 
@@ -293,7 +294,7 @@ std::vector<std::uint8_t> read(const std::string &path) {
         }
 
         std::vector<std::uint8_t> result;
-        std::array<std::uint8_t, 64 * 1024> buffer;
+        std::array<std::uint8_t, 64U * 1024U> buffer = {};
 
         for (;;) {
             const std::size_t count =
@@ -303,7 +304,9 @@ std::vector<std::uint8_t> read(const std::string &path) {
                 break;
             }
 
-            result.insert(result.end(), buffer.begin(), buffer.begin() + count);
+            const std::span chunk(buffer.data(), count);
+
+            result.insert(result.end(), chunk.begin(), chunk.end());
         }
 
         const bool failed =

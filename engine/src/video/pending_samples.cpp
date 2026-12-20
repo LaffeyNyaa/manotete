@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -18,11 +19,13 @@ bool append_pending_sample(pending_samples &pending, bool video,
         return false;
     }
 
+    const std::span<const std::uint8_t> payload(data, size);
+
     pending_sample sample;
     sample.video = video;
     sample.presentation_time = info.presentationTimeUs;
     sample.flags = info.flags;
-    sample.bytes.assign(data, data + size);
+    sample.bytes.assign(payload.begin(), payload.end());
 
     pending.samples.push_back(std::move(sample));
     pending.bytes += size;

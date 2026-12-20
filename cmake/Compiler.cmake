@@ -72,6 +72,17 @@ function(manotete_configure_target target)
         target_compile_options(
             ${target} PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wundef
                               -Wpointer-arith)
+
+        # Clang's IPO emits LLVM bitcode that only lld reads: Debian's clang
+        # still calls BFD by default, which fails at link time with "file format
+        # not recognized" on the LTO static libraries. GNU ld reads GCC LTO
+        # through its own plugin, and the NDK always links with lld, so the flag
+        # stays limited to non-Android UNIX clang.
+        if(CMAKE_CXX_COMPILER_ID MATCHES "Clang"
+           AND UNIX
+           AND NOT CMAKE_SYSTEM_NAME STREQUAL "Android")
+            target_link_options(${target} PRIVATE -fuse-ld=lld)
+        endif()
     endif()
 
     if(${target} IN_LIST MANOTETE_NO_RTTI_TARGETS)

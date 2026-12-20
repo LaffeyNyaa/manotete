@@ -39,16 +39,15 @@ bool read_number(std::string_view &source, Number &value, int base) {
         return false;
     }
 
-    const char *const first = source.data() + start;
-    const char *const last = source.data() + source.size();
-    const auto result = std::from_chars(first, last, value, base);
+    const auto result =
+        std::from_chars(source.begin() + static_cast<std::ptrdiff_t>(start),
+                        source.end(), value, base);
 
     if (result.ec != std::errc{}) {
         return false;
     }
 
-    source = std::string_view(result.ptr,
-                              static_cast<std::size_t>(last - result.ptr));
+    source.remove_prefix(static_cast<std::size_t>(result.ptr - source.data()));
 
     return true;
 }
@@ -57,7 +56,7 @@ bool read_number(std::string_view &source, Number &value, int base) {
 struct gl_program_cache::impl {
     std::string directory;
 
-    std::uint64_t fingerprint(gl::functions &api) const;
+    static std::uint64_t fingerprint(gl::functions &api);
 
     bool read_meta(std::uint64_t identity, unsigned int &format, int &length);
 
@@ -68,7 +67,7 @@ struct gl_program_cache::impl {
     void store(gl::functions &api, std::uint32_t program);
 };
 
-std::uint64_t gl_program_cache::impl::fingerprint(gl::functions &api) const {
+std::uint64_t gl_program_cache::impl::fingerprint(gl::functions &api) {
     const char *const raw_version = api.get_string(gl::version);
 
     const std::string_view version = raw_version != nullptr
@@ -81,8 +80,8 @@ std::uint64_t gl_program_cache::impl::fingerprint(gl::functions &api) const {
                                                ? std::string_view{raw_renderer}
                                                : std::string_view{};
 
-    const std::string_view vertex_source{shaders::ui_vert};
-    const std::string_view fragment_source{shaders::ui_frag};
+    const std::string_view vertex_source = shaders::ui_vert;
+    const std::string_view fragment_source = shaders::ui_frag;
 
     std::uint64_t hash = core::fnv1a_bytes(shader_cache_format.data(),
                                            shader_cache_format.size());
@@ -103,7 +102,8 @@ std::uint64_t gl_program_cache::impl::fingerprint(gl::functions &api) const {
 
 bool gl_program_cache::impl::read_meta(std::uint64_t identity,
                                        unsigned int &format, int &length) {
-    const std::string path = platform::file::join({directory, "program.meta"});
+    const std::string path =
+        platform::file::join({.directory = directory, .name = "program.meta"});
 
     std::string meta;
 
@@ -135,8 +135,9 @@ bool gl_program_cache::impl::read_meta(std::uint64_t identity,
 std::optional<std::vector<std::uint8_t>>
 gl_program_cache::impl::read_binary(int length) {
     try {
-        std::vector<std::uint8_t> binary = platform::file::read(
-            platform::file::join({directory, "program.bin"}));
+        std::vector<std::uint8_t> binary =
+            platform::file::read(platform::file::join(
+                {.directory = directory, .name = "program.bin"}));
 
         if (binary.size() != static_cast<std::size_t>(length)) {
             return std::nullopt;
@@ -156,7 +157,7 @@ std::uint32_t gl_program_cache::impl::load(gl::functions &api) {
     unsigned int format = 0;
     int length = 0;
 
-    if (!read_meta(fingerprint(api), format, length)) {
+    if (!read_meta(impl::fingerprint(api), format, length)) {
         return 0;
     }
 
@@ -215,18 +216,20 @@ void gl_program_cache::impl::store(gl::functions &api, std::uint32_t program) {
         return;
     }
 
-    if (!platform::file::write(platform::file::join({directory, "program.bin"}),
+    if (!platform::file::write(platform::file::join({.directory = directory,
+                                                     .name = "program.bin"}),
                                binary.data(),
                                static_cast<std::size_t>(written))) {
         return;
     }
 
     const std::string meta =
-        std::format("{} {:016x} {} {}\n", shader_cache_format, fingerprint(api),
-                    format, written);
+        std::format("{} {:016x} {} {}\n", shader_cache_format,
+                    impl::fingerprint(api), format, written);
 
     platform::file::write_text(
-        platform::file::join({directory, "program.meta"}), meta);
+        platform::file::join({.directory = directory, .name = "program.meta"}),
+        meta);
 }
 
 gl_program_cache::gl_program_cache(std::string directory)

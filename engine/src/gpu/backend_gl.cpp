@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cinttypes>
 #include <cstddef>
@@ -28,15 +29,44 @@
 
 namespace manotete::engine::gpu {
 namespace {
-constexpr float clear_color[4] = {0.086f, 0.071f, 0.122f, 1.0f};
+constexpr std::array<float, 4> clear_color = {0.086F, 0.071F, 0.122F, 1.0F};
 
-constexpr vertex warmup_vertices[4] = {
-    {0.0f, 0.0f, 0.0f, 0.0f, {255, 255, 255, 0}, {}, {}, {}},
-    {800.0f, 0.0f, 1.0f, 0.0f, {255, 255, 255, 0}, {}, {}, {}},
-    {800.0f, 600.0f, 1.0f, 1.0f, {255, 255, 255, 0}, {}, {}, {}},
-    {0.0f, 600.0f, 0.0f, 1.0f, {255, 255, 255, 0}, {}, {}, {}}};
+constexpr std::array<vertex, 4> warmup_vertices = {{
+    {.x = 0.0F,
+     .y = 0.0F,
+     .u = 0.0F,
+     .v = 0.0F,
+     .rgba = {255, 255, 255, 0},
+     .shape = {},
+     .radii = {},
+     .stroke = 0.0F},
+    {.x = 800.0F,
+     .y = 0.0F,
+     .u = 1.0F,
+     .v = 0.0F,
+     .rgba = {255, 255, 255, 0},
+     .shape = {},
+     .radii = {},
+     .stroke = 0.0F},
+    {.x = 800.0F,
+     .y = 600.0F,
+     .u = 1.0F,
+     .v = 1.0F,
+     .rgba = {255, 255, 255, 0},
+     .shape = {},
+     .radii = {},
+     .stroke = 0.0F},
+    {.x = 0.0F,
+     .y = 600.0F,
+     .u = 0.0F,
+     .v = 1.0F,
+     .rgba = {255, 255, 255, 0},
+     .shape = {},
+     .radii = {},
+     .stroke = 0.0F},
+}};
 
-constexpr std::uint32_t warmup_indices[6] = {0, 1, 2, 0, 2, 3};
+constexpr std::array<std::uint32_t, 6> warmup_indices = {0, 1, 2, 0, 2, 3};
 
 std::uint32_t internal_format(texture_format format) {
     return format == texture_format::R8 ? gl::r8 : gl::rgba8;
@@ -54,6 +84,8 @@ const void *buffer_offset(std::uintptr_t bytes) {
 } // namespace
 
 struct gl_backend final : public backend {
+    gl_backend() = default;
+
     ~gl_backend() override {
         gl_detail::capture_surface_release(api, capture);
 
@@ -91,6 +123,11 @@ struct gl_backend final : public backend {
             api.delete_vertex_arrays(1, &vertex_array);
         }
     }
+
+    gl_backend(const gl_backend &) = delete;
+    gl_backend &operator=(const gl_backend &) = delete;
+    gl_backend(gl_backend &&) = delete;
+    gl_backend &operator=(gl_backend &&) = delete;
 
     bool create(state &frame_state, SDL_Window *window, bool vsync) override {
         window_handle = window;
@@ -167,7 +204,7 @@ struct gl_backend final : public backend {
     }
 
     void texture_destroy(std::uintptr_t handle) override {
-        std::uint32_t texture = static_cast<std::uint32_t>(handle);
+        const auto texture = static_cast<std::uint32_t>(handle);
 
         if (texture != 0) {
             api.delete_textures(1, &texture);
@@ -179,7 +216,7 @@ struct gl_backend final : public backend {
                         const std::uint8_t *pixels) override {
         static_cast<void>(frame_state);
 
-        const std::uint32_t texture = static_cast<std::uint32_t>(handle);
+        const auto texture = static_cast<std::uint32_t>(handle);
         api.bind_texture(gl::texture_2d, texture);
         api.pixel_store_i(gl::unpack_alignment, 1);
         api.pixel_store_i(gl::unpack_row_length, 0);
@@ -205,8 +242,9 @@ struct gl_backend final : public backend {
     void begin_frame(state &frame_state, pixel_size surface) override {
         use_frame(frame_state, surface);
 
-        api.clear_color(clear_color[0], clear_color[1], clear_color[2],
-                        clear_color[3]);
+        const auto &[red, green, blue, alpha] = clear_color;
+
+        api.clear_color(red, green, blue, alpha);
 
         api.clear(gl::color_buffer_bit);
     }
@@ -230,9 +268,11 @@ struct gl_backend final : public backend {
     }
 
     bool capture_begin(state &frame_state, pixel_size surface) override {
-        return gl_detail::capture_surface_begin(api, capture,
-                                                frame_state.max_texture_size,
-                                                surface.width, surface.height);
+        return gl_detail::capture_surface_begin(
+            api, capture,
+            {.max_texture_size = frame_state.max_texture_size,
+             .width = surface.width,
+             .height = surface.height});
     }
 
     bool capture_frame_begin(state &frame_state) override {
@@ -245,8 +285,9 @@ struct gl_backend final : public backend {
         use_frame(frame_state,
                   {.width = capture.width, .height = capture.height});
 
-        api.clear_color(clear_color[0], clear_color[1], clear_color[2],
-                        clear_color[3]);
+        const auto &[red, green, blue, alpha] = clear_color;
+
+        api.clear_color(red, green, blue, alpha);
 
         api.clear(gl::color_buffer_bit);
         return true;
@@ -260,9 +301,7 @@ struct gl_backend final : public backend {
     bool capture_read(state &frame_state, std::vector<std::uint8_t> &pixels,
                       pixel_size &surface) override {
         static_cast<void>(frame_state);
-
-        return gl_detail::capture_surface_read(api, capture, pixels,
-                                               surface.width, surface.height);
+        return gl_detail::capture_surface_read(api, capture, pixels, surface);
     }
 
     void capture_end(state &frame_state) override {
@@ -304,15 +343,15 @@ struct gl_backend final : public backend {
             active_pipeline = pipeline::Ui;
         }
 
-        const float screen[4] = {static_cast<float>(surface.width),
-                                 static_cast<float>(surface.height), 0.0f,
-                                 0.0f};
+        const std::array<float, 4> screen = {static_cast<float>(surface.width),
+                                             static_cast<float>(surface.height),
+                                             0.0F, 0.0F};
 
         api.bind_buffer(gl::uniform_buffer, vertex_uniforms);
 
         api.buffer_data(gl::uniform_buffer,
-                        static_cast<std::ptrdiff_t>(sizeof(screen)), screen,
-                        gl::stream_draw);
+                        static_cast<std::ptrdiff_t>(sizeof(screen)),
+                        screen.data(), gl::stream_draw);
     }
 
     void upload_fragment_uniforms() {
@@ -320,19 +359,18 @@ struct gl_backend final : public backend {
 
         api.buffer_data(gl::uniform_buffer,
                         static_cast<std::ptrdiff_t>(sizeof(fragment_values)),
-                        fragment_values, gl::stream_draw);
+                        fragment_values.data(), gl::stream_draw);
     }
 
     void set_clip(state &frame_state, std::span<const float> rect) override {
         static_cast<void>(frame_state);
 
-        fragment_values[0] = rect[0];
+        std::array<float, 4> clip = {};
+        std::ranges::copy(rect | std::views::take(4), clip.begin());
 
-        fragment_values[1] =
-            static_cast<float>(pixel_height) - rect[1] - rect[3];
+        clip.at(1) = static_cast<float>(pixel_height) - clip.at(1) - clip.at(3);
 
-        fragment_values[2] = rect[2];
-        fragment_values[3] = rect[3];
+        std::ranges::copy(clip, fragment_values.begin());
 
         upload_fragment_uniforms();
     }
@@ -345,7 +383,7 @@ struct gl_backend final : public backend {
         }
 
         text_mode = sdf;
-        fragment_values[4] = sdf ? 1.0f : 0.0f;
+        fragment_values.at(4) = sdf ? 1.0F : 0.0F;
 
         upload_fragment_uniforms();
     }
@@ -367,19 +405,21 @@ struct gl_backend final : public backend {
         crossfade = on;
 
         if (on) {
-            std::ranges::copy(params, fragment_values + 8);
+            std::ranges::copy(params, fragment_values.begin() + 8);
         } else {
-            std::fill(fragment_values + 8, fragment_values + 28, 0.0f);
+            std::fill(fragment_values.begin() + 8, fragment_values.end(), 0.0F);
         }
 
         upload_fragment_uniforms();
     }
 
-    void bind_texture(state &frame_state, std::uint32_t slot,
-                      std::uintptr_t handle) override {
+    void bind_texture(state &frame_state,
+                      const texture_binding &binding) override {
         static_cast<void>(frame_state);
-        api.active_texture(gl::texture0 + slot);
-        api.bind_texture(gl::texture_2d, static_cast<std::uint32_t>(handle));
+        api.active_texture(gl::texture0 + binding.slot);
+
+        api.bind_texture(gl::texture_2d,
+                         static_cast<std::uint32_t>(binding.handle));
     }
 
     void draw(state &frame_state, std::size_t first_index,
@@ -398,14 +438,15 @@ struct gl_backend final : public backend {
             return;
         }
 
-        const float clip[4] = {0.0f, 0.0f, 800.0f, 600.0f};
+        const std::array<float, 4> clip = {0.0F, 0.0F, 800.0F, 600.0F};
 
-        upload_stream(frame_state, warmup_vertices, sizeof(warmup_vertices),
-                      warmup_indices, sizeof(warmup_indices));
+        upload_stream(frame_state, warmup_vertices.data(),
+                      sizeof(warmup_vertices), warmup_indices.data(),
+                      sizeof(warmup_indices));
 
         use_pipeline(frame_state, pipeline::Ui, {.width = 800, .height = 600});
         set_clip(frame_state, clip);
-        bind_texture(frame_state, 0, 0);
+        bind_texture(frame_state, {.slot = 0, .handle = 0});
         draw(frame_state, 0, 6);
     }
 
@@ -504,7 +545,7 @@ struct gl_backend final : public backend {
         return true;
     }
 
-    void draw_indexed(std::size_t first_index, std::uint32_t count) {
+    void draw_indexed(std::size_t first_index, std::uint32_t count) const {
         api.draw_elements(gl::triangles, static_cast<int>(count),
                           gl::unsigned_int,
                           buffer_offset(first_index * sizeof(std::uint32_t)));
@@ -522,14 +563,14 @@ struct gl_backend final : public backend {
         std::uint32_t index =
             api.get_uniform_block_index(shader_program, "manotete_vertex_data");
 
-        if (index != 0xFFFFFFFFu) {
+        if (index != 0xFFFFFFFFU) {
             api.uniform_block_binding(shader_program, index, 0);
         }
 
         index = api.get_uniform_block_index(shader_program,
                                             "manotete_fragment_data");
 
-        if (index != 0xFFFFFFFFu) {
+        if (index != 0xFFFFFFFFU) {
             api.uniform_block_binding(shader_program, index, 1);
         }
 
@@ -545,7 +586,7 @@ struct gl_backend final : public backend {
 
     /// The fragment block's seven vec4s: the clip rectangle, the text
     /// parameters and the five the cross-fade path reads.
-    float fragment_values[28] = {};
+    std::array<float, 28> fragment_values = {};
 
     bool text_mode = false;
 

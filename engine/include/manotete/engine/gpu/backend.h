@@ -18,6 +18,13 @@ struct texture_slot {
     texture_format format = texture_format::Rgba8;
 };
 
+/// One pixel-shader texture binding: the slot it fills and the view handle it
+/// carries.
+struct texture_binding {
+    std::uint32_t slot = 0;
+    std::uintptr_t handle = 0;
+};
+
 /// State shared by the public renderer wrapper and the platform backend.
 struct state {
     int max_texture_size = 0;
@@ -105,8 +112,8 @@ struct backend {
     virtual void set_crossfade(state &frame_state,
                                std::span<const float> params) = 0;
 
-    virtual void bind_texture(state &frame_state, std::uint32_t slot,
-                              std::uintptr_t handle) = 0;
+    virtual void bind_texture(state &frame_state,
+                              const texture_binding &binding) = 0;
 
     virtual void draw(state &frame_state, std::size_t first_index,
                       std::uint32_t count) = 0;

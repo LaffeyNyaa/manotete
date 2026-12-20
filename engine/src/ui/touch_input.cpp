@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <span>
 #include <utility>
 
 namespace manotete::engine::ui::touch_detail {
@@ -18,25 +19,23 @@ point midpoint(point first, point second) {
 }
 
 std::size_t find_finger(const state &value, std::uint64_t id) {
-    const auto end =
-        value.fingers.begin() + static_cast<std::ptrdiff_t>(value.count);
+    const std::span active(value.fingers.data(), value.count);
 
-    const auto found =
-        std::find_if(value.fingers.begin(), end,
-                     [id](const finger &entry) { return entry.id == id; });
+    // The span iterator is a class, so the qualified-auto suggestion does
+    // not compile here.
+    // NOLINTNEXTLINE(readability-qualified-auto)
+    const auto found = std::ranges::find_if(
+        active, [id](const finger &entry) { return entry.id == id; });
 
-    return static_cast<std::size_t>(
-        std::distance(value.fingers.begin(), found));
+    return static_cast<std::size_t>(std::distance(active.begin(), found));
 }
 
 void remove_finger(state &value, std::size_t index) {
-    const auto begin =
-        value.fingers.begin() + static_cast<std::ptrdiff_t>(index);
+    const std::span active(value.fingers.data(), value.count);
 
-    const auto end =
-        value.fingers.begin() + static_cast<std::ptrdiff_t>(value.count);
+    const std::span tail = active.subspan(index);
 
-    std::move(begin + 1, end, begin);
+    std::ranges::rotate(tail, tail.begin() + 1);
 
     --value.count;
     value.fingers.at(value.count) = {};

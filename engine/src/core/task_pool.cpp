@@ -188,12 +188,20 @@ task_pool::task_pool(int worker_count) : impl_(std::make_unique<impl>()) {
 }
 
 task_pool::~task_pool() {
-    impl_->stop_workers();
+    // The discard log goes through formatting that can throw in principle, and
+    // a destructor never propagates, so the queue teardown stays guarded.
+    try {
+        impl_->stop_workers();
 
-    SDL_LockMutex(impl_->mutex);
-    drain(impl_->queue, &impl_->queued);
-    drain(impl_->done_queue, &impl_->done);
-    SDL_UnlockMutex(impl_->mutex);
+        SDL_LockMutex(impl_->mutex);
+        drain(impl_->queue, &impl_->queued);
+        drain(impl_->done_queue, &impl_->done);
+        SDL_UnlockMutex(impl_->mutex);
+        // The discard guards already logged what failed, and teardown is best
+        // effort only; a destructor never propagates.
+        // NOLINTNEXTLINE(bugprone-empty-catch)
+    } catch (...) {
+    }
 
     SDL_DestroyMutex(impl_->mutex);
     SDL_DestroyCondition(impl_->condition);

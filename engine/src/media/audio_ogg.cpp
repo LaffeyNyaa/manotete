@@ -188,7 +188,7 @@ ogg_stream_info read_ogg_stereo(const std::string &path,
         throw std::runtime_error("cannot read " + path);
     }
 
-    const int rate = info->rate;
+    const int rate = static_cast<int>(info->rate);
     const std::size_t right_channel = info->channels > 1 ? 1U : 0U;
 
     if (reserve_frames != nullptr) {
@@ -627,7 +627,8 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
         return;
     }
 
-    stream->sample_rate.store(info->rate, std::memory_order_release);
+    stream->sample_rate.store(static_cast<int>(info->rate),
+                              std::memory_order_release);
 
     const std::size_t right_channel = info->channels > 1 ? 1U : 0U;
     std::vector<float> interleaved;

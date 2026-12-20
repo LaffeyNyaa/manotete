@@ -80,7 +80,9 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
         }
 
         store target(target_dir);
-        script_document &blocker = target.script_create("Blocker");
+        // The blocker makes the target non-empty, so the imported scripts land
+        // at the index the assertions below read.
+        target.script_create("Blocker");
         std::string imported_id;
         REQUIRE(import_script(target, package_path, imported_id).ok);
         REQUIRE(imported_id == "Story");
@@ -116,7 +118,9 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
             REQUIRE(export_script(source, script, package_path).ok);
         }
 
-        script_document &blocker = target.script_create("sToRy");
+        // The folded-case duplicate must exist before the import, so the
+        // name-taken refusal fires instead of a clean import.
+        target.script_create("sToRy");
         const auto imported = import_script(target, package_path, imported_id);
         REQUIRE_FALSE(imported.ok);
         REQUIRE(imported.error == localized(i18n_keys::scriptErrorNameTaken));

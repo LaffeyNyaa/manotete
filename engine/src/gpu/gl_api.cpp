@@ -1,9 +1,10 @@
 #include "manotete/engine/gpu/gl_api.h"
 
 #include <array>
+#include <bit>
 #include <cstdint>
-#include <cstring>
 #include <string_view>
+#include <type_traits>
 
 #include <SDL3/SDL.h>
 
@@ -69,7 +70,9 @@ bool load(functions &api) {
             return;
         }
 
-        std::memcpy(&target, &address, sizeof(address));
+        using entry_point = std::remove_reference_t<decltype(target)>;
+
+        target = std::bit_cast<entry_point>(address);
     };
 
     resolve(api.clear, "glClear");
@@ -128,18 +131,23 @@ bool load(functions &api) {
 
 std::uint32_t program_create(const functions &api,
                              const shader_sources &sources) {
-    const std::uint32_t vertex = shader_create(api, {.type = gl::vertex_shader,
-                                                     .source = sources.vertex,
-                                                     .label = "vertex"});
+    const std::uint32_t vertex =
+        shader_create(api, {
+                               .type = gl::vertex_shader,
+                               .source = sources.vertex,
+                               .label = "vertex",
+                           });
 
     if (vertex == 0) {
         return 0;
     }
 
     const std::uint32_t fragment =
-        shader_create(api, {.type = gl::fragment_shader,
-                            .source = sources.fragment,
-                            .label = "fragment"});
+        shader_create(api, {
+                               .type = gl::fragment_shader,
+                               .source = sources.fragment,
+                               .label = "fragment",
+                           });
 
     if (fragment == 0) {
         api.delete_shader(vertex);

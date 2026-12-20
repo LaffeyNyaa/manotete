@@ -76,7 +76,7 @@ def android_ndk_directory(sdk: pathlib.Path) -> pathlib.Path:
         )
 
         sys.stderr.write(
-            "       Install one with sdkmanager (e.g. 'ndk;27.2.12479018').\n"
+            "       Install one with sdkmanager (e.g. 'ndk;27.3.13750724').\n"
         )
 
         sys.exit(1)

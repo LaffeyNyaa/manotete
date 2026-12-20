@@ -24,7 +24,7 @@ std::optional<std::size_t> status_bytes(std::string_view field) {
     std::string line;
 
     while (std::getline(status, line)) {
-        if (line.rfind(field, 0) != 0) {
+        if (!line.starts_with(field)) {
             continue;
         }
 
@@ -37,11 +37,14 @@ std::optional<std::size_t> status_bytes(std::string_view field) {
 
         std::size_t kibibytes = 0;
 
-        const auto parsed =
-            std::from_chars(line.data() + digits,
-                            end == std::string::npos ? line.data() + line.size()
-                                                     : line.data() + end,
-                            kibibytes);
+        const std::string_view text{line};
+
+        const auto parsed = std::from_chars(
+            text.begin() + static_cast<std::ptrdiff_t>(digits),
+            end == std::string::npos
+                ? text.end()
+                : text.begin() + static_cast<std::ptrdiff_t>(end),
+            kibibytes);
 
         if (parsed.ec != std::errc()) {
             return std::nullopt;

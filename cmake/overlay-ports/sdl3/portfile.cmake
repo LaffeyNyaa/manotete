@@ -74,24 +74,27 @@ if("macos-keyboard-grab" IN_LIST FEATURES)
 endif()
 
 if("x11" IN_LIST FEATURES)
+    # The build-deps list that docker and the CI job install from carries the
+    # X11/Wayland/ibus development packages, so this note is informational on
+    # the environments this repository builds in; SDL would otherwise drop the
+    # backend silently when the headers are missing.
     message(
-        WARNING
-            "You will need to install Xorg dependencies to use feature x11:\nsudo apt install libx11-dev libxft-dev libxext-dev\n"
+        STATUS
+            "feature x11 needs the Xorg development packages (libx11-dev libxft-dev libxext-dev)"
     )
 endif()
 
 if("wayland" IN_LIST FEATURES)
     message(
-        WARNING
-            "You will need to install Wayland dependencies to use feature wayland:\nsudo apt install libwayland-dev libxkbcommon-dev libegl1-mesa-dev\n"
+        STATUS
+            "feature wayland needs the Wayland development packages (libwayland-dev libxkbcommon-dev libegl1-mesa-dev)"
     )
 endif()
 
 if("ibus" IN_LIST FEATURES)
     message(
-        WARNING
-            "You will need to install ibus dependencies to use feature ibus:\nsudo apt install libibus-1.0-dev\n"
-    )
+        STATUS
+            "feature ibus needs the ibus development package (libibus-1.0-dev)")
 endif()
 
 if("libusb" IN_LIST FEATURES)
@@ -101,9 +104,6 @@ if("libusb" IN_LIST FEATURES)
         vcpkg_list(APPEND FEATURE_OPTIONS "-DSDL_HIDAPI_LIBUSB_SHARED=OFF")
     endif()
 endif()
-
-# option for not need to show windows
-list(APPEND FEATURE_OPTIONS -DSDL_UNIX_CONSOLE_BUILD=ON)
 
 # A Linux static build that selects no audio backend runs mute with no warning,
 # so give it the two backends that reach every desktop this game ships to:

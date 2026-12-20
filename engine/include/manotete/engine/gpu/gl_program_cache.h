@@ -20,6 +20,8 @@ class gl_program_cache final {
     ~gl_program_cache();
     gl_program_cache(const gl_program_cache &) = delete;
     gl_program_cache &operator=(const gl_program_cache &) = delete;
+    gl_program_cache(gl_program_cache &&) = delete;
+    gl_program_cache &operator=(gl_program_cache &&) = delete;
 
     /// Loads the cached program; 0 when none is usable.
     std::uint32_t load(gl::functions &api);

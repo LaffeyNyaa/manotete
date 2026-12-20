@@ -57,13 +57,13 @@ std::string_view font_directory(std::size_t index,
 #ifdef __ANDROID__
     // The system font folders, searched in order. Views because a folder name
     // is only ever read by the enumeration.
-    static constexpr std::string_view directories[] = {
+    static constexpr std::array<std::string_view, 3> directories = {
         "/system/fonts",
         "/product/fonts",
         "/vendor/fonts",
     };
 
-    return index < std::size(directories) ? directories[index]
+    return index < std::size(directories) ? directories.at(index)
                                           : std::string_view{};
 #else
 #ifdef _WIN32

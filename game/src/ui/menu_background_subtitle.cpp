@@ -62,7 +62,7 @@ std::string format_subtitle(const subtitle_line &line) {
 /// the speaker when it left that group already.
 std::optional<int> dialog_scene(const play::room &room) {
     if (room.shown.active && room.shown.scene.has_value()) {
-        return *room.shown.scene;
+        return room.shown.scene;
     }
 
     if (!room.history.empty()) {

@@ -33,13 +33,14 @@ string(TOUPPER "${guard_include_path}" guard_macro)
 string(REGEX REPLACE "[^A-Z0-9]" "_" guard_macro "${guard_macro}")
 
 set(content
-    "#ifndef ${guard_macro}\n#define ${guard_macro}\n\nnamespace manotete::engine::shaders {\n"
+    "#ifndef ${guard_macro}\n#define ${guard_macro}\n\n#include <string_view>\n\nnamespace manotete::engine::shaders {\n"
 )
 
 get_filename_component(header_name "${output_header}" NAME)
 
 set(definitions
-    "#include \"${header_name}\"\n\nnamespace manotete::engine::shaders {\n")
+    "#include \"${header_name}\"\n\n#include <string_view>\n\nnamespace manotete::engine::shaders {\n"
+)
 
 set(block_separator "")
 
@@ -56,19 +57,20 @@ foreach(argument_index RANGE 5 ${last_argument_index})
     string(REPLACE "\n" "\\n\"\n    \"" source_text "${source_text}")
 
     if(external_linkage)
-        string(APPEND content
-               "${block_separator}\nextern const char ${symbol_name}[];")
+        string(
+            APPEND content
+            "${block_separator}\nextern const std::string_view ${symbol_name};")
 
         string(
             APPEND
             definitions
-            "${block_separator}\nconst char ${symbol_name}[] =\n    \"${source_text}\";"
+            "${block_separator}\nconstexpr std::string_view ${symbol_name} =\n    \"${source_text}\";"
         )
     else()
         string(
             APPEND
             content
-            "${block_separator}\nconst char ${symbol_name}[] =\n    \"${source_text}\";"
+            "${block_separator}\nconstexpr std::string_view ${symbol_name} =\n    \"${source_text}\";"
         )
     endif()
     set(block_separator "\n")

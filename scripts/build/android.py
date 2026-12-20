@@ -32,6 +32,15 @@ def android_configure(
         f"-DCMAKE_BUILD_TYPE={configuration}",
         f"-DANDROID_PLATFORM={build.constants.ANDROID_PLATFORM}",
         f"-DANDROID_ABI={build.constants.ANDROID_ABI}",
+        # 16 KB page sizes are a Google Play requirement for apps targeting
+        # API 35+, and the NDK's linker still defaults to 4 KB.
+        "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+        "-DCMAKE_MODULE_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+        # The NDK's own toolchain files still declare a pre-3.10 minimum, so
+        # every modern CMake flags them as deprecated; the files are outside
+        # this repository's control, which is the only source of that noise.
+        # The -W switch replaces the deprecated CMAKE_WARN_DEPRECATED variable.
+        "-Wno-deprecated",
     ]
 
     environment = os.environ.copy()

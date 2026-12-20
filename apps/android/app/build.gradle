@@ -8,13 +8,13 @@ def hasKeystore = keystorePath != null && keystorePassword != null &&
         new File(keystorePath).isFile()
 
 android {
-    namespace 'com.laffeynyaa.manotete'
-    compileSdk 36
+    namespace = 'com.laffeynyaa.manotete'
+    compileSdk 37
 
     defaultConfig {
         applicationId 'com.laffeynyaa.manotete'
-        minSdk 28
-        targetSdk 34
+        minSdk 21
+        targetSdk 37
         versionCode 5
         versionName '0.3.0'
     }
@@ -39,12 +39,12 @@ android {
         release {
             minifyEnabled false
             if (hasKeystore) {
-                signingConfig signingConfigs.manotete
+                signingConfig = signingConfigs.manotete
             }
         }
         debug {
             if (hasKeystore) {
-                signingConfig signingConfigs.manotete
+                signingConfig = signingConfigs.manotete
             }
         }
     }
@@ -62,7 +62,7 @@ android {
     }
 
     lint {
-        abortOnError false
+        abortOnError = false
     }
 }
 

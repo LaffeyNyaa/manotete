@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <memory>
 #include <span>
 #include <string>
@@ -29,6 +30,13 @@ constexpr int audio_channels = 2;
 
 constexpr std::size_t audio_bytes_per_frame = 4;
 
+/// The frame range one audio write still feeds: the total frame count and the
+/// offset the next chunk starts at.
+struct audio_chunk_range {
+    std::size_t frames = 0;
+    std::size_t offset = 0;
+};
+
 constexpr std::int32_t audio_bitrate = 128'000;
 constexpr std::int32_t audio_max_input_size = 16'384;
 constexpr std::int32_t aac_profile_lc = 2;
@@ -42,24 +50,37 @@ constexpr std::int64_t input_deadline_ms = 2'000;
 constexpr std::int64_t flush_deadline_ms = 5'000;
 
 struct android_encoder final : public platform_encoder {
+    android_encoder() = default;
+
     ~android_encoder() override {
         if (!finished && !cancelled) {
             cancel();
         }
     }
 
+    android_encoder(const android_encoder &) = delete;
+    android_encoder &operator=(const android_encoder &) = delete;
+    android_encoder(android_encoder &&) = delete;
+    android_encoder &operator=(android_encoder &&) = delete;
+
     bool open(const encoder::config &settings) override;
     bool write_video(const std::uint8_t *rgba) override;
     bool write_audio(const std::int16_t *pcm, std::size_t frames) override;
     bool finish() override;
     void cancel() override;
-    encoder_error error() const override { return last_error; }
+    [[nodiscard]] encoder_error error() const override { return last_error; }
 
     bool fail(encoder_error failure);
     bool configure_video();
     bool configure_audio();
-    bool queue_video_frame(const core::const_byte_span rgba, std::int64_t time);
+    bool queue_video_frame(core::const_byte_span rgba, std::int64_t time);
     bool queue_eos(bool video);
+
+    /// Waits for one codec input buffer and copies the next chunk of the range
+    /// into it; the copied frame count lands in `chunk`, false ends the write.
+    bool queue_audio_chunk(const std::int16_t *pcm,
+                           const audio_chunk_range &range, std::size_t &chunk);
+
     bool drain(bool video);
 
     bool handle_output(bool video, std::size_t index,
@@ -132,7 +153,7 @@ bool android_encoder::write_video(const std::uint8_t *rgba) {
 
     const std::span<const std::uint8_t> frame{
         rgba, static_cast<std::size_t>(width) *
-                  static_cast<std::size_t>(height) * 4u};
+                  static_cast<std::size_t>(height) * 4U};
 
     if (!queue_video_frame(std::as_bytes(frame), time)) {
         return false;
@@ -155,66 +176,80 @@ bool android_encoder::write_audio(const std::int16_t *pcm, std::size_t frames) {
     std::size_t offset = 0;
 
     while (offset < frames) {
-        const auto deadline = std::chrono::steady_clock::now() +
-                              std::chrono::milliseconds(input_deadline_ms);
+        std::size_t chunk = 0;
 
-        for (;;) {
-            if (std::chrono::steady_clock::now() >= deadline) {
-                return fail(encoder_error::AudioFailed);
-            }
-
-            const ssize_t index =
-                AMediaCodec_dequeueInputBuffer(audio_codec, dequeue_timeout_us);
-
-            if (index >= 0) {
-                std::size_t capacity = 0;
-
-                std::uint8_t *buffer = AMediaCodec_getInputBuffer(
-                    audio_codec, static_cast<std::size_t>(index), &capacity);
-
-                const std::size_t capacity_frames =
-                    capacity / audio_bytes_per_frame;
-
-                if (buffer == nullptr || capacity_frames == 0) {
-                    AMediaCodec_queueInputBuffer(
-                        audio_codec, static_cast<std::size_t>(index), 0, 0, 0,
-                        0);
-
-                    return fail(encoder_error::AudioFailed);
-                }
-
-                const std::size_t chunk =
-                    std::min(frames - offset, capacity_frames);
-
-                const std::size_t byte_count = chunk * audio_bytes_per_frame;
-                std::memcpy(buffer, pcm + offset * audio_channels, byte_count);
-
-                const std::int64_t time = audio_frames * time_base / audio_rate;
-
-                audio_frames += static_cast<std::int64_t>(chunk);
-
-                if (AMediaCodec_queueInputBuffer(
-                        audio_codec, static_cast<std::size_t>(index), 0,
-                        byte_count, static_cast<std::uint64_t>(time),
-                        0) != AMEDIA_OK) {
-                    return fail(encoder_error::AudioFailed);
-                }
-
-                offset += chunk;
-                break;
-            }
-
-            if (index != AMEDIACODEC_INFO_TRY_AGAIN_LATER) {
-                return fail(encoder_error::AudioFailed);
-            }
-
-            if (!drain(true) || !drain(false)) {
-                return false;
-            }
+        if (!queue_audio_chunk(pcm, {.frames = frames, .offset = offset},
+                               chunk)) {
+            return false;
         }
+
+        offset += chunk;
     }
 
     return drain(false) && drain(true);
+}
+
+bool android_encoder::queue_audio_chunk(const std::int16_t *pcm,
+                                        const audio_chunk_range &range,
+                                        std::size_t &chunk) {
+    const auto deadline = std::chrono::steady_clock::now() +
+                          std::chrono::milliseconds(input_deadline_ms);
+
+    for (;;) {
+        if (std::chrono::steady_clock::now() >= deadline) {
+            return fail(encoder_error::AudioFailed);
+        }
+
+        const ssize_t index =
+            AMediaCodec_dequeueInputBuffer(audio_codec, dequeue_timeout_us);
+
+        if (index >= 0) {
+            std::size_t capacity = 0;
+
+            std::uint8_t *buffer = AMediaCodec_getInputBuffer(
+                audio_codec, static_cast<std::size_t>(index), &capacity);
+
+            const std::size_t capacity_frames =
+                capacity / audio_bytes_per_frame;
+
+            if (buffer == nullptr || capacity_frames == 0) {
+                AMediaCodec_queueInputBuffer(
+                    audio_codec, static_cast<std::size_t>(index), 0, 0, 0, 0);
+
+                return fail(encoder_error::AudioFailed);
+            }
+
+            chunk = std::min(range.frames - range.offset, capacity_frames);
+
+            const std::size_t byte_count = chunk * audio_bytes_per_frame;
+
+            const auto *const source =
+                std::next(pcm, static_cast<std::ptrdiff_t>(range.offset *
+                                                           audio_channels));
+
+            std::memcpy(buffer, source, byte_count);
+
+            const std::int64_t time = audio_frames * time_base / audio_rate;
+
+            audio_frames += static_cast<std::int64_t>(chunk);
+
+            if (AMediaCodec_queueInputBuffer(
+                    audio_codec, static_cast<std::size_t>(index), 0, byte_count,
+                    static_cast<std::uint64_t>(time), 0) != AMEDIA_OK) {
+                return fail(encoder_error::AudioFailed);
+            }
+
+            return true;
+        }
+
+        if (index != AMEDIACODEC_INFO_TRY_AGAIN_LATER) {
+            return fail(encoder_error::AudioFailed);
+        }
+
+        if (!drain(true) || !drain(false)) {
+            return false;
+        }
+    }
 }
 
 bool android_encoder::finish() {
@@ -285,8 +320,10 @@ bool android_encoder::fail(encoder_error failure) {
 
 bool android_encoder::configure_video() {
     const std::array<std::int32_t, 3> color_formats{
-        video_color_format_semi_planar, video_color_format_planar,
-        video_color_format_flexible};
+        video_color_format_semi_planar,
+        video_color_format_planar,
+        video_color_format_flexible,
+    };
 
     AMediaFormat *format = AMediaFormat_new();
 
@@ -396,12 +433,15 @@ bool android_encoder::configure_audio() {
     return true;
 }
 
-bool android_encoder::queue_video_frame(const core::const_byte_span rgba,
+bool android_encoder::queue_video_frame(core::const_byte_span rgba,
                                         std::int64_t time) {
     const auto deadline = std::chrono::steady_clock::now() +
                           std::chrono::milliseconds(input_deadline_ms);
 
-    const yuv420_layout layout{width, height, video_stride, video_slice_height};
+    const yuv420_layout layout{.width = width,
+                               .height = height,
+                               .stride = video_stride,
+                               .slice_height = video_slice_height};
 
     const std::size_t needed = yuv420_layout_bytes(layout, semi_planar);
 
@@ -564,7 +604,10 @@ bool android_encoder::handle_output(bool video, std::size_t index,
             AMediaCodecBufferInfo payload = info;
             payload.offset = 0;
 
-            if (!muxer.write(video, buffer + info.offset, payload)) {
+            if (!muxer.write(
+                    video,
+                    std::next(buffer, static_cast<std::ptrdiff_t>(info.offset)),
+                    payload)) {
                 ok = fail(encoder_error::FinishFailed);
             }
         }
