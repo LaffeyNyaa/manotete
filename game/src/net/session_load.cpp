@@ -342,6 +342,7 @@ void load_map_music(session &session_data, const json &item) {
 
     session_music music;
     music.id = std::move(id);
+    music.rel = rel;
     music.path = resource_path(session_data, 0, rel);
 
     json_string(item, "name", &music.name);
@@ -369,6 +370,18 @@ void load_map_musics(session &session_data, const json &root) {
     for (const json &item : *musics) {
         if (item.is_object()) {
             load_map_music(session_data, item);
+        }
+    }
+}
+
+/// Resolves tracks whose resource was not published when the map loaded. A
+/// host and a joining client both load the map before every catalog entry has
+/// arrived, so a one-shot resolution at load time leaves those tracks silent
+/// forever; re-resolving only empty paths is cheap and leaves live tracks be.
+void resolve_pending_music_paths(session &session_data) {
+    for (session_music &music : session_data.map.musics) {
+        if (music.path.empty() && !music.rel.empty()) {
+            music.path = resource_path(session_data, 0, music.rel);
         }
     }
 }
@@ -765,6 +778,8 @@ void refresh_runtime(session &session_data) {
     if (!session_data.map_loaded && map_load(session_data)) {
         preload_map(session_data);
     }
+
+    resolve_pending_music_paths(session_data);
 
     for (session_player &player : session_data.players) {
         if (player.character.loaded &&

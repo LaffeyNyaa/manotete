@@ -59,6 +59,11 @@ struct character {
 struct music {
     std::string id;
     std::string name;
+
+    /// Kept so a path that was still unpublished at load time can be resolved
+    /// once its resource arrives; `path` alone cannot be retried.
+    std::string rel;
+
     std::string path;
     float gain = 1.0F;
     bool global = false;

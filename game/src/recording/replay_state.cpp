@@ -61,6 +61,7 @@ play::map make_map(const std::string &directory,
                                play::music converted;
                                converted.id = source.id;
                                converted.name = source.name;
+                               converted.rel = source.rel;
 
                                converted.path =
                                    resolve_asset(directory, source.rel);

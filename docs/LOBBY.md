@@ -53,6 +53,7 @@
 - The host's server owns the room's global music: it holds the playlist and the index of the track playing now, and advances the index when that track ends, including in a room with no local client. It never publishes a playback position.
 - Clients play the index they were given and loop that track until the next index arrives; a player who joins later receives the current index with the room state and lands on the same track. The host's own client follows the index like every other client instead of driving it.
 - The host measures the chosen track's length on a worker before starting that track's clock, so a track gets the length its own file defines and the switch to the next one waits until it really ended. A playlist entry whose file is missing is skipped when choosing and advancing, and a room with no playable global track looks again every `250` ms, because it opens before its map has arrived.
+- A track keeps its relative path, so a map that loads before its music resources are published resolves those paths again as each file arrives instead of treating the empty path from load time as permanent. This lets a headless room and a late joiner start music that was still unpublished when the map loaded.
 - A scene's own music still wins while it plays, on every client.
 
 ## Losing the room
