@@ -332,6 +332,7 @@ void update(server_state &state) {
 
     server_detail::collect_script_publishes(state);
     server_detail::update_script_playback(state);
+    server_detail::script_refresh_list(state);
 
     // A finished brain call's pool node is freed here; the result itself was
     // already published, and a room queues one call after another.
@@ -568,6 +569,8 @@ void remove_peer(server_state &state, std::size_t index) {
         peer.uploading = false;
         peer.uploading_hash.fill(0);
     }
+
+    server_detail::script_uploader_left(state, id);
 
     std::erase_if(state.catalog, [owner](const server_catalog_entry &entry) {
         return entry.owner == owner;

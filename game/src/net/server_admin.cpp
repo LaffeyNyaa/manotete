@@ -23,6 +23,10 @@ void handle_admin_login(server_state &state, server_peer &peer,
 
     peer.admin = accepted;
     state.send(peer.id, msg::AdminResult, &result, sizeof(result));
+
+    if (accepted) {
+        script_send_list(state, peer.id);
+    }
 }
 
 void handle_kick(server_state &state, server_peer &peer,

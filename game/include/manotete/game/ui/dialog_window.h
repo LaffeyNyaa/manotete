@@ -24,7 +24,7 @@ struct dialog_shape {
 
 /// The centered modal frame every dialog repeats: it dims the backdrop at the
 /// fade's alpha, opens the shared modal input scope under the caller's ready
-/// gate, clamps the panel inside the safe viewport and draws the titled dialog
+/// gate, clamps the panel inside the frame and draws the titled dialog
 /// panel. It owns that input scope for its lifetime, so the body and footer a
 /// site draws while it lives stay cut off from the page underneath exactly as
 /// the inline `modal_scope` plus `panel_box` plus `dialog_panel` triple did.

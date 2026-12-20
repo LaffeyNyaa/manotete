@@ -255,6 +255,7 @@ void session::update() {
         // room already plays, so the offer pump must keep running here too;
         // without it the queue would never drain and the bot would wait for
         // its resources forever.
+        pump_script_uploads(*this);
         pump_offers(*this);
 
         request_downloads(*this, false);
@@ -362,6 +363,7 @@ session::~session() {
 
     library.reset();
     hashes.reset();
+    clear_script_uploads(*this);
 
     {
         const std::scoped_lock lock(offer_mutex);

@@ -86,8 +86,7 @@ rect current_clip(const draw_list_state &state);
 
 /// Converts the recorded dp vertices into device pixels in place, so drawing
 /// the same frame twice would scale and pan them twice.
-void scale_recorded_vertices(draw_list_state &state, float scale, float pan,
-                             const point &origin);
+void scale_recorded_vertices(draw_list_state &state, float scale, float pan);
 
 /// Gathers the next chunk of whole triangles into `state.parts` and advances
 /// the submit cursors over the batches it consumes.
@@ -99,7 +98,7 @@ bool upload_chunk(draw_list_state &state, gpu::renderer &gpu);
 
 /// Issues the draw calls of the chunks gathered so far.
 void draw_chunk_parts(const draw_list_state &state, gpu::renderer &gpu,
-                      float scale, float pan, const point &origin);
+                      float scale, float pan);
 } // namespace manotete::engine::ui::draw_detail
 
 #endif // MANOTETE_ENGINE_UI_DRAW_LIST_STATE_H

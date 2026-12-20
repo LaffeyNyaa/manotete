@@ -237,10 +237,20 @@ void server_state::send_catalog(std::uint32_t peer_id) {
     // Both the batch rows and the encoded packet live on the room, so serving
     // a catalog allocates nothing per peer.
     std::size_t used = 0;
+    std::uint32_t sent = 0;
 
     for (const server_catalog_entry &entry : catalog) {
+        // A room script's snapshot archive is the room's own input, never a
+        // client resource; only the files prepared from it reach the catalog.
+        if (entry.kind ==
+            static_cast<std::uint8_t>(resource_kind::ScriptSnapshot)) {
+            continue;
+        }
+
         catalog_batch.at(used++) = server_detail::catalog_message(
             entry, resource_find(std::as_bytes(std::span(entry.hash))));
+
+        ++sent;
 
         if (used < catalog_batch_limit) {
             continue;
@@ -268,14 +278,59 @@ void server_state::send_catalog(std::uint32_t peer_id) {
     }
 
     message_catalog_end end{};
-    end.count = static_cast<std::uint32_t>(catalog.size());
+    end.count = sent;
     send(peer_id, msg::CatalogEnd, &end, sizeof(end));
 }
 
 namespace server_detail {
+namespace {
+/// Takes a room-script snapshot offered by a logged-in admin into the catalog
+/// without announcing it: the archive is the room's private input, never a
+/// client resource.
+void accept_snapshot_offer(server_state &state, server_peer &peer,
+                           const message_upload_offer &offer) {
+    const std::string_view snapshot_rel = wire_text(offer.rel);
+
+    if (!holds_slot(peer) || !peer.admin || offer.owner != 0 ||
+        !script_snapshot_rel_valid(snapshot_rel)) {
+        return;
+    }
+
+    if (const server_catalog_entry *existing =
+            catalog_find(state, 0, snapshot_rel);
+        existing != nullptr &&
+        (!hash_equals(std::as_bytes(std::span(existing->hash)),
+                      std::as_bytes(std::span(offer.hash))) ||
+         existing->size != offer.size)) {
+        return;
+    }
+
+    server_catalog_entry *entry = state.catalog_add(offer);
+
+    if (entry == nullptr) {
+        return;
+    }
+
+    entry->provider = peer.id;
+
+    state.resource_ensure(std::as_bytes(std::span(entry->hash)), entry->size,
+                          entry->rel);
+
+    if (peer.uploads_complete) {
+        peer.uploads_complete = false;
+    }
+}
+} // namespace
+
 void handle_offer(server_state &state, server_peer &peer,
                   const message_upload_offer &offer) {
     if (!peer.hello || wire_text(offer.rel).empty()) {
+        return;
+    }
+
+    if (offer.kind ==
+        static_cast<std::uint8_t>(resource_kind::ScriptSnapshot)) {
+        accept_snapshot_offer(state, peer, offer);
         return;
     }
 

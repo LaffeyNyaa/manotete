@@ -49,7 +49,7 @@ constexpr float dialog_width = 460.0F;
 constexpr float dialog_row_gap = 8.0F;
 constexpr float dialog_footer_gap = 16.0F;
 
-/// The margin the dialog keeps from every edge of the safe viewport, so a
+/// The margin the dialog keeps from every edge of the window, so a
 /// window narrower than the dialog clamps its dropdown instead of pushing the
 /// footer buttons off screen.
 constexpr float dialog_margin = 12.0F;

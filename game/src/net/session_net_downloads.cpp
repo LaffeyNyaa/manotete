@@ -269,7 +269,8 @@ void report_catalog_state(session &session_data) {
 
     const std::uint32_t missing = session_data.resources->missing_count();
 
-    if (missing == session_data.last_reported_missing) {
+    if (!session_data.catalog_state_dirty &&
+        missing == session_data.last_reported_missing) {
         return;
     }
 
@@ -277,5 +278,6 @@ void report_catalog_state(session &session_data) {
     state.missing = missing;
     client_send(session_data, msg::CatalogState, &state, sizeof(state));
     session_data.last_reported_missing = missing;
+    session_data.catalog_state_dirty = false;
 }
 } // namespace manotete::game::net

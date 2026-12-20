@@ -44,12 +44,20 @@ constexpr float script_add_dialog_height = 188.0F;
 constexpr float script_delete_dialog_width = 480.0F;
 constexpr float script_delete_dialog_height = 200.0F;
 
-/// Fills `view::script_library_options` from the host library, so the add
-/// dialog's dropdown has labels that outlive the pass queueing its panel. The
-/// dialog rebuilds the list when it opens, because the library cannot change
-/// while the room exists.
+/// Fills `view::script_library_options` from this machine's library, minus the
+/// scripts the room already holds or this machine is still uploading, so the
+/// add dialog only offers names that can be added. The dialog rebuilds the
+/// list when it opens, because the library cannot change while the room exists.
 void refresh_library_options(play_state &state, play::driver &driver) {
     std::vector<std::string> options = driver.script_library();
+    const std::vector<play::script_entry> added = driver.script_added();
+
+    std::erase_if(options, [&added](const std::string &name) {
+        return std::ranges::any_of(added,
+                                   [&name](const play::script_entry &entry) {
+                                       return entry.name == name;
+                                   });
+    });
 
     if (!state.script_add_choice.empty() &&
         std::ranges::find(options, state.script_add_choice) == options.end()) {
@@ -108,7 +116,7 @@ void draw_script_add_modal(core::state &game, frame_state &frame,
     const rect area = shell.content();
 
     // Rebuilt here rather than every frame: the dialog opens from a click, and
-    // the host library cannot change while the room exists.
+    // the library cannot change while the room exists.
     if (!state.script_library_options) {
         refresh_library_options(state, *driver);
     }

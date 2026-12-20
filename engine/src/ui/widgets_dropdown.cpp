@@ -86,8 +86,8 @@ rect dropdown_panel_rect(const frame_state &frame, float shown,
 
     const float slide = (1.0F - shown) * 6.0F;
 
-    // The panel is anchored to the safe area rather than to the window, so a
-    // phone's navigation bar never covers its last option.
+    // The panel stays inside the frame's own height, so its last option never
+    // lands outside the window.
     const float below_top = value_box.y + 40.0F + slide;
 
     const float below_room = std::max(0.0F, dp_height - below_top - 8.0F);

@@ -9,14 +9,11 @@
 namespace manotete::engine::ui {
 namespace {
 point touch_in_dp(const context_state &state, point normalized) {
-    normalized.x *= static_cast<float>(state.pixel_width);
-    normalized.y *= static_cast<float>(state.pixel_height);
-
     normalized.x =
-        (normalized.x - static_cast<float>(state.inset.left)) / state.scale;
+        normalized.x * static_cast<float>(state.pixel_width) / state.scale;
 
     normalized.y =
-        (normalized.y - static_cast<float>(state.inset.top)) / state.scale;
+        normalized.y * static_cast<float>(state.pixel_height) / state.scale;
 
     return normalized;
 }
@@ -24,8 +21,8 @@ point touch_in_dp(const context_state &state, point normalized) {
 point mouse_in_dp(const context_state &state) {
     point result = state.pending_mouse;
 
-    result.x = (result.x - static_cast<float>(state.inset.left)) / state.scale;
-    result.y = (result.y - static_cast<float>(state.inset.top)) / state.scale;
+    result.x /= state.scale;
+    result.y /= state.scale;
     return result;
 }
 } // namespace
@@ -173,15 +170,11 @@ void assemble_context_frame(context_state &state, touch_gesture &gestures) {
     frame.pixel_width = state.pixel_width;
     frame.pixel_height = state.pixel_height;
 
-    // The viewport is the window rather than the safe area, so a screen that
-    // fills it still paints behind the protected edges while its own layout
-    // origin stays inside them; the recorder shifts every vertex by the same
-    // top-left.
     frame.viewport = {
-        .x = -static_cast<float>(state.inset.left) / state.scale,
-        .y = -static_cast<float>(state.inset.top) / state.scale,
-        .w = static_cast<float>(state.full_dp_width),
-        .h = static_cast<float>(state.full_dp_height),
+        .x = 0.0F,
+        .y = 0.0F,
+        .w = static_cast<float>(state.dp_width),
+        .h = static_cast<float>(state.dp_height),
     };
 
     frame.dt = state.delta_time;
@@ -282,16 +275,11 @@ void sync_context_text_input(context_state &state) {
     const int box_height =
         static_cast<int>(std::lround(frame.text_focus_box.h * state.scale));
 
-    // The protected edges shift the layout origin, so the rectangle the input
-    // method anchors its candidates on is measured from the window's corner.
     const int area_left =
-        static_cast<int>(std::lround(frame.text_focus_box.x * state.scale)) +
-        state.inset.left;
+        static_cast<int>(std::lround(frame.text_focus_box.x * state.scale));
 
-    const int area_top =
-        static_cast<int>(
-            std::lround((frame.text_focus_box.y - state.pan) * state.scale)) +
-        state.inset.top;
+    const int area_top = static_cast<int>(
+        std::lround((frame.text_focus_box.y - state.pan) * state.scale));
 
     // The pan can move the focused box above the window while the keyboard is
     // still animating in, so keep the rectangle the input method gets inside

@@ -117,27 +117,41 @@ void offer_map(session &session_data) {
 }
 } // namespace
 
+namespace {
+/// The queue admission both offer entry points share: a job is only worth
+/// hashing once this client has an id and the file has a path.
+void enqueue_offer(session &session_data, std::string_view rel,
+                   std::string path, resource_kind kind, std::uint32_t owner) {
+    if (rel.empty() || path.empty() || session_data.self_id == 0) {
+        return;
+    }
+
+    offer_job job;
+    job.path = std::move(path);
+    job.kind = kind;
+    job.owner = owner;
+    job.rel.assign(rel);
+    session_data.offer_queue.push_back(std::move(job));
+    session_data.manifest_sent = false;
+}
+} // namespace
+
 void queue_offer(session &session_data, std::string_view rel,
                  resource_kind kind, std::uint32_t owner) {
     if (rel.empty() || session_data.self_id == 0) {
         return;
     }
 
-    offer_job job;
-
     // The core state still names files by owning string, so the view is
     // materialized for that call alone.
-    job.path = absolute_path(*session_data.game, std::string(rel));
+    std::string path = absolute_path(*session_data.game, std::string(rel));
+    enqueue_offer(session_data, rel, std::move(path), kind, owner);
+}
 
-    if (job.path.empty()) {
-        return;
-    }
-
-    job.kind = kind;
-    job.owner = owner;
-    job.rel.assign(rel);
-    session_data.offer_queue.push_back(std::move(job));
-    session_data.manifest_sent = false;
+void queue_offer_path(session &session_data, std::string_view rel,
+                      std::string_view path, resource_kind kind,
+                      std::uint32_t owner) {
+    enqueue_offer(session_data, rel, std::string(path), kind, owner);
 }
 
 std::string_view resource_path(const session &session_data, std::uint32_t owner,

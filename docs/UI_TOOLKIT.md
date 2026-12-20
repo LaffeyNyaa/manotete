@@ -384,16 +384,14 @@ the first frame after a resize is already drawn at the new size and the new `dp`
 size. Glyphs and distance fields are scale independent, so `set_scale` only
 records the float; the layout cache survives the resize.
 
-The `dp` size is the window's _safe_ extent: `target_viewport_inset` turns the
-area the system protects, published by `SDL_GetWindowSafeArea`, into a per-edge
-pixel inset that is at least `ui_safe_margin_dp`, capped so no axis loses more
-than a quarter of itself, and zero on every edge of a window the system covers
-nowhere, which keeps a desktop window's layout exactly as it was. Mouse and touch
-reach the layout through the same inset, so a screen never lays a control under a
-notch or a navigation bar. The whole window stays reachable as
-`frame.viewport`, whose origin lies before the layout origin by that inset; the
-draw list shifts every recorded vertex by it, so a full-bleed backdrop or a modal
-dim still covers the protected edges while the layout inside them keeps clear.
+The `dp` size is the whole window: the pixel size divided by the scale and
+rounded, so `frame.dp_width` and `frame.dp_height` cover the entire surface and
+`frame.viewport` is the same `(0, 0, dp_width, dp_height)` rectangle. Neither a
+system safe area nor an extra visual margin shrinks the layout, so a screen lays
+its controls out across the full window, including behind the status bar and the
+display cutout on Android. A mouse position in window pixels and a touch's
+normalized position scaled to the pixel size are divided by the scale once, so
+pointer input lands in the same dp space the layout measures in.
 
 ## Theme
 
@@ -450,7 +448,7 @@ hands back the blend its caller tints the row's own text with.
 
 `game/include/manotete/game/ui/dialog_window.h` wraps the modal frame every
 dialog repeats — dimmed backdrop, shared modal input scope, panel clamped to the
-safe viewport, titled dialog panel — in a `dialog_window` that owns that scope for
+frame, titled dialog panel — in a `dialog_window` that owns that scope for
 its lifetime, so body and footer drawn while it lives stay cut off from the page
 underneath.
 

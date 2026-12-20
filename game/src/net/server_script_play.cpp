@@ -15,6 +15,7 @@
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
+#include "manotete/game/data/store.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
 #include "manotete/game/play/music.h"
@@ -41,15 +42,15 @@ std::uint64_t script_line_duration_ms(std::string_view text) {
     return std::clamp(estimate, script_line_min_ms, script_line_max_ms);
 }
 
-/// The map one script binds, or nullptr when the library lost it.
-const data::map *script_map(const server_state &state,
+/// The map one script binds in the store holding it, or nullptr when that store
+/// lost it.
+const data::map *script_map(const data::store &store,
                             const data::script_document &script) {
-    if (state.owner == nullptr || state.owner->game == nullptr ||
-        state.owner->game->data == nullptr || script.map_id.empty()) {
+    if (script.map_id.empty()) {
         return nullptr;
     }
 
-    for (const data::map &map_data : state.owner->game->data->maps()) {
+    for (const data::map &map_data : store.maps()) {
         if (map_data.id == script.map_id) {
             return &map_data;
         }
@@ -144,7 +145,8 @@ const data::character *resolve_speaker(const character_cast &cast,
 /// expression's own; an actor whose expression the library lost keeps the
 /// character-level legacy flag.
 std::optional<server_script_actor>
-flatten_actor(const character_cast &cast, const data::script_actor &actor) {
+flatten_actor(const character_cast &cast, std::string_view rel_prefix,
+              const data::script_actor &actor) {
     const auto found = cast.find(actor.character_id);
 
     if (found == cast.end()) {
@@ -162,7 +164,9 @@ flatten_actor(const character_cast &cast, const data::script_actor &actor) {
     for (const data::expression &expression_data : owner.expressions) {
         if (expression_data.name == actor.expression ||
             expression_data.sprite == actor.expression) {
-            staged_actor.sprite = expression_data.sprite;
+            staged_actor.sprite =
+                std::string{rel_prefix} + expression_data.sprite;
+
             staged_actor.humanoid = !expression_data.non_humanoid;
             break;
         }
@@ -185,20 +189,26 @@ std::string scene_background(const data::map *bound_map,
 
 /// One line in broadcast form: text, voice, music slot, speaker identity and
 /// resolved cast.
-server_script_line flatten_line(const server_state &state, bool same_map,
+server_script_line flatten_line(const server_state &state,
+                                const data::store &store,
+                                std::string_view rel_prefix, bool same_map,
                                 const std::vector<std::size_t> &playlist,
                                 const character_cast &cast,
                                 std::string_view background,
                                 const data::script_line &line,
                                 std::vector<play::character> &speakers) {
-    const data::store &store = *state.owner->game->data;
-
     server_script_line staged;
 
-    staged.background.assign(background);
+    staged.background = background.empty()
+                            ? std::string{}
+                            : std::string{rel_prefix} + std::string{background};
+
     staged.text = line.text;
     staged.speech = line.spoken_text;
-    staged.voice = line.voice_ready ? line.voice : std::string{};
+
+    staged.voice = line.voice_ready && !line.voice.empty()
+                       ? store.path(line.voice)
+                       : std::string{};
 
     staged.music = script_music_slot(state, same_map, playlist, line.music_id);
 
@@ -215,7 +225,7 @@ server_script_line flatten_line(const server_state &state, bool same_map,
 
     for (const data::script_actor &actor : line.actors) {
         if (std::optional<server_script_actor> staged_actor =
-                flatten_actor(cast, actor)) {
+                flatten_actor(cast, rel_prefix, actor)) {
             staged.actors.push_back(std::move(*staged_actor));
         }
     }
@@ -227,10 +237,10 @@ server_script_line flatten_line(const server_state &state, bool same_map,
 /// the script itself is no longer needed once the playback starts. The cast
 /// the lines speak with lands in `speakers`, indexed by each line.
 std::vector<server_script_line>
-flatten_script(const server_state &state, const data::script_document &script,
+flatten_script(const server_state &state, const data::store &store,
+               std::string_view rel_prefix, const data::script_document &script,
                const data::map *bound_map,
                std::vector<play::character> &speakers) {
-    const data::store &store = *state.owner->game->data;
     std::vector<server_script_line> lines;
 
     character_cast cast;
@@ -251,8 +261,9 @@ flatten_script(const server_state &state, const data::script_document &script,
             scene_background(bound_map, entry.map_scene);
 
         for (const data::script_line &line : entry.lines) {
-            lines.push_back(flatten_line(state, same_map, playlist, cast,
-                                         background, line, speakers));
+            lines.push_back(flatten_line(state, store, rel_prefix, same_map,
+                                         playlist, cast, background, line,
+                                         speakers));
         }
     }
 
@@ -388,8 +399,7 @@ void stage_line(server_state &state) {
         };
 
         if (!line.voice.empty()) {
-            server_detail::start_preset_voice(
-                state, line_id, state.owner->game->data->path(line.voice));
+            server_detail::start_preset_voice(state, line_id, line.voice);
         }
 
         server_detail::voice_stream_publish(state, line_id, now);
@@ -458,58 +468,78 @@ void finish_script(server_state &state, bool teleport) {
 } // namespace
 
 namespace server_detail {
-bool script_play(server_state &state, std::string_view name,
-                 std::optional<std::int32_t> teleport_scene) {
-    if (state.script_playback.active || name.empty() || !scripts_ready(state) ||
-        state.owner == nullptr || state.owner->game == nullptr ||
-        state.owner->game->data == nullptr) {
-        return false;
+script_error script_start(server_state &state, std::string_view name,
+                          std::optional<std::int32_t> teleport_scene) {
+    if (state.script_playback.active) {
+        return script_error::AlreadyPlaying;
     }
 
-    // Readiness only promises the scripts the room added, so a name the room
-    // never added must not play with assets it never published.
-    bool added = false;
+    if (name.empty() || state.owner == nullptr ||
+        state.owner->game == nullptr || state.owner->game->data == nullptr) {
+        return script_error::NotFound;
+    }
 
-    for (const server_script &entry : state.scripts) {
-        if (entry.name == name) {
-            added = true;
+    server_script *entry = nullptr;
+
+    for (server_script &candidate : state.scripts) {
+        if (candidate.name == name) {
+            entry = &candidate;
             break;
         }
     }
 
-    if (!added) {
-        return false;
+    if (entry == nullptr) {
+        return script_error::NotFound;
+    }
+
+    if (!script_ready(state, *entry)) {
+        return script_error::NotReady;
+    }
+
+    // A host script reads from the host's library; an uploaded snapshot reads
+    // from its own extracted store and publishes every file under its prefix.
+    const data::store *store = nullptr;
+    std::string rel_prefix;
+
+    if (entry->uploaded) {
+        if (entry->store == nullptr) {
+            return script_error::NotReady;
+        }
+
+        store = entry->store.get();
+        rel_prefix = entry->rel_prefix;
+    } else {
+        store = state.owner->game->data.get();
     }
 
     const data::script_document *script = nullptr;
 
-    for (const data::script_document &candidate :
-         state.owner->game->data->scripts()) {
-        if (candidate.name == name) {
+    for (const data::script_document &candidate : store->scripts()) {
+        if (candidate.id == entry->script_id) {
             script = &candidate;
             break;
         }
     }
 
     if (script == nullptr) {
-        return false;
+        return script_error::NotReady;
     }
 
-    const data::map *bound_map = script_map(state, *script);
+    const data::map *bound_map = script_map(*store, *script);
 
     std::vector<play::character> speakers;
 
     std::vector<server_script_line> lines =
-        flatten_script(state, *script, bound_map, speakers);
+        flatten_script(state, *store, rel_prefix, *script, bound_map, speakers);
 
     if (lines.empty()) {
-        return false;
+        return script_error::NotReady;
     }
 
     server_script_playback &playback = state.script_playback;
 
     playback.active = true;
-    playback.name = script->name;
+    playback.name = entry->name;
     playback.lines = std::move(lines);
     playback.speakers = std::move(speakers);
     playback.line = 0;
@@ -540,7 +570,12 @@ bool script_play(server_state &state, std::string_view name,
 
     stage_line(state);
 
-    return true;
+    return script_error::None;
+}
+
+bool script_play(server_state &state, std::string_view name,
+                 std::optional<std::int32_t> teleport_scene) {
+    return script_start(state, name, teleport_scene) == script_error::None;
 }
 
 void script_stop(server_state &state, bool teleport) {

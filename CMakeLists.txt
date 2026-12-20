@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.24)
 
 project(
     manotete
-    VERSION 0.3.0
+    VERSION 0.3.1
     LANGUAGES C CXX)
 
 add_compile_definitions(MANOTETE_PROJECT_VERSION="${PROJECT_VERSION}")
@@ -428,6 +428,8 @@ set(MANOTETE_GAME_SOURCES
     game/src/net/server_roles.cpp
     game/src/net/server_script.cpp
     game/src/net/server_script_play.cpp
+    game/src/net/server_script_snapshot.cpp
+    game/src/net/server_script_room.cpp
     game/src/net/server_uploads.cpp
     game/src/net/server_voice.cpp
     game/src/net/session.cpp
@@ -445,6 +447,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/net/session_progress.cpp
     game/src/net/session_room.cpp
     game/src/net/session_script.cpp
+    game/src/net/session_script_room.cpp
     game/src/net/session_voice.cpp
     game/src/net/voice_prep.cpp
     game/src/play/music.cpp
@@ -481,6 +484,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/script/package.cpp
     game/src/script/package_import.cpp
     game/src/script/package_json.cpp
+    game/src/script/room_snapshot.cpp
     game/src/text/language.cpp
     game/src/text/utf8.cpp
     game/src/ui/about.cpp

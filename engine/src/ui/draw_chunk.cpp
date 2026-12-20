@@ -21,15 +21,14 @@ constexpr std::size_t index_chunk_limit = vertex_chunk_limit / 2U * 3U;
 /// each side's box, each side's rectangle inside its own texture, then the
 /// switch and the share of the incoming side.
 std::array<float, gpu::crossfade_param_count>
-crossfade_params(const crossfade_pair &pair, float scale, float pan,
-                 const point &origin) {
+crossfade_params(const crossfade_pair &pair, float scale, float pan) {
     return {
-        (pair.previous_area.x + origin.x) * scale,
-        (pair.previous_area.y + origin.y - pan) * scale,
+        pair.previous_area.x * scale,
+        (pair.previous_area.y - pan) * scale,
         pair.previous_area.w * scale,
         pair.previous_area.h * scale,
-        (pair.current_area.x + origin.x) * scale,
-        (pair.current_area.y + origin.y - pan) * scale,
+        pair.current_area.x * scale,
+        (pair.current_area.y - pan) * scale,
         pair.current_area.w * scale,
         pair.current_area.h * scale,
         pair.previous_uv.u0,
@@ -48,15 +47,14 @@ crossfade_params(const crossfade_pair &pair, float scale, float pan,
 }
 } // namespace
 
-void scale_recorded_vertices(draw_list_state &state, float scale, float pan,
-                             const point &origin) {
+void scale_recorded_vertices(draw_list_state &state, float scale, float pan) {
     for (gpu::vertex &target : state.vertices) {
-        target.x = (target.x + origin.x) * scale;
-        target.y = (target.y + origin.y - pan) * scale;
-        target.shape.at(0) = (target.shape.at(0) + origin.x) * scale;
-        target.shape.at(1) = (target.shape.at(1) + origin.y - pan) * scale;
-        target.shape.at(2) = (target.shape.at(2) + origin.x) * scale;
-        target.shape.at(3) = (target.shape.at(3) + origin.y - pan) * scale;
+        target.x *= scale;
+        target.y = (target.y - pan) * scale;
+        target.shape.at(0) *= scale;
+        target.shape.at(1) = (target.shape.at(1) - pan) * scale;
+        target.shape.at(2) *= scale;
+        target.shape.at(3) = (target.shape.at(3) - pan) * scale;
 
         for (float &corner : target.radii) {
             corner *= scale;
@@ -164,7 +162,7 @@ bool upload_chunk(draw_list_state &state, gpu::renderer &gpu) {
 }
 
 void draw_chunk_parts(const draw_list_state &state, gpu::renderer &gpu,
-                      float scale, float pan, const point &origin) {
+                      float scale, float pan) {
     std::size_t offset = 0;
 
     const auto pixel_width = static_cast<float>(state.pixel_width);
@@ -173,20 +171,18 @@ void draw_chunk_parts(const draw_list_state &state, gpu::renderer &gpu,
     for (const chunk_part &part : state.parts) {
         const batch &current = state.batches.at(part.batch);
 
-        const float left = std::clamp(
-            std::floor((current.clip.x + origin.x) * scale), 0.0F, pixel_width);
+        const float left =
+            std::clamp(std::floor(current.clip.x * scale), 0.0F, pixel_width);
 
-        const float right =
-            std::clamp(std::ceil((current.clip.right() + origin.x) * scale),
-                       0.0F, pixel_width);
+        const float right = std::clamp(std::ceil(current.clip.right() * scale),
+                                       0.0F, pixel_width);
 
-        const float top =
-            std::clamp(std::floor((current.clip.y + origin.y - pan) * scale),
-                       0.0F, pixel_height);
+        const float top = std::clamp(std::floor((current.clip.y - pan) * scale),
+                                     0.0F, pixel_height);
 
-        const float bottom = std::clamp(
-            std::ceil((current.clip.bottom() + origin.y - pan) * scale), 0.0F,
-            pixel_height);
+        const float bottom =
+            std::clamp(std::ceil((current.clip.bottom() - pan) * scale), 0.0F,
+                       pixel_height);
 
         // A pan can push a batch completely outside the window, where a
         // scissor rectangle with negative size is invalid on the backends.
@@ -205,7 +201,7 @@ void draw_chunk_parts(const draw_list_state &state, gpu::renderer &gpu,
             // cross-fade cannot inherit its rectangles or its weight.
             if (current.blend.has_value()) {
                 const std::array<float, gpu::crossfade_param_count> params =
-                    crossfade_params(*current.blend, scale, pan, origin);
+                    crossfade_params(*current.blend, scale, pan);
 
                 gpu.draw_ui_crossfade(current.blend->previous, params);
             } else {

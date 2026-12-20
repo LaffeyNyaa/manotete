@@ -202,6 +202,16 @@ http_result http_client::send(
     set_option(curl.get(), CURLOPT_NOPROGRESS, 0L);
     set_option(curl.get(), CURLOPT_NOSIGNAL, 1L);
 
+#ifdef __ANDROID__
+    // A cross-built curl detects no CA store: "auto" skips detection when
+    // cross-compiling, and the Android native store is not wired into the
+    // mbedtls backend, so every HTTPS transfer fails its certificate check
+    // unless the system trust directory is named explicitly. The Android
+    // system store is a per-file PEM directory, which the mbedtls backend
+    // reads through its path parser.
+    set_option(curl.get(), CURLOPT_CAPATH, "/system/etc/security/cacerts");
+#endif
+
     std::unique_ptr<curl_slist, header_list_deleter> headers;
 
     for (const auto &header : req.headers) {

@@ -11,7 +11,6 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/draw_list.h"
 #include "manotete/engine/ui/frame.h"
-#include "manotete/engine/ui/scale_policy.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/touch_input.h"
 
@@ -29,28 +28,13 @@ struct context_state {
 
     float scale = 1.0F;
     float delta_time = 0.0F;
+
+    /// The whole window's extent in dp, which every screen lays itself out in.
     int dp_width = 0;
+
     int dp_height = 0;
-
-    /// The window's own extent in dp, which the frame's viewport reports, while
-    /// `dp_width` and `dp_height` give the smaller area the system never covers
-    /// and that every screen lays itself out in.
-    int full_dp_width = 0;
-
-    int full_dp_height = 0;
-
-    viewport_inset inset;
     int pixel_width = 0;
     int pixel_height = 0;
-
-    /// The window the cached `inset` was measured for. The three window queries
-    /// behind the protected inset run only when the window or its pixel size
-    /// moved, or when the safe-area event marks the cache stale.
-    SDL_Window *inset_window = nullptr;
-
-    int inset_pixel_width = 0;
-    int inset_pixel_height = 0;
-    bool inset_dirty = true;
 
     point pending_mouse;
     bool pending_mouse_valid = false;

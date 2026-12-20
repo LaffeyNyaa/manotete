@@ -12,7 +12,7 @@
 #include "manotete/engine/core/bytes.h"
 
 namespace manotete::game::net {
-inline constexpr std::uint32_t protocol_version = 18U;
+inline constexpr std::uint32_t protocol_version = 19U;
 inline constexpr std::size_t max_players = 32;
 inline constexpr std::size_t max_roles = max_players;
 inline constexpr std::size_t name_capacity = 64;
@@ -126,12 +126,18 @@ enum class msg : std::uint8_t {
     ScriptLine,
     Query,
     QueryReply,
+    ScriptAdd,
+    ScriptRemove,
+    ScriptPlay,
+    ScriptStop,
+    ScriptList,
+    ScriptResult,
 };
 
 /// One past the highest message value, so a table indexed by `msg` can be sized
 /// and compile-time checked against the enum instead of a magic count.
 inline constexpr std::size_t msg_count =
-    static_cast<std::size_t>(msg::QueryReply) + 1;
+    static_cast<std::size_t>(msg::ScriptResult) + 1;
 
 /// Converts one inbound wire integer into a real `msg` value. The enum's narrow
 /// base would silently alias an out-of-range integer onto a live message, so
@@ -151,6 +157,7 @@ enum class resource_kind : std::uint8_t {
     CharacterPresetVoice,
     ScriptJson,
     ScriptVoice,
+    ScriptSnapshot,
 };
 
 /// Speaking characters one script line can stand on stage.

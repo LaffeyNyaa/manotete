@@ -105,6 +105,29 @@ package_result export_script(const data::store &data,
         package_entries.push_back(std::move(entry));
     }
 
+    if (engine::platform::file::is_content_uri(output_path)) {
+        const std::string temporary = engine::platform::file::join({
+            .directory = data.user_dir(),
+            .name = ".manotete_uri_write_" +
+                    engine::platform::file::random_token(16),
+        });
+
+        const bool written =
+            engine::platform::archive::write(temporary, package_entries) &&
+            engine::platform::file::copy_stream(
+                {.source = temporary, .destination = output_path});
+
+        engine::platform::file::remove(temporary);
+
+        if (!written) {
+            return fail(engine::i18n::key::scriptErrorSave);
+        }
+
+        package_result result;
+        result.ok = true;
+        return result;
+    }
+
     const fs::path output = native_path(output_path);
     std::error_code error;
     fs::create_directories(output.parent_path(), error);

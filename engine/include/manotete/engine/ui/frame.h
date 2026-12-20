@@ -166,18 +166,16 @@ struct frame_state {
 
     float scale = 1.0F;
 
-    /// The extent a screen lays out in: (0, 0) is the top-left of the area the
-    /// system never covers, so a page built from these numbers cannot land
-    /// under a notch or a navigation bar.
+    /// The window's whole extent in dp, which every screen lays itself out in.
     int dp_width = 0;
 
     int dp_height = 0;
     int pixel_width = 0;
     int pixel_height = 0;
 
-    /// The whole window in the same coordinates, whose origin therefore lies
-    /// before the layout origin: filling this rect paints every pixel, which is
-    /// what uncontrolled footage and a screen's backdrop need.
+    /// The whole window in the same coordinates as the layout: filling this
+    /// rect paints every pixel, which is what uncontrolled footage and a
+    /// screen's backdrop need.
     rect viewport;
 
     float dt = 0.0F;

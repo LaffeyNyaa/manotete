@@ -32,16 +32,6 @@ float clamp_delta(float delta_time) {
 
     return std::min(delta_time, maximum_frame_time);
 }
-
-/// How many pixels one logical window coordinate spans, which is one wherever
-/// the window reports no logical size at all.
-float coordinate_factor(int logical, int pixels) {
-    if (logical <= 0) {
-        return 1.0F;
-    }
-
-    return static_cast<float>(pixels) / static_cast<float>(logical);
-}
 } // namespace
 
 /// The per-frame bookkeeping a context adds on top of the state its input
@@ -58,15 +48,8 @@ struct context::impl : context_state {
               .delta_time = 0.0F,
               .dp_width = 0,
               .dp_height = 0,
-              .full_dp_width = 0,
-              .full_dp_height = 0,
-              .inset = viewport_inset(),
               .pixel_width = 0,
               .pixel_height = 0,
-              .inset_window = nullptr,
-              .inset_pixel_width = 0,
-              .inset_pixel_height = 0,
-              .inset_dirty = true,
               .pending_mouse = point(),
               .pending_mouse_valid = false,
               .pending_left_down = false,
@@ -127,77 +110,13 @@ struct context::impl : context_state {
             scale = 1.0F;
         }
 
-        full_dp_width =
-            std::max(1, static_cast<int>(std::lround(
-                            static_cast<float>(pixel_width) / scale)));
+        dp_width = std::max(1, static_cast<int>(std::lround(
+                                   static_cast<float>(pixel_width) / scale)));
 
-        full_dp_height =
-            std::max(1, static_cast<int>(std::lround(
-                            static_cast<float>(pixel_height) / scale)));
-
-        SDL_Window *window = gpu->window();
-
-        if (inset_dirty || window != inset_window ||
-            pixel_width != inset_pixel_width ||
-            pixel_height != inset_pixel_height) {
-            inset_window = window;
-            inset_pixel_width = pixel_width;
-            inset_pixel_height = pixel_height;
-            inset_dirty = false;
-            inset = protected_inset();
-        }
-
-        dp_width = std::max(1, full_dp_width - inset.left - inset.right);
-        dp_height = std::max(1, full_dp_height - inset.top - inset.bottom);
+        dp_height = std::max(1, static_cast<int>(std::lround(
+                                    static_cast<float>(pixel_height) / scale)));
 
         text.set_scale(scale);
-    }
-
-    /// The pixels this frame keeps clear of the window's edges.
-    [[nodiscard]] viewport_inset protected_inset() const {
-        SDL_Window *window = gpu->window();
-
-        if (window == nullptr) {
-            return {};
-        }
-
-        int window_width = 0;
-        int window_height = 0;
-
-        SDL_GetWindowSizeInPixels(window, &window_width, &window_height);
-
-        // A frame that is not the window belongs to no window: video export
-        // renders the stage offscreen at its own resolution, where a notch and
-        // a navigation bar mean nothing, so it keeps the whole surface.
-        if (window_width != pixel_width || window_height != pixel_height) {
-            return {};
-        }
-
-        SDL_Rect area{};
-
-        if (!SDL_GetWindowSafeArea(window, &area)) {
-            area = {};
-        }
-
-        int logical_width = 0;
-        int logical_height = 0;
-
-        SDL_GetWindowSize(window, &logical_width, &logical_height);
-
-        // The protected rectangle arrives in the window's logical coordinates,
-        // which the density between that space and the back buffer turns into
-        // the pixels the layout is measured in.
-        const auto x = coordinate_factor(logical_width, window_width);
-        const auto y = coordinate_factor(logical_height, window_height);
-
-        return target_viewport_inset(
-            {
-                .x = static_cast<float>(area.x) * x,
-                .y = static_cast<float>(area.y) * y,
-                .w = static_cast<float>(area.w) * x,
-                .h = static_cast<float>(area.h) * y,
-            },
-            pixel_width, pixel_height, scale);
     }
 
     void update_pan();
@@ -229,9 +148,6 @@ void context::handle_event(const SDL_Event &event) {
     case SDL_EVENT_FINGER_UP:
     case SDL_EVENT_FINGER_CANCELED:
         record_context_touch(state, event);
-        break;
-    case SDL_EVENT_WINDOW_SAFE_AREA_CHANGED:
-        state.inset_dirty = true;
         break;
     default:
         break;
@@ -329,14 +245,7 @@ void context::impl::update_pan() {
 
     if (focus_active && keyboard_pixels > 0) {
         const float keyboard = static_cast<float>(keyboard_pixels) / scale;
-
-        const float edge = static_cast<float>(inset.bottom) / scale;
-
-        // The keyboard rises over the window, not over the safe area, so the
-        // lift is measured to the window's own bottom edge, which lies below
-        // the extent a screen lays out in.
-        const float visible_bottom =
-            static_cast<float>(dp_height) + edge - keyboard;
+        const float visible_bottom = static_cast<float>(dp_height) - keyboard;
 
         const rect &anchor = focus_caret.empty() ? focus_box : focus_caret;
 

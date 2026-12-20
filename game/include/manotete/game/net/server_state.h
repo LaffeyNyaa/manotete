@@ -114,6 +114,12 @@ struct server_peer {
     bool manifest_done = false;
     bool uploads_complete = false;
     std::uint32_t missing = 0;
+
+    /// The room's catalog sequence when this peer last reported its missing
+    /// count; an entry published at sequence S is only known to it after a
+    /// report above S.
+    std::uint32_t catalog_state_seq = 0;
+
     std::uint64_t ping_sent = 0;
     std::uint32_t ping_token = 0;
     std::uint64_t disconnect_at = 0;
@@ -290,6 +296,15 @@ struct server_voice_stream {
 struct server_state {
     server_state(session &session, const boot_digests &digests);
 
+    /// Drops the extracted snapshot libraries and the folder they were
+    /// extracted to; the shared library files themselves stay untouched.
+    ~server_state();
+
+    server_state(const server_state &) = delete;
+    server_state &operator=(const server_state &) = delete;
+    server_state(server_state &&) = delete;
+    server_state &operator=(server_state &&) = delete;
+
     void send(std::uint32_t peer, msg type, const void *data,
               std::size_t size) const;
 
@@ -363,6 +378,10 @@ struct server_state {
     std::vector<server_bot> bots;
     std::uint32_t next_bot_id = bot_player_id_base;
 
+    /// The next id a preset utterance takes; preset voices own the top half of
+    /// the utterance range so the synthesizer never reuses one.
+    std::uint32_t next_preset_utterance = preset_utterance_base;
+
     /// The broadcast voices the bots are still waiting on, so a bot speaks only
     /// after the previous utterance's audio really drained instead of after a
     /// text estimate of its length.
@@ -427,23 +446,18 @@ struct server_state {
     std::array<std::uint64_t, max_scenes> cooldown_until{};
     std::vector<server_role> roles;
 
-    /// This room plays with its own role list instead of each player's.
-    bool host_characters = false;
-
-    /// The room admits players: the host reached the role cards, or a served
-    /// room finished preparing. Before that only the local client may connect
-    /// so the host can fill the room before the first guest appears.
-    bool room_open = false;
-
     /// The global playlist ordinal the room is currently playing, with the
     /// tick it started at; the host owns it because only the host's tracks
     /// reach their end.
     std::uint32_t music_index = no_music_index;
 
+    /// Counts the CatalogState reports the room processed; a script publish
+    /// ticket is the value at the moment its files were registered.
+    std::uint32_t catalog_state_seq = 0;
+
     std::uint64_t music_started_ticks = 0;
     std::uint64_t music_length_ms = 0;
     std::uint64_t music_probe_token = 0;
-    bool music_clock_running = false;
 
     /// The length probe in flight and the ticks of the last playlist retry;
     /// both belong to the room, so a second room in the same process starts
@@ -481,7 +495,6 @@ struct server_state {
 
     std::uint64_t room_flushed_frame = 0;
     std::uint64_t room_broadcast_ticks = 0;
-    bool room_dirty = false;
 
     /// Catalog and resource rows remembered from the last lookup, the way the
     /// client mirrors the room's catalog: re-scanning a table the size of a
@@ -494,7 +507,6 @@ struct server_state {
     mutable std::unordered_map<std::string, std::size_t> resource_rows;
 
     std::array<std::uint8_t, hash_size> thumbnail_hash{};
-    bool has_thumbnail = false;
     std::mutex reads_mutex;
     std::vector<std::shared_ptr<resource_read>> reads_done;
     std::vector<std::shared_ptr<resource_read>> reads_running;
@@ -517,13 +529,9 @@ struct server_state {
     /// Preset voices decoded and streaming their chunks in real time.
     std::vector<std::shared_ptr<preset_voice>> preset_streams;
 
-    /// The next id a preset utterance takes; preset voices own the top half of
-    /// the utterance range so the synthesizer never reuses one.
-    std::uint32_t next_preset_utterance = preset_utterance_base;
-
-    /// The scripts this room holds and the one playback it can run; only the
-    /// host reaches them, because it reads each document from its own script
-    /// library when a script plays.
+    /// The scripts this room holds and the one playback it can run; host
+    /// library scripts read from the host's library, while uploaded snapshots
+    /// resolve their files from their own extracted store.
     std::vector<server_script> scripts;
 
     struct server_script_playback script_playback;
@@ -547,6 +555,37 @@ struct server_state {
     std::mutex local_publish_mutex;
 
     std::deque<local_publish_result> local_publish_done;
+
+    /// The per-room root uploaded snapshots extract under, removed with the
+    /// room; empty until the first snapshot is prepared.
+    std::string script_room_dir;
+
+    /// Extracted snapshot libraries kept alive after their entries are
+    /// removed, because a playback or a download may still read them.
+    std::vector<std::shared_ptr<data::store>> script_stores;
+
+    /// Snapshot archives extracting and hashing on a worker; the main thread
+    /// registers their catalog files in completion order.
+    std::mutex script_snapshot_mutex;
+
+    std::deque<script_snapshot_result> script_snapshot_done;
+
+    /// The last ScriptList broadcast, so the frame loop only sends a new list
+    /// when some row's uploaded, published or synced state changed.
+    message_script_list script_list_sent{};
+
+    /// This room plays with its own role list instead of each player's.
+    bool host_characters = false;
+
+    /// The room admits players: the host reached the role cards, or a served
+    /// room finished preparing. Before that only the local client may connect
+    /// so the host can fill the room before the first guest appears.
+    bool room_open = false;
+
+    bool music_clock_running = false;
+    bool room_dirty = false;
+    bool has_thumbnail = false;
+    bool script_list_valid = false;
 };
 } // namespace manotete::game::net
 

@@ -44,8 +44,6 @@ constexpr float server_label_width = 76.0F;
 
 constexpr float admin_button_height = 64.0F;
 constexpr float admin_button_gap = 12.0F;
-constexpr float admin_status_gap = 8.0F;
-constexpr float admin_status_height = 26.0F;
 constexpr int admin_button_size = 20;
 
 void draw_server_thumb(core::state &game, frame_state &frame, const rect &box,
@@ -247,8 +245,8 @@ struct admin_column_metrics {
 };
 
 /// Draws the admin column's entries: login, kick and broadcast, the script
-/// and bots entries when the host offers them, and the logged-in status line.
-/// The caller keeps the modal guard and the scroll area around it.
+/// and bots entries when the room offers them. The caller keeps the modal
+/// guard and the scroll area around it.
 void draw_admin_entries(frame_state &frame, play_state &state,
                         const play::room &room, play::driver *driver,
                         const rect &body, const admin_column_metrics &metrics) {
@@ -308,12 +306,10 @@ void draw_admin_entries(frame_state &frame, play_state &state,
         state.broadcast_modal_open = true;
     }
 
-    float status_y = broadcast_box.bottom() + admin_status_gap;
-
     float next_y = broadcast_box.bottom() + admin_button_gap;
 
-    // Only the host's own machine reads the script library, so the play-script
-    // entry joins the admin column only there.
+    // Any logged-in admin can add a script packed from its own library, so the
+    // play-script entry joins every live room's admin column.
     if (driver != nullptr && driver->script_available()) {
         button_style script_style = style;
         script_style.disabled = !room.admin_logged;
@@ -333,7 +329,6 @@ void draw_admin_entries(frame_state &frame, play_state &state,
             state.script_open = true;
         }
 
-        status_y = script_box.bottom() + admin_status_gap;
         next_y = script_box.bottom() + admin_button_gap;
     }
 
@@ -358,22 +353,6 @@ void draw_admin_entries(frame_state &frame, play_state &state,
             state.bots_open = true;
             driver->request_bot_list();
         }
-
-        status_y = bots_box.bottom() + admin_status_gap;
-    }
-
-    if (room.admin_logged) {
-        label(frame,
-              {
-                  .x = body.x,
-                  .y = status_y,
-                  .w = metrics.column_width,
-                  .h = admin_status_height,
-              },
-              engine::i18n::tr(engine::i18n::key::admin),
-              static_cast<int>(engine::ui::theme::body_size),
-              engine::ui::theme::secondary.scaled_alpha(metrics.opacity),
-              text_align::Left);
     }
 }
 } // namespace
@@ -403,12 +382,8 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
     const float entry_count =
         3.0F + (script_entry ? 1.0F : 0.0F) + (bots_entry ? 1.0F : 0.0F);
 
-    const float status_height =
-        room.admin_logged ? admin_status_height + admin_status_gap : 0.0F;
-
     const float content_height = (entry_count * admin_button_height) +
-                                 ((entry_count - 1.0F) * admin_button_gap) +
-                                 admin_status_gap + status_height;
+                                 ((entry_count - 1.0F) * admin_button_gap);
 
     const widget_id scroll_id = widget_key("play-admin-scroll");
 

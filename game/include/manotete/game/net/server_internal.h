@@ -11,6 +11,11 @@
 #include "manotete/game/data/tone.h"
 #include "manotete/game/net/server.h"
 
+namespace manotete::game::data {
+class store;
+struct script_document;
+} // namespace manotete::game::data
+
 /// Message handlers and helpers shared by the server's translation units. The
 /// room keeps one source file per message group, so the group entry points stay
 /// declared here even though only the server calls them.
@@ -186,6 +191,59 @@ std::string presence_name(const message_player &info);
 
 /// The wire flag of a stage the room serves online.
 std::uint8_t online_flag(bool enabled, bool online);
+
+/// Whether a snapshot archive rel is one flat ZIP directly under
+/// `room-scripts/snapshots/`; the only place a script upload may live.
+bool script_snapshot_rel_valid(std::string_view rel);
+
+/// Every catalogued file one script document needs from the store it was read
+/// from: its document, the bound map's scene images and music, the sprites its
+/// actors stand in and the recorded voices its lines carry, with absolute
+/// paths in that store.
+std::vector<script_publish_file>
+script_asset_files(const data::store &store,
+                   const data::script_document &script);
+
+/// Reports the outcome of one script action to the peer that asked.
+void send_script_result(server_state &state, std::uint32_t peer,
+                        script_action action, script_error reason,
+                        std::string_view name);
+
+/// Handles one admin's ScriptAdd: validates the name and snapshot rel, adds an
+/// unpublished room script entry and answers with a ScriptResult.
+void handle_script_add(server_state &state, server_peer &peer,
+                       const message_script_add &add);
+
+/// Handles one admin's ScriptRemove and answers with a ScriptResult.
+void handle_script_remove(server_state &state, server_peer &peer,
+                          const message_script_remove &remove);
+
+/// Handles one admin's ScriptPlay and answers with a ScriptResult.
+void handle_script_play(server_state &state, server_peer &peer,
+                        const message_script_play &play);
+
+/// Handles one admin's ScriptStop and answers with a ScriptResult.
+void handle_script_stop(server_state &state, server_peer &peer,
+                        const message_script_stop &stop);
+
+/// Starts one room script and reports why it cannot play, None on success.
+script_error script_start(server_state &state, std::string_view name,
+                          std::optional<std::int32_t> teleport_scene);
+
+/// Polls snapshot preparation: times out a missing upload, queues a worker for
+/// an available archive and registers the finished ones. Called from
+/// collect_script_publishes so it stays on the serving thread.
+void collect_script_snapshots(server_state &state);
+
+/// Sends one peer the current room script list.
+void script_send_list(server_state &state, std::uint32_t peer);
+
+/// Broadcasts the room script list when some row changed since the last send.
+void script_refresh_list(server_state &state);
+
+/// Drops a leaving uploader's unpublished script entries and the snapshot
+/// catalog rows they no longer need; published scripts stay playable.
+void script_uploader_left(server_state &state, std::uint32_t uploader);
 } // namespace manotete::game::net::server_detail
 
 namespace manotete::game::net {

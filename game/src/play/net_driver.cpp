@@ -150,4 +150,12 @@ void net_driver::submit_script_play(std::string_view name,
 }
 
 void net_driver::submit_script_stop() { impl_->session->submit_script_stop(); }
+
+std::uint64_t net_driver::script_feedback_generation() const {
+    return impl_->session->script_feedback_generation();
+}
+
+std::string net_driver::script_feedback_text() const {
+    return impl_->session->script_feedback_text();
+}
 } // namespace manotete::game::play

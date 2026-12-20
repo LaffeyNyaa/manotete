@@ -300,6 +300,13 @@ struct play_state {
     std::string script_playing_name;
     std::string script_counts;
     std::string script_background_src;
+
+    /// The newest non-fatal script outcome shown in the window footer, read
+    /// from the driver whenever its feedback generation advances.
+    std::string script_feedback;
+
+    std::uint64_t script_feedback_seen = 0;
+
     std::string voice_status_text;
     std::string voice_status_next;
 

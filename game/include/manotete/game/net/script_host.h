@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -12,6 +13,10 @@
 #include "manotete/game/data/tone.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/room.h"
+
+namespace manotete::game::data {
+class store;
+} // namespace manotete::game::data
 
 namespace manotete::game::net {
 struct server_state;
@@ -83,9 +88,10 @@ struct server_script_playback {
     std::optional<std::int32_t> teleport_scene;
 };
 
-/// One script the room holds. The document itself is the host library's own
-/// copy, so the room keeps only the identity, the counts and how far the
-/// publishing of its asset files has come.
+/// One script the room holds. A host-library script is read from the host's
+/// own store; an admin's uploaded snapshot brings its own extracted store and
+/// catalog prefix, so the room keeps only the identity, the counts and how far
+/// the publishing of its asset files has come.
 struct server_script {
     std::string name;
     std::uint32_t scenes = 0;
@@ -96,6 +102,40 @@ struct server_script {
     /// Which add produced this entry; a publish batch the entry does not match
     /// any more is the leftover of a removed script and registers nowhere.
     std::uint32_t generation = 0;
+
+    /// The snapshot archive the admin offered for this entry, empty for a
+    /// script the host added from its own library.
+    std::string snapshot_rel;
+
+    /// The peer whose upload supplies `snapshot_rel`; zero for a host script.
+    std::uint32_t uploader = 0;
+
+    /// The script document's id inside the source store.
+    std::string script_id;
+
+    /// The catalog path every file of this entry is registered under; empty
+    /// for a host script, whose files keep their library paths.
+    std::string rel_prefix;
+
+    /// The extracted snapshot library, kept alive until the room closes even
+    /// after the entry is removed; null for a host-library script.
+    std::shared_ptr<data::store> store;
+
+    /// The room's catalog sequence when this entry's files were registered: a
+    /// peer must report a later CatalogState before its missing count says
+    /// anything about this script.
+    std::uint32_t publish_seq = 0;
+
+    /// When the add was accepted or its snapshot upload last advanced, so a
+    /// snapshot whose upload never finishes can time out.
+    std::uint64_t snapshot_ticks = 0;
+
+    /// Whether a snapshot worker is already reading this entry's archive.
+    bool preparing = false;
+
+    /// Whether the entry came from an admin's uploaded snapshot instead of the
+    /// host's own library.
+    bool uploaded = false;
 };
 
 /// One file of one script a worker hashes; a batch groups the files of one
@@ -118,6 +158,31 @@ struct script_publish_batch {
     std::vector<script_publish_file> files;
 };
 
+/// One admin snapshot waiting on a worker: the add ticket it belongs to, the
+/// cached archive the upload left behind and the fresh root it extracts to.
+struct script_snapshot_job {
+    std::string name;
+    std::uint32_t generation = 0;
+    std::uint32_t uploader = 0;
+    std::string archive_path;
+    std::string root;
+};
+
+/// What one snapshot worker produced: the add it answers, the reason it failed
+/// (None on success) and, on success, the extracted library and the files the
+/// room must catalog for it.
+struct script_snapshot_result {
+    std::string name;
+    std::uint32_t generation = 0;
+    std::uint32_t uploader = 0;
+    script_error reason = script_error::None;
+    std::shared_ptr<data::store> store;
+    std::string script_id;
+    std::uint32_t scenes = 0;
+    std::uint32_t lines = 0;
+    std::vector<script_publish_file> files;
+};
+
 namespace server_detail {
 /// Adds one host-library script to the room and publishes every asset it
 /// references on a worker; false when the library has no such script, the
@@ -132,6 +197,14 @@ void script_remove(server_state &state, std::string_view name);
 
 /// Registers the files the publish workers hashed, in batch order.
 void collect_script_publishes(server_state &state);
+
+/// Reads one admin snapshot archive on a worker, extracts it below the job's
+/// fresh root and derives every file the room has to catalog.
+script_snapshot_result run_snapshot_job(const script_snapshot_job &job);
+
+/// Whether one room script published all its assets, the host still holds
+/// them, and every joined player already reported a catalog state past them.
+bool script_ready(const server_state &state, const server_script &script);
 
 /// Whether every added script published all its assets and every player in the
 /// room already downloaded them.

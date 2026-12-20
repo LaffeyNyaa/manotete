@@ -23,6 +23,12 @@ void client_send_on(session &session_data, msg type, const void *data,
 void queue_offer(session &session_data, std::string_view rel,
                  resource_kind kind, std::uint32_t owner);
 
+/// Queues a local file whose absolute path the caller already resolved, used
+/// by room script snapshots that live outside the library tree.
+void queue_offer_path(session &session_data, std::string_view rel,
+                      std::string_view path, resource_kind kind,
+                      std::uint32_t owner);
+
 /// Applies one room, catalog, role or bot message the client received.
 void handle_room_message(session &session_data, std::uint32_t type,
                          const void *data, std::size_t size);

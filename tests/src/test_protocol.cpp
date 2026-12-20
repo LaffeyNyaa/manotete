@@ -29,7 +29,7 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
         };
 
         const std::array<unsigned, 16> expected{
-            18U, 32, 32, 32,  32,  65, 16384, 4,
+            19U, 32, 32, 32,  32,  65, 16384, 4,
             64,  32, 64, 512, 512, 64, 128,   128,
         };
 
@@ -41,12 +41,24 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
         REQUIRE(msg::Chat == static_cast<msg>(19));
         REQUIRE(msg::Broadcast == static_cast<msg>(48));
         REQUIRE(msg::QueryReply == static_cast<msg>(52));
+        REQUIRE(msg::ScriptAdd == static_cast<msg>(53));
+        REQUIRE(msg::ScriptResult == static_cast<msg>(58));
+        REQUIRE(msg_count == 59);
         REQUIRE(accept_wait::VoicePrint == static_cast<accept_wait>(5));
 
         REQUIRE(voice_status_phase::Synthesizing ==
                 static_cast<voice_status_phase>(2));
 
         REQUIRE(resource_kind::ScriptVoice == static_cast<resource_kind>(9));
+
+        REQUIRE(resource_kind::ScriptSnapshot ==
+                static_cast<resource_kind>(10));
+
+        REQUIRE(msg_from_wire(static_cast<std::uint32_t>(msg::ScriptResult)) ==
+                msg::ScriptResult);
+
+        REQUIRE(msg_from_wire(static_cast<std::uint32_t>(msg::ScriptResult) +
+                              1) == msg::Unknown);
     }
 
     SECTION("structs keep their offsets and their minimum sizes") {
@@ -70,6 +82,24 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
                 offsetof(message_chat, text) + chat_capacity);
 
         REQUIRE(message_min_size(msg::Join) == 0);
+
+        REQUIRE(message_min_size(msg::ScriptAdd) == 576);
+        REQUIRE(message_min_size(msg::ScriptRemove) == 64);
+        REQUIRE(message_min_size(msg::ScriptPlay) == 72);
+        REQUIRE(message_min_size(msg::ScriptStop) == 1);
+        REQUIRE(message_min_size(msg::ScriptList) == 2440);
+        REQUIRE(message_min_size(msg::ScriptResult) == 68);
+
+        REQUIRE(offsetof(message_script_add, snapshot) ==
+                offsetof(message_script_add, name) + name_capacity);
+
+        REQUIRE(offsetof(message_script_play, teleport_scene) ==
+                offsetof(message_script_play, name) + name_capacity);
+
+        REQUIRE(offsetof(message_script_play, has_teleport) ==
+                offsetof(message_script_play, teleport_scene) + 4);
+
+        REQUIRE(message_script_result{}.name.size() == name_capacity);
     }
 
     SECTION("text and copy helpers stay inside their buffers") {

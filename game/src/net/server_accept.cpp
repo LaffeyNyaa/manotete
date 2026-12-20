@@ -211,6 +211,7 @@ bool accept_ready_peer(server_state &state, std::int32_t spawn,
     // A player entering the middle of a playback joins it at once, so its
     // screen starts with the script instead of the room.
     server_detail::script_send_state(state, peer.id);
+    server_detail::script_send_list(state, peer.id);
 
     // An observer never speaks and never stands in a scene, so the bots
     // cannot perceive it and its entry is not announced to them.

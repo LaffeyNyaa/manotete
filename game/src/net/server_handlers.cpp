@@ -139,6 +139,8 @@ void receive(server_state &state, std::uint32_t peer_id, msg type,
         peer->missing =
             static_cast<const message_catalog_state *>(data)->missing;
 
+        peer->catalog_state_seq = ++state.catalog_state_seq;
+
         try_accept(state);
         break;
     case msg::Enter:
@@ -209,6 +211,26 @@ void receive(server_state &state, std::uint32_t peer_id, msg type,
     case msg::Pong:
         server_detail::handle_pong(state, *peer,
                                    *static_cast<const message_ping *>(data));
+
+        break;
+    case msg::ScriptAdd:
+        server_detail::handle_script_add(
+            state, *peer, *static_cast<const message_script_add *>(data));
+
+        break;
+    case msg::ScriptRemove:
+        server_detail::handle_script_remove(
+            state, *peer, *static_cast<const message_script_remove *>(data));
+
+        break;
+    case msg::ScriptPlay:
+        server_detail::handle_script_play(
+            state, *peer, *static_cast<const message_script_play *>(data));
+
+        break;
+    case msg::ScriptStop:
+        server_detail::handle_script_stop(
+            state, *peer, *static_cast<const message_script_stop *>(data));
 
         break;
     default:

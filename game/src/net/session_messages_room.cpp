@@ -370,7 +370,7 @@ void apply_bot_result(session &session_data, const message_bot_result &result) {
 /// traffic reaches `handle_chat_message` first, and the remainder are
 /// acknowledgements only the serving room reads. Iteration order is irrelevant
 /// because each value appears once.
-constexpr std::array<room_route, 21> room_routes = {
+constexpr std::array<room_route, 23> room_routes = {
     {
         {
             .type = msg::Welcome,
@@ -427,6 +427,16 @@ constexpr std::array<room_route, 21> room_routes = {
             .type = msg::ScriptLine,
             .handler =
                 room_trampoline<message_script_line, apply_script_line_message>,
+        },
+        {
+            .type = msg::ScriptList,
+            .handler =
+                room_trampoline<message_script_list, apply_room_script_list>,
+        },
+        {
+            .type = msg::ScriptResult,
+            .handler = room_trampoline<message_script_result,
+                                       apply_room_script_result>,
         },
         {
             .type = msg::GlobalMusic,

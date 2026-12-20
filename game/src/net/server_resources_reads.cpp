@@ -62,6 +62,13 @@ void republish_resource(server_state &state, const resource_read &job) {
             continue;
         }
 
+        // A snapshot archive stays the room's private input; republishing it
+        // must not turn it into a catalog row clients receive.
+        if (entry.kind ==
+            static_cast<std::uint8_t>(resource_kind::ScriptSnapshot)) {
+            continue;
+        }
+
         entry.hash = job.actual;
         entry.size = size;
         ++updated;

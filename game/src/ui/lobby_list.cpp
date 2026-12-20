@@ -143,19 +143,19 @@ struct server_rows {
 
         bool changed = sort_order.size() != servers.size();
 
-        for (std::size_t index = 0; index < servers.size() && !changed;
-             ++index) {
+        for (std::size_t index = 0; index < servers.size(); ++index) {
             const net::server_probe_status &status =
                 probe(game, servers.at(index).address);
 
             row &slot = rows.at(index);
 
-            if (slot.probe.reach != status.reach ||
-                slot.probe.latency_ms != status.latency_ms) {
+            if (slot.ordered_reach != status.reach ||
+                slot.ordered_latency_ms != status.latency_ms) {
                 changed = true;
             }
 
-            slot.probe = status;
+            slot.ordered_reach = status.reach;
+            slot.ordered_latency_ms = status.latency_ms;
         }
 
         if (changed) {
@@ -172,6 +172,14 @@ struct server_rows {
 
     struct row {
         net::server_probe_status probe;
+
+        /// The last probe the sort order saw. It stays apart from `probe`:
+        /// storing the fresh status here would also mark the labels as
+        /// current and leave a row showing an old count or the pending
+        /// placeholder after the probe answers.
+        net::server_reach ordered_reach = net::server_reach::Unknown;
+
+        std::uint32_t ordered_latency_ms = 0;
         std::string entry_name;
         std::string entry_address;
         std::string language;

@@ -38,9 +38,8 @@ struct history_voice_playback {
     } owner;
 };
 
-/// One script the play-script window lists: a host-library script the admin may
-/// add, or one the room already holds together with how far its assets reached
-/// every player.
+/// One script the play-script window lists: a room script together with how far
+/// its assets reached every player, or a local snapshot still being uploaded.
 struct script_entry {
     std::string name;
     std::uint32_t scenes = 0;
@@ -48,6 +47,10 @@ struct script_entry {
 
     /// Whether the room holds this script; only an added one can play.
     bool added = false;
+
+    /// Whether the snapshot is still being built or published and cannot play
+    /// yet.
+    bool uploading = false;
 
     /// Whether every asset the script references is catalogued and available.
     bool published = false;
@@ -146,17 +149,18 @@ struct driver {
     /// True while a history utterance sounds or waits for its clip.
     [[nodiscard]] virtual bool history_voice_playing() const = 0;
 
-    /// Whether this driver owns the room's script playback controls; only the
-    /// host does, because scripts are read from its own libraries. A replay or
-    /// a client that joined a room reports false.
+    /// Whether this driver belongs to a live room session, the only place the
+    /// play-script window exists; a replay reports false.
     [[nodiscard]] virtual bool script_available() const { return false; }
 
-    /// Every script of the host library, so the window can offer them.
+    /// Every script of this machine's own library, so any admin may add one
+    /// without reading the host's library.
     [[nodiscard]] virtual std::vector<std::string> script_library() const {
         return {};
     }
 
-    /// The scripts the room holds, with what their sync reached so far.
+    /// The scripts the room holds, with what their sync reached so far, plus
+    /// the local uploads the room has not confirmed yet.
     [[nodiscard]] virtual std::vector<script_entry> script_added() const {
         return {};
     }
@@ -174,7 +178,8 @@ struct driver {
     /// keeps Play for the other scripts ambiguous without it.
     [[nodiscard]] virtual std::string script_playing_name() const { return {}; }
 
-    /// Adds one host-library script to the room and syncs its assets.
+    /// Packs one script of this machine's library into a room snapshot and
+    /// adds it to the room.
     virtual void submit_script_add(std::string_view name) { (void)name; }
 
     /// Removes one added script and the assets only it referenced.
@@ -191,6 +196,19 @@ struct driver {
     /// Ends a running playback early, leaving everybody where the script left
     /// them.
     virtual void submit_script_stop() {}
+
+    /// The generation of the newest non-fatal script outcome; the window
+    /// compares it with the one it last showed before replacing its feedback.
+    [[nodiscard]] virtual std::uint64_t script_feedback_generation() const {
+        return 0;
+    }
+
+    /// The localized text of the newest non-fatal script outcome, empty before
+    /// the first one. A refused action is shown here instead of closing the
+    /// room through the shared error dialog.
+    [[nodiscard]] virtual std::string script_feedback_text() const {
+        return {};
+    }
 };
 } // namespace manotete::game::play
 

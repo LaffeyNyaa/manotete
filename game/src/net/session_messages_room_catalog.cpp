@@ -146,6 +146,10 @@ void apply_catalog_batch(session &session_data, const void *data,
     for (const message_catalog_entry &entry : batch) {
         resolve_catalog_entry(session_data, entry);
     }
+
+    if (!batch.empty()) {
+        session_data.catalog_state_dirty = true;
+    }
 }
 
 void apply_catalog_end(session &session_data, [[maybe_unused]] const void *data,
@@ -156,6 +160,7 @@ void apply_catalog_end(session &session_data, [[maybe_unused]] const void *data,
 void apply_catalog_remove(session &session_data,
                           const message_catalog_remove &remove) {
     session_data.resources->remove_owner(remove.owner);
+    session_data.catalog_state_dirty = true;
 }
 
 void apply_upload_request(session &session_data,

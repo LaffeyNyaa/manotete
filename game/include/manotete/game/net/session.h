@@ -23,6 +23,7 @@
 #include "manotete/game/net/roles.h"
 #include "manotete/game/play/driver.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/script/room_snapshot.h"
 
 namespace manotete::game::data {
 class library_index;
@@ -139,6 +140,34 @@ struct upload_job {
     std::array<std::uint8_t, hash_size> digest{};
     std::vector<std::uint8_t> data;
     bool read = false;
+};
+
+/// One room script this machine is adding through a snapshot it packed itself:
+/// the name the room lists it under, the offered archive's relative and
+/// absolute paths, and the counts the uploading row shows.
+struct pending_script_upload {
+    std::string name;
+    std::string rel;
+    std::string path;
+    std::uint32_t scenes = 0;
+    std::uint32_t lines = 0;
+
+    /// False once the add was refused or its build failed; the archive path
+    /// stays listed until session teardown so a worker still hashing it never
+    /// loses its file.
+    bool active = true;
+
+    /// True once the worker finished packing and the room was sent the add.
+    bool offered = false;
+};
+
+/// The result one worker produced while packing a room snapshot.
+struct script_build_job {
+    std::string name;
+    std::string rel;
+    std::string path;
+    script::room_snapshot_status status = script::room_snapshot_status::Ok;
+    std::string detail;
 };
 
 /// A ResourceNeed the server has not answered with data yet, kept with the
@@ -261,6 +290,9 @@ struct session : public play::room, public play::driver {
                             std::optional<int> teleport_scene) override;
 
     void submit_script_stop() override;
+
+    [[nodiscard]] std::uint64_t script_feedback_generation() const override;
+    [[nodiscard]] std::string script_feedback_text() const override;
 
     /// The error that closed the session, already localized.
     [[nodiscard]] std::string_view error_text() const;
@@ -433,6 +465,12 @@ struct session : public play::room, public play::driver {
     std::vector<std::shared_ptr<offer_job>> offer_running;
     std::uint32_t last_reported_missing = 0;
 
+    /// Set when a catalog packet changes what this peer owns. A peer whose
+    /// missing count stays at zero still has to report after a new script is
+    /// published, because the room only advances that script's sync state on a
+    /// CatalogState received after the publish.
+    bool catalog_state_dirty = false;
+
     /// Kept so a recorder started when the play screen opens can still write
     /// the entry state.
     message_room_state last_room_state{};
@@ -514,6 +552,26 @@ struct session : public play::room, public play::driver {
     bot_add_reason bot_result = bot_add_reason::None;
 
     std::vector<playable_role> role_catalog;
+
+    /// The room's script list as the server last sent it; empty before the
+    /// first list arrives or while the room holds no scripts.
+    std::vector<message_script_entry> room_scripts;
+
+    /// Snapshot archives packed by this session: listed as uploading rows
+    /// until the room confirms them, and kept until session teardown so the
+    /// server can still pull the archive it was offered.
+    std::vector<pending_script_upload> pending_script_uploads;
+
+    /// Worker-built snapshots the main thread has not drained yet.
+    std::mutex script_build_mutex;
+
+    std::deque<std::shared_ptr<script_build_job>> script_build_done;
+
+    /// The newest non-fatal script outcome, shown in the script window: a
+    /// localization key and a sequence that advances on every new outcome.
+    std::uint64_t script_feedback_seq = 0;
+
+    std::string script_feedback_key;
 };
 
 /// Queues a reliable client message to the server.
@@ -589,6 +647,30 @@ std::uint32_t self_resource_owner(const session &session);
 void refresh_role_previews(session &session);
 
 void pump_offers(session &session);
+
+/// Starts packing one script of this machine's library into a snapshot and
+/// adding it to the room; a missing script, refusal or failed pack becomes
+/// script feedback instead of an error that closes the room.
+void submit_room_script_add(session &session_data, std::string_view name);
+
+/// Drains worker-built snapshots: a finished archive is sent to the room as a
+/// script add and queued for offering, a failed one becomes feedback.
+void pump_script_uploads(session &session_data);
+
+/// Applies the full script list the room broadcasts after any change.
+void apply_room_script_list(session &session_data,
+                            const message_script_list &list);
+
+/// Applies the answer to one admin script action this client sent.
+void apply_room_script_result(session &session_data,
+                              const message_script_result &result);
+
+/// Records one non-fatal script outcome for the window to show.
+void set_script_feedback(session &session_data, std::string_view key);
+
+/// Removes the snapshot archives this session still keeps; called after the
+/// hash workers have been joined.
+void clear_script_uploads(session &session_data);
 
 owned_resource *owned_add(session &session, engine::core::const_byte_span hash,
                           std::string_view rel, std::string_view path,

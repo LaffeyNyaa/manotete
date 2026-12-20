@@ -141,8 +141,8 @@ float menu_version_top(float height) {
 
 /// The top edge of a column of `count` rows whose last row ends at `bottom`.
 /// The menu keeps its reference spacing, but every column hangs from the
-/// frame's own height: the boost and the safe area both shrink the dp frame,
-/// and a bottom pinned to the old 720 reference buries a row under the edge.
+/// frame's own height: the boost shrinks the dp frame, and a bottom pinned to
+/// the old 720 reference buries a row under the edge.
 float column_top(float bottom, std::size_t count) {
     return bottom - (static_cast<float>(count) * button_step) +
            first_row_margin;

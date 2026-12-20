@@ -70,7 +70,7 @@ void draw_hud(core::state &game, overlay_state &state) {
 
 /// The panel height a dialog body of `body_height` asks for, so the busy and
 /// error dialogs share the title bar geometry every other dialog draws. The
-/// panel clamps to the safe viewport, so a tall message scrolls instead of
+/// panel clamps to the frame, so a tall message scrolls instead of
 /// running off a short window.
 float modal_height(float body_height) {
     return dialog_content_top + body_height + dialog_padding +

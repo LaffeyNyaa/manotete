@@ -81,6 +81,9 @@ class net_driver : public driver {
 
     void submit_script_stop() override;
 
+    [[nodiscard]] std::uint64_t script_feedback_generation() const override;
+    [[nodiscard]] std::string script_feedback_text() const override;
+
   private:
     struct impl;
 

@@ -55,10 +55,35 @@ struct manifest_parts {
 /// Reads the archive and validates the manifest shape every import relies on,
 /// handing the three sub-objects out so the caller never re-checks a field.
 bool read_package_manifest(
-    const std::string &package_path,
+    const data::store &data, const std::string &package_path,
     std::vector<engine::platform::archive::entry> &entries,
     manifest_parts &parts) {
-    if (!engine::platform::archive::read(package_path, entries)) {
+    std::string local = package_path;
+    std::string temporary;
+
+    if (engine::platform::file::is_content_uri(package_path)) {
+        temporary = engine::platform::file::join({
+            .directory = data.user_dir(),
+            .name = ".manotete_uri_read_" +
+                    engine::platform::file::random_token(16),
+        });
+
+        if (!engine::platform::file::copy_stream(
+                {.source = package_path, .destination = temporary})) {
+            engine::platform::file::remove(temporary);
+            return false;
+        }
+
+        local = temporary;
+    }
+
+    const bool opened = engine::platform::archive::read(local, entries);
+
+    if (!temporary.empty()) {
+        engine::platform::file::remove(temporary);
+    }
+
+    if (!opened) {
         return false;
     }
 
@@ -348,7 +373,7 @@ package_result stage_script_import(const data::store &data,
     std::vector<engine::platform::archive::entry> entries;
     manifest_parts manifest;
 
-    if (!read_package_manifest(package_path, entries, manifest)) {
+    if (!read_package_manifest(data, package_path, entries, manifest)) {
         return fail(engine::i18n::key::scriptErrorInvalidPackage);
     }
 

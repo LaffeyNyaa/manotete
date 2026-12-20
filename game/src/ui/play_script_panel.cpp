@@ -411,6 +411,26 @@ void draw_script_close_button(frame_state &frame, play_state &state,
         frame, {.x = footer.x, .y = footer.y}, close_label,
         {.size = theme::body_size, .height = theme::modal_footer_height});
 
+    const float feedback_x = close_box.right() + script_footer_gap;
+    const float feedback_width = footer.right() - feedback_x;
+
+    if (!state.script_feedback.empty() && feedback_width > 0.0F) {
+        text_style feedback_style = engine::ui::make_text_style(
+            theme::body_size, theme::error.scaled_alpha(opacity),
+            text_align::Left, theme::modal_footer_height);
+
+        feedback_style.ellipsis = true;
+
+        frame.text->draw(*frame.draw, state.script_feedback,
+                         {
+                             .x = feedback_x,
+                             .y = footer.y,
+                             .w = feedback_width,
+                             .h = footer.h,
+                         },
+                         feedback_style);
+    }
+
     button_style close_style;
     close_style.alpha = opacity;
 
@@ -434,6 +454,10 @@ std::string_view script_status(const play::script_entry &entry,
                                std::string_view playing) {
     if (!playing.empty() && entry.name == playing) {
         return engine::i18n::tr(engine::i18n::key::playScriptPlaying);
+    }
+
+    if (entry.uploading) {
+        return engine::i18n::tr(engine::i18n::key::playScriptUploading);
     }
 
     if (!entry.published) {
@@ -495,9 +519,21 @@ void draw_play_script_window(core::state &game, frame_state &frame,
         refresh_script_entries(state, *driver);
     }
 
+    if (open) {
+        const std::uint64_t feedback_generation =
+            driver->script_feedback_generation();
+
+        if (state.script_feedback_seen != feedback_generation) {
+            state.script_feedback_seen = feedback_generation;
+            state.script_feedback = driver->script_feedback_text();
+        }
+    }
+
     if (!open) {
         state.script_teleport_built = false;
         state.script_entries_valid = false;
+        state.script_feedback_seen = driver->script_feedback_generation();
+        state.script_feedback.clear();
     }
 
     const play::script_entry *selected =

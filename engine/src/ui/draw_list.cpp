@@ -437,11 +437,7 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
 
     const float pan = state.vertical_pan;
 
-    // The viewport's own top-left is the window's first pixel, so a frame that
-    // starts its layout inside the protected edges still paints them.
-    const point origin = {.x = -state.viewport.x, .y = -state.viewport.y};
-
-    scale_recorded_vertices(state, scale, pan, origin);
+    scale_recorded_vertices(state, scale, pan);
 
     gpu.draw_ui_pipeline(gpu::pipeline::Ui, {
                                                 .width = state.pixel_width,
@@ -462,7 +458,7 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
             return;
         }
 
-        draw_chunk_parts(state, gpu, scale, pan, origin);
+        draw_chunk_parts(state, gpu, scale, pan);
     }
 }
 } // namespace manotete::engine::ui

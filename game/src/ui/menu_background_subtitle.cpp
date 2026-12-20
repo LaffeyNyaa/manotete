@@ -188,20 +188,19 @@ void draw_menu_subtitle(engine::ui::frame_state &frame,
 
     style.wrap = true;
 
-    // The line is measured and anchored inside the area the system never
-    // covers: footage fills the window, but a subtitle a navigation bar eats is
-    // the one thing over that footage the player has to read.
-    const auto safe_width = static_cast<float>(frame.dp_width);
-    const auto safe_bottom = static_cast<float>(frame.dp_height);
+    // Footage fills the window, so the line is measured and anchored against
+    // the frame itself.
+    const auto frame_width = static_cast<float>(frame.dp_width);
+    const auto frame_bottom = static_cast<float>(frame.dp_height);
 
-    const float width = safe_width * subtitle_width_share;
+    const float width = frame_width * subtitle_width_share;
 
     const float height =
         frame.text->measure_height(subtitle.line, style, width);
 
     const rect box{
-        .x = (safe_width * 0.5F) - (width * 0.5F),
-        .y = safe_bottom - subtitle_bottom_margin - height,
+        .x = (frame_width * 0.5F) - (width * 0.5F),
+        .y = frame_bottom - subtitle_bottom_margin - height,
         .w = width,
         .h = height,
     };

@@ -1,5 +1,6 @@
 #include <string>
 #include <tuple>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -124,5 +125,45 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
         const auto imported = import_script(target, package_path, imported_id);
         REQUIRE_FALSE(imported.ok);
         REQUIRE(imported.error == localized(i18n_keys::scriptErrorNameTaken));
+    }
+
+    SECTION("a content URI export cleans up and creates no folders") {
+        const temp_dir user_temp;
+        const std::string &user_dir = user_temp.path();
+        store source(user_dir);
+        const script_document &script = source.script_create("Story");
+        const auto content_entries = file::entries(".", "content*");
+        const auto user_entries = file::entries(user_dir);
+
+        // Windows cannot open the content URI, so the copy failure still has to
+        // reach the save error after removing the staged package.
+        const auto exported = export_script(
+            source, script, "content://manotete.test/export.manotetescript");
+
+        REQUIRE_FALSE(exported.ok);
+        REQUIRE(exported.error == localized(i18n_keys::scriptErrorSave));
+        REQUIRE(file::entries(user_dir, ".manotete_uri_write_*").empty());
+        REQUIRE(file::entries(user_dir) == user_entries);
+        REQUIRE(file::entries(".", "content*") == content_entries);
+    }
+
+    SECTION("a content URI import leaves no staging file behind") {
+        const temp_dir user_temp;
+        const std::string &user_dir = user_temp.path();
+        store target(user_dir);
+        std::string imported_id;
+        const auto user_entries = file::entries(user_dir);
+
+        const auto imported = import_script(
+            target, "content://manotete.test/missing.manotetescript",
+            imported_id);
+
+        REQUIRE_FALSE(imported.ok);
+
+        REQUIRE(imported.error ==
+                localized(i18n_keys::scriptErrorInvalidPackage));
+
+        REQUIRE(file::entries(user_dir, ".manotete_uri_read_*").empty());
+        REQUIRE(file::entries(user_dir) == user_entries);
     }
 }

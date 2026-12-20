@@ -43,6 +43,7 @@
 
 - Admin login compares the typed password with the server's configured admin password and succeeds only when that configured password is not empty, so a room without one cannot be entered by submitting an empty field; the admin buttons stay disabled until a login succeeds.
 - Only a peer that logged in as admin may kick; the kick request is ignored for itself and for an unknown player. The same right covers the computer players window: an admin on any machine may add or kick a computer player, and the host's server answers with the outcome, because the brains themselves never leave the host.
+- The same login covers the play-script window: an admin on any machine may add a script from their own library, remove a room script, or start and stop a playback, while the host's server holds the room's prepared files and playback timing.
 
 ## Role availability
 

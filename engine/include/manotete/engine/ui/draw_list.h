@@ -35,11 +35,8 @@ class draw_list {
     void begin(gpu::texture_id white);
 
     /// Records the dp viewport the frame is drawn into and its pixel size. The
-    /// rectangle is the window itself in layout coordinates, so a frame that
-    /// keeps the window's protected edges clear passes a viewport whose origin
-    /// lies before (0, 0): the point at the viewport's top-left then lands on
-    /// the window's first pixel and everything at the layout origin lands
-    /// inside the safe area.
+    /// rectangle is the whole window laid out in dp, so filling it paints every
+    /// pixel and it is also the default clip.
     void set_viewport(const rect &viewport, const pixel_extent &pixels);
 
     /// Shifts everything recorded since begin() up by this many dp at submit

@@ -44,7 +44,7 @@ using engine::ui::widget_state;
 
 constexpr float panel_width = 560.0F;
 
-/// The margin the dialog keeps from every edge of the safe viewport, so a
+/// The margin the dialog keeps from every edge of the window, so a
 /// window shorter than the wanted panel clamps its list instead of pushing the
 /// footer and the rows off screen.
 constexpr float music_modal_margin = 12.0F;

@@ -59,6 +59,110 @@ struct message_script_line {
 };
 
 static_assert(sizeof(message_script_line) == 2680);
+
+/// How many room scripts one room may hold at once, so admin uploads cannot
+/// grow a serving room without a bound.
+inline constexpr std::size_t max_room_scripts = 32;
+
+/// The admin actions a script result can answer, so a client can tell which
+/// pending request a reason belongs to.
+enum class script_action : std::uint8_t {
+    Add = 0,
+    Remove,
+    Play,
+    Stop,
+};
+
+/// Why the room refused one admin script action; the client maps each value
+/// to its own localized message.
+enum class script_error : std::uint8_t {
+    None = 0,
+    NotAdmin,
+    DuplicateName,
+    Capacity,
+    InvalidName,
+    InvalidSnapshot,
+    SnapshotMissing,
+    SnapshotInvalid,
+    SnapshotTooLarge,
+    NotReady,
+    AlreadyPlaying,
+    NotFound,
+    StorageFailed,
+    UploadFailed,
+};
+
+/// One admin's request to add a script it has already packed as a room
+/// snapshot and offered under `snapshot`.
+struct message_script_add {
+    std::array<char, name_capacity> name{};
+    std::array<char, rel_capacity> snapshot{};
+};
+
+static_assert(sizeof(message_script_add) == 576);
+
+/// Removes one script from the room without touching any admin's library.
+struct message_script_remove {
+    std::array<char, name_capacity> name{};
+};
+
+static_assert(sizeof(message_script_remove) == 64);
+
+/// Plays one room script for everybody; `has_teleport` distinguishes the
+/// optional room scene index from its zero value.
+struct message_script_play {
+    std::array<char, name_capacity> name{};
+    std::int32_t teleport_scene = 0;
+    std::uint8_t has_teleport = 0;
+    std::array<std::uint8_t, 3> padding{};
+};
+
+static_assert(sizeof(message_script_play) == 72);
+
+/// Ends the running playback without moving anybody; one byte keeps the
+/// payload non-empty like every other wire message.
+struct message_script_stop {
+    std::uint8_t unused = 0;
+};
+
+static_assert(sizeof(message_script_stop) == 1);
+
+/// One room script as the admin window lists it: `uploading` marks an entry
+/// whose assets are still being prepared, `published` that all of its assets
+/// are catalogued and `synced` that every player already downloaded them.
+struct message_script_entry {
+    std::array<char, name_capacity> name{};
+    std::uint32_t scenes = 0;
+    std::uint32_t lines = 0;
+    std::uint8_t uploading = 0;
+    std::uint8_t published = 0;
+    std::uint8_t synced = 0;
+    std::array<std::uint8_t, 1> padding{};
+};
+
+static_assert(sizeof(message_script_entry) == 76);
+
+/// The whole room script list at once, so every admin window and every late
+/// joiner rebuilds its rows from one snapshot instead of diffing singles.
+struct message_script_list {
+    std::uint32_t count = 0;
+    std::uint32_t padding = 0;
+    std::array<message_script_entry, max_room_scripts> scripts{};
+};
+
+static_assert(sizeof(message_script_list) == 2440);
+
+/// Whether one admin script action succeeded and why not when it did not;
+/// sent only to the admin that asked, with the affected script's name.
+struct message_script_result {
+    std::uint8_t ok = 0;
+    std::uint8_t action = 0;
+    std::uint8_t reason = 0;
+    std::uint8_t padding = 0;
+    std::array<char, name_capacity> name{};
+};
+
+static_assert(sizeof(message_script_result) == 68);
 } // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_PROTOCOL_SCRIPT_H

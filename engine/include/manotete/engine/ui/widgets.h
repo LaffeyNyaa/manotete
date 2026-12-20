@@ -223,17 +223,17 @@ void text_reset(frame_state &frame, widget_id id);
 void scroll_reveal(frame_state &frame, widget_id id, const rect &view,
                    float content_height, const rect &item);
 
-/// The size a floating panel asks for; zero width or height fills the safe
-/// viewport instead. `margin` keeps every edge clear of the viewport border.
+/// The size a floating panel asks for; zero width or height fills the frame
+/// instead. `margin` keeps every edge clear of the frame border.
 struct panel_request {
     float width = 0.0F;
     float height = 0.0F;
     float margin = 0.0F;
 };
 
-/// A panel box centered in the frame's safe viewport (`dp_width`/`dp_height`,
-/// never the raw `viewport`), each axis capped to the request or the room the
-/// margin leaves and floored so a tiny screen still gets a usable panel.
+/// A panel box centered in the frame (`dp_width`/`dp_height`), each axis capped
+/// to the request or the room the margin leaves and floored so a tiny screen
+/// still gets a usable panel.
 rect panel_box(const frame_state &frame, const panel_request &request);
 } // namespace manotete::engine::ui
 

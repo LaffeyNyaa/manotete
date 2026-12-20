@@ -94,7 +94,6 @@ add_executable(
     src/test_ui_widgets.cpp
     src/test_utf8.cpp
     src/test_video_timeline.cpp
-    src/test_viewport_inset.cpp
     src/test_voice_gains.cpp
     src/test_voice_normalize.cpp
     src/test_voice_reverb.cpp

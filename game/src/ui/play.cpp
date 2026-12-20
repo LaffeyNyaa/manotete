@@ -67,11 +67,12 @@ bool handle_escape(core::state &game) {
 
     play::room *escape_room = core::active_play_room(game);
 
-    // A playback owns the host's room until it ends: Escape must not hide the
-    // window that carries its Stop control, but it still folds an expanded
-    // option panel first, the way it does everywhere else.
+    // An admin's playback owns the room until it ends, so Escape must not hide
+    // the window that carries its Stop control; it still folds an expanded
+    // option panel first, the way it does everywhere else. Every other player
+    // keeps the ordinary Escape path that opens the return-to-menu prompt.
     if (state.script_open && escape_room != nullptr &&
-        escape_room->script.active) {
+        escape_room->admin_logged && escape_room->script.active) {
         if (state.script_teleport_dropdown_open) {
             state.script_teleport_dropdown_open = false;
         }
@@ -320,18 +321,20 @@ void draw_play(core::state &game) {
 
     // A playback strips every layer and any half-typed line from the room's
     // players, because the script owns the room until it ends.
-    const bool script_active = core::active_play_room(game)->script.active;
+    play::room *room = core::active_play_room(game);
+    const bool script_active = room->script.active;
+    const bool room_admin = room->admin_logged;
 
     if (script_active && !state.script_was_active) {
         play::close_layers(game);
         state.chat.clear();
         clear_text_focus(frame);
 
-        // The host keeps its play-script window over the cinematic, so it can
+        // An admin keeps its play-script window over the cinematic, so it can
         // stop the playback early; every other panel and menu stays gone.
-        play::driver *host = core::active_play_driver(game);
+        play::driver *driver = core::active_play_driver(game);
 
-        if (host != nullptr && host->script_available()) {
+        if (driver != nullptr && driver->script_available() && room_admin) {
             state.script_open = true;
         }
     }
