@@ -193,7 +193,6 @@ find_package(WebP CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(CURL CONFIG REQUIRED)
 find_package(unofficial-enet CONFIG REQUIRED)
-find_package(mp3lame CONFIG REQUIRED)
 
 find_package(Vorbis CONFIG REQUIRED)
 find_package(ZLIB REQUIRED)
@@ -327,7 +326,6 @@ target_link_libraries(
     PRIVATE freetype
             WebP::webp
             unofficial::enet::enet
-            mp3lame::mp3lame
             Vorbis::vorbisfile
             Vorbis::vorbisenc
             CURL::libcurl

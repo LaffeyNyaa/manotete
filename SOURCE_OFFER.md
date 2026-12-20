@@ -7,7 +7,7 @@ into it, where the `About the Game` screen shows them, together with this file's
 source is published with each release as the release's `manotete-<version>-source.tar.xz` archive
 asset, carrying the tagged commit's tracked files with their Git LFS contents resolved to real
 files. This file records where the complete corresponding source of what the shipped binaries
-contain can be obtained, and the written offer that the licenses of those parts require.
+contain can be obtained, and the written offer that the project's license requires.
 
 ## 1. This project (GNU AGPL-3.0-or-later)
 
@@ -33,39 +33,7 @@ at the URL above:
 > <https://github.com/LaffeyNyaa/manotete/issues> naming the version shown on the game's
 > `About the Game` page. We will answer with the source archive of exactly that version.
 
-## 2. LAME 3.100 as compiled here (LGPL-2.0-only)
-
-LAME is linked statically into the desktop binaries. LGPL-2.0 §6 allows that only if one of its
-four options is taken; this project takes option (b), the written offer, which promises the
-materials of option (a) on request: the Library's complete machine-readable source including the
-changes used here, plus the `work that uses the Library` — our own source, offered in section 1
-above.
-
-- Upstream release: LAME 3.100, `lame-3.100.tar.gz` from the SourceForge `lame` project
-  (<https://lame.sourceforge.io>), the same tarball the vcpkg port downloads.
-- The five patches applied to that tarball: the four of the vcpkg port published at the baseline
-  pinned in `vcpkg.json` — `00001-msvc-upgrade-solution-up-to-vc11.patch`,
-  `add-macos-universal-config.patch`, `fix-mingw-w64-compatibility.patch` and
-  `remove_lame_init_old_from_symbol_list.patch` — plus the project's own
-  `remove-decode-on-the-fly.patch`, which keeps LAME's unused mpglib decoder out of the Windows
-  build.
-- The exact baseline commit is `5cad485d1ddb649c8fa1022bf0b3908555e6e6ba`, so the patched tree can
-  be reproduced byte for byte from the port directory at
-  <https://github.com/microsoft/vcpkg/tree/5cad485d1ddb649c8fa1022bf0b3908555e6e6ba/ports/mp3lame>
-  together with the project's overlay port under `cmake/overlay-ports/mp3lame` in the repository
-  of section 1.
-
-> Written offer, valid for at least three years from the date the binary was distributed: anyone
-> who received a binary that links LAME from us may obtain the complete machine-readable source of
-> LAME 3.100 as compiled here — the upstream tarball plus the five patches above, or the resulting
-> patched tree — by opening an issue at
-> <https://github.com/LaffeyNyaa/manotete/issues>. We will answer with an archive of it.
-
-Relinking is possible without asking for anything: the project builds from source with
-`python scripts/build.py`, which compiles the patched LAME from the same tarball and links it into
-the game, so a modified LAME can be substituted by rebuilding.
-
-## 3. Other third-party parts
+## 2. Other third-party parts
 
 The remaining linked libraries are permissively licensed (zlib, BSD-3-Clause, MIT, Apache-2.0,
 `curl`, Unlicense); their texts live in [`licenses/`](licenses/), and the `About the Game` page of each

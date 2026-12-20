@@ -373,7 +373,7 @@ bool resolve_import_target(core::state &game, import_job &job,
         editor.message.at(0) = '\0';
         spec.directory = game.data->character_dir(*character_data);
         job.owner_index = editor.character_index;
-        spec.name = "voice.mp3";
+        spec.name = "voice.ogg";
         return true;
     }
 
@@ -510,7 +510,7 @@ void start_import(core::state &game, core::dialog_kind kind,
     }
 
     const std::string_view extension =
-        kind == core::dialog_kind::CharacterPresetVoice ? "mp3" : "webp";
+        kind == core::dialog_kind::CharacterPresetVoice ? "ogg" : "webp";
 
     std::string target =
         import_target(spec.directory, spec.name,

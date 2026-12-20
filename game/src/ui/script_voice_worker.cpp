@@ -72,12 +72,12 @@ void encode_speech(voice_job &job, std::vector<std::int16_t> &pcm,
 
     // Encoding lands on a staging sibling and becomes the voice only once the
     // whole file is there: a second window that is playing this preset would
-    // otherwise read an mp3 whose header has not been written yet.
+    // otherwise read an OGG whose header has not been written yet.
     const std::string staged = engine::platform::file::temp_path(job.voice_abs);
 
     try {
-        engine::media::encode_mp3(staged, floats.data(), floats.size(),
-                                  sample_rate);
+        engine::media::encode_ogg_mono(
+            staged, {.samples = floats, .sample_rate = sample_rate}, 1U);
     } catch (...) {
         engine::platform::file::remove_quiet(staged);
         throw;

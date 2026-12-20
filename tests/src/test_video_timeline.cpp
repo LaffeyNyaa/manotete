@@ -77,9 +77,9 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
         const export_timeline timeline = build_export_timeline(
             make_plan(30,
                       {
-                          make_voice_line("a.mp3"),
+                          make_voice_line("a.ogg"),
                           make_line("abc"),
-                          make_voice_line("b.mp3", std::string(200, 'b'), 1),
+                          make_voice_line("b.ogg", std::string(200, 'b'), 1),
                       }),
             {1.234, 0.0, 2.5});
 

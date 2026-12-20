@@ -61,7 +61,7 @@ Two display notes, neither of which changes a stored byte:
 - Linked into the shipped binaries: on Windows the libraries are static (triplet
   `x64-windows-static-md`), on Linux they are static too (`x64-linux-static`), and on Android
   they are dynamic, from a custom triplet. The set is SDL 3,
-  FreeType, zlib, libWebP, LAME, dr_mp3 (vendored header), libvorbis, libogg, ENet, libcurl,
+  FreeType, zlib, libWebP, dr_mp3 (vendored header), libvorbis, libogg, ENet, libcurl,
   nlohmann-json, stb, plus the platform's TLS library — Mbed TLS on Android, OpenSSL outside
   Windows and Android.
 - Every one of them has its own text in `licenses/`, and each binary compiles the texts of the components that actually ship inside it on its
@@ -69,8 +69,8 @@ Two display notes, neither of which changes a stored byte:
   notice in a binary distribution — stored deflate-compressed and shown
   byte for byte; no package — desktop or Android — carries separate license files, and each release publishes the complete source of the same
   tag alongside the packages.
-- The complete corresponding source of the game and of the statically linked LGPL library is
-  offered in [SOURCE_OFFER.md](SOURCE_OFFER.md), which lives in the repository and in the
+- The complete corresponding source of the game is offered in
+  [SOURCE_OFFER.md](SOURCE_OFFER.md), which lives in the repository and in the
   published source of every release.
 - Shipped as an image asset: the GitHub Octicon used by the main menu's repository link,
   rasterized losslessly from the upstream SVG and tinted at draw time.
@@ -176,46 +176,6 @@ Two display notes, neither of which changes a stored byte:
   ships next to the license because the port's resolved copyright file carries both.
 - Used for: character sprite, map thumbnail and scene image decoding and encoding in the editors.
 
-## LAME 3.100 (mp3lame) — direct dependency
-
-- Upstream: <https://lame.sourceforge.io>
-- SPDX: `LGPL-2.0-only` (the version shipped by upstream, `GNU LIBRARY GENERAL PUBLIC LICENSE
-Version 2, June 1991`)
-- License file: [licenses/lame.txt](licenses/lame.txt) — 25284 bytes, SHA-256
-  `bfe4a52dc4645385f356a8e83cc54216a293e3b6f1cb4f79f5fc0277abf937fd`; upstream publishes no
-  per-file license URL for this release, so the text was taken from the `COPYING` member of the
-  release tarball `lame-3.100.tar.gz` (SourceForge `lame` project), which is the same tarball
-  vcpkg downloads, and compared with the copy in vcpkg's build tree.
-- Copyright lines, as they appear in upstream `README` (LAME's `COPYING` is the FSF license text
-  and carries no project copyright line):
-
-  > `Copyrights (c) 1999-2011 by The LAME Project`
-  > `Copyrights (c) 1999,2000,2001 by Mark Taylor`
-  > `Copyrights (c) 1998 by Michael Cheng`
-  > `Copyrights (c) 1995,1996,1997 by Michael Hipp: mpglib`
-
-- Upstream `README` also notes: "LAME uses the MPGLIB decoding engine, from the mpg123 package,
-  written by Michael Hipp" — that engine falls under the same `COPYING` terms. The project's overlay
-  port leaves it uncompiled on Windows (see the next bullet), so the shipped desktop binaries
-  contain none of it.
-- Overlay port: LAME builds through `cmake/overlay-ports/mp3lame`, which adds one project patch,
-  `remove-decode-on-the-fly.patch`, on top of the baseline port's four. LAME's on-the-fly decoding
-  — re-decoding its own output to measure ReplayGain peaks — is a path this game never enables, yet
-  the stock Windows build references it from the encoder's own translation units, dragging about
-  143 KiB of mpglib decoder into every executable. With the macro left undefined, every such
-  reference drops out and the encoding API this project uses is untouched. The overlay also fixes
-  the port's misspelled debug-library check, so no in-tree workaround is needed.
-- Compliance: LAME is linked statically into the shipped game. The LGPL requires that users be
-  able to relink with a modified library; the sources of this project and its build script
-  (`python scripts/build.py`) allow that, the license text is provided here, and the license's
-  notice requirements are met by this section.
-- Source availability, as LGPL-2.0 §6 requires: [SOURCE_OFFER.md](SOURCE_OFFER.md) lives in the
-  repository and in the published source of every release, and carries the written offer for the
-  complete machine-readable source of the library as compiled (LAME 3.100 plus the four patches of
-  the vcpkg port and the project's overlay patch), together with the offer for this project's own
-  source under AGPL-3.0 §6.
-- Used for: converting imported voice samples to MP3 in the character editor.
-
 ## dr_mp3 v0.7.4 (vendored) — direct dependency
 
 - Upstream: <https://github.com/mackron/dr_libs>
@@ -242,6 +202,7 @@ Version 2, June 1991`)
   bottom); the project no longer uses the `minimp3` vcpkg port, so that port's separate text is
   gone with it.
 - Used for: decoding MP3 files, including imported voice samples and recorded voices.
+- MP3 decoding only reads legacy files and imports; the project no longer encodes MP3.
 
 ## GitHub Octicon `mark-github-16` — image asset
 
@@ -274,8 +235,8 @@ Version 2, June 1991`)
 
   > `Copyright (c) 2002-2020 Xiph.org Foundation`
 
-- Used for: decoding OGG music at runtime and encoding imported MP3 music to OGG at Vorbis VBR
-  quality 4.
+- Used for: decoding OGG music at runtime and encoding imported voices and music (from MP3, OGG
+  and other sources) to OGG at Vorbis VBR quality 4.
 
 ## libogg 1.3.6 — transitive (via libvorbis)
 

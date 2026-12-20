@@ -151,7 +151,7 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
             REQUIRE(script.scene_add("hall", 0) == 0);
             REQUIRE(script.line_add(0, "hi") == 0);
             script_line &line = script.scenes.at(0).lines.at(0);
-            line.voice = "scripts/Story/voices/s001_l001.mp3";
+            line.voice = "scripts/Story/voices/s001_l001.ogg";
 
             line.actors.push_back(
                 {.character_id = "Yuki", .expression = "smile"});
@@ -169,7 +169,7 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
             REQUIRE(line.actors.at(0).character_id == "Hana");
             REQUIRE(map_rename(data, 0, "School").empty());
             REQUIRE(script_rename(data, 0, "Prologue").empty());
-            REQUIRE(line.voice == "scripts/Prologue/voices/s001_l001.mp3");
+            REQUIRE(line.voice == "scripts/Prologue/voices/s001_l001.ogg");
             REQUIRE_FALSE(file::exists(data.path("scripts/Story")));
         }
     }

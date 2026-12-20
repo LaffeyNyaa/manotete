@@ -9,6 +9,7 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/audio_codec.h"
 #include "manotete/engine/media/audio_format.h"
 #include "manotete/engine/media/audio_normalize.h"
 #include "manotete/engine/media/image.h"
@@ -87,27 +88,16 @@ void import_voice(import_job &job) {
     const double duration = static_cast<double>(clip.frame_count()) /
                             static_cast<double>(sample_rate);
 
+    engine::media::normalize_voice_clip(clip.samples.data(),
+                                        clip.samples.size());
+
     const std::string staged = engine::platform::file::temp_path(job.target);
-    bool written = false;
 
-    const bool source_mp3 = engine::media::detect_audio_format(job.source) ==
-                            engine::media::audio_format::Mp3;
-
-    if (source_mp3) {
-        written = engine::platform::file::copy(
-            {.source = job.source, .destination = staged});
-    } else {
-        try {
-            engine::media::encode_mp3(staged, clip.samples.data(),
-                                      clip.samples.size(), clip.sample_rate);
-
-            written = true;
-        } catch (const std::exception &) {
-            written = false;
-        }
-    }
-
-    if (!written) {
+    try {
+        engine::media::encode_ogg_mono(
+            staged, {.samples = clip.samples, .sample_rate = clip.sample_rate},
+            1U);
+    } catch (const std::exception &) {
         engine::platform::file::remove(staged);
         job.failure = engine::i18n::key::errSaveFailed;
         return;
@@ -144,7 +134,7 @@ void import_voice(import_job &job) {
     job.ok = true;
 }
 
-/// Converts a supported voice file to the line's mp3 at any length, normalized
+/// Converts a supported voice file to the line's OGG at any length, normalized
 /// to the shared reference loudness so it matches a synthesized voice. A
 /// preset voice additionally follows the character sample's size and rate
 /// rules, while a script line keeps the unrestricted custom import.
@@ -152,30 +142,10 @@ void import_voice_custom(import_job &job) {
     const bool preset_voice =
         job.kind == core::dialog_kind::CharacterPresetVoice;
 
-    const bool source_ogg = engine::media::detect_audio_format(job.source) ==
-                            engine::media::audio_format::Ogg;
-
     engine::media::clip clip;
 
     try {
-        if (source_ogg) {
-            const engine::media::stereo_clip stereo =
-                engine::media::decode_ogg_stereo(job.source, 0);
-
-            const std::size_t frames = stereo.frame_count();
-
-            clip.sample_rate = stereo.sample_rate;
-            clip.samples.resize(frames);
-
-            for (std::size_t index = 0; index < frames; ++index) {
-                clip.samples.at(index) =
-                    (stereo.samples.at(index * 2U) +
-                     stereo.samples.at((index * 2U) + 1U)) *
-                    0.5F;
-            }
-        } else {
-            clip = engine::media::decode(job.source);
-        }
+        clip = engine::media::decode(job.source);
     } catch (const std::exception &) {
         job.failure = engine::i18n::key::errVoiceUnreadable;
         return;
@@ -197,8 +167,9 @@ void import_voice_custom(import_job &job) {
     const std::string staged = engine::platform::file::temp_path(job.target);
 
     try {
-        engine::media::encode_mp3(staged, clip.samples.data(),
-                                  clip.samples.size(), clip.sample_rate);
+        engine::media::encode_ogg_mono(
+            staged, {.samples = clip.samples, .sample_rate = clip.sample_rate},
+            1U);
     } catch (const std::exception &) {
         engine::platform::file::remove(staged);
         job.failure = engine::i18n::key::errSaveFailed;
@@ -232,10 +203,8 @@ void import_music(import_job &job) {
     const engine::media::audio_format format =
         engine::media::detect_audio_format(job.source);
 
-    const bool source_ogg = format == engine::media::audio_format::Ogg;
-    const bool source_mp3 = format == engine::media::audio_format::Mp3;
-
-    if (!source_ogg && !source_mp3) {
+    if (format != engine::media::audio_format::Ogg &&
+        format != engine::media::audio_format::Mp3) {
         job.failure = engine::i18n::key::errMusicSpec;
         return;
     }
@@ -250,38 +219,22 @@ void import_music(import_job &job) {
 
     const std::string staged = engine::platform::file::temp_path(job.target);
 
-    if (source_ogg) {
-        try {
-            job.gain = engine::media::ogg_loudness_gain(job.source);
-        } catch (const std::exception &) {
-            job.failure = engine::i18n::key::errMusicSpec;
-            return;
-        }
-
-        if (!engine::platform::file::copy(
-                {.source = job.source, .destination = staged})) {
-            engine::platform::file::remove(staged);
-            job.failure = engine::i18n::key::errSaveFailed;
-            return;
-        }
-
-        if (!commit_import(staged, job.target)) {
-            job.failure = engine::i18n::key::errSaveFailed;
-            return;
-        }
-
-        job.ok = true;
-        return;
-    }
-
     engine::media::stereo_clip clip;
 
     try {
-        clip = engine::media::decode_mp3_stereo(job.source, 0);
+        clip = engine::media::audio_detail::decode_music_stereo(job.source, 0);
     } catch (const std::exception &) {
         job.failure = engine::i18n::key::errMusicSpec;
         return;
     }
+
+    if (clip.samples.empty() || clip.sample_rate <= 0) {
+        job.failure = engine::i18n::key::errMusicSpec;
+        return;
+    }
+
+    engine::media::normalize_voice_clip(clip.samples.data(),
+                                        clip.samples.size());
 
     try {
         engine::media::encode_ogg(staged, clip, 1U);
@@ -291,13 +244,7 @@ void import_music(import_job &job) {
         return;
     }
 
-    try {
-        job.gain = engine::media::ogg_loudness_gain(staged);
-    } catch (const std::exception &) {
-        engine::platform::file::remove(staged);
-        job.failure = engine::i18n::key::errMusicSpec;
-        return;
-    }
+    job.gain = 1.0F;
 
     if (!commit_import(staged, job.target)) {
         job.failure = engine::i18n::key::errSaveFailed;

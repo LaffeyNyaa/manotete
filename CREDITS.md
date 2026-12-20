@@ -7,8 +7,7 @@ statements, version numbers, copyright lines and license texts are in
 Manotete itself is Copyright (C) 2026 LaffeyNyaa and is licensed under the GNU
 Affero General Public License, version 3 or (at your option) any later version;
 see [NOTICE.txt](NOTICE.txt) and [LICENSE.txt](LICENSE.txt). The source offer
-that the AGPL and the LGPL require ships as
-[SOURCE_OFFER.md](SOURCE_OFFER.md).
+that the AGPL requires ships as [SOURCE_OFFER.md](SOURCE_OFFER.md).
 
 Desktop builds link the runtime libraries statically into the shipped binaries;
 Android builds link them dynamically. The build tooling runs only on the
@@ -21,22 +20,21 @@ inside each build, together with the written offer of [SOURCE_OFFER.md](SOURCE_O
 
 ## Runtime libraries (shipped)
 
-| Library       | Upstream                               | License                    | Used for                                   |
-| ------------- | -------------------------------------- | -------------------------- | ------------------------------------------ |
-| SDL           | https://www.libsdl.org                 | zlib, BSD-3-Clause, SunPro | windowing, input, audio output             |
-| FreeType      | https://www.freetype.org               | FTL or GPL-2.0-or-later    | font loading and glyph rasterization       |
-| zlib          | https://www.zlib.net                   | zlib                       | compression and ZIP containers             |
-| libWebP       | https://github.com/webmproject/libwebp | BSD-3-Clause               | character sprite and scene image codec     |
-| LAME          | https://lame.sourceforge.io            | LGPL-2.0-only              | MP3 encoding for imported voice samples    |
-| dr_mp3        | https://github.com/mackron/dr_libs     | Unlicense                  | MP3 decoding for voices and recordings     |
-| libvorbis     | https://github.com/xiph/vorbis         | BSD-3-Clause               | OGG music decoding and encoding            |
-| libogg        | https://www.xiph.org/ogg               | BSD-3-Clause               | Ogg container layer (via libvorbis)        |
-| ENet          | https://github.com/lsalzman/enet       | MIT                        | multiplayer UDP networking                 |
-| libcurl       | https://curl.se                        | curl, ISC                  | HTTPS transport for the online speech APIs |
-| Mbed TLS      | https://github.com/Mbed-TLS/mbedtls    | Apache-2.0                 | TLS for libcurl on Android                 |
-| OpenSSL       | https://www.openssl.org                | Apache-2.0                 | TLS for libcurl on Linux                   |
-| nlohmann-json | https://github.com/nlohmann/json       | MIT                        | settings, character/map data, localization |
-| stb           | https://github.com/nothings/stb        | MIT or Unlicense           | small image and utility helpers            |
+| Library       | Upstream                               | License                    | Used for                                             |
+| ------------- | -------------------------------------- | -------------------------- | ---------------------------------------------------- |
+| SDL           | https://www.libsdl.org                 | zlib, BSD-3-Clause, SunPro | windowing, input, audio output                       |
+| FreeType      | https://www.freetype.org               | FTL or GPL-2.0-or-later    | font loading and glyph rasterization                 |
+| zlib          | https://www.zlib.net                   | zlib                       | compression and ZIP containers                       |
+| libWebP       | https://github.com/webmproject/libwebp | BSD-3-Clause               | character sprite and scene image codec               |
+| dr_mp3        | https://github.com/mackron/dr_libs     | Unlicense                  | MP3 decoding for legacy voices, recordings and music |
+| libvorbis     | https://github.com/xiph/vorbis         | BSD-3-Clause               | OGG music decoding and encoding                      |
+| libogg        | https://www.xiph.org/ogg               | BSD-3-Clause               | Ogg container layer (via libvorbis)                  |
+| ENet          | https://github.com/lsalzman/enet       | MIT                        | multiplayer UDP networking                           |
+| libcurl       | https://curl.se                        | curl, ISC                  | HTTPS transport for the online speech APIs           |
+| Mbed TLS      | https://github.com/Mbed-TLS/mbedtls    | Apache-2.0                 | TLS for libcurl on Android                           |
+| OpenSSL       | https://www.openssl.org                | Apache-2.0                 | TLS for libcurl on Linux                             |
+| nlohmann-json | https://github.com/nlohmann/json       | MIT                        | settings, character/map data, localization           |
+| stb           | https://github.com/nothings/stb        | MIT or Unlicense           | small image and utility helpers                      |
 
 The main menu's repository link uses the official `mark-github-16` Octicon from
 <https://github.com/primer/octicons> (MIT), rasterized to WebP without changing its path.

@@ -72,16 +72,16 @@ TEST_CASE("names fold and packages resolve names", "[data][names][package]") {
 
         auto *greeting = data.characters().at(0).preset_add();
         greeting->name = "hello";
-        greeting->voice = "characters/Yuki/presets/hello.mp3";
+        greeting->voice = "characters/Yuki/presets/hello.ogg";
         REQUIRE(data.character_save(data.characters().at(0)));
-        write_file(data.path("characters/Yuki/presets/hello.mp3"), "voice");
+        write_file(data.path("characters/Yuki/presets/hello.ogg"), "voice");
         REQUIRE(character_rename(data, 0, "Hina").empty());
 
         REQUIRE(data.characters().at(0).presets.at(0).voice ==
-                "characters/Hina/presets/hello.mp3");
+                "characters/Hina/presets/hello.ogg");
 
         REQUIRE_FALSE(
-            file::exists(data.path("characters/Yuki/presets/hello.mp3")));
+            file::exists(data.path("characters/Yuki/presets/hello.ogg")));
 
         REQUIRE(map_rename(data, 0, "Sala").empty());
         REQUIRE(map_rename(data, 1, "SALA") == i18n_keys::errNameDuplicateMap);

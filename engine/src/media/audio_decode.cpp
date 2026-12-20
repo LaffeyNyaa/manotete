@@ -176,4 +176,20 @@ clip decode(const std::string &path, int sample_rate) {
     result.sample_rate = rate;
     return result;
 }
+
+namespace audio_detail {
+stereo_clip decode_music_stereo(const std::string &path, int sample_rate) {
+    const audio_format format = detect_audio_format(path);
+
+    if (format == audio_format::Ogg) {
+        return decode_ogg_stereo(path, sample_rate);
+    }
+
+    if (format == audio_format::Mp3) {
+        return decode_mp3_stereo(path, sample_rate);
+    }
+
+    throw std::runtime_error("unsupported music format");
+}
+} // namespace audio_detail
 } // namespace manotete::engine::media

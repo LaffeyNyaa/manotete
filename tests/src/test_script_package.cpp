@@ -33,7 +33,7 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
         const std::string &source_dir = source_temp.path();
         const std::string &target_dir = target_temp.path();
         const std::string package_path = source_dir + "/story.manotetescript";
-        const std::string voice_rel = "scripts/Story/voices/s001_l001.mp3";
+        const std::string voice_rel = "scripts/Story/voices/s001_l001.ogg";
 
         {
             store source(source_dir);

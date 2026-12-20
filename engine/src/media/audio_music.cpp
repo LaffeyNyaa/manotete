@@ -2,21 +2,66 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <span>
 #include <string>
+#include <thread>
 #include <utility>
 
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/background_task_set.h"
 #include "manotete/engine/media/audio_codec.h"
+#include "manotete/engine/media/audio_format.h"
 #include "manotete/engine/media/audio_state.h"
 
 namespace manotete::engine::media::audio_detail {
+std::uint64_t write_music_frames(const std::shared_ptr<music_ring> &stream,
+                                 std::span<const float> interleaved,
+                                 std::uint64_t write) {
+    const std::size_t capacity = stream->capacity();
+    const std::size_t total = interleaved.size() / 2U;
+
+    std::size_t done = 0;
+
+    while (done < total && !stream->cancel.load(std::memory_order_acquire)) {
+        const std::uint64_t used =
+            write - stream->read.load(std::memory_order_acquire);
+
+        const std::size_t available =
+            used >= capacity ? 0U : capacity - static_cast<std::size_t>(used);
+
+        if (available == 0U) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            continue;
+        }
+
+        const std::size_t chunk = std::min(total - done, available);
+
+        for (std::size_t frame = 0; frame < chunk; ++frame) {
+            const auto slot =
+                static_cast<std::size_t>((write + frame) % capacity);
+
+            const std::span<const float> input =
+                interleaved.subspan((done + frame) * 2U, 2U);
+
+            stream->data.at(slot * 2U) = input.front();
+
+            stream->data.at((slot * 2U) + 1U) = input.subspan(1U).front();
+        }
+
+        done += chunk;
+        write += chunk;
+        stream->write.store(write, std::memory_order_release);
+    }
+
+    return write;
+}
+
 namespace {
 /// One resampled stereo frame from the ring.
 struct stereo_frame {
@@ -97,9 +142,15 @@ void start_music_decoder(audio_state &state,
                          const std::shared_ptr<music_ring> &stream,
                          const std::string &path) {
     const auto source = std::make_shared<const std::string>(path);
+    const bool mp3 = detect_audio_format(path) == audio_format::Mp3;
 
-    if (state.music_decoders.start(
-            [ring = stream, source] { stream_ogg_music(ring, *source); })) {
+    if (state.music_decoders.start([ring = stream, source, mp3] {
+            if (mp3) {
+                stream_mp3_music(ring, *source);
+            } else {
+                stream_ogg_music(ring, *source);
+            }
+        })) {
         return;
     }
 

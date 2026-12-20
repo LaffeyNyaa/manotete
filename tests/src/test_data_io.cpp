@@ -42,7 +42,7 @@ TEST_CASE("data round trips through the user directory", "[data_io]") {
         preset *greeting = created.preset_add();
         greeting->name = "打招呼";
         greeting->text = "你好。";
-        greeting->voice = "characters/雪乃/presets/greeting.mp3";
+        greeting->voice = "characters/雪乃/presets/greeting.ogg";
         std::ignore = user_store.character_save(created);
 
         store reopened(user_dir);
@@ -53,7 +53,7 @@ TEST_CASE("data round trips through the user directory", "[data_io]") {
         REQUIRE(loaded.expressions.at(0).sprite == "sprites/normal.webp");
 
         REQUIRE(loaded.presets.at(0).voice ==
-                "characters/雪乃/presets/greeting.mp3");
+                "characters/雪乃/presets/greeting.ogg");
 
         const std::string fallback = localized(i18n_keys::characterNew);
         REQUIRE_FALSE(file::exists(reopened.path("characters/" + fallback)));

@@ -38,4 +38,4 @@ python scripts/build.py [--msvc|--clang|--gcc|--android] [--debug|--release] [--
 
 ## 许可证
 
-Manotete 以 GNU Affero 通用公共许可证第 3 版或更新版本（AGPL-3.0-or-later）授权，见 [`LICENSE.txt`](LICENSE.txt)。第三方组件及其完整的许可证文本列于 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) 与 [`licenses/`](licenses/)，简要致谢见 [`CREDITS.md`](CREDITS.md)；AGPL/LGPL 源码的书面要约见 [`SOURCE_OFFER.md`](SOURCE_OFFER.md)。
+Manotete 以 GNU Affero 通用公共许可证第 3 版或更新版本（AGPL-3.0-or-later）授权，见 [`LICENSE.txt`](LICENSE.txt)。第三方组件及其完整的许可证文本列于 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) 与 [`licenses/`](licenses/)，简要致谢见 [`CREDITS.md`](CREDITS.md)；AGPL 源码的书面要约见 [`SOURCE_OFFER.md`](SOURCE_OFFER.md)。

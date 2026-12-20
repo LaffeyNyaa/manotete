@@ -81,7 +81,7 @@ struct license_row {
 /// this project's own prose, folded only while it is drawn. Build-time tools
 /// never reach the player's binary, so they live in THIRD_PARTY_NOTICES.md
 /// alone.
-constexpr std::array<license_row, 18> license_rows = {
+constexpr std::array<license_row, 17> license_rows = {
     {
         {
             .key = i18n::key::aboutManotete,
@@ -109,11 +109,6 @@ constexpr std::array<license_row, 18> license_rows = {
             .key = i18n::key::aboutWebp,
             .spdx = "BSD-3-Clause",
             .file = "libwebp.txt",
-        },
-        {
-            .key = i18n::key::aboutLame,
-            .spdx = "LGPL-2.0-only",
-            .file = "lame.txt",
         },
         {
             .key = i18n::key::aboutVorbis,

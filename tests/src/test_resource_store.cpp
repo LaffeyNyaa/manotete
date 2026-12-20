@@ -79,7 +79,7 @@ TEST_CASE("resource accounting, cache trust and index lookups",
 
     const int idx = store
                         .add(std::as_bytes(std::span(digest)), sz,
-                             static_cast<net::resource_kind>(1), 0, "voice.mp3")
+                             static_cast<net::resource_kind>(1), 0, "voice.ogg")
                         .value_or(-1);
 
     bool done = false;
@@ -139,9 +139,9 @@ TEST_CASE("resource accounting, cache trust and index lookups",
     REQUIRE(deliver(reloaded, static_cast<int>(changed), after));
 
     REQUIRE(reloaded.cache_file(std::as_bytes(std::span(fresh)),
-                                "characters/a/voice.mp3") ==
+                                "characters/a/voice.ogg") ==
             reloaded.cache_file(std::as_bytes(std::span(fresh)),
-                                "characters/b/voice.mp3"));
+                                "characters/b/voice.ogg"));
 
     const std::string stored = "stored character";
     const std::string sprite = temp.path() + "/characters/hiro/sprite.png";

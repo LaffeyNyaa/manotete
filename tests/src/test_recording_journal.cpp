@@ -52,7 +52,7 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
         chat.chat.text = "hello";
         recording::event voice;
         voice.kind = recording::event_kind::Voice;
-        voice.voice.file = "v001.mp3";
+        voice.voice.file = "v001.ogg";
 
         const std::vector<std::string> lines = {
             recording::encode_event(chat),

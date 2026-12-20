@@ -355,7 +355,7 @@ struct recorder::impl {
         job->utterance = message.utterance;
         job->sample_rate = assembly.sample_rate;
         job->start_ms = assembly.start_ms;
-        job->file = std::to_string(voice_counter++) + ".mp3";
+        job->file = std::to_string(voice_counter++) + ".ogg";
 
         journal->submit([this, job] { run_voice(*job); });
     }
@@ -500,9 +500,13 @@ struct recorder::impl {
                 job.samples.data(), job.samples.size(),
                 static_cast<int>(job.sample_rate));
 
-            engine::media::encode_mp3(path, decoded.samples.data(),
-                                      decoded.frame_count(),
-                                      decoded.sample_rate);
+            engine::media::encode_ogg_mono(
+                path,
+                {
+                    .samples = decoded.samples,
+                    .sample_rate = decoded.sample_rate,
+                },
+                1U);
 
             recorder_detail::encoded_voice result;
             result.time_ms = SDL_GetTicks() - start_ticks;

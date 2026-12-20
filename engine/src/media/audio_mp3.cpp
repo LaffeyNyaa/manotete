@@ -1,3 +1,4 @@
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -12,7 +13,6 @@
 #define DR_MP3_IMPLEMENTATION
 #define DR_MP3_NO_STDIO
 #include <dr_mp3/dr_mp3.h>
-#include <lame/lame.h>
 
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_pcm.h"
@@ -21,10 +21,6 @@
 namespace manotete::engine::media {
 namespace {
 constexpr std::size_t stereo_channels = 2U;
-
-struct lame_closer {
-    void operator()(lame_global_flags *flags) const { lame_close(flags); }
-};
 
 struct drmp3_closer {
     void operator()(drmp3 *decoder) const { drmp3_uninit(decoder); }
@@ -108,6 +104,80 @@ std::vector<float> decode_mp3(const std::string &path, int target_rate,
     *out_rate = decoded.rate;
     return samples;
 }
+
+void stream_mp3_music(const std::shared_ptr<music_ring> &stream,
+                      const std::string &path) {
+    const std::vector<std::uint8_t> data = platform::file::read(path);
+
+    if (data.empty()) {
+        stream->failed.store(true, std::memory_order_release);
+        stream->ended.store(true, std::memory_order_release);
+        return;
+    }
+
+    drmp3 source{};
+
+    if (drmp3_init_memory(&source, data.data(), data.size(), nullptr) == 0) {
+        stream->failed.store(true, std::memory_order_release);
+        stream->ended.store(true, std::memory_order_release);
+        return;
+    }
+
+    const std::unique_ptr<drmp3, drmp3_closer> owner{&source};
+
+    if (source.sampleRate == 0 || source.channels == 0) {
+        stream->failed.store(true, std::memory_order_release);
+        stream->ended.store(true, std::memory_order_release);
+        return;
+    }
+
+    stream->sample_rate.store(static_cast<int>(source.sampleRate),
+                              std::memory_order_release);
+
+    const std::size_t channels = source.channels;
+    const std::size_t right = channels > 1U ? 1U : 0U;
+    constexpr std::size_t chunk_frames = 1024U;
+    std::vector<float> chunk(chunk_frames * channels);
+    std::vector<float> interleaved(chunk_frames * stereo_channels);
+    std::uint64_t write = 0U;
+
+    while (!stream->cancel.load(std::memory_order_acquire)) {
+        const auto got = static_cast<std::size_t>(
+            drmp3_read_pcm_frames_f32(&source, chunk_frames, chunk.data()));
+
+        if (got == 0U) {
+            if (stream->loop.load(std::memory_order_acquire)) {
+                if (drmp3_seek_to_pcm_frame(&source, 0) == 0) {
+                    stream->failed.store(true, std::memory_order_release);
+                    stream->ended.store(true, std::memory_order_release);
+                    break;
+                }
+
+                continue;
+            }
+
+            stream->ended.store(true, std::memory_order_release);
+            break;
+        }
+
+        interleaved.resize(got * stereo_channels);
+
+        for (std::size_t frame = 0; frame < got; ++frame) {
+            const std::size_t base = frame * channels;
+            interleaved.at(frame * stereo_channels) = chunk.at(base);
+
+            interleaved.at((frame * stereo_channels) + 1U) =
+                chunk.at(base + right);
+        }
+
+        write = write_music_frames(stream, std::span<const float>{interleaved},
+                                   write);
+
+        if (stream->cancel.load(std::memory_order_acquire)) {
+            break;
+        }
+    }
+}
 } // namespace audio_detail
 
 stereo_clip decode_mp3_stereo(const std::string &path, int sample_rate) {
@@ -124,70 +194,5 @@ stereo_clip decode_mp3_stereo(const std::string &path, int sample_rate) {
     result.samples = std::move(decoded.samples);
     result.sample_rate = decoded.rate;
     return result;
-}
-
-void encode_mp3(const std::string &path, const float *samples,
-                std::size_t frame_count, int sample_rate) {
-    if (samples == nullptr || frame_count == 0 || sample_rate <= 0) {
-        throw std::runtime_error("invalid mp3 input");
-    }
-
-    const std::unique_ptr<lame_global_flags, lame_closer> flags(lame_init());
-
-    if (flags == nullptr) {
-        throw std::runtime_error("cannot initialize the mp3 encoder");
-    }
-
-    lame_set_in_samplerate(flags.get(), sample_rate);
-    lame_set_num_channels(flags.get(), 1);
-    lame_set_brate(flags.get(), 128);
-    lame_set_quality(flags.get(), 2);
-    lame_set_VBR(flags.get(), vbr_off);
-
-    if (lame_init_params(flags.get()) < 0) {
-        throw std::runtime_error("cannot configure the mp3 encoder");
-    }
-
-    const std::size_t capacity = (frame_count * 2) + 16384;
-    std::vector<unsigned char> output(capacity);
-    const std::span<const float> view{samples, frame_count};
-    const std::span<unsigned char> out{output};
-
-    std::size_t written = 0;
-    const std::size_t chunk = 4096;
-
-    for (std::size_t offset = 0; offset < frame_count; offset += chunk) {
-        const std::size_t remaining = frame_count - offset;
-
-        const int count =
-            static_cast<int>(remaining < chunk ? remaining : chunk);
-
-        // lame_encode_buffer_float wants the -32768..32767 range and turned the
-        // normalized samples into digitally silent voice.
-        const int encoded = lame_encode_buffer_ieee_float(
-            flags.get(), view.subspan(offset).data(),
-            view.subspan(offset).data(), count, out.subspan(written).data(),
-            static_cast<int>(capacity - written));
-
-        if (encoded < 0) {
-            throw std::runtime_error("mp3 encoding failed");
-        }
-
-        written += static_cast<std::size_t>(encoded);
-    }
-
-    const int flushed =
-        lame_encode_flush(flags.get(), out.subspan(written).data(),
-                          static_cast<int>(capacity - written));
-
-    if (flushed < 0) {
-        throw std::runtime_error("mp3 encoding failed");
-    }
-
-    written += static_cast<std::size_t>(flushed);
-
-    if (!platform::file::write(path, output.data(), written)) {
-        throw std::runtime_error("failed to write " + path);
-    }
 }
 } // namespace manotete::engine::media

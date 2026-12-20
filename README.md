@@ -38,4 +38,4 @@ The local inference module is unfinished and hosts only the Hy-MT2 translation m
 
 ## License
 
-Manotete is licensed under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later); see [`LICENSE.txt`](LICENSE.txt). Third-party components and their exact license texts are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`licenses/`](licenses/), with brief acknowledgements in [`CREDITS.md`](CREDITS.md); the written offer for AGPL/LGPL sources is in [`SOURCE_OFFER.md`](SOURCE_OFFER.md).
+Manotete is licensed under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later); see [`LICENSE.txt`](LICENSE.txt). Third-party components and their exact license texts are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`licenses/`](licenses/), with brief acknowledgements in [`CREDITS.md`](CREDITS.md); the written offer for AGPL sources is in [`SOURCE_OFFER.md`](SOURCE_OFFER.md).

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/audio_codec.h"
 #include "manotete/engine/media/voice_reverb.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/play/voice_rules.h"
@@ -95,8 +96,9 @@ void start_line(soundtrack_mixer &mixer, const export_plan &plan,
 
         if (!mixer.music_path.empty()) {
             try {
-                mixer.music_clip = engine::media::decode_ogg_stereo(
-                    mixer.music_path, export_audio_rate);
+                mixer.music_clip =
+                    engine::media::audio_detail::decode_music_stereo(
+                        mixer.music_path, export_audio_rate);
             } catch (const std::exception &) {
                 throw std::runtime_error("cannot decode music: " +
                                          mixer.music_path);

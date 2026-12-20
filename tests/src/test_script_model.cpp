@@ -65,7 +65,7 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
 
         line.music_id = "bgm";
         line.voice_ready = true;
-        line.voice = "scripts/script_001/voices/s001_l001.mp3";
+        line.voice = "scripts/script_001/voices/s001_l001.ogg";
 
         line.actors.push_back(
             {.character_id = actor.id, .expression = "smile"});
@@ -77,7 +77,7 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
             "scenes/hall.webp",
             "music/bgm.ogg",
             "sprites/smile.webp",
-            "scripts/script_001/voices/s001_l001.mp3",
+            "scripts/script_001/voices/s001_l001.ogg",
         };
 
         REQUIRE(data::script_assets(script, user_store) == assets);

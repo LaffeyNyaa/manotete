@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -31,6 +32,14 @@ struct stereo_hz {
     double right = 0.0;
 };
 
+/// One channel of a sample buffer, bundled so a stereo and a mono clip cannot
+/// be traded at a call.
+struct sample_view {
+    std::span<const float> samples;
+    std::size_t step = 1U;
+    std::size_t offset = 0U;
+};
+
 std::vector<float> make_sine(const stereo_hz &hz) {
     std::vector<float> samples(frames * 2U);
 
@@ -48,16 +57,31 @@ std::vector<float> make_sine(const stereo_hz &hz) {
     return samples;
 }
 
-double correlation(const stereo_clip &decoded,
-                   const std::vector<float> &source) {
-    const std::size_t count = std::min(decoded.frame_count(), frames);
+double correlation(const sample_view &decoded, const sample_view &source) {
+    const std::size_t decoded_count =
+        decoded.samples.size() > decoded.offset
+            ? (decoded.samples.size() - decoded.offset) / decoded.step
+            : 0U;
+
+    const std::size_t source_count =
+        source.samples.size() > source.offset
+            ? (source.samples.size() - source.offset) / source.step
+            : 0U;
+
+    const std::size_t count = std::min(decoded_count, source_count);
     double product = 0.0;
     double decoded_energy = 0.0;
     double source_energy = 0.0;
 
     for (std::size_t frame = 0; frame < count; ++frame) {
-        const double decoded_value = decoded.samples.at(frame * 2U);
-        const double source_value = source.at(frame * 2U);
+        const double decoded_value =
+            decoded.samples.subspan(decoded.offset + (frame * decoded.step), 1U)
+                .front();
+
+        const double source_value =
+            source.samples.subspan(source.offset + (frame * source.step), 1U)
+                .front();
+
         product += decoded_value * source_value;
         decoded_energy += decoded_value * decoded_value;
         source_energy += source_value * source_value;
@@ -93,7 +117,7 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
     const std::string not_ogg =
         file::join({.directory = directory, .name = "not_ogg.ogg"});
 
-    SECTION("ogg and mp3 round trips keep the source and its loudness") {
+    SECTION("an ogg round trip keeps the source and its loudness") {
         const std::string ogg =
             file::join({.directory = directory, .name = "roundtrip.ogg"});
 
@@ -103,7 +127,9 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
         const stereo_clip decoded = decode_ogg_stereo(ogg, 0);
         REQUIRE(decoded.sample_rate == rate);
         REQUIRE(decoded.frame_count() >= frames - 4U);
-        REQUIRE(correlation(decoded, source) > 0.9);
+
+        REQUIRE(correlation({.samples = decoded.samples, .step = 2U},
+                            {.samples = source, .step = 2U}) > 0.9);
 
         const std::size_t count = std::min(decoded.frame_count(), frames);
         double difference = 0.0;
@@ -123,21 +149,58 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
         REQUIRE(file::write_text(not_ogg, "not an ogg stream"));
         REQUIRE_THROWS_AS(decode_ogg_stereo(not_ogg, 0), std::runtime_error);
         REQUIRE_THROWS_AS(ogg_loudness_gain(not_ogg), std::runtime_error);
+    }
 
-        const std::vector<float> mono =
+    SECTION("mono samples become an ogg both decoders can read") {
+        const std::string mono_ogg =
+            file::join({.directory = directory, .name = "mono.ogg"});
+
+        const std::vector<float> stereo =
             make_sine({.left = 440.0, .right = 440.0});
 
-        const std::string mp3 =
-            file::join({.directory = directory, .name = "roundtrip.mp3"});
+        std::vector<float> mono(frames);
 
-        encode_mp3(mp3, mono.data(), frames, rate);
-        const stereo_clip compressed = decode_mp3_stereo(mp3, 0);
-        REQUIRE(compressed.sample_rate == rate);
+        for (std::size_t frame = 0; frame < frames; ++frame) {
+            mono.at(frame) = stereo.at(frame * 2U);
+        }
 
-        REQUIRE(loudness_gain(compressed.samples.data(),
-                              compressed.samples.size()) > 0.9F);
+        encode_ogg_mono(mono_ogg, {.samples = mono, .sample_rate = rate},
+                        serial);
 
-        REQUIRE_THROWS_AS(decode_mp3_stereo(not_ogg, 0), std::runtime_error);
+        const clip decoded_mono = decode(mono_ogg);
+        REQUIRE(decoded_mono.sample_rate == rate);
+        REQUIRE(decoded_mono.frame_count() >= frames - 4U);
+
+        REQUIRE(correlation({.samples = decoded_mono.samples},
+                            {.samples = mono}) > 0.9);
+
+        const stereo_clip decoded_stereo = decode_ogg_stereo(mono_ogg, 0);
+        REQUIRE(decoded_stereo.sample_rate == rate);
+        REQUIRE(decoded_stereo.frame_count() >= frames - 4U);
+
+        REQUIRE(correlation({.samples = decoded_stereo.samples, .step = 2U},
+                            {.samples = mono}) > 0.9);
+
+        REQUIRE(
+            correlation(
+                {.samples = decoded_stereo.samples, .step = 2U, .offset = 1U},
+                {.samples = mono}) > 0.9);
+
+        const std::string silent =
+            file::join({.directory = directory, .name = "silent.ogg"});
+
+        const std::vector<float> quiet(frames, 0.0F);
+
+        encode_ogg_mono(silent, {.samples = quiet, .sample_rate = rate},
+                        serial + 1U);
+
+        const clip decoded_silence = decode(silent);
+        REQUIRE(decoded_silence.sample_rate == rate);
+        REQUIRE(decoded_silence.frame_count() >= frames - 4U);
+
+        for (const float value : decoded_silence.samples) {
+            REQUIRE(std::fabs(value) < 1e-3F);
+        }
     }
 
     manotete::tests::remove_temp_dir(directory);

@@ -1,6 +1,5 @@
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -10,7 +9,6 @@
 #include <span>
 #include <stdexcept>
 #include <string>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -21,6 +19,7 @@
 
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_codec.h"
+#include "manotete/engine/media/audio_format.h"
 #include "manotete/engine/media/audio_pcm.h"
 #include "manotete/engine/platform/file.h"
 
@@ -306,6 +305,21 @@ float ogg_loudness_gain(const std::string &path) {
 }
 
 double music_length_seconds(const std::string &path) {
+    if (detect_audio_format(path) == audio_format::Mp3) {
+        try {
+            const stereo_clip clip = decode_mp3_stereo(path, 0);
+
+            if (clip.sample_rate <= 0 || clip.frame_count() == 0U) {
+                return 0.0;
+            }
+
+            return static_cast<double>(clip.frame_count()) /
+                   static_cast<double>(clip.sample_rate);
+        } catch (const std::exception &) {
+            return 0.0;
+        }
+    }
+
     const std::unique_ptr<ogg_stream> stream = try_open_ogg(path);
 
     if (stream == nullptr) {
@@ -588,6 +602,25 @@ void encode_ogg(const std::string &path, const stereo_clip &source,
     }
 }
 
+void encode_ogg_mono(const std::string &path, const mono_pcm &source,
+                     unsigned int serial) {
+    if (source.samples.empty() || source.sample_rate <= 0) {
+        throw std::runtime_error("invalid ogg input");
+    }
+
+    stereo_clip clip;
+    clip.samples.resize(source.samples.size() * 2U);
+    clip.sample_rate = source.sample_rate;
+
+    for (std::size_t frame = 0; frame < source.samples.size(); ++frame) {
+        const float value = source.samples.subspan(frame, 1U).front();
+        clip.samples.at(frame * 2U) = value;
+        clip.samples.at((frame * 2U) + 1U) = value;
+    }
+
+    encode_ogg(path, clip, serial);
+}
+
 namespace audio_detail {
 void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
                       const std::string &path) {
@@ -610,7 +643,7 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
     stream->sample_rate.store(info->rate, std::memory_order_release);
 
     const std::size_t right_channel = info->channels > 1 ? 1U : 0U;
-    const std::size_t capacity = stream->capacity();
+    std::vector<float> interleaved;
     std::uint64_t write = 0U;
     float **planes = nullptr;
 
@@ -644,16 +677,6 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
 
         const auto count = static_cast<std::size_t>(read);
 
-        while (!stream->cancel.load(std::memory_order_acquire) &&
-               write - stream->read.load(std::memory_order_acquire) + count >
-                   capacity) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        }
-
-        if (stream->cancel.load(std::memory_order_acquire)) {
-            break;
-        }
-
         const std::span<float *> rows{planes,
                                       static_cast<std::size_t>(info->channels)};
 
@@ -662,16 +685,18 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
         const std::span<const float> right{
             rows.subspan(right_channel, 1).front(), count};
 
-        for (std::size_t frame = 0; frame < count; ++frame) {
-            const auto slot =
-                static_cast<std::size_t>((write + frame) % capacity);
+        interleaved.resize(count * 2U);
 
-            stream->data.at(slot * 2U) = left.subspan(frame, 1).front();
-            stream->data.at((slot * 2U) + 1U) = right.subspan(frame, 1).front();
+        for (std::size_t frame = 0; frame < count; ++frame) {
+            interleaved.at(frame * 2U) = left.subspan(frame, 1).front();
+            interleaved.at((frame * 2U) + 1U) = right.subspan(frame, 1).front();
         }
 
-        write += count;
-        stream->write.store(write, std::memory_order_release);
+        write = write_music_frames(stream, interleaved, write);
+
+        if (stream->cancel.load(std::memory_order_acquire)) {
+            break;
+        }
     }
 }
 } // namespace audio_detail

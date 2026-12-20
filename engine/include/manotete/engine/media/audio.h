@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -46,10 +47,9 @@ stereo_clip decode_ogg_stereo(const std::string &path, int sample_rate);
 /// Throws std::runtime_error on failure.
 float ogg_loudness_gain(const std::string &path);
 
-/// The play time of an OGG music file in seconds, or zero when it cannot be
-/// determined. Only the stream headers are read, so a caller that needs to know
-/// how long a track lasts does not decode it. Map music is always stored as
-/// OGG, which is why no other container is read here.
+/// The play time of a music file in seconds, or zero when it cannot be
+/// determined. OGG answers from its stream headers; a legacy MP3 is decoded to
+/// count its frames, because dr_mp3 exposes no header-only length.
 double music_length_seconds(const std::string &path);
 
 /// Decodes an MP3 file to interleaved stereo for format conversion, resampled
@@ -91,10 +91,17 @@ void to_pcm16(const float *samples, std::size_t count, std::int16_t *out);
 /// chunks and recordings carry; an empty clip yields no samples.
 std::vector<std::int16_t> to_pcm16(const clip &source);
 
-/// Encodes `frame_count` mono samples to an MP3 file at 128 kbps. Throws
-/// std::runtime_error when encoding or writing fails.
-void encode_mp3(const std::string &path, const float *samples,
-                std::size_t frame_count, int sample_rate);
+/// Borrowed mono samples and their rate; bundling them keeps a frame count
+/// from being passed where a sample rate belongs.
+struct mono_pcm {
+    std::span<const float> samples;
+    int sample_rate = 0;
+};
+
+/// Encodes `source` as an interleaved-stereo OGG file; `serial` must be nonzero
+/// and stable for a given file. Throws std::runtime_error on failure.
+void encode_ogg_mono(const std::string &path, const mono_pcm &source,
+                     unsigned int serial);
 
 /// Left and right channel gains for one voice source.
 struct voice_gains {

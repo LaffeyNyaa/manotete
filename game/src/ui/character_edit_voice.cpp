@@ -66,7 +66,7 @@ void draw_voice_sample(core::state &game, frame_state &frame,
             frame, widget_key("char-voice-import"), import_box,
             engine::i18n::tr(engine::i18n::key::characterImportVoice))) {
         core::open_dialog(game, core::dialog_kind::CharacterVoice,
-                          engine::i18n::key::filterAudio, "wav;mp3");
+                          engine::i18n::key::filterAudio, "wav;mp3;ogg");
     }
 
     if (game.character_editor.message.at(0) != '\0') {

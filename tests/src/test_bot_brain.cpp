@@ -145,10 +145,10 @@ TEST_CASE("bot prompts, tools and tool call application", "[net][bots]") {
         REQUIRE(bot_thinking_budget("qwen4-max") == 0);
         REQUIRE(bot_thinking_budget("deepseek-chat") == 32000);
 
-        REQUIRE(bot_media_needs_resolve("", "voices/a.mp3"));
+        REQUIRE(bot_media_needs_resolve("", "voices/a.ogg"));
 
         REQUIRE_FALSE(
-            bot_media_needs_resolve("C:/cache/a.mp3", "voices/a.mp3"));
+            bot_media_needs_resolve("C:/cache/a.ogg", "voices/a.ogg"));
 
         REQUIRE_FALSE(bot_media_needs_resolve("", ""));
 

@@ -89,11 +89,11 @@ TEST_CASE("packages round trip, check their kind and refuse a conflict",
         store source(source_temp.path());
         character &actor = source.character_create();
         REQUIRE(character_rename(source, 0, "Alice").empty());
-        actor.voice = "characters/Alice/voice.mp3";
+        actor.voice = "characters/Alice/voice.ogg";
         auto *greeting = actor.preset_add();
         greeting->name = "hello";
         greeting->text = "hi";
-        greeting->voice = "characters/Alice/presets/hello.mp3";
+        greeting->voice = "characters/Alice/presets/hello.ogg";
         std::ignore = source.character_save(actor);
         write_file(source.path(actor.voice), "voice");
         write_file(source.path(actor.presets.at(0).voice), "preset");
@@ -106,10 +106,10 @@ TEST_CASE("packages round trip, check their kind and refuse a conflict",
             target.character_reload(imported).value_or(SIZE_MAX);
 
         const auto &loaded = target.characters().at(index);
-        REQUIRE(loaded.voice == "characters/Alice/voice.mp3");
+        REQUIRE(loaded.voice == "characters/Alice/voice.ogg");
 
         REQUIRE(loaded.presets.at(0).voice ==
-                "characters/Alice/presets/hello.mp3");
+                "characters/Alice/presets/hello.ogg");
     }
 
     SECTION("import refuses a conflict unless overwrite is asked") {

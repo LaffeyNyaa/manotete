@@ -68,7 +68,7 @@ TEST_CASE("script package pieces export, import and fail",
         script_line &line = script.scenes.at(0).lines.at(0);
         line.speaker = "Yuki";
         line.spoken_text = "你好";
-        line.voice = "scripts/Story/voices/s001_l001.mp3";
+        line.voice = "scripts/Story/voices/s001_l001.ogg";
         line.voice_ready = true;
         line.tone = tts_tone::Gentle;
         line.music_id = "bgm";
@@ -99,7 +99,7 @@ TEST_CASE("script package pieces export, import and fail",
 
         REQUIRE(restored.text == "hello");
         REQUIRE(restored.spoken_text == "你好");
-        REQUIRE(restored.voice == "scripts/Story/voices/s001_l001.mp3");
+        REQUIRE(restored.voice == "scripts/Story/voices/s001_l001.ogg");
         REQUIRE(restored.voice_ready);
         REQUIRE(restored.tone == tts_tone::Gentle);
         REQUIRE(restored.music_id == "bgm");
