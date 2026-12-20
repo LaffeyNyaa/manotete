@@ -336,55 +336,9 @@ jobs:
           # of the run, so it would land next to the game packages.
           DOCKER_BUILD_RECORD_UPLOAD: false
 
-  source:
-    name: Source archive
-    needs: version
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          lfs: true
-      - name: Pack every tracked file with LFS contents
-        shell: bash
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          # GitHub's automatic tag archives export Git LFS pointer files, not
-          # the assets a build needs, so the release ships its own source
-          # tarball made from the LFS-materialized working tree: every tracked
-          # path under one versioned prefix, with fixed ownership and the
-          # commit time so re-running the job reproduces the archive.
-          name="manotete-${VERSION}-source"
-          commit_time="$(git log -1 --format=%ct)"
-          git ls-files -z \
-            | tar --null --files-from - \
-                  --sort=name \
-                  --create --xz \
-                  --format=gnu \
-                  --owner=0 --group=0 --numeric-owner \
-                  --mtime="@${commit_time}" \
-                  --transform="s,^,${name}/," \
-                  --file "${name}.tar.xz"
-          # Spot-check that the largest class of LFS assets really landed.
-          sample="$(git lfs ls-files --name-only | head -n 1)"
-          if [ -n "$sample" ]; then
-            if tar -xOjf "${name}.tar.xz" "${name}/${sample}" 2> /dev/null \
-              | head -c 200 | grep -q 'git-lfs.github.com/spec'; then
-              echo "error: ${name}/${sample} is an LFS pointer, not its content" >&2
-              exit 1
-            fi
-          fi
-          echo "source archive: $(du -h "${name}.tar.xz" | cut -f1)"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: source
-          path: manotete-*-source.tar.xz
-          retention-days: 7
-
   release:
     name: Publish release
-    needs: [version, windows, linux, android, docker, source]
+    needs: [version, windows, linux, android, docker]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

@@ -3,11 +3,9 @@
 This file lives in the repository root. No package carries separate license files: the desktop
 archives and the Android APK alike compile the texts of the components that ship inside each binary
 into it, where the `About the Game` screen shows them, together with this file's text as its own
-`Source Offer` document (its Markdown folded away while drawing), and the complete corresponding
-source is published with each release as the release's `manotete-<version>-source.tar.xz` archive
-asset, carrying the tagged commit's tracked files with their Git LFS contents resolved to real
-files. This file records where the complete corresponding source of what the shipped binaries
-contain can be obtained, and the written offer that the project's license requires.
+`Source Offer` document (its Markdown folded away while drawing). This file records where the
+complete corresponding source of what the shipped binaries contain can be obtained, and the written
+offer that the project's license requires.
 
 ## 1. This project (GNU AGPL-3.0-or-later)
 
@@ -21,7 +19,9 @@ the repository the game was built from:
   plus the toolchain, vcpkg and model download described in `README.md` and `AGENTS.md`. The build
   script fetches every third-party library from the pinned vcpkg baseline recorded in `vcpkg.json`
   and the translation model from the mirror below, so the repository is self-sufficient apart from
-  those public downloads.
+  those public downloads. Binary assets travel through Git LFS, so after checking out the tag run
+  `git lfs pull` to resolve them to their real files; GitHub's automatic tag archives carry LFS
+  pointer texts instead.
 
 Section 6 of the AGPL allows distributing the object code either alongside the corresponding source
 or with a written offer. This project takes the second path, and additionally publishes the source
@@ -31,7 +31,8 @@ at the URL above:
 > who received this binary from us may obtain the complete corresponding source code of Manotete,
 > on a physical medium or by download, by opening an issue at
 > <https://github.com/LaffeyNyaa/manotete/issues> naming the version shown on the game's
-> `About the Game` page. We will answer with the source archive of exactly that version.
+> `About the Game` page. We will answer with an archive of that version's tracked files with their
+> Git LFS contents resolved to real files.
 
 ## 2. Other third-party parts
 
