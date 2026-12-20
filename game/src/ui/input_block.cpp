@@ -115,7 +115,10 @@ struct input_block::impl {
 };
 
 input_block::input_block(engine::ui::frame_state &frame)
-    : impl_(std::make_unique<impl>(frame)) {}
+    : impl_(std::make_unique<impl>(frame)) {
+    static_assert(sizeof(impl) <= slot_bytes,
+                  "the guard pool slot must hold input_block::impl");
+}
 
 input_block::~input_block() = default;
 } // namespace manotete::game::ui

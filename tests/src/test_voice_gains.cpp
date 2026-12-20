@@ -26,7 +26,10 @@ using manotete::game::play::make_voice_rule;
 using manotete::game::play::pack_voice_context;
 using manotete::game::play::voice_floor_blocked;
 using position = std::array<float, 3>;
-const float centre = std::sqrt(0.5F);
+
+/// Equal-power panning splits the source across both channels.
+constexpr float centre = 0.70710678F;
+
 position make_position(float x, float y, float z) { return {x, y, z}; }
 
 /// The mixer only null-checks the stream handle, so the state's own address

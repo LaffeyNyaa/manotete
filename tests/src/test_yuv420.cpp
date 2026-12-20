@@ -18,6 +18,23 @@ constexpr std::array<std::uint8_t, 3> green{0, 255, 0};
 
 constexpr std::byte untouched{0xAB};
 
+/// A two-by-two picture packed tightly, the smallest frame with a full chroma
+/// block.
+constexpr yuv::yuv420_layout tiny_tight{
+    .width = 2,
+    .height = 2,
+    .stride = 2,
+    .slice_height = 2,
+};
+
+/// A two-by-two picture whose rows and slice are padded to a 32 texel pitch.
+constexpr yuv::yuv420_layout padded{
+    .width = 2,
+    .height = 2,
+    .stride = 32,
+    .slice_height = 32,
+};
+
 /// RGBA8 rows, top left first, with an opaque alpha on every pixel.
 std::vector<std::uint8_t>
 rgba_rows(std::initializer_list<std::array<std::uint8_t, 3>> colors) {
@@ -42,8 +59,18 @@ std::vector<std::byte> buffer_of(const std::vector<std::uint8_t> &bytes) {
     return result;
 }
 
-std::vector<std::byte> padded_buffer(std::size_t count) {
-    return std::vector<std::byte>(count, untouched);
+/// Converts one RGBA picture into a buffer filled with `untouched`, so a test
+/// can see which bytes the conversion wrote.
+std::vector<std::byte>
+converted(std::initializer_list<std::array<std::uint8_t, 3>> colors,
+          yuv::yuv420_layout layout, bool semi_planar) {
+    const auto source = buffer_of(rgba_rows(colors));
+
+    auto target = std::vector<std::byte>(
+        yuv::yuv420_layout_bytes(layout, semi_planar), untouched);
+
+    yuv::convert_rgba_to_yuv420(target, source, layout, semi_planar);
+    return target;
 }
 
 int value_of(const std::vector<std::byte> &bytes, std::size_t index) {
@@ -77,13 +104,6 @@ TEST_CASE("raw YUV 4:2:0 layouts and BT.601 limited-range conversion",
     }
 
     SECTION("stride and slice padding both grow the buffer") {
-        const yuv::yuv420_layout padded{
-            .width = 2,
-            .height = 2,
-            .stride = 32,
-            .slice_height = 32,
-        };
-
         REQUIRE(yuv::yuv420_layout_bytes(padded, true) == 1026);
         REQUIRE(yuv::yuv420_layout_bytes(padded, false) == 1281);
     }
@@ -139,35 +159,20 @@ TEST_CASE("raw YUV 4:2:0 layouts and BT.601 limited-range conversion",
             .slice_height = 1,
         };
 
-        const auto source = buffer_of(rgba_rows({white, black}));
-        auto target = padded_buffer(yuv::yuv420_layout_bytes(layout, true));
-
-        yuv::convert_rgba_to_yuv420(target, source, layout, true);
+        const auto target = converted({white, black}, layout, true);
 
         REQUIRE(value_of(target, 0) == 235);
         REQUIRE(value_of(target, 1) == 16);
     }
 
     SECTION("flat colors land on the limited-range anchors") {
-        const yuv::yuv420_layout tight{
-            .width = 2,
-            .height = 2,
-            .stride = 2,
-            .slice_height = 2,
-        };
+        const auto dark =
+            converted({black, black, black, black}, tiny_tight, true);
 
-        const auto convert = [&](const std::array<std::uint8_t, 3> &color) {
-            const auto source =
-                buffer_of(rgba_rows({color, color, color, color}));
+        const auto light =
+            converted({white, white, white, white}, tiny_tight, true);
 
-            auto target = padded_buffer(6);
-            yuv::convert_rgba_to_yuv420(target, source, tight, true);
-            return target;
-        };
-
-        const auto dark = convert(black);
-        const auto light = convert(white);
-        const auto warm = convert(red);
+        const auto warm = converted({red, red, red, red}, tiny_tight, true);
 
         REQUIRE(value_of(dark, 0) == 16);
         REQUIRE(value_of(dark, 4) == 128);
@@ -181,16 +186,8 @@ TEST_CASE("raw YUV 4:2:0 layouts and BT.601 limited-range conversion",
     }
 
     SECTION("chroma averages the four pixels it covers") {
-        const yuv::yuv420_layout tight{
-            .width = 2,
-            .height = 2,
-            .stride = 2,
-            .slice_height = 2,
-        };
-
-        const auto source = buffer_of(rgba_rows({red, black, black, black}));
-        auto target = padded_buffer(6);
-        yuv::convert_rgba_to_yuv420(target, source, tight, true);
+        const auto target =
+            converted({red, black, black, black}, tiny_tight, true);
 
         // The averaged texel is (64, 0, 0): the + 2 bias rounds the sum down.
         REQUIRE(value_of(target, 4) == 119);
@@ -200,22 +197,11 @@ TEST_CASE("raw YUV 4:2:0 layouts and BT.601 limited-range conversion",
     }
 
     SECTION("semi-planar interleaves while planar splits the planes") {
-        const yuv::yuv420_layout padded{
-            .width = 2,
-            .height = 2,
-            .stride = 32,
-            .slice_height = 32,
-        };
+        const auto interleaved =
+            converted({red, red, green, green}, padded, true);
 
-        const auto source = buffer_of(rgba_rows({red, red, green, green}));
-
-        auto interleaved =
-            padded_buffer(yuv::yuv420_layout_bytes(padded, true));
-
-        yuv::convert_rgba_to_yuv420(interleaved, source, padded, true);
-
-        auto separated = padded_buffer(yuv::yuv420_layout_bytes(padded, false));
-        yuv::convert_rgba_to_yuv420(separated, source, padded, false);
+        const auto separated =
+            converted({red, red, green, green}, padded, false);
 
         REQUIRE(value_of(interleaved, 32) == 144);
         REQUIRE(value_of(interleaved, 1024) == 72);

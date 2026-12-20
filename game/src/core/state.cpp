@@ -1,10 +1,13 @@
 #include "manotete/game/core/state.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "manotete/game/assets/cache.h"
@@ -67,6 +70,24 @@ state::~state() {
 
 std::string absolute_path(state &game, const std::string &relative) {
     return game.data->path(relative);
+}
+
+void assign_lobby_roles(const std::vector<lobby_role> &saved,
+                        const std::vector<data::character> &characters,
+                        std::vector<host_role> &roles) {
+    for (const lobby_role &entry : saved) {
+        const auto found = std::ranges::find(characters, entry.character_id,
+                                             &data::character::id);
+
+        if (found == characters.end()) {
+            continue;
+        }
+
+        host_role role;
+        role.character_id = entry.character_id;
+        role.unique = entry.unique;
+        roles.push_back(std::move(role));
+    }
 }
 
 std::optional<std::size_t>

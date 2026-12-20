@@ -10,6 +10,7 @@
 namespace manotete::inference::gpu {
 bool gl_buffer_create(backend_state *state, buffer *record) {
     auto *gl = static_cast<gpu_gl *>(state->platform);
+    gl_api &api = gl_api::instance();
 
     if (!gl_ensure_current(gl)) {
         return false;
@@ -23,17 +24,17 @@ bool gl_buffer_create(backend_state *state, buffer *record) {
         return false;
     }
 
-    gl_gen_buffers(1, &buffer->name);
-    gl_bind_buffer(gl_shader_storage_buffer, buffer->name);
+    api.gen_buffers(1, &buffer->name);
+    api.bind_buffer(gl_shader_storage_buffer, buffer->name);
 
-    gl_buffer_storage(
+    api.buffer_storage(
         gl_shader_storage_buffer, static_cast<GLsizeiptr>(record->bytes),
         nullptr, gl_dynamic_storage_bit | gl_map_read_bit | gl_map_write_bit);
 
-    gl_bind_buffer(gl_shader_storage_buffer, 0);
+    api.bind_buffer(gl_shader_storage_buffer, 0);
 
-    if (gl_get_error() != gl_no_error) {
-        gl_delete_buffers(1, &buffer->name);
+    if (api.get_error() != gl_no_error) {
+        api.delete_buffers(1, &buffer->name);
         return false;
     }
 
@@ -43,6 +44,7 @@ bool gl_buffer_create(backend_state *state, buffer *record) {
 
 void gl_buffer_destroy(backend_state *state, buffer *record) {
     auto *gl = static_cast<gpu_gl *>(state->platform);
+    gl_api &api = gl_api::instance();
     auto *buffer = static_cast<gl_buffer *>(record->backend);
 
     if (buffer == nullptr) {
@@ -52,7 +54,7 @@ void gl_buffer_destroy(backend_state *state, buffer *record) {
     std::unique_ptr<gl_buffer> owned(buffer);
 
     if (gl_ensure_current(gl)) {
-        gl_delete_buffers(1, &buffer->name);
+        api.delete_buffers(1, &buffer->name);
     }
 
     owned.reset();
@@ -62,25 +64,27 @@ void gl_buffer_destroy(backend_state *state, buffer *record) {
 bool gl_buffer_upload(backend_state *state, const buffer *record,
                       std::span<const std::byte> data, std::size_t offset) {
     auto *gl = static_cast<gpu_gl *>(state->platform);
+    gl_api &api = gl_api::instance();
     const auto *buffer = static_cast<const gl_buffer *>(record->backend);
 
     if (!gl_ensure_current(gl) || buffer == nullptr || data.empty()) {
         return false;
     }
 
-    gl_bind_buffer(gl_shader_storage_buffer, buffer->name);
+    api.bind_buffer(gl_shader_storage_buffer, buffer->name);
 
-    gl_buffer_sub_data(gl_shader_storage_buffer, static_cast<GLintptr>(offset),
-                       static_cast<GLsizeiptr>(data.size()), data.data());
+    api.buffer_sub_data(gl_shader_storage_buffer, static_cast<GLintptr>(offset),
+                        static_cast<GLsizeiptr>(data.size()), data.data());
 
-    gl_bind_buffer(gl_shader_storage_buffer, 0);
+    api.bind_buffer(gl_shader_storage_buffer, 0);
 
-    return gl_get_error() == gl_no_error;
+    return api.get_error() == gl_no_error;
 }
 
 bool gl_buffer_download(backend_state *state, const buffer *record,
                         std::span<std::byte> data, std::size_t offset) {
     auto *gl = static_cast<gpu_gl *>(state->platform);
+    gl_api &api = gl_api::instance();
     const auto *buffer = static_cast<const gl_buffer *>(record->backend);
 
     if (!gl_ensure_current(gl) || buffer == nullptr || data.empty()) {
@@ -95,14 +99,14 @@ bool gl_buffer_download(backend_state *state, const buffer *record,
                                 static_cast<std::size_t>(aligned_start)) +
         static_cast<GLsizeiptr>(data.size());
 
-    gl_bind_buffer(gl_shader_storage_buffer, buffer->name);
-    gl_memory_barrier(gl_buffer_update_barrier_bit);
+    api.bind_buffer(gl_shader_storage_buffer, buffer->name);
+    api.memory_barrier(gl_buffer_update_barrier_bit);
 
-    void *mapped = gl_map_buffer_range(gl_shader_storage_buffer, aligned_start,
-                                       length, gl_map_read_bit);
+    void *mapped = api.map_buffer_range(gl_shader_storage_buffer, aligned_start,
+                                        length, gl_map_read_bit);
 
     if (mapped == nullptr) {
-        gl_bind_buffer(gl_shader_storage_buffer, 0);
+        api.bind_buffer(gl_shader_storage_buffer, 0);
         return false;
     }
 
@@ -111,10 +115,10 @@ bool gl_buffer_download(backend_state *state, const buffer *record,
                     (offset - static_cast<std::size_t>(aligned_start)),
                 data.size());
 
-    const GLboolean unmapped = gl_unmap_buffer(gl_shader_storage_buffer);
+    const GLboolean unmapped = api.unmap_buffer(gl_shader_storage_buffer);
 
-    gl_bind_buffer(gl_shader_storage_buffer, 0);
+    api.bind_buffer(gl_shader_storage_buffer, 0);
 
-    return unmapped != 0 && gl_get_error() == gl_no_error;
+    return unmapped != 0 && api.get_error() == gl_no_error;
 }
 } // namespace manotete::inference::gpu

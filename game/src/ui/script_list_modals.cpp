@@ -19,6 +19,7 @@
 #include "manotete/game/data/rename.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
@@ -105,7 +106,7 @@ void confirm_rename(core::state &game, script_state &state) {
         data::script_rename(*game.data, state.rename_index, name);
 
     if (!failure.empty()) {
-        state.rename_error = localized_message(failure, name);
+        state.rename_error = rename_error_text(failure, name);
         return;
     }
 
@@ -113,13 +114,21 @@ void confirm_rename(core::state &game, script_state &state) {
     state.rename_modal.sync(false);
 }
 
-float name_dialog_height(bool has_error, bool has_map_row) {
+/// What the name dialog's height depends on; bundled because both are plain
+/// bools a call could swap.
+struct name_dialog_options {
+    bool has_error = false;
+    bool has_map_row = false;
+};
+
+float name_dialog_height(const name_dialog_options &options) {
     const float error_block =
-        has_error ? dialog_error_height + dialog_field_gap : 0.0F;
+        options.has_error ? dialog_error_height + dialog_field_gap : 0.0F;
 
-    const float rows = engine::ui::row_height * (has_map_row ? 2.0F : 1.0F);
+    const float rows =
+        engine::ui::row_height * (options.has_map_row ? 2.0F : 1.0F);
 
-    const float row_spacing = row_gap * (has_map_row ? 2.0F : 1.0F);
+    const float row_spacing = row_gap * (options.has_map_row ? 2.0F : 1.0F);
 
     return dialog_content_top + row_spacing + rows + error_block +
            dialog_footer_gap + theme::modal_footer_height + dialog_padding +
@@ -161,20 +170,17 @@ void draw_create(core::state &game, frame_state &frame, script_state &state,
     const float alpha = engine::ui::modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0F;
 
-    const float height = name_dialog_height(!error.empty(), true);
+    const float height =
+        name_dialog_height({.has_error = !error.empty(), .has_map_row = true});
 
-    const rect box{
-        .x = (static_cast<float>(frame.dp_width) - dialog_width) * 0.5F,
-        .y = (static_cast<float>(frame.dp_height) - height) * 0.5F,
-        .w = dialog_width,
-        .h = height,
-    };
+    const dialog_window shell{
+        frame,
+        {.width = dialog_width, .height = height},
+        engine::i18n::tr(engine::i18n::key::scriptCreateTitle),
+        alpha,
+        ready};
 
-    const engine::ui::modal_scope guard{frame, alpha, !ready};
-
-    const rect content = dialog_panel(
-        frame, box, engine::i18n::tr(engine::i18n::key::scriptCreateTitle),
-        alpha);
+    const rect content = shell.content();
 
     const float name_top = content.y + row_gap;
     const row_boxes name_row = split_row(content, name_top);
@@ -236,12 +242,7 @@ void draw_create(core::state &game, frame_state &frame, script_state &state,
                     map_row.control.bottom() + dialog_field_gap, content.w,
                     alpha);
 
-    const rect footer{
-        .x = content.x,
-        .y = content.bottom() - theme::modal_footer_height,
-        .w = content.w,
-        .h = theme::modal_footer_height,
-    };
+    const rect footer = shell.footer_box();
 
     dialog_action action = dialog_footer(
         frame, footer,
@@ -340,20 +341,17 @@ void draw_rename(core::state &game, frame_state &frame, script_state &state,
     const float alpha = engine::ui::modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0F;
 
-    const float height = name_dialog_height(!state.rename_error.empty(), false);
+    const float height = name_dialog_height(
+        {.has_error = !state.rename_error.empty(), .has_map_row = false});
 
-    const rect box{
-        .x = (static_cast<float>(frame.dp_width) - dialog_width) * 0.5F,
-        .y = (static_cast<float>(frame.dp_height) - height) * 0.5F,
-        .w = dialog_width,
-        .h = height,
-    };
+    const dialog_window shell{
+        frame,
+        {.width = dialog_width, .height = height},
+        engine::i18n::tr(engine::i18n::key::scriptRenameTitle),
+        alpha,
+        ready};
 
-    const engine::ui::modal_scope guard{frame, alpha, !ready};
-
-    const rect content = dialog_panel(
-        frame, box, engine::i18n::tr(engine::i18n::key::scriptRenameTitle),
-        alpha);
+    const rect content = shell.content();
 
     const row_boxes name_row = split_row(content, content.y + row_gap);
 
@@ -379,12 +377,7 @@ void draw_rename(core::state &game, frame_state &frame, script_state &state,
                     name_row.control.bottom() + dialog_field_gap, content.w,
                     alpha);
 
-    const rect footer{
-        .x = content.x,
-        .y = content.bottom() - theme::modal_footer_height,
-        .w = content.w,
-        .h = theme::modal_footer_height,
-    };
+    const rect footer = shell.footer_box();
 
     dialog_action action = dialog_footer(
         frame, footer,

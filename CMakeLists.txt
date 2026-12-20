@@ -226,6 +226,7 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/online/http.cpp
     engine/src/online/pcm.cpp
     engine/src/online/request.cpp
+    engine/src/online/response_json.cpp
     engine/src/online/sse.cpp
     engine/src/online/tokenhub_client.cpp
     engine/src/media/audio.cpp
@@ -248,7 +249,9 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/inference/log_forward.cpp
     engine/src/inference/module_abi.cpp
     engine/src/ui/context.cpp
+    engine/src/ui/context_input.cpp
     engine/src/ui/draw_list.cpp
+    engine/src/ui/draw_chunk.cpp
     engine/src/ui/font.cpp
     engine/src/ui/font_bake_cache.cpp
     engine/src/ui/font_set.cpp
@@ -272,6 +275,10 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/ui/widget_common.cpp
     engine/src/ui/widgets.cpp
     engine/src/ui/widgets_menu.cpp
+    engine/src/ui/widgets_dropdown.cpp
+    engine/src/ui/widgets_scroll.cpp
+    engine/src/ui/widgets_slider.cpp
+    engine/src/ui/widgets_tabs.cpp
     engine/src/ui/widgets_text.cpp
     engine/src/ui/widgets_text_area.cpp
     engine/src/ui/widgets_text_area_keys.cpp
@@ -351,6 +358,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/assets/online_voice.cpp
     game/src/assets/voice.cpp
     game/src/assets/voice_pipeline.cpp
+    game/src/core/byte_cast.cpp
     game/src/core/controller.cpp
     game/src/core/file_dialogs.cpp
     game/src/core/headless_import.cpp
@@ -363,7 +371,9 @@ set(MANOTETE_GAME_SOURCES
     game/src/core/settings.cpp
     game/src/core/state.cpp
     game/src/data/entity_paths.cpp
+    game/src/data/json_fields.cpp
     game/src/data/library_index.cpp
+    game/src/data/model_json.cpp
     game/src/data/migration.cpp
     game/src/data/model.cpp
     game/src/data/naming.cpp
@@ -390,6 +400,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/net/resource_store.cpp
     game/src/net/resource_store_download.cpp
     game/src/net/resource_paths.cpp
+    game/src/net/resource_manifest.cpp
     game/src/net/roles.cpp
     game/src/net/server.cpp
     game/src/net/server_accept.cpp
@@ -474,6 +485,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/text/utf8.cpp
     game/src/ui/about.cpp
     game/src/ui/action_group.cpp
+    game/src/ui/asset_path.cpp
     game/src/ui/cards.cpp
     game/src/ui/cards_dialog.cpp
     game/src/ui/card_lists.cpp
@@ -496,6 +508,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/export_result.cpp
     game/src/ui/form.cpp
     game/src/ui/input_block.cpp
+    game/src/ui/label_cache.cpp
     game/src/ui/list_row.cpp
     game/src/ui/lobby.cpp
     game/src/ui/lobby_dialogs.cpp
@@ -506,6 +519,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/map_edit_meta.cpp
     game/src/ui/map_edit_canvas.cpp
     game/src/ui/map_edit_overlays.cpp
+    game/src/ui/map_link_detour.cpp
     game/src/ui/map_link_raster.cpp
     game/src/ui/map_link_routing.cpp
     game/src/ui/map_links.cpp
@@ -525,6 +539,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/new_game_online.cpp
     game/src/ui/online_api_dialog.cpp
     game/src/ui/online_config_fields.cpp
+    game/src/ui/online_config_voices.cpp
     game/src/ui/online_models.cpp
     game/src/ui/online_config_window.cpp
     game/src/ui/online_voices_window.cpp
@@ -544,6 +559,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/play_bots.cpp
     game/src/ui/play_bots_add.cpp
     game/src/ui/play_bots_chat.cpp
+    game/src/ui/play_player_table.cpp
     game/src/ui/play_server_panels.cpp
     game/src/ui/play_server_modals.cpp
     game/src/ui/play_stage.cpp
@@ -721,7 +737,8 @@ if(MANOTETE_BUILD_INFERENCE)
 
     if(WIN32)
         list(APPEND MANOTETE_INFERENCE_CORE_SOURCES
-             inference/src/gpu/backend_d3d11.cpp)
+             inference/src/gpu/backend_d3d11.cpp
+             inference/src/gpu/dxgi_common.cpp)
     else()
         list(
             APPEND

@@ -19,6 +19,7 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/net/boot_digests.h"
 #include "manotete/game/net/protocol.h"
+#include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/script_host.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_limits.h"
@@ -213,6 +214,19 @@ struct bot_publish_batch {
     std::vector<bot_publish_file> files;
 };
 
+/// One host file published from the machine's own data directory, hashed on a
+/// worker so the frame loop never reads the file itself; `ok` is false when
+/// the file vanished, outgrew the offer limit or could not be read.
+struct local_publish_result {
+    resource_kind kind = resource_kind::MapJson;
+    std::string rel;
+    std::string path;
+    std::uint32_t size = 0;
+    std::array<std::uint8_t, hash_size> digest{};
+    bool owned = false;
+    bool ok = false;
+};
+
 /// A playable role the room provides. A unique role keeps a room-owned
 /// presence in the map so its position and history outlive its player.
 struct server_role {
@@ -369,6 +383,23 @@ struct server_state {
     /// instead of allocating a packet per frame.
     std::vector<std::uint8_t> room_packet;
 
+    /// The scratch packet every catalog batch is encoded into, reused instead
+    /// of building a fresh vector for each peer and each published row.
+    std::vector<std::uint8_t> catalog_packet;
+
+    /// The rows one catalog batch is assembled in before encoding, kept on the
+    /// room so sending a catalog needs no per-call batch allocation.
+    std::array<message_catalog_entry, catalog_batch_limit> catalog_batch{};
+
+    /// The scratch packet a role's history restore is encoded into; the send
+    /// copies the bytes before it returns, so one buffer serves every restore.
+    std::vector<std::uint8_t> history_buffer;
+
+    /// The standing presences rebuilt in place for the shared standing rules;
+    /// joining and leaving run on every move and command, so the room reuses
+    /// one vector instead of allocating a room list per call.
+    std::vector<message_player> standing_buffer;
+
     /// The open read handles of the files the room is streaming, keyed by path:
     /// reopening a cached file per chunk let the open cost dominate an
     /// eight-megabyte resource, and two peers asking for the same file share
@@ -510,6 +541,12 @@ struct server_state {
     std::mutex script_publish_mutex;
 
     std::deque<script_publish_batch> script_publish_done;
+
+    /// Host files hashing on a worker for publish_local_file; the main thread
+    /// registers them in the room's catalog before the next update pass.
+    std::mutex local_publish_mutex;
+
+    std::deque<local_publish_result> local_publish_done;
 };
 } // namespace manotete::game::net
 

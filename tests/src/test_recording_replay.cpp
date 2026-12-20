@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -9,6 +10,7 @@
 #include "manotete/game/play/room.h"
 #include "manotete/game/recording/event.h"
 #include "manotete/game/recording/replay_state.h"
+#include "manotete/tests/test_recording.h"
 
 namespace {
 namespace net = manotete::game::net;
@@ -17,27 +19,25 @@ namespace recording = manotete::game::recording;
 
 using manotete::engine::media::clip;
 using voice_phase = net::voice_status_phase;
+using manotete::tests::decode_event;
 using recording::voices_at;
-
-recording::event decode(const char *text) {
-    recording::event value;
-    REQUIRE(recording::decode_event(text, value));
-    return value;
-}
 
 recording::replay_source make_source() {
     recording::replay_source source;
     source.duration_ms = 2500;
 
     source.events = {
-        decode(R"({"t":500,"k":"chat","speaker":7,"scene":0,"text":"hello"})"),
-        decode(R"({"t":1000,"k":"voice","speaker":7,"scene":0,"utterance":1,)"
-               R"("start_ms":1000,"duration_ms":2000,"file":"one.mp3"})"),
-        decode(R"({"t":1750,"k":"music","index":2})"),
-        decode(R"({"t":2450,"k":"music","index":4})"),
-        decode(R"({"t":2500,"k":"voice","speaker":7,"scene":0,"utterance":2,)"
-               R"("start_ms":2500,"duration_ms":700,"file":"one.mp3"})"),
-        decode(
+        decode_event(
+            R"({"t":500,"k":"chat","speaker":7,"scene":0,"text":"hello"})"),
+        decode_event(
+            R"({"t":1000,"k":"voice","speaker":7,"scene":0,"utterance":1,)"
+            R"("start_ms":1000,"duration_ms":2000,"file":"one.mp3"})"),
+        decode_event(R"({"t":1750,"k":"music","index":2})"),
+        decode_event(R"({"t":2450,"k":"music","index":4})"),
+        decode_event(
+            R"({"t":2500,"k":"voice","speaker":7,"scene":0,"utterance":2,)"
+            R"("start_ms":2500,"duration_ms":700,"file":"one.mp3"})"),
+        decode_event(
             R"({"t":2500,"k":"voiceStatus","speaker":7,"scene":1,"phase":1})"),
     };
 
@@ -100,16 +100,16 @@ TEST_CASE("replay cursors, journal lookups and legacy voice pairing",
         REQUIRE(recording::trim_voice(voice_clip, 100).samples.empty());
 
         std::vector<recording::event> events{
-            decode(
+            decode_event(
                 R"({"t":1000,"k":"chat","speaker":7,"scene":0,"text":"hi"})"),
-            decode(R"({"t":1500,"k":"chat","speaker":7,"scene":0,)"
-                   R"("utterance":20,"text":"voiced"})"),
-            decode(R"({"t":1150,"k":"voice","speaker":7,"scene":0,)"
-                   R"("utterance":7,"start_ms":1150,"duration_ms":300,)"
-                   R"("file":"one.mp3"})"),
-            decode(R"({"t":1400,"k":"voice","speaker":7,"scene":0,)"
-                   R"("utterance":9,"start_ms":1400,"duration_ms":300,)"
-                   R"("file":"one.mp3"})"),
+            decode_event(R"({"t":1500,"k":"chat","speaker":7,"scene":0,)"
+                         R"("utterance":20,"text":"voiced"})"),
+            decode_event(R"({"t":1150,"k":"voice","speaker":7,"scene":0,)"
+                         R"("utterance":7,"start_ms":1150,"duration_ms":300,)"
+                         R"("file":"one.mp3"})"),
+            decode_event(R"({"t":1400,"k":"voice","speaker":7,"scene":0,)"
+                         R"("utterance":9,"start_ms":1400,"duration_ms":300,)"
+                         R"("file":"one.mp3"})"),
         };
 
         recording::pair_legacy_voice_utterances(events);

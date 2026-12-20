@@ -1,7 +1,6 @@
 #include "manotete/game/recording/definition.h"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -18,6 +17,8 @@
 #include <nlohmann/json.hpp>
 
 #include "manotete/engine/platform/file.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/model_json.h"
 #include "manotete/game/recording/json_fields.h"
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recording_io.h"
@@ -38,121 +39,77 @@ namespace fields = json_fields;
 // in memory the field is an empty optional.
 constexpr std::int32_t no_spawn_scene_json = -1;
 
-bool read_float_array(const json &object, std::string_view key,
-                      std::array<float, 3> &out) {
-    const auto value = object.find(key);
-
-    if (value == object.end()) {
-        return true;
-    }
-
-    if (!value->is_array() || value->size() < out.size()) {
-        return false;
-    }
-
-    for (std::size_t index = 0; index < out.size(); ++index) {
-        if (!(*value).at(index).is_number()) {
-            return false;
-        }
-
-        out.at(index) = static_cast<float>((*value).at(index).get<double>());
-    }
-
-    return true;
+data::scene to_model_scene(const scene_definition &value) {
+    data::scene result;
+    result.name = value.name;
+    result.image = value.image;
+    result.position = value.position;
+    result.yaw = value.yaw;
+    result.indoor_echo = value.indoor_echo;
+    result.adjacent = value.adjacent;
+    result.music_id = value.music_id;
+    return result;
 }
 
-bool read_int_array(const json &object, std::string_view key,
-                    std::vector<int> &out) {
-    const auto value = object.find(key);
+scene_definition from_model_scene(const data::scene &value) {
+    scene_definition result;
+    result.name = value.name;
+    result.image = value.image;
+    result.position = value.position;
+    result.yaw = value.yaw;
+    result.indoor_echo = value.indoor_echo;
+    result.adjacent = value.adjacent;
+    result.music_id = value.music_id;
+    return result;
+}
 
-    if (value == object.end()) {
-        return true;
-    }
+data::music_track to_model_music(const music_definition &value) {
+    data::music_track result;
+    result.id = value.id;
+    result.name = value.name;
+    result.rel = value.rel;
+    result.gain = value.gain;
+    result.global = value.global;
+    return result;
+}
 
-    if (!value->is_array()) {
-        return false;
-    }
-
-    out.reserve(value->size());
-
-    for (const json &item : *value) {
-        if (!item.is_number_integer()) {
-            return false;
-        }
-
-        out.push_back(fields::clamped_int(item));
-    }
-
-    return true;
+music_definition from_model_music(const data::music_track &value) {
+    music_definition result;
+    result.id = value.id;
+    result.name = value.name;
+    result.rel = value.rel;
+    result.gain = value.gain;
+    result.global = value.global;
+    return result;
 }
 
 json scene_to_json(const scene_definition &value) {
-    json item;
-    item.update({{"name", value.name}});
-    item.update({{"image", value.image}});
-
-    const json position = json::array({
-        value.position.at(0),
-        value.position.at(1),
-        value.position.at(2),
-    });
-
-    item.update({{"position", position}});
-
-    item.update({{"yaw", value.yaw}});
-    item.update({{"indoor_echo", value.indoor_echo}});
-    item.update({{"adjacent", value.adjacent}});
-    item.update({{"music_id", value.music_id}});
-    return item;
+    return data::model_json::scene_to_json(to_model_scene(value));
 }
 
 json music_to_json(const music_definition &value) {
-    json item;
-    item.update({{"id", value.id}});
-    item.update({{"name", value.name}});
-    item.update({{"rel", value.rel}});
-    item.update({{"gain", value.gain}});
-    item.update({{"global", value.global}});
-    return item;
+    return data::model_json::music_to_json(to_model_music(value));
 }
 
 bool scene_from_json(const json &value, scene_definition &out) {
-    if (!value.is_object()) {
+    data::scene parsed;
+
+    if (!data::model_json::scene_from_json(value, parsed)) {
         return false;
     }
 
-    scene_definition result;
-
-    if (!fields::read_string(value, "name", result.name) ||
-        !fields::read_string(value, "image", result.image) ||
-        !read_float_array(value, "position", result.position) ||
-        !fields::read_number(value, "yaw", result.yaw) ||
-        !fields::read_boolean(value, "indoor_echo", result.indoor_echo) ||
-        !read_int_array(value, "adjacent", result.adjacent) ||
-        !fields::read_string(value, "music_id", result.music_id)) {
-        return false;
-    }
-
-    out = std::move(result);
+    out = from_model_scene(parsed);
     return true;
 }
 
 bool music_from_json(const json &value, music_definition &out) {
-    if (!value.is_object()) {
+    data::music_track parsed;
+
+    if (!data::model_json::music_from_json(value, parsed)) {
         return false;
     }
 
-    music_definition result;
-
-    if (!fields::read_string(value, "id", result.id) ||
-        !fields::read_string(value, "name", result.name) ||
-        !fields::read_string(value, "rel", result.rel) ||
-        !fields::read_number(value, "gain", result.gain) ||
-        !fields::read_boolean(value, "global", result.global)) {
-        return false;
-    }
-
-    out = std::move(result);
+    out = from_model_music(parsed);
     return true;
 }
 
@@ -163,70 +120,56 @@ bool character_from_line(std::string_view line, character_definition &out) {
         return false;
     }
 
-    const auto id = root.find("id");
-    const auto name = root.find("name");
+    data::character parsed;
 
-    if (id == root.end() || !id->is_string() || name == root.end() ||
-        !name->is_string()) {
+    if (!data::model_json::character_record_from_json(root, parsed)) {
         return false;
     }
 
     character_definition result;
-    result.id = id->get<std::string>();
-    result.name = name->get<std::string>();
+    result.id = std::move(parsed.id);
+    result.name = std::move(parsed.name);
+    result.color = parsed.color;
+    result.humanoid = parsed.humanoid;
+    result.expressions.reserve(parsed.expressions.size());
 
-    if (const auto color = root.find("color");
-        color != root.end() && color->is_array()) {
-        for (std::size_t channel = 0;
-             channel < result.color.size() && channel < color->size();
-             ++channel) {
-            result.color.at(channel) =
-                fields::clamped_byte((*color).at(channel));
-        }
-    }
-
-    if (!fields::read_boolean(root, "humanoid", result.humanoid)) {
-        return false;
-    }
-
-    if (const auto expressions = root.find("expressions");
-        expressions != root.end()) {
-        if (!expressions->is_array()) {
-            return false;
-        }
-
-        result.expressions.reserve(expressions->size());
-
-        for (const json &item : *expressions) {
-            if (!item.is_object()) {
-                return false;
-            }
-
-            const auto expression_name = item.find("name");
-            const auto sprite = item.find("sprite");
-
-            if (expression_name == item.end() ||
-                !expression_name->is_string() || sprite == item.end() ||
-                !sprite->is_string()) {
-                return false;
-            }
-
-            play::expression expression_data;
-            expression_data.name = expression_name->get<std::string>();
-            expression_data.rel = sprite->get<std::string>();
-
-            expression_data.non_humanoid = !result.humanoid;
-
-            if (!fields::read_boolean(item, "non_humanoid",
-                                      expression_data.non_humanoid)) {
-                return false;
-            }
-
-            result.expressions.push_back(std::move(expression_data));
-        }
+    for (data::expression &item : parsed.expressions) {
+        play::expression expression_data;
+        expression_data.name = std::move(item.name);
+        expression_data.rel = std::move(item.sprite);
+        expression_data.non_humanoid = item.non_humanoid;
+        result.expressions.push_back(std::move(expression_data));
     }
 
     out = std::move(result);
+    return true;
+}
+
+template <typename definition, typename Parse>
+bool read_definition_list(const json &root, std::string_view key,
+                          std::vector<definition> &out, Parse parse) {
+    const auto items = root.find(key);
+
+    if (items == root.end()) {
+        return true;
+    }
+
+    if (!items->is_array()) {
+        return false;
+    }
+
+    out.reserve(items->size());
+
+    for (const json &item : *items) {
+        definition value;
+
+        if (!parse(item, value)) {
+            return false;
+        }
+
+        out.push_back(std::move(value));
+    }
+
     return true;
 }
 } // namespace
@@ -279,7 +222,9 @@ bool read_map_definition(const std::string &directory, map_definition &out,
     if (!fields::read_string(root, "id", result.id) ||
         !fields::read_string(root, "name", result.name) ||
         !fields::read_string(root, "thumbnail", result.thumbnail) ||
-        !fields::read_int(root, "spawn_scene", spawn_scene)) {
+        !fields::read_int(root, "spawn_scene", spawn_scene) ||
+        !read_definition_list(root, "scenes", result.scenes, scene_from_json) ||
+        !read_definition_list(root, "musics", result.musics, music_from_json)) {
         return fail(error, engine::i18n::key::packageErrorFormat);
     }
 
@@ -287,42 +232,6 @@ bool read_map_definition(const std::string &directory, map_definition &out,
         result.spawn_scene = spawn_scene;
     } else {
         result.spawn_scene = std::nullopt;
-    }
-
-    if (const auto scenes = root.find("scenes"); scenes != root.end()) {
-        if (!scenes->is_array()) {
-            return fail(error, engine::i18n::key::packageErrorFormat);
-        }
-
-        result.scenes.reserve(scenes->size());
-
-        for (const json &item : *scenes) {
-            scene_definition scene_data;
-
-            if (!scene_from_json(item, scene_data)) {
-                return fail(error, engine::i18n::key::packageErrorFormat);
-            }
-
-            result.scenes.push_back(std::move(scene_data));
-        }
-    }
-
-    if (const auto musics = root.find("musics"); musics != root.end()) {
-        if (!musics->is_array()) {
-            return fail(error, engine::i18n::key::packageErrorFormat);
-        }
-
-        result.musics.reserve(musics->size());
-
-        for (const json &item : *musics) {
-            music_definition music_data;
-
-            if (!music_from_json(item, music_data)) {
-                return fail(error, engine::i18n::key::packageErrorFormat);
-            }
-
-            result.musics.push_back(std::move(music_data));
-        }
     }
 
     out = std::move(result);
@@ -385,26 +294,18 @@ bool append_character_definition(const std::string &directory,
     json root;
     root.update({{"id", value.id}});
     root.update({{"name", value.name}});
-
-    const json color = json::array({
-        static_cast<int>(value.color.at(0)),
-        static_cast<int>(value.color.at(1)),
-        static_cast<int>(value.color.at(2)),
-    });
-
-    root.update({{"color", color}});
+    root.update({{"color", data::model_json::color_to_json(value.color)}});
 
     json expressions = json::array();
 
-    std::ranges::transform(
-        value.expressions, std::back_inserter(expressions),
-        [](const play::expression &expression_data) {
-            json item;
-            item.update({{"name", expression_data.name}});
-            item.update({{"sprite", expression_data.rel}});
-            item.update({{"non_humanoid", expression_data.non_humanoid}});
-            return item;
-        });
+    std::ranges::transform(value.expressions, std::back_inserter(expressions),
+                           [](const play::expression &expression_data) {
+                               return data::model_json::expression_to_json({
+                                   .name = expression_data.name,
+                                   .sprite = expression_data.rel,
+                                   .non_humanoid = expression_data.non_humanoid,
+                               });
+                           });
 
     root.update({{"expressions", std::move(expressions)}});
 

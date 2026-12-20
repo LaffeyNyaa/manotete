@@ -4,7 +4,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <format>
@@ -12,7 +11,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -45,6 +43,23 @@ constexpr std::string_view shader_cache_format = "manoteted3d11";
 
 constexpr std::array<float, 4> clear_color = {0.086F, 0.071F, 0.122F, 1.0F};
 constexpr int max_capture_dimension = 8192;
+
+/// Copies a wide adapter name into a UTF-8 string the logger can print.
+std::string narrow_wide(const wchar_t *wide) {
+    const int needed =
+        WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr);
+
+    if (needed <= 0) {
+        return {};
+    }
+
+    std::string narrow(static_cast<std::size_t>(needed), '\0');
+
+    WideCharToMultiByte(CP_UTF8, 0, wide, -1, narrow.data(), needed, nullptr,
+                        nullptr);
+
+    return narrow;
+}
 } // namespace
 
 struct d3d11_output::impl {
@@ -69,6 +84,8 @@ struct d3d11_output::impl {
     std::string cache_directory;
 
     [[nodiscard]] std::uint64_t fingerprint() const;
+
+    [[nodiscard]] std::string meta_path() const;
 
     bool create_device();
     void snapshot_adapter();
@@ -101,6 +118,11 @@ std::uint64_t d3d11_output::impl::fingerprint() const {
     hash = core::fnv1a_bytes(&adapter_memory, sizeof(adapter_memory), {hash});
 
     return hash;
+}
+
+std::string d3d11_output::impl::meta_path() const {
+    return platform::file::join(
+        {.directory = cache_directory, .name = "d3d11.meta"});
 }
 
 void d3d11_output::impl::snapshot_adapter() {
@@ -138,12 +160,14 @@ void d3d11_output::impl::snapshot_adapter() {
         adapter_memory =
             static_cast<unsigned long long>(description.DedicatedVideoMemory);
 
-        WideCharToMultiByte(
-            CP_UTF8, 0, static_cast<LPCWSTR>(description.Description), -1,
-            adapter_description.data(),
-            static_cast<int>(sizeof(adapter_description)), nullptr, nullptr);
+        const std::string name =
+            narrow_wide(static_cast<LPCWSTR>(description.Description));
 
-        adapter_description.at(sizeof(adapter_description) - 1) = '\0';
+        const std::size_t copied =
+            std::min(name.size(), adapter_description.size() - 1);
+
+        std::copy_n(name.begin(), copied, adapter_description.begin());
+        adapter_description.at(copied) = '\0';
 
         core::log_info(
             i18n::key::logD3dDeviceOn, adapter_description.data(),
@@ -189,15 +213,11 @@ bool d3d11_output::impl::create_device() {
 
                 best_adapter = adapter;
 
-                std::array<char, 128> name{};
-
-                WideCharToMultiByte(
-                    CP_UTF8, 0, static_cast<LPCWSTR>(description.Description),
-                    -1, name.data(), static_cast<int>(sizeof(name)), nullptr,
-                    nullptr);
+                const std::string name =
+                    narrow_wide(static_cast<LPCWSTR>(description.Description));
 
                 core::log_info(
-                    i18n::key::logD3dPreferringAdapter, name.data(),
+                    i18n::key::logD3dPreferringAdapter, name.c_str(),
                     static_cast<unsigned>(best_memory / (1024ULL * 1024ULL)));
             } else {
                 adapter->Release();
@@ -423,19 +443,19 @@ bool d3d11_output::create(SDL_Window *window, bool vsync) {
     return true;
 }
 
-bool d3d11_output::prepare_frame(int pixel_width, int pixel_height) {
+bool d3d11_output::prepare_frame(pixel_size surface) {
     if (impl_->capture.frame_bound) {
         impl_->capture.drawn = true;
         return impl_->capture.target != nullptr;
     }
 
-    if (pixel_width != impl_->swapchain_width ||
-        pixel_height != impl_->swapchain_height) {
+    if (surface.width != impl_->swapchain_width ||
+        surface.height != impl_->swapchain_height) {
         impl_->release_targets();
 
         const HRESULT resized = impl_->swapchain->ResizeBuffers(
-            0, static_cast<UINT>(pixel_width), static_cast<UINT>(pixel_height),
-            DXGI_FORMAT_UNKNOWN, 0);
+            0, static_cast<UINT>(surface.width),
+            static_cast<UINT>(surface.height), DXGI_FORMAT_UNKNOWN, 0);
 
         if (FAILED(resized)) {
             core::log_error(i18n::key::logSwapchainResizeFailed);
@@ -446,8 +466,8 @@ bool d3d11_output::prepare_frame(int pixel_width, int pixel_height) {
             return false;
         }
 
-        impl_->swapchain_width = pixel_width;
-        impl_->swapchain_height = pixel_height;
+        impl_->swapchain_width = surface.width;
+        impl_->swapchain_height = surface.height;
     }
 
     return impl_->target != nullptr;
@@ -497,27 +517,27 @@ void d3d11_output::present() {
     impl_->swapchain->Present(impl_->vsync ? 1 : 0, 0);
 }
 
-bool d3d11_output::capture_begin(int pixel_width, int pixel_height) {
+bool d3d11_output::capture_begin(pixel_size surface) {
     if (impl_->device == nullptr) {
         return false;
     }
 
-    if (pixel_width <= 0 || pixel_height <= 0) {
+    if (surface.width <= 0 || surface.height <= 0) {
         return false;
     }
 
-    if (pixel_width > max_capture_dimension ||
-        pixel_height > max_capture_dimension) {
-        core::log_error(
-            i18n::key::logTextureExceedsMax, static_cast<unsigned>(pixel_width),
-            static_cast<unsigned>(pixel_height), max_capture_dimension);
+    if (surface.width > max_capture_dimension ||
+        surface.height > max_capture_dimension) {
+        core::log_error(i18n::key::logTextureExceedsMax,
+                        static_cast<unsigned>(surface.width),
+                        static_cast<unsigned>(surface.height),
+                        max_capture_dimension);
 
         return false;
     }
 
-    return d3d11_detail::capture_surface_begin(
-        impl_->device, impl_->context, impl_->capture,
-        {.width = pixel_width, .height = pixel_height});
+    return d3d11_detail::capture_surface_begin(impl_->device, impl_->context,
+                                               impl_->capture, surface);
 }
 
 bool d3d11_output::capture_frame_begin() {
@@ -533,17 +553,10 @@ bool d3d11_output::capture_frame_begin() {
 
 void d3d11_output::capture_frame_end() { impl_->capture.frame_bound = false; }
 
-bool d3d11_output::capture_read(std::vector<std::uint8_t> &pixels, int &width,
-                                int &height) {
-    pixel_size size;
-
-    if (!d3d11_detail::capture_surface_read(impl_->context, impl_->capture,
-                                            pixels, size)) {
-        return false;
-    }
-
-    std::tie(width, height) = std::make_tuple(size.width, size.height);
-    return true;
+bool d3d11_output::capture_read(std::vector<std::uint8_t> &pixels,
+                                pixel_size &surface) {
+    return d3d11_detail::capture_surface_read(impl_->context, impl_->capture,
+                                              pixels, surface);
 }
 
 void d3d11_output::capture_end() {
@@ -564,8 +577,7 @@ bool d3d11_output::cache_load() {
         return false;
     }
 
-    const std::string meta_path = platform::file::join(
-        {.directory = impl_->cache_directory, .name = "d3d11.meta"});
+    const std::string meta_path = impl_->meta_path();
 
     std::string meta;
 
@@ -595,10 +607,7 @@ void d3d11_output::cache_store() {
     const std::string meta =
         std::format("{} {:016x}\n", shader_cache_format, impl_->fingerprint());
 
-    const std::string meta_path = platform::file::join(
-        {.directory = impl_->cache_directory, .name = "d3d11.meta"});
-
-    platform::file::write_text(meta_path, std::string_view{meta});
+    platform::file::write_text(impl_->meta_path(), std::string_view{meta});
 }
 
 ID3D11Device *d3d11_output::device() const { return impl_->device; }

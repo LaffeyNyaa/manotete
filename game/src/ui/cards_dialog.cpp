@@ -10,6 +10,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
 
@@ -61,19 +62,19 @@ card_dialog_action draw_dialog(frame_state &frame, float opacity,
                                bool cancel) {
     const float height = dialog_panel_height(frame, copy.text);
 
-    const rect box =
-        engine::ui::panel_box(frame, {
-                                         .width = dialog_panel_width,
-                                         .height = height,
-                                         .margin = page_padding_y,
-                                     });
+    const dialog_window shell(frame,
+                              {
+                                  .width = dialog_panel_width,
+                                  .height = height,
+                                  .margin = page_padding_y,
+                              },
+                              copy.title, opacity, interactive);
 
-    const engine::ui::modal_scope guard{frame, opacity, !interactive};
-
-    const rect content = dialog_panel(frame, box, copy.title, opacity);
+    const float alpha = shell.alpha();
+    const rect content = shell.content();
     text_style style = dialog_text_style();
 
-    style.tint = style.tint.scaled_alpha(opacity);
+    style.tint = style.tint.scaled_alpha(alpha);
 
     const rect view{
         .x = content.x,

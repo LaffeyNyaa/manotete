@@ -15,15 +15,15 @@ namespace {
 namespace file = manotete::engine::platform::file;
 
 using namespace manotete::game::data;
-using manotete::tests::make_temp_dir;
-using manotete::tests::remove_temp_dir;
+using manotete::tests::temp_dir;
 using manotete::tests::write_file;
 using rename_pair = std::pair<std::string, std::string>;
 } // namespace
 
 TEST_CASE("startup migration renames legacy folders and cascades renames",
           "[data][migration][rename]") {
-    const std::string user_dir = make_temp_dir();
+    const temp_dir user_temp;
+    const std::string &user_dir = user_temp.path();
 
     SECTION("ids rewind to the display name everywhere") {
         write_file(
@@ -173,6 +173,4 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
             REQUIRE_FALSE(file::exists(data.path("scripts/Story")));
         }
     }
-
-    remove_temp_dir(user_dir);
 }

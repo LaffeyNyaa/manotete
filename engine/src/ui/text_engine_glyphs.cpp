@@ -276,6 +276,22 @@ void prune_glyphs(text_engine_state &state) {
     }
 }
 
+/// Stores one finished glyph: a placeholder already in the table is overwritten
+/// in place, every other glyph is inserted and the cache pruned to its budget.
+text_glyph &finish_glyph(text_engine_state &state, std::uint64_t key,
+                         const text_glyph &glyph, text_glyph *placeholder) {
+    if (placeholder != nullptr) {
+        *placeholder = glyph;
+        return *placeholder;
+    }
+
+    const auto stored = state.glyphs.try_emplace(key, glyph).first;
+
+    prune_glyphs(state);
+
+    return stored->second;
+}
+
 /// The keys of the newest half of the cache; `rebuild_atlas` re-queues these
 /// instead of the whole startup table, which is what keeps one rebuild from
 /// racing the atlas straight back into another full reset.
@@ -333,6 +349,94 @@ void settle_bake_cache(text_engine_state &state) {
     cache.entries = {};
     cache.wanted = {};
 }
+
+/// The shared body of both store_glyph overloads: `steal` names the glyph the
+/// startup save may take its texels from by move, or null to copy them out of
+/// `baked`, which still belongs to the caller.
+text_glyph &store_baked_glyph(text_engine_state &state,
+                              const baked_glyph &baked, baked_glyph *steal) {
+    const std::uint64_t key = glyph_key(baked.face, baked.codepoint);
+    auto &glyphs = state.glyphs;
+    const auto cached = glyphs.find(key);
+
+    stamp_glyph(state, key);
+
+    // Every bake of a startup-set glyph keeps its texels, including one an
+    // earlier dedup already packed: the save wants the whole set even when the
+    // atlas deduplicates the work. It runs once the last read of the bake is
+    // done, so the texels can move straight into the save.
+    const auto keep_texels = [&state, &baked, key, steal] {
+        font_bake_cache &cache = state.bake_cache;
+
+        if (cache.finalized || !cache.wanted.contains(key)) {
+            return;
+        }
+
+        const bool inserted =
+            steal != nullptr
+                ? cache.entries.try_emplace(key, std::move(*steal)).second
+                : cache.entries.try_emplace(key, baked).second;
+
+        if (inserted) {
+            cache.dirty = true;
+        }
+    };
+
+    text_glyph *placeholder = nullptr;
+
+    if (cached != glyphs.end()) {
+        if (cached->second.visible || !baked.visible) {
+            keep_texels();
+            return cached->second;
+        }
+
+        placeholder = &cached->second;
+    }
+
+    text_glyph glyph;
+
+    glyph.advance = baked.advance;
+
+    if (!baked.visible) {
+        keep_texels();
+        return finish_glyph(state, key, glyph, placeholder);
+    }
+
+    atlas_slot slot;
+
+    const texel_extent extent{
+        .width = baked.texel_width,
+        .height = baked.texel_height,
+    };
+
+    if (!state.atlas.reserve(extent, slot)) {
+        // Only a glyph that could fit a fresh page is worth retrying; one that
+        // is larger than a page would fail the same way on every rebuild, and
+        // must not clear a rebuild another glyph already asked for.
+        state.atlas_full = state.atlas_full || text_atlas::holds(extent);
+        keep_texels();
+        return finish_glyph(state, key, glyph, placeholder);
+    }
+
+    state.atlas.upload(slot, extent,
+                       std::span<const std::uint8_t>{baked.texels});
+
+    const auto size = static_cast<float>(text_atlas::page_size);
+
+    glyph.page = slot.page;
+    glyph.u0 = static_cast<float>(slot.x) / size;
+    glyph.v0 = static_cast<float>(slot.y) / size;
+    glyph.u1 = static_cast<float>(slot.x + baked.texel_width) / size;
+    glyph.v1 = static_cast<float>(slot.y + baked.texel_height) / size;
+    glyph.width = baked.width;
+    glyph.height = baked.height;
+    glyph.bearing_x = baked.bearing_x;
+    glyph.bearing_y = baked.bearing_y;
+    glyph.visible = true;
+
+    keep_texels();
+    return finish_glyph(state, key, glyph, placeholder);
+}
 } // namespace
 
 text_engine_state make_text_engine_state(gpu::renderer &target) {
@@ -362,95 +466,14 @@ text_engine_state make_text_engine_state(gpu::renderer &target) {
 }
 
 text_glyph &store_glyph(text_engine_state &state, const baked_glyph &baked) {
-    const std::uint64_t key = glyph_key(baked.face, baked.codepoint);
-    auto &glyphs = state.glyphs;
-    const auto cached = glyphs.find(key);
+    return store_baked_glyph(state, baked, nullptr);
+}
 
-    stamp_glyph(state, key);
-
-    // Every bake of a startup-set glyph keeps its texels, including one an
-    // earlier dedup already packed: the save wants the whole set even when the
-    // atlas deduplicates the work.
-    font_bake_cache &cache = state.bake_cache;
-
-    if (!cache.finalized && cache.wanted.contains(key) &&
-        cache.entries.try_emplace(key, baked).second) {
-        cache.dirty = true;
-    }
-
-    text_glyph *placeholder = nullptr;
-
-    if (cached != glyphs.end()) {
-        if (cached->second.visible || !baked.visible) {
-            return cached->second;
-        }
-
-        placeholder = &cached->second;
-    }
-
-    text_glyph glyph;
-
-    glyph.advance = baked.advance;
-
-    if (!baked.visible) {
-        if (placeholder != nullptr) {
-            return *placeholder;
-        }
-
-        const auto stored = glyphs.emplace(key, glyph).first;
-
-        prune_glyphs(state);
-
-        return stored->second;
-    }
-
-    atlas_slot slot;
-
-    if (!state.atlas.reserve(baked.texel_width, baked.texel_height, slot)) {
-        // Only a glyph that could fit a fresh page is worth retrying; one that
-        // is larger than a page would fail the same way on every rebuild, and
-        // must not clear a rebuild another glyph already asked for.
-        state.atlas_full =
-            state.atlas_full ||
-            text_atlas::holds(baked.texel_width, baked.texel_height);
-
-        if (placeholder != nullptr) {
-            return *placeholder;
-        }
-
-        const auto stored = glyphs.emplace(key, glyph).first;
-
-        prune_glyphs(state);
-
-        return stored->second;
-    }
-
-    state.atlas.upload(slot, baked.texel_width, baked.texel_height,
-                       std::span<const std::uint8_t>{baked.texels});
-
-    const auto size = static_cast<float>(text_atlas::page_size);
-
-    glyph.page = slot.page;
-    glyph.u0 = static_cast<float>(slot.x) / size;
-    glyph.v0 = static_cast<float>(slot.y) / size;
-    glyph.u1 = static_cast<float>(slot.x + baked.texel_width) / size;
-    glyph.v1 = static_cast<float>(slot.y + baked.texel_height) / size;
-    glyph.width = baked.width;
-    glyph.height = baked.height;
-    glyph.bearing_x = baked.bearing_x;
-    glyph.bearing_y = baked.bearing_y;
-    glyph.visible = true;
-
-    if (placeholder != nullptr) {
-        *placeholder = glyph;
-        return *placeholder;
-    }
-
-    const auto stored = glyphs.emplace(key, glyph).first;
-
-    prune_glyphs(state);
-
-    return stored->second;
+// The rvalue is consumed through `steal` inside the helper; the caller only
+// hands over its address so the texels can move once the bake is kept.
+// NOLINTNEXTLINE(cppcoreguidelines-rvalue-reference-param-not-moved)
+text_glyph &store_glyph(text_engine_state &state, baked_glyph &&baked) {
+    return store_baked_glyph(state, baked, &baked);
 }
 
 text_glyph &bake_glyph(text_engine_state &state, font_face face,
@@ -501,7 +524,7 @@ text_glyph &bake_glyph_now(text_engine_state &state, font_face face,
         baked.visible = false;
     }
 
-    return store_glyph(state, baked);
+    return store_glyph(state, std::move(baked));
 }
 
 float advance_of(text_engine_state &state, font_face face,
@@ -531,7 +554,7 @@ void drain_glyphs(text_engine_state &state, std::uint64_t budget_microseconds) {
                 break;
             }
 
-            store_glyph(state, *taken);
+            store_glyph(state, std::move(*taken));
 
             if (state.prebake_done < state.prebake_total) {
                 ++state.prebake_done;

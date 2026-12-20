@@ -63,6 +63,12 @@ void bot_schedule_call(server_bot &bot, std::uint64_t trigger_at) {
     bot.next_call_ticks = std::min(bot.next_call_ticks, trigger_at);
 }
 
+/// The slot of the `ordinal`-th wait in the bot's ring, oldest first.
+bot_voice_wait &voice_wait_slot(server_bot &bot, std::size_t ordinal) {
+    return bot.voice_waits.at((bot.voice_wait_head + ordinal) %
+                              bot_voice_wait_limit);
+}
+
 /// Keeps one utterance's audio as a wait of the bot that has to answer after
 /// it, or schedules the old immediate answer when the pipeline published no
 /// voice for it. The oldest wait makes room when the table is full, because a
@@ -82,14 +88,11 @@ void bot_voice_wait_push(server_bot &bot, const bot_voice_wait &wait,
     }
 
     if (bot.voice_wait_count >= bot_voice_wait_limit) {
-        for (std::size_t index = 1; index < bot.voice_wait_count; ++index) {
-            bot.voice_waits.at(index - 1) = bot.voice_waits.at(index);
-        }
-
+        bot.voice_wait_head = (bot.voice_wait_head + 1U) % bot_voice_wait_limit;
         --bot.voice_wait_count;
     }
 
-    bot.voice_waits.at(bot.voice_wait_count++) = wait;
+    voice_wait_slot(bot, bot.voice_wait_count++) = wait;
 }
 
 /// Resolves the audio waits one bot still holds: every stream that drained
@@ -106,13 +109,13 @@ void bot_resolve_voice_waits(server_state &state, server_bot &bot) {
     std::size_t kept = 0;
 
     for (std::size_t index = 0; index < bot.voice_wait_count; ++index) {
-        const bot_voice_wait wait = bot.voice_waits.at(index);
+        const bot_voice_wait wait = voice_wait_slot(bot, index);
 
         const std::optional<std::uint64_t> finished_at =
             server_detail::voice_stream_finished_at(state, wait.utterance);
 
         if (!finished_at.has_value()) {
-            bot.voice_waits.at(kept++) = wait;
+            voice_wait_slot(bot, kept++) = wait;
             continue;
         }
 
@@ -510,6 +513,7 @@ void bot_speech_update(server_state &state, server_bot &bot) {
 
 void bot_reset_voice_wait(server_bot &bot) {
     bot.voice_wait_count = 0;
+    bot.voice_wait_head = 0;
     bot.voice_wait_after_ticks = 0;
     bot.pending_move = false;
     bot.pending_move_utterance = 0;

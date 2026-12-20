@@ -88,16 +88,16 @@ text_atlas::text_atlas(text_atlas &&atlas) noexcept = default;
 
 text_atlas &text_atlas::operator=(text_atlas &&atlas) noexcept = default;
 
-bool text_atlas::holds(int width, int height) {
-    return width + (glyph_padding * 2) <= page_size &&
-           height + (glyph_padding * 2) <= page_size;
+bool text_atlas::holds(const texel_extent &extent) {
+    return extent.width + (glyph_padding * 2) <= page_size &&
+           extent.height + (glyph_padding * 2) <= page_size;
 }
 
-bool text_atlas::reserve(int width, int height, atlas_slot &slot) {
-    const int needed_width = width + (glyph_padding * 2);
-    const int needed_height = height + (glyph_padding * 2);
+bool text_atlas::reserve(const texel_extent &extent, atlas_slot &slot) {
+    const int needed_width = extent.width + (glyph_padding * 2);
+    const int needed_height = extent.height + (glyph_padding * 2);
 
-    if (!holds(width, height)) {
+    if (!holds(extent)) {
         return false;
     }
 
@@ -154,7 +154,7 @@ bool text_atlas::reserve(int width, int height, atlas_slot &slot) {
     return true;
 }
 
-void text_atlas::upload(const atlas_slot &slot, int width, int height,
+void text_atlas::upload(const atlas_slot &slot, const texel_extent &extent,
                         std::span<const std::uint8_t> texels) {
     if (slot.page < 0 ||
         std::cmp_greater_equal(slot.page, impl_->pages.size()) ||
@@ -167,8 +167,8 @@ void text_atlas::upload(const atlas_slot &slot, int width, int height,
         {
             .x = slot.x,
             .y = slot.y,
-            .width = static_cast<std::uint32_t>(width),
-            .height = static_cast<std::uint32_t>(height),
+            .width = static_cast<std::uint32_t>(extent.width),
+            .height = static_cast<std::uint32_t>(extent.height),
         },
         texels.data());
 }

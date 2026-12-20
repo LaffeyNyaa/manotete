@@ -21,7 +21,6 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/data/rename.h"
 #include "manotete/game/ui/cards.h"
-#include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/map_edit_layout.h"
 #include "manotete/game/ui/screen.h"
@@ -63,62 +62,42 @@ constexpr float meta_spawn_top =
 
 constexpr float meta_empty_gap = 8.0F;
 
-/// Shows the localized reason a rename was rejected in the shared error dialog
-/// and clears the inline message, which remains for the editor's other
-/// failures: the field is already back to the stored name, so a line about the
-/// rejected text would point at text the player can no longer see.
-void report_name_error(core::state &game, std::string_view reason,
-                       std::string_view name) {
-    game.map_editor.message.at(0) = '\0';
-
-    const std::string title(tr(engine::i18n::key::mapEdit));
-
-    const std::string message = engine::i18n::format(reason, name);
-
-    show_error(game, title, message);
-}
-
 /// Commits the name field once it loses focus or its edit is submitted; the
 /// rename moves the folder and follows into every reference, or changes
 /// nothing, puts the stored name back and reports why in the error dialog.
 void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
-    const std::string_view raw{view.name.data()};
+    commit_rename_field(
+        game,
+        {
+            .buffer = view.name,
+            .inline_message = game.map_editor.message,
+            .stored = map_data.name,
+            .stored_name = map_data.name,
+            .stored_id = map_data.id,
+            .title_key = engine::i18n::key::mapEdit,
+            .rename =
+                [&game](std::string_view value) {
+                    return data::map_rename(*game.data,
+                                            game.map_editor.map_index, value);
+                },
+            .succeeded =
+                [&game, &view, &map_data](std::string_view old_id) {
+                    if (old_id != map_data.id) {
+                        const std::string previous(old_id);
 
-    if (raw == map_data.name) {
-        return;
-    }
+                        const auto remembered =
+                            game.map_editor.floor_memory.find(previous);
 
-    const std::string value = data::name_trim(raw);
+                        if (remembered != game.map_editor.floor_memory.end()) {
+                            const float floor = remembered->second;
+                            game.map_editor.floor_memory.erase(remembered);
+                            game.map_editor.floor_memory[map_data.id] = floor;
+                        }
+                    }
 
-    if (value == map_data.name && value == map_data.id) {
-        store_text(view.name, map_data.name);
-        return;
-    }
-
-    const std::string old_id = map_data.id;
-
-    const std::string_view failure =
-        data::map_rename(*game.data, game.map_editor.map_index, value);
-
-    if (!failure.empty()) {
-        store_text(view.name, map_data.name);
-        report_name_error(game, failure, value);
-        return;
-    }
-
-    game.map_editor.message.at(0) = '\0';
-
-    if (old_id != map_data.id) {
-        const auto remembered = game.map_editor.floor_memory.find(old_id);
-
-        if (remembered != game.map_editor.floor_memory.end()) {
-            const float floor = remembered->second;
-            game.map_editor.floor_memory.erase(remembered);
-            game.map_editor.floor_memory[map_data.id] = floor;
-        }
-    }
-
-    store_text(view.name, map_data.name);
+                    store_text(view.name, map_data.name);
+                },
+        });
 }
 
 /// Commits the background field once it loses focus; the text is free-form, so

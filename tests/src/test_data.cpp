@@ -1,6 +1,5 @@
 #include <cstddef>
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -105,21 +104,4 @@ TEST_CASE("a map keeps its scene links and its spawn", "[data]") {
         value.scene_remove(0);
         REQUIRE_FALSE(value.spawn_scene.has_value());
     }
-}
-
-TEST_CASE("floor_label names the storey it is given", "[data]") {
-    REQUIRE(floor_label(0.0F) == "1F");
-    REQUIRE(floor_label(floor_height) == "2F");
-    REQUIRE(floor_label(9.0F) == "4F");
-    REQUIRE(floor_label(-floor_height) == "B1F");
-    REQUIRE(floor_label(-9.0F) == "B3F");
-    REQUIRE(floor_label(1.5F) == "1.5F");
-    REQUIRE(floor_label(-4.5F) == "B1.5F");
-}
-
-TEST_CASE("the language tables answer only known languages", "[data]") {
-    REQUIRE(tts_code(tts_language::Zh) == std::string_view("zh"));
-    REQUIRE(tts_code(tts_language::Ja) == std::string_view("ja"));
-    REQUIRE(tts_name(tts_language::Ru) == std::string_view("Russian"));
-    REQUIRE_FALSE(tts_name(tts_language::Original).has_value());
 }

@@ -19,6 +19,7 @@
 #include "manotete/engine/core/term.h"
 #include "manotete/engine/online/http.h"
 #include "manotete/engine/online/request.h"
+#include "manotete/engine/online/response_json.h"
 
 namespace manotete::engine::online {
 namespace {
@@ -66,60 +67,6 @@ std::string target_code(std::string_view language) {
 bool service_error(const nlohmann::json &body) {
     return body.contains("error") && !body.at("error").is_null();
 }
-
-std::optional<std::string> read_content(const nlohmann::json &body) {
-    const nlohmann::json *choices = nullptr;
-
-    if (body.contains("choices") && body.at("choices").is_array()) {
-        choices = &body.at("choices");
-    } else if (body.contains("output") && body.at("output").is_object()) {
-        const nlohmann::json &output = body.at("output");
-
-        if (output.contains("text") && output.at("text").is_string()) {
-            std::string text = output.at("text").get<std::string>();
-
-            if (text.empty()) {
-                return std::nullopt;
-            }
-
-            return text;
-        }
-
-        if (output.contains("choices") && output.at("choices").is_array()) {
-            choices = &output.at("choices");
-        }
-    }
-
-    if (choices == nullptr || choices->empty()) {
-        return std::nullopt;
-    }
-
-    const nlohmann::json &choice = (*choices).at(0);
-
-    if (choice.contains("finish_reason") &&
-        choice.at("finish_reason").is_string() &&
-        choice.at("finish_reason").get<std::string>() == "sensitive") {
-        return std::nullopt;
-    }
-
-    if (!choice.contains("message") || !choice.at("message").is_object()) {
-        return std::nullopt;
-    }
-
-    const nlohmann::json &reply = choice.at("message");
-
-    if (!reply.contains("content") || !reply.at("content").is_string()) {
-        return std::nullopt;
-    }
-
-    std::string content = reply.at("content").get<std::string>();
-
-    if (content.empty()) {
-        return std::nullopt;
-    }
-
-    return content;
-}
 } // namespace
 
 struct tokenhub_client::impl {
@@ -157,21 +104,22 @@ bool tokenhub_client::translate(const translation_call &call,
             body.update({{"references", std::move(references)}});
         }
 
-        const request_detail::json_exchange exchange =
-            request_detail::exchange_json(
-                impl_->http,
-                request_detail::json_request(
-                    {.base_url = base_url, .path = translation_path},
-                    call.api_key, body),
-                cancelled);
+        const std::optional<nlohmann::json> response =
+            response_json::exchange_translation(
+                impl_->http, {.base_url = base_url, .path = translation_path},
+                call.api_key, body, cancelled,
+                [](const nlohmann::json &parsed) {
+                    return service_error(parsed);
+                });
 
-        if (!exchange.completed || service_error(exchange.body)) {
+        if (!response || response_json::choice_blocked(*response)) {
             return false;
         }
 
-        const std::optional<std::string> content = read_content(exchange.body);
+        const std::optional<std::string> content =
+            response_json::translation_text(*response);
 
-        if (!content.has_value()) {
+        if (!content.has_value() || content->empty()) {
             return false;
         }
 

@@ -215,9 +215,7 @@ std::uint32_t gpu_attach(gpu_state &state, gpu::device &device,
         const std::uint32_t resident_layers =
             requested_layers < model.n_layer ? requested_layers : model.n_layer;
 
-        state.layers.assign(resident_layers != 0
-                                ? static_cast<std::size_t>(resident_layers)
-                                : 1U,
+        state.layers.assign(static_cast<std::size_t>(resident_layers),
                             layer_state{});
 
         state.token_embd = push_buffer(

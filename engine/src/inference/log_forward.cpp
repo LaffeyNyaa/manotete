@@ -84,6 +84,7 @@ void forward_log(manotete_log_level level, manotete_log_stage stage,
                           static_cast<long long>(third));
 
         break;
+
     case manotete_log_stage::DeviceLost:
         core::log_message(core::log_level::Error, key);
         break;

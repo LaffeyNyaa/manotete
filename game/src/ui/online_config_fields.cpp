@@ -3,15 +3,10 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <exception>
-#include <iterator>
 #include <memory>
-#include <mutex>
 #include <optional>
-#include <ranges>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "manotete/engine/core/task_pool.h"
@@ -23,8 +18,8 @@
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
-#include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/online_config_voices.h"
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui::online_config_fields {
@@ -36,71 +31,6 @@ using engine::ui::widget_key;
 
 namespace i18n = engine::i18n;
 namespace theme = engine::ui::theme;
-
-/// Parameters of one voice operation; the worker owns its copy so no job object
-/// has to outlive it.
-struct voice_call {
-    std::string api_key;
-    std::string voice_id;
-    bool delete_operation = false;
-    bool delete_all_operation = false;
-    std::string_view screen;
-    std::uint64_t session = 0;
-
-    /// Set when the worker died before posting its completion, so the dropped
-    /// job is at least recorded on the call that outlives it.
-    bool dropped = false;
-};
-
-/// Result of one finished voice operation, handed back to the opening of the
-/// screen that queued it.
-struct voice_completion {
-    std::string_view screen;
-    std::uint64_t session = 0;
-    bool delete_operation = false;
-    bool ok = false;
-    std::vector<std::string> voice_ids;
-};
-
-/// Handoffs between a finished voice worker and the screen that queued it; the
-/// worker runs on a background task, so the queue needs its own lock.
-struct voice_completion_queue {
-    void post(voice_completion completion) {
-        const std::scoped_lock lock(mutex);
-        completions.push_back(std::move(completion));
-    }
-
-    std::vector<voice_completion> take(std::string_view screen) {
-        std::vector<voice_completion> taken;
-
-        const std::scoped_lock lock(mutex);
-
-        for (std::size_t index = 0; index < completions.size();) {
-            if (completions.at(index).screen == screen) {
-                taken.push_back(std::move(completions.at(index)));
-
-                completions.erase(completions.begin() +
-                                  static_cast<std::ptrdiff_t>(index));
-            } else {
-                ++index;
-            }
-        }
-
-        return taken;
-    }
-
-    std::mutex mutex;
-    std::vector<voice_completion> completions;
-};
-
-voice_completion_queue &completion_queue() {
-    static voice_completion_queue instance;
-    return instance;
-}
-
-void post_completion(voice_completion completion) {
-    completion_queue().post(std::move(completion));
-}
 
 engine::ui::widget_id provider_id(stage which) {
     if (which == stage::Tts) {
@@ -124,116 +54,6 @@ engine::ui::widget_id model_id(stage which) {
     }
 
     return widget_key("online-bots-model");
-}
-
-void show_voice_error(core::state &game, std::string_view key) {
-    show_error(game, std::string(i18n::tr(i18n::key::errVoiceOperation)),
-               std::string(i18n::tr(key)));
-}
-
-void run_voice_job(const voice_call &call) {
-    voice_completion completion;
-
-    completion.screen = call.screen;
-    completion.session = call.session;
-    completion.delete_operation = call.delete_operation;
-
-    try {
-        engine::online::dashscope_client client;
-
-        if (call.delete_operation && call.delete_all_operation) {
-            std::vector<engine::online::dashscope_voice_entry> entries =
-                client.voice_list(call.api_key, "");
-
-            for (const engine::online::dashscope_voice_entry &entry : entries) {
-                client.voice_delete(call.api_key, entry.voice_id);
-            }
-        } else if (call.delete_operation) {
-            client.voice_delete(call.api_key, call.voice_id);
-        } else {
-            std::vector<engine::online::dashscope_voice_entry> entries =
-                client.voice_list(call.api_key, "");
-
-            completion.voice_ids.reserve(entries.size());
-
-            std::ranges::transform(
-                entries, std::back_inserter(completion.voice_ids),
-                [](engine::online::dashscope_voice_entry &entry) {
-                    return std::move(entry.voice_id);
-                });
-        }
-
-        completion.ok = true;
-    } catch (const std::exception &) {
-        completion.ok = false;
-    }
-
-    post_completion(std::move(completion));
-}
-
-void submit_voice_job(core::state &game, voices value, voice_call call,
-                      std::string_view failure_key) {
-    auto job = std::make_unique<online_voice_job>();
-
-    job->api_key = std::move(call.api_key);
-    job->voice_id = std::move(call.voice_id);
-    job->delete_operation = call.delete_operation;
-    job->delete_all_operation = call.delete_all_operation;
-    job->wanted = true;
-
-    value.jobs->push_back(std::move(job));
-
-    call.api_key = value.jobs->back()->api_key;
-    call.voice_id = value.jobs->back()->voice_id;
-
-    engine::core::task_pool *pool = game.online_tasks.get();
-
-    // The worker carries the call inside a shared_ptr, because copying the
-    // strings of `call` into the task's std::function would be an allocation
-    // that no catch can cover once the task is queued.
-    const std::shared_ptr<voice_call> pending = std::make_shared<voice_call>();
-    pending->screen = call.screen;
-    pending->session = call.session;
-    pending->api_key = call.api_key;
-    pending->voice_id = call.voice_id;
-    pending->delete_operation = call.delete_operation;
-    pending->delete_all_operation = call.delete_all_operation;
-
-    if (pool != nullptr && pool->submit({
-                               .work =
-                                   [pending] {
-                                       try {
-                                           run_voice_job(*pending);
-                                       } catch (const std::exception &) {
-                                           // The completion never reaches
-                                           // the screen, so the job is
-                                           // dropped instead of applying
-                                           // a half-built result; the
-                                           // catch body stays trivial so
-                                           // nothing throws from it.
-                                           pending->dropped = true;
-                                       }
-                                   },
-                               .discard = [] {},
-                           })) {
-        return;
-    }
-
-    value.jobs->pop_back();
-    show_voice_error(game, failure_key);
-}
-
-void queue_list(core::state &game, voices value) {
-    submit_voice_job(game, value,
-                     {
-                         .api_key = (*value.api_key),
-                         .voice_id = "",
-                         .delete_operation = false,
-                         .delete_all_operation = false,
-                         .screen = value.screen,
-                         .session = value.session,
-                     },
-                     i18n::key::roomClonedVoiceListFailed);
 }
 
 rect model_box(const rect &content, float top, trailing_space model_trailing) {
@@ -518,7 +338,7 @@ void reload(core::state &game, voices value, const std::string &key) {
         return;
     }
 
-    queue_list(game, value);
+    voices_detail::queue_list(game, value);
 }
 
 void remove(core::state &game, voices value, std::size_t index) {
@@ -526,16 +346,7 @@ void remove(core::state &game, voices value, std::size_t index) {
         return;
     }
 
-    submit_voice_job(game, value,
-                     {
-                         .api_key = (*value.api_key),
-                         .voice_id = value.ids->at(index),
-                         .delete_operation = true,
-                         .delete_all_operation = false,
-                         .screen = value.screen,
-                         .session = value.session,
-                     },
-                     i18n::key::roomClonedVoiceDeleteFailed);
+    voices_detail::queue_delete(game, value, value.ids->at(index));
 }
 
 void remove_all(core::state &game, voices value) {
@@ -543,16 +354,7 @@ void remove_all(core::state &game, voices value) {
         return;
     }
 
-    submit_voice_job(game, value,
-                     {
-                         .api_key = (*value.api_key),
-                         .voice_id = "",
-                         .delete_operation = true,
-                         .delete_all_operation = true,
-                         .screen = value.screen,
-                         .session = value.session,
-                     },
-                     i18n::key::roomClonedVoiceDeleteFailed);
+    voices_detail::queue_delete_all(game, value);
 }
 
 void cancel(voices value) {
@@ -561,20 +363,16 @@ void cancel(voices value) {
     }
 }
 
-std::vector<voice_completion> take_completions(std::string_view screen) {
-    return completion_queue().take(screen);
-}
-
 void poll(core::state &game, voices value, bool active) {
     engine::core::task_pool *pool = game.online_tasks.get();
 
     while (pool != nullptr && pool->poll()) {
     }
 
-    const std::vector<voice_completion> finished =
-        take_completions(value.screen);
+    const std::vector<voices_detail::voice_completion> finished =
+        voices_detail::take_completions(value.screen);
 
-    for (const voice_completion &completion : finished) {
+    for (const voices_detail::voice_completion &completion : finished) {
         if (completion.session != value.session) {
             continue;
         }
@@ -593,9 +391,10 @@ void poll(core::state &game, voices value, bool active) {
 
         if (completion.delete_operation) {
             if (completion.ok) {
-                queue_list(game, value);
+                voices_detail::queue_list(game, value);
             } else {
-                show_voice_error(game, i18n::key::roomClonedVoiceDeleteFailed);
+                voices_detail::show_error(
+                    game, i18n::key::roomClonedVoiceDeleteFailed);
             }
 
             continue;
@@ -604,7 +403,8 @@ void poll(core::state &game, voices value, bool active) {
         if (completion.ok) {
             *value.ids = completion.voice_ids;
         } else {
-            show_voice_error(game, i18n::key::roomClonedVoiceListFailed);
+            voices_detail::show_error(game,
+                                      i18n::key::roomClonedVoiceListFailed);
         }
     }
 }

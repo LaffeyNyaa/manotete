@@ -34,7 +34,7 @@ class d3d11_output {
 
     /// Resizes the swap chain and recreates the framebuffers when the window
     /// size changed; false when this frame cannot be drawn.
-    bool prepare_frame(int pixel_width, int pixel_height);
+    bool prepare_frame(pixel_size surface);
 
     /// Clears the framebuffers for a new frame, or the capture target while a
     /// capture frame is bound.
@@ -45,7 +45,7 @@ class d3d11_output {
     /// Allocates the offscreen RGBA8 target frames bracketed by
     /// `capture_frame_begin` draw into instead of the swap chain; false when
     /// the size is out of range or the target cannot be created.
-    bool capture_begin(int pixel_width, int pixel_height);
+    bool capture_begin(pixel_size surface);
 
     /// Marks the frames drawn next as offscreen capture frames, so the render
     /// target and depth views resolve to the capture surface; false when no
@@ -58,8 +58,7 @@ class d3d11_output {
 
     /// Reads the capture target back as tightly packed top-left RGBA8 rows;
     /// false before a frame has been drawn into the target.
-    bool capture_read(std::vector<std::uint8_t> &pixels, int &width,
-                      int &height);
+    bool capture_read(std::vector<std::uint8_t> &pixels, pixel_size &surface);
 
     /// Releases the capture target; safe when inactive.
     void capture_end();

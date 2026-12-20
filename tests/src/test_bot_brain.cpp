@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -8,27 +9,23 @@
 #include "manotete/engine/online/chat.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/bot_brain.h"
+#include "manotete/tests/test_bots.h"
 
 namespace {
 using manotete::engine::online::chat_message;
 using manotete::engine::online::chat_tool_call;
 using namespace manotete::game::data;
 using namespace manotete::game::net;
+using manotete::tests::tool_call;
 using kinds = std::vector<bot_tool_result_kind>;
 using rk = bot_tool_result_kind;
-
-chat_tool_call tool_call(std::string name, std::string arguments) {
-    chat_tool_call result;
-    result.name = std::move(name);
-    result.arguments = std::move(arguments);
-    return result;
-}
 
 map test_map() {
     map level;
 
-    for (const char *name : {"a", "b", "c", "d"}) {
-        level.scene_add(name, {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
+    for (const std::string_view name : {"a", "b", "c", "d"}) {
+        level.scene_add(std::string(name),
+                        {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
     }
 
     level.scene_add_adjacent(0, 1);

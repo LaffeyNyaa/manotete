@@ -93,8 +93,10 @@ void history_send(server_state &state, std::uint32_t peer_id,
 
     const std::size_t offset = role.history.size() - count;
 
-    std::vector<std::uint8_t> buffer(sizeof(message_history) +
-                                     (count * sizeof(message_history_line)));
+    std::vector<std::uint8_t> &buffer = state.history_buffer;
+
+    buffer.resize(sizeof(message_history) +
+                  (count * sizeof(message_history_line)));
 
     auto *header = std::bit_cast<message_history *>(
         std::bit_cast<std::uintptr_t>(buffer.data()));
@@ -149,8 +151,10 @@ std::string character_preview(const core::state &game,
     return game.data->path(character_data.expressions.front().sprite);
 }
 
-std::vector<message_player> standing_room(const server_state &state) {
-    std::vector<message_player> room;
+std::span<const message_player> standing_room(server_state &state) {
+    std::vector<message_player> &room = state.standing_buffer;
+
+    room.clear();
     room.reserve(state.peers.size() + state.roles.size() + state.bots.size());
 
     for (const server_peer &peer : state.peers) {
@@ -174,7 +178,7 @@ std::vector<message_player> standing_room(const server_state &state) {
         }
     }
 
-    return room;
+    return std::span<const message_player>{room};
 }
 
 namespace {
@@ -205,7 +209,9 @@ void standing_retarget(server_state &state, std::uint32_t departing,
 
 bool standing_join(server_state &state, server_peer &moving,
                    const message_player &target) {
-    std::vector<message_player> room = standing_room(state);
+    [[maybe_unused]] const auto standing_snapshot = standing_room(state);
+
+    std::vector<message_player> &room = state.standing_buffer;
 
     const std::uint32_t target_anchor = play::standing_anchor(target);
 

@@ -7,7 +7,9 @@
 #include <map>
 #include <memory>
 #include <ranges>
+#include <set>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -216,38 +218,47 @@ bool load_replay_source(const std::string &directory, replay_source &out,
 }
 
 void pair_legacy_voice_utterances(std::vector<event> &events) {
-    std::vector<bool> claimed(events.size(), false);
+    /// Voice events waiting to be claimed, keyed by speaker and ordered by
+    /// start time then event index, so each chat takes the earliest unclaimed
+    /// voice that starts at or after it without rescanning the journal.
+    using voice_slot = std::pair<std::uint64_t, std::size_t>;
 
-    for (event &chat : events) {
+    std::unordered_map<std::uint32_t, std::set<voice_slot>> unclaimed;
+
+    for (std::size_t index = 0; index < events.size(); ++index) {
+        const event &candidate = events.at(index);
+
+        if (candidate.kind != event_kind::Voice ||
+            candidate.voice.speaker == 0 || candidate.voice.utterance == 0) {
+            continue;
+        }
+
+        unclaimed[candidate.voice.speaker].emplace(candidate.voice.start_ms,
+                                                   index);
+    }
+
+    for (std::size_t index = 0; index < events.size(); ++index) {
+        event &chat = events.at(index);
+
         if (chat.kind != event_kind::Chat || chat.chat.speaker == 0 ||
             chat.chat.utterance != 0) {
             continue;
         }
 
-        std::size_t matched = events.size();
+        const auto available = unclaimed.find(chat.chat.speaker);
 
-        for (std::size_t index = 0; index < events.size(); ++index) {
-            const event &candidate = events.at(index);
-
-            if (candidate.kind != event_kind::Voice || claimed.at(index) ||
-                candidate.voice.speaker != chat.chat.speaker ||
-                candidate.voice.utterance == 0 ||
-                candidate.voice.start_ms < chat.time_ms) {
-                continue;
-            }
-
-            if (matched == events.size() ||
-                candidate.voice.start_ms < events.at(matched).voice.start_ms) {
-                matched = index;
-            }
-        }
-
-        if (matched == events.size()) {
+        if (available == unclaimed.end() || available->second.empty()) {
             continue;
         }
 
-        claimed.at(matched) = true;
-        chat.chat.utterance = events.at(matched).voice.utterance;
+        const auto matched = available->second.lower_bound({chat.time_ms, 0});
+
+        if (matched == available->second.end()) {
+            continue;
+        }
+
+        chat.chat.utterance = events.at(matched->second).voice.utterance;
+        available->second.erase(matched);
     }
 }
 

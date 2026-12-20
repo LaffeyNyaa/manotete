@@ -85,6 +85,65 @@ const std::array<vertex, 4> warmup_vertices = {
 };
 
 constexpr std::array<std::uint32_t, 6> warmup_indices = {0, 1, 2, 0, 2, 3};
+
+const std::array<D3D11_INPUT_ELEMENT_DESC, 6> input_elements = {
+    {
+        {
+            .SemanticName = "TEXCOORD",
+            .SemanticIndex = 0,
+            .Format = DXGI_FORMAT_R32G32_FLOAT,
+            .InputSlot = 0,
+            .AlignedByteOffset = 0,
+            .InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA,
+            .InstanceDataStepRate = 0,
+        },
+        {
+            .SemanticName = "TEXCOORD",
+            .SemanticIndex = 1,
+            .Format = DXGI_FORMAT_R32G32_FLOAT,
+            .InputSlot = 0,
+            .AlignedByteOffset = 8,
+            .InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA,
+            .InstanceDataStepRate = 0,
+        },
+        {
+            .SemanticName = "TEXCOORD",
+            .SemanticIndex = 2,
+            .Format = DXGI_FORMAT_R8G8B8A8_UNORM,
+            .InputSlot = 0,
+            .AlignedByteOffset = 16,
+            .InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA,
+            .InstanceDataStepRate = 0,
+        },
+        {
+            .SemanticName = "TEXCOORD",
+            .SemanticIndex = 3,
+            .Format = DXGI_FORMAT_R32G32B32A32_FLOAT,
+            .InputSlot = 0,
+            .AlignedByteOffset = 20,
+            .InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA,
+            .InstanceDataStepRate = 0,
+        },
+        {
+            .SemanticName = "TEXCOORD",
+            .SemanticIndex = 4,
+            .Format = DXGI_FORMAT_R32G32B32A32_FLOAT,
+            .InputSlot = 0,
+            .AlignedByteOffset = 36,
+            .InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA,
+            .InstanceDataStepRate = 0,
+        },
+        {
+            .SemanticName = "TEXCOORD",
+            .SemanticIndex = 5,
+            .Format = DXGI_FORMAT_R32_FLOAT,
+            .InputSlot = 0,
+            .AlignedByteOffset = 52,
+            .InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA,
+            .InstanceDataStepRate = 0,
+        },
+    },
+};
 } // namespace
 
 struct d3d11_states::impl {
@@ -123,10 +182,31 @@ struct d3d11_states::impl {
 
     [[nodiscard]] ID3D11DepthStencilState *create_depth_state() const;
 
+    bool create_blend_state();
+    bool create_rasterizer();
+    bool create_sampler();
+    bool create_input_layout();
+    bool create_shaders();
+    bool create_uniform_buffers();
+
     bool ensure_buffer(ID3D11Buffer **buffer, std::size_t *capacity,
                        std::size_t bytes, D3D11_BIND_FLAG bind_flags) const;
 
     void update_uniforms(ID3D11Buffer *buffer, const float *values) const;
+
+    /// Across every slot the shader's samplers can land on: the cross-fade
+    /// path samples a second image, and an unset sampler register is undefined
+    /// rather than a default filter.
+    void bind_all_samplers() const {
+        const std::array<ID3D11SamplerState *, 3> samplers = {
+            sampler,
+            sampler,
+            sampler,
+        };
+
+        context->PSSetSamplers(0, static_cast<UINT>(samplers.size()),
+                               samplers.data());
+    }
 
     void upload_fragment_uniforms() {
         std::array<float, 28> values = {
@@ -217,10 +297,7 @@ d3d11_states::d3d11_states() : impl_(std::make_unique<impl>()) {}
 
 d3d11_states::~d3d11_states() { shutdown(); }
 
-bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
-    impl_->device = device;
-    impl_->context = context;
-
+bool d3d11_states::impl::create_blend_state() {
     const D3D11_RENDER_TARGET_BLEND_DESC ui_target{
         .BlendEnable = TRUE,
         .SrcBlend = D3D11_BLEND_ONE,
@@ -232,7 +309,7 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
         .RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL,
     };
 
-    D3D11_BLEND_DESC blend{
+    D3D11_BLEND_DESC description{
         .AlphaToCoverageEnable = FALSE,
         .IndependentBlendEnable = FALSE,
 
@@ -249,18 +326,16 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
             },
     };
 
-    if (FAILED(impl_->device->CreateBlendState(&blend, &impl_->blend))) {
+    if (FAILED(device->CreateBlendState(&description, &blend))) {
         core::log_error(i18n::key::logD3dBlendStateFailed);
         return false;
     }
 
-    impl_->depth_state_off = impl_->create_depth_state();
+    return true;
+}
 
-    if (impl_->depth_state_off == nullptr) {
-        return false;
-    }
-
-    D3D11_RASTERIZER_DESC rasterizer{
+bool d3d11_states::impl::create_rasterizer() {
+    D3D11_RASTERIZER_DESC description{
         .FillMode = D3D11_FILL_SOLID,
         .CullMode = D3D11_CULL_NONE,
         .FrontCounterClockwise = FALSE,
@@ -273,13 +348,16 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
         .AntialiasedLineEnable = FALSE,
     };
 
-    if (FAILED(impl_->device->CreateRasterizerState(&rasterizer,
-                                                    &impl_->rasterizer))) {
+    if (FAILED(device->CreateRasterizerState(&description, &rasterizer))) {
         core::log_error(i18n::key::logD3dRasterizerStateFailed);
         return false;
     }
 
-    D3D11_SAMPLER_DESC sampler{
+    return true;
+}
+
+bool d3d11_states::impl::create_sampler() {
+    D3D11_SAMPLER_DESC description{
         .Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT,
         .AddressU = D3D11_TEXTURE_ADDRESS_CLAMP,
         .AddressV = D3D11_TEXTURE_ADDRESS_CLAMP,
@@ -293,76 +371,39 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
         .MaxLOD = D3D11_FLOAT32_MAX,
     };
 
-    if (FAILED(impl_->device->CreateSamplerState(&sampler, &impl_->sampler))) {
+    if (FAILED(device->CreateSamplerState(&description, &sampler))) {
         core::log_error(i18n::key::logD3dSamplerStateFailed);
         return false;
     }
 
-    std::array<D3D11_INPUT_ELEMENT_DESC, 6> layout{};
-    layout.at(0).SemanticName = "TEXCOORD";
-    layout.at(0).SemanticIndex = 0;
-    layout.at(0).Format = DXGI_FORMAT_R32G32_FLOAT;
-    layout.at(0).InputSlot = 0;
-    layout.at(0).AlignedByteOffset = 0;
-    layout.at(0).InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
-    layout.at(0).InstanceDataStepRate = 0;
-    layout.at(1).SemanticName = "TEXCOORD";
-    layout.at(1).SemanticIndex = 1;
-    layout.at(1).Format = DXGI_FORMAT_R32G32_FLOAT;
-    layout.at(1).InputSlot = 0;
-    layout.at(1).AlignedByteOffset = 8;
-    layout.at(1).InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
-    layout.at(1).InstanceDataStepRate = 0;
-    layout.at(2).SemanticName = "TEXCOORD";
-    layout.at(2).SemanticIndex = 2;
-    layout.at(2).Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    layout.at(2).InputSlot = 0;
-    layout.at(2).AlignedByteOffset = 16;
-    layout.at(2).InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
-    layout.at(2).InstanceDataStepRate = 0;
-    layout.at(3).SemanticName = "TEXCOORD";
-    layout.at(3).SemanticIndex = 3;
-    layout.at(3).Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-    layout.at(3).InputSlot = 0;
-    layout.at(3).AlignedByteOffset = 20;
-    layout.at(3).InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
-    layout.at(3).InstanceDataStepRate = 0;
-    layout.at(4).SemanticName = "TEXCOORD";
-    layout.at(4).SemanticIndex = 4;
-    layout.at(4).Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-    layout.at(4).InputSlot = 0;
-    layout.at(4).AlignedByteOffset = 36;
-    layout.at(4).InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
-    layout.at(4).InstanceDataStepRate = 0;
-    layout.at(5).SemanticName = "TEXCOORD";
-    layout.at(5).SemanticIndex = 5;
-    layout.at(5).Format = DXGI_FORMAT_R32_FLOAT;
-    layout.at(5).InputSlot = 0;
-    layout.at(5).AlignedByteOffset = 52;
-    layout.at(5).InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
-    layout.at(5).InstanceDataStepRate = 0;
+    return true;
+}
 
-    const HRESULT layout_result = impl_->device->CreateInputLayout(
-        layout.data(), static_cast<UINT>(std::size(layout)),
+bool d3d11_states::impl::create_input_layout() {
+    const HRESULT result = device->CreateInputLayout(
+        input_elements.data(), static_cast<UINT>(std::size(input_elements)),
         static_cast<const void *>(shaders::ui_vert_cso),
-        shaders::ui_vert_cso_size, &impl_->input_layout);
+        shaders::ui_vert_cso_size, &input_layout);
 
-    if (FAILED(layout_result)) {
+    if (FAILED(result)) {
         core::log_error(i18n::key::logD3dInputLayoutFailed,
-                        static_cast<unsigned>(layout_result));
+                        static_cast<unsigned>(result));
 
         return false;
     }
 
-    impl_->context->IASetInputLayout(impl_->input_layout);
+    context->IASetInputLayout(input_layout);
+    return true;
+}
 
-    const HRESULT vertex_result = impl_->device->CreateVertexShader(
+bool d3d11_states::impl::create_shaders() {
+    const HRESULT vertex_result = device->CreateVertexShader(
         static_cast<const void *>(shaders::ui_vert_cso),
-        shaders::ui_vert_cso_size, nullptr, &impl_->vertex_shader);
+        shaders::ui_vert_cso_size, nullptr, &vertex_shader);
 
-    const HRESULT pixel_result = impl_->device->CreatePixelShader(
-        static_cast<const void *>(shaders::ui_cso), shaders::ui_cso_size,
-        nullptr, &impl_->pixel_shader);
+    const HRESULT pixel_result =
+        device->CreatePixelShader(static_cast<const void *>(shaders::ui_cso),
+                                  shaders::ui_cso_size, nullptr, &pixel_shader);
 
     if (FAILED(vertex_result) || FAILED(pixel_result)) {
         core::log_error(i18n::key::logD3dShadersFailed,
@@ -372,13 +413,16 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
         return false;
     }
 
+    return true;
+}
+
+bool d3d11_states::impl::create_uniform_buffers() {
     D3D11_BUFFER_DESC uniforms{};
     uniforms.Usage = D3D11_USAGE_DEFAULT;
     uniforms.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     uniforms.ByteWidth = 16;
 
-    if (FAILED(impl_->device->CreateBuffer(&uniforms, nullptr,
-                                           &impl_->vertex_uniforms))) {
+    if (FAILED(device->CreateBuffer(&uniforms, nullptr, &vertex_uniforms))) {
         core::log_error(i18n::key::logUniformBuffersFailed);
         return false;
     }
@@ -387,25 +431,46 @@ bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
     // cross-fade path reads.
     uniforms.ByteWidth = static_cast<UINT>(sizeof(float) * 28);
 
-    if (FAILED(impl_->device->CreateBuffer(&uniforms, nullptr,
-                                           &impl_->fragment_uniforms))) {
+    if (FAILED(device->CreateBuffer(&uniforms, nullptr, &fragment_uniforms))) {
         core::log_error(i18n::key::logUniformBuffersFailed);
         return false;
     }
 
-    impl_->context->VSSetConstantBuffers(0, 1, &impl_->vertex_uniforms);
+    context->VSSetConstantBuffers(0, 1, &vertex_uniforms);
+    return true;
+}
+
+bool d3d11_states::create(ID3D11Device *device, ID3D11DeviceContext *context) {
+    impl_->device = device;
+    impl_->context = context;
+
+    if (!impl_->create_blend_state()) {
+        return false;
+    }
+
+    impl_->depth_state_off = impl_->create_depth_state();
+
+    if (impl_->depth_state_off == nullptr) {
+        return false;
+    }
+
+    if (!impl_->create_rasterizer() || !impl_->create_sampler() ||
+        !impl_->create_input_layout() || !impl_->create_shaders() ||
+        !impl_->create_uniform_buffers()) {
+        return false;
+    }
+
     return true;
 }
 
 std::uintptr_t d3d11_states::texture_create(texture_format format,
                                             const std::uint8_t *pixels,
-                                            std::uint32_t width,
-                                            std::uint32_t height) {
+                                            pixel_size surface) {
     const DXGI_FORMAT dxgi = dxgi_format(format);
 
     D3D11_TEXTURE2D_DESC description{};
-    description.Width = width;
-    description.Height = height;
+    description.Width = static_cast<UINT>(surface.width);
+    description.Height = static_cast<UINT>(surface.height);
     description.MipLevels = 1;
     description.ArraySize = 1;
     description.Format = dxgi;
@@ -415,13 +480,18 @@ std::uintptr_t d3d11_states::texture_create(texture_format format,
 
     D3D11_SUBRESOURCE_DATA initial{};
     initial.pSysMem = pixels;
-    initial.SysMemPitch = width * texel_bytes(format);
+
+    initial.SysMemPitch =
+        static_cast<UINT>(surface.width) * texel_bytes(format);
 
     ID3D11Texture2D *texture = nullptr;
 
     if (FAILED(
             impl_->device->CreateTexture2D(&description, &initial, &texture))) {
-        core::log_error(i18n::key::logD3dTextureFailed, width, height);
+        core::log_error(i18n::key::logD3dTextureFailed,
+                        static_cast<unsigned>(surface.width),
+                        static_cast<unsigned>(surface.height));
+
         return 0;
     }
 
@@ -511,12 +581,12 @@ bool d3d11_states::texture_update(std::uintptr_t handle, texture_format format,
 
 void d3d11_states::apply_frame(ID3D11RenderTargetView *target,
                                ID3D11DepthStencilView *depth_stencil_view,
-                               int pixel_width, int pixel_height) {
+                               pixel_size surface) {
     const D3D11_VIEWPORT viewport = {
         .TopLeftX = 0.0F,
         .TopLeftY = 0.0F,
-        .Width = static_cast<float>(pixel_width),
-        .Height = static_cast<float>(pixel_height),
+        .Width = static_cast<float>(surface.width),
+        .Height = static_cast<float>(surface.height),
         .MinDepth = 0.0F,
         .MaxDepth = 1.0F,
     };
@@ -526,18 +596,7 @@ void d3d11_states::apply_frame(ID3D11RenderTargetView *target,
     impl_->context->OMSetRenderTargets(1, &target, depth_stencil_view);
     impl_->context->OMSetBlendState(impl_->blend, nullptr, 0xFFFFFFFFU);
     impl_->context->OMSetDepthStencilState(impl_->depth_state_off, 0U);
-
-    // Across every slot the shader's samplers can land on: the cross-fade path
-    // samples a second image, and an unset sampler register is undefined rather
-    // than a default filter.
-    const std::array<ID3D11SamplerState *, 3> samplers = {
-        impl_->sampler,
-        impl_->sampler,
-        impl_->sampler,
-    };
-
-    impl_->context->PSSetSamplers(0, static_cast<UINT>(samplers.size()),
-                                  samplers.data());
+    impl_->bind_all_samplers();
 
     impl_->context->IASetPrimitiveTopology(
         D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -586,7 +645,7 @@ bool d3d11_states::upload_stream(const void *vertices, std::size_t vertex_bytes,
     return true;
 }
 
-void d3d11_states::use_pipeline(pipeline kind, int width, int height) {
+void d3d11_states::use_pipeline(pipeline kind, pixel_size surface) {
     static_cast<void>(kind);
 
     if (impl_->current_pipeline != pipeline::Ui) {
@@ -598,8 +657,8 @@ void d3d11_states::use_pipeline(pipeline kind, int width, int height) {
     }
 
     const std::array<float, 4> screen = {
-        static_cast<float>(width),
-        static_cast<float>(height),
+        static_cast<float>(surface.width),
+        static_cast<float>(surface.height),
         0.0F,
         0.0F,
     };
@@ -679,17 +738,9 @@ void d3d11_states::warmup_step(state &frame_state, std::uint32_t step) {
     upload_stream(warmup_vertices.data(), sizeof(warmup_vertices),
                   warmup_indices.data(), sizeof(warmup_indices));
 
-    use_pipeline(pipeline::Ui, 800, 600);
+    use_pipeline(pipeline::Ui, {.width = 800, .height = 600});
     set_clip(clip);
-
-    const std::array<ID3D11SamplerState *, 3> samplers = {
-        impl_->sampler,
-        impl_->sampler,
-        impl_->sampler,
-    };
-
-    impl_->context->PSSetSamplers(0, static_cast<UINT>(samplers.size()),
-                                  samplers.data());
+    impl_->bind_all_samplers();
 
     impl_->context->OMSetBlendState(impl_->blend, nullptr, 0xFFFFFFFFU);
     impl_->context->OMSetDepthStencilState(impl_->depth_state_off, 0U);

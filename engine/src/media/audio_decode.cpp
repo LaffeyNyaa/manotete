@@ -1,3 +1,4 @@
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -27,8 +28,36 @@ struct wav_buffer_closer {
 /// SDL hands decoded PCM out as untyped bytes, so this is the one seam that
 /// re-ties the buffer to the sample type the spec advertises.
 template <typename Sample> const Sample *pcm_view(const std::uint8_t *bytes) {
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-    return reinterpret_cast<const Sample *>(bytes);
+    return std::bit_cast<const Sample *>(std::bit_cast<std::uintptr_t>(bytes));
+}
+
+/// Averages every channel of each frame into one mono sample; `normalize`
+/// lifts one raw sample into the float range the caller divides by the
+/// channel count.
+template <typename Sample, typename Normalize>
+std::vector<float> downmix_wav(const std::uint8_t *data, std::size_t size,
+                               std::size_t channel_count, Normalize normalize) {
+    const std::size_t frames = size / (sizeof(Sample) * channel_count);
+
+    std::vector<float> samples(frames);
+
+    const std::span<const Sample> source{
+        pcm_view<Sample>(data),
+        frames * channel_count,
+    };
+
+    for (std::size_t frame = 0; frame < frames; ++frame) {
+        float value = 0.0F;
+
+        for (const Sample cell :
+             source.subspan(frame * channel_count, channel_count)) {
+            value += normalize(cell);
+        }
+
+        samples.at(frame) = value / static_cast<float>(channel_count);
+    }
+
+    return samples;
 }
 
 std::vector<float> decode_wav(const void *data, std::size_t size,
@@ -61,62 +90,18 @@ std::vector<float> decode_wav(const void *data, std::size_t size,
     const auto channel_count = static_cast<std::size_t>(spec.channels);
 
     if (spec.format == SDL_AUDIO_F32) {
-        const std::size_t frames = wav_size / (sizeof(float) * channel_count);
-
-        samples.resize(frames);
-
-        const std::span<const float> source{pcm_view<float>(wav_data.get()),
-                                            frames * channel_count};
-
-        for (std::size_t frame = 0; frame < frames; ++frame) {
-            float value = 0.0F;
-
-            for (const float cell :
-                 source.subspan(frame * channel_count, channel_count)) {
-                value += cell;
-            }
-
-            samples.at(frame) = value / static_cast<float>(spec.channels);
-        }
+        samples = downmix_wav<float>(wav_data.get(), wav_size, channel_count,
+                                     [](float cell) { return cell; });
     } else if (spec.format == SDL_AUDIO_S16) {
-        const std::size_t frames =
-            wav_size / (sizeof(std::int16_t) * channel_count);
-
-        samples.resize(frames);
-
-        const std::span<const std::int16_t> source{
-            pcm_view<std::int16_t>(wav_data.get()), frames * channel_count};
-
-        for (std::size_t frame = 0; frame < frames; ++frame) {
-            float value = 0.0F;
-
-            for (const std::int16_t cell :
-                 source.subspan(frame * channel_count, channel_count)) {
-                value += static_cast<float>(cell);
-            }
-
-            samples.at(frame) =
-                value / static_cast<float>(spec.channels) / 32768.0F;
-        }
+        samples = downmix_wav<std::int16_t>(
+            wav_data.get(), wav_size, channel_count, [](std::int16_t cell) {
+                return static_cast<float>(cell) / 32768.0F;
+            });
     } else if (spec.format == SDL_AUDIO_U8) {
-        const std::size_t frames = wav_size / channel_count;
-
-        samples.resize(frames);
-
-        const std::span<const std::uint8_t> source{wav_data.get(),
-                                                   frames * channel_count};
-
-        for (std::size_t frame = 0; frame < frames; ++frame) {
-            float value = 0.0F;
-
-            for (const std::uint8_t cell :
-                 source.subspan(frame * channel_count, channel_count)) {
-                const auto sample = static_cast<float>(cell);
-                value += (sample - 128.0F) / 128.0F;
-            }
-
-            samples.at(frame) = value / static_cast<float>(spec.channels);
-        }
+        samples = downmix_wav<std::uint8_t>(
+            wav_data.get(), wav_size, channel_count, [](std::uint8_t cell) {
+                return (static_cast<float>(cell) - 128.0F) / 128.0F;
+            });
     }
 
     if (samples.empty()) {

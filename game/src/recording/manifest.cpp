@@ -1,4 +1,4 @@
-﻿#include "manotete/game/recording/manifest.h"
+#include "manotete/game/recording/manifest.h"
 
 #include <cstdint>
 #include <exception>

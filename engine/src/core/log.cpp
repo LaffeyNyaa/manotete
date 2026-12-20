@@ -202,18 +202,26 @@ void SDLCALL sdl_log_output(void *userdata, int category,
         return;
     }
 
-    log_level level = log_level::Info;
+    try {
+        log_level level = log_level::Info;
 
-    if (priority == SDL_LOG_PRIORITY_WARN) {
-        level = log_level::Warning;
-    } else if (priority == SDL_LOG_PRIORITY_ERROR ||
-               priority == SDL_LOG_PRIORITY_CRITICAL) {
-        level = log_level::Error;
+        if (priority == SDL_LOG_PRIORITY_WARN) {
+            level = log_level::Warning;
+        } else if (priority == SDL_LOG_PRIORITY_ERROR ||
+                   priority == SDL_LOG_PRIORITY_CRITICAL) {
+            level = log_level::Error;
+        }
+
+        const std::string tagged =
+            std::format("[SDL:{}] {}", category, message);
+
+        log_write(level, tagged);
+    } catch (...) {
+        // A record must never escape through the logger, and the logger
+        // cannot report its own failure.
+        [[maybe_unused]] const std::exception_ptr ignored =
+            std::current_exception();
     }
-
-    const std::string tagged = std::format("[SDL:{}] {}", category, message);
-
-    log_write(level, tagged);
 }
 
 struct log_state {

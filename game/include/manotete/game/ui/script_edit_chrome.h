@@ -60,13 +60,14 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
 
 /// The same dropdown from labels the caller keeps across frames, so a panel
 /// that stays open does not copy its whole option list every frame.
-void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
-                     std::shared_ptr<const std::vector<std::string>> options,
-                     int selected, bool &open, float alpha,
-                     const std::function<void(int)> &on_pick,
-                     bool enabled = true, bool centered = true,
-                     const dropdown_insets &insets = default_dropdown_insets,
-                     rect *panel_area = nullptr);
+void chrome_dropdown(
+    frame_state &frame, widget_id id, const rect &box,
+    const std::shared_ptr<const std::vector<std::string>> &options,
+    int selected, bool &open, float alpha,
+    const std::function<void(int)> &on_pick, bool enabled = true,
+    bool centered = true,
+    const dropdown_insets &insets = default_dropdown_insets,
+    rect *panel_area = nullptr);
 
 /// The scroll region a dropdown lives in and the control that region clips.
 /// Bundled because two adjacent rects trade places silently at a call site, and

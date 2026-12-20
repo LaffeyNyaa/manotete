@@ -101,6 +101,14 @@ struct character_state {
     int tts_index = 0;
     bool gender_open = false;
     bool tts_open = false;
+
+    /// The gender and TTS dropdown labels and the language they were built
+    /// for; the dropdown panel asks for them every frame it stays open, so
+    /// rebuilding them per frame would allocate on every one of those frames.
+    std::string options_language;
+
+    std::shared_ptr<const std::vector<std::string>> gender_options;
+    std::shared_ptr<const std::vector<std::string>> tts_options;
 };
 
 struct map_state {

@@ -233,47 +233,72 @@ void read_message(const nlohmann::json &choice, chat_result &result) {
     result.reasoning = read_reasoning(*message);
     result.tool_calls = read_tool_calls(*message);
 }
+
+nlohmann::json tool_call_json(const chat_tool_call &call) {
+    nlohmann::json function;
+    function.update({{"name", call.name}});
+    function.update({{"arguments", call.arguments}});
+
+    nlohmann::json item;
+    item.update({{"id", call.id}});
+    item.update({{"type", "function"}});
+    item.update({{"function", std::move(function)}});
+    return item;
+}
+
+nlohmann::json message_json(const chat_message &message) {
+    nlohmann::json item;
+    item.update({{"role", message.role}});
+    item.update({{"content", message.content}});
+
+    if (message.role == "assistant" && !message.tool_calls.empty()) {
+        nlohmann::json calls = nlohmann::json::array();
+
+        for (const chat_tool_call &call : message.tool_calls) {
+            calls.push_back(tool_call_json(call));
+        }
+
+        item.update({{"tool_calls", std::move(calls)}});
+    }
+
+    if (message.role == "tool") {
+        item.update({{"tool_call_id", message.tool_call_id}});
+    }
+
+    return item;
+}
+
+nlohmann::json tool_json(const chat_tool &tool) {
+    nlohmann::json parameters =
+        nlohmann::json::parse(tool.parameters_json, nullptr, false);
+
+    if (parameters.is_discarded()) {
+        parameters = nlohmann::json::object();
+    }
+
+    nlohmann::json function;
+    function.update({{"name", tool.name}});
+    function.update({{"description", tool.description}});
+    function.update({{"parameters", std::move(parameters)}});
+
+    nlohmann::json item;
+    item.update({{"type", "function"}});
+    item.update({{"function", std::move(function)}});
+    return item;
+}
 } // namespace
 
 std::string chat_request_body(const chat_options &options,
                               const std::vector<chat_message> &messages,
                               const std::vector<chat_tool> &tools) {
-    nlohmann::json body;
-    body.update({{"model", options.model}});
-
     nlohmann::json message_list = nlohmann::json::array();
 
     for (const chat_message &message : messages) {
-        nlohmann::json item;
-        item.update({{"role", message.role}});
-        item.update({{"content", message.content}});
-
-        if (message.role == "assistant" && !message.tool_calls.empty()) {
-            nlohmann::json call_list = nlohmann::json::array();
-
-            for (const chat_tool_call &call : message.tool_calls) {
-                nlohmann::json call_item;
-                call_item.update({{"id", call.id}});
-                call_item.update({{"type", "function"}});
-
-                nlohmann::json function;
-                function.update({{"name", call.name}});
-                function.update({{"arguments", call.arguments}});
-                call_item.update({{"function", std::move(function)}});
-
-                call_list.push_back(std::move(call_item));
-            }
-
-            item.update({{"tool_calls", std::move(call_list)}});
-        }
-
-        if (message.role == "tool") {
-            item.update({{"tool_call_id", message.tool_call_id}});
-        }
-
-        message_list.push_back(std::move(item));
+        message_list.push_back(message_json(message));
     }
 
+    nlohmann::json body;
+    body.update({{"model", options.model}});
     body.update({{"messages", std::move(message_list)}});
     body.update({{"enable_thinking", options.thinking}});
 
@@ -285,26 +310,7 @@ std::string chat_request_body(const chat_options &options,
         nlohmann::json tool_list = nlohmann::json::array();
 
         for (const chat_tool &tool : tools) {
-            nlohmann::json tool_item;
-            tool_item.update({{"type", "function"}});
-
-            nlohmann::json function;
-            function.update({{"name", tool.name}});
-            function.update({{"description", tool.description}});
-
-            const nlohmann::json parameters =
-                nlohmann::json::parse(tool.parameters_json, nullptr, false);
-
-            nlohmann::json parameters_value = parameters;
-
-            if (parameters_value.is_discarded()) {
-                parameters_value = nlohmann::json::object();
-            }
-
-            function.update({{"parameters", std::move(parameters_value)}});
-
-            tool_item.update({{"function", std::move(function)}});
-            tool_list.push_back(std::move(tool_item));
+            tool_list.push_back(tool_json(tool));
         }
 
         body.update({{"tools", std::move(tool_list)}});

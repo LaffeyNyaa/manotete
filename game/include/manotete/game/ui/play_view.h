@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -139,6 +140,28 @@ struct bot_view_entry {
     std::string text;
 };
 
+/// One conversation row laid out: which side its bubble sits on, the optional
+/// speaker name above it, the text geometry the draw pass needs and the
+/// ordinal whose appear age it animates with. Kept between frames so an idle
+/// frame does not wrap every bubble again.
+struct bot_row_layout {
+    net::bot_entry_kind kind = net::bot_entry_kind::Situational;
+    std::string name;
+    std::string_view text;
+    std::uint32_t ordinal = 0;
+    float width = 0.0F;
+    float text_height = 0.0F;
+    float name_height = 0.0F;
+    float height = 0.0F;
+
+    /// The opacity the row still fades in with and how far below its place it
+    /// still sits; settled rows read 1 and 0. Refreshed from the pane's appear
+    /// ages each frame, so the cached layout never freezes the animation.
+    float appear_alpha = 1.0F;
+
+    float appear_slide = 0.0F;
+};
+
 /// The conversation pane of one computer player: the lines merged so far, how
 /// many extra history pages the window revealed, whether the newest page
 /// was already asked for while nothing had arrived, the scroll the pane
@@ -147,6 +170,19 @@ struct bot_window_view {
     std::vector<bot_view_entry> entries;
     int pages = 0;
     bool newest_requested = false;
+
+    /// Counts the merges into `entries`, so the measured conversation rows
+    /// know when their text pointers were invalidated.
+    std::uint64_t entries_revision = 0;
+
+    /// The measured conversation rows and the key they were built for; the
+    /// key folds the entries revision, the shown page count, the bot's name,
+    /// the pane width, the scale and the language.
+    std::uint64_t layout_key = 0;
+
+    std::vector<bot_row_layout> rows;
+
+    bool layout_valid = false;
 
     /// The newest ordinal the pane showed last frame and the scroll range it
     /// had, so a line that arrives while the pane already sat at its bottom

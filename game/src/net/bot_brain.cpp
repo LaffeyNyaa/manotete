@@ -121,7 +121,6 @@ std::size_t utf8_valid_end(std::string_view text, std::size_t limit) {
 
     return offset;
 }
-} // namespace
 
 constexpr std::array<tone_token_entry, 6> tone_tokens{
     {
@@ -133,6 +132,7 @@ constexpr std::array<tone_token_entry, 6> tone_tokens{
         {.token = "fearful", .tone = data::tts_tone::Fearful},
     },
 };
+} // namespace
 
 std::string tone_token_list() {
     std::string list;

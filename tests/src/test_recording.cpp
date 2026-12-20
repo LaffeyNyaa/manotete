@@ -1,6 +1,11 @@
 #include "manotete/tests/test_recording.h"
 
+#include <string_view>
+
+#include <catch2/catch_test_macros.hpp>
+
 #include "manotete/game/net/protocol.h"
+#include "manotete/game/recording/event.h"
 #include "manotete/game/recording/paths.h"
 
 namespace manotete::tests {
@@ -21,6 +26,12 @@ manotete::game::recording::manifest sample_manifest() {
     value.thumbnail = "maps/map_001/thumbnail.webp";
     value.voice_synthesis = true;
     value.recovered = true;
+    return value;
+}
+
+manotete::game::recording::event decode_event(std::string_view text) {
+    manotete::game::recording::event value;
+    REQUIRE(manotete::game::recording::decode_event(text, value));
     return value;
 }
 } // namespace manotete::tests

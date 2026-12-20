@@ -255,30 +255,19 @@ stereo_clip decode_ogg_stereo(const std::string &path, int sample_rate) {
                 samples.reserve(reserve_frames * 2U);
             }
 
-            const std::size_t start = samples.size();
-
-            samples.resize(start + (count * 2U));
-
             const std::span<const float> left{planes.left, count};
             const std::span<const float> right{planes.right, count};
 
-            for (std::size_t frame = 0; frame < count; ++frame) {
-                samples.at(start + (frame * 2U)) =
-                    left.subspan(frame, 1).front();
-
-                samples.at(start + (frame * 2U) + 1U) =
-                    right.subspan(frame, 1).front();
-            }
+            audio_detail::append_interleaved_stereo(samples, left, right);
         });
 
-    if (sample_rate > 0 && stream.rate != sample_rate) {
-        samples = audio_detail::resample_interleaved(samples, 2U, stream.rate,
-                                                     sample_rate);
-    }
+    int rate = stream.rate;
+
+    audio_detail::resample_stereo_to(samples, rate, sample_rate);
 
     stereo_clip result;
     result.samples = std::move(samples);
-    result.sample_rate = sample_rate > 0 ? sample_rate : stream.rate;
+    result.sample_rate = rate;
     return result;
 }
 
@@ -627,16 +616,14 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
     const std::unique_ptr<ogg_stream> decoded = try_open_ogg(path);
 
     if (decoded == nullptr) {
-        stream->failed.store(true, std::memory_order_release);
-        stream->ended.store(true, std::memory_order_release);
+        fail_music_stream(stream);
         return;
     }
 
     vorbis_info *info = decoded->info();
 
     if (info == nullptr || info->channels <= 0 || info->rate <= 0) {
-        stream->failed.store(true, std::memory_order_release);
-        stream->ended.store(true, std::memory_order_release);
+        fail_music_stream(stream);
         return;
     }
 
@@ -656,22 +643,20 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
         if (read == 0) {
             if (stream->loop.load(std::memory_order_acquire)) {
                 if (ov_pcm_seek(&decoded->handle(), 0) != 0) {
-                    stream->failed.store(true, std::memory_order_release);
-                    stream->ended.store(true, std::memory_order_release);
+                    fail_music_stream(stream);
                     break;
                 }
 
                 continue;
             }
 
-            stream->ended.store(true, std::memory_order_release);
+            end_music_stream(stream);
 
             break;
         }
 
         if (read < 0) {
-            stream->failed.store(true, std::memory_order_release);
-            stream->ended.store(true, std::memory_order_release);
+            fail_music_stream(stream);
             break;
         }
 
@@ -685,12 +670,8 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
         const std::span<const float> right{
             rows.subspan(right_channel, 1).front(), count};
 
-        interleaved.resize(count * 2U);
-
-        for (std::size_t frame = 0; frame < count; ++frame) {
-            interleaved.at(frame * 2U) = left.subspan(frame, 1).front();
-            interleaved.at((frame * 2U) + 1U) = right.subspan(frame, 1).front();
-        }
+        interleaved.clear();
+        append_interleaved_stereo(interleaved, left, right);
 
         write = write_music_frames(stream, interleaved, write);
 

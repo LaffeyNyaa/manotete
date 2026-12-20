@@ -1,7 +1,6 @@
 #include "manotete/game/recording/package.h"
 
 #include <algorithm>
-#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -22,6 +21,7 @@
 #include "manotete/engine/platform/archive.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/engine/platform/paths.h"
+#include "manotete/game/core/byte_cast.h"
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recording_io.h"
 
@@ -305,8 +305,7 @@ bool extract_file(const archive_entry &item, const std::string &target) {
         return false;
     }
 
-    stream.write(std::bit_cast<const char *>(
-                     std::bit_cast<std::uintptr_t>(item.bytes.data())),
+    stream.write(core::as_chars(item.bytes.data()),
                  static_cast<std::streamsize>(item.bytes.size()));
 
     if (!stream) {
@@ -423,20 +422,24 @@ bool export_archive(const export_request &request, std::string &error) {
     return true;
 }
 
-bool import_archive(const import_request &request, import_result &result) {
-    const std::string source(request.source);
-    const std::string root(request.root);
-    std::string &error = result.error;
-    std::string &imported_directory = result.imported_directory;
+namespace {
+/// The recording name recovered from a package and the reason an import
+/// failed, kept together so the two outputs cannot be swapped.
+struct entry_result {
+    std::string recording;
+    std::string error;
+};
 
-    error.clear();
-    imported_directory.clear();
-
-    if (source.empty() || root.empty()) {
-        return fail(error, engine::i18n::key::packageErrorOpen);
+/// Resolves the package source (copying a content URI to a temporary file) and
+/// reads its validated entries and manifest; false with a localized reason in
+/// `result.error`.
+bool read_import_entries(const std::string &source, temp_file &temporary,
+                         std::vector<archive_entry> &entries,
+                         entry_result &result) {
+    if (source.empty()) {
+        return fail(result.error, engine::i18n::key::packageErrorOpen);
     }
 
-    temp_file temporary;
     std::string local = source;
 
     if (engine::platform::file::is_content_uri(source)) {
@@ -444,7 +447,7 @@ bool import_archive(const import_request &request, import_result &result) {
 
         if (!engine::platform::file::copy_stream(
                 {.source = source, .destination = temporary.path()})) {
-            return fail(error, engine::i18n::key::packageErrorOpen);
+            return fail(result.error, engine::i18n::key::packageErrorOpen);
         }
 
         local = temporary.path();
@@ -454,21 +457,19 @@ bool import_archive(const import_request &request, import_result &result) {
         engine::platform::file::size(local);
 
     if (!archive_size) {
-        return fail(error, engine::i18n::key::packageErrorOpen);
+        return fail(result.error, engine::i18n::key::packageErrorOpen);
     }
 
     if (static_cast<std::uint64_t>(*archive_size) > max_package_bytes) {
-        return fail(error, engine::i18n::key::packageErrorImport);
+        return fail(result.error, engine::i18n::key::packageErrorImport);
     }
 
-    std::vector<archive_entry> entries;
-
     if (!engine::platform::archive::read(local, entries)) {
-        return fail(error, engine::i18n::key::packageErrorOpen);
+        return fail(result.error, engine::i18n::key::packageErrorOpen);
     }
 
     if (duplicate_entry_names(entries)) {
-        return fail(error, engine::i18n::key::packageErrorFormat);
+        return fail(result.error, engine::i18n::key::packageErrorFormat);
     }
 
     const auto manifest =
@@ -477,24 +478,37 @@ bool import_archive(const import_request &request, import_result &result) {
         });
 
     if (manifest == entries.end() || manifest->bytes.size() > manifest_limit) {
-        return fail(error, engine::i18n::key::packageErrorFormat);
+        return fail(result.error, engine::i18n::key::packageErrorFormat);
     }
 
     const std::string manifest_text(manifest->bytes.begin(),
                                     manifest->bytes.end());
 
-    std::string recording;
-
-    if (!parse_import_manifest(manifest_text, recording) ||
-        !valid_recording_name(recording)) {
-        return fail(error, engine::i18n::key::packageErrorFormat);
+    if (!parse_import_manifest(manifest_text, result.recording) ||
+        !valid_recording_name(result.recording)) {
+        return fail(result.error, engine::i18n::key::packageErrorFormat);
     }
 
+    return true;
+}
+
+/// The directory an archive was extracted into and the reason extraction
+/// failed, bundled for the same reason as `entry_result`.
+struct extract_result {
+    std::string target;
+    std::string error;
+};
+
+/// Extracts the validated entries into a staging folder and moves it into the
+/// claimed library directory; false with a localized reason in `result.error`.
+bool extract_import(const std::string &root, const std::string &recording,
+                    const std::vector<archive_entry> &entries,
+                    extract_result &result) {
     std::error_code code;
     fs::create_directories(native_path(root), code);
 
     if (code) {
-        return fail(error, engine::i18n::key::packageErrorImport);
+        return fail(result.error, engine::i18n::key::packageErrorImport);
     }
 
     // Creating the directory is the only way to reserve its name: a second
@@ -503,18 +517,19 @@ bool import_archive(const import_request &request, import_result &result) {
     const std::string unique = claim_recording_directory(root, recording);
 
     if (unique.empty()) {
-        return fail(error, engine::i18n::key::packageErrorImport);
+        return fail(result.error, engine::i18n::key::packageErrorImport);
     }
 
-    const std::string target =
+    result.target =
         engine::platform::file::join({.directory = root, .name = unique});
 
-    const std::string staging = engine::platform::file::temp_path(target);
+    const std::string staging =
+        engine::platform::file::temp_path(result.target);
 
     fs::create_directories(native_path(staging), code);
 
     if (code) {
-        return fail(error, engine::i18n::key::packageErrorImport);
+        return fail(result.error, engine::i18n::key::packageErrorImport);
     }
 
     temp_directory staged(staging);
@@ -525,13 +540,13 @@ bool import_archive(const import_request &request, import_result &result) {
         extract_entries(entries, staging, manifest_seen);
 
     if (status != extract_status::Ok) {
-        return fail(error, status == extract_status::Invalid
-                               ? engine::i18n::key::packageErrorFormat
-                               : engine::i18n::key::packageErrorImport);
+        return fail(result.error, status == extract_status::Invalid
+                                      ? engine::i18n::key::packageErrorFormat
+                                      : engine::i18n::key::packageErrorImport);
     }
 
     if (!manifest_seen) {
-        return fail(error, engine::i18n::key::packageErrorFormat);
+        return fail(result.error, engine::i18n::key::packageErrorFormat);
     }
 
     std::error_code rename_code;
@@ -539,16 +554,49 @@ bool import_archive(const import_request &request, import_result &result) {
     // The reservation is released only now: a rename onto a directory that
     // still exists fails on Windows, and an importer that lost the name in the
     // meantime reports instead of overwriting what won it.
-    engine::platform::file::remove_tree_quiet(target);
+    engine::platform::file::remove_tree_quiet(result.target);
 
-    fs::rename(native_path(staging), native_path(target), rename_code);
+    fs::rename(native_path(staging), native_path(result.target), rename_code);
 
     if (rename_code) {
-        return fail(error, engine::i18n::key::packageErrorImport);
+        return fail(result.error, engine::i18n::key::packageErrorImport);
     }
 
     staged.release();
-    imported_directory = target;
+    return true;
+}
+} // namespace
+
+bool import_archive(const import_request &request, import_result &result) {
+    const std::string source(request.source);
+    const std::string root(request.root);
+    std::string &error = result.error;
+    std::string &imported_directory = result.imported_directory;
+
+    error.clear();
+    imported_directory.clear();
+
+    if (root.empty()) {
+        return fail(error, engine::i18n::key::packageErrorOpen);
+    }
+
+    temp_file temporary;
+    std::vector<archive_entry> entries;
+    entry_result entry;
+
+    if (!read_import_entries(source, temporary, entries, entry)) {
+        error = entry.error;
+        return false;
+    }
+
+    extract_result extracted;
+
+    if (!extract_import(root, entry.recording, entries, extracted)) {
+        error = extracted.error;
+        return false;
+    }
+
+    imported_directory = extracted.target;
     return true;
 }
 } // namespace manotete::game::recording

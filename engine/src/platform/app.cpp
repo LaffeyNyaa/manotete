@@ -101,9 +101,17 @@ struct icon_side {
 BOOL CALLBACK append_icon_group([[maybe_unused]] HMODULE module,
                                 [[maybe_unused]] LPCWSTR type, LPWSTR name,
                                 LONG_PTR context) {
-    auto *groups = std::bit_cast<std::vector<int> *>(context);
-    groups->push_back(static_cast<int>(std::bit_cast<std::uintptr_t>(name)));
-    return TRUE;
+    try {
+        auto *groups = std::bit_cast<std::vector<int> *>(context);
+
+        const int identifier =
+            static_cast<int>(std::bit_cast<std::uintptr_t>(name));
+
+        groups->push_back(identifier);
+        return TRUE;
+    } catch (...) {
+        return FALSE;
+    }
 }
 
 /// The icon resource frame nearest `cx` x `cy` inside one icon group, baked at

@@ -1,6 +1,7 @@
 #include "manotete/engine/platform/keyboard.h"
 
 #include <cstdint>
+#include <mutex>
 
 #include <SDL3/SDL.h>
 
@@ -14,17 +15,128 @@ namespace {
 
 constexpr std::uint64_t query_interval_ns = 50'000'000;
 
+/// Clears a pending Java exception and reports that the call failed, so the
+/// probe backs out instead of tripping over the pending state later.
+bool jni_failed(JNIEnv *env) {
+    if (!env->ExceptionCheck()) {
+        return false;
+    }
+
+    env->ExceptionClear();
+    return true;
+}
+
+/// A null JNI handle or a pending exception both mean the lookup failed; the
+/// exception is cleared first so the chain can return safely.
+template <typename Handle> bool jni_missing(JNIEnv *env, Handle handle) {
+    const bool failed = jni_failed(env);
+    return failed || handle == nullptr;
+}
+
+/// One no-argument JNI call and the class its target belongs to; both handles
+/// are null once a lookup or the call throws.
+struct jni_step {
+    jobject value = nullptr;
+    jclass owner = nullptr;
+};
+
+jni_step call_jni_object(JNIEnv *env, jobject target, const char *name,
+                         const char *signature) {
+    jni_step step;
+    step.owner = env->GetObjectClass(target);
+
+    if (jni_missing(env, step.owner)) {
+        return {};
+    }
+
+    const jmethodID method = env->GetMethodID(step.owner, name, signature);
+
+    if (jni_missing(env, method)) {
+        return {};
+    }
+
+    step.value = env->CallObjectMethod(target, method);
+
+    if (jni_missing(env, step.value)) {
+        return {};
+    }
+
+    return step;
+}
+
+/// Android 30 moved the keyboard inset into the `WindowInsets` type mask;
+/// older releases only exposed the whole system-window bottom inset.
+int legacy_keyboard_bottom(JNIEnv *env, jobject insets, jclass insets_class) {
+    const jmethodID get_bottom =
+        env->GetMethodID(insets_class, "getSystemWindowInsetBottom", "()I");
+
+    if (jni_missing(env, get_bottom)) {
+        return 0;
+    }
+
+    const jint bottom = env->CallIntMethod(insets, get_bottom);
+
+    return jni_failed(env) ? 0 : static_cast<int>(bottom);
+}
+
+int ime_keyboard_bottom(JNIEnv *env, jobject insets, jclass insets_class) {
+    const jclass type_class = env->FindClass("android/view/WindowInsets$Type");
+
+    if (jni_missing(env, type_class)) {
+        return 0;
+    }
+
+    const jmethodID ime_type_id =
+        env->GetStaticMethodID(type_class, "ime", "()I");
+
+    if (jni_missing(env, ime_type_id)) {
+        return 0;
+    }
+
+    const jint ime_type = env->CallStaticIntMethod(type_class, ime_type_id);
+
+    if (jni_failed(env)) {
+        return 0;
+    }
+
+    const jmethodID get_insets = env->GetMethodID(
+        insets_class, "getInsets", "(I)Landroid/graphics/Insets;");
+
+    if (jni_missing(env, get_insets)) {
+        return 0;
+    }
+
+    const jobject ime_insets =
+        env->CallObjectMethod(insets, get_insets, ime_type);
+
+    if (jni_missing(env, ime_insets)) {
+        return 0;
+    }
+
+    const jclass ime_class = env->FindClass("android/graphics/Insets");
+
+    if (jni_missing(env, ime_class)) {
+        return 0;
+    }
+
+    const jfieldID bottom_field = env->GetFieldID(ime_class, "bottom", "I");
+
+    if (jni_missing(env, bottom_field)) {
+        return 0;
+    }
+
+    const jint bottom = env->GetIntField(ime_insets, bottom_field);
+
+    return jni_failed(env) ? 0 : static_cast<int>(bottom);
+}
+
 /// Reads the height of the input method from the window insets of the activity.
 /// The game window is never resized for the keyboard, so the insets are the
 /// only place that reports how much of it the keyboard covers.
 int android_keyboard_height() {
     auto *env = static_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
 
-    if (env == nullptr) {
-        return 0;
-    }
-
-    if (env->PushLocalFrame(24) < 0) {
+    if (env == nullptr || env->PushLocalFrame(24) < 0) {
         return 0;
     }
 
@@ -37,147 +149,46 @@ int android_keyboard_height() {
         return 0;
     }
 
-    auto pending = [env]() {
-        if (!env->ExceptionCheck()) {
-            return false;
-        }
+    const jni_step window =
+        call_jni_object(env, activity, "getWindow", "()Landroid/view/Window;");
 
-        env->ExceptionClear();
-        return true;
-    };
+    if (window.value == nullptr) {
+        env->PopLocalFrame(nullptr);
+        return 0;
+    }
 
-    auto read = [&]() -> int {
-        jclass activity_class = env->GetObjectClass(activity);
+    const jni_step decor = call_jni_object(env, window.value, "getDecorView",
+                                           "()Landroid/view/View;");
 
-        if (activity_class == nullptr || pending()) {
-            return 0;
-        }
+    if (decor.value == nullptr) {
+        env->PopLocalFrame(nullptr);
+        return 0;
+    }
 
-        const jmethodID get_window = env->GetMethodID(
-            activity_class, "getWindow", "()Landroid/view/Window;");
+    const jni_step insets =
+        call_jni_object(env, decor.value, "getRootWindowInsets",
+                        "()Landroid/view/WindowInsets;");
 
-        if (get_window == nullptr || pending()) {
-            return 0;
-        }
+    if (insets.value == nullptr) {
+        env->PopLocalFrame(nullptr);
+        return 0;
+    }
 
-        jobject window = env->CallObjectMethod(activity, get_window);
+    const jclass insets_class = env->GetObjectClass(insets.value);
 
-        if (window == nullptr || pending()) {
-            return 0;
-        }
+    if (jni_missing(env, insets_class)) {
+        env->PopLocalFrame(nullptr);
+        return 0;
+    }
 
-        jclass window_class = env->GetObjectClass(window);
-
-        if (window_class == nullptr || pending()) {
-            return 0;
-        }
-
-        const jmethodID get_decor = env->GetMethodID(
-            window_class, "getDecorView", "()Landroid/view/View;");
-
-        if (get_decor == nullptr || pending()) {
-            return 0;
-        }
-
-        jobject decor = env->CallObjectMethod(window, get_decor);
-
-        if (decor == nullptr || pending()) {
-            return 0;
-        }
-
-        jclass view_class = env->GetObjectClass(decor);
-
-        if (view_class == nullptr || pending()) {
-            return 0;
-        }
-
-        const jmethodID get_insets = env->GetMethodID(
-            view_class, "getRootWindowInsets", "()Landroid/view/WindowInsets;");
-
-        if (get_insets == nullptr || pending()) {
-            return 0;
-        }
-
-        jobject insets = env->CallObjectMethod(decor, get_insets);
-
-        if (insets == nullptr || pending()) {
-            return 0;
-        }
-
-        jclass insets_class = env->GetObjectClass(insets);
-
-        if (insets_class == nullptr || pending()) {
-            return 0;
-        }
-
-        if (SDL_GetAndroidSDKVersion() < 30) {
-            const jmethodID get_bottom = env->GetMethodID(
-                insets_class, "getSystemWindowInsetBottom", "()I");
-
-            if (get_bottom == nullptr || pending()) {
-                return 0;
-            }
-
-            const jint bottom = env->CallIntMethod(insets, get_bottom);
-
-            return pending() ? 0 : static_cast<int>(bottom);
-        }
-
-        jclass type_class = env->FindClass("android/view/WindowInsets$Type");
-
-        if (type_class == nullptr || pending()) {
-            return 0;
-        }
-
-        const jmethodID ime_type_id =
-            env->GetStaticMethodID(type_class, "ime", "()I");
-
-        if (ime_type_id == nullptr || pending()) {
-            return 0;
-        }
-
-        const jint ime_type = env->CallStaticIntMethod(type_class, ime_type_id);
-
-        if (pending()) {
-            return 0;
-        }
-
-        const jmethodID get_insets_method = env->GetMethodID(
-            insets_class, "getInsets", "(I)Landroid/graphics/Insets;");
-
-        if (get_insets_method == nullptr || pending()) {
-            return 0;
-        }
-
-        jobject ime_insets =
-            env->CallObjectMethod(insets, get_insets_method, ime_type);
-
-        if (ime_insets == nullptr || pending()) {
-            return 0;
-        }
-
-        jclass ime_class = env->FindClass("android/graphics/Insets");
-
-        if (ime_class == nullptr || pending()) {
-            return 0;
-        }
-
-        const jfieldID get_bottom = env->GetFieldID(ime_class, "bottom", "I");
-
-        if (get_bottom == nullptr || pending()) {
-            return 0;
-        }
-
-        const jint bottom = env->GetIntField(ime_insets, get_bottom);
-
-        return pending() ? 0 : static_cast<int>(bottom);
-    };
-
-    const int height = read();
+    const int bottom =
+        SDL_GetAndroidSDKVersion() < 30
+            ? legacy_keyboard_bottom(env, insets.value, insets_class)
+            : ime_keyboard_bottom(env, insets.value, insets_class);
 
     env->PopLocalFrame(nullptr);
 
-    return height > 0 ? height : 0;
+    return bottom > 0 ? bottom : 0;
 }
 
 /// Caches the keyboard height because reading it crosses into the activity's
@@ -191,6 +202,7 @@ struct keyboard_probe {
     }
 
     int height() {
+        const std::scoped_lock lock(mutex);
         const std::uint64_t now = SDL_GetTicksNS();
 
         if (last_query_ns != 0 && now - last_query_ns < query_interval_ns) {
@@ -203,6 +215,7 @@ struct keyboard_probe {
         return cached_height;
     }
 
+    std::mutex mutex;
     std::uint64_t last_query_ns = 0;
     int cached_height = 0;
 };

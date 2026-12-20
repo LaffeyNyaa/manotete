@@ -27,7 +27,6 @@ namespace {
 using engine::core::spring_step;
 using engine::gpu::texture_id;
 using engine::gpu::texture_none;
-using engine::ui::image_style;
 
 /// A missing expression falls back to the character's first one, so a renamed
 /// sprite never blanks the stage.
@@ -44,14 +43,6 @@ const data::expression *find_expression(const data::character &character,
 
     return character.expressions.empty() ? nullptr
                                          : &character.expressions.front();
-}
-
-texture_id resolve(core::state &game, std::string_view path) {
-    if (path.empty()) {
-        return texture_none;
-    }
-
-    return editor::resolve_texture(game, path);
 }
 
 struct stage_target {
@@ -107,7 +98,10 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
                 {.members = members, .position = actor.position}),
         });
 
-        const texture_id texture = resolve(game, expression->sprite);
+        const texture_id texture =
+            expression->sprite.empty()
+                ? texture_none
+                : editor::resolve_texture(game, expression->sprite);
 
         if (texture != texture_none) {
             std::pair<int, int> &size = state.preview_sprite_sizes[texture];
@@ -267,9 +261,13 @@ void draw_stage_background(core::state &game, engine::ui::frame_state &frame,
         state.background_height = 0;
     }
 
-    const texture_id texture = resolve(game, *path);
+    stage_image image{
+        .texture = state.background_texture,
+        .width = static_cast<float>(state.background_width),
+        .height = static_cast<float>(state.background_height),
+    };
 
-    if (texture == texture_none) {
+    if (!resolve_editor_stage_image(game, state.background_src, image)) {
         state.background_texture = texture_none;
         state.background_width = 0;
         state.background_height = 0;
@@ -277,32 +275,12 @@ void draw_stage_background(core::state &game, engine::ui::frame_state &frame,
         return;
     }
 
-    if (texture != state.background_texture) {
-        const std::pair<int, int> size = game.gpu->texture_size(texture);
+    state.background_texture = image.texture;
+    state.background_width = static_cast<int>(image.width);
+    state.background_height = static_cast<int>(image.height);
 
-        if (size.first <= 0 || size.second <= 0) {
-            state.background_texture = texture_none;
-            state.background_width = 0;
-            state.background_height = 0;
-
-            return;
-        }
-
-        state.background_texture = texture;
-        state.background_width = size.first;
-        state.background_height = size.second;
-    }
-
-    if (state.background_width <= 0 || state.background_height <= 0) {
-        return;
-    }
-
-    image_style style;
-    style.cover = true;
-
-    frame.draw->image(texture, frame.viewport, style,
-                      static_cast<float>(state.background_width) /
-                          static_cast<float>(state.background_height));
+    manotete::game::ui::draw_stage_background(frame.draw, frame.viewport,
+                                              image);
 }
 
 void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
@@ -315,35 +293,38 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
     advance_stage_actors(state.stage_actors, frame.dt);
 
     for (const script_stage_actor &actor : state.stage_actors) {
-        const bool current_ready = actor.texture != texture_none &&
-                                   actor.width > 0 && actor.height > 0;
+        const stage_image current{
+            .texture = actor.texture,
+            .width = static_cast<float>(actor.width),
+            .height = static_cast<float>(actor.height),
+        };
 
         const bool has_previous =
             actor.previous_texture.has_value() && actor.expression_fade < 1.0F;
 
-        const texture_id previous =
-            has_previous && actor.previous_texture.value() != texture_none &&
-                    actor.previous_width > 0 && actor.previous_height > 0
-                ? actor.previous_texture.value()
-                : texture_none;
+        const stage_image previous{
+            .texture =
+                has_previous ? actor.previous_texture.value() : texture_none,
+            .width = static_cast<float>(actor.previous_width),
+            .height = static_cast<float>(actor.previous_height),
+        };
 
         // One command blends the two images pixel by pixel, so the outgoing
         // sprite never dims the scene through the character and a swap of
         // characters dissolves instead of leaving both frames visible at once.
-        stage_sprite_pair sprites{
-            .previous = previous,
-            .current = current_ready ? actor.texture : texture_none,
-            .previous_width = static_cast<float>(actor.previous_width),
-            .previous_height = static_cast<float>(actor.previous_height),
-            .current_width = static_cast<float>(actor.width),
-            .current_height = static_cast<float>(actor.height),
-            .paint = {.center_x = actor.x, .opacity = actor.alpha * opacity},
-            .previous_humanoid = actor.previous_humanoid,
-            .current_humanoid = actor.humanoid,
-            .fade = actor.expression_fade,
-        };
-
-        stage_sprite_change(frame.draw, frame.viewport, sprites);
+        stage_sprite_change(frame.draw, frame.viewport,
+                            make_sprite_pair({
+                                .previous = has_previous ? &previous : nullptr,
+                                .current = &current,
+                                .paint =
+                                    {
+                                        .center_x = actor.x,
+                                        .opacity = actor.alpha * opacity,
+                                    },
+                                .previous_humanoid = actor.previous_humanoid,
+                                .current_humanoid = actor.humanoid,
+                                .fade = actor.expression_fade,
+                            }));
     }
 }
 } // namespace manotete::game::ui::script_edit

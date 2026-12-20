@@ -1,15 +1,17 @@
 #ifndef MANOTETE_GAME_UI_DIALOG_WINDOW_H
 #define MANOTETE_GAME_UI_DIALOG_WINDOW_H
 
+#include <memory>
 #include <string_view>
 
-#include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/engine/ui/widgets.h"
 #include "manotete/game/ui/modal_metrics.h"
 
+namespace manotete::engine::ui {
+struct frame_state;
+}
+
 namespace manotete::game::ui {
-using engine::ui::frame_state;
 using engine::ui::rect;
 
 /// Size and edge clamp a centered modal panel asks for; its own type so a width
@@ -31,33 +33,31 @@ class dialog_window {
     /// `opacity` is the dialog's live fade value; `ready` is the caller's own
     /// gate for whether the dialog may take input this frame, which the shell
     /// does not second-guess so each screen keeps its existing rule.
-    dialog_window(frame_state &frame, const dialog_shape &shape,
+    dialog_window(engine::ui::frame_state &frame, const dialog_shape &shape,
                   std::string_view title, float opacity, bool ready);
 
     dialog_window(const dialog_window &) = delete;
     dialog_window &operator=(const dialog_window &) = delete;
     dialog_window(dialog_window &&) = delete;
     dialog_window &operator=(dialog_window &&) = delete;
-    ~dialog_window() = default;
+    ~dialog_window();
 
     /// The clamped alpha the panel and every widget inside it paint with.
-    [[nodiscard]] float alpha() const { return alpha_; }
+    [[nodiscard]] float alpha() const;
 
     /// Whether the dialog is fully revealed and clear to react this frame.
-    [[nodiscard]] bool ready() const { return ready_; }
+    [[nodiscard]] bool ready() const;
 
     /// The area inside the panel below its title where the body lays out.
-    [[nodiscard]] const rect &content() const { return content_; }
+    [[nodiscard]] const rect &content() const;
 
     /// The footer band pinned to the panel's bottom edge, shared by every
     /// dialog that keeps `dialog_footer` glued to that edge.
     [[nodiscard]] rect footer_box() const;
 
   private:
-    float alpha_ = 0.0F;
-    bool ready_ = false;
-    engine::ui::modal_scope scope_;
-    rect content_{};
+    struct impl;
+    std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::ui
 

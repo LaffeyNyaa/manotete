@@ -328,6 +328,7 @@ void update(server_state &state) {
     state.service_uploads();
     state.collect_reads();
     state.update_downloads();
+    collect_local_publishes(state);
 
     server_detail::collect_script_publishes(state);
     server_detail::update_script_playback(state);

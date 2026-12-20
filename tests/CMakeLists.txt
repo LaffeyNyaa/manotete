@@ -5,11 +5,16 @@ add_executable(
     src/main.cpp
     src/test_about_document.cpp
     src/test_base64.cpp
+    src/test_anim.cpp
+    src/test_bot_sanitize.cpp
     src/test_bot_brain.cpp
     src/test_bot_context.cpp
+    src/test_bots.cpp
+    src/test_bytes.cpp
     src/test_chat.cpp
-    src/test_core_utils.cpp
+    src/test_close_layers.cpp
     src/test_dashscope.cpp
+    src/test_data_tables.cpp
     src/test_data.cpp
     src/test_data_format.cpp
     src/test_data_io.cpp
@@ -24,6 +29,9 @@ add_executable(
     src/test_failure_queue.cpp
     src/test_files.cpp
     src/test_fishaudio.cpp
+    src/test_fnv1a.cpp
+    src/test_font_bake_cache.cpp
+    src/test_http.cpp
     src/test_i18n.cpp
     src/test_inference_log.cpp
     src/test_json_fields.cpp
@@ -38,6 +46,7 @@ add_executable(
     src/test_moderation.cpp
     src/test_online_models.cpp
     src/test_online_voice.cpp
+    src/test_package_json.cpp
     src/test_package_parts.cpp
     src/test_playback_derive.cpp
     src/test_protocol.cpp
@@ -66,10 +75,15 @@ add_executable(
     src/test_sha256.cpp
     src/test_sse.cpp
     src/test_stage_layout.cpp
+    src/test_stage_sprite_box.cpp
     src/test_task.cpp
     src/test_temp_dir.cpp
+    src/test_text.cpp
+    src/test_text_area_fixture.cpp
+    src/test_text_area_keys.cpp
     src/test_text_area_mapping.cpp
     src/test_text_area_session.cpp
+    src/test_text_layout.cpp
     src/test_text_rasterizer.cpp
     src/test_ui_dialogs.cpp
     src/test_ui_scale_policy.cpp
@@ -78,10 +92,15 @@ add_executable(
     src/test_ui_text_layout.cpp
     src/test_ui_touch.cpp
     src/test_ui_widgets.cpp
+    src/test_utf8.cpp
     src/test_video_timeline.cpp
+    src/test_viewport_inset.cpp
     src/test_voice_gains.cpp
     src/test_voice_normalize.cpp
     src/test_voice_reverb.cpp
+    src/test_voice_rules.cpp
+    src/test_wait.cpp
+    src/test_wall_clock.cpp
     src/test_yuv420.cpp)
 
 target_include_directories(

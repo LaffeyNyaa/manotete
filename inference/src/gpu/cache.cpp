@@ -1,5 +1,6 @@
 #include "manotete/inference/gpu/cache.h"
 
+#include <cerrno>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -136,6 +137,10 @@ bool cache_make_directory(std::string_view path) {
 #ifdef _WIN32
     const std::wstring wide = cache_utf16(path);
 
+    if (wide.empty()) {
+        return false;
+    }
+
     for (std::size_t index = 1; index < wide.size(); ++index) {
         if (wide.at(index) != L'/' && wide.at(index) != L'\\') {
             continue;
@@ -148,8 +153,11 @@ bool cache_make_directory(std::string_view path) {
         CreateDirectoryW(wide.substr(0, index).c_str(), nullptr);
     }
 
-    CreateDirectoryW(wide.c_str(), nullptr);
-    return true;
+    if (CreateDirectoryW(wide.c_str(), nullptr) != 0) {
+        return true;
+    }
+
+    return GetLastError() == ERROR_ALREADY_EXISTS;
 #else
     std::string copy{path};
 
@@ -163,8 +171,11 @@ bool cache_make_directory(std::string_view path) {
         copy[index] = '/';
     }
 
-    mkdir(copy.c_str(), 0700);
-    return true;
+    if (mkdir(copy.c_str(), 0700) == 0) {
+        return true;
+    }
+
+    return errno == EEXIST;
 #endif
 }
 
@@ -239,15 +250,21 @@ bool cache_read(std::string_view path, std::vector<std::uint8_t> &out_data) {
 #endif
 }
 
+/// Writes the bytes beside the target and renames them over it, so a crash
+/// mid-write leaves the old file intact instead of a truncated one.
 bool cache_write(std::string_view path, const void *data, std::size_t size) {
     if (data == nullptr && size != 0) {
         return false;
     }
 
-#ifdef _WIN32
-    const std::wstring wide = cache_utf16(path);
+    const std::string target{path};
+    const std::string temporary = target + ".tmp";
 
-    if (wide.empty()) {
+#ifdef _WIN32
+    const std::wstring wide = cache_utf16(temporary);
+    const std::wstring final_wide = cache_utf16(target);
+
+    if (wide.empty() || final_wide.empty()) {
         return false;
     }
 
@@ -268,18 +285,32 @@ bool cache_write(std::string_view path, const void *data, std::size_t size) {
              written == static_cast<DWORD>(size);
     }
 
-    CloseHandle(file);
-    return ok;
+    ok = CloseHandle(file) != 0 && ok;
+
+    if (!ok || MoveFileExW(wide.c_str(), final_wide.c_str(),
+                           MOVEFILE_REPLACE_EXISTING) == 0) {
+        DeleteFileW(wide.c_str());
+        return false;
+    }
+
+    return true;
 #else
-    FILE *file = std::fopen(path.data(), "wb");
+    FILE *file = std::fopen(temporary.c_str(), "wb");
 
     if (file == nullptr) {
         return false;
     }
 
-    const bool ok = size == 0 || std::fwrite(data, 1, size, file) == size;
-    std::fclose(file);
-    return ok;
+    const bool written = size == 0 || std::fwrite(data, 1, size, file) == size;
+    const bool closed = std::fclose(file) == 0;
+
+    if (!written || !closed ||
+        std::rename(temporary.c_str(), target.c_str()) != 0) {
+        std::remove(temporary.c_str());
+        return false;
+    }
+
+    return true;
 #endif
 }
 } // namespace manotete::inference::gpu

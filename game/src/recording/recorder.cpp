@@ -95,11 +95,26 @@ struct recorder::impl {
     impl(core::state &game, net::session &session_data)
         : session(&session_data), start_ticks(SDL_GetTicks()) {
         const std::int64_t wall_ms = wall_clock_ms();
+
+        claim_directory(game, session_data, wall_ms);
+
+        const map_assets recorded_map = record_map(session_data);
+
+        start_journal();
+        prime_assets(recorded_map);
+        seed_character(session_data);
+        seed_room();
+        seed_music();
+    }
+
+    /// Claims the recording folder and fills in the manifest fields known
+    /// before any asset is copied. Claiming the directory is the atomic step:
+    /// a second window that started this same millisecond takes the next
+    /// counter instead of writing into the recording made here.
+    void claim_directory(core::state &game, const net::session &session_data,
+                         std::int64_t wall_ms) {
         const std::string root = recordings_root(game.data->user_dir());
 
-        // Claiming the directory is the atomic step: a second window that
-        // started this same millisecond takes the next counter instead of
-        // writing into the recording made here.
         const std::string base = recording_name(
             {
                 .room = session_data.room_name,
@@ -135,7 +150,11 @@ struct recorder::impl {
         meta.room_name = session_data.room_name;
         meta.start_ms = wall_ms;
         meta.voice_synthesis = session_data.voice_synthesis;
+    }
 
+    /// Writes the map definition, the empty event journal and the manifest;
+    /// the returned assets wait for the journal before their copies start.
+    map_assets record_map(const net::session &session_data) {
         std::string error;
 
         const map_assets recorded_map = build_map_assets(session_data);
@@ -159,6 +178,14 @@ struct recorder::impl {
                                          : error);
         }
 
+        return recorded_map;
+    }
+
+    /// Starts the capture journal and puts down the activity lock. The lock
+    /// tells another window's sweeps that this directory is being written
+    /// right now; its first beat goes out with the other startup writes, and
+    /// until it lands the fresh journal timestamp is what keeps a sweep away.
+    void start_journal() {
         journal_setup setup;
         setup.directory = recording_directory;
         setup.events_path = events_path;
@@ -177,25 +204,24 @@ struct recorder::impl {
         journal = std::make_unique<recorder_detail::capture_journal>(
             std::move(setup));
 
-        // The lock tells another window's sweeps that this directory is being
-        // written right now. Its first beat goes out with the other startup
-        // writes, and until it lands the fresh journal timestamp is what keeps
-        // a sweep away.
         lock = take_activity_claim(recording_directory, start_ticks);
 
         auto opening = std::make_shared<activity_claim>(lock);
 
         journal->submit(
             [opening]() noexcept { write_activity_lock(*opening); });
+    }
 
+    /// Hands the map's copied assets to the workers.
+    void prime_assets(const map_assets &recorded_map) const {
         queue_assets(recorded_map.copies);
+    }
 
+    /// Records every character already in the room when capture starts.
+    void seed_character(const net::session &session_data) {
         for (const play::player &member : session_data.players) {
             record_character(member);
         }
-
-        seed_room();
-        seed_music();
     }
 
     /// Replays start from the room as it was when recording began; the

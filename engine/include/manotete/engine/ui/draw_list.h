@@ -96,13 +96,6 @@ class draw_list {
   private:
     struct impl;
     std::unique_ptr<impl> impl_;
-
-    void scale_recorded_vertices(float scale, float pan, const point &origin);
-    void gather_chunk();
-    bool upload_chunk(gpu::renderer &gpu);
-
-    void draw_chunk_parts(gpu::renderer &gpu, float scale, float pan,
-                          const point &origin);
 };
 } // namespace manotete::engine::ui
 

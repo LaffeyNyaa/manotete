@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <deque>
 #include <exception>
-#include <format>
 #include <memory>
 #include <mutex>
 #include <numeric>
@@ -26,6 +25,7 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/net/library_character.h"
 #include "manotete/game/net/local_offer.h"
+#include "manotete/game/net/resource_manifest.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
@@ -133,7 +133,7 @@ script_files(const server_state &state, const data::script_document &script) {
     std::unordered_set<std::string> seen;
 
     append_file(files, seen, resource_kind::ScriptJson,
-                std::format("scripts/{}/script.json", script.id));
+                script_json_rel(script.id));
 
     const data::map *bound_map = library_map(state, script.map_id);
 

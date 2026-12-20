@@ -4,7 +4,6 @@
 #include <bit>
 #include <cstdint>
 #include <cstdio>
-#include <string_view>
 
 #define WIN32_LEAN_AND_MEAN
 #include <SDL3/SDL.h>
@@ -17,19 +16,19 @@ namespace {
 // shutdown has to fit inside it.
 constexpr DWORD shutdown_grace_milliseconds = 1500;
 
-// A dead CRT stream revives only when reopened by console device name; the
-// names and modes are fixed and literal, so their views stay NUL-terminated.
-constexpr std::string_view console_input_device = "CONIN$";
-constexpr std::string_view console_output_device = "CONOUT$";
-constexpr std::string_view null_device = "NUL";
-constexpr std::string_view read_mode = "r";
-constexpr std::string_view write_mode = "w";
+// A dead CRT stream revives only when reopened by console device name;
+// freopen_s reads its arguments as C strings, so these stay literals.
+constexpr const char *console_input_device = "CONIN$";
+constexpr const char *console_output_device = "CONOUT$";
+constexpr const char *null_device = "NUL";
+constexpr const char *read_mode = "r";
+constexpr const char *write_mode = "w";
 
 /// One stream's reopen pair; bundled so a call can never swap the device and
 /// the mode.
 struct reopen_target {
-    std::string_view device;
-    std::string_view mode;
+    const char *device;
+    const char *mode;
 };
 
 /// The shutdown handshake between a closing terminal and the game loop. A
@@ -143,9 +142,7 @@ void bind_to_console(DWORD index, const reopen_target &target) {
     FILE *stream = stream_of(index);
     FILE *reopened = nullptr;
 
-    // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
-    if (freopen_s(&reopened, target.device.data(), target.mode.data(),
-                  stream) != 0) {
+    if (freopen_s(&reopened, target.device, target.mode, stream) != 0) {
         return;
     }
 
@@ -165,12 +162,9 @@ void bind_to_console(DWORD index, const reopen_target &target) {
 }
 
 /// NUL makes stdio discard instead of failing every log line.
-void discard_stream(DWORD index, std::string_view mode) {
+void discard_stream(DWORD index, const char *mode) {
     FILE *reopened = nullptr;
-
-    // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
-    (void)freopen_s(&reopened, null_device.data(), mode.data(),
-                    stream_of(index));
+    (void)freopen_s(&reopened, null_device, mode, stream_of(index));
 }
 
 void bind_stream(DWORD index, bool has_console) {

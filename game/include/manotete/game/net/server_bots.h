@@ -101,6 +101,10 @@ struct server_bot {
     std::uint64_t call_started_ticks = 0;
     std::size_t voice_wait_count = 0;
 
+    /// The ring slot of the oldest voice wait; a push into a full table drops
+    /// that oldest wait by advancing this head instead of shifting the rest.
+    std::size_t voice_wait_head = 0;
+
     /// The latest tick the resolved waits themselves put off, without the
     /// answer jitter: the last resolution schedules the next call from here.
     std::uint64_t voice_wait_after_ticks = 0;

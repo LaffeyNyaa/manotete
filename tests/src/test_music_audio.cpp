@@ -109,21 +109,19 @@ TEST_CASE("the loudness helpers scale to the playback reference",
 
 TEST_CASE("an encoded round trip keeps the source and its loudness",
           "[music_audio]") {
-    const std::string directory = manotete::tests::make_temp_dir();
+    const manotete::tests::temp_dir temp;
+    const std::string &directory = temp.path();
 
     const std::vector<float> source =
         make_sine({.left = 440.0, .right = 660.0});
-
-    const std::string not_ogg =
-        file::join({.directory = directory, .name = "not_ogg.ogg"});
 
     SECTION("an ogg round trip keeps the source and its loudness") {
         const std::string ogg =
             file::join({.directory = directory, .name = "roundtrip.ogg"});
 
-        const stereo_clip clip{.samples = source, .sample_rate = rate};
+        encode_ogg(ogg, stereo_clip{.samples = source, .sample_rate = rate},
+                   serial);
 
-        encode_ogg(ogg, clip, serial);
         const stereo_clip decoded = decode_ogg_stereo(ogg, 0);
         REQUIRE(decoded.sample_rate == rate);
         REQUIRE(decoded.frame_count() >= frames - 4U);
@@ -145,6 +143,11 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
             loudness_gain(decoded.samples.data(), decoded.samples.size());
 
         REQUIRE(ogg_loudness_gain(ogg) == Approx(plain).margin(1e-5F));
+    }
+
+    SECTION("damaged ogg streams are refused") {
+        const std::string not_ogg =
+            file::join({.directory = directory, .name = "not_ogg.ogg"});
 
         REQUIRE(file::write_text(not_ogg, "not an ogg stream"));
         REQUIRE_THROWS_AS(decode_ogg_stereo(not_ogg, 0), std::runtime_error);
@@ -202,6 +205,4 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
             REQUIRE(std::fabs(value) < 1e-3F);
         }
     }
-
-    manotete::tests::remove_temp_dir(directory);
 }

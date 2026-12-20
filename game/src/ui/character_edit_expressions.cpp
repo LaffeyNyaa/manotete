@@ -25,6 +25,7 @@
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/character_edit_layout.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
@@ -138,23 +139,21 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
                          dialog_padding + engine::ui::theme::stroke;
 
     const float alpha = engine::ui::modal_alpha(opacity);
-    const bool ready = interactive && alpha >= 1.0F;
 
-    const rect box =
-        engine::ui::panel_box(frame, {
-                                         .width = expression_panel_width,
-                                         .height = height,
-                                         .margin = page_padding_y,
-                                     });
+    const dialog_window shell(
+        frame,
+        {
+            .width = expression_panel_width,
+            .height = height,
+            .margin = page_padding_y,
+        },
+        engine::i18n::tr(editor.expression_is_new
+                             ? engine::i18n::key::expressionNew
+                             : engine::i18n::key::expressionEdit),
+        opacity, interactive && alpha >= 1.0F);
 
-    const engine::ui::modal_scope guard{frame, alpha, !ready};
-
-    const rect content =
-        dialog_panel(frame, box,
-                     engine::i18n::tr(editor.expression_is_new
-                                          ? engine::i18n::key::expressionNew
-                                          : engine::i18n::key::expressionEdit),
-                     alpha);
+    const rect content = shell.content();
+    const bool ready = shell.ready();
 
     const float footer_top =
         content.bottom() - engine::ui::theme::modal_footer_height;
@@ -246,40 +245,27 @@ void draw_expression_modal(core::state &game, frame_state &frame, float opacity,
     }
 
     const float framing_top = import_box.bottom() + body_gap;
-    const row_boxes framing_row = split_row(track, framing_top);
 
-    field_label(
-        frame, framing_row.label,
-        engine::i18n::tr(engine::i18n::key::expressionNonHumanoidSprite),
-        alpha);
-
-    const widget_id framing_row_id = widget_key("expression-framing-row");
-
-    if (engine::ui::pressable(frame, framing_row_id,
-                              {
-                                  .x = content.x,
-                                  .y = framing_top,
-                                  .w = track_width,
-                                  .h = engine::ui::row_height,
-                              },
-                              frame.state(framing_row_id), true)) {
+    if (toggle_row(frame, split_row(track, framing_top),
+                   {
+                       .row_id = widget_key("expression-framing-row"),
+                       .box_id = widget_key("expression-framing"),
+                       .label = engine::i18n::tr(
+                           engine::i18n::key::expressionNonHumanoidSprite),
+                       .value = editor.expression_non_humanoid,
+                       .opacity = alpha,
+                   })) {
         editor.expression_non_humanoid = !editor.expression_non_humanoid;
     }
 
-    const rect framing_box{
-        .x = framing_row.control.x,
-        .y = framing_top + ((engine::ui::row_height - checkbox_size) * 0.5F),
-        .w = checkbox_size,
-        .h = checkbox_size,
-    };
-
-    engine::ui::checkbox(frame, widget_key("expression-framing"), framing_box,
-                         editor.expression_non_humanoid, true, alpha);
+    const float message_top =
+        framing_top + ((engine::ui::row_height + checkbox_size) * 0.5F) +
+        body_gap;
 
     if (has_message) {
         const rect message_box{
             .x = content.x,
-            .y = framing_box.bottom() + body_gap,
+            .y = message_top,
             .w = track_width,
             .h = message_line,
         };

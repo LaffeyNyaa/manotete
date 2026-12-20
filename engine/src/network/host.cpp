@@ -43,6 +43,10 @@ struct message_header {
     std::uint32_t size = 0;
 };
 
+struct enet_packet_free {
+    void operator()(ENetPacket *packet) const { enet_packet_destroy(packet); }
+};
+
 /// Pairs enet initialization and deinitialization through a reference count.
 struct enet_library {
     void acquire() {
@@ -244,8 +248,8 @@ ENetPeer *find_peer(ENetHost *enet_host,
 /// ENet's intrusive list keeps the command's list node as the first member, so
 /// the walk recovers the owner from the node pointer through its C ABI.
 ENetOutgoingCommand *command_at(ENetListIterator iterator) {
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast) -- ENet ABI
-    return reinterpret_cast<ENetOutgoingCommand *>(iterator);
+    // NOLINTNEXTLINE(bugprone-bitwise-pointer-cast)
+    return std::bit_cast<ENetOutgoingCommand *>(iterator);
 }
 
 std::size_t queued_command_bytes(ENetList &commands, std::size_t cap) {
@@ -364,10 +368,13 @@ void host::poll(const event_fn &on_event) {
 
             break;
 
-        case ENET_EVENT_TYPE_RECEIVE:
-            handle_receive(on_event, event.peer, event.packet);
-            enet_packet_destroy(event.packet);
+        case ENET_EVENT_TYPE_RECEIVE: {
+            const std::unique_ptr<ENetPacket, enet_packet_free> received(
+                event.packet);
+
+            handle_receive(on_event, event.peer, received.get());
             break;
+        }
 
         default:
             break;

@@ -13,6 +13,8 @@
 #include <dxgi.h>
 #include <windows.h>
 
+#include "manotete/inference/gpu/dxgi_common.h"
+
 namespace manotete::inference::gpu {
 namespace {
 struct d3d11_buffer {
@@ -48,19 +50,6 @@ template <typename T> void release(T *&pointer) {
     }
 }
 
-template <typename Interface> const IID &iid_of() {
-#ifdef __clang__
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wlanguage-extension-token"
-#endif
-
-    return __uuidof(Interface);
-
-#ifdef __clang__
-#pragma clang diagnostic pop
-#endif
-}
-
 bool snapshot_adapter(d3d11 *d3d) {
     IDXGIDevice *device = nullptr;
     IDXGIAdapter *adapter = nullptr;
@@ -69,12 +58,12 @@ bool snapshot_adapter(d3d11 *d3d) {
     std::memset(&desc, 0, sizeof(desc));
 
     if (SUCCEEDED(d3d->device->QueryInterface(
-            iid_of<IDXGIDevice>(),
+            dxgi_iid(dxgi_interface::Device),
             // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
             reinterpret_cast<void **>(&device))) &&
         SUCCEEDED(device->GetAdapter(&adapter)) &&
         SUCCEEDED(adapter->QueryInterface(
-            iid_of<IDXGIAdapter1>(),
+            dxgi_iid(dxgi_interface::Adapter1),
             // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
             reinterpret_cast<void **>(&adapter1))) &&
         SUCCEEDED(adapter1->GetDesc1(&desc))) {
@@ -100,48 +89,12 @@ bool snapshot_adapter(d3d11 *d3d) {
     return d3d->adapter_total != 0;
 }
 
-bool pick_adapter(IDXGIFactory1 *factory, IDXGIAdapter1 **out_adapter) {
-    IDXGIAdapter1 *best = nullptr;
-    SIZE_T best_memory = 0;
-
-    for (UINT i = 0;; ++i) {
-        IDXGIAdapter1 *adapter = nullptr;
-
-        if (factory->EnumAdapters1(i, &adapter) != S_OK) {
-            break;
-        }
-
-        DXGI_ADAPTER_DESC1 desc;
-
-        if (SUCCEEDED(adapter->GetDesc1(&desc)) &&
-            (desc.Flags & static_cast<UINT>(DXGI_ADAPTER_FLAG_SOFTWARE)) == 0 &&
-            desc.DedicatedVideoMemory > best_memory) {
-            if (best != nullptr) {
-                best->Release();
-            }
-
-            best = adapter;
-            best_memory = desc.DedicatedVideoMemory;
-        } else {
-            adapter->Release();
-        }
-    }
-
-    *out_adapter = best;
-    return best != nullptr;
-}
-
 bool create_context(d3d11 *d3d) {
-    IDXGIFactory1 *factory = nullptr;
-    IDXGIAdapter1 *adapter = nullptr;
+    IDXGIAdapter1 *adapter = dxgi_best_adapter();
     auto granted = D3D_FEATURE_LEVEL_11_1;
     bool ok = false;
 
-    if (SUCCEEDED(CreateDXGIFactory1(
-            iid_of<IDXGIFactory1>(),
-            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-            reinterpret_cast<void **>(&factory))) &&
-        pick_adapter(factory, &adapter) &&
+    if (adapter != nullptr &&
         SUCCEEDED(D3D11CreateDevice(
             adapter, D3D_DRIVER_TYPE_UNKNOWN, nullptr, 0, feature_levels.data(),
             static_cast<UINT>(feature_levels.size()), D3D11_SDK_VERSION,
@@ -156,7 +109,6 @@ bool create_context(d3d11 *d3d) {
     }
 
     release(adapter);
-    release(factory);
 
     if (!ok &&
         SUCCEEDED(D3D11CreateDevice(

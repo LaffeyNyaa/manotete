@@ -21,6 +21,23 @@
 
 namespace manotete::game::core {
 namespace {
+/// Which package job owns the shared busy flags, so the two state fields the
+/// UI reads can never drift apart.
+enum class package_job_kind : std::uint8_t { None, Import, Export };
+
+void set_package_busy(core::state &game, package_job_kind kind) {
+    game.package_busy = kind != package_job_kind::None;
+    game.package_export_busy = kind == package_job_kind::Export;
+}
+
+/// The entity one export packages, copied once before the worker starts so
+/// the worker never reads the store while the main thread edits it.
+struct export_snapshot {
+    bool is_map = false;
+    data::map map_data;
+    data::character character_data;
+};
+
 std::string sanitize_component(const std::string &value) {
     std::string result;
     result.reserve(value.size());
@@ -75,7 +92,7 @@ void submit_package_probe(core::state &game) {
     core::package_import_job *raw = game.package_job.get();
     raw->finished.store(false, std::memory_order_release);
     raw->stage = core::package_stage::Probe;
-    game.package_busy = true;
+    set_package_busy(game, package_job_kind::Import);
 
     const bool submitted = game.tasks->submit({
         .work =
@@ -104,7 +121,7 @@ void submit_package_probe(core::state &game) {
     });
 
     if (!submitted) {
-        game.package_busy = false;
+        set_package_busy(game, package_job_kind::None);
         game.package_job.reset();
 
         show_package_message(
@@ -121,7 +138,7 @@ void submit_package_import(core::state &game) {
     const bool overwrite = raw->overwrite_approved;
     raw->finished.store(false, std::memory_order_release);
     raw->stage = core::package_stage::Import;
-    game.package_busy = true;
+    set_package_busy(game, package_job_kind::Import);
 
     const bool submitted = game.tasks->submit({
         .work =
@@ -149,7 +166,7 @@ void submit_package_import(core::state &game) {
     });
 
     if (!submitted) {
-        game.package_busy = false;
+        set_package_busy(game, package_job_kind::None);
         game.package_job.reset();
 
         show_package_message(
@@ -198,7 +215,7 @@ void invalidate_package_assets(core::state &game, bool is_map,
 /// without approval opens the overwrite dialog, and success queues the import.
 void poll_probe_stage(core::state &game, core::package_import_job &job,
                       bool is_map) {
-    game.package_busy = false;
+    set_package_busy(game, package_job_kind::None);
 
     if (!job.probe_ok) {
         std::string error = job.probe_error.empty()
@@ -258,7 +275,7 @@ void poll_probe_stage(core::state &game, core::package_import_job &job,
 /// Handles the import worker's result, reloading the library entry it wrote.
 void poll_import_stage(core::state &game, core::package_import_job &job,
                        bool is_map) {
-    game.package_busy = false;
+    set_package_busy(game, package_job_kind::None);
 
     if (!job.import_ok) {
         std::string error = job.import_error.empty()
@@ -351,8 +368,7 @@ void do_poll_package_export(core::state &game) {
     }
 
     game.tasks->poll();
-    game.package_export_busy = false;
-    game.package_busy = false;
+    set_package_busy(game, package_job_kind::None);
 
     const bool ok = job->ok;
     std::string error = std::move(job->error);
@@ -379,6 +395,53 @@ void do_poll_package_export(core::state &game) {
     show_export_result(game, std::move(error));
 }
 
+/// Saves the edited entity and copies it for the worker; null when the editor
+/// holds no entity of the requested kind or the save throws.
+std::shared_ptr<const export_snapshot>
+capture_export_snapshot(core::state &game, bool is_map) {
+    auto snapshot = std::make_shared<export_snapshot>();
+    snapshot->is_map = is_map;
+
+    if (is_map) {
+        data::map *map_data = editor::current_map(game);
+
+        if (map_data == nullptr) {
+            return nullptr;
+        }
+
+        std::ignore = game.data->map_save(*map_data);
+        snapshot->map_data = *map_data;
+        return snapshot;
+    }
+
+    data::character *character_data = editor::current_character(game);
+
+    if (character_data == nullptr) {
+        return nullptr;
+    }
+
+    std::ignore = game.data->character_save(*character_data);
+    snapshot->character_data = *character_data;
+    return snapshot;
+}
+
+/// Builds the chosen destination path, adding the package extension unless
+/// the path is a content URI or already carries it.
+std::string export_target_path(const std::string &path, bool is_map) {
+    const std::string_view extension = is_map
+                                           ? data::map_package_extension
+                                           : data::character_package_extension;
+
+    std::string target = path;
+
+    if (!engine::platform::file::is_content_uri(path) &&
+        !engine::platform::file::has_extension(target, extension)) {
+        target += extension;
+    }
+
+    return target;
+}
+
 void do_package_export(core::state &game, const std::string &path,
                        dialog_kind kind) {
     if (game.package_busy) {
@@ -387,68 +450,39 @@ void do_package_export(core::state &game, const std::string &path,
 
     const bool is_map = kind == dialog_kind::MapExport;
 
-    const std::string_view extension = is_map
-                                           ? data::map_package_extension
-                                           : data::character_package_extension;
-
-    const bool content_uri = engine::platform::file::is_content_uri(path);
-    std::string target = path;
-
-    if (!content_uri &&
-        !engine::platform::file::has_extension(target, extension)) {
-        target += extension;
-    }
-
-    auto job = std::make_unique<core::package_export_job>();
-    job->kind = kind;
-    job->path = target;
-
-    data::map map_snapshot;
-    data::character character_snapshot;
+    std::shared_ptr<const export_snapshot> snapshot;
 
     try {
-        if (is_map) {
-            data::map *map_data = editor::current_map(game);
-
-            if (map_data == nullptr) {
-                show_package_save_error(game);
-                return;
-            }
-
-            std::ignore = game.data->map_save(*map_data);
-            map_snapshot = *map_data;
-        } else {
-            data::character *character_data = editor::current_character(game);
-
-            if (character_data == nullptr) {
-                show_package_save_error(game);
-                return;
-            }
-
-            std::ignore = game.data->character_save(*character_data);
-            character_snapshot = *character_data;
-        }
+        snapshot = capture_export_snapshot(game, is_map);
     } catch (const std::exception &) {
+        snapshot.reset();
+    }
+
+    if (snapshot == nullptr) {
         show_package_save_error(game);
         return;
     }
 
+    auto job = std::make_unique<core::package_export_job>();
+    job->kind = kind;
+    job->path = export_target_path(path, is_map);
+
     core::package_export_job *raw = job.get();
     data::store *store = game.data.get();
     game.package_export = std::move(job);
-    game.package_export_busy = true;
-    game.package_busy = true;
+    set_package_busy(game, package_job_kind::Export);
     raw->finished.store(false, std::memory_order_release);
 
     const bool submitted = game.tasks->submit({
         .work =
-            [raw, store, is_map, map_snapshot, character_snapshot] {
+            [raw, store, snapshot] {
                 try {
                     const data::package_result result =
-                        is_map
-                            ? data::export_map(*store, map_snapshot, raw->path)
-                            : data::export_character(*store, character_snapshot,
-                                                     raw->path);
+                        snapshot->is_map
+                            ? data::export_map(*store, snapshot->map_data,
+                                               raw->path)
+                            : data::export_character(
+                                  *store, snapshot->character_data, raw->path);
 
                     raw->ok = result.ok;
                     raw->error = result.error;
@@ -465,8 +499,7 @@ void do_package_export(core::state &game, const std::string &path,
     });
 
     if (!submitted) {
-        game.package_export_busy = false;
-        game.package_busy = false;
+        set_package_busy(game, package_job_kind::None);
         game.package_export.reset();
 
         show_export_result(game, std::string(engine::i18n::tr(

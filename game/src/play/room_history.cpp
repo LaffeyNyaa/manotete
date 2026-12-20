@@ -72,6 +72,18 @@ void bump_history_revision(room &target) {
     target.history_revision = target.next_history_revision++;
 }
 
+/// Appends `text` as a continuation line when the merged body still fits one
+/// wire field; false leaves the caller to start a new entry.
+bool append_merged_line(history_line &last, std::string_view text) {
+    if (last.text.size() + text.size() + 1 >= net::chat_capacity) {
+        return false;
+    }
+
+    last.text += '\n';
+    last.text.append(text);
+    return true;
+}
+
 void push_history_entry(room &target, history_line entry) {
     if (target.history.size() >= history_limit) {
         target.history.erase(target.history.begin());
@@ -186,10 +198,7 @@ void append_history(room &target, const player &speaker, std::string_view text,
 
         if (last.speaker == speaker.info.id && last.distant == distant &&
             last.voiced == voiced && last.preset_voiced == preset_voiced &&
-            last.text.size() + text.size() + 1 < net::chat_capacity) {
-            last.text += '\n';
-            last.text.append(text);
-
+            append_merged_line(last, text)) {
             if (voiced) {
                 last.utterances.push_back(utterance);
                 last.utterance_texts.emplace_back(text);
@@ -292,6 +301,7 @@ void apply_script_line(room &target, const script_line &line) {
 void restore_history(room &target, const net::message_history_line *lines,
                      std::size_t count) {
     bool changed = false;
+    bool pushed = false;
 
     for (const net::message_history_line &line :
          std::span<const net::message_history_line>{lines, count}) {
@@ -311,17 +321,10 @@ void restore_history(room &target, const net::message_history_line *lines,
 
             if (last.name == name && last.bot == (line.bot != 0) &&
                 last.voiced == voiced && last.preset_voiced == preset_voiced &&
-                last.utterances.empty() &&
-                last.text.size() + text.size() + 1 < net::chat_capacity) {
-                last.text += '\n';
-                last.text.append(text);
+                last.utterances.empty() && append_merged_line(last, text)) {
                 changed = true;
                 continue;
             }
-        }
-
-        if (target.history.size() >= history_limit) {
-            target.history.erase(target.history.begin());
         }
 
         history_line entry;
@@ -332,11 +335,13 @@ void restore_history(room &target, const net::message_history_line *lines,
         entry.bot = line.bot != 0;
         entry.voiced = voiced;
         entry.preset_voiced = preset_voiced;
-        target.history.push_back(std::move(entry));
+
+        push_history_entry(target, std::move(entry));
         changed = true;
+        pushed = true;
     }
 
-    if (changed) {
+    if (changed && !pushed) {
         bump_history_revision(target);
     }
 }

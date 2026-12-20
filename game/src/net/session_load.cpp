@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <cstring>
 #include <exception>
-#include <format>
 #include <iterator>
 #include <optional>
 #include <ranges>
@@ -21,6 +20,7 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/net/character_json.h"
+#include "manotete/game/net/resource_manifest.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/session.h"
 
@@ -378,8 +378,7 @@ bool map_load(session &session_data) {
         return true;
     }
 
-    const std::string rel =
-        std::format("maps/{}/map.json", session_data.map_id);
+    const std::string rel = map_json_rel(session_data.map_id);
 
     const resource_entry *entry = session_data.resources->find_rel(0, rel);
 
@@ -556,7 +555,7 @@ bool character_load(session &session_data, session_player &player) {
         return true;
     }
 
-    const std::string rel = std::format("characters/{}/character.json", id);
+    const std::string rel = character_json_rel(id);
 
     const resource_entry *entry =
         session_data.resources->find_rel(player.info.resource_owner, rel);

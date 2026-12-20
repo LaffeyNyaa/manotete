@@ -37,42 +37,6 @@ constexpr color sprite_tint{.r = 255, .g = 255, .b = 255, .a = 255};
 /// instead of sliding from wherever the previous line left it.
 constexpr float script_actor_snap_opacity = 0.05F;
 
-/// Resolves the image into `image`, asking the GPU for its size only when the
-/// texture changed; reports whether the image can be drawn.
-bool resolve_stage_image(core::state &game, std::string_view path,
-                         stage_image &image) {
-    if (path.empty() || game.assets == nullptr || game.gpu == nullptr) {
-        image = {};
-        return false;
-    }
-
-    const texture_id texture = game.assets->texture(path);
-
-    if (texture == texture_none) {
-        image = {};
-        return false;
-    }
-
-    if (image.texture == texture) {
-        return image.width > 0.0F && image.height > 0.0F;
-    }
-
-    const std::pair<int, int> size = game.gpu->texture_size(texture);
-
-    if (size.first <= 0 || size.second <= 0) {
-        image = {};
-        return false;
-    }
-
-    image = {
-        .texture = texture,
-        .width = static_cast<float>(size.first),
-        .height = static_cast<float>(size.second),
-    };
-
-    return true;
-}
-
 void draw_background(core::state &game, frame_state &frame, play_state &state,
                      const play::room &room, std::optional<int> scene) {
     frame.draw->fill(frame.viewport, play_stage_fill);
@@ -92,11 +56,7 @@ void draw_background(core::state &game, frame_state &frame, play_state &state,
         return;
     }
 
-    image_style style;
-    style.cover = true;
-
-    frame.draw->image(state.background.texture, frame.viewport, style,
-                      state.background.width / state.background.height);
+    draw_stage_background(frame.draw, frame.viewport, state.background);
 }
 
 void draw_sprite(frame_state &frame, const stage_image &image,
@@ -126,27 +86,25 @@ void draw_player(core::state &game, frame_state &frame, play_state &state,
     const bool has_previous =
         player.previous_expression.has_value() && player.expression_fade < 1.0F;
 
-    bool previous_in_vram = false;
-
     if (has_previous) {
-        previous_in_vram = resolve_stage_image(
-            game, play::expression_path(player, earlier), images.at(1));
+        resolve_stage_image(game, play::expression_path(player, earlier),
+                            images.at(1));
     }
 
-    stage_sprite_pair sprites{
-        .previous = previous_in_vram ? images.at(1).texture : texture_none,
-        .current = current_ready ? images.at(0).texture : texture_none,
-        .previous_width = images.at(1).width,
-        .previous_height = images.at(1).height,
-        .current_width = images.at(0).width,
-        .current_height = images.at(0).height,
-        .paint = {.center_x = player.x, .opacity = player.alpha * opacity},
-        .previous_humanoid = play::expression_humanoid(player, earlier),
-        .current_humanoid = play::expression_humanoid(player, current),
-        .fade = player.expression_fade,
-    };
+    if (!current_ready && !has_previous) {
+        return;
+    }
 
-    stage_sprite_change(frame.draw, frame.viewport, sprites);
+    stage_sprite_change(
+        frame.draw, frame.viewport,
+        make_sprite_pair({
+            .previous = has_previous ? &images.at(1) : nullptr,
+            .current = &images.at(0),
+            .paint = {.center_x = player.x, .opacity = player.alpha * opacity},
+            .previous_humanoid = play::expression_humanoid(player, earlier),
+            .current_humanoid = play::expression_humanoid(player, current),
+            .fade = player.expression_fade,
+        }));
 }
 
 /// Freezes the stage exactly as drawn, with the live scene and the fade opacity
@@ -338,11 +296,7 @@ void draw_script_stage(core::state &game, frame_state &frame, play_state &state,
     stage_image &background = state.script_background;
 
     if (resolve_stage_image(game, state.script_background_src, background)) {
-        image_style style;
-        style.cover = true;
-
-        frame.draw->image(background.texture, frame.viewport, style,
-                          background.width / background.height);
+        draw_stage_background(frame.draw, frame.viewport, background);
     }
 
     stage_script_actors(game, state, script.line);
@@ -368,11 +322,7 @@ void draw_snapshot(core::state &game, frame_state &frame,
     stage_image background;
 
     if (resolve_stage_image(game, snapshot.background, background)) {
-        image_style style;
-        style.cover = true;
-
-        frame.draw->image(background.texture, frame.viewport, style,
-                          background.width / background.height);
+        draw_stage_background(frame.draw, frame.viewport, background);
     }
 
     for (const play_sprite_snapshot &sprite : snapshot.sprites) {

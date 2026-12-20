@@ -5,20 +5,76 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "manotete/engine/core/utf8.h"
+#include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
+#include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
+namespace {
+void clear_inline_message(std::span<char> message) {
+    if (!message.empty()) {
+        message.front() = '\0';
+    }
+}
+} // namespace
+
+std::string rename_error_text(std::string_view reason, std::string_view name) {
+    return engine::i18n::format(reason, name);
+}
+
+void report_name_error(core::state &game, std::string_view title_key,
+                       std::string_view reason, std::string_view name) {
+    show_error(game, std::string(engine::i18n::tr(title_key)),
+               rename_error_text(reason, name));
+}
+
+bool commit_rename_field(core::state &game, const rename_commit &commit) {
+    const std::string typed_text = buffer_text(commit.buffer);
+    const std::string_view typed = typed_text;
+
+    if (typed == commit.stored) {
+        return false;
+    }
+
+    const std::string value(engine::core::trim_ascii(typed));
+
+    if (value == commit.stored_name && value == commit.stored_id) {
+        store_text(commit.buffer, commit.stored_name);
+        return false;
+    }
+
+    const std::string old_id(commit.stored_id);
+    const std::string_view failure = commit.rename(value);
+
+    if (!failure.empty()) {
+        clear_inline_message(commit.inline_message);
+        store_text(commit.buffer, commit.stored_name);
+        report_name_error(game, commit.title_key, failure, value);
+        return false;
+    }
+
+    clear_inline_message(commit.inline_message);
+
+    if (commit.succeeded != nullptr) {
+        commit.succeeded(old_id);
+    }
+
+    return true;
+}
+
 row_boxes split_row(const rect &area, float top, row_share share) {
     const float label_width = area.w * share.value;
 
@@ -38,6 +94,38 @@ row_boxes split_row(const rect &area, float top, row_share share) {
                 .h = engine::ui::row_height,
             },
     };
+}
+
+namespace {
+constexpr float toggle_checkbox_size = 24.0F;
+} // namespace
+
+bool toggle_row(frame_state &frame, const row_boxes &row,
+                const toggle_row_look &look) {
+    field_label(frame, row.label, look.label, look.opacity, look.caption_shift);
+
+    const rect band{
+        .x = row.label.x,
+        .y = row.label.y,
+        .w = row.label.w + row.control.w,
+        .h = row.label.h,
+    };
+
+    const bool toggled = engine::ui::pressable(
+        frame, look.row_id, band, frame.state(look.row_id), look.enabled);
+
+    const bool shown = toggled ? !look.value : look.value;
+
+    const rect box{
+        .x = row.control.x,
+        .y = row.control.y + ((row.control.h - toggle_checkbox_size) * 0.5F),
+        .w = toggle_checkbox_size,
+        .h = toggle_checkbox_size,
+    };
+
+    engine::ui::checkbox(frame, look.box_id, box, shown, true, look.opacity);
+
+    return toggled;
 }
 
 void section_title(frame_state &frame, const rect &area, float top,

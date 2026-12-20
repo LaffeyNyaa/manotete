@@ -32,6 +32,49 @@ void report_translation_attach(std::uint32_t resident) {
                                     manotete_log_stage::TranslationGpuAttached,
                                     static_cast<std::int64_t>(resident));
 }
+
+/// The translator and tokenizer both entry points load before the device is
+/// touched.
+struct translation_parts {
+    std::unique_ptr<manotete::inference::translate::translator> model;
+    std::unique_ptr<manotete::inference::text::tokenizer> vocab;
+};
+
+translation_parts load_translation_weights(std::string_view path) {
+    manotete::inference::log_record(
+        manotete_log_level::Info, manotete_log_stage::TranslationLoading, path);
+
+    translation_parts parts;
+
+    parts.model =
+        std::make_unique<manotete::inference::translate::translator>(path);
+
+    parts.vocab = std::make_unique<manotete::inference::text::tokenizer>(path);
+
+    manotete::inference::check_cancelled();
+
+    manotete::inference::log_record(
+        manotete_log_level::Info, manotete_log_stage::TranslationWeightsLoaded);
+
+    return parts;
+}
+
+void attach_translation(manotete_inference &inference,
+                        manotete::inference::translate::translator &model,
+                        std::int32_t gpu_layers) {
+    if (gpu_layers == 0 || inference.gpu == nullptr ||
+        inference.vram_budget == 0) {
+        return;
+    }
+
+    const std::uint32_t resident = model.gpu_attach(
+        *inference.gpu,
+        manotete::inference::translation_plan(inference, model));
+
+    manotete::inference::check_cancelled();
+
+    report_translation_attach(resident);
+}
 } // namespace
 
 manotete_inference *manotete_inference_create_translation(
@@ -51,41 +94,17 @@ manotete_inference *manotete_inference_create_translation(
 
         // The C string is null-checked above, so the view is safe to build.
         const std::string_view path{model_path};
-
         auto inference = std::make_unique<manotete_inference>();
 
-        manotete::inference::log_record(manotete_log_level::Info,
-                                        manotete_log_stage::TranslationLoading,
-                                        path);
-
-        auto model =
-            std::make_unique<manotete::inference::translate::translator>(path);
-
-        auto vocab =
-            std::make_unique<manotete::inference::text::tokenizer>(path);
-
-        manotete::inference::check_cancelled();
-
-        manotete::inference::log_record(
-            manotete_log_level::Info,
-            manotete_log_stage::TranslationWeightsLoaded);
+        translation_parts parts = load_translation_weights(path);
 
         inference->vram_budget =
             manotete::inference::prepare_device(*inference, gpu_layers);
 
-        if (gpu_layers != 0 && inference->gpu != nullptr &&
-            inference->vram_budget != 0) {
-            const std::uint32_t resident = model->gpu_attach(
-                *inference->gpu,
-                manotete::inference::translation_plan(*inference, *model));
+        attach_translation(*inference, *parts.model, gpu_layers);
 
-            manotete::inference::check_cancelled();
-
-            report_translation_attach(resident);
-        }
-
-        inference->translation = std::move(model);
-        inference->translation_tokenizer = std::move(vocab);
+        inference->translation = std::move(parts.model);
+        inference->translation_tokenizer = std::move(parts.vocab);
 
         manotete::inference::check_cancelled();
 
@@ -139,35 +158,12 @@ bool manotete_inference_load_translation(manotete_inference *inference,
             return true;
         }
 
-        manotete::inference::log_record(manotete_log_level::Info,
-                                        manotete_log_stage::TranslationLoading,
-                                        path);
+        translation_parts parts = load_translation_weights(path);
 
-        auto model =
-            std::make_unique<manotete::inference::translate::translator>(path);
+        attach_translation(*inference, *parts.model, gpu_layers);
 
-        auto vocab =
-            std::make_unique<manotete::inference::text::tokenizer>(path);
-
-        manotete::inference::check_cancelled();
-
-        manotete::inference::log_record(
-            manotete_log_level::Info,
-            manotete_log_stage::TranslationWeightsLoaded);
-
-        if (gpu_layers != 0 && inference->gpu != nullptr &&
-            inference->vram_budget != 0) {
-            const std::uint32_t resident = model->gpu_attach(
-                *inference->gpu,
-                manotete::inference::translation_plan(*inference, *model));
-
-            manotete::inference::check_cancelled();
-
-            report_translation_attach(resident);
-        }
-
-        inference->translation = std::move(model);
-        inference->translation_tokenizer = std::move(vocab);
+        inference->translation = std::move(parts.model);
+        inference->translation_tokenizer = std::move(parts.vocab);
 
         manotete::inference::log_record(
             manotete_log_level::Info,
@@ -214,8 +210,6 @@ void manotete_inference_unload_translation(manotete_inference *inference) {
         // resource outlives the session. The void C ABI cannot report a
         // failure and the pinned enum carries no unload stage that would log
         // a truthful sentence, which is why the record is dropped here.
-        const std::exception_ptr dropped = std::current_exception();
-        (void)dropped;
     }
 }
 

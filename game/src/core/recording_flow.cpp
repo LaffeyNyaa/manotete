@@ -218,6 +218,78 @@ void update_menu_library_cleanup(state &game) {
     queue_short_sweep(game);
     game.recordings->refresh();
 }
+
+/// Starts the rotation's next recording as the menu backdrop once none is
+/// playing and the library has settled.
+void begin_menu_background(state &game) {
+    if (!game.menu_background_started || game.menu_background != nullptr ||
+        (game.recordings != nullptr && game.recordings->busy()) ||
+        game.menu_cleanup_pending) {
+        return;
+    }
+
+    const recording::recording_info *entry = take_queued_recording(game);
+
+    if (entry != nullptr) {
+        game.menu_background =
+            std::make_unique<ui::menu_background>(game, entry->directory);
+
+        game.menu_background_directory = entry->directory;
+    } else if (game.recordings != nullptr &&
+               game.current_screen == screen::Menu) {
+        game.menu_cover = engine::core::approach(
+            game.menu_cover, {.target = 0.0F, .speed = menu_cover_speed},
+            game.ui->frame().dt);
+    }
+}
+
+/// Drops a backdrop whose recording failed to load and remembers it so the
+/// rotation skips it.
+void drop_failed_background(state &game) {
+    const std::string directory = game.menu_background->directory();
+
+    game.menu_background_failed.push_back(directory);
+
+    engine::core::log_warning(engine::i18n::key::logRecordingBackgroundFailed,
+                              directory.c_str());
+
+    game.menu_background.reset();
+    game.menu_background_directory.clear();
+
+    if (game.current_screen == screen::Menu) {
+        game.menu_cover = 1.0F;
+    }
+}
+
+/// Carries the transition between two backdrops once the current one ended:
+/// takes the next queued recording when none is waiting, then swaps it in as
+/// soon as it is ready.
+void advance_menu_background(state &game) {
+    if (game.menu_background_next == nullptr) {
+        const recording::recording_info *entry = take_queued_recording(game);
+
+        if (entry == nullptr) {
+            release_vanished_backdrop(game);
+            return;
+        }
+
+        game.menu_background_next =
+            std::make_unique<ui::menu_background>(game, entry->directory);
+
+        return;
+    }
+
+    game.menu_background_next->update();
+
+    if (game.menu_background_next->ready()) {
+        swap_menu_background(game);
+    } else if (game.menu_background_next->failed()) {
+        game.menu_background_failed.push_back(
+            game.menu_background_next->directory());
+
+        game.menu_background_next.reset();
+    }
+}
 } // namespace
 
 play::room *active_play_room(state &game) { return game.active_room; }
@@ -349,24 +421,7 @@ void update_menu_background(state &game) {
             game.ui->frame().dt);
     }
 
-    const bool library_busy =
-        game.recordings != nullptr && game.recordings->busy();
-
-    if (game.menu_background_started && game.menu_background == nullptr &&
-        !library_busy && !game.menu_cleanup_pending) {
-        const recording::recording_info *entry = take_queued_recording(game);
-
-        if (entry != nullptr) {
-            game.menu_background =
-                std::make_unique<ui::menu_background>(game, entry->directory);
-
-            game.menu_background_directory = entry->directory;
-        } else if (game.recordings != nullptr && menu_visible) {
-            game.menu_cover = engine::core::approach(
-                game.menu_cover, {.target = 0.0F, .speed = menu_cover_speed},
-                game.ui->frame().dt);
-        }
-    }
+    begin_menu_background(game);
 
     if (game.menu_background == nullptr) {
         return;
@@ -375,20 +430,7 @@ void update_menu_background(state &game) {
     game.menu_background->update();
 
     if (game.menu_background->failed()) {
-        const std::string directory = game.menu_background->directory();
-
-        game.menu_background_failed.push_back(directory);
-
-        engine::core::log_warning(
-            engine::i18n::key::logRecordingBackgroundFailed, directory.c_str());
-
-        game.menu_background.reset();
-        game.menu_background_directory.clear();
-
-        if (menu_visible) {
-            game.menu_cover = 1.0F;
-        }
-
+        drop_failed_background(game);
         return;
     }
 
@@ -398,33 +440,8 @@ void update_menu_background(state &game) {
             game.ui->frame().dt);
     }
 
-    if (!game.menu_background->ended()) {
-        return;
-    }
-
-    if (game.menu_background_next == nullptr) {
-        const recording::recording_info *entry = take_queued_recording(game);
-
-        if (entry == nullptr) {
-            release_vanished_backdrop(game);
-            return;
-        }
-
-        game.menu_background_next =
-            std::make_unique<ui::menu_background>(game, entry->directory);
-
-        return;
-    }
-
-    game.menu_background_next->update();
-
-    if (game.menu_background_next->ready()) {
-        swap_menu_background(game);
-    } else if (game.menu_background_next->failed()) {
-        game.menu_background_failed.push_back(
-            game.menu_background_next->directory());
-
-        game.menu_background_next.reset();
+    if (game.menu_background->ended()) {
+        advance_menu_background(game);
     }
 }
 

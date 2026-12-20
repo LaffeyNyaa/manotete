@@ -16,6 +16,7 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/play/driver.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/play_shared.h"
@@ -42,22 +43,6 @@ constexpr float script_add_dialog_height = 188.0F;
 
 constexpr float script_delete_dialog_width = 480.0F;
 constexpr float script_delete_dialog_height = 200.0F;
-
-rect script_dialog_box(const frame_state &frame, float width, float height) {
-    const float fit_width = std::min(width, static_cast<float>(frame.dp_width) -
-                                                (script_window_margin * 2.0F));
-
-    const float fit_height =
-        std::min(height, static_cast<float>(frame.dp_height) -
-                             (script_window_margin * 2.0F));
-
-    return {
-        .x = (static_cast<float>(frame.dp_width) - fit_width) * 0.5F,
-        .y = (static_cast<float>(frame.dp_height) - fit_height) * 0.5F,
-        .w = fit_width,
-        .h = fit_height,
-    };
-}
 
 /// Fills `view::script_library_options` from the host library, so the add
 /// dialog's dropdown has labels that outlive the pass queueing its panel. The
@@ -110,13 +95,17 @@ void draw_script_add_modal(core::state &game, frame_state &frame,
 
     const bool ready = script_ready(state.script_add, open);
 
-    const engine::ui::modal_scope guard{frame, opacity, !ready};
+    const dialog_window shell{frame,
+                              {
+                                  .width = script_add_dialog_width,
+                                  .height = script_add_dialog_height,
+                                  .margin = script_window_margin,
+                              },
+                              engine::i18n::tr(key::playScriptAddTitle),
+                              opacity,
+                              ready};
 
-    const rect box = script_dialog_box(frame, script_add_dialog_width,
-                                       script_add_dialog_height);
-
-    const rect area = dialog_panel(
-        frame, box, engine::i18n::tr(key::playScriptAddTitle), opacity);
+    const rect area = shell.content();
 
     // Rebuilt here rather than every frame: the dialog opens from a click, and
     // the host library cannot change while the room exists.
@@ -234,13 +223,17 @@ void draw_script_delete_modal(core::state &game, frame_state &frame,
 
     const bool ready = script_ready(state.script_delete, open);
 
-    const engine::ui::modal_scope guard{frame, opacity, !ready};
+    const dialog_window shell{frame,
+                              {
+                                  .width = script_delete_dialog_width,
+                                  .height = script_delete_dialog_height,
+                                  .margin = script_window_margin,
+                              },
+                              engine::i18n::tr(key::playScriptDeleteTitle),
+                              opacity,
+                              ready};
 
-    const rect box = script_dialog_box(frame, script_delete_dialog_width,
-                                       script_delete_dialog_height);
-
-    const rect area = dialog_panel(
-        frame, box, engine::i18n::tr(key::playScriptDeleteTitle), opacity);
+    const rect area = shell.content();
 
     text_style question_style = engine::ui::make_text_style(
         theme::body_size, theme::body_text.scaled_alpha(opacity),

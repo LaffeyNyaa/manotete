@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <cstring>
 #include <exception>
-#include <format>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -19,6 +18,7 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/net/protocol.h"
+#include "manotete/game/net/resource_manifest.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_messages_internal.h"
@@ -48,25 +48,8 @@ void send_offer(session &session_data, const offer_job &job) {
 void offer_character_data(session &session_data,
                           const data::character &character_data,
                           std::uint32_t owner) {
-    queue_offer(session_data,
-                std::format("characters/{}/character.json", character_data.id),
-                resource_kind::CharacterJson, owner);
-
-    for (const data::expression &expression_data : character_data.expressions) {
-        queue_offer(session_data, expression_data.sprite,
-                    resource_kind::CharacterSprite, owner);
-    }
-
-    if (!character_data.voice.empty()) {
-        queue_offer(session_data, character_data.voice,
-                    resource_kind::CharacterVoice, owner);
-    }
-
-    for (const data::preset &preset_data : character_data.presets) {
-        if (!preset_data.voice.empty()) {
-            queue_offer(session_data, preset_data.voice,
-                        resource_kind::CharacterPresetVoice, owner);
-        }
+    for (const manifest_file &file : character_manifest(character_data)) {
+        queue_offer(session_data, file.rel, file.kind, owner);
     }
 }
 
@@ -126,25 +109,8 @@ void offer_map(session &session_data) {
     const data::map &map_data =
         session_data.game->data->maps().at(session_data.map_index);
 
-    queue_offer(session_data, std::format("maps/{}/map.json", map_data.id),
-                resource_kind::MapJson, 0);
-
-    if (!map_data.thumbnail.empty()) {
-        queue_offer(session_data, map_data.thumbnail,
-                    resource_kind::MapThumbnail, 0);
-    }
-
-    for (const data::scene &scene_data : map_data.scenes) {
-        if (!scene_data.image.empty()) {
-            queue_offer(session_data, scene_data.image, resource_kind::MapScene,
-                        0);
-        }
-    }
-
-    for (const data::music_track &music : map_data.musics) {
-        if (!music.rel.empty()) {
-            queue_offer(session_data, music.rel, resource_kind::MapMusic, 0);
-        }
+    for (const manifest_file &file : room_manifest(map_data)) {
+        queue_offer(session_data, file.rel, file.kind, 0);
     }
 
     session_data.map_offered = true;

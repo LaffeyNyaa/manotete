@@ -6,8 +6,11 @@
 #include <media/NdkMediaFormat.h>
 
 namespace manotete::engine::video::video_detail {
-codec_input_layout query_codec_input_layout(AMediaCodec *codec, int width,
-                                            int height) {
+codec_input_layout query_codec_input_layout(AMediaCodec *codec,
+                                            const codec_frame_size &frame) {
+    const int width = frame.width;
+    const int height = frame.height;
+
     codec_input_layout layout{width, height};
 
     AMediaFormat *format =

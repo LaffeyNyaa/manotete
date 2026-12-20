@@ -15,6 +15,7 @@
 #include "manotete/game/ui/character_edit_presets.h"
 #include "manotete/game/ui/character_edit_presets_modal_internal.h"
 #include "manotete/game/ui/character_edit_presets_shared.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
@@ -215,24 +216,23 @@ void draw_presets_modal(core::state &game, frame_state &frame, float opacity,
 
     character_state &view = *game.character_view;
     const float alpha = engine::ui::modal_alpha(opacity);
-    const bool ready = interactive && alpha >= 1.0F;
 
     clamp_preset_index(*entry, view);
 
     const presets_modal_metrics metrics = measure_presets_modal(
         frame, static_cast<float>(frame.dp_height) - (page_padding_y * 2.0F));
 
-    const rect box =
-        engine::ui::panel_box(frame, {
-                                         .width = presets_panel_width,
-                                         .height = metrics.height,
-                                         .margin = page_padding_y,
-                                     });
+    const dialog_window shell(frame,
+                              {
+                                  .width = presets_panel_width,
+                                  .height = metrics.height,
+                                  .margin = page_padding_y,
+                              },
+                              engine::i18n::tr(engine::i18n::key::presetsTitle),
+                              opacity, interactive && alpha >= 1.0F);
 
-    const engine::ui::modal_scope guard{frame, alpha, !ready};
-
-    const rect content = dialog_panel(
-        frame, box, engine::i18n::tr(engine::i18n::key::presetsTitle), alpha);
+    const rect content = shell.content();
+    const bool ready = shell.ready();
 
     const float footer_top =
         content.y + content.h - engine::ui::theme::modal_footer_height;

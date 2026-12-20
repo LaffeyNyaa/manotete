@@ -15,8 +15,7 @@
 
 namespace {
 using namespace manotete::game::video;
-using manotete::tests::make_temp_dir;
-using manotete::tests::remove_temp_dir;
+using manotete::tests::temp_dir;
 
 export_line make_line(std::string text, int script_scene = 0) {
     export_line line;
@@ -42,7 +41,8 @@ export_plan make_plan(int frame_rate, std::vector<export_line> lines) {
 
 TEST_CASE("export timeline pacing and soundtrack rendering",
           "[video_timeline]") {
-    const std::string directory = make_temp_dir();
+    const temp_dir temp;
+    const std::string &directory = temp.path();
     const std::atomic<bool> run{false};
     audio_result result;
     const std::atomic<bool> cancel{true};
@@ -117,6 +117,4 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
         REQUIRE_FALSE(result.cancelled);
         REQUIRE(result.error == "unsupported export frame rate: 29");
     }
-
-    remove_temp_dir(directory);
 }

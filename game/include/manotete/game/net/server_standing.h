@@ -2,7 +2,7 @@
 #define MANOTETE_GAME_NET_SERVER_STANDING_H
 
 #include <cstdint>
-#include <vector>
+#include <span>
 
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/server_state.h"
@@ -13,9 +13,10 @@ namespace manotete::game::net {
 /// unclaimed unique role, and every computer player standing in the room. A
 /// computer player holds its character's place as a group anchor and counts
 /// against the group cap like anybody else, but never carries a follow
-/// pointer, so players group with it and it never groups with them.
-[[nodiscard]] std::vector<message_player>
-standing_room(const server_state &state);
+/// pointer, so players group with it and it never groups with them. The view
+/// borrows the room's own standing buffer and lasts until the next call.
+[[nodiscard]] std::span<const message_player>
+standing_room(server_state &state);
 
 /// Puts `moving` into the group `target` belongs to and reports whether the
 /// join was accepted. The written pointer is the group's anchor rather than the

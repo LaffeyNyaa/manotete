@@ -32,6 +32,62 @@ using engine::ui::widget_key;
 constexpr float term_row_gap = 8.0F;
 constexpr float terms_panel_width = 640.0F;
 constexpr float side_button_extra = 8.0F;
+
+/// The widths and fade of one term row, bundled because three adjacent floats
+/// can silently trade places at a call site.
+struct term_row_metrics {
+    float input_width;
+    float delete_width;
+    float alpha;
+};
+
+/// Draws one term row: the hover band, its source and target fields and the
+/// delete button; returns whether the delete was pressed.
+bool draw_term_row(frame_state &frame, data::character &entry,
+                   std::size_t index, const rect &row,
+                   const term_row_metrics &metrics) {
+    // The row band is no widget of its own, so its hover eases on a state
+    // slot keyed by the row, the way every lit band in the game does.
+    engine::ui::widget_state &band = frame.state(widget_key("term-row", index));
+
+    frame.approach(band.hover,
+                   engine::ui::glide{
+                       .target = frame.hot(row) ? 1.0F : 0.0F,
+                       .speed = engine::ui::widget_detail::hover_speed,
+                   });
+
+    if (band.hover > 0.004F) {
+        frame.draw->fill(row, engine::ui::theme::control_hover.scaled_alpha(
+                                  metrics.alpha * band.hover));
+    }
+
+    engine::ui::text_input(
+        frame, widget_key("term-source", index),
+        {.x = row.x, .y = row.y, .w = metrics.input_width, .h = row.h},
+        entry.terms.at(index).source, 0, false, metrics.alpha);
+
+    engine::ui::text_input(frame, widget_key("term-target", index),
+                           {
+                               .x = row.x + metrics.input_width + body_gap,
+                               .y = row.y,
+                               .w = metrics.input_width,
+                               .h = row.h,
+                           },
+                           entry.terms.at(index).target, 0, false,
+                           metrics.alpha);
+
+    const rect remove_box{
+        .x = row.x + ((metrics.input_width + body_gap) * 2.0F),
+        .y = row.y,
+        .w = metrics.delete_width,
+        .h = row.h,
+    };
+
+    return engine::ui::button(frame, widget_key("term-delete", index),
+                              remove_box,
+                              engine::i18n::tr(engine::i18n::key::commonDelete),
+                              {.danger = true, .alpha = metrics.alpha});
+}
 } // namespace
 
 void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
@@ -166,47 +222,12 @@ void draw_terms_modal(core::state &game, frame_state &frame, float opacity,
             .h = engine::ui::row_height,
         };
 
-        // The row band is no widget of its own, so its hover eases on a state
-        // slot keyed by the row, the way every lit band in the game does.
-        engine::ui::widget_state &band =
-            frame.state(widget_key("term-row", index));
-
-        frame.approach(band.hover,
-                       engine::ui::glide{
-                           .target = frame.hot(row) ? 1.0F : 0.0F,
-                           .speed = engine::ui::widget_detail::hover_speed,
-                       });
-
-        if (band.hover > 0.004F) {
-            frame.draw->fill(row, engine::ui::theme::control_hover.scaled_alpha(
-                                      alpha * band.hover));
-        }
-
-        engine::ui::text_input(
-            frame, widget_key("term-source", index),
-            {.x = row.x, .y = row.y, .w = input_width, .h = row.h},
-            entry->terms.at(index).source, 0, false, alpha);
-
-        engine::ui::text_input(frame, widget_key("term-target", index),
-                               {
-                                   .x = row.x + input_width + body_gap,
-                                   .y = row.y,
-                                   .w = input_width,
-                                   .h = row.h,
-                               },
-                               entry->terms.at(index).target, 0, false, alpha);
-
-        const rect remove_box{
-            .x = row.x + ((input_width + body_gap) * 2.0F),
-            .y = row.y,
-            .w = delete_width,
-            .h = row.h,
-        };
-
-        if (engine::ui::button(
-                frame, widget_key("term-delete", index), remove_box,
-                engine::i18n::tr(engine::i18n::key::commonDelete),
-                {.danger = true, .alpha = alpha})) {
+        if (draw_term_row(frame, *entry, index, row,
+                          {
+                              .input_width = input_width,
+                              .delete_width = delete_width,
+                              .alpha = alpha,
+                          })) {
             entry->term_remove(index);
             break;
         }

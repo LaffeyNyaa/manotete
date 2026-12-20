@@ -50,6 +50,26 @@ void attach_recorder(frame_state &frame, draw_list &draw) {
     frame.draw = &draw;
 }
 
+/// The scrollbar and the position it is parked at; bundled because a widened
+/// widget id can convert to a float at the call site.
+struct scroll_placement {
+    widget_id id;
+    float offset;
+};
+
+/// Puts the scrollbar at `offset` with its painted thumb already in step.
+void place_scroll(frame_state &frame, const scroll_placement &placement) {
+    widget_state &state = frame.state(placement.id);
+    state.scroll = placement.offset;
+    state.scroll_shown = placement.offset;
+}
+
+/// Starts a frame with the pointer and a finger both pressing down.
+void press_thumb(frame_state &frame) {
+    frame.mouse_pressed = true;
+    frame.touch.finger_down = true;
+}
+
 /// Advances one frame of the surface and returns the offset it paints, with the
 /// pointer resting at `where`.
 float scroll_once(frame_state &frame, widget_id id, point where) {
@@ -105,9 +125,7 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
 
     SECTION("a press on the track below the thumb pages down") {
         attach_recorder(frame, draw);
-        frame.mouse_pressed = true;
-        frame.touch.finger_down = true;
-
+        press_thumb(frame);
         scroll_once(frame, id, past_edge);
 
         REQUIRE_FALSE(frame.state(id).dragging);
@@ -116,32 +134,24 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
 
     SECTION("a press inside the thumb keeps its grip instead of jumping") {
         attach_recorder(frame, draw);
-        widget_state &state = frame.state(id);
-
-        state.scroll = 300.0F;
-        state.scroll_shown = 300.0F;
-
-        frame.mouse_pressed = true;
+        place_scroll(frame, {.id = id, .offset = 300.0F});
+        press_thumb(frame);
 
         const float held = scroll_once(frame, id, thumb_grip);
 
-        REQUIRE(state.dragging);
+        REQUIRE(frame.state(id).dragging);
         REQUIRE(held == Catch::Approx(300.0F).margin(0.5));
     }
 
     SECTION("a press on the track above the thumb pages up") {
         attach_recorder(frame, draw);
-        widget_state &state = frame.state(id);
-
-        state.scroll = 600.0F;
-        state.scroll_shown = 600.0F;
-
+        place_scroll(frame, {.id = id, .offset = 600.0F});
         frame.mouse_pressed = true;
 
         scroll_once(frame, id, point{.x = 195.0F, .y = 80.0F});
 
-        REQUIRE_FALSE(state.dragging);
-        REQUIRE(state.scroll == Catch::Approx(300.0F).margin(0.5));
+        REQUIRE_FALSE(frame.state(id).dragging);
+        REQUIRE(frame.state(id).scroll == Catch::Approx(300.0F).margin(0.5));
     }
 
     SECTION("the same spot stays out of reach for a mouse") {
@@ -156,13 +166,8 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
 
     SECTION("a held thumb ignores the pan the same finger makes") {
         attach_recorder(frame, draw);
-        widget_state &state = frame.state(id);
-
-        state.scroll = 300.0F;
-        state.scroll_shown = 300.0F;
-
-        frame.mouse_pressed = true;
-        frame.touch.finger_down = true;
+        place_scroll(frame, {.id = id, .offset = 300.0F});
+        press_thumb(frame);
 
         const float grabbed = scroll_once(frame, id, over_thumb);
 
@@ -179,13 +184,8 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
 
     SECTION("a long press does not cut a drag the finger still holds") {
         attach_recorder(frame, draw);
-        widget_state &state = frame.state(id);
-
-        state.scroll = 300.0F;
-        state.scroll_shown = 300.0F;
-
-        frame.mouse_pressed = true;
-        frame.touch.finger_down = true;
+        place_scroll(frame, {.id = id, .offset = 300.0F});
+        press_thumb(frame);
 
         scroll_once(frame, id, over_thumb);
 
@@ -203,13 +203,8 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
 
     SECTION("the lift ends the drag and frees the finger") {
         attach_recorder(frame, draw);
-        widget_state &state = frame.state(id);
-
-        state.scroll = 300.0F;
-        state.scroll_shown = 300.0F;
-
-        frame.mouse_pressed = true;
-        frame.touch.finger_down = true;
+        place_scroll(frame, {.id = id, .offset = 300.0F});
+        press_thumb(frame);
 
         scroll_once(frame, id, over_thumb);
 

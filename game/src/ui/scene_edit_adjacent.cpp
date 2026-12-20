@@ -20,6 +20,7 @@
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/drag_list.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/scene_adjacency.h"
@@ -485,8 +486,6 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
 
     const bool ready = editor.adjacent_add_open && opacity >= 1.0F;
 
-    const engine::ui::modal_scope guard{frame, opacity, !ready};
-
     const float body = dialog_row_gap + engine::ui::row_height +
                        dialog_footer_gap +
                        engine::ui::theme::modal_footer_height;
@@ -494,12 +493,14 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
     const float height =
         dialog_content_top + body + dialog_padding + engine::ui::theme::stroke;
 
-    const rect box = engine::ui::panel_box(
+    const dialog_window shell{
         frame,
-        {.width = dialog_width, .height = height, .margin = dialog_margin});
+        {.width = dialog_width, .height = height, .margin = dialog_margin},
+        tr(engine::i18n::key::sceneAddAdjacent),
+        opacity,
+        ready};
 
-    const rect content = dialog_panel(
-        frame, box, tr(engine::i18n::key::sceneAddAdjacent), opacity);
+    const rect content = shell.content();
 
     const float row_top = content.y + dialog_row_gap;
     const row_boxes row = split_row(content, row_top);

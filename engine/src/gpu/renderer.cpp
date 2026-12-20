@@ -1,3 +1,5 @@
+#include "manotete/engine/gpu/renderer.h"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>

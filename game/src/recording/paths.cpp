@@ -352,30 +352,34 @@ std::optional<std::int64_t> modified_ms(const std::string &path) {
 
 bool recording_locked(const std::string &directory) {
     const activity_clock clock{.now_ms = wall_clock_ms()};
+    std::vector<std::string> expired;
+    bool active = false;
 
-    return std::ranges::any_of(
-        lock_names(directory), [&](const std::string &name) {
-            const std::string lock =
-                file::join({.directory = directory, .name = name});
+    for (const std::string &name : lock_names(directory)) {
+        const std::string lock =
+            file::join({.directory = directory, .name = name});
 
-            const std::optional<std::int64_t> stamp = modified_ms(lock);
+        const std::optional<std::int64_t> stamp = modified_ms(lock);
 
-            // A lock the reader cannot weigh at all
-            // came from someone who is certainly still
-            // holding the recording.
-            if (!stamp.has_value() || activity_recent(clock, *stamp)) {
-                return true;
-            }
+        // A lock the reader cannot weigh at all came from someone who is
+        // certainly still holding the recording.
+        if (!stamp.has_value() || activity_recent(clock, *stamp)) {
+            active = true;
+            continue;
+        }
 
-            // A lock nobody rewrote belongs to a window
-            // that died without releasing it, and taking
-            // it away here keeps a crash from littering
-            // every recording it touched with a file no
-            // reader believes any more.
-            file::remove_quiet(lock);
+        expired.push_back(lock);
+    }
 
-            return false;
-        });
+    // A lock nobody rewrote belongs to a window that died without releasing
+    // it, and taking it away here keeps a crash from littering every recording
+    // it touched with a file no reader believes any more. Removal waits until
+    // after the sweep, so the sweep never mutates the names it is reading.
+    for (const std::string &lock : expired) {
+        file::remove_quiet(lock);
+    }
+
+    return active;
 }
 
 bool recording_being_written(const std::string &directory) {

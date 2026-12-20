@@ -478,6 +478,17 @@ struct state {
 void set_screen(state &game, screen target);
 void save_settings(state &game);
 
+/// Opens the store and loads the saved options, applying the saved language
+/// and following character folders the load renamed; true when a saved lobby
+/// choice followed a renamed folder, so the caller must save settings again.
+bool load_settings_and_store(state &game);
+
+/// Copies the saved lobby roles whose character still exists into `roles`, in
+/// saved order, so the room form never offers a role for a deleted character.
+void assign_lobby_roles(const std::vector<lobby_role> &saved,
+                        const std::vector<data::character> &characters,
+                        std::vector<host_role> &roles);
+
 /// Redirects the saved lobby character and prepared roles to a character whose
 /// folder id changed; true when anything referenced the old id.
 bool remap_lobby_character(state &game, std::string_view old_id,

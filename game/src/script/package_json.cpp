@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -9,29 +10,21 @@
 #include <nlohmann/json.hpp>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/game/data/json_fields.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/data/model_json.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/script/package_parts.h"
 
 namespace manotete::game::script {
 namespace {
-void read_optional_string(const json &root, std::string_view key,
-                          std::string &out) {
-    const auto found = root.find(key);
-
-    if (found != root.end() && found->is_string()) {
-        out = found->get<std::string>();
-    }
-}
+namespace fields = data::json_fields;
 
 /// Reads the scene's own name and map index, clamping an index below `-1` to
 /// `-1` so a corrupt value never indexes a map.
 void read_scene_header(const json &scene_item, std::string &scene_name,
                        std::optional<int> &map_scene) {
-    if (const auto name = scene_item.find("name");
-        name != scene_item.end() && name->is_string()) {
-        scene_name = name->get<std::string>();
-    }
+    fields::read_string(scene_item, "name", scene_name);
 
     if (const auto index = scene_item.find("map_scene");
         index != scene_item.end() && index->is_number()) {
@@ -48,30 +41,11 @@ void read_scene_header(const json &scene_item, std::string &scene_name,
 /// Reads the scalar fields of one line; a tone outside the enum is ignored
 /// instead of narrowing an arbitrary number.
 void read_line_fields(const json &line_item, data::script_line &line) {
-    if (const auto music_id = line_item.find("music_id");
-        music_id != line_item.end() && music_id->is_string()) {
-        line.music_id = music_id->get<std::string>();
-    }
-
-    if (const auto speaker = line_item.find("speaker");
-        speaker != line_item.end() && speaker->is_string()) {
-        line.speaker = speaker->get<std::string>();
-    }
-
-    if (const auto spoken = line_item.find("spoken_text");
-        spoken != line_item.end() && spoken->is_string()) {
-        line.spoken_text = spoken->get<std::string>();
-    }
-
-    if (const auto voice = line_item.find("voice");
-        voice != line_item.end() && voice->is_string()) {
-        line.voice = voice->get<std::string>();
-    }
-
-    if (const auto ready = line_item.find("voice_ready");
-        ready != line_item.end() && ready->is_boolean()) {
-        line.voice_ready = ready->get<bool>();
-    }
+    fields::read_string(line_item, "music_id", line.music_id);
+    fields::read_string(line_item, "speaker", line.speaker);
+    fields::read_string(line_item, "spoken_text", line.spoken_text);
+    fields::read_string(line_item, "voice", line.voice);
+    fields::read_boolean(line_item, "voice_ready", line.voice_ready);
 
     if (const auto tone = line_item.find("tone");
         tone != line_item.end() && tone->is_number_integer()) {
@@ -127,11 +101,7 @@ void read_line_actors(const json &line_item, data::script_line &line) {
 void read_line(const json &line_item, data::script_document &result,
                int scene_index, data::script_scene_entry &entry) {
     std::string text_value;
-
-    if (const auto text_field = line_item.find("text");
-        text_field != line_item.end() && text_field->is_string()) {
-        text_value = text_field->get<std::string>();
-    }
+    fields::read_string(line_item, "text", text_value);
 
     const std::optional<int> line_index = result.line_add(
         static_cast<std::size_t>(scene_index), std::move(text_value));
@@ -256,39 +226,20 @@ json map_to_json(const data::map *map_data) {
 
     json scenes = json::array();
 
-    for (const data::scene &scene_data : map_data->scenes) {
-        json item;
-        item.update({{"name", scene_data.name}});
-        item.update({{"image", scene_data.image}});
-
-        const json position = json::array({
-            scene_data.position.at(0),
-            scene_data.position.at(1),
-            scene_data.position.at(2),
-        });
-
-        item.update({{"position", position}});
-
-        item.update({{"yaw", scene_data.yaw}});
-        item.update({{"indoor_echo", scene_data.indoor_echo}});
-        item.update({{"adjacent", scene_data.adjacent}});
-        item.update({{"music_id", scene_data.music_id}});
-        scenes.push_back(std::move(item));
-    }
+    std::ranges::transform(map_data->scenes, std::back_inserter(scenes),
+                           [](const data::scene &scene_data) {
+                               return data::model_json::scene_to_json(
+                                   scene_data);
+                           });
 
     root.update({{"scenes", std::move(scenes)}});
 
     json musics = json::array();
 
-    for (const data::music_track &music : map_data->musics) {
-        json item;
-        item.update({{"id", music.id}});
-        item.update({{"name", music.name}});
-        item.update({{"rel", music.rel}});
-        item.update({{"gain", music.gain}});
-        item.update({{"global", music.global}});
-        musics.push_back(std::move(item));
-    }
+    std::ranges::transform(map_data->musics, std::back_inserter(musics),
+                           [](const data::music_track &music) {
+                               return data::model_json::music_to_json(music);
+                           });
 
     root.update({{"musics", std::move(musics)}});
     return root;
@@ -307,11 +258,9 @@ bool script_from_json(const json &root, data::script_document &out) {
     data::script_document result;
     result.name = std::string(engine::i18n::tr(engine::i18n::key::scriptNew));
 
-    read_optional_string(root, "id", result.id);
-
-    read_optional_string(root, "name", result.name);
-
-    read_optional_string(root, "map_id", result.map_id);
+    fields::read_string(root, "id", result.id);
+    fields::read_string(root, "name", result.name);
+    fields::read_string(root, "map_id", result.map_id);
 
     const auto scenes = root.find("scenes");
 

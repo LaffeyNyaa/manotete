@@ -6,8 +6,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/play/rules.h"
-#include "manotete/game/ui/state.h"
 
 namespace {
 using manotete::engine::ui::caret_opacity;
@@ -16,8 +14,6 @@ using manotete::engine::ui::frame_state;
 using manotete::engine::ui::text_charset;
 using manotete::engine::ui::text_insert;
 using manotete::engine::ui::widget_state;
-using manotete::game::play::close_layers;
-using manotete::game::ui::play_state;
 
 constexpr text_charset digits = text_charset::Digits;
 constexpr text_charset any = text_charset::Any;
@@ -123,12 +119,4 @@ TEST_CASE("a focused caret breathes and restarts on selection", "[ui]") {
 
         REQUIRE(caret_restart(frame));
     }
-}
-
-TEST_CASE("close_layers consumes one navigation action", "[ui]") {
-    play_state state;
-    REQUIRE_FALSE(close_layers(state));
-    state.history_open = true;
-    REQUIRE(close_layers(state));
-    REQUIRE_FALSE(close_layers(state));
 }

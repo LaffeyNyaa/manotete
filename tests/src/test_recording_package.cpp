@@ -111,40 +111,55 @@ TEST_CASE("recording package round trips and rejects damage", "[recording]") {
     SECTION("a recording package import rejects damaged archives") {
         const std::string &root = target.path();
 
-        const std::string traversal =
-            join({.directory = base, .name = "traversal.manoteterecord"});
+        struct damaged_archive {
+            std::string name;
+            std::vector<archive::entry> entries;
+        };
 
-        REQUIRE(archive::write(traversal,
-                               {{"manifest.json", manifest_entry("evil")},
-                                {"../evil.txt", to_bytes("evil")}}));
+        const std::vector<damaged_archive> damaged{
+            {
+                .name = "traversal",
+                .entries =
+                    {
+                        {
+                            .name = "manifest.json",
+                            .bytes = manifest_entry("evil"),
+                        },
+                        {.name = "../evil.txt", .bytes = to_bytes("evil")},
+                    },
+            },
+            {
+                .name = "duplicate",
+                .entries =
+                    {
+                        {
+                            .name = "manifest.json",
+                            .bytes = manifest_entry("dup"),
+                        },
+                        {.name = "events.jsonl", .bytes = to_bytes("{}\n")},
+                        {.name = "Events.jsonl", .bytes = to_bytes("{}\n")},
+                    },
+            },
+            {
+                .name = "nameless",
+                .entries =
+                    {
+                        {.name = "events.jsonl", .bytes = to_bytes("{}\n")},
+                    },
+            },
+        };
 
-        REQUIRE_FALSE(
-            import_archive({.source = traversal, .root = root}, outcome));
+        for (const damaged_archive &item : damaged) {
+            const std::string path = join(
+                {.directory = base, .name = item.name + ".manoteterecord"});
 
-        REQUIRE(outcome.error == localized(keys::packageErrorFormat));
+            REQUIRE(archive::write(path, item.entries));
 
-        const std::string duplicate =
-            join({.directory = base, .name = "duplicate.manoteterecord"});
+            REQUIRE_FALSE(
+                import_archive({.source = path, .root = root}, outcome));
 
-        REQUIRE(
-            archive::write(duplicate, {{"manifest.json", manifest_entry("dup")},
-                                       {"events.jsonl", to_bytes("{}\n")},
-                                       {"Events.jsonl", to_bytes("{}\n")}}));
-
-        REQUIRE_FALSE(
-            import_archive({.source = duplicate, .root = root}, outcome));
-
-        REQUIRE(outcome.error == localized(keys::packageErrorFormat));
-
-        const std::string nameless =
-            join({.directory = base, .name = "nameless.manoteterecord"});
-
-        REQUIRE(archive::write(nameless, {{"events.jsonl", to_bytes("{}\n")}}));
-
-        REQUIRE_FALSE(
-            import_archive({.source = nameless, .root = root}, outcome));
-
-        REQUIRE(outcome.error == localized(keys::packageErrorFormat));
+            REQUIRE(outcome.error == localized(keys::packageErrorFormat));
+        }
 
         const std::string broken =
             join({.directory = base, .name = "broken.manoteterecord"});

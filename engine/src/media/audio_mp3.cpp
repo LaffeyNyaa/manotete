@@ -92,12 +92,7 @@ std::vector<float> decode_mp3(const std::string &path, int target_rate,
                               int *out_rate) {
     decoded_mp3 decoded = decode_frames(path);
 
-    if (target_rate > 0 && decoded.rate != target_rate) {
-        decoded.samples = resample_interleaved(decoded.samples, stereo_channels,
-                                               decoded.rate, target_rate);
-
-        decoded.rate = target_rate;
-    }
+    resample_stereo_to(decoded.samples, decoded.rate, target_rate);
 
     std::vector<float> samples = downmix_stereo(decoded.samples);
 
@@ -110,24 +105,21 @@ void stream_mp3_music(const std::shared_ptr<music_ring> &stream,
     const std::vector<std::uint8_t> data = platform::file::read(path);
 
     if (data.empty()) {
-        stream->failed.store(true, std::memory_order_release);
-        stream->ended.store(true, std::memory_order_release);
+        fail_music_stream(stream);
         return;
     }
 
     drmp3 source{};
 
     if (drmp3_init_memory(&source, data.data(), data.size(), nullptr) == 0) {
-        stream->failed.store(true, std::memory_order_release);
-        stream->ended.store(true, std::memory_order_release);
+        fail_music_stream(stream);
         return;
     }
 
     const std::unique_ptr<drmp3, drmp3_closer> owner{&source};
 
     if (source.sampleRate == 0 || source.channels == 0) {
-        stream->failed.store(true, std::memory_order_release);
-        stream->ended.store(true, std::memory_order_release);
+        fail_music_stream(stream);
         return;
     }
 
@@ -148,15 +140,14 @@ void stream_mp3_music(const std::shared_ptr<music_ring> &stream,
         if (got == 0U) {
             if (stream->loop.load(std::memory_order_acquire)) {
                 if (drmp3_seek_to_pcm_frame(&source, 0) == 0) {
-                    stream->failed.store(true, std::memory_order_release);
-                    stream->ended.store(true, std::memory_order_release);
+                    fail_music_stream(stream);
                     break;
                 }
 
                 continue;
             }
 
-            stream->ended.store(true, std::memory_order_release);
+            end_music_stream(stream);
             break;
         }
 
@@ -183,12 +174,8 @@ void stream_mp3_music(const std::shared_ptr<music_ring> &stream,
 stereo_clip decode_mp3_stereo(const std::string &path, int sample_rate) {
     decoded_mp3 decoded = decode_frames(path);
 
-    if (sample_rate > 0 && decoded.rate != sample_rate) {
-        decoded.samples = audio_detail::resample_interleaved(
-            decoded.samples, stereo_channels, decoded.rate, sample_rate);
-
-        decoded.rate = sample_rate;
-    }
+    audio_detail::resample_stereo_to(decoded.samples, decoded.rate,
+                                     sample_rate);
 
     stereo_clip result;
     result.samples = std::move(decoded.samples);

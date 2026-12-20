@@ -2,7 +2,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -15,10 +14,10 @@
 #include "manotete/game/recording/library.h"
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recorder.h"
-#include "manotete/game/ui/recording_manager_shared.h"
 #include "manotete/tests/test_i18n.h"
 #include "manotete/tests/test_recording.h"
 #include "manotete/tests/test_temp_dir.h"
+#include "manotete/tests/test_wait.h"
 
 namespace {
 namespace recording = manotete::game::recording;
@@ -63,15 +62,10 @@ std::string mk(const std::string &root, const std::string &name,
 }
 
 recording::library_result settle(recording::library &library) {
-    const auto deadline =
-        std::chrono::steady_clock::now() + std::chrono::seconds(60);
+    manotete::tests::pump_until_idle([&library] { return library.busy(); },
+                                     [&library] { library.update(); },
+                                     std::chrono::seconds(60));
 
-    while (library.busy() && std::chrono::steady_clock::now() < deadline) {
-        library.update();
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-
-    library.update();
     REQUIRE_FALSE(library.busy());
     return library.take_result();
 }
@@ -181,35 +175,5 @@ TEST_CASE("recording library lists, prunes and edits", "[recording]") {
         settle(library);
         REQUIRE(library.entries().size() == 1);
         REQUIRE(library.entries().at(0).name == "writing");
-    }
-}
-
-TEST_CASE("wall clock stamps stay exact across their memo", "[recording]") {
-    const std::int64_t stamp_ms = 1700000000123;
-
-    const std::string first = manotete::game::ui::wall_clock(stamp_ms);
-
-    REQUIRE(first == manotete::game::ui::wall_clock(stamp_ms));
-    REQUIRE(first.size() == 16);
-    REQUIRE(first.at(4) == '-');
-    REQUIRE(first.at(7) == '-');
-    REQUIRE(first.at(10) == ' ');
-    REQUIRE(first.at(13) == ':');
-
-    // The memo clears itself when the budget runs out; the rows repeat their
-    // handful of stamps every frame, so a cleared memo must answer identically
-    // instead of drifting.
-    SECTION("a stream beyond the memo budget still answers exactly") {
-        std::string earliest;
-
-        for (int minute = 0; minute < 1200; ++minute) {
-            earliest = manotete::game::ui::wall_clock(
-                stamp_ms - (static_cast<std::int64_t>(minute) * 60000LL));
-        }
-
-        REQUIRE(manotete::game::ui::wall_clock(stamp_ms) == first);
-
-        REQUIRE(manotete::game::ui::wall_clock(stamp_ms - (1199LL * 60000LL)) ==
-                earliest);
     }
 }

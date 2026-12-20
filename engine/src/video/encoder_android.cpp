@@ -300,7 +300,8 @@ bool android_encoder::configure_video() {
 
     AMediaFormat_setInt32(
         format, AMEDIAFORMAT_KEY_BIT_RATE,
-        static_cast<std::int32_t>(video_bitrate(width, height, frame_rate)));
+        static_cast<std::int32_t>(video_bitrate(
+            {.width = width, .height = height, .frame_rate = frame_rate})));
 
     AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_FRAME_RATE, frame_rate);
     AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_I_FRAME_INTERVAL, 1);
@@ -340,8 +341,8 @@ bool android_encoder::configure_video() {
         return fail(encoder_error::OpenFailed);
     }
 
-    const codec_input_layout layout =
-        query_codec_input_layout(video_codec, width, height);
+    const codec_input_layout layout = query_codec_input_layout(
+        video_codec, {.width = width, .height = height});
 
     video_stride = layout.stride;
     video_slice_height = layout.slice_height;

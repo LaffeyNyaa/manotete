@@ -43,13 +43,13 @@ class d3d11_states {
     /// Binds the framebuffers of the current frame for drawing.
     void apply_frame(ID3D11RenderTargetView *target,
                      ID3D11DepthStencilView *depth_stencil_view,
-                     int pixel_width, int pixel_height);
+                     pixel_size surface);
 
     /// Uploads the vertex and index stream for one frame.
     bool upload_stream(const void *vertices, std::size_t vertex_bytes,
                        const void *indices, std::size_t index_bytes);
 
-    void use_pipeline(pipeline kind, int width, int height);
+    void use_pipeline(pipeline kind, pixel_size surface);
 
     /// Clip rectangle in device pixels: x, y, width, height.
     void set_clip(std::span<const float> rect);
@@ -70,7 +70,7 @@ class d3d11_states {
     /// handle.
     std::uintptr_t texture_create(texture_format format,
                                   const std::uint8_t *pixels,
-                                  std::uint32_t width, std::uint32_t height);
+                                  pixel_size surface);
 
     static void texture_destroy(std::uintptr_t handle);
 

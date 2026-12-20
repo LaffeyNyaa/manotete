@@ -121,6 +121,13 @@ class dashscope_client {
     /// carries the delivery prompt, or empty for the voice's default. Returns
     /// false when cancelled, on failure or when no audio arrived; never
     /// throws.
+    bool tts_stream(const dashscope_speech &speech,
+                    const std::function<bool()> &cancelled,
+                    const std::function<void(const std::int16_t *, std::size_t,
+                                             std::uint32_t)> &on_chunk) const;
+
+    /// The loose string-argument form of `tts_stream` kept for callers outside
+    /// this module; prefer the bundled form so no field can slip into another.
     bool tts_stream(const std::string &api_key, const std::string &model,
                     const std::string &text, const std::string &voice,
                     const std::string &language_hint,

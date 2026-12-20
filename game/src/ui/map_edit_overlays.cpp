@@ -57,39 +57,9 @@ constexpr std::string_view glyph_down = "\xE2\x96\xBC";
 /// Draws one context menu row and returns whether it was activated.
 bool menu_item(frame_state &frame, widget_id id, const rect &area,
                std::string_view text, float opacity) {
-    widget_state &state = frame.state(id);
-
-    const bool activated = engine::ui::pressable(frame, id, area, state, true);
-
-    const color face =
-        engine::ui::widget_detail::with_state(
-            engine::ui::theme::control, engine::ui::theme::control_hover,
-            engine::ui::theme::control_press, state.hover, state.press)
-            .scaled_alpha(opacity);
-
-    const color line =
-        engine::ui::widget_detail::with_state(
-            engine::ui::theme::border, engine::ui::theme::border_hover,
-            engine::ui::theme::border_press, state.hover, state.press)
-            .scaled_alpha(opacity);
-
-    const color tint = engine::ui::theme::body_text.scaled_alpha(opacity);
-
-    frame.draw->fill_rounded(
-        area, face,
-        engine::ui::uniform_corners(engine::ui::theme::control_radius));
-
-    frame.draw->stroke(
-        area, line,
-        engine::ui::uniform_corners(engine::ui::theme::control_radius),
-        engine::ui::theme::stroke);
-
-    frame.text->draw(*frame.draw, text, area,
-                     engine::ui::make_text_style(engine::ui::theme::body_size,
-                                                 tint, text_align::Center,
-                                                 area.h));
-
-    return activated;
+    engine::ui::button_style style;
+    style.alpha = opacity;
+    return engine::ui::button(frame, id, area, text, style);
 }
 
 /// Appends a scene at the spot the menu was opened on, adopting it as the

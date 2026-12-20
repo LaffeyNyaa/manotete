@@ -1,5 +1,6 @@
 #include "manotete/inference/gpu/kernel_cache.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -22,12 +23,32 @@ constexpr std::string_view meta_name = "kernels.meta";
 constexpr std::uint32_t blob_magic = 0x4d414e4fU;
 constexpr std::uint32_t blob_version = 1U;
 
-struct kernel_blob {
-    std::uint32_t magic;
-    std::uint32_t version;
-    std::uint32_t format;
-    std::uint32_t size;
-};
+/// Every header field is stored little-endian, independent of the host.
+constexpr std::size_t blob_header_size = 16;
+
+std::array<std::uint8_t, blob_header_size>
+encode_blob_header(std::uint32_t format, std::uint32_t size) {
+    const std::array<std::uint32_t, 4> fields{blob_magic, blob_version, format,
+                                              size};
+
+    std::array<std::uint8_t, blob_header_size> bytes{};
+
+    for (std::size_t field = 0; field < fields.size(); ++field) {
+        for (std::size_t byte = 0; byte < 4; ++byte) {
+            bytes.at(field * 4 + byte) = static_cast<std::uint8_t>(
+                (fields.at(field) >> (byte * 8)) & 0xffU);
+        }
+    }
+
+    return bytes;
+}
+
+std::uint32_t read_little_endian(const std::uint8_t *bytes) {
+    return static_cast<std::uint32_t>(bytes[0]) |
+           (static_cast<std::uint32_t>(bytes[1]) << 8) |
+           (static_cast<std::uint32_t>(bytes[2]) << 16) |
+           (static_cast<std::uint32_t>(bytes[3]) << 24);
+}
 } // namespace
 
 struct kernel_cache::impl {
@@ -66,11 +87,11 @@ bool kernel_cache::load(std::uint64_t fingerprint) {
 
 void kernel_cache::store(backend_state &state, std::span<const kernel> kernels,
                          std::uint64_t fingerprint) {
-    impl_->valid = true;
-
     if (impl_->directory.empty() || !cache_make_directory(impl_->directory)) {
         return;
     }
+
+    bool stored = true;
 
     if (backend_ops.kernel_binary_export != nullptr) {
         for (const kernel &entry : kernels) {
@@ -101,20 +122,23 @@ void kernel_cache::store(backend_state &state, std::span<const kernel> kernels,
 
             const std::string path = cache_join(impl_->directory, file_name);
 
-            const std::size_t total = sizeof(kernel_blob) + blob_size;
-            std::vector<unsigned char> buffer(total);
-            kernel_blob header{};
-            header.magic = blob_magic;
-            header.version = blob_version;
-            header.format = format;
-            header.size = static_cast<std::uint32_t>(blob_size);
-            std::memcpy(buffer.data(), &header, sizeof(header));
+            const std::array<std::uint8_t, blob_header_size> header =
+                encode_blob_header(format,
+                                   static_cast<std::uint32_t>(blob_size));
 
-            std::memcpy(std::next(buffer.data(),
-                                  static_cast<std::ptrdiff_t>(sizeof(header))),
-                        blob.data(), blob_size);
+            std::vector<unsigned char> buffer(blob_header_size + blob_size);
+            std::memcpy(buffer.data(), header.data(), header.size());
 
-            cache_write(path, buffer.data(), total);
+            if (blob_size != 0) {
+                std::memcpy(
+                    std::next(buffer.data(),
+                              static_cast<std::ptrdiff_t>(blob_header_size)),
+                    blob.data(), blob_size);
+            }
+
+            if (!cache_write(path, buffer.data(), buffer.size())) {
+                stored = false;
+            }
         }
     }
 
@@ -123,7 +147,9 @@ void kernel_cache::store(backend_state &state, std::span<const kernel> kernels,
 
     const std::string meta_path = cache_join(impl_->directory, meta_name);
 
-    cache_write(meta_path, meta.data(), meta.size());
+    if (stored && cache_write(meta_path, meta.data(), meta.size())) {
+        impl_->valid = true;
+    }
 }
 
 void *kernel_cache::import(backend_state &state, std::string_view name) {
@@ -139,18 +165,19 @@ void *kernel_cache::import(backend_state &state, std::string_view name) {
     std::vector<std::uint8_t> data;
     void *kernel = nullptr;
 
-    if (cache_read(path, data) && data.size() >= sizeof(kernel_blob)) {
-        kernel_blob header{};
+    if (cache_read(path, data) && data.size() >= blob_header_size) {
+        const std::uint32_t magic = read_little_endian(data.data());
+        const std::uint32_t version = read_little_endian(data.data() + 4);
+        const std::uint32_t format = read_little_endian(data.data() + 8);
+        const std::uint32_t size = read_little_endian(data.data() + 12);
 
-        std::memcpy(&header, data.data(), sizeof header);
-
-        if (header.magic == blob_magic && header.version == blob_version &&
-            header.size == data.size() - sizeof header) {
+        if (magic == blob_magic && version == blob_version &&
+            size == data.size() - blob_header_size) {
             backend_ops.kernel_binary_import(
-                &state, header.format,
+                &state, format,
                 std::next(data.data(),
-                          static_cast<std::ptrdiff_t>(sizeof header)),
-                header.size, &kernel);
+                          static_cast<std::ptrdiff_t>(blob_header_size)),
+                size, &kernel);
         }
     }
 

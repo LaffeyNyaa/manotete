@@ -38,15 +38,23 @@ constexpr int subtitle_text_size = 24;
 /// reads as depth instead of a second line.
 constexpr float subtitle_shadow_alpha_share = 0.65F;
 
+/// The speaker and the line a subtitle shows; bundled because both are
+/// borrowed text and swapping them would print the name in the body's place.
+struct subtitle_line {
+    std::string_view name;
+    std::string_view text;
+};
+
 /// Formats the localized speaker and line; a line with no speaker, such as a
 /// broadcast, shows as bare text instead of an empty name before the
 /// separator.
-std::string format_subtitle(std::string_view name, std::string_view text) {
-    if (name.empty()) {
-        return std::string{text};
+std::string format_subtitle(const subtitle_line &line) {
+    if (line.name.empty()) {
+        return std::string{line.text};
     }
 
-    return engine::i18n::format(key::menuBackgroundSubtitle, name, text);
+    return engine::i18n::format(key::menuBackgroundSubtitle, line.name,
+                                line.text);
 }
 
 /// The scene a freshly heard utterance came from: the standing group latched
@@ -98,8 +106,8 @@ void advance_menu_subtitle(menu_subtitle &subtitle,
         subtitle.voice_seen = false;
         subtitle.scene = dialog_scene(room);
 
-        subtitle.line =
-            format_subtitle(room.dialog_speaker_name, room.dialog_text);
+        subtitle.line = format_subtitle(
+            {.name = room.dialog_speaker_name, .text = room.dialog_text});
 
         subtitle.alpha = 0.0F;
         subtitle.state = menu_subtitle::phase::FadeIn;

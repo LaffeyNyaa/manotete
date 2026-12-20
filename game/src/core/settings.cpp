@@ -1,4 +1,4 @@
-﻿#include "manotete/game/core/settings.h"
+#include "manotete/game/core/settings.h"
 
 #include <algorithm>
 #include <array>
@@ -16,12 +16,14 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/online/online_providers.h"
 #include "manotete/engine/platform/file.h"
+#include "manotete/game/data/json_fields.h"
 
 #include "locales_embedded.h"
 
 namespace manotete::game::core {
 namespace {
 using json = nlohmann::ordered_json;
+namespace fields = data::json_fields;
 
 using engine::online::dashscope_mt_model_id;
 using engine::online::dashscope_provider_id;
@@ -119,35 +121,19 @@ void fill_online_defaults(settings &target) {
 /// Reads one optional scalar, keeping the current value when the key is
 /// missing or the stored type moved.
 void load_number(const json &root, std::string_view key, int &target) {
-    const auto it = root.find(key);
-
-    if (it != root.end() && it->is_number()) {
-        target = it->get<int>();
-    }
+    static_cast<void>(fields::read_int(root, key, target));
 }
 
 void load_number(const json &root, std::string_view key, float &target) {
-    const auto it = root.find(key);
-
-    if (it != root.end() && it->is_number()) {
-        target = static_cast<float>(it->get<double>());
-    }
+    static_cast<void>(fields::read_number(root, key, target));
 }
 
 void load_flag(const json &root, std::string_view key, bool &target) {
-    const auto it = root.find(key);
-
-    if (it != root.end() && it->is_boolean()) {
-        target = it->get<bool>();
-    }
+    static_cast<void>(fields::read_boolean(root, key, target));
 }
 
 void load_text(const json &root, std::string_view key, std::string &target) {
-    const auto it = root.find(key);
-
-    if (it != root.end() && it->is_string()) {
-        target = it->get<std::string>();
-    }
+    static_cast<void>(fields::read_string(root, key, target));
 }
 
 void load_lobby_roles(const json &root, settings &target) {
@@ -164,20 +150,14 @@ void load_lobby_roles(const json &root, settings &target) {
             continue;
         }
 
-        const auto id = item.find("character_id");
+        lobby_role entry;
 
-        if (id == item.end() || !id->is_string()) {
+        if (!fields::read_string(item, "character_id", entry.character_id) ||
+            entry.character_id.empty()) {
             continue;
         }
 
-        lobby_role entry;
-        entry.character_id = id->get<std::string>();
-
-        const auto unique = item.find("unique");
-
-        if (unique != item.end() && unique->is_boolean()) {
-            entry.unique = unique->get<bool>();
-        }
+        static_cast<void>(fields::read_boolean(item, "unique", entry.unique));
 
         target.lobby_roles.push_back(std::move(entry));
     }
@@ -219,12 +199,7 @@ void load_lobby_servers(const json &root, settings &target) {
 
         lobby_server entry;
         entry.address = value;
-
-        const auto name = item.find("name");
-
-        if (name != item.end() && name->is_string()) {
-            entry.name = name->get<std::string>();
-        }
+        static_cast<void>(fields::read_string(item, "name", entry.name));
 
         target.lobby_servers.push_back(std::move(entry));
     }

@@ -20,6 +20,7 @@
 #include "manotete/game/core/state.h"
 #include "manotete/game/play/driver.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/play_script_panel_internal.h"
 #include "manotete/game/ui/play_shared.h"
@@ -56,24 +57,6 @@ constexpr float script_top_gap = 14.0F;
 /// action refreshes at once, so one read of the driver per frame is enough to
 /// keep the window current without rebuilding it while nothing moves.
 constexpr float script_refresh_interval = 0.25F;
-
-/// The window box, shrunk on a small screen so its footer still fits.
-rect script_window_box(const frame_state &frame) {
-    const float width =
-        std::min(script_window_width, static_cast<float>(frame.dp_width) -
-                                          (script_window_margin * 2.0F));
-
-    const float height =
-        std::min(script_window_height, static_cast<float>(frame.dp_height) -
-                                           (script_window_margin * 2.0F));
-
-    return {
-        .x = (static_cast<float>(frame.dp_width) - width) * 0.5F,
-        .y = (static_cast<float>(frame.dp_height) - height) * 0.5F,
-        .w = width,
-        .h = height,
-    };
-}
 
 /// The columns the window lays out inside its dialog area; they all follow from
 /// that area, so one place decides where the panes and the footer sit.
@@ -485,11 +468,17 @@ void draw_play_script_window(core::state &game, frame_state &frame,
     const bool modal_open =
         state.script_add.visible() || state.script_delete.visible();
 
-    const engine::ui::modal_scope guard{frame, opacity, !ready || modal_open};
+    const dialog_window shell{frame,
+                              {
+                                  .width = script_window_width,
+                                  .height = script_window_height,
+                                  .margin = script_window_margin,
+                              },
+                              engine::i18n::tr(key::playScriptTitle),
+                              opacity,
+                              ready && !modal_open};
 
-    const rect area =
-        dialog_panel(frame, script_window_box(frame),
-                     engine::i18n::tr(key::playScriptTitle), opacity);
+    const rect area = shell.content();
 
     const script_window_boxes boxes = script_boxes_for(area);
 

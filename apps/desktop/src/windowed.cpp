@@ -6,6 +6,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/apps/console_attach.h"
 #include "manotete/apps/loading_splash.h"
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/gpu/renderer.h"
@@ -15,10 +16,6 @@
 #include "manotete/engine/ui/context.h"
 #include "manotete/game/core/controller.h"
 #include "manotete/game/play/voice_rules.h"
-
-#ifdef _WIN32
-#include "manotete/apps/console_attach.h"
-#endif
 
 namespace manotete::apps {
 int run_windowed(const command_line &args) {
@@ -85,13 +82,11 @@ int run_windowed(const command_line &args) {
             game_ptr->draw(frame);
         };
 
-#ifdef _WIN32
     // A control event from before the event queue exists cannot raise
     // SDL_EVENT_QUIT, so it is honoured here instead of being dropped.
     if (console::interrupted()) {
         return 0;
     }
-#endif
 
     app->run(callbacks);
 

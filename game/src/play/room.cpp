@@ -78,6 +78,18 @@ std::optional<std::int32_t> local_scene_of(const std::vector<player> &members,
     return std::nullopt;
 }
 
+/// The scene one optional index addresses, null when the index is absent,
+/// negative or past the map's scenes, so callers share one bounds check.
+const scene *scene_at(const room &target,
+                      std::optional<std::int32_t> scene_index) {
+    if (!scene_index.has_value() || *scene_index < 0 ||
+        std::cmp_greater_equal(*scene_index, target.map.scenes.size())) {
+        return nullptr;
+    }
+
+    return &target.map.scenes.at(static_cast<std::size_t>(*scene_index));
+}
+
 /// The members the room no longer lists, moved out so the caller can fade them
 /// without copying their sprite state.
 std::vector<player> removed_players(const room &target,
@@ -176,18 +188,20 @@ std::uint32_t standing_adopted(const net::message_player &companion,
     return companion.id == adopt ? 0 : adopt;
 }
 
-player *room::player_by_id(std::uint32_t id) {
-    const auto found = std::ranges::find(
+template <typename Players>
+auto find_player(Players &players, std::uint32_t id) {
+    return std::ranges::find(
         players, id, [](const player &member) { return member.info.id; });
+}
 
-    return found != players.end() ? &*found : nullptr;
+player *room::player_by_id(std::uint32_t id) {
+    const auto found = find_player(players, id);
+    return found == players.end() ? nullptr : &*found;
 }
 
 const player *room::player_by_id(std::uint32_t id) const {
-    const auto found = std::ranges::find(
-        players, id, [](const player &member) { return member.info.id; });
-
-    return found != players.end() ? &*found : nullptr;
+    const auto found = find_player(players, id);
+    return found == players.end() ? nullptr : &*found;
 }
 
 player *room::self() { return self_id == 0 ? nullptr : player_by_id(self_id); }
@@ -272,26 +286,20 @@ bool audible(const room &target, std::optional<std::int32_t> source_scene,
         return true;
     }
 
-    const std::size_t scene_count = target.map.scenes.size();
+    const scene *source = scene_at(target, source_scene);
+    const scene *listener = scene_at(target, listener_scene);
 
-    if (std::cmp_greater_equal(*source_scene, scene_count) ||
-        std::cmp_greater_equal(*listener_scene, scene_count)) {
+    if (source == nullptr || listener == nullptr) {
         return false;
     }
 
-    const scene &source =
-        target.map.scenes.at(static_cast<std::size_t>(*source_scene));
-
-    const scene &listener =
-        target.map.scenes.at(static_cast<std::size_t>(*listener_scene));
-
     const engine::media::voice_listener at_listener = {
-        .position = listener.position,
+        .position = listener->position,
         .yaw = 0.0F,
     };
 
     const engine::media::voice_gains gains =
-        compute_voice_gains(source.position, at_listener, 1.0F);
+        compute_voice_gains(source->position, at_listener, 1.0F);
 
     return gains.left > 0.0F || gains.right > 0.0F;
 }
@@ -307,20 +315,14 @@ bool floor_separated(const room &target,
         return false;
     }
 
-    const std::size_t scene_count = target.map.scenes.size();
+    const scene *source = scene_at(target, source_scene);
+    const scene *listener = scene_at(target, listener_scene);
 
-    if (std::cmp_greater_equal(*source_scene, scene_count) ||
-        std::cmp_greater_equal(*listener_scene, scene_count)) {
+    if (source == nullptr || listener == nullptr) {
         return false;
     }
 
-    const scene &source =
-        target.map.scenes.at(static_cast<std::size_t>(*source_scene));
-
-    const scene &listener =
-        target.map.scenes.at(static_cast<std::size_t>(*listener_scene));
-
-    return voice_floor_blocked(source.position, listener.position);
+    return voice_floor_blocked(source->position, listener->position);
 }
 
 std::vector<player> apply_room_state(room &target,

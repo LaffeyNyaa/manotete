@@ -45,6 +45,10 @@ struct link_segment {
     bool faint = false;
 };
 
+/// Whether two heights belong to the same storey; shared by the link
+/// requests and the map canvas so both snap a scene to its floor alike.
+bool same_floor(float a, float b);
+
 /// Collects each adjacency on the open storey once, faint when off-storey.
 std::vector<link_request> link_requests(const data::map &map_data,
                                         float floor_y,

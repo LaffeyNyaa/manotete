@@ -31,6 +31,13 @@ struct atlas_slot {
     int y = 0;
 };
 
+/// The size of one glyph image in texels; packed so a width can never land in
+/// the height slot.
+struct texel_extent {
+    int width = 0;
+    int height = 0;
+};
+
 /// Packs glyph distance fields into square pages of one single-channel texture,
 /// so a single glyph serves every dp size the interface draws.
 class text_atlas {
@@ -47,15 +54,15 @@ class text_atlas {
     text_atlas(const text_atlas &) = delete;
     text_atlas &operator=(const text_atlas &) = delete;
 
-    /// Whether a glyph this many texels wide and tall has room on a page at
-    /// all; one that does not must never be retried.
-    static bool holds(int width, int height);
+    /// Whether a glyph of this extent has room on a page at all; one that does
+    /// not must never be retried.
+    static bool holds(const texel_extent &extent);
 
-    /// Reserves room for a glyph this many texels wide and tall, opening a new
-    /// page when the current ones are full; false when the atlas is full.
-    bool reserve(int width, int height, atlas_slot &slot);
+    /// Reserves room for a glyph of this extent, opening a new page when the
+    /// current ones are full; false when the atlas is full.
+    bool reserve(const texel_extent &extent, atlas_slot &slot);
 
-    void upload(const atlas_slot &slot, int width, int height,
+    void upload(const atlas_slot &slot, const texel_extent &extent,
                 std::span<const std::uint8_t> texels);
 
     [[nodiscard]] gpu::texture_id texture(int page) const;

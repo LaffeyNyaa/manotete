@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "manotete/engine/i18n/locale.h"
@@ -26,6 +27,89 @@ std::string_view validate_name(const std::string &value) {
     }
 
     return {};
+}
+
+/// Rewrites and saves every script that refers to a renamed character or map;
+/// false when any script save failed.
+bool save_script_renames(store &data, const id_pair &rename, bool characters) {
+    const std::vector<id_pair> renames{rename};
+    bool saved = true;
+
+    for (script_document &script : data.scripts()) {
+        const bool changed =
+            characters ? rewrite_script_references(script, renames, {})
+                       : rewrite_script_references(script, {}, renames);
+
+        if (!changed) {
+            continue;
+        }
+
+        saved = data.script_save(script) && saved;
+    }
+
+    return saved;
+}
+
+/// Puts every script back to its pre-rename snapshot and writes it to disk.
+void restore_scripts(store &data, const std::vector<script_document> &scripts) {
+    data.scripts() = scripts;
+
+    for (const script_document &script : data.scripts()) {
+        std::ignore = data.script_save(script);
+    }
+}
+
+/// The identity an entity rename moves between; `cascades` marks a rename
+/// whose id change must follow through to the scripts referring to it.
+struct rename_ids {
+    std::string_view old_id;
+    std::string_view new_id;
+    bool moved = false;
+    bool cascades = false;
+};
+
+/// The transaction every entity rename shares: re-point and save the target,
+/// cascade into the scripts when the folder moved, and on any failed save put
+/// the folder, the entity and every script back where they were.
+template <typename entity, typename RewritePaths, typename SaveEntity,
+          typename CascadeScripts, typename MoveDirectoryBack>
+std::string_view
+commit_rename(store &data, entity &target, const entity &original,
+              const std::vector<script_document> &scripts,
+              const rename_ids &ids, RewritePaths rewrite_paths,
+              SaveEntity save_entity, CascadeScripts cascade_scripts,
+              MoveDirectoryBack move_back) {
+    const id_pair rename{std::string(ids.old_id), std::string(ids.new_id)};
+
+    if (ids.moved) {
+        rewrite_paths(target, rename);
+        target.id = rename.second;
+    }
+
+    target.name = rename.second;
+
+    bool saved = save_entity(target);
+
+    if (ids.moved && ids.cascades) {
+        saved = cascade_scripts(rename) && saved;
+    }
+
+    if (saved) {
+        return {};
+    }
+
+    if (ids.moved) {
+        move_back();
+    }
+
+    target = original;
+    std::ignore = save_entity(original);
+
+    if (ids.moved && ids.cascades) {
+        restore_scripts(data, scripts);
+    }
+
+    return key::errRenameFailed;
 }
 } // namespace
 
@@ -63,46 +147,20 @@ std::string_view character_rename(store &data, std::size_t index,
         return key::errRenameFailed;
     }
 
-    if (moved) {
-        rewrite_character_paths(target, {old_id, value});
-        target.id = value;
-    }
-
-    target.name = value;
-
-    bool saved = data.character_save(target);
-
-    if (moved) {
-        const std::vector<id_pair> renames{id_pair{old_id, value}};
-
-        for (script_document &script : data.scripts()) {
-            if (!rewrite_script_references(script, renames, {})) {
-                continue;
-            }
-
-            saved = data.script_save(script) && saved;
-        }
-    }
-
-    if (saved) {
-        return {};
-    }
-
-    if (moved) {
-        rename_directory(data.path("characters/" + value),
-                         data.path("characters/" + old_id));
-    }
-
-    data.characters().at(index) = original;
-    std::ignore = data.character_save(original);
-
-    data.scripts() = scripts;
-
-    for (const script_document &script : data.scripts()) {
-        std::ignore = data.script_save(script);
-    }
-
-    return key::errRenameFailed;
+    return commit_rename(
+        data, target, original, scripts,
+        {.old_id = old_id, .new_id = value, .moved = moved, .cascades = true},
+        [](character &item, const id_pair &rename) {
+            rewrite_character_paths(item, rename);
+        },
+        [&data](const character &item) { return data.character_save(item); },
+        [&data](const id_pair &rename) {
+            return save_script_renames(data, rename, true);
+        },
+        [&data, &old_id, &value] {
+            rename_directory(data.path("characters/" + value),
+                             data.path("characters/" + old_id));
+        });
 }
 
 std::string_view map_rename(store &data, std::size_t index,
@@ -139,46 +197,20 @@ std::string_view map_rename(store &data, std::size_t index,
         return key::errRenameFailed;
     }
 
-    if (moved) {
-        rewrite_map_paths(target, {old_id, value});
-        target.id = value;
-    }
-
-    target.name = value;
-
-    bool saved = data.map_save(target);
-
-    if (moved) {
-        const std::vector<id_pair> renames{id_pair{old_id, value}};
-
-        for (script_document &script : data.scripts()) {
-            if (!rewrite_script_references(script, {}, renames)) {
-                continue;
-            }
-
-            saved = data.script_save(script) && saved;
-        }
-    }
-
-    if (saved) {
-        return {};
-    }
-
-    if (moved) {
-        rename_directory(data.path("maps/" + value),
-                         data.path("maps/" + old_id));
-    }
-
-    data.maps().at(index) = original;
-    std::ignore = data.map_save(original);
-
-    data.scripts() = scripts;
-
-    for (const script_document &script : data.scripts()) {
-        std::ignore = data.script_save(script);
-    }
-
-    return key::errRenameFailed;
+    return commit_rename(
+        data, target, original, scripts,
+        {.old_id = old_id, .new_id = value, .moved = moved, .cascades = true},
+        [](map &item, const id_pair &rename) {
+            rewrite_map_paths(item, rename);
+        },
+        [&data](const map &item) { return data.map_save(item); },
+        [&data](const id_pair &rename) {
+            return save_script_renames(data, rename, false);
+        },
+        [&data, &old_id, &value] {
+            rename_directory(data.path("maps/" + value),
+                             data.path("maps/" + old_id));
+        });
 }
 
 std::string_view script_rename(store &data, std::size_t index,
@@ -207,6 +239,7 @@ std::string_view script_rename(store &data, std::size_t index,
     }
 
     const script_document original = target;
+    const std::vector<script_document> scripts;
     const bool moved = old_id != value;
 
     if (moved && !rename_directory(data.script_dir(target),
@@ -214,25 +247,17 @@ std::string_view script_rename(store &data, std::size_t index,
         return key::errRenameFailed;
     }
 
-    if (moved) {
-        rewrite_script_voice_paths(target, {old_id, value});
-        target.id = value;
-    }
-
-    target.name = value;
-
-    if (data.script_save(target)) {
-        return {};
-    }
-
-    if (moved) {
-        rename_directory(data.path("scripts/" + value),
-                         data.path("scripts/" + old_id));
-    }
-
-    data.scripts().at(index) = original;
-    std::ignore = data.script_save(original);
-
-    return key::errRenameFailed;
+    return commit_rename(
+        data, target, original, scripts,
+        {.old_id = old_id, .new_id = value, .moved = moved, .cascades = false},
+        [](script_document &item, const id_pair &rename) {
+            rewrite_script_voice_paths(item, rename);
+        },
+        [&data](const script_document &item) { return data.script_save(item); },
+        [](const id_pair &) { return true; },
+        [&data, &old_id, &value] {
+            rename_directory(data.path("scripts/" + value),
+                             data.path("scripts/" + old_id));
+        });
 }
 } // namespace manotete::game::data

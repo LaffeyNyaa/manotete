@@ -146,10 +146,10 @@ void update(sha256_state &state, std::span<const std::uint8_t> data) {
 void final(sha256_state &state, sha256_digest &out) {
     const std::uint64_t bit_count = state.bit_count;
 
-    const std::uint8_t padding = 0x80;
+    constexpr std::uint8_t padding = 0x80;
     update(state, std::span<const std::uint8_t>(&padding, 1));
 
-    const std::uint8_t zero = 0;
+    constexpr std::uint8_t zero = 0;
 
     while (state.buffer_size != 56) {
         update(state, std::span<const std::uint8_t>(&zero, 1));

@@ -70,6 +70,10 @@ struct pass_state {
     bool x_on_gpu = false;
     std::uint32_t x_current = 0;
     gpu::buffer_id positions = 0;
+
+    /// Plain attention scores scratch, shared by every layer of one pass.
+    gpu::buffer_id scores = 0;
+
     std::array<gpu::buffer_id, 2> x{};
 };
 

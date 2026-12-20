@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <deque>
 #include <exception>
-#include <format>
 #include <iterator>
 #include <mutex>
 #include <optional>
@@ -19,6 +18,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/character_json.h"
 #include "manotete/game/net/local_offer.h"
+#include "manotete/game/net/resource_manifest.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_internal.h"
@@ -257,32 +257,21 @@ collect_publish_files(server_state &state, std::string_view character_id) {
         files.push_back(std::move(file));
     };
 
-    append(resource_kind::CharacterJson,
-           std::format("characters/{}/character.json", character_id));
+    const std::vector<data::character> &characters =
+        state.owner->game->data->characters();
 
-    for (const data::character &candidate :
-         state.owner->game->data->characters()) {
-        if (candidate.id != character_id) {
-            continue;
-        }
+    const auto found = std::ranges::find_if(
+        characters, [character_id](const data::character &candidate) {
+            return candidate.id == character_id;
+        });
 
-        for (const data::expression &expression_data : candidate.expressions) {
-            if (!expression_data.sprite.empty()) {
-                append(resource_kind::CharacterSprite, expression_data.sprite);
-            }
-        }
+    if (found == characters.end()) {
+        append(resource_kind::CharacterJson, character_json_rel(character_id));
+        return files;
+    }
 
-        if (!candidate.voice.empty()) {
-            append(resource_kind::CharacterVoice, candidate.voice);
-        }
-
-        for (const data::preset &preset_data : candidate.presets) {
-            if (!preset_data.voice.empty()) {
-                append(resource_kind::CharacterPresetVoice, preset_data.voice);
-            }
-        }
-
-        break;
+    for (const manifest_file &file : character_manifest(*found)) {
+        append(file.kind, file.rel);
     }
 
     return files;
@@ -374,8 +363,7 @@ void collect_bot_publishes(server_state &state) {
 }
 
 bool bot_enter(server_state &state, server_bot &bot) {
-    const std::string rel =
-        std::format("characters/{}/character.json", bot.character_id);
+    const std::string rel = character_json_rel(bot.character_id);
 
     const server_catalog_entry *json_entry =
         catalog_find(state, bot.resource_peer, rel);

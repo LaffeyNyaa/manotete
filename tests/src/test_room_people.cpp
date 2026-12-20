@@ -19,6 +19,8 @@ using manotete::game::play::standing_group_size;
 using manotete::game::play::standing_join_anchor;
 using manotete::game::play::standing_leave_anchor;
 
+constexpr std::uint32_t bot_id = 0x40000001U;
+
 /// Wire identity of one fixture player: its id and virtual-role tag, bundled so
 /// the two integers cannot trade places at a call.
 struct member_seed {
@@ -74,17 +76,12 @@ TEST_CASE("the room counts and lists only the players who entered it",
         room board;
         board.capacity = 13;
 
-        board.players.push_back(
-            make_player({.id = 1, .virtual_role = 0}, true, true));
-
-        board.players.push_back(
-            make_player({.id = 2, .virtual_role = 0}, false, false));
-
-        board.players.push_back(
-            make_player({.id = 3, .virtual_role = 0}, false, true));
-
-        board.players.push_back(
-            make_player({.id = 0x80000000U, .virtual_role = 1}, true, true));
+        board.players = {
+            make_player({.id = 1, .virtual_role = 0}, true, true),
+            make_player({.id = 2, .virtual_role = 0}, false, false),
+            make_player({.id = 3, .virtual_role = 0}, false, true),
+            make_player({.id = 0x80000000U, .virtual_role = 1}, true, true),
+        };
 
         REQUIRE(board.people_count() == 2U);
     }
@@ -97,6 +94,7 @@ TEST_CASE("the room counts and lists only the players who entered it",
             listed(make_player({.id = 1, .virtual_role = 0}, false, false)));
 
         REQUIRE_FALSE(listed(make_player({0x80000000U, 1}, true, true)));
+
         player loading = make_player({.id = 2, .virtual_role = 0}, false, true);
         std::copy_n("Alice", 5, loading.info.character_name.begin());
         REQUIRE(listed(loading));
@@ -106,11 +104,8 @@ TEST_CASE("the room counts and lists only the players who entered it",
 TEST_CASE("standing groups keep their shape through joins and departures",
           "[play]") {
     SECTION("one anchor names the whole group") {
-        const std::vector<message_player> board = make_room({
-            {.id = 1},
-            {.id = 2, .stand = 1},
-            {.id = 3, .stand = 1},
-        });
+        const auto board = make_room(
+            {{.id = 1}, {.id = 2, .stand = 1}, {.id = 3, .stand = 1}});
 
         REQUIRE(standing_anchor(board.at(0)) == 1U);
         REQUIRE(standing_group_size(board, 1U, 0) == 3U);
@@ -121,7 +116,7 @@ TEST_CASE("standing groups keep their shape through joins and departures",
     }
 
     SECTION("standing with one member joins its whole group") {
-        const std::vector<message_player> board =
+        const auto board =
             make_room({{.id = 1}, {.id = 2, .stand = 1}, {.id = 3}});
 
         const std::uint32_t adopt =
@@ -136,7 +131,7 @@ TEST_CASE("standing groups keep their shape through joins and departures",
     }
 
     SECTION("a group of three admits nobody else") {
-        const std::vector<message_player> board = make_room({
+        const auto board = make_room({
             {.id = 1},
             {.id = 2, .stand = 1},
             {.id = 3, .stand = 1},
@@ -151,11 +146,8 @@ TEST_CASE("standing groups keep their shape through joins and departures",
     }
 
     SECTION("a departure hands the group to the members that stay") {
-        const std::vector<message_player> board = make_room({
-            {.id = 1},
-            {.id = 2, .stand = 1},
-            {.id = 3, .stand = 1},
-        });
+        const auto board = make_room(
+            {{.id = 1}, {.id = 2, .stand = 1}, {.id = 3, .stand = 1}});
 
         const std::uint32_t adopt = standing_leave_anchor(board, board.at(0));
         REQUIRE(adopt == 2U);
@@ -168,7 +160,7 @@ TEST_CASE("standing groups keep their shape through joins and departures",
     }
 
     SECTION("watchers and absent presences stand with nobody") {
-        const std::vector<message_player> board = make_room({
+        const auto board = make_room({
             {.id = 1},
             {.id = 2, .observer = true},
             {.id = 3, .scene = 1},
@@ -187,13 +179,8 @@ TEST_CASE("standing groups keep their shape through joins and departures",
     }
 
     SECTION("people join a computer player as a group anchor") {
-        constexpr std::uint32_t bot_id = 0x40000001U;
-
-        const std::vector<message_player> board = make_room({
-            {.id = bot_id, .bot = true},
-            {.id = 1},
-            {.id = 2},
-        });
+        const auto board =
+            make_room({{.id = bot_id, .bot = true}, {.id = 1}, {.id = 2}});
 
         REQUIRE(standing_join_anchor(board, board.at(1), board.at(0), 3U) ==
                 bot_id);
@@ -206,7 +193,7 @@ TEST_CASE("standing groups keep their shape through joins and departures",
         joined.at(2).stand = bot_id;
         REQUIRE(standing_group_size(joined, bot_id, 0) == 3U);
 
-        const std::vector<message_player> fourth = make_room({
+        const auto fourth = make_room({
             {.id = bot_id, .bot = true},
             {.id = 1, .stand = bot_id},
             {.id = 2, .stand = bot_id},
@@ -221,9 +208,7 @@ TEST_CASE("standing groups keep their shape through joins and departures",
     }
 
     SECTION("a departing computer player keeps its group standing") {
-        constexpr std::uint32_t bot_id = 0x40000001U;
-
-        const std::vector<message_player> board = make_room({
+        const auto board = make_room({
             {.id = bot_id, .bot = true},
             {.id = 3, .stand = bot_id},
             {.id = 2, .stand = bot_id},
@@ -239,9 +224,7 @@ TEST_CASE("standing groups keep their shape through joins and departures",
     }
 
     SECTION("a bot-only group scatters nobody when a follower leaves") {
-        constexpr std::uint32_t bot_id = 0x40000001U;
-
-        const std::vector<message_player> board = make_room({
+        const auto board = make_room({
             {.id = bot_id, .bot = true},
             {.id = 1, .stand = bot_id},
             {.id = 2, .stand = bot_id},
@@ -252,8 +235,6 @@ TEST_CASE("standing groups keep their shape through joins and departures",
     }
 
     SECTION("the room's menu group count includes the bot anchor") {
-        constexpr std::uint32_t bot_id = 0x40000001U;
-
         player anchor;
         anchor.info.id = bot_id;
         anchor.info.in_game = 1;
@@ -265,9 +246,7 @@ TEST_CASE("standing groups keep their shape through joins and departures",
         second.info.stand = bot_id;
 
         room board;
-        board.players.push_back(anchor);
-        board.players.push_back(first);
-        board.players.push_back(second);
+        board.players = {anchor, first, second};
 
         REQUIRE(room::group_key(first) == bot_id);
         REQUIRE(room::same_group(first, second));

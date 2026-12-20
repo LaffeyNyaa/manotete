@@ -1,6 +1,7 @@
 #ifndef MANOTETE_GAME_UI_PLAY_PLAYER_TABLE_H
 #define MANOTETE_GAME_UI_PLAY_PLAYER_TABLE_H
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -34,6 +35,35 @@ void draw_table_head(engine::ui::frame_state &frame,
 /// A player's ping as localized text, written into the caller's buffer so a
 /// table builds every row without allocating a string per line.
 std::string_view ping_text(std::uint32_t ping, std::string &buffer);
+
+/// The width of one player table and the action column it reserves; bundled
+/// because both are plain floats and swapping them would resize the wrong
+/// column.
+struct player_table_width {
+    float row = 0.0F;
+    float action = 0.0F;
+    bool include_action = false;
+};
+
+/// The four column widths of a player table: the three text columns split the
+/// row, and the action column takes the room the kick button needs when it is
+/// present.
+std::array<float, 4> player_table_columns(const player_table_width &width);
+
+/// One player row's three borrowed text cells; bundled because swapping them
+/// would put the ping under the character heading.
+struct player_row_text {
+    std::string_view player;
+    std::string_view character;
+    std::string_view ping;
+};
+
+/// Draws the player, character and ping cells of one row in the first three
+/// columns; the action column is left to the caller.
+void draw_player_row(engine::ui::frame_state &frame,
+                     const engine::ui::rect &row,
+                     const std::array<float, 4> &widths,
+                     const player_row_text &text, float opacity);
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_PLAY_PLAYER_TABLE_H

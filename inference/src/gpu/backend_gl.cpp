@@ -24,61 +24,51 @@ typedef EGLDisplay (*PFNEGLGETPLATFORMDISPLAYEXTPROC)(
     EGLenum platform, void *native_display, const EGLint *attrib_list);
 #endif
 
+template <typename Function> bool load_proc(const char *name, Function &slot) {
+    // EGL returns an untyped address for a typed function pointer slot; this
+    // cast is the external C ABI boundary.
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+    *reinterpret_cast<void **>(&slot) =
+        reinterpret_cast<void *>(eglGetProcAddress(name));
+
+    return slot != nullptr;
+}
+
 bool load_procs() {
-    struct gl_proc {
-        const char *name;
-        void **target;
-    };
+    gl_api &api = gl_api::instance();
 
-    static constexpr gl_proc procs[] = {
-        {"glCreateShader", reinterpret_cast<void **>(&gl_create_shader)},
-        {"glShaderSource", reinterpret_cast<void **>(&gl_shader_source)},
-        {"glCompileShader", reinterpret_cast<void **>(&gl_compile_shader)},
-        {"glGetShaderiv", reinterpret_cast<void **>(&gl_get_shaderiv)},
-        {"glGetShaderInfoLog",
-         reinterpret_cast<void **>(&gl_get_shader_info_log)},
-        {"glDeleteShader", reinterpret_cast<void **>(&gl_delete_shader)},
-        {"glCreateProgram", reinterpret_cast<void **>(&gl_create_program)},
-        {"glAttachShader", reinterpret_cast<void **>(&gl_attach_shader)},
-        {"glLinkProgram", reinterpret_cast<void **>(&gl_link_program)},
-        {"glGetProgramiv", reinterpret_cast<void **>(&gl_get_programiv)},
-        {"glGetProgramInfoLog",
-         reinterpret_cast<void **>(&gl_get_program_info_log)},
-        {"glDeleteProgram", reinterpret_cast<void **>(&gl_delete_program)},
-        {"glGetProgramBinary",
-         reinterpret_cast<void **>(&gl_get_program_binary)},
-        {"glProgramBinary", reinterpret_cast<void **>(&gl_program_binary)},
-        {"glUseProgram", reinterpret_cast<void **>(&gl_use_program)},
-        {"glGenBuffers", reinterpret_cast<void **>(&gl_gen_buffers)},
-        {"glDeleteBuffers", reinterpret_cast<void **>(&gl_delete_buffers)},
-        {"glBindBuffer", reinterpret_cast<void **>(&gl_bind_buffer)},
-        {"glBufferStorage", reinterpret_cast<void **>(&gl_buffer_storage)},
-        {"glBufferSubData", reinterpret_cast<void **>(&gl_buffer_sub_data)},
-        {"glBindBufferBase", reinterpret_cast<void **>(&gl_bind_buffer_base)},
-        {"glDispatchCompute", reinterpret_cast<void **>(&gl_dispatch_compute)},
-        {"glMemoryBarrier", reinterpret_cast<void **>(&gl_memory_barrier)},
-        {"glMapBufferRange", reinterpret_cast<void **>(&gl_map_buffer_range)},
-        {"glUnmapBuffer", reinterpret_cast<void **>(&gl_unmap_buffer)},
-        {"glGenVertexArrays", reinterpret_cast<void **>(&gl_gen_vertex_arrays)},
-        {"glDeleteVertexArrays",
-         reinterpret_cast<void **>(&gl_delete_vertex_arrays)},
-        {"glBindVertexArray", reinterpret_cast<void **>(&gl_bind_vertex_array)},
-        {"glGetError", reinterpret_cast<void **>(&gl_get_error)},
-        {"glGetIntegerv", reinterpret_cast<void **>(&gl_get_integerv)},
-        {"glGetString", reinterpret_cast<void **>(&gl_get_string)},
-        {"glGetStringi", reinterpret_cast<void **>(&gl_get_stringi)},
-    };
-
-    for (std::size_t i = 0; i < sizeof(procs) / sizeof(procs[0]); ++i) {
-        *procs[i].target =
-            reinterpret_cast<void *>(eglGetProcAddress(procs[i].name));
-
-        if (*procs[i].target == nullptr) {
-            return false;
-        }
-    }
-
-    return true;
+    return load_proc("glCreateShader", api.create_shader) &&
+           load_proc("glShaderSource", api.shader_source) &&
+           load_proc("glCompileShader", api.compile_shader) &&
+           load_proc("glGetShaderiv", api.get_shaderiv) &&
+           load_proc("glGetShaderInfoLog", api.get_shader_info_log) &&
+           load_proc("glDeleteShader", api.delete_shader) &&
+           load_proc("glCreateProgram", api.create_program) &&
+           load_proc("glAttachShader", api.attach_shader) &&
+           load_proc("glLinkProgram", api.link_program) &&
+           load_proc("glGetProgramiv", api.get_programiv) &&
+           load_proc("glGetProgramInfoLog", api.get_program_info_log) &&
+           load_proc("glDeleteProgram", api.delete_program) &&
+           load_proc("glGetProgramBinary", api.get_program_binary) &&
+           load_proc("glProgramBinary", api.program_binary) &&
+           load_proc("glUseProgram", api.use_program) &&
+           load_proc("glGenBuffers", api.gen_buffers) &&
+           load_proc("glDeleteBuffers", api.delete_buffers) &&
+           load_proc("glBindBuffer", api.bind_buffer) &&
+           load_proc("glBufferStorage", api.buffer_storage) &&
+           load_proc("glBufferSubData", api.buffer_sub_data) &&
+           load_proc("glBindBufferBase", api.bind_buffer_base) &&
+           load_proc("glDispatchCompute", api.dispatch_compute) &&
+           load_proc("glMemoryBarrier", api.memory_barrier) &&
+           load_proc("glMapBufferRange", api.map_buffer_range) &&
+           load_proc("glUnmapBuffer", api.unmap_buffer) &&
+           load_proc("glGenVertexArrays", api.gen_vertex_arrays) &&
+           load_proc("glDeleteVertexArrays", api.delete_vertex_arrays) &&
+           load_proc("glBindVertexArray", api.bind_vertex_array) &&
+           load_proc("glGetError", api.get_error) &&
+           load_proc("glGetIntegerv", api.get_integerv) &&
+           load_proc("glGetString", api.get_string) &&
+           load_proc("glGetStringi", api.get_stringi);
 }
 
 bool make_current(gpu_gl *gl, EGLConfig config, EGLDisplay display,
@@ -152,6 +142,31 @@ display_registry &displays() {
     return instance;
 }
 
+/// Releases the context, surface and display in reverse acquisition order and
+/// forgets their handles, so a failed init and a normal teardown share one
+/// path.
+void release_display(gpu_gl *gl) {
+    if (gl->display == EGL_NO_DISPLAY) {
+        return;
+    }
+
+    if (gl->context != EGL_NO_CONTEXT) {
+        eglMakeCurrent(gl->display, EGL_NO_SURFACE, EGL_NO_SURFACE,
+                       EGL_NO_CONTEXT);
+
+        eglDestroyContext(gl->display, gl->context);
+        gl->context = EGL_NO_CONTEXT;
+    }
+
+    if (gl->surface != EGL_NO_SURFACE) {
+        eglDestroySurface(gl->display, gl->surface);
+        gl->surface = EGL_NO_SURFACE;
+    }
+
+    displays().release(gl->display);
+    gl->display = EGL_NO_DISPLAY;
+}
+
 bool init_display(gpu_gl *gl) {
     static constexpr EGLint config_attribs[] = {EGL_SURFACE_TYPE,
                                                 EGL_PBUFFER_BIT,
@@ -194,6 +209,7 @@ bool init_display(gpu_gl *gl) {
 
     if (gl->display == EGL_NO_DISPLAY || !displays().acquire(gl->display) ||
         !eglBindAPI(EGL_OPENGL_API)) {
+        release_display(gl);
         return false;
     }
 
@@ -208,6 +224,7 @@ bool init_display(gpu_gl *gl) {
         if (!eglChooseConfig(gl->display, fallback_attribs, &config, 1,
                              &count) ||
             count != 1) {
+            release_display(gl);
             return false;
         }
     }
@@ -216,20 +233,22 @@ bool init_display(gpu_gl *gl) {
         eglCreateContext(gl->display, config, EGL_NO_CONTEXT, context_attribs);
 
     if (gl->context == EGL_NO_CONTEXT ||
-        !make_current(gl, config, gl->display, gl->context)) {
+        !make_current(gl, config, gl->display, gl->context) || !load_procs()) {
+        release_display(gl);
         return false;
     }
 
-    return load_procs();
+    return true;
 }
 
 bool has_extension(std::string_view name) {
+    gl_api &api = gl_api::instance();
     GLint count = 0;
-    gl_get_integerv(gl_num_extensions, &count);
+    api.get_integerv(gl_num_extensions, &count);
 
     for (GLint i = 0; i < count; ++i) {
         const char *const extension = reinterpret_cast<const char *>(
-            gl_get_stringi(gl_extensions, static_cast<GLuint>(i)));
+            api.get_stringi(gl_extensions, static_cast<GLuint>(i)));
 
         if (extension != nullptr && std::string_view(extension) == name) {
             return true;
@@ -256,18 +275,20 @@ void copy_string(char *target, std::size_t capacity, const GLubyte *source) {
 }
 
 void query_adapter(gpu_gl *gl) {
+    gl_api &api = gl_api::instance();
+
     copy_string(gl->adapter_version, sizeof(gl->adapter_version),
-                gl_get_string(gl_version));
+                api.get_string(gl_version));
 
     copy_string(gl->adapter_renderer, sizeof(gl->adapter_renderer),
-                gl_get_string(gl_renderer));
+                api.get_string(gl_renderer));
 
     if (!has_extension("GL_NVX_gpu_memory_info")) {
         return;
     }
 
     GLint kilobytes = 0;
-    gl_get_integerv(gl_dedicated_vidmem_nvx, &kilobytes);
+    api.get_integerv(gl_dedicated_vidmem_nvx, &kilobytes);
 
     if (kilobytes > 0) {
         gl->adapter_total = static_cast<std::size_t>(kilobytes) * 1024u;
@@ -275,38 +296,10 @@ void query_adapter(gpu_gl *gl) {
 }
 } // namespace
 
-gl_create_shader_t gl_create_shader;
-gl_shader_source_t gl_shader_source;
-gl_compile_shader_t gl_compile_shader;
-gl_get_shaderiv_t gl_get_shaderiv;
-gl_get_shader_info_log_t gl_get_shader_info_log;
-gl_delete_shader_t gl_delete_shader;
-gl_create_program_t gl_create_program;
-gl_attach_shader_t gl_attach_shader;
-gl_link_program_t gl_link_program;
-gl_get_programiv_t gl_get_programiv;
-gl_get_program_info_log_t gl_get_program_info_log;
-gl_delete_program_t gl_delete_program;
-gl_get_program_binary_t gl_get_program_binary;
-gl_program_binary_t gl_program_binary;
-gl_use_program_t gl_use_program;
-gl_gen_buffers_t gl_gen_buffers;
-gl_delete_buffers_t gl_delete_buffers;
-gl_bind_buffer_t gl_bind_buffer;
-gl_buffer_storage_t gl_buffer_storage;
-gl_buffer_sub_data_t gl_buffer_sub_data;
-gl_bind_buffer_base_t gl_bind_buffer_base;
-gl_dispatch_compute_t gl_dispatch_compute;
-gl_memory_barrier_t gl_memory_barrier;
-gl_map_buffer_range_t gl_map_buffer_range;
-gl_unmap_buffer_t gl_unmap_buffer;
-gl_gen_vertex_arrays_t gl_gen_vertex_arrays;
-gl_delete_vertex_arrays_t gl_delete_vertex_arrays;
-gl_bind_vertex_array_t gl_bind_vertex_array;
-gl_get_error_t gl_get_error;
-gl_get_integerv_t gl_get_integerv;
-gl_get_string_t gl_get_string;
-gl_get_stringi_t gl_get_stringi;
+gl_api &gl_api::instance() {
+    static gl_api api;
+    return api;
+}
 
 bool gl_ensure_current(gpu_gl *gl) {
     if (gl == nullptr || gl->context == EGL_NO_CONTEXT) {
@@ -349,17 +342,19 @@ bool gl_backend_create(backend_state *state) {
         return false;
     }
 
-    gl_gen_vertex_arrays(1, &gl->vao);
-    gl_bind_vertex_array(gl->vao);
-    gl_gen_buffers(1, &gl->params);
-    gl_bind_buffer(gl_uniform_buffer, gl->params);
+    gl_api &api = gl_api::instance();
 
-    gl_buffer_storage(gl_uniform_buffer, 64, nullptr,
-                      gl_dynamic_storage_bit | gl_map_write_bit);
+    api.gen_vertex_arrays(1, &gl->vao);
+    api.bind_vertex_array(gl->vao);
+    api.gen_buffers(1, &gl->params);
+    api.bind_buffer(gl_uniform_buffer, gl->params);
 
-    gl_bind_buffer(gl_uniform_buffer, 0);
+    api.buffer_storage(gl_uniform_buffer, 64, nullptr,
+                       gl_dynamic_storage_bit | gl_map_write_bit);
 
-    if (gl_get_error() != gl_no_error) {
+    api.bind_buffer(gl_uniform_buffer, 0);
+
+    if (api.get_error() != gl_no_error) {
         gl_backend_destroy(state);
         return false;
     }
@@ -377,30 +372,19 @@ void gl_backend_destroy(backend_state *state) {
 
     std::unique_ptr<gpu_gl> owned(gl);
 
+    gl_api &api = gl_api::instance();
+
     if (gl_ensure_current(gl)) {
         if (gl->params != 0) {
-            gl_delete_buffers(1, &gl->params);
+            api.delete_buffers(1, &gl->params);
         }
 
         if (gl->vao != 0) {
-            gl_delete_vertex_arrays(1, &gl->vao);
+            api.delete_vertex_arrays(1, &gl->vao);
         }
     }
 
-    if (gl->display != EGL_NO_DISPLAY) {
-        if (gl->context != EGL_NO_CONTEXT) {
-            eglMakeCurrent(gl->display, EGL_NO_SURFACE, EGL_NO_SURFACE,
-                           EGL_NO_CONTEXT);
-
-            eglDestroyContext(gl->display, gl->context);
-        }
-
-        if (gl->surface != EGL_NO_SURFACE) {
-            eglDestroySurface(gl->display, gl->surface);
-        }
-
-        displays().release(gl->display);
-    }
+    release_display(gl);
 
     owned.reset();
     state->platform = nullptr;

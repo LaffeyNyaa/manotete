@@ -17,6 +17,7 @@
 #include "manotete/game/net/resource_store.h"
 #include "manotete/tests/test_files.h"
 #include "manotete/tests/test_temp_dir.h"
+#include "manotete/tests/test_wait.h"
 
 namespace {
 namespace core = manotete::engine::core;
@@ -25,15 +26,10 @@ namespace net = manotete::game::net;
 namespace tests = manotete::tests;
 
 void settle(net::resource_store &store) {
-    using clock = std::chrono::steady_clock;
-    const auto deadline = clock::now() + std::chrono::seconds(30);
+    tests::pump_until_idle([&store] { return store.checking(); },
+                           [&store] { store.pump(); },
+                           std::chrono::seconds(30));
 
-    while (store.checking() && clock::now() < deadline) {
-        store.pump();
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-
-    store.pump();
     REQUIRE_FALSE(store.checking());
 }
 

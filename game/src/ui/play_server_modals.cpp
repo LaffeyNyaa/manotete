@@ -14,6 +14,7 @@
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/driver.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/play_player_table.h"
 #include "manotete/game/ui/play_shared.h"
@@ -39,21 +40,19 @@ constexpr float broadcast_modal_height = 184.0F;
 
 void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
                       bool open, bool focus_input) {
-    const float opacity = state.admin_login.alpha();
-
     const bool ready = open && state.admin_login.revealed();
 
-    const engine::ui::modal_scope guard{frame, opacity, !ready};
+    const dialog_window shell(frame,
+                              {
+                                  .width = login_modal_width,
+                                  .height = login_modal_height,
+                                  .margin = play_modal_margin,
+                              },
+                              engine::i18n::tr(engine::i18n::key::adminLogin),
+                              state.admin_login.alpha(), ready);
 
-    const rect box =
-        engine::ui::panel_box(frame, {
-                                         .width = login_modal_width,
-                                         .height = login_modal_height,
-                                         .margin = play_modal_margin,
-                                     });
-
-    const rect area = dialog_panel(
-        frame, box, engine::i18n::tr(engine::i18n::key::adminLogin), opacity);
+    const float opacity = shell.alpha();
+    const rect area = shell.content();
 
     const row_boxes row = split_row(area, area.y + row_gap);
 
@@ -109,22 +108,20 @@ void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
 
 void draw_broadcast_modal(core::state &game, frame_state &frame,
                           play_state &state, bool open) {
-    const float opacity = state.broadcast.alpha();
-
     const bool ready = open && state.broadcast.revealed();
 
-    const engine::ui::modal_scope guard{frame, opacity, !ready};
+    const dialog_window shell(
+        frame,
+        {
+            .width = broadcast_modal_width,
+            .height = broadcast_modal_height,
+            .margin = play_modal_margin,
+        },
+        engine::i18n::tr(engine::i18n::key::adminBroadcastTitle),
+        state.broadcast.alpha(), ready);
 
-    const rect box =
-        engine::ui::panel_box(frame, {
-                                         .width = broadcast_modal_width,
-                                         .height = broadcast_modal_height,
-                                         .margin = play_modal_margin,
-                                     });
-
-    const rect area = dialog_panel(
-        frame, box, engine::i18n::tr(engine::i18n::key::adminBroadcastTitle),
-        opacity);
+    const float opacity = shell.alpha();
+    const rect area = shell.content();
 
     const row_boxes row = split_row(area, area.y + row_gap);
 
@@ -181,12 +178,6 @@ void draw_broadcast_modal(core::state &game, frame_state &frame,
 
 void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
                      bool open) {
-    const float opacity = state.kick.alpha();
-
-    const bool ready = open && state.kick.revealed();
-
-    const engine::ui::modal_scope guard{frame, opacity, !ready};
-
     const play::room *room_ptr = core::active_play_room(game);
 
     if (room_ptr == nullptr) {
@@ -194,6 +185,8 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
     }
 
     const play::room &room = *room_ptr;
+
+    const bool ready = open && state.kick.revealed();
 
     const auto listed = static_cast<std::size_t>(
         std::ranges::count_if(room.players, play_listed_player));
@@ -216,16 +209,18 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
     // The authored width is the ideal: a viewport narrower than it takes the
     // panel's own measure, because an unclamped 640dp panel puts the Kick
     // column of a phone held upright off screen.
-    const rect box =
-        engine::ui::panel_box(frame, {
-                                         .width = kick_modal_width,
-                                         .height = height,
-                                         .margin = play_modal_margin,
-                                     });
+    const dialog_window shell(
+        frame,
+        {
+            .width = kick_modal_width,
+            .height = height,
+            .margin = play_modal_margin,
+        },
+        engine::i18n::tr(engine::i18n::key::adminKickPlayer),
+        state.kick.alpha(), ready);
 
-    const rect area = dialog_panel(
-        frame, box, engine::i18n::tr(engine::i18n::key::adminKickPlayer),
-        opacity);
+    const float opacity = shell.alpha();
+    const rect area = shell.content();
 
     const float top = area.y + table_gap;
 
@@ -253,18 +248,11 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
     // panel pays for it out of the text columns, which elide.
     const float action_width = std::max(kick_width, content_width * 0.16F);
 
-    const float text_width = content_width - action_width;
-
-    const float player_width = text_width * 0.4286F;
-    const float character_width = text_width * 0.3810F;
-    const float ping_width = text_width - player_width - character_width;
-
-    const std::array<float, 4> widths{
-        player_width,
-        character_width,
-        ping_width,
-        action_width,
-    };
+    const std::array<float, 4> widths = player_table_columns({
+        .row = content_width,
+        .action = action_width,
+        .include_action = true,
+    });
 
     const rect head{
         .x = area.x,
@@ -283,13 +271,6 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
     draw_table_head(frame, head,
                     {.labels = labels, .widths = widths, .left_count = 3},
                     opacity);
-
-    text_style style = engine::ui::make_text_style(
-        engine::ui::theme::body_size,
-        engine::ui::theme::body_text.scaled_alpha(opacity), text_align::Left,
-        table_row_height);
-
-    style.ellipsis = true;
 
     // The offset is cleared by `reset_hidden_scrolls` in the panel pass, which
     // waits for the fade to leave the screen instead of snapping a list the
@@ -315,35 +296,21 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
             .h = table_row_height,
         };
 
-        frame.text->draw(
-            *frame.draw, display_player_name(player),
-            {.x = row.x, .y = row.y, .w = player_width, .h = row.h}, style);
-
-        frame.text->draw(*frame.draw, display_character_name(player),
-                         {
-                             .x = row.x + player_width,
-                             .y = row.y,
-                             .w = character_width,
-                             .h = row.h,
-                         },
-                         style);
-
-        frame.text->draw(*frame.draw,
-                         ping_text(player.info.ping, state.ping_text),
-                         {
-                             .x = row.x + player_width + character_width,
-                             .y = row.y,
-                             .w = ping_width,
-                             .h = row.h,
-                         },
-                         style);
+        draw_player_row(
+            frame, row, widths,
+            {
+                .player = display_player_name(player),
+                .character = display_character_name(player),
+                .ping = ping_text(player.info.ping, state.ping_text),
+            },
+            opacity);
 
         button_style kick_style;
         kick_style.font_size = kick_button_size;
         kick_style.alpha = opacity;
 
         const rect kick_box{
-            .x = row.x + content_width - kick_width,
+            .x = row.right() - kick_width,
             .y = row.y + ((table_row_height - kick_button_height) * 0.5F),
             .w = kick_width,
             .h = kick_button_height,

@@ -1,9 +1,12 @@
 #include "manotete/engine/ui/text_area_mapping.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/ui/text_layout.h"
@@ -11,7 +14,9 @@
 
 namespace manotete::engine::ui::text_detail {
 using core::utf8_codepoint;
+using core::utf8_codepoints_before;
 using core::utf8_decode;
+using core::utf8_next;
 using core::utf8_previous;
 
 std::size_t row_at_y(const text_layout &layout, const row_grid &grid, float y) {
@@ -123,6 +128,43 @@ std::pair<std::size_t, std::size_t> word_at(const text_layout &layout,
 
     return {text_offset_at(layout, run, {.row = position.row, .column = begin}),
             text_offset_at(layout, run, {.row = position.row, .column = end})};
+}
+
+std::vector<row_byte_span> row_byte_spans(const text_layout &layout,
+                                          std::string_view text) {
+    const std::size_t rows =
+        std::min(layout.lines.size(), layout.line_starts.size());
+
+    std::vector<row_byte_span> spans(layout.lines.size());
+
+    if (rows == 0) {
+        return spans;
+    }
+
+    std::size_t cursor = 0;
+    std::size_t index = 0;
+
+    const auto walk_to = [&text, &cursor, &index](std::size_t target) {
+        while (index < target && cursor < text.size()) {
+            cursor = utf8_next(text, cursor);
+            ++index;
+        }
+
+        return cursor;
+    };
+
+    for (std::size_t row = 0; row < spans.size(); ++row) {
+        const std::size_t source = std::min(row, rows - 1);
+        const std::string &line = layout.lines.at(source);
+        const std::size_t start = layout.line_starts.at(source);
+
+        spans.at(row).begin = walk_to(start);
+
+        spans.at(row).end =
+            walk_to(start + utf8_codepoints_before(line, line.size()));
+    }
+
+    return spans;
 }
 
 caret_spot caret_spot_of(text_engine &engine, const text_layout &layout,

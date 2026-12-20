@@ -525,6 +525,75 @@ constexpr std::size_t raw_chunk = 16384;
 Bytef *writable_input(core::const_byte_span source) {
     return std::bit_cast<Bytef *>(std::bit_cast<std::uintptr_t>(source.data()));
 }
+
+/// One raw zlib transfer: the stream, its single output window and the input
+/// wiring both directions share, so inflate and deflate keep the same chunk
+/// size and zlib always shuts down through the destructor.
+struct raw_zlib {
+    raw_zlib() = default;
+
+    raw_zlib(const raw_zlib &) = delete;
+    raw_zlib &operator=(const raw_zlib &) = delete;
+    raw_zlib(raw_zlib &&) = delete;
+    raw_zlib &operator=(raw_zlib &&) = delete;
+
+    ~raw_zlib() {
+        if (!started) {
+            return;
+        }
+
+        if (deflating) {
+            deflateEnd(&stream);
+        } else {
+            inflateEnd(&stream);
+        }
+    }
+
+    bool start_inflate(core::const_byte_span source) {
+        if (inflateInit2(&stream, -MAX_WBITS) != Z_OK) {
+            return false;
+        }
+
+        started = true;
+        attach(source);
+        return true;
+    }
+
+    bool start_deflate(core::const_byte_span source) {
+        if (deflateInit2(&stream, Z_BEST_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8,
+                         Z_DEFAULT_STRATEGY) != Z_OK) {
+            return false;
+        }
+
+        deflating = true;
+        started = true;
+        attach(source);
+        return true;
+    }
+
+    /// Runs one zlib step into the output window and reports how many bytes it
+    /// produced beside the returned status.
+    int step(int flush, std::size_t &produced) {
+        stream.next_out = chunk.data();
+        stream.avail_out = static_cast<uInt>(chunk.size());
+
+        const int status =
+            deflating ? deflate(&stream, flush) : inflate(&stream, flush);
+
+        produced = chunk.size() - stream.avail_out;
+        return status;
+    }
+
+    void attach(core::const_byte_span source) {
+        stream.next_in = writable_input(source);
+        stream.avail_in = static_cast<uInt>(source.size());
+    }
+
+    z_stream stream{};
+    std::array<std::uint8_t, raw_chunk> chunk{};
+    bool deflating = false;
+    bool started = false;
+};
 } // namespace
 
 bool raw_inflate(core::const_byte_span source, std::size_t expected_size,
@@ -536,91 +605,66 @@ bool raw_inflate(core::const_byte_span source, std::size_t expected_size,
     }
 
     out.reserve(expected_size);
+    raw_zlib pump;
 
-    z_stream stream{};
-
-    if (inflateInit2(&stream, -MAX_WBITS) != Z_OK) {
+    if (!pump.start_inflate(source)) {
         return false;
     }
 
-    std::array<std::uint8_t, raw_chunk> chunk{};
-    stream.next_in = writable_input(source);
-    stream.avail_in = static_cast<uInt>(source.size());
-
-    bool ok = true;
     bool finished = false;
 
     while (!finished) {
-        stream.next_out = chunk.data();
-        stream.avail_out = static_cast<uInt>(chunk.size());
-
-        const int status = inflate(&stream, Z_NO_FLUSH);
+        std::size_t produced = 0;
+        const int status = pump.step(Z_NO_FLUSH, produced);
 
         if (status != Z_OK && status != Z_STREAM_END) {
-            ok = false;
-            break;
+            return false;
         }
-
-        const std::size_t produced = chunk.size() - stream.avail_out;
 
         if (out.size() + produced > expected_size) {
-            ok = false;
-            break;
+            return false;
         }
 
-        out.insert(out.end(), chunk.begin(),
-                   chunk.begin() + static_cast<std::ptrdiff_t>(produced));
+        const std::span<const std::uint8_t> window =
+            std::span{pump.chunk.data(), produced};
+
+        out.insert(out.end(), window.begin(), window.end());
 
         finished = status == Z_STREAM_END;
 
-        if (!finished && stream.avail_in == 0 && stream.avail_out > 0) {
-            ok = false;
-            break;
+        if (!finished && pump.stream.avail_in == 0 &&
+            pump.stream.avail_out > 0) {
+            return false;
         }
     }
 
-    inflateEnd(&stream);
-
-    return ok && finished && out.size() == expected_size;
+    return out.size() == expected_size;
 }
 
 bool raw_deflate(core::const_byte_span source, std::vector<std::uint8_t> &out) {
     out.clear();
+    raw_zlib pump;
 
-    z_stream stream{};
-
-    if (deflateInit2(&stream, Z_BEST_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8,
-                     Z_DEFAULT_STRATEGY) != Z_OK) {
+    if (!pump.start_deflate(source)) {
         return false;
     }
 
-    std::array<std::uint8_t, raw_chunk> chunk{};
-    stream.next_in = writable_input(source);
-    stream.avail_in = static_cast<uInt>(source.size());
-
-    bool ok = true;
-    bool finished = false;
-
-    while (!finished) {
-        stream.next_out = chunk.data();
-        stream.avail_out = static_cast<uInt>(chunk.size());
-
-        const int status = deflate(&stream, Z_FINISH);
+    for (;;) {
+        std::size_t produced = 0;
+        const int status = pump.step(Z_FINISH, produced);
 
         if (status != Z_OK && status != Z_BUF_ERROR && status != Z_STREAM_END) {
-            ok = false;
-            break;
+            return false;
         }
 
-        out.insert(out.end(), chunk.begin(),
-                   chunk.begin() + static_cast<std::ptrdiff_t>(
-                                       chunk.size() - stream.avail_out));
+        const std::span<const std::uint8_t> window =
+            std::span{pump.chunk.data(), produced};
 
-        finished = status == Z_STREAM_END;
+        out.insert(out.end(), window.begin(), window.end());
+
+        if (status == Z_STREAM_END) {
+            return true;
+        }
     }
-
-    deflateEnd(&stream);
-
-    return ok && finished;
 }
 } // namespace manotete::engine::platform::archive

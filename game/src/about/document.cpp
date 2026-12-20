@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -16,6 +15,7 @@
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/platform/archive.h"
 #include "manotete/game/about/licenses_embedded.h"
+#include "manotete/game/core/byte_cast.h"
 
 namespace manotete::game::about {
 namespace {
@@ -61,12 +61,11 @@ void append_folded(std::string &out, std::string_view text) {
         if (decoded.code < 0x80U) {
             out.push_back(static_cast<char>(decoded.code));
         } else {
-            const auto found = std::ranges::find_if(
-                glyph_folds, [decoded](const glyph_fold &fold) {
-                    return fold.from == decoded.code;
-                });
+            const auto found = std::ranges::lower_bound(
+                glyph_folds, decoded.code, {}, &glyph_fold::from);
 
-            if (found != std::ranges::end(glyph_folds)) {
+            if (found != std::ranges::end(glyph_folds) &&
+                found->from == decoded.code) {
                 out.append(found->to);
             }
         }
@@ -364,8 +363,7 @@ struct embedded_documents {
                                                          entry->raw_size);
 
         return std::string_view{
-            std::bit_cast<const char *>(
-                std::bit_cast<std::uintptr_t>(slice.data())),
+            core::as_chars(slice.data()),
             slice.size(),
         };
     }

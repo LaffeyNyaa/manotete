@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <iterator>
 #include <memory>
@@ -25,10 +26,12 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/export_result.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/interactivity_scope.h"
+#include "manotete/game/ui/label_cache.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_export_layout.h"
@@ -63,7 +66,7 @@ constexpr float path_gap = 8.0F;
 constexpr float path_text_inset = 10.0F;
 
 /// Three control rows with one gap between each and above the footer.
-const float settings_height =
+constexpr float settings_height =
     dialog_content_top + row_gap + (3.0F * (engine::ui::row_height + row_gap)) +
     footer_gap + engine::ui::theme::modal_footer_height + dialog_padding +
     engine::ui::theme::stroke;
@@ -110,26 +113,28 @@ std::string default_path(core::state &game) {
         {.directory = export_root(game), .name = name + ".mp4"});
 }
 
-/// The option labels depend only on the language, so a dialog drawn every frame
-/// formats them once per language instead of nine times per frame. The cached
-/// language view points into the embedded locale table, which outlives the
-/// dialog.
-struct option_labels {
-    std::string_view language;
-    std::vector<std::string> resolutions;
-    std::vector<std::string> frame_rates;
-};
-
 /// Holds the formatted labels because the dialog reads them on every frame.
 struct option_label_cache {
-    const option_labels &labels() {
-        const std::string_view language = engine::i18n::language();
+    struct option_labels {
+        std::uint64_t key = 0;
+        std::vector<std::string> resolutions;
+        std::vector<std::string> frame_rates;
+    };
 
-        if (cached.language == language && !cached.resolutions.empty()) {
+    static option_label_cache &instance() {
+        static option_label_cache cache;
+        return cache;
+    }
+
+    const option_labels &labels() {
+        const std::uint64_t key =
+            label_key_text(label_key_seed(), engine::i18n::language());
+
+        if (key == cached.key && !cached.resolutions.empty()) {
             return cached;
         }
 
-        cached.language = language;
+        cached.key = key;
         cached.resolutions.clear();
         cached.frame_rates.clear();
         cached.resolutions.reserve(resolution_count);
@@ -154,9 +159,8 @@ struct option_label_cache {
     option_labels cached;
 };
 
-const option_labels &labels() {
-    static option_label_cache instance;
-    return instance.labels();
+const option_label_cache::option_labels &labels() {
+    return option_label_cache::instance().labels();
 }
 
 /// Whether the chosen target already exists on disk; a content URI only
@@ -509,19 +513,21 @@ void draw_settings(core::state &game) {
     const bool interactive = session.settings.settled() &&
                              session.settings.target > 0.0F && !prompt_shown;
 
-    const rect panel{
-        .x = (static_cast<float>(frame.dp_width) - settings_width) * 0.5F,
-        .y = (static_cast<float>(frame.dp_height) - settings_height) * 0.5F,
-        .w = settings_width,
-        .h = settings_height,
-    };
-
-    engine::ui::modal_backdrop(frame, opacity);
-
-    const rect content = dialog_panel(
-        frame, panel, engine::i18n::tr(key::videoExportSettings), opacity);
-
     {
+        // The shell ends with this scope so the overwrite prompt drawn below
+        // keeps whatever interactivity the screen had before the dialog.
+        const dialog_window shell{frame,
+                                  {
+                                      .width = settings_width,
+                                      .height = settings_height,
+                                      .margin = 0.0F,
+                                  },
+                                  engine::i18n::tr(key::videoExportSettings),
+                                  opacity,
+                                  interactive};
+
+        const rect content = shell.content();
+
         interactivity_scope scope(frame, interactive);
 
         panel_block block(frame);

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <exception>
 #include <iterator>
 #include <optional>
 #include <span>
@@ -165,8 +166,11 @@ struct fallback_search {
 };
 
 SDL_EnumerationResult visit_fallback(void *userdata, const char *directory,
-                                     const char *name) {
-    auto *search = static_cast<fallback_search *>(userdata);
+                                     const char *name);
+
+SDL_EnumerationResult visit_fallback_entry(fallback_search *search,
+                                           const char *directory,
+                                           const char *name) {
     const std::string_view entry{name};
 
     if (!entry.empty() && entry.front() == '.') {
@@ -210,6 +214,21 @@ SDL_EnumerationResult visit_fallback(void *userdata, const char *directory,
     }
 
     return *search->best_score >= 7 ? SDL_ENUM_SUCCESS : SDL_ENUM_CONTINUE;
+}
+
+/// SDL enumerates through this C callback, so an exception must not unwind
+/// through the library; a failed entry just lets the search continue.
+SDL_EnumerationResult visit_fallback(void *userdata, const char *directory,
+                                     const char *name) {
+    auto *search = static_cast<fallback_search *>(userdata);
+
+    try {
+        return visit_fallback_entry(search, directory, name);
+    } catch (const std::exception &) {
+        return SDL_ENUM_CONTINUE;
+    } catch (...) {
+        return SDL_ENUM_CONTINUE;
+    }
 }
 
 std::optional<std::string> find_fallback(FT_Library library) {

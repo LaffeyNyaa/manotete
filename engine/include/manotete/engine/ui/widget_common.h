@@ -2,11 +2,13 @@
 #define MANOTETE_ENGINE_UI_WIDGET_COMMON_H
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
@@ -18,6 +20,12 @@ namespace widget_detail {
 inline constexpr float hover_speed = 8.0F;
 inline constexpr float press_speed = 14.0F;
 inline constexpr float enable_speed = 6.5F;
+
+/// How fast the painted offset chases the wheel target, and how close it has to
+/// get before it snaps instead of easing a remaining sliver forever.
+inline constexpr float scroll_rate = 22.0F;
+
+inline constexpr float scroll_snap = 0.05F;
 
 /// How far each eased control state has reached, all in [0, 1].
 struct state_shares {
@@ -65,10 +73,34 @@ color with_state(const color &base, const color &hover, const color &press,
 float approach_select(frame_state &frame, widget_state &state, bool selected,
                       float speed = hover_speed);
 
+/// Eases a control's hover share toward whether the pointer is over it, at the
+/// shared hover speed, so every hoverable surface glides alike.
+void approach_hover(frame_state &frame, widget_state &state, bool hot);
+
 /// Eases the hover and drag shares a scrollbar thumb paints its color with, so
 /// the thumb glides between its idle, hover and grabbed tints.
 void approach_bar(frame_state &frame, widget_state &state, bool hot,
                   bool dragging);
+
+/// Where a scrollbar's surface is scrolled to and how faint the bar paints.
+struct scrollbar_view {
+    float offset = 0.0F;
+    float alpha = 1.0F;
+};
+
+/// Whether the pointer sits in a scrollbar's hit band of a surface that takes
+/// input this frame; a disabled editor keeps its bar inert while still painting
+/// it.
+bool scrollbar_hot(const frame_state &frame, const scroll_metrics &metrics,
+                   bool enabled = true);
+
+/// Paints a surface's scrollbar through the one shared path: it eases the
+/// thumb's hover and drag tints from the surface's state and paints the track
+/// and thumb, so a dropdown, a scroll region and the text area's own bar never
+/// drift apart.
+void draw_scrollbar(frame_state &frame, widget_state &state,
+                    const scroll_metrics &metrics, const scrollbar_view &view,
+                    bool enabled = true);
 
 void draw_text(frame_state &frame, const rect &box, std::string_view text,
                const text_style &style);
@@ -130,6 +162,30 @@ std::string strip_carriage_returns(std::string_view text);
 
 /// Selects the whole text.
 void select_all(std::string_view text, widget_state &state);
+
+/// Deletes the selection, or the code point before the caret; reports whether
+/// the text changed, so every editor's Backspace shares one rule.
+bool erase_backward(std::string &text, widget_state &state);
+
+/// Deletes the selection, or the code point after the caret; reports whether
+/// the text changed, so every editor's Delete shares one rule.
+bool erase_forward(std::string &text, widget_state &state);
+
+/// The editing shortcut a key press asks for; the single-line field and the
+/// multi-line area read the same keys, so Ctrl+A/C/X/V behave alike in both.
+enum class edit_command : std::uint8_t {
+    None,
+    SelectAll,
+    Copy,
+    Cut,
+    Paste,
+    Undo,
+    Redo,
+};
+
+/// The command `key` names, or None when Ctrl is not held or the key names no
+/// command, so the same key still types normally.
+edit_command edit_command_of(const key_event &key);
 
 /// Gives a text field the focus and the press it just took, leaving the caller
 /// to resolve the offset the pointer landed on.

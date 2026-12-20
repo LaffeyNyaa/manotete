@@ -34,7 +34,15 @@ bool cancel_trampoline(void *userdata) {
     const auto *cancelled =
         static_cast<const std::function<bool()> *>(userdata);
 
-    return cancelled != nullptr ? (*cancelled)() : false;
+    if (cancelled == nullptr) {
+        return false;
+    }
+
+    try {
+        return (*cancelled)();
+    } catch (...) {
+        return false;
+    }
 }
 
 void *cancel_userdata(std::function<bool()> &cancelled) { return &cancelled; }

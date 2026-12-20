@@ -4,7 +4,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -12,11 +11,10 @@
 #include <vector>
 
 #include "manotete/game/data/script.h"
+#include "manotete/game/data/store.h"
 #include "manotete/game/data/tone.h"
 
 namespace manotete::game::data {
-class store;
-
 inline constexpr std::size_t name_capacity = 64;
 
 /// A stored entity's id is its display name, so both share one size.
@@ -254,105 +252,6 @@ struct startup_renames {
 struct map_scene_ref {
     std::size_t map = 0;
     std::size_t scene = 0;
-};
-
-/// Owns the characters, maps and scripts stored under the user directory.
-class store {
-  public:
-    /// Loads the whole library; throws std::runtime_error on failure.
-    explicit store(const std::string &user_dir);
-
-    ~store();
-
-    store(const store &) = delete;
-    store &operator=(const store &) = delete;
-    store(store &&) = delete;
-    store &operator=(store &&) = delete;
-
-    [[nodiscard]] const std::string &user_dir() const;
-
-    /// The loaded characters, modifiable in place.
-    std::vector<character> &characters();
-
-    [[nodiscard]] const std::vector<character> &characters() const;
-
-    /// The loaded maps, modifiable in place.
-    std::vector<map> &maps();
-
-    [[nodiscard]] const std::vector<map> &maps() const;
-
-    /// The loaded scripts, modifiable in place.
-    std::vector<script_document> &scripts();
-
-    [[nodiscard]] const std::vector<script_document> &scripts() const;
-
-    character &character_create();
-
-    /// Writes the character next to its assets; false when the file cannot be
-    /// written.
-    [[nodiscard]] bool character_save(const character &character) const;
-
-    /// Deletes the character and its folder; false when the folder cannot be
-    /// removed, which keeps the character in the list.
-    bool character_delete(std::size_t index);
-
-    map &map_create();
-
-    /// Writes the map next to its assets; false when the file cannot be
-    /// written.
-    [[nodiscard]] bool map_save(const map &map) const;
-
-    /// Deletes the map and its folder, unbinding every script that used it;
-    /// false when the folder cannot be removed.
-    bool map_delete(std::size_t index);
-
-    /// Removes a map scene and follows through to the scripts bound to that
-    /// map: an entry pointing at the removed scene loses its binding and later
-    /// scenes shift down. false when the map or a script cannot be written.
-    bool map_scene_remove(const map_scene_ref &ref);
-
-    /// Whether another character already carries this name; `except_id` names
-    /// the character itself, which never counts against its own name.
-    [[nodiscard]] bool
-    character_name_taken(std::string_view name,
-                         std::string_view except_id = {}) const;
-
-    /// Whether another map already carries this name; `except_id` names the map
-    /// itself, which never counts against its own name.
-    [[nodiscard]] bool map_name_taken(std::string_view name,
-                                      std::string_view except_id = {}) const;
-
-    /// Reloads one character from disk, keeping its position when present.
-    std::optional<std::size_t> character_reload(const std::string &id);
-
-    /// Reloads one map from disk, keeping its position when present.
-    std::optional<std::size_t> map_reload(const std::string &id);
-
-    /// Creates a script whose id and folder use `name`, already validated and
-    /// unique.
-    script_document &script_create(const std::string &name);
-
-    /// Writes the script next to its voices; false when the file cannot be
-    /// written.
-    [[nodiscard]] bool script_save(const script_document &script) const;
-
-    /// Deletes the script and its folder; false when the folder cannot be
-    /// removed, which keeps the script in the list.
-    bool script_delete(std::size_t index);
-
-    /// Character folders that the load renamed to their display names.
-    [[nodiscard]] const startup_renames &load_renames() const;
-
-    /// Resolves a relative asset path under the user directory.
-    [[nodiscard]] std::string path(const std::string &relative) const;
-
-    [[nodiscard]] std::string character_dir(const character &character) const;
-    [[nodiscard]] std::string map_dir(const map &map) const;
-    [[nodiscard]] std::string script_dir(const script_document &script) const;
-
-  private:
-    struct impl;
-    std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::data
 

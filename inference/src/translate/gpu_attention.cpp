@@ -3,8 +3,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
 
 #include "manotete/inference/gpu/device.h"
+#include "manotete/inference/log.h"
+#include "manotete/inference/session.h"
 #include "manotete/inference/translate/gpu_pipeline_internal.h"
 
 namespace manotete::inference::translate {
@@ -174,9 +177,28 @@ void attention_mix(gpu::device &device, const model_view &model,
         static_cast<std::size_t>(rows) * hidden * sizeof(float),
         gpu::buffer_owner::Translation);
 
-    const gpu::buffer_id scores = device.arena_alloc(
-        static_cast<std::size_t>(n_head) * seq * max_seq * sizeof(float),
-        gpu::buffer_owner::Translation);
+    // The plain attention kernel indexes its scratch as [head, query, max_seq],
+    // so one buffer serves every layer of the pass.
+    if (pass.scores == 0) {
+        const std::size_t scores_bytes =
+            static_cast<std::size_t>(n_head) * seq * max_seq * sizeof(float);
+
+        if (scores_bytes > translation_compute_bytes) {
+            manotete::inference::log_record(
+                manotete_log_level::Error, manotete_log_stage::ArenaOverflow,
+                static_cast<std::int64_t>(scores_bytes),
+                static_cast<std::int64_t>(device.arena_allocated_bytes()),
+                static_cast<std::int64_t>(translation_compute_bytes));
+
+            throw std::runtime_error(
+                "attention scores exceed the compute budget");
+        }
+
+        pass.scores =
+            device.arena_alloc(scores_bytes, gpu::buffer_owner::Translation);
+    }
+
+    const gpu::buffer_id scores = pass.scores;
 
     {
         gpu::param_block params{};

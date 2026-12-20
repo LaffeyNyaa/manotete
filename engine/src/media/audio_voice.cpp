@@ -22,7 +22,7 @@ namespace {
 /// The int16 and float voice normalizers share this so their loudness rules
 /// cannot drift apart.
 float limit_voice_sample(float value) {
-    const float headroom = 1.0F - voice_clip_knee;
+    constexpr float headroom = 1.0F - voice_clip_knee;
 
     const float magnitude = std::fabs(value);
 
@@ -48,7 +48,7 @@ float pcm16_rms(const std::int16_t *samples, std::size_t count) {
         return 0.0F;
     }
 
-    const float scale = 32767.0F;
+    constexpr float scale = 32767.0F;
     const std::span<const std::int16_t> view{samples, count};
     double sum_squares = 0.0;
 
@@ -62,7 +62,7 @@ float pcm16_rms(const std::int16_t *samples, std::size_t count) {
 }
 
 void apply_loudness_gain(std::span<std::int16_t> samples, float gain) {
-    const float scale = 32767.0F;
+    constexpr float scale = 32767.0F;
 
     for (std::int16_t &sample : samples) {
         const float value =

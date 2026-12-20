@@ -1,10 +1,16 @@
 #include "manotete/game/ui/stage_sprite_layout.h"
 
 #include <cstdint>
+#include <string_view>
+#include <utility>
 
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/types.h"
+#include "manotete/game/assets/cache.h"
+#include "manotete/game/core/state.h"
+#include "manotete/game/editor/editor.h"
 #include "manotete/game/play/stage_motion.h"
+#include "manotete/game/ui/play_view.h"
 
 namespace manotete::game::ui {
 namespace {
@@ -14,6 +20,38 @@ constexpr engine::ui::color sprite_blend_tint{
     .b = 255,
     .a = 255,
 };
+
+bool stage_image_ready(const stage_image &image) {
+    return image.texture != engine::gpu::texture_none && image.width > 0.0F &&
+           image.height > 0.0F;
+}
+
+bool resolve_texture_image(core::state &game, engine::gpu::texture_id texture,
+                           stage_image &image) {
+    if (texture == engine::gpu::texture_none) {
+        image = {};
+        return false;
+    }
+
+    if (image.texture == texture) {
+        return stage_image_ready(image);
+    }
+
+    const std::pair<int, int> size = game.gpu->texture_size(texture);
+
+    if (size.first <= 0 || size.second <= 0) {
+        image = {};
+        return false;
+    }
+
+    image = {
+        .texture = texture,
+        .width = static_cast<float>(size.first),
+        .height = static_cast<float>(size.second),
+    };
+
+    return true;
+}
 
 /// The ratio a sprite box is sized by; a side with no size yet counts as
 /// square, since nothing of it reaches the screen.
@@ -105,5 +143,67 @@ void stage_sprite_change(engine::ui::draw_list *draw,
                     sprites.previous),
         sprite_face(viewport, later, sprites.current_humanoid, sprites.current),
         style, sprites.fade);
+}
+
+bool resolve_stage_image(core::state &game, std::string_view path,
+                         stage_image &image) {
+    if (path.empty() || game.assets == nullptr || game.gpu == nullptr) {
+        image = {};
+        return false;
+    }
+
+    return resolve_texture_image(game, game.assets->texture(path), image);
+}
+
+bool resolve_editor_stage_image(core::state &game, std::string_view path,
+                                stage_image &image) {
+    if (path.empty() || game.assets == nullptr || game.gpu == nullptr) {
+        image = {};
+        return false;
+    }
+
+    return resolve_texture_image(game, editor::resolve_texture(game, path),
+                                 image);
+}
+
+void draw_stage_background(engine::ui::draw_list *draw,
+                           const engine::ui::rect &viewport,
+                           const stage_image &background) {
+    if (!stage_image_ready(background)) {
+        return;
+    }
+
+    engine::ui::image_style style;
+    style.cover = true;
+
+    draw->image(background.texture, viewport, style,
+                background.width / background.height);
+}
+
+stage_sprite_pair make_sprite_pair(const sprite_change &change) {
+    const bool previous_ready =
+        change.previous != nullptr && stage_image_ready(*change.previous);
+
+    const bool current_ready =
+        change.current != nullptr && stage_image_ready(*change.current);
+
+    return {
+        .previous = previous_ready ? change.previous->texture
+                                   : engine::gpu::texture_none,
+        .current =
+            current_ready ? change.current->texture : engine::gpu::texture_none,
+        .previous_width =
+            change.previous != nullptr ? change.previous->width : 0.0F,
+        .previous_height =
+            change.previous != nullptr ? change.previous->height : 0.0F,
+        .current_width =
+            change.current != nullptr ? change.current->width : 0.0F,
+        .current_height =
+            change.current != nullptr ? change.current->height : 0.0F,
+        .paint = change.paint,
+        .previous_humanoid = change.previous_humanoid,
+        .current_humanoid = change.current_humanoid,
+        .fade = change.fade,
+    };
 }
 } // namespace manotete::game::ui

@@ -8,6 +8,7 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/online_config_fields.h"
@@ -29,6 +30,38 @@ namespace theme = engine::ui::theme;
 /// click share one rule.
 bool delete_all_enabled(const fields::voices &value) {
     return !fields::busy(value) && !value.ids->empty();
+}
+
+/// The confirmation modal of deleting every cloned voice, drawn above the
+/// voice list once its own fade has begun.
+void draw_delete_all_confirm(frame_state &frame, core::state &game,
+                             online_api_state &state, std::string_view screen,
+                             online_voices_modal &voices) {
+    if (voices.confirm_fade <= 0.0F) {
+        return;
+    }
+
+    const bool interactive =
+        voices.confirm_open && voices.confirm_fade >= 1.0F && settled(voices);
+
+    const card_dialog_action action =
+        draw_package_modal(frame, voices.confirm_fade, interactive,
+                           i18n::tr(i18n::key::roomVoiceDeleteAllTitle),
+                           i18n::tr(i18n::key::roomVoiceDeleteAllConfirm),
+                           i18n::tr(i18n::key::commonDelete), true, true);
+
+    if (!interactive) {
+        return;
+    }
+
+    if (action == card_dialog_action::Confirm ||
+        action == card_dialog_action::Cancel) {
+        voices.confirm_open = false;
+    }
+
+    if (action == card_dialog_action::Confirm) {
+        fields::remove_all(game, voices_of(state, screen));
+    }
 }
 } // namespace
 
@@ -59,25 +92,24 @@ void draw_voices_window(frame_state &frame, core::state &game,
             return;
         }
 
-        const float opacity = engine::ui::modal_alpha(voices.fade);
         const fields::voices voice_fields = voices_of(state, screen);
 
         const bool confirm_active =
             voices.confirm_open || voices.confirm_fade > 0.0F;
 
-        std::optional<engine::ui::modal_scope> guard;
+        std::optional<dialog_window> shell;
 
-        guard.emplace(frame, opacity, !settled(voices) || confirm_active);
+        shell.emplace(frame,
+                      dialog_shape{
+                          .width = fields::voice_panel_width,
+                          .height = height,
+                          .margin = modal_margin,
+                      },
+                      i18n::tr(i18n::key::roomClonedVoices), voices.fade,
+                      settled(voices) && !confirm_active);
 
-        const rect panel =
-            engine::ui::panel_box(frame, {
-                                             .width = fields::voice_panel_width,
-                                             .height = height,
-                                             .margin = modal_margin,
-                                         });
-
-        const rect content = dialog_panel(
-            frame, panel, i18n::tr(i18n::key::roomClonedVoices), opacity);
+        const float opacity = shell->alpha();
+        const rect content = shell->content();
 
         const std::string_view delete_all_text =
             i18n::tr(i18n::key::roomVoiceDeleteAll);
@@ -169,33 +201,9 @@ void draw_voices_window(frame_state &frame, core::state &game,
             begin_close(voices);
         }
 
-        guard.reset();
+        shell.reset();
 
-        if (voices.confirm_fade <= 0.0F) {
-            return;
-        }
-
-        const bool interactive = voices.confirm_open &&
-                                 voices.confirm_fade >= 1.0F && settled(voices);
-
-        const card_dialog_action action =
-            draw_package_modal(frame, voices.confirm_fade, interactive,
-                               i18n::tr(i18n::key::roomVoiceDeleteAllTitle),
-                               i18n::tr(i18n::key::roomVoiceDeleteAllConfirm),
-                               i18n::tr(i18n::key::commonDelete), true, true);
-
-        if (!interactive) {
-            return;
-        }
-
-        if (action == card_dialog_action::Confirm ||
-            action == card_dialog_action::Cancel) {
-            voices.confirm_open = false;
-        }
-
-        if (action == card_dialog_action::Confirm) {
-            fields::remove_all(game, voices_of(state, screen));
-        }
+        draw_delete_all_confirm(frame, game, state, screen, voices);
     });
 }
 } // namespace manotete::game::ui

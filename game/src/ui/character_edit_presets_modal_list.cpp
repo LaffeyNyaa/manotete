@@ -17,6 +17,7 @@
 #include "manotete/game/ui/character_edit_presets_modal_internal.h"
 #include "manotete/game/ui/character_edit_presets_shared.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
@@ -99,34 +100,10 @@ rect draw_preset_list_buttons(core::state &game, frame_state &frame,
 bool draw_preset_row(frame_state &frame, const rect &row, std::size_t index,
                      std::string_view name, bool selected, float alpha,
                      bool ready) {
-    const engine::ui::corners row_radius =
-        engine::ui::uniform_corners(engine::ui::theme::control_radius);
-
     const widget_id row_id = widget_key("preset-row", index);
-    engine::ui::widget_state &state = frame.state(row_id);
 
-    const bool pressed =
-        engine::ui::pressable(frame, row_id, row, state, ready);
-
-    const float blend =
-        engine::ui::widget_detail::approach_select(frame, state, selected);
-
-    if (blend > 0.004F) {
-        frame.draw->fill_rounded(
-            row, engine::ui::theme::selected.scaled_alpha(alpha * blend),
-            row_radius);
-
-        frame.draw->stroke(
-            row, engine::ui::theme::border_strong.scaled_alpha(alpha * blend),
-            row_radius, engine::ui::theme::stroke);
-    }
-
-    if (state.hover > 0.004F) {
-        frame.draw->fill_rounded(
-            row,
-            engine::ui::theme::control_hover.scaled_alpha(alpha * state.hover),
-            row_radius);
-    }
+    const row_paint paint = list_row(
+        frame, row_id, row, {.selected = selected, .enabled = ready}, alpha);
 
     frame.draw->push_clip(row);
 
@@ -139,12 +116,12 @@ bool draw_preset_row(frame_state &frame, const rect &row, std::size_t index,
           },
           name, engine::ui::theme::body_size,
           engine::ui::mix(engine::ui::theme::body_text,
-                          engine::ui::theme::body_text_hover, blend)
+                          engine::ui::theme::body_text_hover, paint.blend)
               .scaled_alpha(alpha));
 
     frame.draw->pop_clip();
 
-    return pressed;
+    return paint.pressed;
 }
 } // namespace
 

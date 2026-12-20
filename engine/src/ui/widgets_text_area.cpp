@@ -2,7 +2,6 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -11,7 +10,6 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/anim.h"
-#include "manotete/engine/core/utf8.h"
 #include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_area_mapping.h"
 #include "manotete/engine/ui/text_area_session.h"
@@ -25,15 +23,11 @@ namespace manotete::engine::ui {
 using namespace widget_detail;
 
 namespace {
-using core::utf8_codepoint;
-using core::utf8_codepoints_before;
-using core::utf8_decode;
-using core::utf8_next;
-using core::utf8_previous;
-
 using text_detail::caret_spot;
 using text_detail::caret_spot_of;
 using text_detail::offset_at_pointer;
+using text_detail::row_byte_span;
+using text_detail::row_byte_spans;
 using text_detail::text_layout;
 using text_detail::text_offset_at;
 using text_detail::text_row_at;
@@ -45,60 +39,6 @@ constexpr std::size_t undo_limit = 50;
 
 /// Seconds within which a second press counts as a double click.
 constexpr float double_click_window = 0.35F;
-
-/// How fast the painted offset chases the wheel target, and how close it has to
-/// get before it snaps instead of easing a remaining sliver forever.
-constexpr float scroll_rate = 22.0F;
-
-constexpr float scroll_snap = 0.05F;
-
-/// The source bytes one visual row covers.
-struct row_byte_span {
-    std::size_t begin = 0;
-    std::size_t end = 0;
-};
-
-/// Resolves every row's source span in one walk over the run, because turning a
-/// row's recorded code point index into a byte offset by rescanning the run
-/// from its first byte makes painting a selection cost rows times the run
-/// length. A row never starts before the previous one ends, so the walk never
-/// has to go back.
-std::vector<row_byte_span> row_byte_spans(const text_layout &layout,
-                                          std::string_view text) {
-    const std::size_t rows =
-        std::min(layout.lines.size(), layout.line_starts.size());
-
-    std::vector<row_byte_span> spans(layout.lines.size());
-
-    if (rows == 0) {
-        return spans;
-    }
-
-    std::size_t cursor = 0;
-    std::size_t index = 0;
-
-    const auto walk_to = [&text, &cursor, &index](std::size_t target) {
-        while (index < target && cursor < text.size()) {
-            cursor = utf8_next(text, cursor);
-            ++index;
-        }
-
-        return cursor;
-    };
-
-    for (std::size_t row = 0; row < spans.size(); ++row) {
-        const std::size_t source = std::min(row, rows - 1);
-        const std::string &line = layout.lines.at(source);
-        const std::size_t start = layout.line_starts.at(source);
-
-        spans.at(row).begin = walk_to(start);
-
-        spans.at(row).end =
-            walk_to(start + utf8_codepoints_before(line, line.size()));
-    }
-
-    return spans;
-}
 } // namespace
 
 /// The layout of this frame's text at the area's width, read through the text
@@ -363,10 +303,7 @@ void handle_text_area_bar(text_area_session &session,
         bar.dragging = false;
     }
 
-    const bool bar_hot = frame.interactive && !frame.blocked &&
-                         session.enabled &&
-                         scrollbar_hit_rect(metrics, frame.touch.finger_down)
-                             .contains(frame.mouse);
+    const bool bar_hot = scrollbar_hot(frame, metrics, session.enabled);
 
     if (bar_hot && frame.mouse_pressed && frame.pressed_id == 0) {
         // The thumb owns the press under its own id, not the area's: every
@@ -467,8 +404,12 @@ void handle_text_area_scroll(text_area_session &session,
     if (std::fabs(state.scroll_shown - state.scroll) < scroll_snap) {
         state.scroll_shown = state.scroll;
     } else {
-        state.scroll_shown = engine::core::ease(
-            state.scroll_shown, state.scroll, frame.dt, scroll_rate);
+        state.scroll_shown =
+            engine::core::ease(state.scroll_shown, {
+                                                       .target = state.scroll,
+                                                       .delta_time = frame.dt,
+                                                       .rate = scroll_rate,
+                                                   });
     }
 }
 
@@ -487,7 +428,7 @@ void draw_text_area_rows(text_area_session &session,
                          const std::shared_ptr<const text_layout> &layout,
                          const caret_paint &paint) {
     frame_state &frame = (*session.frame);
-    const widget_state &state = (*session.state);
+    widget_state &state = (*session.state);
     const rect &content = session.content;
 
     if (paint.selecting) {
@@ -496,8 +437,12 @@ void draw_text_area_rows(text_area_session &session,
         const std::size_t begin = span.begin;
         const std::size_t end = span.end;
 
-        const std::vector<row_byte_span> spans =
-            row_byte_spans(*layout, (*session.text));
+        if (state.row_spans_layout != layout) {
+            state.row_spans = row_byte_spans(*layout, (*session.text));
+            state.row_spans_layout = layout;
+        }
+
+        const std::vector<row_byte_span> &spans = state.row_spans;
 
         float row_top = content.y - state.scroll_shown;
 
@@ -650,22 +595,13 @@ text_input_result text_area(frame_state &frame, widget_id id, const rect &box,
         scroll_metrics_for(session.content, layout->height);
 
     if (bar.maximum > 0.0F) {
-        const bool bar_hot = frame.interactive && !frame.blocked &&
-                             session.enabled &&
-                             scrollbar_hit_rect(bar, frame.touch.finger_down)
-                                 .contains(frame.mouse);
+        const scrollbar_view shown{
+            .offset = (*session.state).scroll_shown,
+            .alpha = session.alpha,
+        };
 
-        widget_state &bar_state = frame.state(text_area_bar_id(id));
-
-        approach_bar(frame, bar_state, bar_hot, bar_state.dragging);
-
-        paint_scrollbar(*frame.draw, bar,
-                        {
-                            .offset = (*session.state).scroll_shown,
-                            .alpha = session.alpha,
-                            .hover = bar_state.bar_hover,
-                            .drag = bar_state.bar_drag,
-                        });
+        draw_scrollbar(frame, frame.state(text_area_bar_id(id)), bar, shown,
+                       session.enabled);
     }
 
     if (session.result.changed) {

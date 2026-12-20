@@ -12,15 +12,32 @@ namespace manotete::tests {
 namespace {
 constexpr int temp_dir_attempts = 128;
 
+/// The engine behind the unique directory names, held in a state class so the
+/// suite's shared process keeps one seeded source instead of a bare static.
+struct name_source {
+    static name_source &instance();
+    int next();
+
+    std::mt19937 rng;
+};
+
+name_source &name_source::instance() {
+    static name_source source{std::mt19937{std::random_device{}()}};
+    return source;
+}
+
+int name_source::next() {
+    std::uniform_int_distribution<int> dist(0, 999999);
+    return dist(rng);
+}
+
 std::string create_temp_dir() {
     namespace fs = std::filesystem;
 
-    static std::mt19937 rng{std::random_device{}()};
-    std::uniform_int_distribution<int> dist(0, 999999);
-
     for (int attempt = 0; attempt < temp_dir_attempts; ++attempt) {
-        const fs::path base = fs::temp_directory_path() /
-                              ("manotete_test_" + std::to_string(dist(rng)));
+        const fs::path base =
+            fs::temp_directory_path() /
+            ("manotete_test_" + std::to_string(name_source::instance().next()));
 
         std::error_code error;
 
@@ -39,7 +56,6 @@ std::string create_temp_dir() {
 
 struct temp_dir::impl {
     std::string path;
-    bool cleanup_failed = false;
 };
 
 temp_dir::temp_dir() : impl_(std::make_unique<impl>()) {
@@ -49,10 +65,9 @@ temp_dir::temp_dir() : impl_(std::make_unique<impl>()) {
 temp_dir::~temp_dir() {
     try {
         remove_temp_dir(impl_->path);
-    } catch (const std::exception &) {
-        // A surviving temp directory only litters the OS temp folder; failing
-        // a test over cleanup would hide the result that already stands.
-        impl_->cleanup_failed = true;
+    } catch (...) {
+        [[maybe_unused]] const std::exception_ptr ignored =
+            std::current_exception();
     }
 }
 

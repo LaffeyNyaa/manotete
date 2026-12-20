@@ -2,7 +2,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <format>
 #include <memory>
 #include <mutex>
 #include <ranges>
@@ -22,6 +21,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/library_character.h"
 #include "manotete/game/net/local_offer.h"
+#include "manotete/game/net/resource_manifest.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/voice_prep.h"
@@ -166,26 +166,10 @@ bool publish_room_file(session &session_data, resource_kind kind,
 /// it points at; nothing travels when the document itself is unservable.
 void publish_character_files(session &session_data,
                              const data::character &character_data) {
-    if (!publish_room_file(
-            session_data, resource_kind::CharacterJson,
-            std::format("characters/{}/character.json", character_data.id))) {
-        return;
-    }
-
-    for (const data::expression &expression_data : character_data.expressions) {
-        publish_room_file(session_data, resource_kind::CharacterSprite,
-                          expression_data.sprite);
-    }
-
-    if (!character_data.voice.empty()) {
-        publish_room_file(session_data, resource_kind::CharacterVoice,
-                          character_data.voice);
-    }
-
-    for (const data::preset &preset_data : character_data.presets) {
-        if (!preset_data.voice.empty()) {
-            publish_room_file(session_data, resource_kind::CharacterPresetVoice,
-                              preset_data.voice);
+    for (const manifest_file &file : character_manifest(character_data)) {
+        if (!publish_room_file(session_data, file.kind, file.rel) &&
+            file.kind == resource_kind::CharacterJson) {
+            return;
         }
     }
 }
@@ -221,27 +205,11 @@ void publish_local_room(session &session_data) {
         return;
     }
 
-    if (!publish_room_file(session_data, resource_kind::MapJson,
-                           std::format("maps/{}/map.json", map_data->id))) {
-        set_error(session_data, engine::i18n::key::cliMapUnreadable);
-        return;
-    }
-
-    if (!map_data->thumbnail.empty()) {
-        publish_room_file(session_data, resource_kind::MapThumbnail,
-                          map_data->thumbnail);
-    }
-
-    for (const data::scene &scene_data : map_data->scenes) {
-        if (!scene_data.image.empty()) {
-            publish_room_file(session_data, resource_kind::MapScene,
-                              scene_data.image);
-        }
-    }
-
-    for (const data::music_track &music : map_data->musics) {
-        if (!music.rel.empty()) {
-            publish_room_file(session_data, resource_kind::MapMusic, music.rel);
+    for (const manifest_file &file : room_manifest(*map_data)) {
+        if (!publish_room_file(session_data, file.kind, file.rel) &&
+            file.kind == resource_kind::MapJson) {
+            set_error(session_data, engine::i18n::key::cliMapUnreadable);
+            return;
         }
     }
 

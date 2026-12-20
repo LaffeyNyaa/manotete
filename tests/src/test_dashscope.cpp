@@ -1,28 +1,19 @@
-#include <algorithm>
-#include <ranges>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/engine/online/http.h"
+#include "manotete/tests/test_http.h"
 
 namespace {
 using manotete::engine::online::dashscope_speech;
 using manotete::engine::online::dashscope_tts_language_hints;
 using manotete::engine::online::dashscope_tts_request;
 using manotete::engine::online::http_request;
-
-bool has_header(const http_request &request, std::string_view name,
-                std::string_view value) {
-    return std::ranges::find(request.headers,
-                             std::pair<std::string, std::string>{
-                                 std::string(name), std::string(value)}) !=
-           request.headers.end();
-}
+using manotete::tests::has_header;
 
 nlohmann::json request_input(const std::string &language_hint,
                              const std::string &instruction = {}) {

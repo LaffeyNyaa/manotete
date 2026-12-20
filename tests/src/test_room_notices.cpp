@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <exception>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -42,8 +43,28 @@ player make_player(std::uint32_t id, const member_names &names,
     return member;
 }
 
+/// Restores the interface language when the case ends, so a later case never
+/// inherits the Chinese table the notice fixtures select.
+struct language_guard {
+    std::string previous{std::string(manotete::engine::i18n::language())};
+
+    ~language_guard() {
+        try {
+            manotete::engine::i18n::set_language(previous);
+        } catch (...) {
+            [[maybe_unused]] const std::exception_ptr ignored =
+                std::current_exception();
+        }
+    }
+
+    language_guard() = default;
+    language_guard(const language_guard &) = delete;
+    language_guard &operator=(const language_guard &) = delete;
+    language_guard(language_guard &&) = delete;
+    language_guard &operator=(language_guard &&) = delete;
+};
+
 room notice_board() {
-    manotete::engine::i18n::set_language("zh");
     room board;
     board.self_id = 1;
     return board;
@@ -59,6 +80,9 @@ std::string only_notice(room &board, const std::vector<player> &previous,
 
 TEST_CASE("room notices name the right entity and voices follow the floors",
           "[play]") {
+    const language_guard language;
+    manotete::engine::i18n::set_language("zh");
+
     const std::vector<player> self{
         make_player(1, {.nickname = "me", .character = "self"}, 0),
     };

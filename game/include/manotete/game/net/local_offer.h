@@ -14,7 +14,9 @@ struct session;
 
 /// Catalogues one file from this machine's data directory under the room's own
 /// ownership, so a room that serves what it has can offer it; `owned` also
-/// records it for this client's own offer manifest.
+/// records it for this client's own offer manifest. The file's digest is
+/// hashed on a worker and registered on the next room update, so false only
+/// means the file is missing or out of range now or the worker refused it.
 bool publish_local_file(session &session_data, server_state &state,
                         resource_kind kind, std::string_view rel, bool owned);
 

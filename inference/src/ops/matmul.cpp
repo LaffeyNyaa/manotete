@@ -387,6 +387,64 @@ std::span<const float> round_fp16(std::span<const float> source,
 
     return destination;
 }
+
+struct linear_options {
+    bool round_input;
+    bool round_weights;
+};
+
+int linear_rows(const float *x, const void *weights, weight_type type, int seq,
+                int in_dim, int out_dim, float *out, arena &arena,
+                linear_options options) {
+    const auto in = static_cast<std::size_t>(in_dim);
+    const int rows = matmul_row_block(in_dim);
+
+    const std::span<float> ws{
+        static_cast<float *>(
+            arena.alloc(static_cast<std::size_t>(rows) * in * sizeof(float))),
+        static_cast<std::size_t>(rows) * in};
+
+    const std::span<float> out_view{out, static_cast<std::size_t>(seq) *
+                                             static_cast<std::size_t>(out_dim)};
+
+    std::span<const float> x_view{x, static_cast<std::size_t>(seq) * in};
+
+    if (options.round_input) {
+        const std::span<float> rounded{
+            static_cast<float *>(arena.alloc(static_cast<std::size_t>(seq) *
+                                             in * sizeof(float))),
+            static_cast<std::size_t>(seq) * in};
+
+        x_view = round_fp16(x_view, rounded);
+    }
+
+    for (int o0 = 0; o0 < out_dim; o0 += rows) {
+        const int rc = rows < out_dim - o0 ? rows : out_dim - o0;
+
+        if (weight_dequant_rows(weights, type,
+                                static_cast<std::uint64_t>(in_dim),
+                                row_window{
+                                    .row_begin = static_cast<std::uint64_t>(o0),
+                                    .row_count = static_cast<std::uint64_t>(rc),
+                                },
+                                ws.data()) != 0) {
+            return -1;
+        }
+
+        const std::span<float> wr =
+            ws.subspan(0, static_cast<std::size_t>(rc) * in);
+
+        if (options.round_weights) {
+            round_fp16(wr, wr);
+        }
+
+        matmul_rows(gemm_inputs{.x = x_view, .w = wr},
+                    gemm_shape{.seq = seq, .in_dim = in_dim, .row_count = rc},
+                    out_view.subspan(static_cast<std::size_t>(o0)), out_dim);
+    }
+
+    return 0;
+}
 } // namespace
 
 int weight_dequant_rows(const void *weights, weight_type type,
@@ -489,93 +547,18 @@ int linear_f16(const float *x, const void *weights, weight_type type, int seq,
         return -1;
     }
 
-    const auto in = static_cast<std::size_t>(in_dim);
-    const int rows = matmul_row_block(in_dim);
+    const bool quantized =
+        (type == weight_type::Q4K || type == weight_type::Q6K) &&
+        in_dim % quant_group_size == 0;
 
-    const std::span<float> ws{
-        static_cast<float *>(
-            arena.alloc(static_cast<std::size_t>(rows) * in * sizeof(float))),
-        static_cast<std::size_t>(rows) * in};
-
-    const std::span<float> out_view{out, static_cast<std::size_t>(seq) *
-                                             static_cast<std::size_t>(out_dim)};
-
-    std::span<const float> x_view{x, static_cast<std::size_t>(seq) * in};
-
-    if ((type != weight_type::Q4K && type != weight_type::Q6K) ||
-        in_dim % quant_group_size != 0) {
-        if (type == weight_type::F16) {
-            const std::span<float> xr{
-                static_cast<float *>(arena.alloc(static_cast<std::size_t>(seq) *
-                                                 in * sizeof(float))),
-                static_cast<std::size_t>(seq) * in};
-
-            // The cooperative fp16 GEMM multiplies fp16 activations, so
-            // rounding here is what keeps this path bit-identical to it.
-            x_view = round_fp16(x_view, xr);
-        }
-
-        for (int o0 = 0; o0 < out_dim; o0 += rows) {
-            const int rc = rows < out_dim - o0 ? rows : out_dim - o0;
-
-            if (weight_dequant_rows(
-                    weights, type, static_cast<std::uint64_t>(in_dim),
-                    row_window{
-                        .row_begin = static_cast<std::uint64_t>(o0),
-                        .row_count = static_cast<std::uint64_t>(rc),
-                    },
-                    ws.data()) != 0) {
-                return -1;
-            }
-
-            matmul_rows(
-                gemm_inputs{
-                    .x = x_view,
-                    .w = ws.subspan(0, static_cast<std::size_t>(rc) * in),
-                },
-                gemm_shape{
-                    .seq = seq,
-                    .in_dim = in_dim,
-                    .row_count = rc,
-                },
-                out_view.subspan(static_cast<std::size_t>(o0)), out_dim);
-        }
-
-        return 0;
-    }
-
-    const std::span<float> xf{
-        static_cast<float *>(
-            arena.alloc(static_cast<std::size_t>(seq) * in * sizeof(float))),
-        static_cast<std::size_t>(seq) * in};
-
-    // Both operands enter the cooperative fp16 GEMM rounded, so both round.
-    const std::span<const float> xr = round_fp16(x_view, xf);
-
-    for (int o0 = 0; o0 < out_dim; o0 += rows) {
-        const int rc = rows < out_dim - o0 ? rows : out_dim - o0;
-
-        if (weight_dequant_rows(weights, type,
-                                static_cast<std::uint64_t>(in_dim),
-                                row_window{
-                                    .row_begin = static_cast<std::uint64_t>(o0),
-                                    .row_count = static_cast<std::uint64_t>(rc),
-                                },
-                                ws.data()) != 0) {
-            return -1;
-        }
-
-        const std::span<float> wr =
-            ws.subspan(0, static_cast<std::size_t>(rc) * in);
-
-        round_fp16(wr, wr);
-
-        matmul_rows(gemm_inputs{.x = xr, .w = wr},
-                    gemm_shape{.seq = seq, .in_dim = in_dim, .row_count = rc},
-                    out_view.subspan(static_cast<std::size_t>(o0)), out_dim);
-    }
-
-    return 0;
+    // The cooperative fp16 GEMM multiplies fp16 activations, so F16 and
+    // quantized weights round the input; quantized blocks also round after
+    // dequantizing so both operands match that GEMM bit for bit.
+    return linear_rows(x, weights, type, seq, in_dim, out_dim, out, arena,
+                       linear_options{
+                           .round_input = quantized || type == weight_type::F16,
+                           .round_weights = quantized,
+                       });
 }
 
 int linear_f32(const float *x, const void *weights, weight_type type, int seq,
@@ -584,45 +567,10 @@ int linear_f32(const float *x, const void *weights, weight_type type, int seq,
         return -1;
     }
 
-    const auto in = static_cast<std::size_t>(in_dim);
-    const int rows = matmul_row_block(in_dim);
-
-    const std::span<float> ws{
-        static_cast<float *>(
-            arena.alloc(static_cast<std::size_t>(rows) * in * sizeof(float))),
-        static_cast<std::size_t>(rows) * in};
-
-    const std::span<const float> x_view{x, static_cast<std::size_t>(seq) * in};
-
-    const std::span<float> out_view{out, static_cast<std::size_t>(seq) *
-                                             static_cast<std::size_t>(out_dim)};
-
-    for (int o0 = 0; o0 < out_dim; o0 += rows) {
-        const int rc = rows < out_dim - o0 ? rows : out_dim - o0;
-
-        if (weight_dequant_rows(weights, type,
-                                static_cast<std::uint64_t>(in_dim),
-                                row_window{
-                                    .row_begin = static_cast<std::uint64_t>(o0),
-                                    .row_count = static_cast<std::uint64_t>(rc),
-                                },
-                                ws.data()) != 0) {
-            return -1;
-        }
-
-        matmul_rows(
-            gemm_inputs{
-                .x = x_view,
-                .w = ws.subspan(0, static_cast<std::size_t>(rc) * in),
-            },
-            gemm_shape{
-                .seq = seq,
-                .in_dim = in_dim,
-                .row_count = rc,
-            },
-            out_view.subspan(static_cast<std::size_t>(o0)), out_dim);
-    }
-
-    return 0;
+    return linear_rows(x, weights, type, seq, in_dim, out_dim, out, arena,
+                       linear_options{
+                           .round_input = false,
+                           .round_weights = false,
+                       });
 }
 } // namespace manotete::inference::ops

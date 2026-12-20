@@ -184,7 +184,8 @@ void apply_upload_request(session &session_data,
 
     // The file is read and re-hashed away from the frame loop: the room
     // gets its answer only after the bytes proved they still are what was
-    // offered.
+    // offered. Nothing may escape the worker thread, so a failed read or hash
+    // still files the job, marked unread, instead of stranding the request.
     const bool submitted = session_data.hashes->submit({
         .work =
             [owner, job] {
@@ -197,16 +198,28 @@ void apply_upload_request(session &session_data,
                 job->read = !job->data.empty();
 
                 if (job->read) {
-                    const engine::core::sha256_digest digest =
-                        engine::core::sha256(job->data.data(),
-                                             job->data.size());
+                    try {
+                        const engine::core::sha256_digest digest =
+                            engine::core::sha256(job->data.data(),
+                                                 job->data.size());
 
-                    std::memcpy(job->digest.data(), digest.data(), hash_size);
+                        std::memcpy(job->digest.data(), digest.data(),
+                                    hash_size);
+                    } catch (const std::exception &) {
+                        job->data.clear();
+                        job->read = false;
+                    }
                 }
 
-                const std::scoped_lock lock(owner->upload_mutex);
-
-                owner->upload_done.push_back(job);
+                try {
+                    const std::scoped_lock lock(owner->upload_mutex);
+                    owner->upload_done.push_back(job);
+                } catch (...) {
+                    // A queue that cannot allocate cannot be signalled back,
+                    // and letting this escape would terminate the worker.
+                    [[maybe_unused]] const std::exception_ptr ignored =
+                        std::current_exception();
+                }
             },
         .discard = {},
     });

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -12,7 +13,9 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/label_cache.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_export.h"
 #include "manotete/game/ui/script_export_layout.h"
@@ -29,49 +32,45 @@ namespace key = engine::i18n::key;
 
 /// The detail line and the bar with one gap between them and above the
 /// footer.
-const float progress_height = dialog_content_top + (row_gap * 2.0F) +
-                              (2.0F * engine::ui::row_height) + footer_gap +
-                              engine::ui::theme::modal_footer_height +
-                              dialog_padding + engine::ui::theme::stroke;
+constexpr float progress_height = dialog_content_top + (row_gap * 2.0F) +
+                                  (2.0F * engine::ui::row_height) + footer_gap +
+                                  engine::ui::theme::modal_footer_height +
+                                  dialog_padding + engine::ui::theme::stroke;
 
 /// The detail line is constant for a whole job, so it is formatted once per
 /// chosen setting and language instead of on every frame of the export.
 struct export_detail_cache {
-    const std::string &text(const video::export_job::settings &chosen) {
-        const std::string_view language = engine::i18n::language();
-
-        if (cached.width == chosen.width && cached.height == chosen.height &&
-            cached.frame_rate == chosen.frame_rate &&
-            cached.language == language) {
-            return cached.text;
-        }
-
-        cached.language = language;
-        cached.width = chosen.width;
-        cached.height = chosen.height;
-        cached.frame_rate = chosen.frame_rate;
-
-        const std::string size = engine::i18n::format(
-            key::videoExportSize, chosen.width, chosen.height);
-
-        cached.text =
-            engine::i18n::format(key::videoExportInfo, size, chosen.frame_rate);
-
-        return cached.text;
+    static export_detail_cache &instance() {
+        static export_detail_cache cache;
+        return cache;
     }
 
-    struct entry {
-        std::string_view language;
-        int width = 0;
-        int height = 0;
-        int frame_rate = 0;
-        std::string text;
-    } cached;
+    const std::string &text(const video::export_job::settings &chosen) {
+        std::uint64_t key =
+            label_key_text(label_key_seed(), engine::i18n::language());
+
+        key = label_key_value(key, static_cast<std::uint64_t>(chosen.width));
+        key = label_key_value(key, static_cast<std::uint64_t>(chosen.height));
+
+        key =
+            label_key_value(key, static_cast<std::uint64_t>(chosen.frame_rate));
+
+        if (!cache.matches(key)) {
+            const std::string size = engine::i18n::format(
+                key::videoExportSize, chosen.width, chosen.height);
+
+            cache.store(key, engine::i18n::format(key::videoExportInfo, size,
+                                                  chosen.frame_rate));
+        }
+
+        return cache.text();
+    }
+
+    label_cache cache;
 };
 
 const std::string &progress_detail(const video::export_job::settings &chosen) {
-    static export_detail_cache instance;
-    return instance.text(chosen);
+    return export_detail_cache::instance().text(chosen);
 }
 
 /// How far the export has filled the bar and how visible the bar is; one struct
@@ -249,17 +248,16 @@ void draw_progress(core::state &game) {
 
     sync_progress_title(session, current.phase, current.terminal);
 
-    const rect panel{
-        .x = (static_cast<float>(frame.dp_width) - progress_width) * 0.5F,
-        .y = (static_cast<float>(frame.dp_height) - progress_height) * 0.5F,
-        .w = progress_width,
-        .h = progress_height,
-    };
+    // The export keeps running without input, so the shell only dims the
+    // backdrop and never blocks the screen underneath.
+    const dialog_window shell{
+        frame,
+        {.width = progress_width, .height = progress_height, .margin = 0.0F},
+        session.progress_title,
+        opacity,
+        true};
 
-    engine::ui::modal_backdrop(frame, opacity);
-
-    const rect content =
-        dialog_panel(frame, panel, session.progress_title, opacity);
+    const rect content = shell.content();
 
     const video::export_job::settings &chosen = session.job->chosen();
 

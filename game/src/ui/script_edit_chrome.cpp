@@ -136,6 +136,41 @@ void chrome_dropdown_body(frame_state &frame, widget_id id, const rect &box,
         engine::ui::scroll_reset(frame, id);
     }
 }
+
+/// The option count and the selected row, bundled because size_t and int
+/// convert both ways and a swapped pair selects the wrong entry.
+struct dropdown_selection {
+    std::size_t count;
+    int selected;
+};
+
+/// Resolves the shown label and runs the shared trigger skin and option
+/// panel over either an owned or a borrowed option list.
+template <typename Options>
+void chrome_dropdown_impl(frame_state &frame, widget_id id, const rect &box,
+                          const Options &options, std::string_view shown,
+                          const dropdown_selection &selection, bool &open,
+                          float alpha, const std::function<void(int)> &on_pick,
+                          bool enabled, bool centered,
+                          const dropdown_insets &insets, rect *panel_area) {
+    chrome_dropdown_body(
+        frame, id, box, shown, selection.count, selection.count == 0, open,
+        alpha, enabled, centered, insets, panel_area,
+        [&] {
+            dropdown_state choice{
+                .open = open,
+                .selected = static_cast<std::size_t>(selection.selected),
+            };
+
+            const auto picked =
+                dropdown_animated(frame, id, box, options, choice, alpha);
+
+            open = choice.open;
+
+            return picked;
+        },
+        on_pick);
+}
 } // namespace
 
 /// The chrome's own dropdown skin: centered insets, a faded arrow and a
@@ -156,31 +191,17 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
             ? std::string_view(options.at(static_cast<std::size_t>(selected)))
             : std::string_view();
 
-    chrome_dropdown_body(
-        frame, id, box, shown, options.size(), options.empty(), open, alpha,
-        enabled, centered, insets, panel_area,
-        [&] {
-            dropdown_state choice{
-                .open = open,
-                .selected = static_cast<std::size_t>(selected),
-            };
-
-            const auto picked =
-                dropdown_animated(frame, id, box, options, choice, alpha);
-
-            open = choice.open;
-
-            return picked;
-        },
-        on_pick);
+    chrome_dropdown_impl(frame, id, box, options, shown,
+                         {.count = options.size(), .selected = selected}, open,
+                         alpha, on_pick, enabled, centered, insets, panel_area);
 }
 
-void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
-                     std::shared_ptr<const std::vector<std::string>> options,
-                     int selected, bool &open, float alpha,
-                     const std::function<void(int)> &on_pick, bool enabled,
-                     bool centered, const dropdown_insets &insets,
-                     rect *panel_area) {
+void chrome_dropdown(
+    frame_state &frame, widget_id id, const rect &box,
+    const std::shared_ptr<const std::vector<std::string>> &options,
+    int selected, bool &open, float alpha,
+    const std::function<void(int)> &on_pick, bool enabled, bool centered,
+    const dropdown_insets &insets, rect *panel_area) {
     const std::size_t count = options == nullptr ? 0 : options->size();
 
     if (selected < 0 || std::cmp_greater_equal(selected, count)) {
@@ -193,23 +214,9 @@ void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
                   (*options).at(static_cast<std::size_t>(selected)))
             : std::string_view();
 
-    chrome_dropdown_body(
-        frame, id, box, shown, count, options == nullptr || options->empty(),
-        open, alpha, enabled, centered, insets, panel_area,
-        [&] {
-            dropdown_state choice{
-                .open = open,
-                .selected = static_cast<std::size_t>(selected),
-            };
-
-            const auto picked =
-                dropdown_animated(frame, id, box, options, choice, alpha);
-
-            open = choice.open;
-
-            return picked;
-        },
-        on_pick);
+    chrome_dropdown_impl(frame, id, box, options, shown,
+                         {.count = count, .selected = selected}, open, alpha,
+                         on_pick, enabled, centered, insets, panel_area);
 }
 
 void close_scrolled_dropdown(const dropdown_clip &clip, bool &open) {

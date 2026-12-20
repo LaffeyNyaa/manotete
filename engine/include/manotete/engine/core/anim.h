@@ -15,9 +15,17 @@ struct glide {
 /// side.
 float approach(float current, const glide &goal, float delta_time);
 
-/// Eases a value toward a target with a frame-rate-independent exponential
-/// curve, so motion slows down smoothly as it settles.
-float ease(float current, float target, float delta_time, float rate);
+/// The target, frame step and rate of one exponential ease, bundled because
+/// three adjacent floats let a frame step land in the rate's slot.
+struct ease_motion {
+    float target = 0.0F;
+    float delta_time = 0.0F;
+    float rate = 0.0F;
+};
+
+/// Eases a value toward `motion.target` with a frame-rate-independent
+/// exponential curve, so motion slows down smoothly as it settles.
+float ease(float current, const ease_motion &motion);
 
 /// The frame step of one spring: the elapsed seconds and the undamped angular
 /// frequency. Bundled because both are floats, so a swapped pair would

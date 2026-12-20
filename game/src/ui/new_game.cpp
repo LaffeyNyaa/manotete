@@ -152,10 +152,19 @@ struct voice_row_widgets {
     widget_id config_id;
 };
 
+/// The checkbox states of one voice row; bundled because five adjacent bools
+/// would pass silently in the wrong order.
+struct voice_row_flags {
+    bool checked = false;
+    bool online_checked = false;
+    bool online_enabled = false;
+    bool config_enabled = false;
+    bool primary_enabled = false;
+};
+
 void draw_voice_row(frame_state &frame, core::state &game,
                     new_game_state &state, online_config_dialog dialog,
-                    bool checked, bool online_checked, bool online_enabled,
-                    bool config_enabled, bool primary_enabled, float main_x,
+                    const voice_row_flags &flags, float main_x,
                     const voice_row_texts &texts,
                     const voice_row_widgets &widgets, const rect &area,
                     float top) {
@@ -173,8 +182,8 @@ void draw_voice_row(frame_state &frame, core::state &game,
         .h = checkbox_size,
     };
 
-    if (engine::ui::checkbox(frame, widgets.main_id, main_box, checked,
-                             primary_enabled) != checked) {
+    if (engine::ui::checkbox(frame, widgets.main_id, main_box, flags.checked,
+                             flags.primary_enabled) != flags.checked) {
         toggle_voice_row(game, dialog);
     }
 
@@ -202,8 +211,8 @@ void draw_voice_row(frame_state &frame, core::state &game,
     };
 
     if (engine::ui::checkbox(frame, widgets.online_id, online_box,
-                             online_checked,
-                             online_enabled) != online_checked) {
+                             flags.online_checked,
+                             flags.online_enabled) != flags.online_checked) {
         toggle_voice_online(game, dialog);
     }
 
@@ -228,7 +237,7 @@ void draw_voice_row(frame_state &frame, core::state &game,
         frame.text->measure(texts.config, config_style) + config_padding_total);
 
     button_style style;
-    style.disabled = !config_enabled;
+    style.disabled = !flags.config_enabled;
     style.font_size = config_size;
 
     if (engine::ui::button(frame, widgets.config_id,
@@ -240,6 +249,125 @@ void draw_voice_row(frame_state &frame, core::state &game,
                            },
                            texts.config, style)) {
         open_online_config(game, state, dialog);
+    }
+}
+
+/// The three online voice rows of the host form; returns the top of the row
+/// after them.
+float draw_host_voice_rows(frame_state &frame, core::state &game,
+                           new_game_state &state, const voice_row_state &rows,
+                           const rect &inner, float top, float main_x) {
+    draw_voice_row(frame, game, state, online_config_dialog::Tts,
+                   {
+                       .checked = rows.tts_checked,
+                       .online_checked = rows.tts_online_checked,
+                       .online_enabled = rows.tts_online_enabled,
+                       .config_enabled = rows.tts_config_enabled,
+                       .primary_enabled = true,
+                   },
+                   main_x,
+                   {
+                       .label = i18n::tr(i18n::key::roomTts),
+                       .online = i18n::tr(i18n::key::roomUseOnlineApi),
+                       .config = i18n::tr(i18n::key::roomConfigureOnlineApi),
+                   },
+                   {
+                       .main_id = widget_key("new-voice"),
+                       .online_id = widget_key("new-voice-online"),
+                       .config_id = widget_key("new-voice-config"),
+                   },
+                   inner, top);
+
+    top += engine::ui::row_height + row_gap;
+
+    draw_voice_row(frame, game, state, online_config_dialog::Mt,
+                   {
+                       .checked = rows.mt_checked,
+                       .online_checked = rows.mt_online_checked,
+                       .online_enabled = rows.mt_online_enabled,
+                       .config_enabled = rows.mt_config_enabled,
+                       .primary_enabled = rows.mt_enabled,
+                   },
+                   main_x,
+                   {
+                       .label = i18n::tr(i18n::key::roomTtsAutoTranslate),
+                       .online = i18n::tr(i18n::key::roomUseOnlineApi),
+                       .config = i18n::tr(i18n::key::roomConfigureOnlineApi),
+                   },
+                   {
+                       .main_id = widget_key("new-translation"),
+                       .online_id = widget_key("new-translation-online"),
+                       .config_id = widget_key("new-translation-config"),
+                   },
+                   inner, top);
+
+    top += engine::ui::row_height + row_gap;
+
+    draw_voice_row(frame, game, state, online_config_dialog::Bots,
+                   {
+                       .checked = rows.bots_checked,
+                       .online_checked = rows.bots_online_checked,
+                       .online_enabled = rows.bots_online_enabled,
+                       .config_enabled = rows.bots_config_enabled,
+                       .primary_enabled = true,
+                   },
+                   main_x,
+                   {
+                       .label = i18n::tr(i18n::key::roomBots),
+                       .online = i18n::tr(i18n::key::roomUseOnlineApi),
+                       .config = i18n::tr(i18n::key::roomConfigureOnlineApi),
+                   },
+                   {
+                       .main_id = widget_key("new-bots"),
+                       .online_id = widget_key("new-bots-online"),
+                       .config_id = widget_key("new-bots-config"),
+                   },
+                   inner, top);
+
+    return top + engine::ui::row_height + row_gap;
+}
+
+/// The host-roles checkbox and the button that opens the role list editor.
+void draw_host_roles_row(frame_state &frame, core::state &game,
+                         new_game_state &state, const rect &inner, float top,
+                         float label_width) {
+    const text_style button_text =
+        engine::ui::make_text_style(theme::small_size, theme::body_text,
+                                    text_align::Center, engine::ui::row_height);
+
+    const float list_width =
+        frame.text->measure(i18n::tr(i18n::key::roomRoleList), button_text) +
+        ((wide_button_padding + theme::stroke) * 2.0F);
+
+    field_label(
+        frame,
+        {.x = inner.x, .y = top, .w = label_width, .h = engine::ui::row_height},
+        i18n::tr(i18n::key::roomHostRoles));
+
+    const rect roles_box{
+        .x = inner.x + label_width,
+        .y = top + checkbox_inset,
+        .w = checkbox_size,
+        .h = checkbox_size,
+    };
+
+    game.lobby.host_roles = engine::ui::checkbox(
+        frame, widget_key("new-host-roles"), roles_box, game.lobby.host_roles);
+
+    button_style list_style;
+    list_style.disabled = !game.lobby.host_roles;
+    list_style.font_size = theme::small_size;
+
+    if (engine::ui::button(
+            frame, widget_key("new-role-list"),
+            {
+                .x = inner.x + label_width + checkbox_size + control_gap,
+                .y = top,
+                .w = list_width,
+                .h = engine::ui::row_height,
+            },
+            i18n::tr(i18n::key::roomRoleList), list_style)) {
+        open_role_modal(game, state);
     }
 }
 
@@ -317,100 +445,11 @@ void draw_host_form(frame_state &frame, core::state &game,
         std::max({tts_label_width, mt_label_width, bots_label_width}) +
         control_gap;
 
-    draw_voice_row(frame, game, state, online_config_dialog::Tts,
-                   rows.tts_checked, rows.tts_online_checked,
-                   rows.tts_online_enabled, rows.tts_config_enabled, true,
-                   voice_main_x,
-                   {
-                       .label = i18n::tr(i18n::key::roomTts),
-                       .online = i18n::tr(i18n::key::roomUseOnlineApi),
-                       .config = i18n::tr(i18n::key::roomConfigureOnlineApi),
-                   },
-                   {
-                       .main_id = widget_key("new-voice"),
-                       .online_id = widget_key("new-voice-online"),
-                       .config_id = widget_key("new-voice-config"),
-                   },
-                   inner, top);
+    top = draw_host_voice_rows(frame, game, state, rows, inner, top,
+                               voice_main_x);
 
-    top += engine::ui::row_height + row_gap;
-
-    draw_voice_row(frame, game, state, online_config_dialog::Mt,
-                   rows.mt_checked, rows.mt_online_checked,
-                   rows.mt_online_enabled, rows.mt_config_enabled,
-                   rows.mt_enabled, voice_main_x,
-                   {
-                       .label = i18n::tr(i18n::key::roomTtsAutoTranslate),
-                       .online = i18n::tr(i18n::key::roomUseOnlineApi),
-                       .config = i18n::tr(i18n::key::roomConfigureOnlineApi),
-                   },
-                   {
-                       .main_id = widget_key("new-translation"),
-                       .online_id = widget_key("new-translation-online"),
-                       .config_id = widget_key("new-translation-config"),
-                   },
-                   inner, top);
-
-    top += engine::ui::row_height + row_gap;
-
-    draw_voice_row(frame, game, state, online_config_dialog::Bots,
-                   rows.bots_checked, rows.bots_online_checked,
-                   rows.bots_online_enabled, rows.bots_config_enabled, true,
-                   voice_main_x,
-                   {
-                       .label = i18n::tr(i18n::key::roomBots),
-                       .online = i18n::tr(i18n::key::roomUseOnlineApi),
-                       .config = i18n::tr(i18n::key::roomConfigureOnlineApi),
-                   },
-                   {
-                       .main_id = widget_key("new-bots"),
-                       .online_id = widget_key("new-bots-online"),
-                       .config_id = widget_key("new-bots-config"),
-                   },
-                   inner, top);
-
-    top += engine::ui::row_height + row_gap;
-
-    const float label_width = inner.w * wide_label_share;
-
-    const text_style button_text =
-        engine::ui::make_text_style(theme::small_size, theme::body_text,
-                                    text_align::Center, engine::ui::row_height);
-
-    const float list_width =
-        frame.text->measure(i18n::tr(i18n::key::roomRoleList), button_text) +
-        ((wide_button_padding + theme::stroke) * 2.0F);
-
-    field_label(
-        frame,
-        {.x = inner.x, .y = top, .w = label_width, .h = engine::ui::row_height},
-        i18n::tr(i18n::key::roomHostRoles));
-
-    const rect roles_box{
-        .x = inner.x + label_width,
-        .y = top + checkbox_inset,
-        .w = checkbox_size,
-        .h = checkbox_size,
-    };
-
-    game.lobby.host_roles = engine::ui::checkbox(
-        frame, widget_key("new-host-roles"), roles_box, game.lobby.host_roles);
-
-    button_style list_style;
-    list_style.disabled = !game.lobby.host_roles;
-    list_style.font_size = theme::small_size;
-
-    if (engine::ui::button(
-            frame, widget_key("new-role-list"),
-            {
-                .x = inner.x + label_width + checkbox_size + control_gap,
-                .y = top,
-                .w = list_width,
-                .h = engine::ui::row_height,
-            },
-            i18n::tr(i18n::key::roomRoleList), list_style)) {
-        open_role_modal(game, state);
-    }
+    draw_host_roles_row(frame, game, state, inner, top,
+                        inner.w * wide_label_share);
 
     engine::ui::scroll_area_end(
         frame, widget_key("new-form"), interior,

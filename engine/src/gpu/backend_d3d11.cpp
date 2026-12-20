@@ -46,7 +46,12 @@ struct d3d11_backend final : public backend {
                                   std::uint32_t width,
                                   std::uint32_t height) override {
         static_cast<void>(frame_state);
-        return states.texture_create(format, pixels, width, height);
+
+        return states.texture_create(format, pixels,
+                                     {
+                                         .width = static_cast<int>(width),
+                                         .height = static_cast<int>(height),
+                                     });
     }
 
     void texture_destroy(std::uintptr_t handle) override {
@@ -68,19 +73,19 @@ struct d3d11_backend final : public backend {
     void use_frame(state &frame_state, pixel_size surface) override {
         static_cast<void>(frame_state);
 
-        if (!output.prepare_frame(surface.width, surface.height)) {
+        if (!output.prepare_frame(surface)) {
             return;
         }
 
         output.target_size(surface);
 
         states.apply_frame(output.render_target(), output.depth_stencil_view(),
-                           surface.width, surface.height);
+                           surface);
     }
 
     bool capture_begin(state &frame_state, pixel_size surface) override {
         static_cast<void>(frame_state);
-        return output.capture_begin(surface.width, surface.height);
+        return output.capture_begin(surface);
     }
 
     bool capture_frame_begin(state &frame_state) override {
@@ -104,7 +109,7 @@ struct d3d11_backend final : public backend {
     bool capture_read(state &frame_state, std::vector<std::uint8_t> &pixels,
                       pixel_size &surface) override {
         static_cast<void>(frame_state);
-        return output.capture_read(pixels, surface.width, surface.height);
+        return output.capture_read(pixels, surface);
     }
 
     void capture_end(state &frame_state) override {
@@ -124,7 +129,7 @@ struct d3d11_backend final : public backend {
     void use_pipeline(state &frame_state, pipeline kind,
                       pixel_size surface) override {
         static_cast<void>(frame_state);
-        states.use_pipeline(kind, surface.width, surface.height);
+        states.use_pipeline(kind, surface);
     }
 
     void set_clip(state &frame_state, std::span<const float> rect) override {

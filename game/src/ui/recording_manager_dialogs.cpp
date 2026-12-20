@@ -13,6 +13,7 @@
 #include "manotete/game/core/state.h"
 #include "manotete/game/recording/library.h"
 #include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/recording_manager_shared.h"
@@ -55,14 +56,14 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
                          dialog_footer_gap + theme::modal_footer_height +
                          dialog_padding + theme::stroke;
 
-    const rect box = engine::ui::panel_box(
+    const dialog_window shell{
         frame,
-        {.width = dialog_width, .height = height, .margin = modal_margin});
+        {.width = dialog_width, .height = height, .margin = modal_margin},
+        engine::i18n::tr(key::recordingRenameTitle),
+        alpha,
+        ready};
 
-    const engine::ui::modal_scope guard{frame, alpha, !ready};
-
-    const rect content = dialog_panel(
-        frame, box, engine::i18n::tr(key::recordingRenameTitle), alpha);
+    const rect content = shell.content();
 
     const rect field{
         .x = content.x,
@@ -84,12 +85,7 @@ void draw_rename_dialog(core::state &game, frame_state &frame,
 
     const std::string name = trim_space(buffer_text(state.name));
 
-    const rect footer{
-        .x = content.x,
-        .y = content.bottom() - theme::modal_footer_height,
-        .w = content.w,
-        .h = theme::modal_footer_height,
-    };
+    const rect footer = shell.footer_box();
 
     const dialog_action action =
         dialog_footer(frame, footer,

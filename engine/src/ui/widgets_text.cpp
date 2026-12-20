@@ -77,42 +77,6 @@ std::size_t pointer_caret(frame_state &frame, const widget_state &state,
     return text_offset(password, text, shown_byte);
 }
 
-/// Backspace: the selection first, then one code point before the caret.
-void erase_backward(std::string &text, widget_state &state, bool &changed) {
-    if (erase_selected_text(text, state.caret, state.anchor)) {
-        changed = true;
-        return;
-    }
-
-    if (state.caret == 0) {
-        return;
-    }
-
-    const std::size_t begin = utf8_previous(text, state.caret);
-
-    text.erase(begin, state.caret - begin);
-    state.caret = begin;
-    state.anchor = begin;
-    changed = true;
-}
-
-/// Delete: the selection first, then one code point after the caret.
-void erase_forward(std::string &text, widget_state &state, bool &changed) {
-    if (erase_selected_text(text, state.caret, state.anchor)) {
-        changed = true;
-        return;
-    }
-
-    if (state.caret >= text.size()) {
-        return;
-    }
-
-    const std::size_t end = utf8_next(text, state.caret);
-
-    text.erase(state.caret, end - state.caret);
-    changed = true;
-}
-
 /// Moves the caret for one cursor key, dropping the anchor unless Shift extends
 /// the selection.
 void move_caret(std::uint32_t keycode, bool extend, std::string &text,
@@ -138,16 +102,14 @@ void move_caret(std::uint32_t keycode, bool extend, std::string &text,
 void clipboard_key(const key_event &key, std::string &text, widget_state &state,
                    std::size_t max_length, text_charset charset,
                    bool &changed) {
-    if ((key.modifiers & SDL_KMOD_CTRL) == 0) {
-        return;
-    }
+    const edit_command command = edit_command_of(key);
 
-    switch (key.keycode) {
-    case SDLK_A:
+    switch (command) {
+    case edit_command::SelectAll:
         select_all(text, state);
         return;
 
-    case SDLK_V: {
+    case edit_command::Paste: {
         const std::optional<std::string> pasted = clipboard_text();
 
         if (pasted && text_insert(text, state.caret, state.anchor, *pasted,
@@ -157,17 +119,17 @@ void clipboard_key(const key_event &key, std::string &text, widget_state &state,
 
         return;
     }
-    default:
-        break;
-    }
+    case edit_command::Copy:
+    case edit_command::Cut:
+        if (copy_selection(text, state.caret, state.anchor) &&
+            command == edit_command::Cut &&
+            erase_selected_text(text, state.caret, state.anchor)) {
+            changed = true;
+        }
 
-    if (!copy_selection(text, state.caret, state.anchor)) {
         return;
-    }
-
-    if (key.keycode == SDLK_X) {
-        erase_selected_text(text, state.caret, state.anchor);
-        changed = true;
+    default:
+        return;
     }
 }
 
@@ -179,10 +141,16 @@ void apply_field_key(const key_event &key, std::string &text,
 
     switch (key.keycode) {
     case SDLK_BACKSPACE:
-        erase_backward(text, state, result.changed);
+        if (erase_backward(text, state)) {
+            result.changed = true;
+        }
+
         break;
     case SDLK_DELETE:
-        erase_forward(text, state, result.changed);
+        if (erase_forward(text, state)) {
+            result.changed = true;
+        }
+
         break;
     case SDLK_LEFT:
     case SDLK_RIGHT:
@@ -190,17 +158,12 @@ void apply_field_key(const key_event &key, std::string &text,
     case SDLK_END:
         move_caret(key.keycode, extend, text, state);
         break;
-    case SDLK_A:
-    case SDLK_C:
-    case SDLK_X:
-    case SDLK_V:
-        clipboard_key(key, text, state, max_length, charset, result.changed);
-        break;
     case SDLK_RETURN:
     case SDLK_KP_ENTER:
         result.submitted = true;
         break;
     default:
+        clipboard_key(key, text, state, max_length, charset, result.changed);
         break;
     }
 }

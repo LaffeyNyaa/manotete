@@ -90,38 +90,44 @@ using gl_get_integerv_t = void (*)(GLenum, GLint *);
 using gl_get_string_t = const GLubyte *(*)(GLenum);
 using gl_get_stringi_t = const GLubyte *(*)(GLenum, GLuint);
 
-extern gl_create_shader_t gl_create_shader;
-extern gl_shader_source_t gl_shader_source;
-extern gl_compile_shader_t gl_compile_shader;
-extern gl_get_shaderiv_t gl_get_shaderiv;
-extern gl_get_shader_info_log_t gl_get_shader_info_log;
-extern gl_delete_shader_t gl_delete_shader;
-extern gl_create_program_t gl_create_program;
-extern gl_attach_shader_t gl_attach_shader;
-extern gl_link_program_t gl_link_program;
-extern gl_get_programiv_t gl_get_programiv;
-extern gl_get_program_info_log_t gl_get_program_info_log;
-extern gl_delete_program_t gl_delete_program;
-extern gl_get_program_binary_t gl_get_program_binary;
-extern gl_program_binary_t gl_program_binary;
-extern gl_use_program_t gl_use_program;
-extern gl_gen_buffers_t gl_gen_buffers;
-extern gl_delete_buffers_t gl_delete_buffers;
-extern gl_bind_buffer_t gl_bind_buffer;
-extern gl_buffer_storage_t gl_buffer_storage;
-extern gl_buffer_sub_data_t gl_buffer_sub_data;
-extern gl_bind_buffer_base_t gl_bind_buffer_base;
-extern gl_dispatch_compute_t gl_dispatch_compute;
-extern gl_memory_barrier_t gl_memory_barrier;
-extern gl_map_buffer_range_t gl_map_buffer_range;
-extern gl_unmap_buffer_t gl_unmap_buffer;
-extern gl_gen_vertex_arrays_t gl_gen_vertex_arrays;
-extern gl_delete_vertex_arrays_t gl_delete_vertex_arrays;
-extern gl_bind_vertex_array_t gl_bind_vertex_array;
-extern gl_get_error_t gl_get_error;
-extern gl_get_integerv_t gl_get_integerv;
-extern gl_get_string_t gl_get_string;
-extern gl_get_stringi_t gl_get_stringi;
+/// The GL entry points resolved from EGL at backend creation, held in one
+/// state object the GL backend's translation units share.
+struct gl_api {
+    static gl_api &instance();
+
+    gl_create_shader_t create_shader = nullptr;
+    gl_shader_source_t shader_source = nullptr;
+    gl_compile_shader_t compile_shader = nullptr;
+    gl_get_shaderiv_t get_shaderiv = nullptr;
+    gl_get_shader_info_log_t get_shader_info_log = nullptr;
+    gl_delete_shader_t delete_shader = nullptr;
+    gl_create_program_t create_program = nullptr;
+    gl_attach_shader_t attach_shader = nullptr;
+    gl_link_program_t link_program = nullptr;
+    gl_get_programiv_t get_programiv = nullptr;
+    gl_get_program_info_log_t get_program_info_log = nullptr;
+    gl_delete_program_t delete_program = nullptr;
+    gl_get_program_binary_t get_program_binary = nullptr;
+    gl_program_binary_t program_binary = nullptr;
+    gl_use_program_t use_program = nullptr;
+    gl_gen_buffers_t gen_buffers = nullptr;
+    gl_delete_buffers_t delete_buffers = nullptr;
+    gl_bind_buffer_t bind_buffer = nullptr;
+    gl_buffer_storage_t buffer_storage = nullptr;
+    gl_buffer_sub_data_t buffer_sub_data = nullptr;
+    gl_bind_buffer_base_t bind_buffer_base = nullptr;
+    gl_dispatch_compute_t dispatch_compute = nullptr;
+    gl_memory_barrier_t memory_barrier = nullptr;
+    gl_map_buffer_range_t map_buffer_range = nullptr;
+    gl_unmap_buffer_t unmap_buffer = nullptr;
+    gl_gen_vertex_arrays_t gen_vertex_arrays = nullptr;
+    gl_delete_vertex_arrays_t delete_vertex_arrays = nullptr;
+    gl_bind_vertex_array_t bind_vertex_array = nullptr;
+    gl_get_error_t get_error = nullptr;
+    gl_get_integerv_t get_integerv = nullptr;
+    gl_get_string_t get_string = nullptr;
+    gl_get_stringi_t get_stringi = nullptr;
+};
 
 /// EGL display, context and the buffers shared by every dispatch.
 struct gpu_gl {

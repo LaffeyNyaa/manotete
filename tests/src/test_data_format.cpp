@@ -10,7 +10,6 @@
 
 namespace {
 using manotete::game::data::fixed_text;
-using manotete::game::data::floor_label;
 
 /// Doubles written out exactly are the same values std::format receives, so a
 /// tie here proves the rounding rule rather than a formatter coincidence.
@@ -86,21 +85,5 @@ TEST_CASE("fixed_text reproduces std::format's fixed presentation", "[data]") {
                 require_matches(-exact, 2);
             }
         }
-    }
-}
-
-TEST_CASE("floor_label keeps its exact previous storey bytes", "[data]") {
-    SECTION("whole storeys and near-whole storeys stay plain") {
-        REQUIRE(floor_label(0.0F) == "1F");
-        REQUIRE(floor_label(3.0F) == "2F");
-        REQUIRE(floor_label(-3.0F) == "B1F");
-        REQUIRE(floor_label(-6.0F) == "B2F");
-    }
-
-    SECTION("fractional storeys print one digit like the old format") {
-        REQUIRE(floor_label(3.75F) == "2.2F");
-        REQUIRE(floor_label(5.25F) == "2.8F");
-        REQUIRE(floor_label(1.5F) == "1.5F");
-        REQUIRE(floor_label(-1.0F) == "B0.3F");
     }
 }

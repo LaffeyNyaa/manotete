@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 #include <SDL3/SDL.h>

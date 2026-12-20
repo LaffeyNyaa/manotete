@@ -1,7 +1,9 @@
 #include "manotete/engine/online/request.h"
 
+#include <cstddef>
 #include <exception>
 #include <functional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -12,6 +14,12 @@
 #include "manotete/engine/online/http.h"
 
 namespace manotete::engine::online::request_detail {
+namespace {
+/// Caps a provider response so a broken or hostile endpoint cannot exhaust
+/// memory in the worker thread that called it.
+constexpr std::size_t body_limit_bytes = std::size_t{8} * 1024 * 1024;
+} // namespace
+
 bool status_failed(long status) { return status < 200 || status >= 300; }
 
 http_request json_request(provider_target target, const std::string &api_key,
@@ -38,11 +46,23 @@ json_exchange exchange_json(const http_client &http,
                             const std::function<bool()> &cancelled) {
     json_exchange exchange;
     std::string response;
+    bool overflowed = false;
 
-    const http_result result =
-        http.post(request, cancelled, [&response](std::string_view bytes) {
+    const http_result result = http.post(
+        request, cancelled, [&response, &overflowed](std::string_view bytes) {
+            if (response.size() + bytes.size() > body_limit_bytes) {
+                overflowed = true;
+
+                throw std::runtime_error("provider response exceeded the body "
+                                         "limit");
+            }
+
             response.append(bytes);
         });
+
+    if (overflowed) {
+        throw std::runtime_error("provider response exceeded the body limit");
+    }
 
     if (result.cancelled || !result.completed) {
         return exchange;

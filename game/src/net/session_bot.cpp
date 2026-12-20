@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <format>
 #include <ranges>
 #include <string>
 #include <utility>
@@ -11,6 +10,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/library_character.h"
 #include "manotete/game/net/protocol.h"
+#include "manotete/game/net/resource_manifest.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_messages_internal.h"
 
@@ -44,25 +44,8 @@ void offer_bot_character(session &session_data) {
 
     const std::uint32_t owner = self_resource_owner(session_data);
 
-    queue_offer(session_data,
-                std::format("characters/{}/character.json", found->id),
-                resource_kind::CharacterJson, owner);
-
-    for (const data::expression &entry : found->expressions) {
-        queue_offer(session_data, entry.sprite, resource_kind::CharacterSprite,
-                    owner);
-    }
-
-    if (!found->voice.empty()) {
-        queue_offer(session_data, found->voice, resource_kind::CharacterVoice,
-                    owner);
-    }
-
-    for (const data::preset &preset_data : found->presets) {
-        if (!preset_data.voice.empty()) {
-            queue_offer(session_data, preset_data.voice,
-                        resource_kind::CharacterPresetVoice, owner);
-        }
+    for (const manifest_file &file : character_manifest(*found)) {
+        queue_offer(session_data, file.rel, file.kind, owner);
     }
 
     queue_manifest(session_data);

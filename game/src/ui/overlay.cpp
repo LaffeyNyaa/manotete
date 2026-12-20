@@ -13,6 +13,7 @@
 #include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/interactivity_scope.h"
 #include "manotete/game/ui/menu_background.h"
@@ -67,22 +68,17 @@ void draw_hud(core::state &game, overlay_state &state) {
           text_align::Right);
 }
 
-/// Centers a panel whose body needs `body_height`, so the busy and error
-/// dialogs share the title bar geometry every other dialog draws. The panel
-/// clamps to the safe viewport, so a tall message scrolls instead of running
-/// off a short window.
-rect modal_panel(const frame_state &frame, float body_height) {
-    const float height = dialog_content_top + body_height + dialog_padding +
-                         engine::ui::theme::stroke;
-
-    return engine::ui::panel_box(
-        frame,
-        {.width = panel_width, .height = height, .margin = modal_margin});
+/// The panel height a dialog body of `body_height` asks for, so the busy and
+/// error dialogs share the title bar geometry every other dialog draws. The
+/// panel clamps to the safe viewport, so a tall message scrolls instead of
+/// running off a short window.
+float modal_height(float body_height) {
+    return dialog_content_top + body_height + dialog_padding +
+           engine::ui::theme::stroke;
 }
 
 void draw_busy(core::state &game, overlay_state &state) {
     frame_state &frame = game.ui->frame();
-    const float alpha = state.busy.current;
 
     const bool exporting = state.busy_exporting;
 
@@ -96,11 +92,16 @@ void draw_busy(core::state &game, overlay_state &state) {
 
     const float body = modal_text_line + track_gap + track_height;
 
-    const rect panel = modal_panel(frame, body);
+    const dialog_window shell(frame,
+                              {
+                                  .width = panel_width,
+                                  .height = modal_height(body),
+                                  .margin = modal_margin,
+                              },
+                              title, state.busy.current, true);
 
-    const engine::ui::modal_scope backdrop{frame, alpha, false};
-
-    const rect content = dialog_panel(frame, panel, title, alpha);
+    const float alpha = shell.alpha();
+    const rect content = shell.content();
 
     const rect text_box{
         .x = content.x,
@@ -151,7 +152,6 @@ void draw_busy(core::state &game, overlay_state &state) {
 
 void draw_error(core::state &game, overlay_state &state, bool interactive) {
     frame_state &frame = game.ui->frame();
-    const float alpha = state.error.current;
     const float inset = dialog_padding + engine::ui::theme::stroke;
 
     const float footer_height = engine::ui::theme::modal_footer_height;
@@ -163,8 +163,9 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
 
     text_style style = engine::ui::make_text_style(
         engine::ui::theme::body_size,
-        engine::ui::theme::error.scaled_alpha(alpha), text_align::Left,
-        modal_text_line);
+        engine::ui::theme::error.scaled_alpha(
+            engine::ui::modal_alpha(state.error.current)),
+        text_align::Left, modal_text_line);
 
     style.wrap = true;
 
@@ -175,11 +176,17 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
 
     const float body = text_height + modal_buttons_gap + footer_height;
 
-    const rect panel = modal_panel(frame, body);
+    const dialog_window shell(frame,
+                              {
+                                  .width = panel_width,
+                                  .height = modal_height(body),
+                                  .margin = modal_margin,
+                              },
+                              state.error_title, state.error.current,
+                              interactive);
 
-    const engine::ui::modal_scope guard{frame, alpha, !interactive};
-
-    const rect content = dialog_panel(frame, panel, state.error_title, alpha);
+    const float alpha = shell.alpha();
+    const rect content = shell.content();
 
     if (content.w != text_width) {
         text_width = std::max(1.0F, content.w);

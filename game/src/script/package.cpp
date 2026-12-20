@@ -1,4 +1,4 @@
-﻿#include "manotete/game/script/package.h"
+#include "manotete/game/script/package.h"
 
 #include <algorithm>
 #include <cstdint>

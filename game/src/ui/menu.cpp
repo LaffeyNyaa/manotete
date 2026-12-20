@@ -2,7 +2,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <format>
 #include <span>
 #include <string>
 #include <string_view>
@@ -23,6 +22,7 @@
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/net/lobby.h"
 #include "manotete/game/ui/github_icon_embedded.h"
+#include "manotete/game/ui/label_cache.h"
 #include "manotete/game/ui/recording_manager.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
@@ -265,6 +265,28 @@ void draw_repository_link(core::state &game, std::string_view version,
                                   SDL_GetError());
     }
 }
+
+/// The version badge is a product token in every language, so its prefix
+/// stays untranslated; the version itself is fixed for the whole run, so the
+/// badge is formatted once behind the version string it shows.
+struct version_badge_cache {
+    static version_badge_cache &instance() {
+        static version_badge_cache cache;
+        return cache;
+    }
+
+    const std::string &text(std::string_view version) {
+        const std::uint64_t key = label_key_text(label_key_seed(), version);
+
+        if (!cache.matches(key)) {
+            cache.store(key, "V" + std::string(version));
+        }
+
+        return cache.text();
+    }
+
+    label_cache cache;
+};
 } // namespace
 
 void draw_menu(core::state &game) {
@@ -284,8 +306,8 @@ void draw_menu(core::state &game) {
         16, engine::ui::rgb(0x6F6F7C), engine::ui::text_align::Right,
         version_height);
 
-    // The version is fixed for the whole run, so the badge is formatted once.
-    static const std::string version = std::format("V{}", game.version);
+    const std::string &version =
+        version_badge_cache::instance().text(game.version);
 
     const rect left_view{
         .x = column_margin,

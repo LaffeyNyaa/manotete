@@ -18,6 +18,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/data/entity_paths.h"
+#include "manotete/game/data/json_fields.h"
 #include "manotete/game/data/storage_json.h"
 
 namespace manotete::game::data {
@@ -51,6 +52,7 @@ read_document(const std::string &directory, std::string_view file_name) {
 
 namespace {
 using json = nlohmann::ordered_json;
+namespace fields = json_fields;
 
 character reset_character(std::string_view id) {
     character character_data;
@@ -71,39 +73,6 @@ map reset_map(std::string_view id) {
     map_data.name = std::string(engine::i18n::tr(engine::i18n::key::mapNew));
     map_data.spawn_scene = std::nullopt;
     return map_data;
-}
-
-void read_field_text(const json &root, std::string_view key,
-                     std::string &target) {
-    const auto it = root.find(key);
-
-    if (it != root.end() && it->is_string()) {
-        target = it->get<std::string>();
-    }
-}
-
-void read_field_flag(const json &root, std::string_view key, bool &target) {
-    const auto it = root.find(key);
-
-    if (it != root.end() && it->is_boolean()) {
-        target = it->get<bool>();
-    }
-}
-
-void read_field_number(const json &root, std::string_view key, int &target) {
-    const auto it = root.find(key);
-
-    if (it != root.end() && it->is_number()) {
-        target = it->get<int>();
-    }
-}
-
-void read_field_number(const json &root, std::string_view key, float &target) {
-    const auto it = root.find(key);
-
-    if (it != root.end() && it->is_number()) {
-        target = static_cast<float>(it->get<double>());
-    }
 }
 
 void parse_color(const json &root, character &character_data) {
@@ -233,7 +202,7 @@ void parse_presets(const json &root, character &character_data) {
 
         preset_data->name = name;
         preset_data->text = speech;
-        read_field_text(item, "voice", preset_data->voice);
+        fields::read_string(item, "voice", preset_data->voice);
     }
 }
 
@@ -260,8 +229,8 @@ bool parse_character(const std::string &directory, std::string_view dir_id,
     const bool legacy_humanoid = root.contains("humanoid");
 
     std::string stored_id;
-    read_field_text(root, "id", stored_id);
-    read_field_text(root, "name", character_data.name);
+    fields::read_string(root, "id", stored_id);
+    fields::read_string(root, "name", character_data.name);
     parse_color(root, character_data);
 
     if (const auto it = root.find("gender");
@@ -270,7 +239,7 @@ bool parse_character(const std::string &directory, std::string_view dir_id,
             static_cast<gender_kind>(std::clamp(it->get<int>(), 0, 2));
     }
 
-    read_field_flag(root, "humanoid", character_data.humanoid);
+    fields::read_boolean(root, "humanoid", character_data.humanoid);
 
     if (const auto it = root.find("tts_language");
         it != root.end() && it->is_number()) {
@@ -278,9 +247,12 @@ bool parse_character(const std::string &directory, std::string_view dir_id,
             it->get<int>(), 0, static_cast<int>(tts_language::Count) - 1));
     }
 
-    read_field_text(root, "voice", character_data.voice);
-    read_field_text(root, "fish_audio_voice", character_data.fish_audio_voice);
-    read_field_text(root, "persona", character_data.persona);
+    fields::read_string(root, "voice", character_data.voice);
+
+    fields::read_string(root, "fish_audio_voice",
+                        character_data.fish_audio_voice);
+
+    fields::read_string(root, "persona", character_data.persona);
     const bool legacy_expressions = parse_expressions(root, character_data);
     parse_terms(root, character_data);
     parse_presets(root, character_data);
@@ -323,7 +295,7 @@ void parse_scene_entry(const json &item, map &map_data,
     scene &scene_data =
         map_data.scenes.at(static_cast<std::size_t>(scene_index));
 
-    read_field_text(item, "image", scene_data.image);
+    fields::read_string(item, "image", scene_data.image);
 
     if (const auto position = item.find("position"); position != item.end() &&
                                                      position->is_array() &&
@@ -337,9 +309,9 @@ void parse_scene_entry(const json &item, map &map_data,
         }
     }
 
-    read_field_number(item, "yaw", scene_data.yaw);
-    read_field_flag(item, "indoor_echo", scene_data.indoor_echo);
-    read_field_text(item, "music_id", scene_data.music_id);
+    fields::read_number(item, "yaw", scene_data.yaw);
+    fields::read_boolean(item, "indoor_echo", scene_data.indoor_echo);
+    fields::read_string(item, "music_id", scene_data.music_id);
 
     const auto adjacent = item.find("adjacent");
 
@@ -391,7 +363,7 @@ void parse_musics(const json &root, map &map_data) {
         music_track music;
         music.id = id->get<std::string>();
         music.rel = rel->get<std::string>();
-        read_field_text(item, "name", music.name);
+        fields::read_string(item, "name", music.name);
 
         if (const auto gain = item.find("gain");
             gain != item.end() && gain->is_number()) {
@@ -399,7 +371,7 @@ void parse_musics(const json &root, map &map_data) {
                 static_cast<float>(std::clamp(gain->get<double>(), 0.0, 16.0));
         }
 
-        read_field_flag(item, "global", music.global);
+        fields::read_boolean(item, "global", music.global);
 
         map_data.musics.push_back(std::move(music));
     }
@@ -421,14 +393,14 @@ bool parse_map(const std::string &directory, std::string_view dir_id, map &out,
     map &map_data = out;
 
     std::string stored_id;
-    read_field_text(root, "id", stored_id);
-    read_field_text(root, "name", map_data.name);
-    read_field_text(root, "thumbnail", map_data.thumbnail);
-    read_field_text(root, "background", map_data.background);
+    fields::read_string(root, "id", stored_id);
+    fields::read_string(root, "name", map_data.name);
+    fields::read_string(root, "thumbnail", map_data.thumbnail);
+    fields::read_string(root, "background", map_data.background);
     // -1 is the stored contract value for "no spawn scene"; read through it.
     int stored_spawn = data::no_spawn_scene_value;
 
-    read_field_number(root, "spawn_scene", stored_spawn);
+    fields::read_int(root, "spawn_scene", stored_spawn);
 
     if (stored_spawn >= 0) {
         map_data.spawn_scene = stored_spawn;

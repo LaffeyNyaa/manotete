@@ -16,6 +16,7 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/new_game_metrics.h"
 #include "manotete/game/ui/screen.h"
@@ -279,6 +280,62 @@ void close_role_add_modal(new_game_state &state) {
     begin_close_role_add_modal(state);
 }
 
+namespace {
+/// Draws the role list's column captions and the Add button that opens the
+/// add dialog, above the scrolling rows.
+void draw_role_list_header(frame_state &frame, core::state &game,
+                           new_game_state &state, const rect &content,
+                           float header_top, float name_width, float opacity) {
+    frame.text->draw(
+        *frame.draw, i18n::tr(i18n::key::roleListCharacter),
+        {
+            .x = content.x,
+            .y = header_top,
+            .w = name_width,
+            .h = role_header_height,
+        },
+        engine::ui::make_text_style(theme::small_size,
+                                    theme::secondary.scaled_alpha(opacity),
+                                    text_align::Left, role_header_height));
+
+    frame.text->draw(
+        *frame.draw, i18n::tr(i18n::key::roleListUnique),
+        {
+            .x = content.x + name_width,
+            .y = header_top,
+            .w = name_width,
+            .h = role_header_height,
+        },
+        engine::ui::make_text_style(theme::small_size,
+                                    theme::secondary.scaled_alpha(opacity),
+                                    text_align::Center, role_header_height));
+
+    const text_style add_text =
+        engine::ui::make_text_style(theme::small_size, theme::body_text,
+                                    text_align::Center, role_header_height);
+
+    const float add_width =
+        frame.text->measure(i18n::tr(i18n::key::commonAdd), add_text) +
+        ((wide_button_padding + theme::stroke) * 2.0F);
+
+    button_style add_style;
+    add_style.disabled = !has_role_candidate(game);
+    add_style.font_size = theme::small_size;
+    add_style.alpha = opacity;
+
+    if (engine::ui::button(frame, widget_key("role-add"),
+                           {
+                               .x = content.right() - add_width,
+                               .y = header_top,
+                               .w = add_width,
+                               .h = role_header_height,
+                           },
+                           i18n::tr(i18n::key::commonAdd), add_style)) {
+        open_role_add(state);
+    }
+}
+} // namespace
+
 void draw_role_modal(frame_state &frame, core::state &game,
                      new_game_state &state) {
     advance_fade(frame, state.role_list_modal);
@@ -309,18 +366,16 @@ void draw_role_modal(frame_state &frame, core::state &game,
 
         // The add dialog draws above this one, so the list must not take the
         // clicks meant for it.
-        const engine::ui::modal_scope blocked{frame, opacity,
-                                              !ready || state.role_add_open};
+        const dialog_window shell(frame,
+                                  {
+                                      .width = role_panel_width,
+                                      .height = role_panel_height(roles.size()),
+                                      .margin = page_padding_y,
+                                  },
+                                  i18n::tr(i18n::key::roleListTitle), opacity,
+                                  ready && !state.role_add_open);
 
-        const rect panel = engine::ui::panel_box(
-            frame, {
-                       .width = role_panel_width,
-                       .height = role_panel_height(roles.size()),
-                       .margin = page_padding_y,
-                   });
-
-        const rect content = dialog_panel(
-            frame, panel, i18n::tr(i18n::key::roleListTitle), opacity);
+        const rect content = shell.content();
 
         const float header_top = content.y + role_first_gap;
         const float rows_top = header_top + role_header_height;
@@ -344,53 +399,8 @@ void draw_role_modal(frame_state &frame, core::state &game,
 
         const float name_width = (list_width - role_action_width) * 0.5F;
 
-        frame.text->draw(
-            *frame.draw, i18n::tr(i18n::key::roleListCharacter),
-            {
-                .x = content.x,
-                .y = header_top,
-                .w = name_width,
-                .h = role_header_height,
-            },
-            engine::ui::make_text_style(theme::small_size,
-                                        theme::secondary.scaled_alpha(opacity),
-                                        text_align::Left, role_header_height));
-
-        frame.text->draw(*frame.draw, i18n::tr(i18n::key::roleListUnique),
-                         {
-                             .x = content.x + name_width,
-                             .y = header_top,
-                             .w = name_width,
-                             .h = role_header_height,
-                         },
-                         engine::ui::make_text_style(
-                             theme::small_size,
-                             theme::secondary.scaled_alpha(opacity),
-                             text_align::Center, role_header_height));
-
-        const text_style add_text =
-            engine::ui::make_text_style(theme::small_size, theme::body_text,
-                                        text_align::Center, role_header_height);
-
-        const float add_width =
-            frame.text->measure(i18n::tr(i18n::key::commonAdd), add_text) +
-            ((wide_button_padding + theme::stroke) * 2.0F);
-
-        button_style add_style;
-        add_style.disabled = !has_role_candidate(game);
-        add_style.font_size = theme::small_size;
-        add_style.alpha = opacity;
-
-        if (engine::ui::button(frame, widget_key("role-add"),
-                               {
-                                   .x = content.right() - add_width,
-                                   .y = header_top,
-                                   .w = add_width,
-                                   .h = role_header_height,
-                               },
-                               i18n::tr(i18n::key::commonAdd), add_style)) {
-            open_role_add(state);
-        }
+        draw_role_list_header(frame, game, state, content, header_top,
+                              name_width, opacity);
 
         std::optional<std::size_t> removed;
 
@@ -479,17 +489,16 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
             dialog_content_top + row_gap + engine::ui::row_height + footer_gap +
             theme::modal_footer_height + dialog_padding + theme::stroke;
 
-        const engine::ui::modal_scope blocked{frame, opacity, !ready};
+        const dialog_window shell(frame,
+                                  {
+                                      .width = role_add_width,
+                                      .height = height,
+                                      .margin = page_padding_y,
+                                  },
+                                  i18n::tr(i18n::key::roleListAddTitle),
+                                  opacity, ready);
 
-        const rect panel =
-            engine::ui::panel_box(frame, {
-                                             .width = role_add_width,
-                                             .height = height,
-                                             .margin = page_padding_y,
-                                         });
-
-        const rect content = dialog_panel(
-            frame, panel, i18n::tr(i18n::key::roleListAddTitle), opacity);
+        const rect content = shell.content();
 
         const float row_top = content.y + row_gap;
         const row_boxes boxes = split_row(content, row_top);

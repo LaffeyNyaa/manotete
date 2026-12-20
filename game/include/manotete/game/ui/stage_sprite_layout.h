@@ -1,10 +1,17 @@
 #ifndef MANOTETE_GAME_UI_STAGE_SPRITE_LAYOUT_H
 #define MANOTETE_GAME_UI_STAGE_SPRITE_LAYOUT_H
 
+#include <string_view>
+
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/draw_list.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/play/stage_motion.h"
+#include "manotete/game/ui/play_view.h"
+
+namespace manotete::game::core {
+struct state;
+}
 
 namespace manotete::game::ui {
 /// Where one sprite box is centred horizontally and the width/height ratio it
@@ -59,6 +66,39 @@ struct stage_sprite_pair {
 void stage_sprite_change(engine::ui::draw_list *draw,
                          const engine::ui::rect &viewport,
                          const stage_sprite_pair &sprites);
+
+/// A sprite change to build into a blend pair; bundled because the two image
+/// sides and the two humanoid flags would otherwise be interchangeable.
+struct sprite_change {
+    const stage_image *previous = nullptr;
+    const stage_image *current = nullptr;
+    sprite_paint paint;
+    bool previous_humanoid = true;
+    bool current_humanoid = true;
+    float fade = 1.0F;
+};
+
+/// Resolves the image at `path` into `image`, asking the GPU for its size only
+/// when the texture changed; reports whether the image can be drawn. `path` is
+/// already a cache key.
+bool resolve_stage_image(core::state &game, std::string_view path,
+                         stage_image &image);
+
+/// The same resolution for a stored asset path, which joins the user directory
+/// before it reaches the cache.
+bool resolve_editor_stage_image(core::state &game, std::string_view path,
+                                stage_image &image);
+
+/// Paints the stage background covering the viewport and keeping its ratio;
+/// does nothing while the image has not reached VRAM.
+void draw_stage_background(engine::ui::draw_list *draw,
+                           const engine::ui::rect &viewport,
+                           const stage_image &background);
+
+/// Builds the pair of images one sprite change blends; a side whose image is
+/// null or never reached VRAM stays empty, and a side without an image counts
+/// as having no size.
+stage_sprite_pair make_sprite_pair(const sprite_change &change);
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_STAGE_SPRITE_LAYOUT_H

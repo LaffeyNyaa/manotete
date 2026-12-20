@@ -1,3 +1,5 @@
+#include "manotete/game/data/store.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <exception>
@@ -16,6 +18,7 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/data/migration.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/data/model_json.h"
 #include "manotete/game/data/storage.h"
 
 namespace manotete::game::data {
@@ -127,6 +130,17 @@ bool discard_library_folder(const library_folder &folder) {
     return true;
 }
 
+/// Puts the scripts back to their pre-edit snapshot and rewrites every
+/// affected one, so a failed map edit leaves no half-applied script state.
+void restore_scripts(store &data, const std::vector<script_document> &scripts,
+                     const std::vector<std::size_t> &affected) {
+    data.scripts() = scripts;
+
+    for (const std::size_t script_index : affected) {
+        std::ignore = data.script_save(data.scripts().at(script_index));
+    }
+}
+
 /// Empties a root's trash; an entry another process still holds is left for
 /// the next launch, which is what keeps a second window's open files from
 /// feeding an error dialog at every startup.
@@ -217,68 +231,8 @@ character &store::character_create() {
 }
 
 bool store::character_save(const character &character_data) const {
-    nlohmann::ordered_json root;
-    root.update({{"id", character_data.id}});
-    root.update({{"name", character_data.name}});
-
-    const nlohmann::ordered_json color = nlohmann::ordered_json::array({
-        character_data.color.at(0),
-        character_data.color.at(1),
-        character_data.color.at(2),
-    });
-
-    root.update({{"color", color}});
-
-    root.update({{"gender", static_cast<int>(character_data.gender)}});
-
-    root.update(
-        {{"tts_language", static_cast<int>(character_data.speech_language)}});
-
-    root.update({{"voice", character_data.voice}});
-    root.update({{"fish_audio_voice", character_data.fish_audio_voice}});
-    root.update({{"persona", character_data.persona}});
-
-    nlohmann::ordered_json expressions = nlohmann::ordered_json::array();
-
-    std::ranges::transform(
-        character_data.expressions, std::back_inserter(expressions),
-        [](const expression &expression_data) {
-            nlohmann::ordered_json item;
-            item.update({{"name", expression_data.name}});
-            item.update({{"sprite", expression_data.sprite}});
-            item.update({{"non_humanoid", expression_data.non_humanoid}});
-            return item;
-        });
-
-    root.update({{"expressions", std::move(expressions)}});
-
-    nlohmann::ordered_json terms = nlohmann::ordered_json::array();
-
-    std::ranges::transform(character_data.terms, std::back_inserter(terms),
-                           [](const term &term_data) {
-                               nlohmann::ordered_json item;
-                               item.update({{"source", term_data.source}});
-                               item.update({{"target", term_data.target}});
-                               return item;
-                           });
-
-    root.update({{"terms", std::move(terms)}});
-
-    nlohmann::ordered_json presets = nlohmann::ordered_json::array();
-
-    for (const preset &preset_data : character_data.presets) {
-        if (presets.size() >= max_presets) {
-            break;
-        }
-
-        nlohmann::ordered_json item;
-        item.update({{"name", preset_data.name}});
-        item.update({{"text", preset_data.text}});
-        item.update({{"voice", preset_data.voice}});
-        presets.push_back(std::move(item));
-    }
-
-    root.update({{"presets", std::move(presets)}});
+    const nlohmann::ordered_json root =
+        model_json::character_to_json(character_data);
 
     const std::string path = engine::platform::file::join(
         {.directory = character_dir(character_data), .name = "character.json"});
@@ -334,27 +288,7 @@ bool store::map_save(const map &map_data) const {
 
     std::ranges::transform(map_data.scenes, std::back_inserter(scenes),
                            [](const scene &scene_data) {
-                               nlohmann::ordered_json item;
-                               item.update({{"name", scene_data.name}});
-                               item.update({{"image", scene_data.image}});
-
-                               const nlohmann::ordered_json position =
-                                   nlohmann::ordered_json::array({
-                                       scene_data.position.at(0),
-                                       scene_data.position.at(1),
-                                       scene_data.position.at(2),
-                                   });
-
-                               item.update({{"position", position}});
-
-                               item.update({{"yaw", scene_data.yaw}});
-
-                               item.update(
-                                   {{"indoor_echo", scene_data.indoor_echo}});
-
-                               item.update({{"adjacent", scene_data.adjacent}});
-                               item.update({{"music_id", scene_data.music_id}});
-                               return item;
+                               return model_json::scene_to_json(scene_data);
                            });
 
     root.update({{"scenes", std::move(scenes)}});
@@ -363,13 +297,7 @@ bool store::map_save(const map &map_data) const {
 
     std::ranges::transform(map_data.musics, std::back_inserter(musics),
                            [](const music_track &music) {
-                               nlohmann::ordered_json item;
-                               item.update({{"id", music.id}});
-                               item.update({{"name", music.name}});
-                               item.update({{"rel", music.rel}});
-                               item.update({{"gain", music.gain}});
-                               item.update({{"global", music.global}});
-                               return item;
+                               return model_json::music_to_json(music);
                            });
 
     root.update({{"musics", std::move(musics)}});
@@ -415,12 +343,7 @@ bool store::map_delete(std::size_t index) {
     }
 
     if (!saved) {
-        impl_->scripts = scripts;
-
-        for (const std::size_t script_index : affected) {
-            std::ignore = script_save(impl_->scripts.at(script_index));
-        }
-
+        restore_scripts(*this, scripts, affected);
         return false;
     }
 
@@ -429,12 +352,7 @@ bool store::map_delete(std::size_t index) {
             .name = items.at(index).id,
             .directory = map_dir(items.at(index)),
         })) {
-        impl_->scripts = scripts;
-
-        for (const std::size_t script_index : affected) {
-            std::ignore = script_save(impl_->scripts.at(script_index));
-        }
-
+        restore_scripts(*this, scripts, affected);
         return false;
     }
 
@@ -504,11 +422,7 @@ bool store::map_scene_remove(const map_scene_ref &ref) {
 
     items.at(ref.map) = original;
     std::ignore = map_save(original);
-    impl_->scripts = scripts;
-
-    for (const std::size_t script_index : affected) {
-        std::ignore = script_save(impl_->scripts.at(script_index));
-    }
+    restore_scripts(*this, scripts, affected);
 
     return false;
 }

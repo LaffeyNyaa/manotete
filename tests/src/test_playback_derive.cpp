@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -16,6 +17,7 @@
 #include "manotete/game/recording/replay_state.h"
 #include "manotete/tests/test_files.h"
 #include "manotete/tests/test_i18n.h"
+#include "manotete/tests/test_recording.h"
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
@@ -24,15 +26,10 @@ namespace net = manotete::game::net;
 namespace play = manotete::game::play;
 namespace recording = manotete::game::recording;
 
+using manotete::tests::decode_event;
 using manotete::tests::localized;
 using manotete::tests::temp_dir;
 using manotete::tests::write_file;
-
-recording::event decode(const char *text) {
-    recording::event value;
-    REQUIRE(recording::decode_event(text, value));
-    return value;
-}
 
 recording::replay_source make_source() {
     recording::replay_source source;
@@ -48,10 +45,12 @@ recording::replay_source make_source() {
     source.duration_ms = 3000;
 
     source.events = {
-        decode(R"({"t":500,"k":"chat","speaker":7,"scene":0,"text":"hello"})"),
-        decode(R"({"t":1000,"k":"voice","speaker":7,"scene":0,"utterance":1,)"
-               R"("start_ms":1000,"duration_ms":2000,"file":"one.mp3"})"),
-        decode(R"({"t":2450,"k":"music","index":4})"),
+        decode_event(
+            R"({"t":500,"k":"chat","speaker":7,"scene":0,"text":"hello"})"),
+        decode_event(
+            R"({"t":1000,"k":"voice","speaker":7,"scene":0,"utterance":1,)"
+            R"("start_ms":1000,"duration_ms":2000,"file":"one.mp3"})"),
+        decode_event(R"({"t":2450,"k":"music","index":4})"),
     };
 
     return source;
@@ -82,12 +81,14 @@ TEST_CASE("playback workers load a recording and derive its room",
         REQUIRE_FALSE(recording::has_music_events(source));
 
         source.events = {
-            decode(R"({"t":10,"k":"chat","speaker":1,"scene":0,"text":"hi"})"),
+            decode_event(
+                R"({"t":10,"k":"chat","speaker":1,"scene":0,"text":"hi"})"),
         };
 
         REQUIRE_FALSE(recording::has_music_events(source));
 
-        source.events.push_back(decode(R"({"t":20,"k":"music","index":0})"));
+        source.events.push_back(
+            decode_event(R"({"t":20,"k":"music","index":0})"));
 
         REQUIRE(recording::has_music_events(source));
     }

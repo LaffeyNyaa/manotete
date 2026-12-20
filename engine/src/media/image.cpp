@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -193,6 +194,9 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
     const int target_width = target_extent.width;
     const int target_height = target_extent.height;
 
+    assert(source_width > 0 && source_height > 0 && target_width > 0 &&
+           target_height > 0);
+
     std::vector<std::uint8_t> target(static_cast<std::size_t>(target_width) *
                                      static_cast<std::size_t>(target_height) *
                                      4);
@@ -256,8 +260,11 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
     return target;
 }
 
-bool resize(image &target, int width, int height) {
-    if (target.pixels.empty()) {
+bool resize(image &target, const image_extent &extent) {
+    const int width = extent.width;
+    const int height = extent.height;
+
+    if (target.pixels.empty() || width <= 0 || height <= 0) {
         return false;
     }
 
@@ -265,9 +272,9 @@ bool resize(image &target, int width, int height) {
         return true;
     }
 
-    std::vector<std::uint8_t> resized = resize_pixels(
-        target.pixels, {.width = target.width, .height = target.height},
-        {.width = width, .height = height});
+    std::vector<std::uint8_t> resized =
+        resize_pixels(target.pixels,
+                      {.width = target.width, .height = target.height}, extent);
 
     target.pixels = std::move(resized);
     target.width = width;
@@ -336,9 +343,13 @@ bool image::scale_to_fit(int max_long_edge) {
     const float scale =
         static_cast<float>(max_long_edge) / static_cast<float>(long_edge);
 
-    return resize(*this,
-                  SDL_max(1, static_cast<int>(std::lround(width * scale))),
-                  SDL_max(1, static_cast<int>(std::lround(height * scale))));
+    const int scaled_width =
+        SDL_max(1, static_cast<int>(std::lround(width * scale)));
+
+    const int scaled_height =
+        SDL_max(1, static_cast<int>(std::lround(height * scale)));
+
+    return resize(*this, {.width = scaled_width, .height = scaled_height});
 }
 
 bool image::scale_to_square(int size) {
@@ -346,7 +357,7 @@ bool image::scale_to_square(int size) {
         return false;
     }
 
-    return resize(*this, size, size);
+    return resize(*this, {.width = size, .height = size});
 }
 
 void image::premultiply_alpha() {

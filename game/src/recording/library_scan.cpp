@@ -303,39 +303,30 @@ void prune_recordings(const std::string &root,
             return sum + candidate.size;
         });
 
-    while (candidates.size() > max_recordings || total > max_total_bytes) {
-        std::size_t victim = candidates.size();
+    std::size_t remaining = candidates.size();
 
-        for (std::size_t index = 0; index + 1 < candidates.size(); ++index) {
-            if (candidates.at(index).info.directory == keep_directory) {
-                continue;
-            }
+    for (prune_candidate &candidate : candidates) {
+        const bool over_limit =
+            remaining > max_recordings || total > max_total_bytes;
 
-            victim = index;
-            break;
-        }
-
-        if (victim == candidates.size()) {
-            break;
+        if (!over_limit || candidate.info.directory == keep_directory) {
+            continue;
         }
 
         // A victim that cannot even be moved out of the library is dropped
         // from this pass rather than aborting it: another window holds its
         // files, and the recordings behind it are still worth reclaiming.
-        const std::string directory = candidates.at(victim).info.directory;
-        const std::string name = candidates.at(victim).info.name;
-        const std::uint64_t freed = candidates.at(victim).size;
+        const std::string directory = candidate.info.directory;
+        const std::string name = candidate.info.name;
 
-        candidates.erase(candidates.begin() +
-                         static_cast<std::ptrdiff_t>(victim));
+        --remaining;
 
         if (!trash_recording({.root = root, .directory = directory})) {
             continue;
         }
 
         engine::core::log_warning(keys::logRecordingPruned, name.c_str());
-
-        total -= freed;
+        total -= candidate.size;
     }
 
     sweep_trash(root);

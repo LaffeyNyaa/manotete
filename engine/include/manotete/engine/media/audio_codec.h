@@ -22,6 +22,24 @@ std::uint64_t write_music_frames(const std::shared_ptr<music_ring> &stream,
                                  std::span<const float> interleaved,
                                  std::uint64_t write);
 
+/// Marks `stream` as ended so the mixer stops waiting for more samples.
+void end_music_stream(const std::shared_ptr<music_ring> &stream);
+
+/// Marks `stream` as failed and ended, so the mixer reports a decode failure
+/// instead of waiting for samples that never arrive.
+void fail_music_stream(const std::shared_ptr<music_ring> &stream);
+
+/// Appends interleaved stereo frames built from one block of left and right
+/// channel planes, which must hold the same frame count.
+void append_interleaved_stereo(std::vector<float> &out,
+                               std::span<const float> left,
+                               std::span<const float> right);
+
+/// Resamples interleaved stereo `samples` to `target_rate` in place when the
+/// target is positive and updates `rate` to the rate the samples now hold.
+void resample_stereo_to(std::vector<float> &samples, int &rate,
+                        int target_rate);
+
 /// Fills `stream` from an MP3 file on the calling thread, with the same
 /// loop/cancel/backpressure semantics as stream_ogg_music.
 void stream_mp3_music(const std::shared_ptr<music_ring> &stream,

@@ -62,7 +62,7 @@ bool run_loading_splash(manotete::engine::platform::app &app,
     ui.begin_splash_text();
 
     while (showing) {
-        SDL_Event event;
+        SDL_Event event{};
 
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT ||

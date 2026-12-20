@@ -194,11 +194,6 @@ namespace manotete::game::net {
 /// when a computer player took the last slot in the meantime.
 enum class join_admission : std::uint8_t { Joined = 0, AlreadyMember, Full };
 
-/// The catalog row key for one provided file: the owner's bytes lead so two
-/// providers of the same name cannot collide, without a separator a name could
-/// contain.
-std::string catalog_row_key(std::uint32_t owner, std::string_view rel);
-
 /// Finds the catalog row one machine provides for a name, or nullptr.
 const server_catalog_entry *catalog_find(const server_state &state,
                                          std::uint32_t owner,
@@ -207,6 +202,11 @@ const server_catalog_entry *catalog_find(const server_state &state,
 /// The same lookup for a path that will edit or record the row.
 server_catalog_entry *catalog_find(server_state &state, std::uint32_t owner,
                                    std::string_view rel);
+
+/// Registers the host files whose worker hashing finished, in the catalog of
+/// the room that asked for them; called from the room's update pass so the
+/// registration stays on the serving thread.
+void collect_local_publishes(server_state &state);
 
 /// Re-records every catalog and resource row after a bulk removal shifted
 /// them, so a recording can never outlive the rows it named.

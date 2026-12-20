@@ -38,6 +38,21 @@ struct text_layout {
     float height = 0.0F;
 };
 
+/// The source bytes one visual row covers, so a selection paints row by row
+/// without rescanning the run for every row.
+struct row_byte_span {
+    std::size_t begin = 0;
+    std::size_t end = 0;
+};
+
+/// Resolves every row's source span in one walk over the run, because turning a
+/// row's recorded code point index into a byte offset by rescanning the run
+/// from its first byte makes painting a selection cost rows times the run
+/// length. A row never starts before the previous one ends, so the walk never
+/// has to go back.
+std::vector<row_byte_span> row_byte_spans(const text_layout &layout,
+                                          std::string_view text);
+
 /// A caret position in the laid-out text: the visual row and the byte offset
 /// inside that row's line text, which is what caret_offset/caret_index read.
 struct text_row_position {

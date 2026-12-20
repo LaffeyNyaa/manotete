@@ -461,8 +461,10 @@ bool windows_encoder::create_video_stream() {
         output.get(), MFVideoFormat_H264,
         {.width = width, .height = height, .frame_rate = frame_rate});
 
-    output->SetUINT32(MF_MT_AVG_BITRATE,
-                      video_bitrate(width, height, frame_rate));
+    output->SetUINT32(
+        MF_MT_AVG_BITRATE,
+        static_cast<UINT32>(video_bitrate(
+            {.width = width, .height = height, .frame_rate = frame_rate})));
 
     if (FAILED(writer->AddStream(output.get(), &video_stream))) {
         return fail(encoder_error::OpenFailed);

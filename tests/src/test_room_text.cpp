@@ -6,26 +6,18 @@
 
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/room_history_internal.h"
+#include "manotete/tests/test_text.h"
 
 namespace {
 using manotete::game::net::chat_capacity;
 using manotete::game::play::sanitize_room_text;
+using manotete::tests::repeated;
 
 /// The bounds the sanitizing enforces, spelled out here so loosening one shows
 /// up as a failing expectation instead of a quietly adjusted test.
 constexpr std::size_t text_limit = 8 * chat_capacity;
 
 constexpr std::size_t line_limit = 96;
-
-std::string repeated(std::string_view unit, std::size_t times) {
-    std::string out;
-
-    for (std::size_t index = 0; index < times; ++index) {
-        out.append(unit);
-    }
-
-    return out;
-}
 } // namespace
 
 TEST_CASE("room text sanitizing keeps what the room may hold", "[play]") {

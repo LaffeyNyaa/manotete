@@ -315,8 +315,12 @@ void apply_zoom(frame_state &frame, core::map_editor_state &editor,
         }
     }
 
-    editor.zoom_shown = engine::core::ease(editor.zoom_shown, editor.zoom,
-                                           frame.dt, editor::zoom_ease_rate);
+    editor.zoom_shown = engine::core::ease(editor.zoom_shown,
+                                           {
+                                               .target = editor.zoom,
+                                               .delta_time = frame.dt,
+                                               .rate = editor::zoom_ease_rate,
+                                           });
 
     if (editor.zoom_shown != previous_zoom && previous_zoom > 0.0F) {
         const float zoom_ratio = editor.zoom_shown / previous_zoom;

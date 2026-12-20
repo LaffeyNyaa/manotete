@@ -20,6 +20,7 @@
 #include "manotete/game/play/rules.h"
 #include "manotete/game/ui/dialogue.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/label_cache.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
@@ -70,25 +71,23 @@ struct timeline_caption {
     const std::string &text(timeline_marks marks) {
         const int shown_position = static_cast<int>(marks.position);
         const int shown_duration = static_cast<int>(marks.duration);
-        const std::string_view code = engine::i18n::language();
 
-        if (shown_position != position || shown_duration != duration ||
-            code != lang_code) {
-            position = shown_position;
-            duration = shown_duration;
-            lang_code = std::string(code);
+        std::uint64_t key =
+            label_key_text(label_key_seed(), engine::i18n::language());
 
-            label_text = engine::i18n::format(engine::i18n::key::playTimeline,
-                                              shown_position, shown_duration);
+        key = label_key_value(key, static_cast<std::uint64_t>(shown_position));
+        key = label_key_value(key, static_cast<std::uint64_t>(shown_duration));
+
+        if (!cache.matches(key)) {
+            cache.store(key,
+                        engine::i18n::format(engine::i18n::key::playTimeline,
+                                             shown_position, shown_duration));
         }
 
-        return label_text;
+        return cache.text();
     }
 
-    std::optional<int> position;
-    std::optional<int> duration;
-    std::string lang_code;
-    std::string label_text;
+    label_cache cache;
 };
 
 /// Measures the fixed HUD labels once per play session, so the frame pass does

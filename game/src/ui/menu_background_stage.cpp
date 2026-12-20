@@ -18,48 +18,9 @@
 
 namespace manotete::game::ui {
 namespace {
-using engine::gpu::texture_id;
-using engine::gpu::texture_none;
 using engine::ui::color;
-using engine::ui::image_style;
 
 using play::stage_motion::sprite_minimum_opacity;
-
-/// Resolves the image into `image`, asking the GPU for its size only when the
-/// texture changed; reports whether the image can be drawn.
-bool resolve_image(core::state &game, std::string_view path,
-                   stage_image &image) {
-    if (path.empty() || game.assets == nullptr || game.gpu == nullptr) {
-        image = {};
-        return false;
-    }
-
-    const texture_id texture = game.assets->texture(path);
-
-    if (texture == texture_none) {
-        image = {};
-        return false;
-    }
-
-    if (image.texture == texture) {
-        return image.width > 0.0F && image.height > 0.0F;
-    }
-
-    const std::pair<int, int> size = game.gpu->texture_size(texture);
-
-    if (size.first <= 0 || size.second <= 0) {
-        image = {};
-        return false;
-    }
-
-    image = {
-        .texture = texture,
-        .width = static_cast<float>(size.first),
-        .height = static_cast<float>(size.second),
-    };
-
-    return true;
-}
 
 void draw_background(core::state &game, engine::ui::frame_state &frame,
                      const play::room &room, std::optional<int> scene,
@@ -78,16 +39,12 @@ void draw_background(core::state &game, engine::ui::frame_state &frame,
         images.background_path.assign(path);
     }
 
-    if (!resolve_image(game, images.background_path, images.background)) {
+    if (!resolve_stage_image(game, images.background_path, images.background)) {
         frame.draw->fill(frame.viewport, play_stage_fill);
         return;
     }
 
-    image_style style;
-    style.cover = true;
-
-    frame.draw->image(images.background.texture, frame.viewport, style,
-                      images.background.width / images.background.height);
+    draw_stage_background(frame.draw, frame.viewport, images.background);
 }
 
 void draw_sprites(core::state &game, engine::ui::frame_state &frame,
@@ -105,36 +62,30 @@ void draw_sprites(core::state &game, engine::ui::frame_state &frame,
         const std::uint32_t earlier =
             member.previous_expression.value_or(current);
 
-        const bool current_ready = resolve_image(
-            game, play::expression_path(member, current), slots.at(0));
+        resolve_stage_image(game, play::expression_path(member, current),
+                            slots.at(0));
 
         const bool has_previous = member.previous_expression.has_value() &&
                                   member.expression_fade < 1.0F;
 
-        bool previous_ready = false;
-
         if (has_previous) {
-            previous_ready = resolve_image(
-                game, play::expression_path(member, earlier), slots.at(1));
+            resolve_stage_image(game, play::expression_path(member, earlier),
+                                slots.at(1));
         }
 
         // The earlier expression is the same character's, so one command blends
         // the two pixel by pixel: wherever both pictures are opaque the sprite
         // stays opaque and only the features that changed move.
-        stage_sprite_pair sprites{
-            .previous = previous_ready ? slots.at(1).texture : texture_none,
-            .current = current_ready ? slots.at(0).texture : texture_none,
-            .previous_width = slots.at(1).width,
-            .previous_height = slots.at(1).height,
-            .current_width = slots.at(0).width,
-            .current_height = slots.at(0).height,
-            .paint = {.center_x = member.x, .opacity = member.alpha},
-            .previous_humanoid = play::expression_humanoid(member, earlier),
-            .current_humanoid = play::expression_humanoid(member, current),
-            .fade = member.expression_fade,
-        };
-
-        stage_sprite_change(frame.draw, frame.viewport, sprites);
+        stage_sprite_change(
+            frame.draw, frame.viewport,
+            make_sprite_pair({
+                .previous = has_previous ? &slots.at(1) : nullptr,
+                .current = &slots.at(0),
+                .paint = {.center_x = member.x, .opacity = member.alpha},
+                .previous_humanoid = play::expression_humanoid(member, earlier),
+                .current_humanoid = play::expression_humanoid(member, current),
+                .fade = member.expression_fade,
+            }));
     }
 }
 } // namespace

@@ -72,6 +72,11 @@ class context {
     /// fraction of both stages so the bar never restarts at the switch, and
     /// `done` starts the one fade-out. Returns true while the screen still has
     /// to stay up.
+    bool splash_frame(const dp_extent &logical, const pixel_extent &pixels,
+                      splash_phase phase, float progress, bool done);
+
+    /// Compatibility overload for callers that still pass the logical and
+    /// pixel extents as loose ints; forwards to the bundled form above.
     bool splash_frame(int width, int height, int pixel_width, int pixel_height,
                       splash_phase phase, float progress, bool done);
 

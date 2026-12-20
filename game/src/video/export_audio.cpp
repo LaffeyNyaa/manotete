@@ -1,6 +1,5 @@
 #include <algorithm>
 #include <atomic>
-#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -16,6 +15,7 @@
 #include "manotete/engine/media/audio_codec.h"
 #include "manotete/engine/media/voice_reverb.h"
 #include "manotete/engine/platform/file.h"
+#include "manotete/game/core/byte_cast.h"
 #include "manotete/game/play/voice_rules.h"
 #include "manotete/game/video/timeline.h"
 
@@ -187,7 +187,7 @@ void write_block(std::ofstream &output, const std::vector<std::int16_t> &pcm,
                  std::size_t block_samples, const std::string &pcm_path,
                  bool &write_failed) {
     output.write(
-        std::bit_cast<const char *>(std::bit_cast<std::uintptr_t>(pcm.data())),
+        core::as_chars(pcm.data()),
         static_cast<std::streamsize>(block_samples * sizeof(std::int16_t)));
 
     if (output) {
@@ -276,6 +276,85 @@ mix_status mix_soundtrack(const export_plan &plan,
 
     return mix_status::Finished;
 }
+
+/// Decodes every voice up front to measure its duration and reports the
+/// decode share of preparation progress; false when cancelled before finishing.
+bool measure_voice_durations(const export_plan &plan,
+                             std::vector<double> &voice_seconds,
+                             audio_result &result,
+                             const std::atomic<bool> &cancel) {
+    const auto voices_to_decode = static_cast<std::size_t>(
+        std::ranges::count_if(plan.lines, [](const export_line &line) {
+            return !line.voice_path.empty();
+        }));
+
+    if (voices_to_decode == 0U) {
+        return true;
+    }
+
+    std::size_t decoded_voices = 0;
+
+    for (std::size_t index = 0; index < plan.lines.size(); ++index) {
+        if (cancel.load()) {
+            result.cancelled = true;
+            result.ok = false;
+            return false;
+        }
+
+        const std::string &path = plan.lines.at(index).voice_path;
+
+        if (path.empty()) {
+            continue;
+        }
+
+        try {
+            const engine::media::clip decoded = engine::media::decode(path);
+
+            if (decoded.sample_rate <= 0) {
+                throw std::runtime_error("invalid voice sample rate");
+            }
+
+            voice_seconds.at(index) =
+                static_cast<double>(decoded.frame_count()) /
+                static_cast<double>(decoded.sample_rate);
+        } catch (const std::exception &) {
+            throw std::runtime_error("cannot decode voice: " + path);
+        }
+
+        ++decoded_voices;
+
+        result.progress.store(export_decode_progress_share *
+                                  static_cast<float>(decoded_voices) /
+                                  static_cast<float>(voices_to_decode),
+                              std::memory_order_relaxed);
+    }
+
+    return true;
+}
+
+void mix_into_pcm(const export_plan &plan, const export_timeline &timeline,
+                  std::ofstream &output, bool &write_failed,
+                  std::atomic<float> &progress, float progress_base,
+                  const std::atomic<bool> &cancel, audio_result &result) {
+    const mix_status status = mix_soundtrack(
+        plan, timeline, output, write_failed, progress, progress_base, cancel);
+
+    if (status == mix_status::Cancelled) {
+        result.cancelled = true;
+        result.ok = false;
+        return;
+    }
+
+    result.progress.store(1.0F, std::memory_order_relaxed);
+    output.flush();
+
+    if (!output) {
+        result.write_failed = true;
+        throw std::runtime_error("cannot write export audio: " + plan.pcm_path);
+    }
+
+    result.ok = true;
+}
 } // namespace
 
 void render_export_audio(const export_plan &plan, audio_result &result,
@@ -300,53 +379,17 @@ void render_export_audio(const export_plan &plan, audio_result &result,
 
         std::vector<double> voice_seconds(plan.lines.size(), 0.0);
 
-        const auto voices_to_decode = static_cast<std::size_t>(
-            std::ranges::count_if(plan.lines, [](const export_line &line) {
+        const bool has_voices =
+            std::ranges::any_of(plan.lines, [](const export_line &line) {
                 return !line.voice_path.empty();
-            }));
+            });
 
-        float progress_base = 0.0F;
-
-        if (voices_to_decode > 0U) {
-            progress_base = export_decode_progress_share;
-            std::size_t decoded_voices = 0;
-
-            for (std::size_t index = 0; index < plan.lines.size(); ++index) {
-                if (cancel.load()) {
-                    result.cancelled = true;
-                    result.ok = false;
-                    return;
-                }
-
-                const std::string &path = plan.lines.at(index).voice_path;
-
-                if (path.empty()) {
-                    continue;
-                }
-
-                try {
-                    const engine::media::clip decoded =
-                        engine::media::decode(path);
-
-                    if (decoded.sample_rate <= 0) {
-                        throw std::runtime_error("invalid voice sample rate");
-                    }
-
-                    voice_seconds.at(index) =
-                        static_cast<double>(decoded.frame_count()) /
-                        static_cast<double>(decoded.sample_rate);
-                } catch (const std::exception &) {
-                    throw std::runtime_error("cannot decode voice: " + path);
-                }
-
-                ++decoded_voices;
-
-                result.progress.store(export_decode_progress_share *
-                                          static_cast<float>(decoded_voices) /
-                                          static_cast<float>(voices_to_decode),
-                                      std::memory_order_relaxed);
-            }
+        if (!measure_voice_durations(plan, voice_seconds, result, cancel)) {
+            return;
         }
+
+        const float progress_base =
+            has_voices ? export_decode_progress_share : 0.0F;
 
         const export_timeline timeline =
             build_export_timeline(plan, voice_seconds);
@@ -365,28 +408,8 @@ void render_export_audio(const export_plan &plan, audio_result &result,
                                      plan.pcm_path);
         }
 
-        const mix_status status =
-            mix_soundtrack(plan, timeline, output, result.write_failed,
-                           result.progress, progress_base, cancel);
-
-        if (status == mix_status::Cancelled) {
-            result.cancelled = true;
-            result.ok = false;
-            return;
-        }
-
-        result.progress.store(1.0F, std::memory_order_relaxed);
-
-        output.flush();
-
-        if (!output) {
-            result.write_failed = true;
-
-            throw std::runtime_error("cannot write export audio: " +
-                                     plan.pcm_path);
-        }
-
-        result.ok = true;
+        mix_into_pcm(plan, timeline, output, result.write_failed,
+                     result.progress, progress_base, cancel, result);
     } catch (const std::exception &error) {
         result.ok = false;
         result.cancelled = false;

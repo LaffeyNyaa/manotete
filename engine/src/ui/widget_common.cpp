@@ -70,6 +70,11 @@ float approach_select(frame_state &frame, widget_state &state, bool selected,
     return state.select;
 }
 
+void approach_hover(frame_state &frame, widget_state &state, bool hot) {
+    frame.approach(state.hover,
+                   {.target = hot ? 1.0F : 0.0F, .speed = hover_speed});
+}
+
 void approach_bar(frame_state &frame, widget_state &state, bool hot,
                   bool dragging) {
     frame.approach(state.bar_hover,
@@ -77,6 +82,28 @@ void approach_bar(frame_state &frame, widget_state &state, bool hot,
 
     frame.approach(state.bar_drag,
                    {.target = dragging ? 1.0F : 0.0F, .speed = hover_speed});
+}
+
+bool scrollbar_hot(const frame_state &frame, const scroll_metrics &metrics,
+                   bool enabled) {
+    return frame.interactive && !frame.blocked && enabled &&
+           scrollbar_hit_rect(metrics, frame.touch.finger_down)
+               .contains(frame.mouse);
+}
+
+void draw_scrollbar(frame_state &frame, widget_state &state,
+                    const scroll_metrics &metrics, const scrollbar_view &view,
+                    bool enabled) {
+    approach_bar(frame, state, scrollbar_hot(frame, metrics, enabled),
+                 state.dragging);
+
+    paint_scrollbar(*frame.draw, metrics,
+                    {
+                        .offset = view.offset,
+                        .alpha = view.alpha,
+                        .hover = state.bar_hover,
+                        .drag = state.bar_drag,
+                    });
 }
 
 void draw_text(frame_state &frame, const rect &box, std::string_view text,
@@ -92,8 +119,12 @@ void label_centered(frame_state &frame, const rect &box, std::string_view text,
 }
 
 rect text_content_box(const rect &box) {
-    return box.inset(text_box_padding_x, text_box_padding_y, text_box_padding_x,
-                     text_box_padding_y);
+    return box.inset({
+        .left = text_box_padding_x,
+        .top = text_box_padding_y,
+        .right = text_box_padding_x,
+        .bottom = text_box_padding_y,
+    });
 }
 
 void clamp_text_offsets(std::string_view text, widget_state &state) {
@@ -192,6 +223,45 @@ std::string strip_carriage_returns(std::string_view text) {
 void select_all(std::string_view text, widget_state &state) {
     state.anchor = 0;
     state.caret = text.size();
+}
+
+bool erase_backward(std::string &text, widget_state &state) {
+    if (erase_selected_text(text, state.caret, state.anchor)) {
+        return true;
+    }
+
+    return erase_previous_codepoint(text, state);
+}
+
+bool erase_forward(std::string &text, widget_state &state) {
+    if (erase_selected_text(text, state.caret, state.anchor)) {
+        return true;
+    }
+
+    return erase_next_codepoint(text, state.caret);
+}
+
+edit_command edit_command_of(const key_event &key) {
+    if ((key.modifiers & SDL_KMOD_CTRL) == 0) {
+        return edit_command::None;
+    }
+
+    switch (key.keycode) {
+    case SDLK_A:
+        return edit_command::SelectAll;
+    case SDLK_C:
+        return edit_command::Copy;
+    case SDLK_X:
+        return edit_command::Cut;
+    case SDLK_V:
+        return edit_command::Paste;
+    case SDLK_Z:
+        return edit_command::Undo;
+    case SDLK_Y:
+        return edit_command::Redo;
+    default:
+        return edit_command::None;
+    }
 }
 
 bool pointer_held(const frame_state &frame) {

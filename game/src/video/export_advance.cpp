@@ -44,46 +44,13 @@ export_error encoder_failure(const export_job_state &state) {
                                         : export_error::EncodeFailed;
 }
 
-/// Moves the job from waiting on audio to a started encoder, or out of the
-/// phase with the failure that stopped it.
-export_phase advance_preparing(export_job_state &state, core::state &game) {
-    if (!state.audio_finished.load()) {
-        return state.phase;
-    }
-
-    if (state.audio_thread.joinable()) {
-        state.audio_thread.join();
-    }
-
-    if (!state.audio.ok) {
-        export_error cause = export_error::AudioFailed;
-
-        if (state.audio.cancelled) {
-            cause = export_error::None;
-        } else if (state.audio.write_failed) {
-            cause = export_error::EncodeFailed;
-        }
-
-        fail_job(state, game, cause);
-
-        state.phase = state.audio.cancelled ? export_phase::Cancelled
-                                            : export_phase::Failed;
-
-        return state.phase;
-    }
-
-    if (!state.assets_ready) {
-        state.assets_ready =
-            ui::script_assets::ready(game, state.preview->preview_assets);
-
-        if (!state.assets_ready) {
-            return state.phase;
-        }
-    }
-
+/// Configures the preview, capture size and encoder for a job whose audio and
+/// assets are ready; false when the audio is empty or capture/encoder cannot
+/// start, after failing the job.
+bool start_rendering(export_job_state &state, core::state &game) {
     if (state.audio.timeline.frame_count <= 0) {
         fail_job(state, game, export_error::Empty);
-        return state.phase;
+        return false;
     }
 
     state.preview->export_voice_durations = &state.audio.timeline.voice_seconds;
@@ -123,18 +90,59 @@ export_phase advance_preparing(export_job_state &state, core::state &game) {
     if (!state.gpu->capture_begin(
             {.width = state.capture_width, .height = state.capture_height})) {
         fail_job(state, game, export_error::EncodeFailed);
-        return state.phase;
+        return false;
     }
 
     state.capture_active = true;
 
     if (!state.encoder->start(settings)) {
         fail_job(state, game, export_error::EncodeFailed);
-        return state.phase;
+        return false;
     }
 
     state.progress = 0.0F;
     state.phase = export_phase::Rendering;
+    return true;
+}
+
+/// Moves the job from waiting on audio to a started encoder, or out of the
+/// phase with the failure that stopped it.
+export_phase advance_preparing(export_job_state &state, core::state &game) {
+    if (!state.audio_finished.load()) {
+        return state.phase;
+    }
+
+    if (state.audio_thread.joinable()) {
+        state.audio_thread.join();
+    }
+
+    if (!state.audio.ok) {
+        export_error cause = export_error::AudioFailed;
+
+        if (state.audio.cancelled) {
+            cause = export_error::None;
+        } else if (state.audio.write_failed) {
+            cause = export_error::EncodeFailed;
+        }
+
+        fail_job(state, game, cause);
+
+        state.phase = state.audio.cancelled ? export_phase::Cancelled
+                                            : export_phase::Failed;
+
+        return state.phase;
+    }
+
+    if (!state.assets_ready) {
+        state.assets_ready =
+            ui::script_assets::ready(game, state.preview->preview_assets);
+
+        if (!state.assets_ready) {
+            return state.phase;
+        }
+    }
+
+    static_cast<void>(start_rendering(state, game));
     return state.phase;
 }
 

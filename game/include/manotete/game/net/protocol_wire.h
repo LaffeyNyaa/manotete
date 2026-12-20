@@ -40,8 +40,9 @@ bool decode_room_state(engine::core::const_byte_span packet,
 void encode_catalog_batch(std::span<const message_catalog_entry> entries,
                           std::vector<std::uint8_t> &packet);
 
-/// Reads one catalog batch into `entries`, replacing them. A packet naming
-/// more rows than one batch may carry is refused whole.
+/// Reads one catalog batch into `entries`, replacing them; a refused packet
+/// leaves `entries` empty. A packet naming more rows than one batch may carry
+/// is refused whole.
 bool decode_catalog_batch(engine::core::const_byte_span packet,
                           std::vector<message_catalog_entry> &entries);
 
@@ -50,8 +51,9 @@ bool decode_catalog_batch(engine::core::const_byte_span packet,
 void encode_cooldown_batch(std::span<const message_cooldown> cooldowns,
                            std::vector<std::uint8_t> &packet);
 
-/// Reads one cooldown batch into `cooldowns`, replacing them. A packet naming
-/// more scenes than the room can hold is refused whole.
+/// Reads one cooldown batch into `cooldowns`, replacing them; a refused packet
+/// leaves `cooldowns` empty. A packet naming more scenes than the room can
+/// hold is refused whole.
 bool decode_cooldown_batch(engine::core::const_byte_span packet,
                            std::vector<message_cooldown> &cooldowns);
 } // namespace manotete::game::net

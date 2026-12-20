@@ -10,77 +10,15 @@
 #include <windows.h>
 #endif
 
+#include "manotete/inference/gpu/dxgi_common.h"
+
 namespace manotete::inference::gpu {
-namespace {
-#ifdef _WIN32
-
-template <typename Interface> const IID &iid_of() {
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wlanguage-extension-token"
-    return __uuidof(Interface);
-#pragma clang diagnostic pop
-}
-
-bool vram_adapter(IDXGIAdapter1 **out_adapter) {
-    IDXGIFactory1 *factory = nullptr;
-
-    if (CreateDXGIFactory1(
-            iid_of<IDXGIFactory1>(),
-            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-            reinterpret_cast<void **>(&factory)) != S_OK) {
-        return false;
-    }
-
-    IDXGIAdapter1 *best = nullptr;
-    std::size_t best_memory = 0;
-
-    for (UINT index = 0;; ++index) {
-        IDXGIAdapter1 *adapter = nullptr;
-
-        if (factory->EnumAdapters1(index, &adapter) != S_OK) {
-            break;
-        }
-
-        DXGI_ADAPTER_DESC1 desc;
-
-        const bool usable =
-            adapter->GetDesc1(&desc) == S_OK &&
-            (desc.Flags & static_cast<UINT>(DXGI_ADAPTER_FLAG_SOFTWARE)) == 0;
-
-        if (usable && desc.DedicatedVideoMemory > best_memory) {
-            if (best != nullptr) {
-                best->Release();
-            }
-
-            best = adapter;
-            best_memory = desc.DedicatedVideoMemory;
-            adapter = nullptr;
-        }
-
-        if (adapter != nullptr) {
-            adapter->Release();
-        }
-    }
-
-    factory->Release();
-
-    if (best == nullptr) {
-        return false;
-    }
-
-    *out_adapter = best;
-    return true;
-}
-
-#endif
-} // namespace
-
 #ifdef _WIN32
 
 std::optional<vram> probe_vram() {
-    IDXGIAdapter1 *adapter = nullptr;
+    IDXGIAdapter1 *adapter = dxgi_best_adapter();
 
-    if (!vram_adapter(&adapter)) {
+    if (adapter == nullptr) {
         return std::nullopt;
     }
 
@@ -96,7 +34,7 @@ std::optional<vram> probe_vram() {
     IDXGIAdapter3 *adapter3 = nullptr;
 
     if (adapter->QueryInterface(
-            iid_of<IDXGIAdapter3>(),
+            dxgi_iid(dxgi_interface::Adapter3),
             // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
             reinterpret_cast<void **>(&adapter3)) == S_OK) {
         DXGI_QUERY_VIDEO_MEMORY_INFO info;

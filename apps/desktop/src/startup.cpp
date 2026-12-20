@@ -4,6 +4,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "manotete/apps/console_attach.h"
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 
@@ -11,8 +12,12 @@
 #include "manotete/apps/android_assets.h"
 #endif
 
-#ifdef _WIN32
-#include "manotete/apps/console_attach.h"
+#ifndef _WIN32
+namespace manotete::apps::console {
+bool interrupted() { return false; }
+
+void finish_shutdown() {}
+} // namespace manotete::apps::console
 #endif
 
 namespace manotete::apps {
@@ -41,9 +46,7 @@ int finish_process(int code) {
     manotete::engine::core::log_info(manotete::engine::i18n::key::logShutdown);
     manotete::engine::core::log_close();
 
-#ifdef _WIN32
     console::finish_shutdown();
-#endif
 
     return code;
 }

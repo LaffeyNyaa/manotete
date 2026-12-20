@@ -25,6 +25,7 @@
 #include "manotete/engine/online/http.h"
 #include "manotete/engine/online/pcm.h"
 #include "manotete/engine/online/request.h"
+#include "manotete/engine/online/response_json.h"
 #include "manotete/engine/online/sse.h"
 #include "manotete/engine/online/tokenhub_client.h"
 #include "manotete/engine/platform/env.h"
@@ -277,6 +278,50 @@ void tts_relay::handle_event(
         samples.clear();
     }
 }
+
+nlohmann::json translation_terms(const core::term *terms,
+                                 std::size_t term_count) {
+    nlohmann::json term_list = nlohmann::json::array();
+    const std::span term_view{terms, term_count};
+
+    for (const auto &term : term_view) {
+        nlohmann::json term_item;
+        term_item.update({{"source", term.source}});
+        term_item.update({{"target", term.target}});
+        term_list.push_back(std::move(term_item));
+    }
+
+    return term_list;
+}
+
+nlohmann::json translation_request_body(const translation_call &call,
+                                        const core::term *terms,
+                                        std::size_t term_count) {
+    nlohmann::json message;
+    message.update({{"role", "user"}});
+    message.update({{"content", call.text}});
+
+    nlohmann::json input;
+    input.update({{"messages", nlohmann::json::array({message})}});
+
+    nlohmann::json options;
+    options.update({{"source_lang", "auto"}});
+    options.update({{"target_lang", call.target_language}});
+
+    if (terms != nullptr && term_count > 0) {
+        options.update({{"terms", translation_terms(terms, term_count)}});
+    }
+
+    nlohmann::json parameters;
+    parameters.update({{"translation_options", std::move(options)}});
+    parameters.update({{"result_format", "message"}});
+
+    nlohmann::json body;
+    body.update({{"model", call.model}});
+    body.update({{"input", std::move(input)}});
+    body.update({{"parameters", std::move(parameters)}});
+    return body;
+}
 } // namespace
 
 http_request dashscope_tts_request(const dashscope_speech &speech) {
@@ -314,10 +359,7 @@ dashscope_client::dashscope_client() : impl_(std::make_unique<impl>()) {}
 dashscope_client::~dashscope_client() = default;
 
 bool dashscope_client::tts_stream(
-    const std::string &api_key, const std::string &model,
-    const std::string &text, const std::string &voice,
-    const std::string &language_hint, const std::string &instruction,
-    const std::function<bool()> &cancelled,
+    const dashscope_speech &speech, const std::function<bool()> &cancelled,
     const std::function<void(const std::int16_t *, std::size_t, std::uint32_t)>
         &on_chunk) const {
     try {
@@ -346,16 +388,8 @@ bool dashscope_client::tts_stream(
             return relay.aborted;
         };
 
-        const http_result result =
-            impl_->http.post(dashscope_tts_request({
-                                 .api_key = api_key,
-                                 .model = model,
-                                 .text = text,
-                                 .voice = voice,
-                                 .language_hint = language_hint,
-                                 .instruction = instruction,
-                             }),
-                             check_cancelled, on_bytes);
+        const http_result result = impl_->http.post(
+            dashscope_tts_request(speech), check_cancelled, on_bytes);
 
         if (relay.aborted || result.cancelled) {
             return false;
@@ -375,99 +409,51 @@ bool dashscope_client::tts_stream(
     }
 }
 
+bool dashscope_client::tts_stream(
+    const std::string &api_key, const std::string &model,
+    const std::string &text, const std::string &voice,
+    const std::string &language_hint, const std::string &instruction,
+    const std::function<bool()> &cancelled,
+    const std::function<void(const std::int16_t *, std::size_t, std::uint32_t)>
+        &on_chunk) const {
+    return tts_stream(
+        {
+            .api_key = api_key,
+            .model = model,
+            .text = text,
+            .voice = voice,
+            .language_hint = language_hint,
+            .instruction = instruction,
+        },
+        cancelled, on_chunk);
+}
+
 bool dashscope_client::translate(const translation_call &call,
                                  const core::term *terms,
                                  std::size_t term_count,
                                  const std::function<bool()> &cancelled,
                                  std::string &out_text) const {
     try {
-        nlohmann::json body;
-        body.update({{"model", call.model}});
+        const std::optional<nlohmann::json> response =
+            response_json::exchange_translation(
+                impl_->http, {.base_url = base_url, .path = translation_path},
+                call.api_key, translation_request_body(call, terms, term_count),
+                cancelled, [](const nlohmann::json &parsed) {
+                    return service_failure(parsed).has_value();
+                });
 
-        nlohmann::json message;
-        message.update({{"role", "user"}});
-        message.update({{"content", call.text}});
-
-        nlohmann::json input;
-        input.update({{"messages", nlohmann::json::array({message})}});
-        body.update({{"input", std::move(input)}});
-
-        nlohmann::json options;
-        options.update({{"source_lang", "auto"}});
-        options.update({{"target_lang", call.target_language}});
-
-        if (terms != nullptr && term_count > 0) {
-            nlohmann::json term_list = nlohmann::json::array();
-            const std::span term_view{terms, term_count};
-
-            for (const auto &term : term_view) {
-                nlohmann::json term_item;
-                term_item.update({{"source", term.source}});
-                term_item.update({{"target", term.target}});
-                term_list.push_back(std::move(term_item));
-            }
-
-            options.update({{"terms", std::move(term_list)}});
-        }
-
-        nlohmann::json parameters;
-        parameters.update({{"translation_options", std::move(options)}});
-        parameters.update({{"result_format", "message"}});
-        body.update({{"parameters", std::move(parameters)}});
-
-        const request_detail::json_exchange exchange =
-            request_detail::exchange_json(
-                impl_->http,
-                request_detail::json_request(
-                    {.base_url = base_url, .path = translation_path},
-                    call.api_key, body),
-                cancelled);
-
-        if (!exchange.completed) {
+        if (!response) {
             return false;
         }
 
-        if (service_failure(exchange.body).has_value()) {
+        const std::optional<std::string> text =
+            response_json::translation_text(*response);
+
+        if (!text) {
             return false;
         }
 
-        const nlohmann::json *choices = nullptr;
-
-        if (exchange.body.contains("choices") &&
-            exchange.body.at("choices").is_array()) {
-            choices = &exchange.body.at("choices");
-        } else if (exchange.body.contains("output") &&
-                   exchange.body.at("output").is_object()) {
-            const nlohmann::json &output = exchange.body.at("output");
-
-            if (output.contains("text") && output.at("text").is_string()) {
-                out_text = output.at("text").get<std::string>();
-                return true;
-            }
-
-            if (output.contains("choices") && output.at("choices").is_array()) {
-                choices = &output.at("choices");
-            }
-        }
-
-        if (choices == nullptr || choices->empty()) {
-            return false;
-        }
-
-        const nlohmann::json &choice = (*choices).at(0);
-
-        if (!choice.is_object() || !choice.contains("message") ||
-            !choice.at("message").is_object()) {
-            return false;
-        }
-
-        const nlohmann::json &reply = choice.at("message");
-
-        if (!reply.contains("content") || !reply.at("content").is_string()) {
-            return false;
-        }
-
-        out_text = reply.at("content").get<std::string>();
+        out_text = *text;
         return true;
     } catch (const std::exception &error) {
         request_detail::log_unexpected(error);

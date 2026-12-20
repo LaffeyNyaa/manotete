@@ -14,6 +14,7 @@
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
+#include "manotete/game/ui/label_cache.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_edit_chrome.h"
 #include "manotete/game/ui/script_edit_document.h"
@@ -54,35 +55,32 @@ struct bar_readouts {
 
     const std::string &text(bool scene_row, std::size_t index,
                             std::size_t total) {
-        readout_slot &slot = scene_row ? scene : line;
+        label_cache &slot = scene_row ? scene : line;
 
-        const std::string_view label = engine::i18n::tr(
-            scene_row ? engine::i18n::key::scriptSceneLabel
-                      : engine::i18n::key::scriptDialogueLabel);
+        std::uint64_t key =
+            label_key_text(label_key_seed(), engine::i18n::language());
 
-        if (slot.index != index || slot.total != total || slot.label != label) {
-            slot.index = index;
-            slot.total = total;
-            slot.label = std::string(label);
+        key = label_key_value(key, scene_row ? 1U : 0U);
+        key = label_key_value(key, index);
+        key = label_key_value(key, total);
+
+        if (!slot.matches(key)) {
+            const std::string_view label = engine::i18n::tr(
+                scene_row ? engine::i18n::key::scriptSceneLabel
+                          : engine::i18n::key::scriptDialogueLabel);
 
             const std::size_t shown = total == 0 ? 0 : index + 1;
 
-            slot.text = std::to_string(shown) + "/" + std::to_string(total) +
-                        " " + slot.label;
+            slot.store(key, std::to_string(shown) + "/" +
+                                std::to_string(total) + " " +
+                                std::string(label));
         }
 
-        return slot.text;
+        return slot.text();
     }
 
-    struct readout_slot {
-        std::size_t index = 0;
-        std::size_t total = 0;
-        std::string label;
-        std::string text;
-    };
-
-    readout_slot scene;
-    readout_slot line;
+    label_cache scene;
+    label_cache line;
 };
 
 void draw_back_and_title(core::state &game, frame_state &frame, float alpha,

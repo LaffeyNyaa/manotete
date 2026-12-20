@@ -14,6 +14,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include <SDL3/SDL.h>
 
@@ -67,7 +68,7 @@ bool retryable(const asset_entry &entry) {
     return entry.attempts == 0 || SDL_GetTicks() >= entry.retry_ticks;
 }
 
-void failed(std::string_view path, asset_entry &entry) {
+void mark_failed(std::string_view path, asset_entry &entry) {
     ++entry.attempts;
 
     entry.retry_ticks = SDL_GetTicks() +
@@ -122,6 +123,10 @@ struct cache::impl {
     std::mutex done_mutex;
     std::deque<asset_job_ptr> done;
 
+    /// Paths that failed or were invalidated and may be retried later; pump
+    /// walks only these instead of the whole cache every frame.
+    std::vector<std::string> retry_paths;
+
     /// Declared last so it is destroyed first: the pool joins its workers while
     /// the mutex and queue they push into are still alive.
     std::unique_ptr<engine::core::task_pool> tasks;
@@ -141,6 +146,16 @@ struct cache::impl {
         asset_entry &entry = placed.first->second;
         entry.serial = serial_counter++;
         return entry;
+    }
+
+    void schedule_retry(std::string_view path) {
+        for (const std::string &queued_path : retry_paths) {
+            if (std::string_view{queued_path} == path) {
+                return;
+            }
+        }
+
+        retry_paths.emplace_back(path);
     }
 
     bool enqueue(std::string_view path, asset_entry &entry) {
@@ -168,7 +183,8 @@ struct cache::impl {
             }
 
             if (texture == engine::gpu::texture_none) {
-                failed(job.path, *entry);
+                mark_failed(job.path, *entry);
+                schedule_retry(job.path);
             } else {
                 if (entry->texture != engine::gpu::texture_none) {
                     gpu->texture_destroy(entry->texture);
@@ -200,7 +216,8 @@ engine::gpu::texture_id cache::texture(std::string_view path) {
     }
 
     if (retryable(*entry) && !impl_->enqueue(path, *entry)) {
-        failed(path, *entry);
+        mark_failed(path, *entry);
+        impl_->schedule_retry(path);
     }
 
     return entry->texture;
@@ -264,16 +281,36 @@ void cache::pump() {
 
         if (queued_matches(owner, *job)) {
             owner->queued = false;
-            failed(job->path, *owner);
+            mark_failed(job->path, *owner);
+            impl_->schedule_retry(job->path);
         }
     }
 
-    for (auto &placed : impl_->entries) {
-        asset_entry &entry = placed.second;
+    std::vector<std::string> failed_retries;
 
-        if (retryable(entry) && !impl_->enqueue(placed.first, entry)) {
-            failed(placed.first, entry);
-        }
+    std::erase_if(impl_->retry_paths,
+                  [this, &failed_retries](const std::string &path) {
+                      asset_entry *entry = impl_->find(path);
+
+                      if (entry == nullptr || entry->queued ||
+                          entry->attempts >= max_attempts) {
+                          return true;
+                      }
+
+                      if (SDL_GetTicks() < entry->retry_ticks) {
+                          return false;
+                      }
+
+                      if (!impl_->enqueue(path, *entry)) {
+                          mark_failed(path, *entry);
+                          failed_retries.push_back(path);
+                      }
+
+                      return true;
+                  });
+
+    for (const std::string &path : failed_retries) {
+        impl_->schedule_retry(path);
     }
 }
 
@@ -318,6 +355,7 @@ void cache::invalidate(std::string_view path) {
     entry->queued = false;
     entry->retry_ticks = 0;
     ++entry->serial;
+    impl_->schedule_retry(path);
 }
 
 void cache::drop(std::string_view path) {
@@ -345,5 +383,6 @@ void cache::clear() {
 
     impl_->entries.clear();
     impl_->waiting.clear();
+    impl_->retry_paths.clear();
 }
 } // namespace manotete::game::assets

@@ -57,6 +57,8 @@ TEST_CASE("the failure queue holds the newest failures for the dialog",
         drain();
         auto &queue = file::failure_queue::instance();
 
+        REQUIRE_FALSE(queue.take().has_value());
+
         for (int round = 0; round < 12; ++round) {
             queue.report(file_operation::Copy, "path" + std::to_string(round),
                          "detail");
@@ -95,6 +97,8 @@ TEST_CASE("the failure queue holds the newest failures for the dialog",
 
     SECTION("a writer outside the file helpers joins the same queue") {
         drain();
+
+        REQUIRE_FALSE(file::take_failure().has_value());
 
         file::record_failure(file_operation::MakeDir, "folder", "denied");
 

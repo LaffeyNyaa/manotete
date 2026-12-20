@@ -105,11 +105,27 @@ struct packet_writer {
         text(value);
     }
 
-    /// A composite field: the assembled body rides behind the head.
-    void field(wire_field_tag tag,
-               const std::vector<std::uint8_t> &body) const {
-        push_head(tag, static_cast<std::uint16_t>(body.size()));
-        raw({body.data(), body.size()});
+    /// A composite field's head; the caller writes the body itself between
+    /// `open_field` and `close_field`.
+    [[nodiscard]] std::size_t open_field(wire_field_tag tag) const {
+        const std::size_t length_at = packet->size() + 1U;
+        push_head(tag, 0U);
+        return length_at;
+    }
+
+    struct field_bounds {
+        std::size_t length_at;
+        std::size_t body_start;
+    };
+
+    void close_field(const field_bounds &field) const {
+        const auto length =
+            static_cast<std::uint16_t>(packet->size() - field.body_start);
+
+        packet->at(field.length_at) = static_cast<std::uint8_t>(length & 0xFFU);
+
+        packet->at(field.length_at + 1U) = static_cast<std::uint8_t>(
+            (static_cast<unsigned>(length) >> 8U) & 0xFFU);
     }
 
     void push_head(wire_field_tag tag, std::uint16_t length) const {
@@ -434,20 +450,22 @@ void encode_room_state(const message_room_state &room,
     writer.field(wire_field_tag::room_flags, flags);
     writer.field(wire_field_tag::global_music, room.global_music_index);
 
-    std::vector<std::uint8_t> players;
-    packet_writer record{players};
-
     const std::uint32_t count = room.count <= max_players
                                     ? room.count
                                     : static_cast<std::uint32_t>(max_players);
 
-    record.small(static_cast<std::uint16_t>(count));
+    // The player records land in the packet directly: the field's length is
+    // patched afterwards, so an encoded snapshot allocates nothing.
+    const std::size_t length_at = writer.open_field(wire_field_tag::players);
+    const std::size_t body_start = packet.size();
+
+    writer.small(static_cast<std::uint16_t>(count));
 
     for (std::uint32_t index = 0U; index < count; ++index) {
-        write_player(record, room.players.at(index));
+        write_player(writer, room.players.at(index));
     }
 
-    writer.field(wire_field_tag::players, players);
+    writer.close_field({.length_at = length_at, .body_start = body_start});
 }
 
 bool read_room_flags(value_reader &value, message_room_state &parsed) {
@@ -547,8 +565,10 @@ bool decode_room_state(engine::core::const_byte_span packet,
 
 void encode_catalog_batch(std::span<const message_catalog_entry> entries,
                           std::vector<std::uint8_t> &packet) {
-    std::vector<std::uint8_t> body;
-    packet_writer writer{body};
+    packet_writer writer{packet};
+
+    const std::size_t length_at = writer.open_field(wire_field_tag::batch);
+    const std::size_t body_start = packet.size();
 
     writer.small(static_cast<std::uint16_t>(entries.size()));
 
@@ -561,10 +581,10 @@ void encode_catalog_batch(std::span<const message_catalog_entry> entries,
         writer.prefixed_wide(wire_text(entry.rel));
     }
 
-    packet_writer out{packet};
-    out.field(wire_field_tag::batch, body);
+    writer.close_field({.length_at = length_at, .body_start = body_start});
 }
 
+namespace {
 bool read_catalog_row(value_reader &value, message_catalog_entry &entry) {
     std::string_view hash{};
 
@@ -594,7 +614,7 @@ bool read_catalog_row(value_reader &value, message_catalog_entry &entry) {
 }
 
 bool read_catalog_entries(value_reader &value,
-                          std::vector<message_catalog_entry> &parsed) {
+                          std::vector<message_catalog_entry> &rows) {
     std::uint16_t count = 0U;
 
     if (!value.small(count) ||
@@ -602,7 +622,7 @@ bool read_catalog_entries(value_reader &value,
         return false;
     }
 
-    parsed.reserve(count);
+    rows.reserve(count);
 
     for (std::uint16_t index = 0U; index < count; ++index) {
         message_catalog_entry entry{};
@@ -611,16 +631,46 @@ bool read_catalog_entries(value_reader &value,
             return false;
         }
 
-        parsed.push_back(entry);
+        rows.push_back(entry);
     }
 
     return true;
 }
 
-bool decode_catalog_batch(engine::core::const_byte_span packet,
-                          std::vector<message_catalog_entry> &entries) {
+bool read_cooldown_rows(value_reader &value,
+                        std::vector<message_cooldown> &rows) {
+    std::uint16_t count = 0U;
+
+    if (!value.small(count) || static_cast<std::size_t>(count) > max_scenes) {
+        return false;
+    }
+
+    rows.reserve(count);
+
+    for (std::uint16_t index = 0U; index < count; ++index) {
+        message_cooldown cooldown{};
+
+        if (!value.signed_number(cooldown.scene) ||
+            !value.number(cooldown.remaining_ms)) {
+            return false;
+        }
+
+        rows.push_back(cooldown);
+    }
+
+    return true;
+}
+
+/// Walks the outer TLV fields of a batch packet and decodes the one batch
+/// field through `read_rows`, so both batch kinds share the skeleton. Rows
+/// land in `rows` directly and are left empty when the packet is refused.
+template <typename entry>
+bool decode_batch(engine::core::const_byte_span packet,
+                  std::vector<entry> &rows,
+                  bool (*read_rows)(value_reader &, std::vector<entry> &)) {
+    rows.clear();
+
     value_reader scan{packet};
-    std::vector<message_catalog_entry> parsed;
 
     while (scan.remaining() > 0U) {
         wire_field_tag tag = {};
@@ -634,26 +684,29 @@ bool decode_catalog_batch(engine::core::const_byte_span packet,
             continue;
         }
 
-        if (!read_catalog_entries(value, parsed)) {
+        if (!read_rows(value, rows)) {
+            rows.clear();
             return false;
         }
 
-        break;
+        return !rows.empty();
     }
 
-    if (scan.failed() || parsed.empty()) {
-        return false;
-    }
+    return false;
+}
+} // namespace
 
-    entries = std::move(parsed);
-
-    return true;
+bool decode_catalog_batch(engine::core::const_byte_span packet,
+                          std::vector<message_catalog_entry> &entries) {
+    return decode_batch(packet, entries, read_catalog_entries);
 }
 
 void encode_cooldown_batch(std::span<const message_cooldown> cooldowns,
                            std::vector<std::uint8_t> &packet) {
-    std::vector<std::uint8_t> body;
-    packet_writer writer{body};
+    packet_writer writer{packet};
+
+    const std::size_t length_at = writer.open_field(wire_field_tag::batch);
+    const std::size_t body_start = packet.size();
 
     writer.small(static_cast<std::uint16_t>(cooldowns.size()));
 
@@ -662,59 +715,11 @@ void encode_cooldown_batch(std::span<const message_cooldown> cooldowns,
         writer.number(cooldown.remaining_ms);
     }
 
-    packet_writer out{packet};
-    out.field(wire_field_tag::batch, body);
+    writer.close_field({.length_at = length_at, .body_start = body_start});
 }
 
 bool decode_cooldown_batch(engine::core::const_byte_span packet,
                            std::vector<message_cooldown> &cooldowns) {
-    value_reader scan{packet};
-    std::vector<message_cooldown> parsed;
-
-    while (scan.remaining() > 0U) {
-        wire_field_tag tag = {};
-        value_reader value{{}};
-
-        if (!next_field(scan, tag, value)) {
-            return false;
-        }
-
-        if (tag != wire_field_tag::batch) {
-            continue;
-        }
-
-        std::uint16_t count = 0U;
-
-        if (!value.small(count) ||
-            static_cast<std::size_t>(count) > max_scenes) {
-            return false;
-        }
-
-        parsed.reserve(count);
-
-        for (std::uint16_t index = 0U; index < count; ++index) {
-            message_cooldown cooldown{};
-
-            if (!value.signed_number(cooldown.scene)) {
-                return false;
-            }
-
-            if (!value.number(cooldown.remaining_ms)) {
-                return false;
-            }
-
-            parsed.push_back(cooldown);
-        }
-
-        break;
-    }
-
-    if (scan.failed() || parsed.empty()) {
-        return false;
-    }
-
-    cooldowns = std::move(parsed);
-
-    return true;
+    return decode_batch(packet, cooldowns, read_cooldown_rows);
 }
 } // namespace manotete::game::net

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <string>
@@ -307,6 +308,115 @@ bool commit_import(const commit_paths &paths) {
     return committed;
 }
 
+/// The entity being imported: its new id and the staged document that carries
+/// it. Bundled so neither string can land in the other's slot.
+struct rewrite_target {
+    std::string destination;
+    std::string entity_file;
+};
+
+/// Builds the final bytes of every staged asset, rewriting the entity document
+/// under the new id; false on any malformed document.
+bool rewrite_staged_payloads(const staging_plan &plan, package_kind kind,
+                             const path_prefix_pair &prefixes,
+                             const rewrite_target &target,
+                             std::vector<std::vector<std::uint8_t>> &written) {
+    written.clear();
+    written.reserve(plan.payloads.size());
+
+    const std::string staged_entity = plan.to_root + target.entity_file;
+
+    for (std::size_t index = 0; index < plan.payloads.size(); ++index) {
+        std::vector<std::uint8_t> bytes = plan.payloads.at(index)->bytes;
+
+        if (plan.staged_paths.at(index) == staged_entity &&
+            !rewrite_staged_entity(bytes, kind, prefixes, target.destination)) {
+            return false;
+        }
+
+        written.push_back(std::move(bytes));
+    }
+
+    return true;
+}
+
+/// Refuses a name another entity already carries and a same-id target that
+/// was not approved for overwrite.
+std::optional<package_result> validate_import_target(const store &data,
+                                                     package_kind expected,
+                                                     const package_info &info,
+                                                     bool overwrite) {
+    const bool name_clash = expected == package_kind::Map
+                                ? data.map_name_taken(info.id, info.id)
+                                : data.character_name_taken(info.id, info.id);
+
+    if (name_clash) {
+        return package_detail::fail_named(
+            expected == package_kind::Map
+                ? engine::i18n::key::errNameDuplicateMap
+                : engine::i18n::key::errNameDuplicateCharacter,
+            info.name);
+    }
+
+    if (entity_present(data, expected, info.id) && !overwrite) {
+        return package_detail::fail(engine::i18n::key::packageErrorConflict);
+    }
+
+    return std::nullopt;
+}
+
+/// The directories one staged import touches, resolved from the user
+/// directory; bundled because any transposition would write to the wrong
+/// folder.
+struct entity_commit_dirs {
+    std::string temporary_root;
+    std::string backup_dir;
+    std::string staged_dir;
+    std::string final_dir;
+    std::string category_dir;
+};
+
+entity_commit_dirs make_commit_dirs(const store &data, const entity_slot &slot,
+                                    const std::string &id) {
+    const std::string token = engine::platform::file::random_token(16);
+
+    const std::string temporary_root = engine::platform::file::join(
+        {.directory = data.user_dir(), .name = ".manoteteimport_" + token});
+
+    const std::string backup_dir = engine::platform::file::join(
+        {.directory = data.user_dir(), .name = ".manotetebackup_" + token});
+
+    const std::string destination_root = std::string(slot.category) + "/" + id;
+
+    return {
+        .temporary_root = temporary_root,
+        .backup_dir = backup_dir,
+        .staged_dir = engine::platform::file::join(
+            {.directory = temporary_root, .name = destination_root}),
+        .final_dir = engine::platform::file::join(
+            {.directory = data.user_dir(), .name = destination_root}),
+        .category_dir = engine::platform::file::join(
+            {.directory = data.user_dir(), .name = slot.category}),
+    };
+}
+
+/// Writes the staged files and swaps the directory into the library; false
+/// when either step fails.
+bool commit_staged_entity(
+    const entity_commit_dirs &dirs, const staging_plan &plan,
+    const std::vector<std::vector<std::uint8_t>> &written) {
+    if (!write_staged(dirs.temporary_root, plan.staged_paths, written)) {
+        return false;
+    }
+
+    return commit_import({
+        .final_dir = dirs.final_dir,
+        .backup_dir = dirs.backup_dir,
+        .staged_dir = dirs.staged_dir,
+        .category_dir = dirs.category_dir,
+    });
+}
+
 package_result import_entity(const store &data, const std::string &package_path,
                              bool overwrite, std::string &imported_id,
                              package_kind expected, const entity_slot &slot) {
@@ -336,8 +446,6 @@ package_result import_entity(const store &data, const std::string &package_path,
     const std::string entity_relative =
         from_root + std::string{slot.entity_file};
 
-    const std::string staged_entity = to_root + std::string{slot.entity_file};
-
     const json &assets_json = manifest.at("assets");
 
     staging_plan plan;
@@ -360,65 +468,27 @@ package_result import_entity(const store &data, const std::string &package_path,
     }
 
     std::vector<std::vector<std::uint8_t>> written;
-    written.reserve(plan.payloads.size());
 
-    for (std::size_t index = 0; index < plan.payloads.size(); ++index) {
-        std::vector<std::uint8_t> bytes = plan.payloads.at(index)->bytes;
-
-        if (plan.staged_paths.at(index) == staged_entity &&
-            !rewrite_staged_entity(bytes, expected, prefixes, info.id)) {
-            return package_detail::fail(engine::i18n::key::packageErrorFormat);
-        }
-
-        written.push_back(std::move(bytes));
+    if (!rewrite_staged_payloads(
+            plan, expected, prefixes,
+            {
+                .destination = info.id,
+                .entity_file = std::string{slot.entity_file},
+            },
+            written)) {
+        return package_detail::fail(engine::i18n::key::packageErrorFormat);
     }
 
-    const bool name_clash = expected == package_kind::Map
-                                ? data.map_name_taken(info.id, info.id)
-                                : data.character_name_taken(info.id, info.id);
-
-    if (name_clash) {
-        return package_detail::fail_named(
-            expected == package_kind::Map
-                ? engine::i18n::key::errNameDuplicateMap
-                : engine::i18n::key::errNameDuplicateCharacter,
-            info.name);
+    if (std::optional<package_result> refused =
+            validate_import_target(data, expected, info, overwrite)) {
+        return std::move(*refused);
     }
 
-    if (entity_present(data, expected, info.id) && !overwrite) {
-        return package_detail::fail(engine::i18n::key::packageErrorConflict);
-    }
+    const entity_commit_dirs dirs = make_commit_dirs(data, slot, info.id);
 
-    const std::string token = engine::platform::file::random_token(16);
+    const bool committed = commit_staged_entity(dirs, plan, written);
 
-    const std::string temporary_root = engine::platform::file::join(
-        {.directory = data.user_dir(), .name = ".manoteteimport_" + token});
-
-    const std::string backup_dir = engine::platform::file::join(
-        {.directory = data.user_dir(), .name = ".manotetebackup_" + token});
-
-    const std::string destination_root =
-        std::string(slot.category) + "/" + info.id;
-
-    const std::string staged_dir = engine::platform::file::join(
-        {.directory = temporary_root, .name = destination_root});
-
-    const std::string final_dir = engine::platform::file::join(
-        {.directory = data.user_dir(), .name = destination_root});
-
-    const std::string category_dir = engine::platform::file::join(
-        {.directory = data.user_dir(), .name = slot.category});
-
-    const bool committed =
-        write_staged(temporary_root, plan.staged_paths, written) &&
-        commit_import({
-            .final_dir = final_dir,
-            .backup_dir = backup_dir,
-            .staged_dir = staged_dir,
-            .category_dir = category_dir,
-        });
-
-    remove_silently(temporary_root);
+    remove_silently(dirs.temporary_root);
 
     if (!committed) {
         return package_detail::fail(engine::i18n::key::packageErrorImport);

@@ -211,21 +211,22 @@ void rewrite_imported_paths(data::script_document &imported,
         }
     }
 
+    std::optional<data::path_prefix_pair> map_prefixes;
+
+    if (!old_map_id.empty() && !new_map_id.empty()) {
+        map_prefixes = data::path_prefix_pair{
+            .from = "maps/" + old_map_id + "/",
+            .to = "maps/" + new_map_id + "/",
+        };
+    }
+
     for (auto &payload : payloads) {
         payload.first =
             data::rewrite_path_prefix(payload.first, script_prefixes);
 
-        if (!old_map_id.empty() && !new_map_id.empty()) {
-            const std::string map_from = "maps/" + old_map_id + "/";
-            const std::string map_to = "maps/" + new_map_id + "/";
-
-            const data::path_prefix_pair map_prefixes{
-                .from = map_from,
-                .to = map_to,
-            };
-
+        if (map_prefixes.has_value()) {
             payload.first =
-                data::rewrite_path_prefix(payload.first, map_prefixes);
+                data::rewrite_path_prefix(payload.first, *map_prefixes);
         }
     }
 }

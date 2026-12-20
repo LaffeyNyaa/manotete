@@ -1,6 +1,7 @@
 #include "manotete/engine/inference/bridge.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -43,10 +44,10 @@ Fn load_function(SDL_SharedObject *module, std::string_view name) {
     // a terminator the loader can read.
     // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
     const SDL_FunctionPointer address = SDL_LoadFunction(module, name.data());
-    // SDL hands the symbol back as an object pointer that only a
-    // function-pointer cast can carry across the loader ABI.
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-    return reinterpret_cast<Fn>(address);
+    // SDL hands the symbol back as a generic function pointer, so the
+    // bitwise handle conversion is what carries it to the export's type.
+    // NOLINTNEXTLINE(bugprone-bitwise-pointer-cast)
+    return std::bit_cast<Fn>(address);
 }
 } // namespace
 
@@ -225,9 +226,16 @@ bool bridge::translate(const std::string &text,
         return false;
     }
 
-    if (result != nullptr) {
-        out_text = result;
-        api.free_memory(result);
+    const auto release = [&api](char *buffer) {
+        if (buffer != nullptr) {
+            api.free_memory(buffer);
+        }
+    };
+
+    const std::unique_ptr<char, decltype(release)> owned(result, release);
+
+    if (owned != nullptr) {
+        out_text = owned.get();
     } else {
         out_text.clear();
     }

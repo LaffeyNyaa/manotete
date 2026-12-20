@@ -17,7 +17,9 @@
 #include "manotete/game/net/lobby.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/label_cache.h"
 #include "manotete/game/ui/play_bots_layout.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
@@ -97,26 +99,26 @@ struct bots_stats_caption {
 
     const std::string &text(std::uint32_t context_tokens,
                             std::uint32_t cache_permille) {
-        const std::string_view code = engine::i18n::language();
+        std::uint64_t key =
+            label_key_text(label_key_seed(), engine::i18n::language());
 
-        if (context_tokens != tokens || cache_permille != permille ||
-            code != lang_code) {
-            tokens = context_tokens;
-            permille = cache_permille;
-            lang_code = std::string(code);
+        key = label_key_value(key, context_tokens);
+        key = label_key_value(key, cache_permille);
 
-            status_text = engine::i18n::format(
-                key::botsStats, bots_token_text(context_tokens),
-                std::to_string(cache_permille / 10U));
+        if (!cache.matches(key)) {
+            const std::string permille_text =
+                std::to_string(cache_permille / 10U);
+
+            cache.store(key,
+                        engine::i18n::format(key::botsStats,
+                                             bots_token_text(context_tokens),
+                                             permille_text));
         }
 
-        return status_text;
+        return cache.text();
     }
 
-    std::uint32_t tokens = 0;
-    std::uint32_t permille = 0;
-    std::string lang_code;
-    std::string status_text;
+    label_cache cache;
 };
 
 std::string_view bot_status_label(net::bot_status status) {
@@ -174,6 +176,8 @@ void merge_bot_lines(net::session &session_data, play_state &state,
         if (view.entries.size() > bots_view_limit) {
             view.entries.erase(view.entries.begin());
         }
+
+        ++view.entries_revision;
     }
 
     // The newest page answered, so the empty-pane latch no longer guards
@@ -523,17 +527,17 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
     // different bot.
     const bool covered = state.bots_add.visible();
 
-    const engine::ui::modal_scope guard{frame, opacity, !ready || covered};
+    const dialog_window shell{frame,
+                              {
+                                  .width = bots_window_width,
+                                  .height = bots_window_height,
+                                  .margin = play_modal_margin,
+                              },
+                              engine::i18n::tr(key::botsTitle),
+                              opacity,
+                              ready && !covered};
 
-    const rect box =
-        engine::ui::panel_box(frame, {
-                                         .width = bots_window_width,
-                                         .height = bots_window_height,
-                                         .margin = play_modal_margin,
-                                     });
-
-    const rect area =
-        dialog_panel(frame, box, engine::i18n::tr(key::botsTitle), opacity);
+    const rect area = shell.content();
 
     if (game.session == nullptr) {
         return;
@@ -551,14 +555,7 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
 
     load_newest_page(driver, state, bot);
 
-    const float footer_y = area.y + area.h - theme::modal_footer_height;
-
-    const rect footer{
-        .x = area.x,
-        .y = footer_y,
-        .w = area.w,
-        .h = theme::modal_footer_height,
-    };
+    const rect footer = shell.footer_box();
 
     // The body starts under the title divider, so neither the framed list nor
     // the conversation pane touches it; the footer keeps its own gap below.

@@ -68,21 +68,19 @@ void import_image(import_job &job) {
     job.ok = true;
 }
 
-void import_voice(import_job &job) {
-    engine::media::clip clip;
+/// Which quality gates apply to a converted voice: the character sample
+/// enforces every rule, a preset voice only size and rate, and a script line
+/// stays unrestricted.
+struct voice_rules {
+    bool check_size = false;
+    bool check_duration = false;
+    bool check_rate = false;
+};
 
-    try {
-        clip = engine::media::decode(job.source);
-    } catch (const std::exception &) {
-        job.failure = engine::i18n::key::errVoiceUnreadable;
-        return;
-    }
-
-    if (clip.samples.empty() || clip.sample_rate <= 0) {
-        job.failure = engine::i18n::key::errVoiceUnreadable;
-        return;
-    }
-
+/// Normalizes, encodes and commits one decoded voice; every failure names its
+/// reason in `job.failure` and leaves `job.ok` false.
+void encode_voice_job(import_job &job, engine::media::clip &clip,
+                      const voice_rules &rules) {
     const int sample_rate = clip.sample_rate;
 
     const double duration = static_cast<double>(clip.frame_count()) /
@@ -110,13 +108,13 @@ void import_voice(import_job &job) {
 
     if (!size.has_value() || *size == 0U) {
         reason = engine::i18n::key::errSaveFailed;
-    } else if (*size > max_voice_bytes) {
+    } else if (rules.check_size && *size > max_voice_bytes) {
         reason = engine::i18n::key::errVoiceTooLarge;
-    } else if (duration < import_min_seconds) {
+    } else if (rules.check_duration && duration < import_min_seconds) {
         reason = engine::i18n::key::errVoiceTooShort;
-    } else if (duration > import_max_seconds) {
+    } else if (rules.check_duration && duration > import_max_seconds) {
         reason = engine::i18n::key::errVoiceTooLong;
-    } else if (sample_rate < import_min_rate) {
+    } else if (rules.check_rate && sample_rate < import_min_rate) {
         reason = engine::i18n::key::errSampleRateLow;
     }
 
@@ -134,6 +132,31 @@ void import_voice(import_job &job) {
     job.ok = true;
 }
 
+/// Decodes the source and hands a readable clip to `encode_voice_job`; an
+/// unreadable source reports the shared unreadable reason.
+bool decode_voice_source(const import_job &job, engine::media::clip &clip) {
+    try {
+        clip = engine::media::decode(job.source);
+    } catch (const std::exception &) {
+        return false;
+    }
+
+    return !clip.samples.empty() && clip.sample_rate > 0;
+}
+
+void import_voice(import_job &job) {
+    engine::media::clip clip;
+
+    if (!decode_voice_source(job, clip)) {
+        job.failure = engine::i18n::key::errVoiceUnreadable;
+        return;
+    }
+
+    encode_voice_job(
+        job, clip,
+        {.check_size = true, .check_duration = true, .check_rate = true});
+}
+
 /// Converts a supported voice file to the line's OGG at any length, normalized
 /// to the shared reference loudness so it matches a synthesized voice. A
 /// preset voice additionally follows the character sample's size and rate
@@ -144,14 +167,7 @@ void import_voice_custom(import_job &job) {
 
     engine::media::clip clip;
 
-    try {
-        clip = engine::media::decode(job.source);
-    } catch (const std::exception &) {
-        job.failure = engine::i18n::key::errVoiceUnreadable;
-        return;
-    }
-
-    if (clip.samples.empty() || clip.sample_rate <= 0) {
+    if (!decode_voice_source(job, clip)) {
         job.failure = engine::i18n::key::errVoiceUnreadable;
         return;
     }
@@ -161,42 +177,7 @@ void import_voice_custom(import_job &job) {
         return;
     }
 
-    engine::media::normalize_voice_clip(clip.samples.data(),
-                                        clip.samples.size());
-
-    const std::string staged = engine::platform::file::temp_path(job.target);
-
-    try {
-        engine::media::encode_ogg_mono(
-            staged, {.samples = clip.samples, .sample_rate = clip.sample_rate},
-            1U);
-    } catch (const std::exception &) {
-        engine::platform::file::remove(staged);
-        job.failure = engine::i18n::key::errSaveFailed;
-        return;
-    }
-
-    const std::optional<std::size_t> size =
-        engine::platform::file::size(staged);
-
-    if (!size.has_value() || *size == 0U) {
-        engine::platform::file::remove(staged);
-        job.failure = engine::i18n::key::errSaveFailed;
-        return;
-    }
-
-    if (preset_voice && *size > max_voice_bytes) {
-        engine::platform::file::remove(staged);
-        job.failure = engine::i18n::key::errVoiceTooLarge;
-        return;
-    }
-
-    if (!commit_import(staged, job.target)) {
-        job.failure = engine::i18n::key::errSaveFailed;
-        return;
-    }
-
-    job.ok = true;
+    encode_voice_job(job, clip, {.check_size = preset_voice});
 }
 
 void import_music(import_job &job) {

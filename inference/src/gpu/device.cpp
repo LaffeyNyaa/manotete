@@ -36,6 +36,7 @@ struct device::impl {
     kernel_cache cache;
     std::vector<std::byte> scratch;
     std::size_t allocated_bytes = 0;
+    std::size_t arena_bytes = 0;
     bool device_lost = false;
     bool prewarmed = false;
     backend_state state;
@@ -156,30 +157,56 @@ buffer_id device::impl::buffer_new(std::size_t bytes, buffer_kind kind,
         return 0;
     }
 
-    buffer &buffer = buffers.emplace_back();
-    std::memset(&buffer, 0, sizeof(buffer));
-    buffer.id = static_cast<buffer_id>(buffers.size());
-
-    buffer.bytes =
+    const std::size_t aligned =
         (bytes + static_cast<std::size_t>(15)) & ~static_cast<std::size_t>(15);
 
-    buffer.weight = kind == buffer_kind::Weight;
-    buffer.arena = arena;
-    buffer.leased = leased;
-    buffer.alive = true;
-    buffer.owner = owner;
+    std::size_t slot = buffers.size();
 
-    if (!backend_ops.buffer_create(&state, &buffer)) {
-        buffers.pop_back();
+    for (std::size_t index = 0; index < buffers.size(); ++index) {
+        if (!buffers.at(index).alive) {
+            slot = index;
+            break;
+        }
+    }
+
+    const bool appended = slot == buffers.size();
+
+    if (appended) {
+        buffers.emplace_back();
+    } else {
+        arena_slots.erase(
+            std::remove(arena_slots.begin(), arena_slots.end(), slot),
+            arena_slots.end());
+    }
+
+    buffer &entry = buffers.at(slot);
+    std::memset(&entry, 0, sizeof(entry));
+    entry.id = static_cast<buffer_id>(slot + 1U);
+    entry.bytes = aligned;
+    entry.weight = kind == buffer_kind::Weight;
+    entry.arena = arena;
+    entry.leased = leased;
+    entry.alive = true;
+    entry.owner = owner;
+
+    if (!backend_ops.buffer_create(&state, &entry)) {
+        entry.alive = false;
+        entry.id = 0;
+
+        if (appended) {
+            buffers.pop_back();
+        }
+
         return 0;
     }
 
     if (arena) {
-        arena_slots.push_back(buffers.size() - 1U);
+        arena_slots.push_back(slot);
+        arena_bytes += entry.bytes;
     }
 
-    allocated_bytes += buffer.bytes;
-    return buffer.id;
+    allocated_bytes += entry.bytes;
+    return entry.id;
 }
 
 device::device() : impl_(std::make_unique<impl>()) {
@@ -235,6 +262,10 @@ void device::destroy_owned(buffer_owner owner) {
         backend_ops.buffer_destroy(&impl_->state, &buffer);
         buffer.alive = false;
         impl_->allocated_bytes -= buffer.bytes;
+
+        if (buffer.arena) {
+            impl_->arena_bytes -= buffer.bytes;
+        }
     }
 
     impl_->arena_slots.erase(
@@ -256,6 +287,10 @@ void device::destroy_buffer(buffer_id id) {
     backend_ops.buffer_destroy(&impl_->state, buffer);
     buffer->alive = false;
     impl_->allocated_bytes -= buffer->bytes;
+
+    if (buffer->arena) {
+        impl_->arena_bytes -= buffer->bytes;
+    }
 }
 
 void device::buffer_upload(buffer_id id, std::span<const std::byte> data,
@@ -441,6 +476,11 @@ void device::dispatch(std::string_view kernel_name, std::uint32_t groups_x,
 std::size_t device::allocated_bytes() const {
     std::scoped_lock lock(impl_->mutex);
     return impl_->allocated_bytes;
+}
+
+std::size_t device::arena_allocated_bytes() const {
+    std::scoped_lock lock(impl_->mutex);
+    return impl_->arena_bytes;
 }
 
 std::size_t device::adapter_total_bytes() const {

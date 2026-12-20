@@ -29,13 +29,15 @@ float approach(float current, const glide &goal, float delta_time) {
     return current;
 }
 
-float ease(float current, float target, float delta_time, float rate) {
-    if (delta_time <= 0.0F) {
+float ease(float current, const ease_motion &motion) {
+    const float target = motion.target;
+
+    if (motion.delta_time <= 0.0F) {
         return current;
     }
 
-    const float next =
-        target + ((current - target) * std::exp(-rate * delta_time));
+    const float next = target + ((current - target) *
+                                 std::exp(-motion.rate * motion.delta_time));
 
     return std::fabs(next - target) < 0.0001F ? target : next;
 }

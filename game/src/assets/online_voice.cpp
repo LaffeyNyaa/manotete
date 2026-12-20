@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -24,6 +23,7 @@
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/engine/online/fishaudio.h"
 #include "manotete/engine/online/tokenhub_client.h"
+#include "manotete/game/core/byte_cast.h"
 
 namespace manotete::game::assets {
 namespace {
@@ -101,9 +101,7 @@ std::string encode_wav_pcm16(std::span<const float> samples,
         samples.first(std::min(samples.size(), capture.max_samples)),
         capture.sample_rate);
 
-    return {
-        std::bit_cast<const char *>(std::bit_cast<std::uintptr_t>(wave.data())),
-        wave.size()};
+    return {core::as_chars(wave.data()), wave.size()};
 }
 
 std::string clone_online_voice(const engine::online::dashscope_client &client,

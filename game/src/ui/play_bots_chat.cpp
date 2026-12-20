@@ -4,10 +4,12 @@
 #include <iterator>
 #include <numeric>
 #include <ranges>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include "manotete/engine/core/anim.h"
+#include "manotete/engine/core/hash.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
@@ -99,24 +101,8 @@ bot_row_styles bot_row_styles_for(float opacity) {
 }
 
 /// One conversation row laid out: which side its bubble sits on, the optional
-/// speaker name above it, the text geometry the draw pass needs, and how far
-/// the row still is into its appear animation.
-struct bot_row_layout {
-    net::bot_entry_kind kind = net::bot_entry_kind::Situational;
-    std::string_view name;
-    std::string_view text;
-    float width = 0.0F;
-    float text_height = 0.0F;
-    float name_height = 0.0F;
-    float height = 0.0F;
-
-    /// The opacity the row still fades in with and how far below its place it
-    /// still sits; settled rows read 1 and 0.
-    float appear_alpha = 1.0F;
-
-    float appear_slide = 0.0F;
-};
-
+/// speaker name above it, the text geometry the draw pass needs, and the
+/// ordinal whose appear age the draw pass reads fresh each frame.
 /// Whether a row renders as a plain centered gray line instead of a bubble:
 /// the tool traffic and the room events the bot observed all read as system
 /// output the pane shows verbatim.
@@ -154,27 +140,16 @@ const text_style &bot_bubble_style(const bot_row_layout &row,
     return bot_row_centered(row.kind) ? styles.notice : styles.heard;
 }
 
-/// The pane width a row fits in and how young its fade-in is; bundled so a
-/// fresh age can never be passed as the width.
-struct bot_row_placement {
-    float area_width = 0.0F;
-    float appear_age = 0.0F;
-};
-
 /// Lays out one conversation row: a reply becomes a left bubble, the messages
 /// the bot heard right ones with the situational prompts and notices among
 /// them in a centered small face, and the tool traffic and observed room
 /// events plain centered lines. The row height includes the gap below it.
 bot_row_layout bot_layout_row(frame_state &frame, const bot_view_entry &entry,
                               std::string_view bot_name,
-                              const bot_row_styles &styles,
-                              const bot_row_placement &placement) {
-    const float area_width = placement.area_width;
-    const float appear_age = placement.appear_age;
+                              const bot_row_styles &styles, float area_width) {
     bot_row_layout row;
     row.kind = entry.kind;
-    row.appear_alpha = bots_appear_alpha(appear_age);
-    row.appear_slide = bots_appear_offset(appear_age);
+    row.ordinal = entry.ordinal;
 
     if (bot_row_system(row.kind)) {
         row.text = entry.text;
@@ -197,8 +172,8 @@ bot_row_layout bot_layout_row(frame_state &frame, const bot_view_entry &entry,
     // A heard line already names its speaker in the composed text, so only
     // the replies keep a name label above the bubble.
     if (left) {
-        row.name =
-            entry.speaker.empty() ? bot_name : std::string_view(entry.speaker);
+        row.name.assign(
+            entry.speaker.empty() ? bot_name : std::string_view(entry.speaker));
     }
 
     const text_style &style = bot_bubble_style(row, styles);
@@ -323,6 +298,41 @@ void draw_conversation_empty(frame_state &frame, const rect &pane,
     draw_conversation_hint(frame, pane, opacity);
 }
 
+float draw_history_more(frame_state &frame, const net::bot_info &bot,
+                        bot_window_view &view, const rect &log_box, float top,
+                        bool ready, float opacity, play::driver *driver) {
+    const std::string_view more_label = engine::i18n::tr(key::botsViewMore);
+
+    if (bot.log_complete || (view.entries.empty() && view.newest_requested)) {
+        return top;
+    }
+
+    const rect more_box = button_box(
+        frame, {.x = log_box.x, .y = top}, more_label,
+        {.size = theme::small_size, .height = engine::ui::row_height});
+
+    button_style more_style;
+    more_style.font_size = theme::small_size;
+    more_style.alpha = opacity;
+
+    if (engine::ui::button(frame, widget_key("play-bots-more"), more_box,
+                           more_label, more_style) &&
+        ready && driver != nullptr) {
+        // The oldest line still loaded marks where the older page starts;
+        // duplicate answers dedupe by ordinal, so a double press costs
+        // nothing but a repeated transfer.
+        view.pages += 1;
+
+        driver->request_bot_history({
+            .player_id = bot.player_id,
+            .ordinal = view.entries.empty() ? bots_no_ordinal
+                                            : view.entries.front().ordinal,
+        });
+    }
+
+    return more_box.bottom() + bots_line_gap;
+}
+
 void draw_conversation(frame_state &frame, const net::bot_info &bot,
                        bot_window_view &view, const rect &pane, bool ready,
                        float opacity, play::driver *driver) {
@@ -337,37 +347,7 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
 
     float y = log_box.y;
 
-    const std::string_view more_label = engine::i18n::tr(key::botsViewMore);
-
-    const bool more_visible =
-        !bot.log_complete && !(view.entries.empty() && view.newest_requested);
-
-    if (more_visible) {
-        const rect more_box = button_box(
-            frame, {.x = log_box.x, .y = y}, more_label,
-            {.size = theme::small_size, .height = engine::ui::row_height});
-
-        button_style more_style;
-        more_style.font_size = theme::small_size;
-        more_style.alpha = opacity;
-
-        if (engine::ui::button(frame, widget_key("play-bots-more"), more_box,
-                               more_label, more_style) &&
-            ready && driver != nullptr) {
-            // The oldest line still loaded marks where the older page starts;
-            // duplicate answers dedupe by ordinal, so a double press costs
-            // nothing but a repeated transfer.
-            view.pages += 1;
-
-            driver->request_bot_history({
-                .player_id = bot.player_id,
-                .ordinal = view.entries.empty() ? bots_no_ordinal
-                                                : view.entries.front().ordinal,
-            });
-        }
-
-        y = more_box.bottom() + bots_line_gap;
-    }
+    y = draw_history_more(frame, bot, view, log_box, y, ready, opacity, driver);
 
     const rect lines_box{
         .x = log_box.x,
@@ -423,22 +403,40 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
 
     const bot_row_styles styles = bot_row_styles_for(opacity);
 
-    std::vector<bot_row_layout> rows;
-    rows.reserve(shown);
+    std::uint64_t layout_key = engine::core::fnv1a(engine::i18n::language());
 
-    std::ranges::transform(
-        std::views::drop(view.entries, static_cast<std::ptrdiff_t>(first)),
-        std::back_inserter(rows), [&](const bot_view_entry &entry) {
-            return bot_layout_row(
-                frame, entry, bot.character_name, styles,
-                {
-                    .area_width = lines_box.w,
-                    .appear_age = bot_appear_age(view, entry.ordinal),
-                });
-        });
+    layout_key = engine::core::fnv1a(bot.character_name, layout_key);
+
+    layout_key = engine::core::fnv1a_bytes(&lines_box.w, sizeof(lines_box.w),
+                                           {layout_key});
+
+    layout_key = engine::core::fnv1a_bytes(&frame.scale, sizeof(frame.scale),
+                                           {layout_key});
+
+    layout_key = engine::core::fnv1a_bytes(
+        &view.entries_revision, sizeof(view.entries_revision), {layout_key});
+
+    const int pages = view.pages;
+    layout_key = engine::core::fnv1a_bytes(&pages, sizeof(pages), {layout_key});
+
+    if (!view.layout_valid || view.layout_key != layout_key ||
+        view.rows.size() != shown) {
+        view.rows.clear();
+        view.rows.reserve(shown);
+
+        std::ranges::transform(
+            std::views::drop(view.entries, static_cast<std::ptrdiff_t>(first)),
+            std::back_inserter(view.rows), [&](const bot_view_entry &entry) {
+                return bot_layout_row(frame, entry, bot.character_name, styles,
+                                      lines_box.w);
+            });
+
+        view.layout_key = layout_key;
+        view.layout_valid = true;
+    }
 
     const float content_height =
-        std::accumulate(rows.begin(), rows.end(), 0.0F,
+        std::accumulate(view.rows.begin(), view.rows.end(), 0.0F,
                         [](float total, const bot_row_layout &row) {
                             return total + row.height;
                         });
@@ -471,7 +469,12 @@ void draw_conversation(frame_state &frame, const net::bot_info &bot,
 
     float ly = lines_box.y - view.scroll_offset;
 
-    for (const bot_row_layout &row : rows) {
+    for (bot_row_layout &row : view.rows) {
+        const float age = bot_appear_age(view, row.ordinal);
+
+        row.appear_alpha = bots_appear_alpha(age);
+        row.appear_slide = bots_appear_offset(age);
+
         const float row_y = ly + row.appear_slide;
 
         if (row_y + row.height >= lines_box.y && row_y <= lines_box.bottom()) {

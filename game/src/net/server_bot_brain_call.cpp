@@ -23,6 +23,10 @@
 #include "manotete/game/net/server_bots_internal.h"
 
 namespace manotete::game::net {
+/// The base heartbeat between two model calls of one bot; a heard utterance
+/// can pull the next call earlier through `next_call_ticks`.
+constexpr std::uint64_t bot_call_interval_ms = 10000;
+
 namespace {
 /// The scenes adjacent to where the bot stands, in map order; an unloaded map
 /// or a bot standing nowhere has none. The move tool's presence and the
@@ -153,10 +157,6 @@ std::vector<std::string> bot_preset_names(const server_bot &bot) {
 
     return names;
 }
-
-/// The base heartbeat between two model calls of one bot; a heard utterance
-/// can pull the next call earlier through `next_call_ticks`.
-constexpr std::uint64_t bot_call_interval_ms = 10000;
 
 /// Submits one model call to the room's worker pool. The job holds the
 /// conversation, the tools and the options by move plus shared pointers to the

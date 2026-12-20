@@ -103,20 +103,8 @@ void fill_room(state &game, std::size_t map_index) {
     lobby.host_roles = game.settings.lobby_host_roles;
     lobby.bots = game.settings.bots;
 
-    for (const core::lobby_role &saved : game.settings.lobby_roles) {
-        for (const data::character &character_data : game.data->characters()) {
-            if (character_data.id != saved.character_id) {
-                continue;
-            }
-
-            host_role role;
-            role.character_id = saved.character_id;
-            role.unique = saved.unique;
-            lobby.prepared_roles.push_back(std::move(role));
-
-            break;
-        }
-    }
+    assign_lobby_roles(game.settings.lobby_roles, game.data->characters(),
+                       lobby.prepared_roles);
 }
 
 /// Decides the room's speech stages. A headless room has no local inference,

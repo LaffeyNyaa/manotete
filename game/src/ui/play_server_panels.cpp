@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <ranges>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -173,15 +174,8 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
     const float row_width =
         engine::ui::widget_detail::scroll_content_width(rows, content_height);
 
-    const float player_width = row_width * 0.4F;
-    const float character_width = row_width * 0.4F;
-    const float ping_width = row_width * 0.2F;
-
-    const std::array<float, 3> widths{
-        player_width,
-        character_width,
-        ping_width,
-    };
+    const std::array<float, 4> widths =
+        player_table_columns({.row = row_width});
 
     const rect head{
         .x = body.x,
@@ -197,7 +191,11 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
     };
 
     draw_table_head(frame, head,
-                    {.labels = labels, .widths = widths, .left_count = 3},
+                    {
+                        .labels = labels,
+                        .widths = std::span<const float>(widths.data(), 3),
+                        .left_count = 3,
+                    },
                     opacity);
 
     float y = rows.y - offset;
@@ -214,35 +212,14 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
             .h = table_row_height,
         };
 
-        text_style style = engine::ui::make_text_style(
-            engine::ui::theme::body_size,
-            engine::ui::theme::body_text.scaled_alpha(opacity),
-            text_align::Left, table_row_height);
-
-        style.ellipsis = true;
-
-        frame.text->draw(
-            *frame.draw, display_player_name(player),
-            {.x = row.x, .y = row.y, .w = player_width, .h = row.h}, style);
-
-        frame.text->draw(*frame.draw, display_character_name(player),
-                         {
-                             .x = row.x + player_width,
-                             .y = row.y,
-                             .w = character_width,
-                             .h = row.h,
-                         },
-                         style);
-
-        frame.text->draw(*frame.draw,
-                         ping_text(player.info.ping, state.ping_text),
-                         {
-                             .x = row.x + player_width + character_width,
-                             .y = row.y,
-                             .w = ping_width,
-                             .h = row.h,
-                         },
-                         style);
+        draw_player_row(
+            frame, row, widths,
+            {
+                .player = display_player_name(player),
+                .character = display_character_name(player),
+                .ping = ping_text(player.info.ping, state.ping_text),
+            },
+            opacity);
 
         y += table_row_height;
     }
@@ -253,44 +230,153 @@ void draw_server_table(core::state &game, frame_state &frame, play_state &state,
 }
 } // namespace
 
-std::string_view ping_text(std::uint32_t ping, std::string &buffer) {
-    buffer = engine::i18n::format(engine::i18n::key::pingValue,
-                                  static_cast<int>(ping));
-
-    return buffer;
-}
-
-void draw_table_head(frame_state &frame, const rect &row,
-                     const table_columns &columns, float opacity) {
-    float x = row.x;
-
-    for (std::size_t index = 0; index < columns.labels.size(); ++index) {
-        const float width = columns.widths.subspan(index, 1).front();
-
-        const rect cell{
-            .x = x,
-            .y = row.y,
-            .w = width,
-            .h = row.h,
-        };
-
-        const bool right = std::cmp_greater_equal(index, columns.left_count);
-
-        label(frame, cell, columns.labels.subspan(index, 1).front(),
-              engine::ui::theme::small_size,
-              engine::ui::theme::secondary.scaled_alpha(opacity),
-              right ? text_align::Right : text_align::Left);
-
-        x += width;
-    }
-}
-
 void draw_server(core::state &game, frame_state &frame, play_state &state,
                  float opacity) {
     const rect body = overlay_body(frame);
     draw_server_summary(game, frame, body, opacity);
     draw_server_table(game, frame, state, body, opacity);
 }
+
+namespace {
+/// The width, scroll offset and fade of the admin column, bundled so the
+/// offsets cannot be exchanged at the call site.
+struct admin_column_metrics {
+    float column_width;
+    float offset;
+    float opacity;
+};
+
+/// Draws the admin column's entries: login, kick and broadcast, the script
+/// and bots entries when the host offers them, and the logged-in status line.
+/// The caller keeps the modal guard and the scroll area around it.
+void draw_admin_entries(frame_state &frame, play_state &state,
+                        const play::room &room, play::driver *driver,
+                        const rect &body, const admin_column_metrics &metrics) {
+    const std::string_view login =
+        engine::i18n::tr(engine::i18n::key::adminLogin);
+
+    const std::string_view kick =
+        engine::i18n::tr(engine::i18n::key::adminKickPlayer);
+
+    button_style style;
+    style.font_size = admin_button_size;
+    style.alpha = metrics.opacity;
+
+    const rect login_box{
+        .x = body.x,
+        .y = body.y - metrics.offset,
+        .w = metrics.column_width,
+        .h = admin_button_height,
+    };
+
+    if (engine::ui::button(frame, widget_key("play-admin-login"), login_box,
+                           login, style)) {
+        state.admin_modal_open = true;
+    }
+
+    button_style kick_style = style;
+    kick_style.disabled = !room.admin_logged;
+
+    const rect kick_box{
+        .x = body.x,
+        .y = body.y + admin_button_height + admin_button_gap,
+        .w = metrics.column_width,
+        .h = admin_button_height,
+    };
+
+    if (engine::ui::button(frame, widget_key("play-admin-kick"), kick_box, kick,
+                           kick_style) &&
+        room.admin_logged) {
+        state.kick_modal_open = true;
+    }
+
+    const rect broadcast_box{
+        .x = body.x,
+        .y = kick_box.bottom() + admin_button_gap,
+        .w = metrics.column_width,
+        .h = admin_button_height,
+    };
+
+    button_style broadcast_style = style;
+    broadcast_style.disabled = !room.admin_logged;
+
+    if (engine::ui::button(frame, widget_key("play-admin-broadcast"),
+                           broadcast_box,
+                           engine::i18n::tr(engine::i18n::key::adminBroadcast),
+                           broadcast_style) &&
+        room.admin_logged) {
+        state.broadcast_modal_open = true;
+    }
+
+    float status_y = broadcast_box.bottom() + admin_status_gap;
+
+    float next_y = broadcast_box.bottom() + admin_button_gap;
+
+    // Only the host's own machine reads the script library, so the play-script
+    // entry joins the admin column only there.
+    if (driver != nullptr && driver->script_available()) {
+        button_style script_style = style;
+        script_style.disabled = !room.admin_logged;
+
+        const rect script_box{
+            .x = body.x,
+            .y = next_y,
+            .w = metrics.column_width,
+            .h = admin_button_height,
+        };
+
+        if (engine::ui::button(
+                frame, widget_key("play-admin-script"), script_box,
+                engine::i18n::tr(engine::i18n::key::playScriptTitle),
+                script_style) &&
+            room.admin_logged) {
+            state.script_open = true;
+        }
+
+        status_y = script_box.bottom() + admin_status_gap;
+        next_y = script_box.bottom() + admin_button_gap;
+    }
+
+    // The room offers computer players only when it was created with them
+    // allowed, so the button joins the admin entries only then; like the kick
+    // entry it answers once an admin is logged in.
+    if (driver != nullptr && driver->bots_available()) {
+        button_style bots_style = style;
+        bots_style.disabled = !room.admin_logged;
+
+        const rect bots_box{
+            .x = body.x,
+            .y = next_y,
+            .w = metrics.column_width,
+            .h = admin_button_height,
+        };
+
+        if (engine::ui::button(frame, widget_key("play-admin-bots"), bots_box,
+                               engine::i18n::tr(engine::i18n::key::botsTitle),
+                               bots_style) &&
+            room.admin_logged) {
+            state.bots_open = true;
+            driver->request_bot_list();
+        }
+
+        status_y = bots_box.bottom() + admin_status_gap;
+    }
+
+    if (room.admin_logged) {
+        label(frame,
+              {
+                  .x = body.x,
+                  .y = status_y,
+                  .w = metrics.column_width,
+                  .h = admin_status_height,
+              },
+              engine::i18n::tr(engine::i18n::key::admin),
+              static_cast<int>(engine::ui::theme::body_size),
+              engine::ui::theme::secondary.scaled_alpha(metrics.opacity),
+              text_align::Left);
+    }
+}
+} // namespace
 
 void draw_admin(core::state &game, frame_state &frame, play_state &state,
                 float opacity) {
@@ -307,16 +393,6 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
         state.bots_add.visible() || state.script.visible()) {
         modal_guard.emplace(frame);
     }
-
-    const std::string_view login =
-        engine::i18n::tr(engine::i18n::key::adminLogin);
-
-    const std::string_view kick =
-        engine::i18n::tr(engine::i18n::key::adminKickPlayer);
-
-    button_style style;
-    style.font_size = admin_button_size;
-    style.alpha = opacity;
 
     // The column's height is known before its buttons are placed, because a
     // short window scrolls it instead of cutting its last entry off.
@@ -344,119 +420,9 @@ void draw_admin(core::state &game, frame_state &frame, play_state &state,
     const float column_width =
         engine::ui::widget_detail::scroll_content_width(body, content_height);
 
-    const rect login_box{
-        .x = body.x,
-        .y = body.y - offset,
-        .w = column_width,
-        .h = admin_button_height,
-    };
-
-    if (engine::ui::button(frame, widget_key("play-admin-login"), login_box,
-                           login, style)) {
-        state.admin_modal_open = true;
-    }
-
-    button_style kick_style = style;
-    kick_style.disabled = !room.admin_logged;
-
-    const rect kick_box{
-        .x = body.x,
-        .y = body.y + admin_button_height + admin_button_gap,
-        .w = column_width,
-        .h = admin_button_height,
-    };
-
-    if (engine::ui::button(frame, widget_key("play-admin-kick"), kick_box, kick,
-                           kick_style) &&
-        room.admin_logged) {
-        state.kick_modal_open = true;
-    }
-
-    const rect broadcast_box{
-        .x = body.x,
-        .y = kick_box.bottom() + admin_button_gap,
-        .w = column_width,
-        .h = admin_button_height,
-    };
-
-    button_style broadcast_style = style;
-    broadcast_style.disabled = !room.admin_logged;
-
-    if (engine::ui::button(frame, widget_key("play-admin-broadcast"),
-                           broadcast_box,
-                           engine::i18n::tr(engine::i18n::key::adminBroadcast),
-                           broadcast_style) &&
-        room.admin_logged) {
-        state.broadcast_modal_open = true;
-    }
-
-    float status_y = broadcast_box.bottom() + admin_status_gap;
-
-    float next_y = broadcast_box.bottom() + admin_button_gap;
-
-    // Only the host's own machine reads the script library, so the play-script
-    // entry joins the admin column only there.
-    if (script_entry) {
-        button_style script_style = style;
-        script_style.disabled = !room.admin_logged;
-
-        const rect script_box{
-            .x = body.x,
-            .y = next_y,
-            .w = column_width,
-            .h = admin_button_height,
-        };
-
-        if (engine::ui::button(
-                frame, widget_key("play-admin-script"), script_box,
-                engine::i18n::tr(engine::i18n::key::playScriptTitle),
-                script_style) &&
-            room.admin_logged) {
-            state.script_open = true;
-        }
-
-        status_y = script_box.bottom() + admin_status_gap;
-        next_y = script_box.bottom() + admin_button_gap;
-    }
-
-    // The room offers computer players only when it was created with them
-    // allowed, so the button joins the admin entries only then; like the kick
-    // entry it answers once an admin is logged in.
-    if (bots_entry) {
-        button_style bots_style = style;
-        bots_style.disabled = !room.admin_logged;
-
-        const rect bots_box{
-            .x = body.x,
-            .y = next_y,
-            .w = column_width,
-            .h = admin_button_height,
-        };
-
-        if (engine::ui::button(frame, widget_key("play-admin-bots"), bots_box,
-                               engine::i18n::tr(engine::i18n::key::botsTitle),
-                               bots_style) &&
-            room.admin_logged) {
-            state.bots_open = true;
-            driver->request_bot_list();
-        }
-
-        status_y = bots_box.bottom() + admin_status_gap;
-    }
-
-    if (room.admin_logged) {
-        label(frame,
-              {
-                  .x = body.x,
-                  .y = status_y,
-                  .w = column_width,
-                  .h = admin_status_height,
-              },
-              engine::i18n::tr(engine::i18n::key::admin),
-              static_cast<int>(engine::ui::theme::body_size),
-              engine::ui::theme::secondary.scaled_alpha(opacity),
-              text_align::Left);
-    }
+    draw_admin_entries(
+        frame, state, room, driver, body,
+        {.column_width = column_width, .offset = offset, .opacity = opacity});
 
     engine::ui::scroll_area_end(
         frame, scroll_id, body,

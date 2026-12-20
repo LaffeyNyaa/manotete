@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+#include "manotete/engine/core/log.h"
+#include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/font_set.h"
 #include "manotete/engine/ui/glyph_key.h"
 
@@ -95,10 +97,19 @@ struct text_prebaker::impl {
                 }
             }
 
-            std::scoped_lock lock(mutex);
+            {
+                std::scoped_lock lock(mutex);
+                queued.erase(glyph_key(next.face, next.codepoint));
+            }
 
-            queued.erase(glyph_key(next.face, next.codepoint));
-            results.push_back(std::move(baked));
+            try {
+                std::scoped_lock lock(mutex);
+                results.push_back(std::move(baked));
+            } catch (const std::exception &error) {
+                core::log_error(i18n::key::logQueuedTaskFailed, error.what());
+            } catch (...) {
+                core::log_error(i18n::key::logQueuedTaskFailedUnknown);
+            }
         }
     }
 

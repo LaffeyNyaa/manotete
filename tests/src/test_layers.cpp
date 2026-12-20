@@ -45,6 +45,7 @@ const play::play_layer_rule &find_rule(bool ui::play_state::*open) {
             return rule.open == open;
         });
 
+    REQUIRE(found != play::play_layer_rules.end());
     return *found;
 }
 } // namespace

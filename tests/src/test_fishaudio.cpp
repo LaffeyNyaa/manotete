@@ -1,8 +1,6 @@
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <map>
-#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,6 +14,7 @@
 #include "manotete/engine/online/fishaudio.h"
 #include "manotete/engine/online/pcm.h"
 #include "manotete/game/assets/online_voice.h"
+#include "manotete/tests/test_http.h"
 
 namespace {
 namespace assets = manotete::game::assets;
@@ -25,6 +24,7 @@ namespace on = manotete::engine::online;
 using assets::ensure_online_voice;
 using assets::voice_online_config;
 using assets::voice_source_available;
+using manotete::tests::has_header;
 using nlohmann::json;
 
 bool deny() { return false; }
@@ -40,10 +40,8 @@ TEST_CASE("Fish requests, PCM framing and the voice gate", "[fishaudio]") {
                 "test-key", std::string(model), "Hello", voice);
 
             const json body = json::parse(request.body);
-            const std::pair<std::string, std::string> header{"model", model};
 
-            REQUIRE(std::ranges::find(request.headers, header) !=
-                    request.headers.end());
+            REQUIRE(has_header(request, "model", model));
 
             framed = framed && request.url == "https://api.fish.audio/v1/tts" &&
                      body.at("reference_id") == voice &&
@@ -86,7 +84,7 @@ TEST_CASE("Fish requests, PCM framing and the voice gate", "[fishaudio]") {
     }
 
     SECTION("only Fish may skip the reference sample") {
-        const char *const beijing = "dashscope-cn-beijing";
+        constexpr std::string_view beijing = "dashscope-cn-beijing";
         REQUIRE(voice_source_available({"fish-audio", "", "voice-id"}));
         REQUIRE_FALSE(voice_source_available({beijing, "", "id"}));
         REQUIRE_FALSE(voice_source_available({"fish-audio", "", ""}));

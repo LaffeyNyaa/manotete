@@ -19,6 +19,116 @@
 
 namespace manotete::game::video::export_detail {
 namespace {
+/// The two source pixels and blend weight one output axis samples, clamped at
+/// the edges so no out-of-range tap is ever read.
+struct axis_tap {
+    int first = 0;
+    int second = 0;
+    float blend = 0.0F;
+};
+
+struct axis_position {
+    int coordinate;
+    int extent;
+};
+
+struct channel_quad {
+    std::uint8_t top_left;
+    std::uint8_t top_right;
+    std::uint8_t bottom_left;
+    std::uint8_t bottom_right;
+};
+
+struct channel_blend {
+    float x;
+    float y;
+};
+
+axis_tap sample_axis(const axis_position &position, float ratio) {
+    const float source =
+        ((static_cast<float>(position.coordinate) + 0.5F) * ratio) - 0.5F;
+
+    const float clamped =
+        std::clamp(source, 0.0F, static_cast<float>(position.extent - 1));
+
+    const int first = static_cast<int>(clamped);
+
+    return {
+        .first = first,
+        .second = std::min(first + 1, position.extent - 1),
+        .blend = clamped - static_cast<float>(first),
+    };
+}
+
+std::uint8_t blend_channel(const channel_quad &quad,
+                           const channel_blend &blend) {
+    const float top = (static_cast<float>(quad.top_left) * (1.0F - blend.x)) +
+                      (static_cast<float>(quad.top_right) * blend.x);
+
+    const float bottom =
+        (static_cast<float>(quad.bottom_left) * (1.0F - blend.x)) +
+        (static_cast<float>(quad.bottom_right) * blend.x);
+
+    return static_cast<std::uint8_t>((top * (1.0F - blend.y)) +
+                                     (bottom * blend.y));
+}
+
+std::size_t pixel_offset(int x, int y, int width) {
+    return ((static_cast<std::size_t>(y) * static_cast<std::size_t>(width)) +
+            static_cast<std::size_t>(x)) *
+           4U;
+}
+
+struct downscale_geometry {
+    int source_width;
+    int width;
+    int y;
+};
+
+void downscale_row(const std::vector<std::uint8_t> &source,
+                   std::span<std::uint8_t> surface,
+                   const downscale_geometry &geometry, const axis_tap &rows,
+                   float x_ratio) {
+    const std::size_t top_row = static_cast<std::size_t>(rows.first) *
+                                static_cast<std::size_t>(geometry.source_width);
+
+    const std::size_t bottom_row =
+        static_cast<std::size_t>(rows.second) *
+        static_cast<std::size_t>(geometry.source_width);
+
+    for (int x = 0; x < geometry.width; ++x) {
+        const axis_tap columns = sample_axis(
+            {.coordinate = x, .extent = geometry.source_width}, x_ratio);
+
+        const std::size_t top_left =
+            (top_row + static_cast<std::size_t>(columns.first)) * 4U;
+
+        const std::size_t top_right =
+            (top_row + static_cast<std::size_t>(columns.second)) * 4U;
+
+        const std::size_t bottom_left =
+            (bottom_row + static_cast<std::size_t>(columns.first)) * 4U;
+
+        const std::size_t bottom_right =
+            (bottom_row + static_cast<std::size_t>(columns.second)) * 4U;
+
+        const std::size_t out = pixel_offset(x, geometry.y, geometry.width);
+
+        for (std::size_t channel = 0; channel < 4U; ++channel) {
+            // `out` is derived from the clamped x tap and the row width.
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+            surface[out + channel] = blend_channel(
+                {
+                    .top_left = source.at(top_left + channel),
+                    .top_right = source.at(top_right + channel),
+                    .bottom_left = source.at(bottom_left + channel),
+                    .bottom_right = source.at(bottom_right + channel),
+                },
+                {.x = columns.blend, .y = rows.blend});
+        }
+    }
+}
+
 std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
                                     const engine::ui::pixel_extent &from,
                                     const engine::ui::pixel_extent &to) {
@@ -39,76 +149,11 @@ std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
         static_cast<float>(source_height) / static_cast<float>(height);
 
     for (int y = 0; y < height; ++y) {
-        const float source_y =
-            ((static_cast<float>(y) + 0.5F) * y_ratio) - 0.5F;
-
-        const float clamped_y =
-            std::clamp(source_y, 0.0F, static_cast<float>(source_height - 1));
-
-        const int top = static_cast<int>(clamped_y);
-        const int bottom = std::min(top + 1, source_height - 1);
-        const float blend_y = clamped_y - static_cast<float>(top);
-
-        for (int x = 0; x < width; ++x) {
-            const float source_x =
-                ((static_cast<float>(x) + 0.5F) * x_ratio) - 0.5F;
-
-            const float clamped_x = std::clamp(
-                source_x, 0.0F, static_cast<float>(source_width - 1));
-
-            const int left = static_cast<int>(clamped_x);
-            const int right = std::min(left + 1, source_width - 1);
-            const float blend_x = clamped_x - static_cast<float>(left);
-
-            const std::size_t top_left =
-                ((static_cast<std::size_t>(top) *
-                  static_cast<std::size_t>(source_width)) +
-                 static_cast<std::size_t>(left)) *
-                4U;
-
-            const std::size_t top_right =
-                ((static_cast<std::size_t>(top) *
-                  static_cast<std::size_t>(source_width)) +
-                 static_cast<std::size_t>(right)) *
-                4U;
-
-            const std::size_t bottom_left =
-                ((static_cast<std::size_t>(bottom) *
-                  static_cast<std::size_t>(source_width)) +
-                 static_cast<std::size_t>(left)) *
-                4U;
-
-            const std::size_t bottom_right =
-                ((static_cast<std::size_t>(bottom) *
-                  static_cast<std::size_t>(source_width)) +
-                 static_cast<std::size_t>(right)) *
-                4U;
-
-            const std::size_t pixel_base = ((static_cast<std::size_t>(y) *
-                                             static_cast<std::size_t>(width)) +
-                                            static_cast<std::size_t>(x)) *
-                                           4U;
-
-            const std::span<std::uint8_t> pixel =
-                surface.subspan(pixel_base, 4U);
-
-            for (std::size_t channel = 0; channel < 4U; ++channel) {
-                const float top_value =
-                    (static_cast<float>(source.at(top_left + channel)) *
-                     (1.0F - blend_x)) +
-                    (static_cast<float>(source.at(top_right + channel)) *
-                     blend_x);
-
-                const float bottom_value =
-                    (static_cast<float>(source.at(bottom_left + channel)) *
-                     (1.0F - blend_x)) +
-                    (static_cast<float>(source.at(bottom_right + channel)) *
-                     blend_x);
-
-                pixel.subspan(channel, 1).front() = static_cast<std::uint8_t>(
-                    (top_value * (1.0F - blend_y)) + (bottom_value * blend_y));
-            }
-        }
+        downscale_row(
+            source, surface,
+            {.source_width = source_width, .width = width, .y = y},
+            sample_axis({.coordinate = y, .extent = source_height}, y_ratio),
+            x_ratio);
     }
 
     return target;

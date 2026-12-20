@@ -4,9 +4,10 @@
 #include <cstdint>
 
 namespace manotete::engine::video::video_detail {
-std::uint32_t video_bitrate(int width, int height, int frame_rate) {
+std::uint32_t video_bitrate(const video_profile &profile) {
     const std::int64_t pixels_per_second =
-        static_cast<std::int64_t>(width) * height * frame_rate;
+        static_cast<std::int64_t>(profile.width) * profile.height *
+        profile.frame_rate;
 
     const std::int64_t target = pixels_per_second / 10;
 

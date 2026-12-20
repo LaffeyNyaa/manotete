@@ -182,7 +182,7 @@ void key_backspace(text_area_session &session) {
 
     text_area_record(session);
 
-    if (erase_previous_codepoint((*session.text), state)) {
+    if (erase_backward((*session.text), state)) {
         session.result.changed = true;
         session.moved = true;
     }
@@ -202,7 +202,7 @@ void key_delete(text_area_session &session) {
 
     text_area_record(session);
 
-    if (erase_next_codepoint((*session.text), state.caret)) {
+    if (erase_forward((*session.text), state)) {
         session.result.changed = true;
         session.moved = true;
     }
@@ -304,27 +304,23 @@ void move_for_key(text_area_session &session, const key_event &key) {
 /// Runs the Ctrl clipboard and history commands, ignoring them entirely when
 /// Ctrl is not held so the same keys still type normally.
 void apply_command(text_area_session &session, const key_event &key) {
-    if ((key.modifiers & SDL_KMOD_CTRL) == 0) {
-        return;
-    }
-
-    switch (key.keycode) {
-    case SDLK_A:
+    switch (edit_command_of(key)) {
+    case edit_command::SelectAll:
         key_select_all(session);
         break;
-    case SDLK_C:
+    case edit_command::Copy:
         key_copy_or_cut(session, false);
         break;
-    case SDLK_X:
+    case edit_command::Cut:
         key_copy_or_cut(session, true);
         break;
-    case SDLK_V:
+    case edit_command::Paste:
         key_paste(session);
         break;
-    case SDLK_Z:
+    case edit_command::Undo:
         key_undo(session);
         break;
-    case SDLK_Y:
+    case edit_command::Redo:
         key_redo(session);
         break;
     default:

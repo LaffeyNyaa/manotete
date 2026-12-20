@@ -16,7 +16,6 @@
 #include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/inference/bridge.h"
-#include "manotete/engine/platform/paths.h"
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/core/file_dialogs.h"
 #include "manotete/game/core/screen_flow.h"
@@ -155,12 +154,10 @@ void update_session(core::state &game) {
 
     report_session_closed(game, *game.session);
 }
-} // namespace
 
-struct controller::impl : state {};
-
-controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
-    core::state &game = *impl_;
+/// Applies the window, audio and clock wiring the controller owns; throws
+/// when no UI context was supplied because no frame can be drawn without one.
+void configure_runtime(core::state &game, const controller::config &source) {
     game.app = source.app;
     game.gpu = source.gpu;
     game.ui = source.ui;
@@ -181,29 +178,10 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
 
     game.fps_window_start_ns = SDL_GetTicksNS();
     game.last_frame_ns = game.fps_window_start_ns;
+}
 
-    engine::platform::paths paths;
-    game.settings_path = paths.user_join("settings.json");
-    game.settings = core::defaults();
-    core::load(game.settings, game.settings_path);
-    engine::i18n::set_language(game.settings.language);
-    game.settings.language = std::string(engine::i18n::language());
-
-    SDL_strlcpy(game.nickname_buffer.data(), game.settings.nickname.c_str(),
-                game.nickname_buffer.size());
-
-    game.translation_available =
-        engine::inference::bridge::translation_available();
-
-    // The saved switch must describe what will actually run, so a room on a
-    // machine without the local translation model never reverts to it.
-    if (!game.translation_available && !game.settings.online_mt) {
-        game.settings.online_mt = true;
-        core::save(game.settings, game.settings_path);
-    }
-
-    apply_title(game);
-
+/// Copies the saved new-game options into the lobby form the menu shows.
+void fill_lobby_form(core::state &game) {
     if (!game.settings.lobby_room_name.empty()) {
         SDL_strlcpy(game.lobby.room_name.data(),
                     game.settings.lobby_room_name.c_str(),
@@ -229,14 +207,27 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
 
     SDL_strlcpy(game.lobby.join_address.data(), "127.0.0.1:13131",
                 game.lobby.join_address.size());
+}
 
-    game.data = std::make_unique<data::store>(paths.user());
+/// Loads settings and the library, then fills the lobby form from them. The
+/// saved translation switch must describe what will actually run, so a
+/// machine without the local translation model never reverts to it.
+void setup_saved_state(core::state &game) {
+    const bool renamed = load_settings_and_store(game);
 
-    bool renamed = false;
+    SDL_strlcpy(game.nickname_buffer.data(), game.settings.nickname.c_str(),
+                game.nickname_buffer.size());
 
-    for (const auto &[old_id, new_id] : game.data->load_renames().characters) {
-        renamed = remap_lobby_character(game, old_id, new_id) || renamed;
+    game.translation_available =
+        engine::inference::bridge::translation_available();
+
+    if (!game.translation_available && !game.settings.online_mt) {
+        game.settings.online_mt = true;
+        core::save(game.settings, game.settings_path);
     }
+
+    apply_title(game);
+    fill_lobby_form(game);
 
     for (std::size_t index = 0; index < game.data->characters().size();
          ++index) {
@@ -250,24 +241,17 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
     game.lobby.host_roles = game.settings.lobby_host_roles;
     game.lobby.bots = game.settings.bots;
 
-    for (const core::lobby_role &saved : game.settings.lobby_roles) {
-        for (const data::character &character_data : game.data->characters()) {
-            if (character_data.id != saved.character_id) {
-                continue;
-            }
-
-            core::host_role role;
-            role.character_id = saved.character_id;
-            role.unique = saved.unique;
-            game.lobby.prepared_roles.push_back(std::move(role));
-            break;
-        }
-    }
+    assign_lobby_roles(game.settings.lobby_roles, game.data->characters(),
+                       game.lobby.prepared_roles);
 
     if (renamed) {
         save_settings(game);
     }
+}
 
+/// Creates the renderer-backed services, worker pools and recording library,
+/// then starts the background recovery and audio volumes the first frame needs.
+void start_services(core::state &game, const controller::config &source) {
     game.assets = std::make_unique<assets::cache>(*source.gpu);
     game.dialog_mutex = SDL_CreateMutex();
     game.tasks = std::make_unique<engine::core::task_pool>(1);
@@ -294,7 +278,9 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
     game.audio->set_voice_volume(game.settings.voice_volume);
 
     core::refresh_menu_background(game);
+}
 
+void apply_window_mode(core::state &game) {
 #ifdef __ANDROID__
     // Android always runs fullscreen; the display mode option is disabled.
     game.settings.display_mode = 0;
@@ -302,6 +288,17 @@ controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
 
     game.fullscreen = game.settings.display_mode == 0;
     SDL_SetWindowFullscreen(game.app->window(), game.fullscreen);
+}
+} // namespace
+
+struct controller::impl : state {};
+
+controller::controller(const config &source) : impl_(std::make_unique<impl>()) {
+    core::state &game = *impl_;
+    configure_runtime(game, source);
+    setup_saved_state(game);
+    start_services(game, source);
+    apply_window_mode(game);
 }
 
 controller::~controller() = default;

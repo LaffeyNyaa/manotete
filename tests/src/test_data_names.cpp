@@ -1,4 +1,5 @@
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include <catch2/catch_test_macros.hpp>
@@ -33,7 +34,8 @@ TEST_CASE("names fold and packages resolve names", "[data][names][package]") {
         REQUIRE(name_folded("  YUKI ") == "yuki");
         REQUIRE_FALSE(name_usable(std::string(name_capacity, 'a')));
 
-        for (const char *name : {"", ".", "a/b", "a:b", "tail.", "CON"}) {
+        for (const std::string_view name :
+             {"", ".", "a/b", "a:b", "tail.", "CON"}) {
             REQUIRE_FALSE(name_usable(name));
         }
 

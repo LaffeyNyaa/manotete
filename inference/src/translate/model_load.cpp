@@ -2,7 +2,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
-#include <new>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -172,7 +171,7 @@ void model_load(model_state &state, std::string_view path) {
                                         static_cast<int>(state.context_size),
                                         static_cast<int>(state.head_dim)) !=
                 0) {
-                throw std::bad_alloc();
+                throw std::invalid_argument("invalid kv cache dimensions");
             }
         }
 

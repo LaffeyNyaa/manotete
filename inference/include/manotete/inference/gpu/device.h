@@ -88,6 +88,9 @@ class device {
 
     [[nodiscard]] std::size_t allocated_bytes() const;
 
+    /// Bytes held by arena buffers, leased or idle.
+    [[nodiscard]] std::size_t arena_allocated_bytes() const;
+
     [[nodiscard]] std::size_t adapter_total_bytes() const;
 
   private:

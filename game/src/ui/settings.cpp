@@ -34,7 +34,6 @@ constexpr float tab_row_gap = 12.0F;
 constexpr float content_gap = 28.0F;
 constexpr float tab_fade_speed = 9.0F;
 constexpr float volume_max = 1.0F;
-constexpr float checkbox_size = 24.0F;
 
 constexpr std::array<std::string_view, 3> tab_keys = {
     engine::i18n::key::tabVideo,
@@ -288,33 +287,17 @@ void draw_game(core::state &game, settings_state &state, const rect &content,
     text_field(frame, widget_key("settings-nickname"), rows.nickname.control,
                game.field_texts, game.nickname_buffer);
 
-    field_label(frame, rows.fps.label,
-                engine::i18n::tr(engine::i18n::key::settingsShowFps));
-
-    const widget_id row_id = widget_key("settings-fps-row");
-
-    const rect row_box{
-        .x = content.x,
-        .y = rows.fps.label.y,
-        .w = content.w,
-        .h = rows.fps.label.h,
-    };
-
-    if (engine::ui::pressable(frame, row_id, row_box, frame.state(row_id),
-                              true)) {
+    if (toggle_row(
+            frame, rows.fps,
+            {
+                .row_id = widget_key("settings-fps-row"),
+                .box_id = widget_key("settings-fps"),
+                .label = engine::i18n::tr(engine::i18n::key::settingsShowFps),
+                .value = game.settings.show_fps,
+            })) {
         game.settings.show_fps = !game.settings.show_fps;
         core::save_settings(game);
     }
-
-    const rect box{
-        .x = rows.fps.control.x,
-        .y = rows.fps.control.y + ((rows.fps.control.h - checkbox_size) * 0.5F),
-        .w = checkbox_size,
-        .h = checkbox_size,
-    };
-
-    engine::ui::checkbox(frame, widget_key("settings-fps"), box,
-                         game.settings.show_fps);
 
     field_label(frame, rows.language.label,
                 engine::i18n::tr(engine::i18n::key::settingsLanguage));

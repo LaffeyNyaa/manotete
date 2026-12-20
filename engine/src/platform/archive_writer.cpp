@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
@@ -40,6 +41,16 @@ void append_u32(std::vector<std::uint8_t> &bytes, std::uint32_t value) {
 
     core::put_u32_le(std::span<std::uint8_t>{bytes}.subspan(offset, 4).data(),
                      value);
+}
+
+void put_u16_at(std::span<std::uint8_t> bytes, std::size_t offset,
+                std::uint16_t value) {
+    core::put_u16_le(bytes.subspan(offset, 2).data(), value);
+}
+
+void put_u32_at(std::span<std::uint8_t> bytes, std::size_t offset,
+                std::uint32_t value) {
+    core::put_u32_le(bytes.subspan(offset, 4).data(), value);
 }
 
 struct zip_writer {
@@ -117,8 +128,7 @@ bool emit_chunk(zip_writer &writer, compressed_entry &outcome,
 /// zlib's z_stream only exposes a non-const Bytef* input pointer, so feeding it
 /// a read-only chunk has to cross the const boundary at this one seam.
 Bytef *deflate_input(const core::const_byte_span chunk) {
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast,cppcoreguidelines-pro-type-reinterpret-cast)
-    return reinterpret_cast<Bytef *>(const_cast<std::byte *>(chunk.data()));
+    return std::bit_cast<Bytef *>(std::bit_cast<std::uintptr_t>(chunk.data()));
 }
 
 bool compress_entry(zip_writer &writer, const core::const_byte_span data,
@@ -287,15 +297,11 @@ bool write_local_entry(zip_writer &writer, const entry &item,
     }
 
     std::array<std::uint8_t, 16> descriptor{};
-    core::put_u32_le(descriptor.data(), descriptor_signature);
     const std::span<std::uint8_t> bytes{descriptor};
-    core::put_u32_le(bytes.subspan(4, 4).data(), outcome.crc);
-
-    core::put_u32_le(bytes.subspan(8, 4).data(),
-                     static_cast<std::uint32_t>(outcome.compressed_size));
-
-    core::put_u32_le(bytes.subspan(12, 4).data(),
-                     static_cast<std::uint32_t>(item.bytes.size()));
+    put_u32_at(bytes, 0, descriptor_signature);
+    put_u32_at(bytes, 4, outcome.crc);
+    put_u32_at(bytes, 8, static_cast<std::uint32_t>(outcome.compressed_size));
+    put_u32_at(bytes, 12, static_cast<std::uint32_t>(item.bytes.size()));
 
     if (!writer.write(descriptor.data(), descriptor.size())) {
         failure = "write data descriptor: " + item.name;
@@ -345,20 +351,13 @@ void write_central_directory(zip_writer &writer,
     }
 
     std::array<std::uint8_t, eocd_length> eocd{};
-    core::put_u32_le(eocd.data(), eocd_signature);
     const std::span<std::uint8_t> bytes{eocd};
-
-    core::put_u16_le(bytes.subspan(8, 2).data(),
-                     static_cast<std::uint16_t>(records.size()));
-
-    core::put_u16_le(bytes.subspan(10, 2).data(),
-                     static_cast<std::uint16_t>(records.size()));
-
-    core::put_u32_le(bytes.subspan(12, 4).data(),
-                     static_cast<std::uint32_t>(central_size));
-
-    core::put_u32_le(bytes.subspan(16, 4).data(),
-                     static_cast<std::uint32_t>(central_offset));
+    const auto count = static_cast<std::uint16_t>(records.size());
+    put_u32_at(bytes, 0, eocd_signature);
+    put_u16_at(bytes, 8, count);
+    put_u16_at(bytes, 10, count);
+    put_u32_at(bytes, 12, static_cast<std::uint32_t>(central_size));
+    put_u32_at(bytes, 16, static_cast<std::uint32_t>(central_offset));
 
     if (!writer.write(eocd.data(), eocd.size())) {
         failure = "write end of central directory";

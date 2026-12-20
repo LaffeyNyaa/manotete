@@ -56,15 +56,16 @@ std::string find_assets(std::string_view base) {
 } // namespace
 
 std::string pref_directory() {
-    char *user = SDL_GetPrefPath("Manotete", "Manotete");
+    const auto release = [](char *text) { SDL_free(text); };
+
+    const std::unique_ptr<char, decltype(release)> user(
+        SDL_GetPrefPath("Manotete", "Manotete"), release);
 
     if (user == nullptr) {
         return {};
     }
 
-    std::string result = user;
-    SDL_free(user);
-    return result;
+    return {user.get()};
 }
 
 struct paths::impl {

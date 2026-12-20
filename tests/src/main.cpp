@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdlib>
 #include <exception>
+#include <string>
 #include <string_view>
 
 #include <SDL3/SDL.h>
@@ -11,13 +12,15 @@ namespace {
 /// The C runtime call whose result `std::getenv` (and so `read_env`) observes;
 /// SDL's own env setter writes through its cached environment instead.
 #ifdef _WIN32
-void set_log_env(const char *value) {
+void set_log_env(std::string_view value) {
     // `main` is the only thread at this point, so the env mutation is safe and
     // never races a reader.
-    _putenv_s("MANOTETE_LOG_DIR", value);
+    _putenv_s("MANOTETE_LOG_DIR", std::string(value).c_str());
 }
 #else
-void set_log_env(const char *value) { setenv("MANOTETE_LOG_DIR", value, 1); }
+void set_log_env(std::string_view value) {
+    setenv("MANOTETE_LOG_DIR", std::string(value).c_str(), 1);
+}
 #endif
 
 /// The suite shares the engine's log module, whose launch-time prune would
@@ -48,13 +51,12 @@ void isolate_log_directory() {
 } // namespace
 
 int main(int argc, char **argv) {
-    isolate_log_directory();
-
     // Catch2's bundled main reports catastrophic setup failures itself and
     // never lets them escape the process; this replacement keeps that
     // exit-status contract, and the fatal path neither logs nor allocates
     // because those are the very facilities that may have failed.
     try {
+        isolate_log_directory();
         return Catch::Session().run(argc, argv);
     } catch (const std::exception &) {
         return -1;

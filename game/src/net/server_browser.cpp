@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <exception>
 #include <iterator>
 #include <limits>
@@ -72,7 +73,11 @@ std::uint32_t next_latency(std::uint64_t now, std::uint64_t sent_ticks) {
 
 struct server_browser::impl {
     std::map<std::string, probe_record> probes;
-    std::vector<std::string> pending;
+
+    /// Addresses still waiting for a probe slot; a deque because the queue
+    /// only ever pops from the front.
+    std::deque<std::string> pending;
+
     std::vector<std::unique_ptr<engine::network::host>> retired;
     std::uint32_t next_token = 0;
 
@@ -291,7 +296,7 @@ void server_browser::impl::update() {
            !pending.empty()) {
         const std::string address = std::move(pending.front());
 
-        pending.erase(pending.begin());
+        pending.pop_front();
         ++started;
 
         const auto it = probes.find(address);

@@ -227,8 +227,9 @@ void layout_notice(frame_state &frame, play_notice &notice,
     float row_y = next_y;
 
     if (notice.y.has_value()) {
-        row_y = engine::core::ease(notice.y.value(), next_y, frame.dt,
-                                   notice_y_rate);
+        row_y = engine::core::ease(
+            notice.y.value(),
+            {.target = next_y, .delta_time = frame.dt, .rate = notice_y_rate});
     }
 
     notice.y = row_y;

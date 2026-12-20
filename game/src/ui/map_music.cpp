@@ -24,6 +24,7 @@
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/play/music.h"
 #include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/map_edit_actions.h"
 #include "manotete/game/ui/screen.h"
@@ -46,7 +47,7 @@ constexpr float panel_width = 560.0F;
 /// The margin the dialog keeps from every edge of the safe viewport, so a
 /// window shorter than the wanted panel clamps its list instead of pushing the
 /// footer and the rows off screen.
-constexpr float modal_margin = 12.0F;
+constexpr float music_modal_margin = 12.0F;
 
 constexpr float content_title_height = 80.0F;
 constexpr float header_top = 8.0F;
@@ -368,21 +369,21 @@ void draw_map_music_modal(core::state &game, frame_state &frame,
     const float wanted_list =
         count == 0 ? 0.0F : std::min(list_max_height, rows_height);
 
-    const rect box = engine::ui::panel_box(
-        frame, {
-                   .width = panel_width,
-                   .height = content_title_height + chrome + wanted_list,
-                   .margin = modal_margin,
-               });
-
     const float opacity = engine::ui::modal_alpha(view.music_modal.current);
 
     const bool ready = game.map_editor.music_modal_open && opacity >= 1.0F;
 
-    const engine::ui::modal_scope guard{frame, opacity, !ready};
+    const dialog_window shell(
+        frame,
+        {
+            .width = panel_width,
+            .height = content_title_height + chrome + wanted_list,
+            .margin = music_modal_margin,
+        },
+        engine::i18n::tr(engine::i18n::key::mapMusic), view.music_modal.current,
+        ready);
 
-    const rect content = dialog_panel(
-        frame, box, engine::i18n::tr(engine::i18n::key::mapMusic), opacity);
+    const rect content = shell.content();
 
     const float list_height = std::max(0.0F, content.h - chrome);
 

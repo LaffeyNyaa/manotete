@@ -12,6 +12,15 @@ struct point {
     float y = 0.0F;
 };
 
+/// The four edges a box is narrowed by, bundled so a call cannot swap the
+/// horizontal and vertical amounts by argument order.
+struct edge_insets {
+    float left = 0.0F;
+    float top = 0.0F;
+    float right = 0.0F;
+    float bottom = 0.0F;
+};
+
 struct rect {
     float x = 0.0F;
     float y = 0.0F;
@@ -45,14 +54,25 @@ struct rect {
         };
     }
 
+    [[nodiscard]] rect inset(const edge_insets &amounts) const {
+        return {
+            .x = x + amounts.left,
+            .y = y + amounts.top,
+            .w = w - amounts.left - amounts.right,
+            .h = h - amounts.top - amounts.bottom,
+        };
+    }
+
+    /// Compatibility overload for callers that still spell the four edges out;
+    /// forwards to the bundled form.
     [[nodiscard]] rect inset(float left, float top, float right_amount,
                              float bottom_amount) const {
-        return {
-            .x = x + left,
-            .y = y + top,
-            .w = w - left - right_amount,
-            .h = h - top - bottom_amount,
-        };
+        return inset(edge_insets{
+            .left = left,
+            .top = top,
+            .right = right_amount,
+            .bottom = bottom_amount,
+        });
     }
 
     [[nodiscard]] rect offset(float dx, float dy) const {

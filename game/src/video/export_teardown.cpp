@@ -18,6 +18,46 @@ void remove_pcm(export_job_state &state) {
         state.pcm_removed = true;
     }
 }
+
+/// What one teardown entry does beyond the shared release of the capture, the
+/// audio thread and the PCM file; bundled so two flags cannot trade places.
+struct teardown_steps {
+    bool end_preview = false;
+    bool wait_audio = false;
+    bool cancel_encoder = false;
+    bool reset_encoder = false;
+};
+
+/// Releases the capture, preview, audio thread, encoder and PCM file; false
+/// when `wait_audio` is set and the audio thread has not finished yet, which
+/// leaves the job to retry the cancel on a later frame.
+bool teardown(export_job_state &state, core::state *game,
+              const teardown_steps &steps) {
+    release_capture(state);
+
+    if (steps.end_preview && game != nullptr) {
+        end_preview(state, *game);
+    }
+
+    if (state.audio_thread.joinable()) {
+        if (steps.wait_audio && !state.audio_finished.load()) {
+            return false;
+        }
+
+        state.audio_thread.join();
+    }
+
+    if (state.encoder != nullptr && steps.cancel_encoder) {
+        state.encoder->cancel();
+
+        if (steps.reset_encoder) {
+            state.encoder.reset();
+        }
+    }
+
+    remove_pcm(state);
+    return true;
+}
 } // namespace
 
 std::string make_pcm_path() {
@@ -45,32 +85,16 @@ void end_preview(export_job_state &state, core::state &game) {
 }
 
 void release_job(export_job_state &state, core::state &game) {
-    release_capture(state);
-    end_preview(state, game);
-
-    if (state.audio_thread.joinable()) {
-        state.audio_thread.join();
-    }
-
-    remove_pcm(state);
+    static_cast<void>(teardown(state, &game, {.end_preview = true}));
 }
 
 void fail_job(export_job_state &state, core::state &game, export_error cause,
               std::string detail) {
     state.cancel_requested.store(true);
-    release_capture(state);
-    end_preview(state, game);
 
-    if (state.audio_thread.joinable()) {
-        state.audio_thread.join();
-    }
-
-    if (state.encoder != nullptr) {
-        state.encoder->cancel();
-        state.encoder.reset();
-    }
-
-    remove_pcm(state);
+    teardown(
+        state, &game,
+        {.end_preview = true, .cancel_encoder = true, .reset_encoder = true});
 
     state.failure = cause;
     state.failure_path = state.chosen.path;
@@ -87,23 +111,16 @@ void fail_job(export_job_state &state, core::state &game, export_error cause,
 
 bool cancel_job(export_job_state &state, core::state &game) {
     state.cancel_requested.store(true);
-    release_capture(state);
-    end_preview(state, game);
 
-    if (state.audio_thread.joinable()) {
-        if (!state.audio_finished.load()) {
-            return false;
-        }
-
-        state.audio_thread.join();
+    if (!teardown(state, &game,
+                  {
+                      .end_preview = true,
+                      .wait_audio = true,
+                      .cancel_encoder = true,
+                      .reset_encoder = true,
+                  })) {
+        return false;
     }
-
-    if (state.encoder != nullptr) {
-        state.encoder->cancel();
-        state.encoder.reset();
-    }
-
-    remove_pcm(state);
 
     state.phase = export_phase::Cancelled;
     return true;
@@ -111,16 +128,6 @@ bool cancel_job(export_job_state &state, core::state &game) {
 
 void abandon_job(export_job_state &state) {
     state.cancel_requested.store(true);
-    release_capture(state);
-
-    if (state.audio_thread.joinable()) {
-        state.audio_thread.join();
-    }
-
-    if (state.encoder != nullptr) {
-        state.encoder->cancel();
-    }
-
-    remove_pcm(state);
+    static_cast<void>(teardown(state, nullptr, {.cancel_encoder = true}));
 }
 } // namespace manotete::game::video::export_detail

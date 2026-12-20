@@ -7,6 +7,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -21,11 +22,44 @@
 #include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/screen.h"
 
+namespace manotete::game::core {
+struct state;
+}
+
 namespace manotete::game::ui {
 using engine::ui::frame_state;
 using engine::ui::rect;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
+
+/// The localized reason a rename was rejected, ready for the error dialog or
+/// an inline message.
+std::string rename_error_text(std::string_view reason, std::string_view name);
+
+/// Shows the localized reason a rename was rejected in the shared error dialog
+/// under the localized `title_key`.
+void report_name_error(core::state &game, std::string_view title_key,
+                       std::string_view reason, std::string_view name);
+
+/// What committing a renamed field needs: the edit buffer, the stored name
+/// and id it is compared against, the title the error dialog carries, and the
+/// callbacks that perform the rename and follow up after it succeeded.
+struct rename_commit {
+    std::span<char> buffer;
+    std::span<char> inline_message;
+    std::string_view stored;
+    std::string_view stored_name;
+    std::string_view stored_id;
+    std::string_view title_key;
+    std::function<std::string_view(std::string_view value)> rename;
+    std::function<void(std::string_view old_id)> succeeded;
+};
+
+/// Commits the name field once it loses focus or its edit is submitted; the
+/// rename moves the folder and follows into every reference, or changes
+/// nothing, puts the stored name back and reports why in the error dialog.
+/// Returns whether a rename was applied.
+bool commit_rename_field(core::state &game, const rename_commit &commit);
 
 inline constexpr float row_gap = 12.0F;
 
@@ -46,6 +80,24 @@ struct row_boxes {
     rect label;
     rect control;
 };
+
+/// One full-width checkbox row: the label in the label column, a lit band that
+/// toggles the value from a press anywhere on the row, and the checkbox in the
+/// control column. The caller writes the returned toggle back and persists it,
+/// because only the screen knows what saving the value means.
+struct toggle_row_look {
+    widget_id row_id = 0;
+    widget_id box_id = 0;
+    std::string_view label;
+    bool value = false;
+    bool enabled = true;
+    float opacity = 1.0F;
+    float caption_shift = 0.0F;
+};
+
+/// Draws the row and reports whether a press flipped its value.
+bool toggle_row(frame_state &frame, const row_boxes &row,
+                const toggle_row_look &look);
 
 /// The label's width share of a row; its own type so a call can never swap it
 /// with the row's `top` coordinate unnoticed.

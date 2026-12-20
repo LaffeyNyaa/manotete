@@ -24,7 +24,7 @@ constexpr std::string_view settings_file_name = "settings.json";
 
 state_handle open_headless_state() { return std::make_unique<state>(); }
 
-void load_user_data(state &game) {
+bool load_settings_and_store(state &game) {
     engine::platform::paths paths;
 
     game.data = std::make_unique<data::store>(paths.user());
@@ -41,7 +41,11 @@ void load_user_data(state &game) {
         renamed = remap_lobby_character(game, old_id, new_id) || renamed;
     }
 
-    if (renamed) {
+    return renamed;
+}
+
+void load_user_data(state &game) {
+    if (load_settings_and_store(game)) {
         core::save(game.settings, game.settings_path);
     }
 }

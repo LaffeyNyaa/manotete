@@ -19,8 +19,21 @@ inline constexpr std::array<std::string_view, 5> fishaudio_tts_model_ids = {
 
 inline constexpr std::uint32_t fishaudio_sample_rate = 44100;
 
+/// One Fish speech request: the key, model, text and speaker reference id,
+/// bundled because four adjacent strings let a model land in the voice slot.
+struct fishaudio_speech {
+    std::string api_key;
+    std::string model;
+    std::string text;
+    std::string voice;
+};
+
 /// Builds the native Fish request, keeping the synthesis model header separate
 /// from the speaker's reference id.
+http_request fishaudio_tts_request(const fishaudio_speech &speech);
+
+/// The loose four-string form of `fishaudio_tts_request` kept for callers
+/// outside this module; prefer the bundled form.
 http_request fishaudio_tts_request(const std::string &api_key,
                                    const std::string &model,
                                    const std::string &text,
@@ -40,6 +53,13 @@ class fishaudio_client {
     fishaudio_client(fishaudio_client &&) = delete;
     fishaudio_client &operator=(fishaudio_client &&) = delete;
 
+    bool tts_stream(const fishaudio_speech &speech,
+                    const std::function<bool()> &cancelled,
+                    const std::function<void(const std::int16_t *, std::size_t,
+                                             std::uint32_t)> &on_chunk) const;
+
+    /// The loose six-argument form of `tts_stream` kept for callers outside
+    /// this module; prefer the bundled form.
     bool tts_stream(const std::string &api_key, const std::string &model,
                     const std::string &text, const std::string &voice,
                     const std::function<bool()> &cancelled,

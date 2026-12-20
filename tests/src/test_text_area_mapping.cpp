@@ -1,30 +1,18 @@
 #include <cstddef>
-#include <string>
 #include <string_view>
-#include <utility>
-#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/engine/ui/text_area_mapping.h"
 #include "manotete/engine/ui/text_layout.h"
+#include "manotete/tests/test_text_layout.h"
 
 namespace {
 using manotete::engine::ui::text_detail::row_at_y;
 using manotete::engine::ui::text_detail::row_grid;
 using manotete::engine::ui::text_detail::text_layout;
-using manotete::engine::ui::text_detail::text_row_position;
 using manotete::engine::ui::text_detail::word_at;
-
-/// A layout whose rows are plain slices of the run, as an unwrapped area
-/// produces them.
-text_layout make_layout(std::vector<std::string> lines,
-                        std::vector<std::size_t> line_starts) {
-    text_layout layout;
-    layout.lines = std::move(lines);
-    layout.line_starts = std::move(line_starts);
-    return layout;
-}
+using manotete::tests::make_layout;
 
 void check_word(const text_layout &layout, std::string_view run,
                 std::size_t row, std::size_t column, std::size_t begin,

@@ -50,7 +50,7 @@ float normalize_voice_chunk(voice_loudness_lock &lock,
         return lock.gain;
     }
 
-    const double scale = 32767.0;
+    constexpr double scale = 32767.0;
     double chunk_sum = 0.0;
     double chunk_peak = 0.0;
 

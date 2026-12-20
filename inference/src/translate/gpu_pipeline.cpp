@@ -8,9 +8,26 @@
 #include <vector>
 
 #include "manotete/inference/gpu/device.h"
+#include "manotete/inference/log.h"
 #include "manotete/inference/translate/gpu_pipeline_internal.h"
 
 namespace manotete::inference::translate {
+namespace {
+/// A failed stage has no return slot for the cause, so the record is the only
+/// place the device loss or generic failure survives.
+void report_stage_failure(const gpu_state &state) {
+    if (state.device != nullptr && state.device->lost()) {
+        manotete::inference::log_record(manotete_log_level::Error,
+                                        manotete_log_stage::DeviceLost);
+
+        return;
+    }
+
+    manotete::inference::log_record(manotete_log_level::Error,
+                                    manotete_log_stage::TranslationFailed);
+}
+} // namespace
+
 int begin(gpu_state &state, const model_view &model, pass_state &pass,
           std::uint32_t rows, const std::uint32_t *tokens, std::size_t n_past) {
     if (state.device == nullptr || state.token_embd == 0) {
@@ -64,6 +81,7 @@ int begin(gpu_state &state, const model_view &model, pass_state &pass,
         pass.x_on_gpu = true;
         return ok;
     } catch (...) {
+        report_stage_failure(state);
         return error;
     }
 }
@@ -83,6 +101,7 @@ int sync_host(gpu_state &state, const model_view &model, pass_state &pass,
         device.buffer_download(pass.x.at(pass.x_current),
                                std::as_writable_bytes(std::span{x, floats}), 0);
     } catch (...) {
+        report_stage_failure(state);
         return error;
     }
 
@@ -130,6 +149,7 @@ int layer(gpu_state &state, const model_view &model, pass_state &pass,
 
         return ok;
     } catch (...) {
+        report_stage_failure(state);
         return error;
     }
 }
@@ -211,6 +231,7 @@ int end(gpu_state &state, const model_view &model, pass_state &pass,
 
         return ok;
     } catch (...) {
+        report_stage_failure(state);
         return error;
     }
 }

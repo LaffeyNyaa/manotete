@@ -45,11 +45,6 @@ const color chip_face = rgb(0x0B0B10);
 const color link_solid = rgb(0x6F6F7A, 0x99);
 const color link_faint = rgb(0x6F6F7A, 0x4D);
 
-bool same_floor(float left, float right) {
-    return std::lround(left / data::floor_height) ==
-           std::lround(right / data::floor_height);
-}
-
 /// Folds what the metadata panel shows, so the canvas compares a hash instead
 /// of concatenating a fresh signature string every frame.
 std::uint64_t meta_source_hash(core::state &game, const data::map &map_data) {

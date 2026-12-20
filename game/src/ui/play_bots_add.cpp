@@ -14,6 +14,7 @@
 #include "manotete/game/net/roles.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/play_bots_layout.h"
 #include "manotete/game/ui/play_shared.h"
@@ -203,17 +204,17 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
 
     const bool ready = open && state.bots_add.revealed();
 
-    const engine::ui::modal_scope guard{frame, opacity, !ready};
+    const dialog_window shell{frame,
+                              {
+                                  .width = bots_add_window_width,
+                                  .height = bots_add_window_height,
+                                  .margin = play_modal_margin,
+                              },
+                              engine::i18n::tr(key::botsAddTitle),
+                              opacity,
+                              ready};
 
-    const rect box =
-        engine::ui::panel_box(frame, {
-                                         .width = bots_add_window_width,
-                                         .height = bots_add_window_height,
-                                         .margin = play_modal_margin,
-                                     });
-
-    const rect area =
-        dialog_panel(frame, box, engine::i18n::tr(key::botsAddTitle), opacity);
+    const rect area = shell.content();
 
     if (game.session == nullptr) {
         return;
@@ -227,14 +228,7 @@ void draw_bots_add_window(core::state &game, frame_state &frame,
 
     const std::vector<net::playable_role> roles = net::playable_roles(game);
 
-    const float footer_y = area.y + area.h - theme::modal_footer_height;
-
-    const rect footer{
-        .x = area.x,
-        .y = footer_y,
-        .w = area.w,
-        .h = theme::modal_footer_height,
-    };
+    const rect footer = shell.footer_box();
 
     // The body starts under the title divider, so the framed role list never
     // touches it, and ends one footer gap above the Close button.

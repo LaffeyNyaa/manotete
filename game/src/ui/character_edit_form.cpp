@@ -28,7 +28,6 @@
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/character_edit_layout.h"
-#include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
@@ -121,19 +120,23 @@ void tint_input_text(frame_state &frame, widget_id id, const rect &box,
     frame.draw->pop_clip();
 }
 
-/// Shows the localized reason a rename was rejected in the shared error dialog
-/// and clears the inline message, which remains for the editor's other
-/// failures: the field is already back to the stored name, so a line about the
-/// rejected text would point at text the player can no longer see.
-void report_name_error(core::state &game, std::string_view reason,
-                       std::string_view name) {
-    game.character_editor.message.at(0) = '\0';
+/// The gender and TTS dropdown labels, rebuilt only when the language changes;
+/// the dropdown panel asks for them every frame it stays open.
+void sync_option_labels(character_state &view) {
+    const std::string_view language = engine::i18n::language();
 
-    const std::string title(engine::i18n::tr(engine::i18n::key::characterEdit));
+    if (view.options_language == language && view.gender_options != nullptr &&
+        view.tts_options != nullptr) {
+        return;
+    }
 
-    const std::string message = engine::i18n::format(reason, name);
+    view.options_language = language;
 
-    show_error(game, title, message);
+    view.gender_options =
+        std::make_shared<const std::vector<std::string>>(gender_options());
+
+    view.tts_options =
+        std::make_shared<const std::vector<std::string>>(tts_options());
 }
 
 /// Commits the name field once it loses focus or its edit is submitted; the
@@ -141,59 +144,56 @@ void report_name_error(core::state &game, std::string_view reason,
 /// nothing, puts the stored name back and reports why in the error dialog.
 void commit_character_name(core::state &game, character_state &view,
                            data::character &entry) {
-    // The field buffer is always null-terminated, so this avoids a copy on the
-    // path that runs every frame the field is not focused.
-    const std::string_view typed(view.name.data());
-
     std::array<char, data::name_capacity> stored{};
     store_text(stored, entry.name);
 
-    if (typed == std::string_view(stored.data())) {
-        return;
-    }
-
-    const std::string_view value = engine::core::trim_ascii(typed);
-
-    if (value == entry.name && value == entry.id) {
-        return;
-    }
-
-    const std::string old_id = entry.id;
-
     std::vector<std::string> previous_sprites;
 
-    if (value != entry.id) {
-        previous_sprites.reserve(entry.expressions.size());
+    commit_rename_field(
+        game,
+        {
+            .buffer = view.name,
+            .inline_message = game.character_editor.message,
+            .stored = std::string_view(stored.data()),
+            .stored_name = entry.name,
+            .stored_id = entry.id,
+            .title_key = engine::i18n::key::characterEdit,
+            .rename =
+                [&game, &entry, &previous_sprites](std::string_view value) {
+                    if (value != entry.id) {
+                        previous_sprites.reserve(entry.expressions.size());
 
-        std::ranges::transform(
-            entry.expressions, std::back_inserter(previous_sprites),
-            [](const data::expression &item) { return item.sprite; });
-    }
+                        std::ranges::transform(
+                            entry.expressions,
+                            std::back_inserter(previous_sprites),
+                            [](const data::expression &item) {
+                                return item.sprite;
+                            });
+                    }
 
-    const std::string_view failure = data::character_rename(
-        *game.data, game.character_editor.character_index, value);
+                    return data::character_rename(
+                        *game.data, game.character_editor.character_index,
+                        value);
+                },
+            .succeeded =
+                [&game, &view, &entry,
+                 &previous_sprites](std::string_view old_id) {
+                    // The rename moves the sprite files, so their textures are
+                    // cached under paths that nothing references again.
+                    std::ranges::for_each(
+                        previous_sprites, [&game](const std::string &sprite) {
+                            editor::forget_texture(game, sprite);
+                        });
 
-    if (!failure.empty()) {
-        store_text(view.name, entry.name);
-        report_name_error(game, failure, value);
-        return;
-    }
+                    if (old_id != entry.id &&
+                        core::remap_lobby_character(game, old_id, entry.id)) {
+                        core::save_settings(game);
+                    }
 
-    game.character_editor.message.at(0) = '\0';
-
-    // The rename moves the sprite files, so their textures are cached under
-    // paths that nothing references again.
-    std::ranges::for_each(previous_sprites, [&game](const std::string &sprite) {
-        editor::forget_texture(game, sprite);
-    });
-
-    if (old_id != entry.id &&
-        core::remap_lobby_character(game, old_id, entry.id)) {
-        core::save_settings(game);
-    }
-
-    view.synced_id = entry.id;
-    store_text(view.name, entry.name);
+                    view.synced_id = entry.id;
+                    store_text(view.name, entry.name);
+                },
+        });
 }
 } // namespace
 
@@ -269,6 +269,8 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
 
     const widget_id gender_id = widget_key("dd-gender");
 
+    sync_option_labels(view);
+
     dropdown_state gender{
         .open = view.gender_open,
         .selected = view.gender_index,
@@ -276,11 +278,7 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
 
     dropdown_field(
         frame, gender_id, gender_row.control,
-        [] {
-            return std::make_shared<const std::vector<std::string>>(
-                gender_options());
-        },
-        gender,
+        [&view] { return view.gender_options; }, gender,
         [&entry, &game](int index) {
             entry.gender = static_cast<data::gender_kind>(index);
             std::ignore = game.data->character_save(entry);
@@ -322,12 +320,7 @@ void draw_fields(core::state &game, frame_state &frame, character_state &view,
     };
 
     dropdown_field(
-        frame, tts_id, tts_box,
-        [] {
-            return std::make_shared<const std::vector<std::string>>(
-                tts_options());
-        },
-        tts,
+        frame, tts_id, tts_box, [&view] { return view.tts_options; }, tts,
         [&entry, &game](int index) {
             entry.speech_language = static_cast<data::tts_language>(index);
             std::ignore = game.data->character_save(entry);

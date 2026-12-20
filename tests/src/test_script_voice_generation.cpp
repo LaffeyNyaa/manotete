@@ -15,8 +15,24 @@
 namespace {
 using namespace manotete::engine::media;
 using manotete::game::ui::script_voice::line_generatable;
+using manotete::game::ui::script_voice::voice_rule_flags;
 
 constexpr std::string_view sample_text = "Hello";
+
+constexpr voice_rule_flags quiet_line{
+    .has_voice = false,
+    .speaker_has_sample = true,
+};
+
+constexpr voice_rule_flags missing_voice{
+    .has_voice = false,
+    .speaker_has_sample = false,
+};
+
+constexpr voice_rule_flags silent_line{
+    .has_voice = true,
+    .speaker_has_sample = true,
+};
 
 double float_rms(const std::vector<float> &samples) {
     double sum_squares = 0.0;
@@ -31,11 +47,11 @@ double float_rms(const std::vector<float> &samples) {
 
 TEST_CASE("script voices generate, normalize and quantize", "[script_voice]") {
     SECTION("a line is generatable only with speech, voice and text") {
-        REQUIRE(line_generatable(false, true, sample_text));
-        REQUIRE(line_generatable(false, true, "  Hello\n"));
-        REQUIRE_FALSE(line_generatable(true, true, sample_text));
-        REQUIRE_FALSE(line_generatable(false, false, sample_text));
-        REQUIRE_FALSE(line_generatable(false, true, " \t\r\n"));
+        REQUIRE(line_generatable(quiet_line, sample_text));
+        REQUIRE(line_generatable(quiet_line, "  Hello\n"));
+        REQUIRE_FALSE(line_generatable(silent_line, sample_text));
+        REQUIRE_FALSE(line_generatable(missing_voice, sample_text));
+        REQUIRE_FALSE(line_generatable(quiet_line, " \t\r\n"));
     }
 
     SECTION("voice clips normalize to the playback reference") {

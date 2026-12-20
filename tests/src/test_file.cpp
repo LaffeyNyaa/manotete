@@ -17,7 +17,8 @@ using manotete::engine::platform::file::write_text;
 } // namespace
 
 TEST_CASE("file trees and native paths", "[file]") {
-    const std::string directory = manotete::tests::make_temp_dir();
+    const manotete::tests::temp_dir temp;
+    const std::string &directory = temp.path();
 
     SECTION("remove tree deletes nested directories") {
         const auto root = join({.directory = directory, .name = "tree"});
@@ -49,6 +50,4 @@ TEST_CASE("file trees and native paths", "[file]") {
         stream >> text;
         REQUIRE(text == "content");
     }
-
-    manotete::tests::remove_temp_dir(directory);
 }

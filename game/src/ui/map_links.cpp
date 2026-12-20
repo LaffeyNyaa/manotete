@@ -7,12 +7,12 @@
 #include <vector>
 
 namespace manotete::game::ui {
-namespace {
 bool same_floor(float a, float b) {
     return std::lround(a / data::floor_height) ==
            std::lround(b / data::floor_height);
 }
 
+namespace {
 bool lists_scene(const data::scene &scene, std::size_t index) {
     return std::ranges::find(scene.adjacent, static_cast<int>(index)) !=
            scene.adjacent.end();

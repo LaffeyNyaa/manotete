@@ -15,35 +15,43 @@
 
 #include <nlohmann/json.hpp>
 
-#include "manotete/engine/core/log.h"
-#include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/online/pcm.h"
+#include "manotete/engine/online/request.h"
 
 namespace manotete::engine::online {
-http_request fishaudio_tts_request(const std::string &api_key,
-                                   const std::string &model,
-                                   const std::string &text,
-                                   const std::string &voice) {
-    if (api_key.empty() || text.empty() || voice.empty() ||
-        std::ranges::find(fishaudio_tts_model_ids, model) ==
+http_request fishaudio_tts_request(const fishaudio_speech &speech) {
+    if (speech.api_key.empty() || speech.text.empty() || speech.voice.empty() ||
+        std::ranges::find(fishaudio_tts_model_ids, speech.model) ==
             fishaudio_tts_model_ids.end()) {
         throw std::invalid_argument("invalid Fish Audio speech configuration");
     }
 
     http_request request;
     request.url = "https://api.fish.audio/v1/tts";
-    request.headers = {{"Authorization", "Bearer " + api_key}};
+    request.headers = {{"Authorization", "Bearer " + speech.api_key}};
     request.headers.emplace_back("Content-Type", "application/json");
-    request.headers.emplace_back("model", model);
+    request.headers.emplace_back("model", speech.model);
 
     const nlohmann::json body = {
-        {"text", text},          {"reference_id", voice},
+        {"text", speech.text},   {"reference_id", speech.voice},
         {"format", "pcm"},       {"sample_rate", fishaudio_sample_rate},
         {"latency", "balanced"},
     };
 
     request.body = body.dump();
     return request;
+}
+
+http_request fishaudio_tts_request(const std::string &api_key,
+                                   const std::string &model,
+                                   const std::string &text,
+                                   const std::string &voice) {
+    return fishaudio_tts_request({
+        .api_key = api_key,
+        .model = model,
+        .text = text,
+        .voice = voice,
+    });
 }
 
 bool fishaudio_audio_response(const http_response &response) {
@@ -72,9 +80,7 @@ fishaudio_client::fishaudio_client() : impl_(std::make_unique<impl>()) {}
 fishaudio_client::~fishaudio_client() = default;
 
 bool fishaudio_client::tts_stream(
-    const std::string &api_key, const std::string &model,
-    const std::string &text, const std::string &voice,
-    const std::function<bool()> &cancelled,
+    const fishaudio_speech &speech, const std::function<bool()> &cancelled,
     const std::function<void(const std::int16_t *, std::size_t, std::uint32_t)>
         &on_chunk) const {
     bool delivered = false;
@@ -87,8 +93,7 @@ bool fishaudio_client::tts_stream(
         bool audio = false;
         pcm16_state decoder;
 
-        const http_request request =
-            fishaudio_tts_request(api_key, model, text, voice);
+        const http_request request = fishaudio_tts_request(speech);
 
         impl_->http.send(
             request, cancelled,
@@ -111,11 +116,27 @@ bool fishaudio_client::tts_stream(
                 audio = fishaudio_audio_response(response);
             });
     } catch (const std::exception &error) {
-        core::log_warning(i18n::key::logUnexpectedError, error.what());
+        request_detail::log_unexpected(error);
     } catch (...) {
-        core::log_warning(i18n::key::logUnexpectedErrorUnknown);
+        request_detail::log_unexpected();
     }
 
     return delivered;
+}
+
+bool fishaudio_client::tts_stream(
+    const std::string &api_key, const std::string &model,
+    const std::string &text, const std::string &voice,
+    const std::function<bool()> &cancelled,
+    const std::function<void(const std::int16_t *, std::size_t, std::uint32_t)>
+        &on_chunk) const {
+    return tts_stream(
+        {
+            .api_key = api_key,
+            .model = model,
+            .text = text,
+            .voice = voice,
+        },
+        cancelled, on_chunk);
 }
 } // namespace manotete::engine::online

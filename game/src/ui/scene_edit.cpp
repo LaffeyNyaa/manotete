@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -53,7 +54,6 @@ constexpr float preview_width = 384.0F;
 constexpr float preview_height = 216.0F;
 constexpr float preview_radius = 10.0F;
 constexpr float import_height = 38.0F;
-constexpr float checkbox_size = 24.0F;
 
 constexpr float section_gap = 20.0F;
 
@@ -319,35 +319,210 @@ void draw_music_row(core::state &game, frame_state &frame, scene_state &view,
 
 void draw_echo_row(core::state &game, frame_state &frame, data::map &map_data,
                    data::scene &item, const rect &area, float top) {
-    const row_boxes row = split_row(area, top);
-
-    field_label(frame, row.label, tr(engine::i18n::key::sceneIndoorEcho), 1.0F,
-                field_caption_shift);
-
-    const rect row_box{
-        .x = area.x,
-        .y = top,
-        .w = area.w,
-        .h = engine::ui::row_height,
-    };
-
-    const widget_id row_id = widget_key("scene-indoor-echo-row");
-
-    if (engine::ui::pressable(frame, row_id, row_box, frame.state(row_id),
-                              true)) {
-        item.indoor_echo = !item.indoor_echo;
-        std::ignore = game.data->map_save(map_data);
+    if (!toggle_row(frame, split_row(area, top),
+                    {
+                        .row_id = widget_key("scene-indoor-echo-row"),
+                        .box_id = widget_key("scene-indoor-echo"),
+                        .label = tr(engine::i18n::key::sceneIndoorEcho),
+                        .value = item.indoor_echo,
+                        .caption_shift = field_caption_shift,
+                    })) {
+        return;
     }
 
-    const rect box{
-        .x = row.control.x,
-        .y = row.control.y + ((row.control.h - checkbox_size) * 0.5F),
-        .w = checkbox_size,
-        .h = checkbox_size,
+    item.indoor_echo = !item.indoor_echo;
+    std::ignore = game.data->map_save(map_data);
+}
+
+/// The vertical anchors of the scene form, measured once from the scroll
+/// content's top so every draw pass shares one layout.
+struct scene_form_rows {
+    float name = 0.0F;
+    float image_section = 0.0F;
+    float preview = 0.0F;
+    float import = 0.0F;
+    float position_section = 0.0F;
+    float x = 0.0F;
+    float y = 0.0F;
+    float z = 0.0F;
+    float yaw = 0.0F;
+    float music = 0.0F;
+    float reverb_section = 0.0F;
+    float echo = 0.0F;
+    float adjacent_section = 0.0F;
+};
+
+scene_form_rows measure_form_rows() {
+    scene_form_rows rows;
+    rows.name = row_gap;
+    rows.image_section = rows.name + engine::ui::row_height + section_gap;
+
+    rows.preview =
+        rows.image_section + section_height + std::max(section_after, row_gap);
+
+    const float preview_box_height =
+        preview_height + (engine::ui::theme::stroke * 2.0F);
+
+    rows.import = rows.preview + preview_box_height + row_gap;
+    rows.position_section = rows.import + import_height + section_gap;
+
+    rows.x = rows.position_section + section_height +
+             std::max(section_after, row_gap);
+
+    rows.y = rows.x + engine::ui::row_height + row_gap;
+    rows.z = rows.y + engine::ui::row_height + row_gap;
+    rows.yaw = rows.z + engine::ui::row_height + row_gap;
+    rows.music = rows.yaw + engine::ui::row_height + row_gap;
+    rows.reverb_section = rows.music + engine::ui::row_height + section_gap;
+
+    rows.echo =
+        rows.reverb_section + section_height + std::max(section_after, row_gap);
+
+    rows.adjacent_section = rows.echo + engine::ui::row_height + section_gap;
+    return rows;
+}
+
+void draw_name_row(core::state &game, frame_state &frame, scene_state &view,
+                   data::scene &item, data::map &map_data, const rect &area,
+                   float top) {
+    const row_boxes row = split_row(area, top);
+
+    field_label(frame, row.label, tr(engine::i18n::key::sceneName), 1.0F,
+                field_caption_shift);
+
+    const engine::ui::text_input_result result =
+        text_field(frame, widget_key("scene-name"), row.control,
+                   game.field_texts, view.name);
+
+    if (!result.changed) {
+        return;
+    }
+
+    const std::string name = buffer_text(view.name);
+
+    if (name != item.name) {
+        item.name = name;
+        std::ignore = game.data->map_save(map_data);
+    }
+}
+
+void draw_image_section(core::state &game, frame_state &frame,
+                        scene_state &view, const data::scene &item,
+                        const rect &area, const scene_layout &layout,
+                        float origin, const scene_form_rows &rows,
+                        float content_w) {
+    section_title(frame, area, origin + rows.image_section,
+                  tr(engine::i18n::key::sceneImage));
+
+    const float preview_w = std::min(preview_width, content_w);
+
+    const float preview_h = preview_w * (preview_height / preview_width);
+
+    const rect preview_box{
+        .x = layout.content_x,
+        .y = origin + rows.preview,
+        .w = preview_w + (engine::ui::theme::stroke * 2.0F),
+        .h = preview_h + (engine::ui::theme::stroke * 2.0F),
     };
 
-    engine::ui::checkbox(frame, widget_key("scene-indoor-echo"), box,
-                         item.indoor_echo);
+    draw_preview(game, frame, view, preview_box, item);
+
+    const rect import_box{
+        .x = layout.content_x,
+        .y = origin + rows.import,
+        .w = preview_w,
+        .h = import_height,
+    };
+
+    if (engine::ui::button(frame, widget_key("scene-import"), import_box,
+                           tr(engine::i18n::key::importImage))) {
+        core::open_dialog(game, core::dialog_kind::SceneImage,
+                          engine::i18n::key::filterImages, "jpg;jpeg;png;webp");
+    }
+}
+
+/// One position axis row: the label, its buffer and the key it commits under.
+struct axis_field {
+    std::string_view label;
+    widget_id id = 0;
+    float top = 0.0F;
+    std::array<char, 32> *buffer = nullptr;
+};
+
+void draw_position_rows(core::state &game, frame_state &frame,
+                        scene_state &view, data::scene &item,
+                        data::map &map_data, const rect &area, float origin,
+                        const scene_form_rows &rows) {
+    section_title(frame, area, origin + rows.position_section,
+                  tr(engine::i18n::key::scenePosition));
+
+    const bool position_valid =
+        editor::parse_finite_float(view.x.data()).has_value() &&
+        editor::parse_finite_float(view.y.data()).has_value() &&
+        editor::parse_finite_float(view.z.data()).has_value() &&
+        editor::parse_finite_float(view.yaw.data()).has_value();
+
+    if (!position_valid) {
+        label(frame,
+              {
+                  .x = area.x,
+                  .y = origin + rows.position_section,
+                  .w = area.w,
+                  .h = section_height,
+              },
+              tr(engine::i18n::key::scenePositionInvalid), 16,
+              engine::ui::theme::error, text_align::Right);
+    }
+
+    const std::array<axis_field, 3> axes{
+        {
+            {
+                .label = tr(engine::i18n::key::scenePositionX),
+                .id = widget_key("scene-x"),
+                .top = origin + rows.x,
+                .buffer = &view.x,
+            },
+            {
+                .label = tr(engine::i18n::key::scenePositionY),
+                .id = widget_key("scene-y"),
+                .top = origin + rows.y,
+                .buffer = &view.y,
+            },
+            {
+                .label = tr(engine::i18n::key::scenePositionZ),
+                .id = widget_key("scene-z"),
+                .top = origin + rows.z,
+                .buffer = &view.z,
+            },
+        },
+    };
+
+    for (std::size_t axis = 0; axis < axes.size(); ++axis) {
+        const axis_field &entry = axes.at(axis);
+        const row_boxes row = split_row(area, entry.top);
+
+        field_label(frame, row.label, entry.label, 1.0F, field_caption_shift);
+
+        const engine::ui::text_input_result result = text_field(
+            frame, entry.id, row.control, game.field_texts, *entry.buffer);
+
+        if (result.changed) {
+            apply_position(game, map_data, item, axis, entry.buffer->data());
+        }
+    }
+
+    const row_boxes yaw_row = split_row(area, origin + rows.yaw);
+
+    field_label(frame, yaw_row.label, tr(engine::i18n::key::sceneFacing), 1.0F,
+                field_caption_shift);
+
+    const engine::ui::text_input_result yaw_result =
+        text_field(frame, widget_key("scene-yaw"), yaw_row.control,
+                   game.field_texts, view.yaw);
+
+    if (yaw_result.changed) {
+        apply_yaw(game, map_data, item, view.yaw.data());
+    }
 }
 } // namespace
 
@@ -471,42 +646,12 @@ void draw_scene_edit(core::state &game) {
         outside.emplace(frame);
     }
 
-    const float name_top = row_gap;
-
-    const float image_section_top =
-        name_top + engine::ui::row_height + section_gap;
-
-    const float preview_top =
-        image_section_top + section_height + std::max(section_after, row_gap);
-
-    const float preview_box_height =
-        preview_height + (engine::ui::theme::stroke * 2.0F);
-
-    const float import_top = preview_top + preview_box_height + row_gap;
-
-    const float position_section_top = import_top + import_height + section_gap;
-
-    const float x_top = position_section_top + section_height +
-                        std::max(section_after, row_gap);
-
-    const float y_top = x_top + engine::ui::row_height + row_gap;
-    const float z_top = y_top + engine::ui::row_height + row_gap;
-    const float yaw_top = z_top + engine::ui::row_height + row_gap;
-    const float music_top = yaw_top + engine::ui::row_height + row_gap;
-
-    const float reverb_section_top =
-        music_top + engine::ui::row_height + section_gap;
-
-    const float echo_top =
-        reverb_section_top + section_height + std::max(section_after, row_gap);
-
-    const float adjacent_section_top =
-        echo_top + engine::ui::row_height + section_gap;
+    const scene_form_rows rows = measure_form_rows();
 
     const float content_full = layout.content_w;
 
     const float initial_height =
-        adjacent_section_top +
+        rows.adjacent_section +
         adjacent_panel_height(frame, *item, content_full) +
         (panel_padding * 2.0F);
 
@@ -518,7 +663,7 @@ void draw_scene_edit(core::state &game) {
     const float content_w = content_full - gutter;
 
     const float content_height =
-        adjacent_section_top + adjacent_panel_height(frame, *item, content_w) +
+        rows.adjacent_section + adjacent_panel_height(frame, *item, content_w) +
         (panel_padding * 2.0F);
 
     if (view.adjacent.dragging && view.adjacent.touch_drag) {
@@ -538,136 +683,27 @@ void draw_scene_edit(core::state &game) {
 
     const float origin = layout.content_top - offset;
 
-    const row_boxes name_row = split_row(area, origin + name_top);
+    draw_name_row(game, frame, view, *item, *map_data, area,
+                  origin + rows.name);
 
-    field_label(frame, name_row.label, tr(engine::i18n::key::sceneName), 1.0F,
-                field_caption_shift);
+    draw_image_section(game, frame, view, *item, area, layout, origin, rows,
+                       content_w);
 
-    const engine::ui::text_input_result name_result =
-        text_field(frame, widget_key("scene-name"), name_row.control,
-                   game.field_texts, view.name);
-
-    if (name_result.changed) {
-        const std::string name = buffer_text(view.name);
-
-        if (name != item->name) {
-            item->name = name;
-            std::ignore = game.data->map_save(*map_data);
-        }
-    }
-
-    section_title(frame, area, origin + image_section_top,
-                  tr(engine::i18n::key::sceneImage));
-
-    const float preview_w = std::min(preview_width, content_w);
-
-    const float preview_h = preview_w * (preview_height / preview_width);
-
-    const rect preview_box{
-        .x = layout.content_x,
-        .y = origin + preview_top,
-        .w = preview_w + (engine::ui::theme::stroke * 2.0F),
-        .h = preview_h + (engine::ui::theme::stroke * 2.0F),
-    };
-
-    draw_preview(game, frame, view, preview_box, *item);
-
-    const rect import_box{
-        .x = layout.content_x,
-        .y = origin + import_top,
-        .w = preview_w,
-        .h = import_height,
-    };
-
-    if (engine::ui::button(frame, widget_key("scene-import"), import_box,
-                           tr(engine::i18n::key::importImage))) {
-        core::open_dialog(game, core::dialog_kind::SceneImage,
-                          engine::i18n::key::filterImages, "jpg;jpeg;png;webp");
-    }
-
-    section_title(frame, area, origin + position_section_top,
-                  tr(engine::i18n::key::scenePosition));
-
-    const bool position_valid =
-        editor::parse_finite_float(view.x.data()).has_value() &&
-        editor::parse_finite_float(view.y.data()).has_value() &&
-        editor::parse_finite_float(view.z.data()).has_value() &&
-        editor::parse_finite_float(view.yaw.data()).has_value();
-
-    if (!position_valid) {
-        label(frame,
-              {
-                  .x = area.x,
-                  .y = origin + position_section_top,
-                  .w = area.w,
-                  .h = section_height,
-              },
-              tr(engine::i18n::key::scenePositionInvalid), 16,
-              engine::ui::theme::error, text_align::Right);
-    }
-
-    const row_boxes x_row = split_row(area, origin + x_top);
-
-    field_label(frame, x_row.label, tr(engine::i18n::key::scenePositionX), 1.0F,
-                field_caption_shift);
-
-    const engine::ui::text_input_result x_result = text_field(
-        frame, widget_key("scene-x"), x_row.control, game.field_texts, view.x);
-
-    const row_boxes y_row = split_row(area, origin + y_top);
-
-    field_label(frame, y_row.label, tr(engine::i18n::key::scenePositionY), 1.0F,
-                field_caption_shift);
-
-    const engine::ui::text_input_result y_result = text_field(
-        frame, widget_key("scene-y"), y_row.control, game.field_texts, view.y);
-
-    const row_boxes z_row = split_row(area, origin + z_top);
-
-    field_label(frame, z_row.label, tr(engine::i18n::key::scenePositionZ), 1.0F,
-                field_caption_shift);
-
-    const engine::ui::text_input_result z_result = text_field(
-        frame, widget_key("scene-z"), z_row.control, game.field_texts, view.z);
-
-    const row_boxes yaw_row = split_row(area, origin + yaw_top);
-
-    field_label(frame, yaw_row.label, tr(engine::i18n::key::sceneFacing), 1.0F,
-                field_caption_shift);
-
-    const engine::ui::text_input_result yaw_result =
-        text_field(frame, widget_key("scene-yaw"), yaw_row.control,
-                   game.field_texts, view.yaw);
-
-    if (x_result.changed) {
-        apply_position(game, *map_data, *item, 0, view.x.data());
-    }
-
-    if (y_result.changed) {
-        apply_position(game, *map_data, *item, 1, view.y.data());
-    }
-
-    if (z_result.changed) {
-        apply_position(game, *map_data, *item, 2, view.z.data());
-    }
-
-    if (yaw_result.changed) {
-        apply_yaw(game, *map_data, *item, view.yaw.data());
-    }
+    draw_position_rows(game, frame, view, *item, *map_data, area, origin, rows);
 
     {
         panel_block covered(frame);
 
         draw_music_row(game, frame, view, *map_data, *item, area,
-                       origin + music_top, covered);
+                       origin + rows.music, covered);
 
-        section_title(frame, area, origin + reverb_section_top,
+        section_title(frame, area, origin + rows.reverb_section,
                       tr(engine::i18n::key::sceneSoundReverb));
 
-        draw_echo_row(game, frame, *map_data, *item, area, origin + echo_top);
+        draw_echo_row(game, frame, *map_data, *item, area, origin + rows.echo);
 
         draw_adjacent_panel(game, frame, view, *map_data, *item, area,
-                            origin + adjacent_section_top);
+                            origin + rows.adjacent_section);
     }
 
     engine::ui::scroll_area_end(

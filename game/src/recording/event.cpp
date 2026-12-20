@@ -1,6 +1,7 @@
 #include "manotete/game/recording/event.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -281,70 +282,164 @@ bool voice_status_from_json(const json &root, voice_status_event &out) {
     out = result;
     return true;
 }
+
+bool decode_room(const json &root, event &out) {
+    if (!room_from_json(root, out.room)) {
+        return false;
+    }
+
+    out.kind = event_kind::Room;
+    return true;
+}
+
+bool decode_chat(const json &root, event &out) {
+    if (!chat_from_json(root, out.chat)) {
+        return false;
+    }
+
+    out.kind = event_kind::Chat;
+    return true;
+}
+
+bool decode_voice(const json &root, event &out) {
+    if (!voice_from_json(root, out.voice)) {
+        return false;
+    }
+
+    out.kind = event_kind::Voice;
+    return true;
+}
+
+bool decode_voice_status(const json &root, event &out) {
+    if (!voice_status_from_json(root, out.status)) {
+        return false;
+    }
+
+    out.kind = event_kind::VoiceStatus;
+    return true;
+}
+
+bool decode_music(const json &root, event &out) {
+    if (!fields::has_integer(root, "index")) {
+        return false;
+    }
+
+    out.music.index = fields::uint32_or(root, "index", net::no_music_index);
+    out.kind = event_kind::Music;
+    return true;
+}
+
+bool decode_unknown([[maybe_unused]] const json &root, event &out) {
+    out.kind = event_kind::Unknown;
+    return true;
+}
+
+void encode_room(const event &value, json &root) {
+    root.update(room_to_json(value.room));
+}
+
+void encode_chat(const event &value, json &root) {
+    root.update({{"speaker", value.chat.speaker}});
+
+    // -1 is the journal contract value for "no scene".
+    root.update({{"scene", value.chat.scene.value_or(no_scene_journal_value)}});
+
+    root.update({{"utterance", value.chat.utterance}});
+    root.update({{"preset_voiced", value.chat.preset_voiced}});
+    root.update({{"text", value.chat.text}});
+}
+
+void encode_voice(const event &value, json &root) {
+    root.update({{"speaker", value.voice.speaker}});
+
+    // -1 is the journal contract value for "no scene".
+    root.update(
+        {{"scene", value.voice.scene.value_or(no_scene_journal_value)}});
+
+    root.update({{"utterance", value.voice.utterance}});
+    root.update({{"start_ms", value.voice.start_ms}});
+    root.update({{"duration_ms", value.voice.duration_ms}});
+    root.update({{"file", value.voice.file}});
+}
+
+void encode_voice_status(const event &value, json &root) {
+    root.update({{"speaker", value.status.speaker}});
+
+    // -1 is the journal contract value for "no scene".
+    root.update(
+        {{"scene", value.status.scene.value_or(no_scene_journal_value)}});
+
+    root.update({{"phase", value.status.phase}});
+}
+
+void encode_music(const event &value, json &root) {
+    root.update({{"index", value.music.index}});
+}
+
+void encode_unknown([[maybe_unused]] const event &value,
+                    [[maybe_unused]] json &root) {}
+
+/// One journal event type: its stored tag, and how its payload moves between
+/// the event and the JSON root.
+struct event_codec {
+    std::string_view name;
+    event_kind kind;
+    bool (*decode)(const json &root, event &out);
+    void (*encode)(const event &value, json &root);
+};
+
+constexpr std::array<event_codec, 6> event_codecs{
+    {
+        {
+            .name = kind_room,
+            .kind = event_kind::Room,
+            .decode = decode_room,
+            .encode = encode_room,
+        },
+        {
+            .name = kind_chat,
+            .kind = event_kind::Chat,
+            .decode = decode_chat,
+            .encode = encode_chat,
+        },
+        {
+            .name = kind_voice,
+            .kind = event_kind::Voice,
+            .decode = decode_voice,
+            .encode = encode_voice,
+        },
+        {
+            .name = kind_voice_status,
+            .kind = event_kind::VoiceStatus,
+            .decode = decode_voice_status,
+            .encode = encode_voice_status,
+        },
+        {
+            .name = kind_music,
+            .kind = event_kind::Music,
+            .decode = decode_music,
+            .encode = encode_music,
+        },
+        {
+            .name = kind_unknown,
+            .kind = event_kind::Unknown,
+            .decode = decode_unknown,
+            .encode = encode_unknown,
+        },
+    },
+};
 } // namespace
 
 std::string encode_event(const event &value) {
     json root;
     root.update({{"t", value.time_ms}});
 
-    switch (value.kind) {
-    case event_kind::Room: {
-        root.update({{"k", kind_room}});
-        root.update(room_to_json(value.room));
-        break;
-    }
+    const auto found =
+        std::ranges::find(event_codecs, value.kind, &event_codec::kind);
 
-    case event_kind::Chat: {
-        root.update({{"k", kind_chat}});
-        root.update({{"speaker", value.chat.speaker}});
-
-        // -1 is the journal contract value for "no scene".
-        root.update(
-            {{"scene", value.chat.scene.value_or(no_scene_journal_value)}});
-
-        root.update({{"utterance", value.chat.utterance}});
-        root.update({{"preset_voiced", value.chat.preset_voiced}});
-        root.update({{"text", value.chat.text}});
-        break;
-    }
-
-    case event_kind::Voice: {
-        root.update({{"k", kind_voice}});
-        root.update({{"speaker", value.voice.speaker}});
-
-        // -1 is the journal contract value for "no scene".
-        root.update(
-            {{"scene", value.voice.scene.value_or(no_scene_journal_value)}});
-
-        root.update({{"utterance", value.voice.utterance}});
-        root.update({{"start_ms", value.voice.start_ms}});
-        root.update({{"duration_ms", value.voice.duration_ms}});
-        root.update({{"file", value.voice.file}});
-        break;
-    }
-
-    case event_kind::VoiceStatus: {
-        root.update({{"k", kind_voice_status}});
-        root.update({{"speaker", value.status.speaker}});
-
-        // -1 is the journal contract value for "no scene".
-        root.update(
-            {{"scene", value.status.scene.value_or(no_scene_journal_value)}});
-
-        root.update({{"phase", value.status.phase}});
-        break;
-    }
-
-    case event_kind::Music: {
-        root.update({{"k", kind_music}});
-        root.update({{"index", value.music.index}});
-        break;
-    }
-
-    case event_kind::Unknown: {
-        root.update({{"k", kind_unknown}});
-        break;
-    }
+    if (found != event_codecs.end()) {
+        root.update({{"k", std::string(found->name)}});
+        found->encode(value, root);
     }
 
     return root.dump() + "\n";
@@ -366,42 +461,15 @@ bool decode_event(std::string_view line, event &out) {
         result.time_ms = fields::unsigned_or(root, "t");
 
         const std::string kind = fields::text_or(root, "k");
+        const std::string_view key{kind};
 
-        if (kind == kind_room) {
-            if (!room_from_json(root, result.room)) {
-                return false;
-            }
+        const auto found =
+            std::ranges::find(event_codecs, key, &event_codec::name);
 
-            result.kind = event_kind::Room;
-        } else if (kind == kind_chat) {
-            if (!chat_from_json(root, result.chat)) {
-                return false;
-            }
-
-            result.kind = event_kind::Chat;
-        } else if (kind == kind_voice) {
-            if (!voice_from_json(root, result.voice)) {
-                return false;
-            }
-
-            result.kind = event_kind::Voice;
-        } else if (kind == kind_voice_status) {
-            if (!voice_status_from_json(root, result.status)) {
-                return false;
-            }
-
-            result.kind = event_kind::VoiceStatus;
-        } else if (kind == kind_music) {
-            if (!fields::has_integer(root, "index")) {
-                return false;
-            }
-
-            result.music.index =
-                fields::uint32_or(root, "index", net::no_music_index);
-
-            result.kind = event_kind::Music;
-        } else {
+        if (found == event_codecs.end()) {
             result.kind = event_kind::Unknown;
+        } else if (!found->decode(root, result)) {
+            return false;
         }
 
         out = std::move(result);

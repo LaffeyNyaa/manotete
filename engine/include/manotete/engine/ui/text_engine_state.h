@@ -68,6 +68,10 @@ text_engine_state make_text_engine_state(gpu::renderer &target);
 /// way round.
 text_glyph &store_glyph(text_engine_state &state, const baked_glyph &baked);
 
+/// The same store for a glyph the caller is done with: the startup save takes
+/// its texels by move instead of copying the whole bake into the cache.
+text_glyph &store_glyph(text_engine_state &state, baked_glyph &&baked);
+
 text_glyph &bake_glyph(text_engine_state &state, font_face face,
                        std::uint32_t codepoint);
 

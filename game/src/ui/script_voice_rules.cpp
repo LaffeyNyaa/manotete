@@ -87,8 +87,12 @@ bool line_can_generate(const core::state &game, const data::script_line &line) {
                                .reference_id = character->fish_audio_voice,
                            });
 
-    return line_generatable(!line.voice.empty() || line.voice_ready, speakable,
-                            line.text);
+    return line_generatable(
+        {
+            .has_voice = !line.voice.empty() || line.voice_ready,
+            .speaker_has_sample = speakable,
+        },
+        line.text);
 }
 
 speech_plan plan_speech(const data::character &speaker, std::string_view text) {
@@ -129,9 +133,8 @@ speech_plan plan_speech(const data::character &speaker, std::string_view text) {
     return plan;
 }
 
-bool line_generatable(bool has_voice, bool speaker_has_sample,
-                      std::string_view spoken_text) {
-    if (has_voice || !speaker_has_sample) {
+bool line_generatable(voice_rule_flags flags, std::string_view spoken_text) {
+    if (flags.has_voice || !flags.speaker_has_sample) {
         return false;
     }
 

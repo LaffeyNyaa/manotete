@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -11,6 +12,7 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/draw_list.h"
 #include "manotete/engine/ui/text_engine.h"
+#include "manotete/engine/ui/text_layout.h"
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
@@ -121,6 +123,13 @@ struct widget_state {
     bool dragging = false;
     std::size_t caret = 0;
     std::size_t anchor = 0;
+
+    /// The source span of every visual row of the multi-line area's selection,
+    /// rebuilt only when the layout it was measured on changes, so a selection
+    /// that merely stays put does not rescan the run every frame.
+    std::shared_ptr<const text_detail::text_layout> row_spans_layout;
+
+    std::vector<text_detail::row_byte_span> row_spans;
 };
 
 /// The destination and the rate of one eased animation, handed to `approach`
