@@ -186,6 +186,12 @@ vcpkg_cmake_configure(
     # The tray subsystem backs an in-game tray icon the game never creates,
     # unlike the dialog subsystem, which serves the file pickers.
     -DSDL_TRAY=OFF
+    # Locale, storage and process have no callers anywhere in the engine or the
+    # game; the dialog keep above is the only optional subsystem with a caller
+    # besides audio, video, events, clipboard, filesystem and threads.
+    -DSDL_LOCALE=OFF
+    -DSDL_STORAGE=OFF
+    -DSDL_PROCESS=OFF
     -DSDL_DIRECTX=OFF
     MAYBE_UNUSED_VARIABLES
     SDL_FORCE_STATIC_VCRT

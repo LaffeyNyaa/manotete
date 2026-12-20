@@ -11,6 +11,10 @@ android {
     namespace = 'com.laffeynyaa.manotete'
     compileSdk 37
 
+    // The module is pure Java: built-in Kotlin only adds the Kotlin standard
+    // library dependency (about 2 MB of dex) to every build.
+    enableKotlin = false
+
     defaultConfig {
         applicationId 'com.laffeynyaa.manotete'
         minSdk 21
