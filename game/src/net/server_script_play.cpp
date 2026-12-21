@@ -187,6 +187,18 @@ std::string scene_background(const data::map *bound_map,
     return bound_map->scenes.at(static_cast<std::size_t>(*map_scene)).image;
 }
 
+/// Whether the bound map scene a script entry names echoes indoors; a script
+/// that binds no map scene, or one whose index went stale, echoes nowhere.
+bool scene_echo(const data::map *bound_map, std::optional<int> map_scene) {
+    if (bound_map == nullptr || !map_scene.has_value() ||
+        static_cast<std::size_t>(*map_scene) >= bound_map->scenes.size()) {
+        return false;
+    }
+
+    return bound_map->scenes.at(static_cast<std::size_t>(*map_scene))
+        .indoor_echo;
+}
+
 /// One line in broadcast form: text, voice, music slot, speaker identity and
 /// resolved cast.
 server_script_line flatten_line(const server_state &state,
@@ -194,7 +206,7 @@ server_script_line flatten_line(const server_state &state,
                                 std::string_view rel_prefix, bool same_map,
                                 const std::vector<std::size_t> &playlist,
                                 const character_cast &cast,
-                                std::string_view background,
+                                std::string_view background, bool echo,
                                 const data::script_line &line,
                                 std::vector<play::character> &speakers) {
     server_script_line staged;
@@ -202,6 +214,8 @@ server_script_line flatten_line(const server_state &state,
     staged.background = background.empty()
                             ? std::string{}
                             : std::string{rel_prefix} + std::string{background};
+
+    staged.echo = echo;
 
     staged.text = line.text;
     staged.speech = line.spoken_text;
@@ -260,9 +274,11 @@ flatten_script(const server_state &state, const data::store &store,
         const std::string background =
             scene_background(bound_map, entry.map_scene);
 
+        const bool echo = scene_echo(bound_map, entry.map_scene);
+
         for (const data::script_line &line : entry.lines) {
             lines.push_back(flatten_line(state, store, rel_prefix, same_map,
-                                         playlist, cast, background, line,
+                                         playlist, cast, background, echo, line,
                                          speakers));
         }
     }
@@ -281,6 +297,7 @@ message_script_line line_message(const server_state &state, std::size_t index) {
     message.utterance = playback.utterance;
     message.voiced = line.voice.empty() ? 0 : 1;
     message.preset_voiced = line.voice.empty() ? 0 : 1;
+    message.echo = line.echo ? 1 : 0;
 
     wire_copy(message.background, line.background);
     wire_copy(message.name, line.name);
@@ -374,10 +391,22 @@ void stage_line(server_state &state) {
         const std::string &speech =
             line.speech.empty() ? line.text : line.speech;
 
+        // The synthesized voice pins the same reserved-range id a recorded
+        // line's file gets, so a client exempts it from the player checks
+        // exactly like the recorded one.
+        const std::uint32_t script_id = state.next_script_utterance;
+
         playback.utterance = server_detail::synthesize(
             *state.owner, playback.voice_speaker,
             static_cast<std::int32_t>(playback.voice_scene), speech,
-            playback.speakers.at(line.speaker), line.tone);
+            playback.speakers.at(line.speaker), line.tone, script_id);
+
+        // The counter advances only once the queue really took the id, so a
+        // refused request leaves the slot for the next line instead of
+        // burning a reserved id on nothing.
+        if (playback.utterance != 0) {
+            ++state.next_script_utterance;
+        }
 
         message.voiced = playback.utterance != 0 ? 1 : 0;
         message.preset_voiced = 0;

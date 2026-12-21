@@ -23,6 +23,8 @@ constexpr std::string_view kind_chat = "chat";
 constexpr std::string_view kind_voice = "voice";
 constexpr std::string_view kind_voice_status = "voiceStatus";
 constexpr std::string_view kind_music = "music";
+constexpr std::string_view kind_script_state = "scriptState";
+constexpr std::string_view kind_script_line = "scriptLine";
 constexpr std::string_view kind_unknown = "unknown";
 
 json player_to_json(const net::message_player &player) {
@@ -329,6 +331,103 @@ bool decode_music(const json &root, event &out) {
     return true;
 }
 
+bool script_state_from_json(const json &root, script_state_event &out) {
+    if (!fields::has_boolean(root, "active") ||
+        !fields::has_string(root, "name") ||
+        !fields::has_integer(root, "total_lines")) {
+        return false;
+    }
+
+    script_state_event result;
+    result.active = fields::boolean_or(root, "active");
+    result.name = fields::text_or(root, "name");
+    result.total_lines = fields::uint32_or(root, "total_lines");
+    out = std::move(result);
+    return true;
+}
+
+bool script_actor_from_json(const json &value, script_actor_event &out) {
+    if (!value.is_object() || !fields::has_string(value, "sprite") ||
+        !fields::has_integer(value, "position")) {
+        return false;
+    }
+
+    script_actor_event result;
+    result.sprite = fields::text_or(value, "sprite");
+    result.position = fields::uint32_or(value, "position");
+    result.humanoid = fields::boolean_or(value, "humanoid", true);
+    out = std::move(result);
+    return true;
+}
+
+bool script_line_from_json(const json &root, script_line_event &out) {
+    if (!fields::has_integer(root, "line") ||
+        !fields::has_integer(root, "total_lines") ||
+        !fields::has_integer(root, "utterance") ||
+        !fields::has_string(root, "background") ||
+        !fields::has_string(root, "name") ||
+        !fields::has_string(root, "text")) {
+        return false;
+    }
+
+    script_line_event result;
+    result.line = fields::uint32_or(root, "line");
+    result.total_lines = fields::uint32_or(root, "total_lines");
+    result.utterance = fields::uint32_or(root, "utterance");
+    result.voiced = fields::boolean_or(root, "voiced");
+    result.preset_voiced = fields::boolean_or(root, "preset_voiced");
+    result.echo = fields::boolean_or(root, "echo");
+    result.background = fields::text_or(root, "background");
+    result.name = fields::text_or(root, "name");
+    result.text = fields::text_or(root, "text");
+
+    if (const auto color = root.find("color");
+        color != root.end() && color->is_array()) {
+        for (std::size_t channel = 0; channel < 3 && channel < color->size();
+             ++channel) {
+            result.color.at(channel) = fields::byte_value((*color).at(channel));
+        }
+    }
+
+    const auto actors = root.find("actors");
+
+    if (actors != root.end() && actors->is_array()) {
+        const std::size_t count =
+            std::min(actors->size(), net::max_script_actors);
+
+        for (std::size_t index = 0; index < count; ++index) {
+            script_actor_event actor;
+
+            if (!script_actor_from_json((*actors).at(index), actor)) {
+                return false;
+            }
+
+            result.actors.push_back(std::move(actor));
+        }
+    }
+
+    out = std::move(result);
+    return true;
+}
+
+bool decode_script_state(const json &root, event &out) {
+    if (!script_state_from_json(root, out.script_state)) {
+        return false;
+    }
+
+    out.kind = event_kind::ScriptState;
+    return true;
+}
+
+bool decode_script_line(const json &root, event &out) {
+    if (!script_line_from_json(root, out.script_line)) {
+        return false;
+    }
+
+    out.kind = event_kind::ScriptLine;
+    return true;
+}
+
 bool decode_unknown([[maybe_unused]] const json &root, event &out) {
     out.kind = event_kind::Unknown;
     return true;
@@ -376,6 +475,50 @@ void encode_music(const event &value, json &root) {
     root.update({{"index", value.music.index}});
 }
 
+void encode_script_state(const event &value, json &root) {
+    root.update({{"active", value.script_state.active}});
+    root.update({{"name", value.script_state.name}});
+    root.update({{"total_lines", value.script_state.total_lines}});
+}
+
+json script_actor_to_json(const script_actor_event &actor) {
+    json item;
+    item.update({{"sprite", actor.sprite}});
+    item.update({{"position", actor.position}});
+    item.update({{"humanoid", actor.humanoid}});
+    return item;
+}
+
+void encode_script_line(const event &value, json &root) {
+    const script_line_event &line = value.script_line;
+
+    root.update({{"line", line.line}});
+    root.update({{"total_lines", line.total_lines}});
+    root.update({{"utterance", line.utterance}});
+    root.update({{"voiced", line.voiced}});
+    root.update({{"preset_voiced", line.preset_voiced}});
+    root.update({{"echo", line.echo}});
+    root.update({{"background", line.background}});
+    root.update({{"name", line.name}});
+    root.update({{"text", line.text}});
+
+    const json color = json::array({
+        static_cast<int>(line.color.at(0)),
+        static_cast<int>(line.color.at(1)),
+        static_cast<int>(line.color.at(2)),
+    });
+
+    root.update({{"color", color}});
+
+    json actors = json::array();
+
+    for (const script_actor_event &actor : line.actors) {
+        actors.push_back(script_actor_to_json(actor));
+    }
+
+    root.update({{"actors", std::move(actors)}});
+}
+
 void encode_unknown([[maybe_unused]] const event &value,
                     [[maybe_unused]] json &root) {}
 
@@ -388,7 +531,7 @@ struct event_codec {
     void (*encode)(const event &value, json &root);
 };
 
-constexpr std::array<event_codec, 6> event_codecs{
+constexpr std::array<event_codec, 8> event_codecs{
     {
         {
             .name = kind_room,
@@ -419,6 +562,18 @@ constexpr std::array<event_codec, 6> event_codecs{
             .kind = event_kind::Music,
             .decode = decode_music,
             .encode = encode_music,
+        },
+        {
+            .name = kind_script_state,
+            .kind = event_kind::ScriptState,
+            .decode = decode_script_state,
+            .encode = encode_script_state,
+        },
+        {
+            .name = kind_script_line,
+            .kind = event_kind::ScriptLine,
+            .decode = decode_script_line,
+            .encode = encode_script_line,
         },
         {
             .name = kind_unknown,

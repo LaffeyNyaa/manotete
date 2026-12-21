@@ -17,6 +17,10 @@ namespace manotete::game::net {
 struct session;
 }
 
+namespace manotete::game::play {
+struct script_line;
+}
+
 namespace manotete::game::recording {
 /// Records one finished game session into a self-contained directory under the
 /// recordings root. The recorder copies every asset it needs, captures all
@@ -53,6 +57,16 @@ class recorder {
 
     /// Captures an authoritative global music ordinal, ignoring repeats.
     void capture_music(std::uint32_t index);
+
+    /// Captures a script playback start or end, as the server announced it.
+    void capture_script_state(const net::message_script_state &state);
+
+    /// Captures one staged script line. The journal keeps the wire's
+    /// room-relative asset names; `staged` carries the local files this client
+    /// resolved for them, and each one is copied into the package under its
+    /// relative name so a replay resolves the same names against the recording.
+    void capture_script_line(const net::message_script_line &line,
+                             const play::script_line &staged);
 
     /// Advances background copies, encodes and journal flushes.
     void update();

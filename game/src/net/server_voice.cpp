@@ -22,6 +22,7 @@
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_normalize.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/net/script_host.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
 #include "manotete/game/text/language.h"
@@ -92,7 +93,7 @@ namespace server_detail {
 std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
                          std::int32_t scene, std::string_view text,
                          const session_character &character_data,
-                         data::tts_tone tone) {
+                         data::tts_tone tone, std::uint32_t utterance) {
     std::string_view language = text::guess_language(text);
     std::string_view target_language;
     std::vector<data::term> terms;
@@ -125,6 +126,7 @@ std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
         .reference_id = character_data.fish_audio_voice,
         .terms = terms,
         .tone = tone,
+        .utterance = utterance,
     });
 }
 
@@ -317,8 +319,12 @@ void update_preset_voices(server_state &state) {
 
         // A computer player is not a peer, so its own membership keeps the
         // stream alive: checking only peers cut every bot's preset recording
-        // off on the update right after it started.
-        if (peer_find(state, voice->speaker) == nullptr &&
+        // off on the update right after it started. A script stream belongs to
+        // the room rather than to a player, and a headless room has no local
+        // player at all, so cutting it on its speaker id would silence every
+        // recorded script voice there.
+        if (voice->utterance < script_utterance_base &&
+            peer_find(state, voice->speaker) == nullptr &&
             bot_find(state, voice->speaker) == nullptr) {
             stop_preset_stream(state, *voice);
 

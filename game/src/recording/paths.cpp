@@ -395,6 +395,8 @@ bool recording_being_written(const std::string &directory) {
 }
 
 bool format_version_supported(int version) {
-    return version == legacy_format_version || version == format_version;
+    // Every layout from the oldest kept one up reads fine: a journal simply
+    // lacks the event kinds its version never recorded.
+    return version >= legacy_format_version && version <= format_version;
 }
 } // namespace manotete::game::recording

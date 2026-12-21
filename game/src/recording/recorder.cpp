@@ -422,6 +422,87 @@ struct recorder::impl {
         last_music_index = index;
     }
 
+    void capture_script_state(const net::message_script_state &state) {
+        if (finishing_flag.load(std::memory_order_acquire)) {
+            return;
+        }
+
+        event value;
+        value.time_ms = SDL_GetTicks() - start_ticks;
+        value.kind = event_kind::ScriptState;
+        value.script_state.active = state.active != 0;
+        value.script_state.name = std::string(net::wire_text(state.name));
+        value.script_state.total_lines = state.total_lines;
+        journal->push(std::move(value));
+    }
+
+    void capture_script_line(const net::message_script_line &line,
+                             const play::script_line &staged) {
+        if (finishing_flag.load(std::memory_order_acquire)) {
+            return;
+        }
+
+        event value;
+        value.time_ms = SDL_GetTicks() - start_ticks;
+        value.kind = event_kind::ScriptLine;
+
+        script_line_event &recorded = value.script_line;
+        recorded.line = line.line;
+        recorded.total_lines = line.total_lines;
+        recorded.utterance = line.utterance;
+        recorded.voiced = line.voiced != 0;
+        recorded.preset_voiced = line.preset_voiced != 0;
+        recorded.echo = line.echo != 0;
+        recorded.background = std::string(net::wire_text(line.background));
+        recorded.name = std::string(net::wire_text(line.name));
+
+        recorded.color = {
+            line.color.at(0),
+            line.color.at(1),
+            line.color.at(2),
+        };
+
+        recorded.text = std::string(net::wire_text(line.text));
+
+        const std::size_t actors =
+            std::min<std::size_t>(line.actor_count, net::max_script_actors);
+
+        for (std::size_t index = 0; index < actors; ++index) {
+            const net::message_script_actor &source = line.actors.at(index);
+
+            script_actor_event actor;
+            actor.sprite = std::string(net::wire_text(source.sprite));
+            actor.position = source.position;
+            actor.humanoid = source.humanoid != 0;
+            recorded.actors.push_back(std::move(actor));
+        }
+
+        queue_script_asset(recorded.background, staged.background);
+
+        const std::size_t resolved = std::min(actors, staged.actors.size());
+
+        for (std::size_t index = 0; index < resolved; ++index) {
+            queue_script_asset(recorded.actors.at(index).sprite,
+                               staged.actors.at(index).sprite);
+        }
+
+        journal->push(std::move(value));
+    }
+
+    /// Queues one script asset under its room-relative name, once per
+    /// recording: consecutive lines often restage the same background or cast,
+    /// and the package needs one copy of each file.
+    void queue_script_asset(const std::string &rel, const std::string &source) {
+        if (rel.empty() || source.empty() ||
+            !recorded_script_assets.insert(rel).second) {
+            return;
+        }
+
+        queue_assets(std::vector<asset_copy>{
+            {.source = source, .rel = rel},
+        });
+    }
+
     void update() {
         if (finishing_flag.load(std::memory_order_acquire)) {
             return;
@@ -564,6 +645,7 @@ struct recorder::impl {
     std::uint32_t voice_counter = 0;
     std::unordered_map<std::uint64_t, voice_assembly> voice_assemblies;
     std::unordered_set<std::string> recorded_characters;
+    std::unordered_set<std::string> recorded_script_assets;
     std::mutex failure_mutex;
     std::atomic<bool> finishing_flag{false};
     std::atomic<bool> failed_flag{false};
@@ -611,6 +693,15 @@ void recorder::capture_voice_status(const net::message_voice_status &message) {
 
 void recorder::capture_music(std::uint32_t index) {
     impl_->capture_music(index);
+}
+
+void recorder::capture_script_state(const net::message_script_state &state) {
+    impl_->capture_script_state(state);
+}
+
+void recorder::capture_script_line(const net::message_script_line &line,
+                                   const play::script_line &staged) {
+    impl_->capture_script_line(line, staged);
 }
 
 void recorder::update() { impl_->update(); }

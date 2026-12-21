@@ -39,7 +39,9 @@ static_assert(sizeof(message_script_state) == 72);
 /// voice. `utterance` is the room voice queued for the line, zero when it has
 /// none. `scene` and `music` are reserved and stay zero: the line's audio is
 /// placed by the voice chunks, which every listener re-scenes to its own
-/// position, and its music switches ride the GlobalMusic broadcast.
+/// position, and its music switches ride the GlobalMusic broadcast. `echo`
+/// says whether the line's voice carries the indoor echo of the map scene the
+/// script entry binds, which only the server can resolve.
 struct message_script_line {
     std::uint32_t line = 0;
     std::uint32_t total_lines = 0;
@@ -49,7 +51,8 @@ struct message_script_line {
     std::int32_t scene = 0;
     std::uint8_t voiced = 0;
     std::uint8_t preset_voiced = 0;
-    std::array<std::uint8_t, 2> padding{};
+    std::uint8_t echo = 0;
+    std::array<std::uint8_t, 1> padding{};
     std::array<char, rel_capacity> background{};
     std::array<char, chat_capacity> text{};
     std::array<char, name_capacity> name{};

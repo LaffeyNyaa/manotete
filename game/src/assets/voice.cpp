@@ -298,7 +298,10 @@ std::uint32_t voice::enqueue(const voice_submission &submission) {
     voice_detail::voice_request request;
     request.speaker = submission.speaker;
     request.scene = submission.scene;
-    request.utterance = runtime.next_utterance++;
+
+    request.utterance = submission.utterance != 0 ? submission.utterance
+                                                  : runtime.next_utterance++;
+
     request.text = submission.text;
     request.speaker_path = submission.speaker_path;
     request.tone = submission.tone;

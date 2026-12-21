@@ -115,6 +115,36 @@ std::optional<int> spawn_listener_scene(const play::map &room_map) {
 std::string recorded_character_id(const play::player &member) {
     return std::string(net::wire_text(member.info.character_id));
 }
+
+/// Rebuilds the staged line the play screen draws from a recorded one, with
+/// every asset path resolved against the recording's own package.
+play::script_line staged_script_line(const std::string &directory,
+                                     const script_line_event &value) {
+    play::script_line line;
+
+    line.background = resolve_asset(directory, value.background);
+    line.name = value.name;
+    line.color = value.color;
+    line.text = value.text;
+    line.line = value.line;
+    line.total_lines = value.total_lines;
+    line.utterance = value.utterance;
+    line.voiced = value.voiced;
+    line.preset_voiced = value.preset_voiced;
+    line.echo = value.echo;
+
+    line.actors.reserve(value.actors.size());
+
+    for (const script_actor_event &actor : value.actors) {
+        play::script_actor staged;
+        staged.sprite = resolve_asset(directory, actor.sprite);
+        staged.position = actor.position;
+        staged.humanoid = actor.humanoid;
+        line.actors.push_back(std::move(staged));
+    }
+
+    return line;
+}
 } // namespace
 
 bool load_replay_source(const std::string &directory, replay_source &out,
@@ -298,7 +328,7 @@ void attach_characters(play::room &target,
 
 void apply_event(play::room &target, const event &value,
                  const std::vector<play::character> &characters,
-                 replay_cursor &cursor) {
+                 const std::string &directory, replay_cursor &cursor) {
     switch (value.kind) {
     case event_kind::Room:
         play::apply_room_state(target, value.room.state, true);
@@ -335,6 +365,25 @@ void apply_event(play::room &target, const event &value,
         target.global_music_index = value.music.index;
         break;
 
+    case event_kind::ScriptState:
+        play::apply_script_state(target, value.script_state.active,
+                                 value.script_state.name,
+                                 value.script_state.total_lines);
+
+        break;
+
+    case event_kind::ScriptLine: {
+        const play::script_line staged =
+            staged_script_line(directory, value.script_line);
+
+        play::apply_script_line(target, staged);
+
+        // A script line always rewrites the dialog, so it takes the subtitle
+        // slot the same way a chat line does.
+        cursor.dialog_time_ms = value.time_ms;
+        break;
+    }
+
     case event_kind::Unknown:
         break;
 
@@ -360,7 +409,10 @@ void apply_events_up_to(play::room &target, const replay_source &source,
     while (cursor.next_event < source.events.size() &&
            source.events.at(cursor.next_event).time_ms <= time_ms) {
         const std::size_t index = cursor.next_event;
-        apply_event(target, source.events.at(index), source.characters, cursor);
+
+        apply_event(target, source.events.at(index), source.characters,
+                    source.directory, cursor);
+
         cursor.next_event = index + 1;
     }
 }

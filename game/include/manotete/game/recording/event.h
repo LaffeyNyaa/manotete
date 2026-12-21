@@ -1,10 +1,12 @@
 #ifndef MANOTETE_GAME_RECORDING_EVENT_H
 #define MANOTETE_GAME_RECORDING_EVENT_H
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "manotete/game/net/protocol.h"
 
@@ -22,6 +24,8 @@ enum class event_kind : std::uint8_t {
     Voice,
     VoiceStatus,
     Music,
+    ScriptState,
+    ScriptLine,
     Unknown,
 };
 
@@ -76,6 +80,42 @@ struct music_event {
     std::uint32_t index = net::no_music_index;
 };
 
+/// One staged actor of a recorded script line. `sprite` is the room-relative
+/// name the server published; the package holds the same file under `assets/`,
+/// so a replay resolves it against the recording instead of a live catalog.
+struct script_actor_event {
+    std::string sprite;
+    std::uint32_t position = 1;
+    bool humanoid = true;
+};
+
+/// Starts or ends a script playback, as the server announced it. A journal
+/// predating script events simply carries neither, and its replay never shows
+/// a cinematic.
+struct script_state_event {
+    bool active = false;
+    std::string name;
+    std::uint32_t total_lines = 0;
+};
+
+/// One staged script line. The background and sprite paths are the
+/// room-relative names the wire carried, and `echo` is the bound map scene's
+/// indoor echo, which only the server could resolve and a replay must not
+/// re-derive from the listener's scene.
+struct script_line_event {
+    std::uint32_t line = 0;
+    std::uint32_t total_lines = 0;
+    std::uint32_t utterance = 0;
+    bool voiced = false;
+    bool preset_voiced = false;
+    bool echo = false;
+    std::string background;
+    std::string name;
+    std::array<std::uint8_t, 3> color{};
+    std::string text;
+    std::vector<script_actor_event> actors;
+};
+
 /// One timestamped journal entry.
 struct event {
     std::uint64_t time_ms = 0;
@@ -86,6 +126,8 @@ struct event {
     voice_event voice;
     voice_status_event status;
     music_event music;
+    script_state_event script_state;
+    script_line_event script_line;
 };
 
 /// Encodes one event as a single JSON line ending with a newline.

@@ -67,6 +67,7 @@ play::script_line staged_script_line(const session &session_data,
     line.utterance = message.utterance;
     line.voiced = message.voiced != 0;
     line.preset_voiced = message.preset_voiced != 0;
+    line.echo = message.echo != 0;
 
     const std::uint32_t actors = std::min<std::uint32_t>(
         message.actor_count, static_cast<std::uint32_t>(max_script_actors));
@@ -299,12 +300,21 @@ void apply_script_state_message(session &session_data,
         play::apply_script_state(session_data, true, wire_text(status.name),
                                  status.total_lines);
     }
+
+    if (session_data.game->recorder != nullptr) {
+        session_data.game->recorder->capture_script_state(status);
+    }
 }
 
 void apply_script_line_message(session &session_data,
                                const message_script_line &line) {
-    play::apply_script_line(session_data,
-                            staged_script_line(session_data, line));
+    const play::script_line staged = staged_script_line(session_data, line);
+
+    play::apply_script_line(session_data, staged);
+
+    if (session_data.game->recorder != nullptr) {
+        session_data.game->recorder->capture_script_line(line, staged);
+    }
 }
 
 void apply_global_music_message(session &session_data,

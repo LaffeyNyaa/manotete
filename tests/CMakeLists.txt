@@ -52,6 +52,7 @@ add_executable(
     src/test_protocol.cpp
     src/test_protocol_wire.cpp
     src/test_recording.cpp
+    src/test_recording_event.cpp
     src/test_recording_journal.cpp
     src/test_recording_package.cpp
     src/test_recording_library.cpp

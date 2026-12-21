@@ -191,6 +191,12 @@ struct script_line {
     std::uint32_t utterance = 0;
     bool voiced = false;
     bool preset_voiced = false;
+
+    /// Whether the line's voice carries the indoor echo of the map scene the
+    /// script entry binds, resolved by the host; the listener's own scene
+    /// never decides it.
+    bool echo = false;
+
     std::vector<script_actor> actors;
 };
 

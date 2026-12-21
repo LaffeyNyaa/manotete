@@ -76,7 +76,8 @@ void handle_broadcast(room &target, std::string_view text);
 
 /// Starts or ends a script playback: while it runs every control hides and the
 /// staged line replaces the players on the stage. Ending it leaves the dialog
-/// and history untouched.
+/// and history untouched but drops the voice status, because the playback owns
+/// it and its Clear note may never arrive.
 void apply_script_state(room &target, bool active, std::string_view name,
                         std::uint32_t total_lines);
 

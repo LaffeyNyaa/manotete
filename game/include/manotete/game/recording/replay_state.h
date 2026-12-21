@@ -98,10 +98,12 @@ play::room base_room(const replay_source &source,
 void attach_characters(play::room &target,
                        const std::vector<play::character> &characters);
 
-/// Applies one journal event to a room exactly as live playback does.
+/// Applies one journal event to a room exactly as live playback does. Script
+/// lines resolve their recorded asset paths against `directory`, the recording
+/// being replayed.
 void apply_event(play::room &target, const event &value,
                  const std::vector<play::character> &characters,
-                 replay_cursor &cursor);
+                 const std::string &directory, replay_cursor &cursor);
 
 /// Replays every event at or before `time_ms`, continuing where `cursor`
 /// stopped so incremental playback and from-scratch derivations share one

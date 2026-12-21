@@ -157,11 +157,14 @@ message_catalog_entry catalog_message(const server_catalog_entry &entry,
                                       const server_resource *resource);
 
 /// Queues an accepted utterance for translation and synthesis; returns the
-/// utterance the queue assigned, or zero when nothing was queued.
+/// utterance the queue assigned, or zero when nothing was queued. A non-zero
+/// `utterance` pins the id the caller already reserved, so a script's
+/// synthesized voice stays inside the range its recorded voice uses and the
+/// client exempts it like a script line.
 std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
                          std::int32_t scene, std::string_view text,
                          const session_character &character_data,
-                         data::tts_tone tone);
+                         data::tts_tone tone, std::uint32_t utterance);
 
 /// Decodes a preset voice file on a worker; the main thread then streams its
 /// PCM chunks in real time. The Chat broadcast already went out, so a file that

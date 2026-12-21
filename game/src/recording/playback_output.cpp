@@ -45,9 +45,11 @@ void append_timeline_voice(engine::media::audio *audio, const play::room &room,
     // where the listener stands; the replay mirrors that from the recorded
     // player's own scene instead of the scene the host spoke in.
     std::optional<std::int32_t> scene = voice.scene;
+    bool script_voice = false;
 
     if (voice.utterance >= net::script_utterance_base) {
         scene = room.current_scene().value_or(0);
+        script_voice = true;
     }
 
     const std::array<float, 3> silence{};
@@ -59,8 +61,21 @@ void append_timeline_voice(engine::media::audio *audio, const play::room &room,
         const play::scene &source_scene =
             room.map.scenes.at(static_cast<std::size_t>(*scene));
 
+        // A script line echoes with the map scene its script entry binds,
+        // which only the staged line carries; the listener's own scene says
+        // nothing about the story's room, exactly as live.
+        const bool script_echo =
+            room.script.active &&
+            voice.utterance == room.script.line.utterance &&
+            room.script.line.echo;
+
         position = source_scene.position;
-        context = {.scene = scene, .indoor_echo = source_scene.indoor_echo};
+
+        context = {
+            .scene = scene,
+            .indoor_echo =
+                script_voice ? script_echo : source_scene.indoor_echo,
+        };
     }
 
     const engine::media::voice_pose source = {

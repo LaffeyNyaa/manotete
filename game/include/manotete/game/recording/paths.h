@@ -13,9 +13,10 @@ inline constexpr std::string_view recordings_directory_name = "recordings";
 /// The suffix an exported recording package carries.
 inline constexpr std::string_view package_extension = ".manoteterecord";
 
-/// Version of the on-disk recording layout; version 1 stays readable because
-/// its journals simply carry no music events.
-inline constexpr int format_version = 2;
+/// Version of the on-disk recording layout; version 3 journals add script
+/// playback events, and older layouts stay readable because their journals
+/// simply carry no events they never recorded.
+inline constexpr int format_version = 3;
 
 /// Older layouts stay readable, so scans, imports and loads must not treat a
 /// version-1 manifest as incompatible or rewrite it as a newer one.

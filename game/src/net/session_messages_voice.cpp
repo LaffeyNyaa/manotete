@@ -48,7 +48,10 @@ bool voice_chunk_sound(const session &session_data,
         return false;
     }
 
-    if (message.speaker == 0 || message.scene < 0 ||
+    // A headless room's script voice names no local player as speaker, so
+    // zero is legitimate inside the reserved utterance range.
+    if ((message.speaker == 0 && message.utterance < script_utterance_base) ||
+        message.scene < 0 ||
         static_cast<std::size_t>(message.scene) >=
             session_data.map.scenes.size()) {
         return false;
@@ -151,10 +154,21 @@ void handle_voice_chunk(session &session_data, const void *data,
     const session_scene &source =
         session_data.map.scenes.at(static_cast<std::size_t>(*scene));
 
+    // A script voice echoes with the map scene its script entry binds, which
+    // only the staged line carries; the listener's own scene says nothing
+    // about the story's room, and a chunk whose line has already moved on
+    // echoes nowhere.
+    const bool script_echo =
+        session_data.script.active &&
+        message->utterance == session_data.script.line.utterance &&
+        session_data.script.line.echo;
+
+    const bool indoor_echo = script_voice ? script_echo : source.indoor_echo;
+
     const engine::media::voice_pose source_pose = {
         .position = source.position,
         .context = play::pack_voice_context(
-            {.scene = scene, .indoor_echo = source.indoor_echo}),
+            {.scene = scene, .indoor_echo = indoor_echo}),
     };
 
     session_data.game->audio->append_voice(message->speaker, message->utterance,
@@ -165,13 +179,23 @@ void handle_voice_chunk(session &session_data, const void *data,
 void handle_voice_status_note(session &session_data, const void *data) {
     const auto *message = static_cast<const message_voice_status *>(data);
 
-    if (message->speaker == 0 ||
-        message->phase >
+    // A headless room has no local player, so a script utterance it
+    // synthesizes is announced with speaker 0; while a playback runs the room
+    // itself is the speaker, and its status must still reach the dialog.
+    const bool script_note =
+        session_data.script.active && message->speaker == 0;
+
+    if (!script_note &&
+        (message->speaker == 0 ||
+         session_data.player_by_id(message->speaker) == nullptr)) {
+        return;
+    }
+
+    if (message->phase >
             static_cast<std::uint32_t>(voice_status_phase::Synthesizing) ||
         message->scene < 0 ||
         static_cast<std::size_t>(message->scene) >=
-            session_data.map.scenes.size() ||
-        session_data.player_by_id(message->speaker) == nullptr) {
+            session_data.map.scenes.size()) {
         return;
     }
 

@@ -446,6 +446,11 @@ void apply_script_state(room &target, bool active, std::string_view name,
 
     if (!active) {
         target.script.line = script_line{};
+        // A script voice's status belongs to the playback, and its Clear
+        // message can trail the end broadcast, so the state is dropped here
+        // rather than left for a note that may never pass the client's
+        // speaker check once the script is gone.
+        target.voice_status = {};
     }
 }
 

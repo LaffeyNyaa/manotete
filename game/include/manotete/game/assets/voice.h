@@ -67,6 +67,11 @@ struct voice_submission {
     std::string reference_id;
     std::span<const data::term> terms;
     data::tts_tone tone = data::tts_tone::Default;
+
+    /// The id the caller already reserved for this line; zero lets the queue
+    /// assign one. A script pins its reserved-range id so a client exempts the
+    /// synthesized voice the same way it exempts the line's recorded one.
+    std::uint32_t utterance = 0;
 };
 
 /// Synthesizes utterances on a background thread.
