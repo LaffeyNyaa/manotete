@@ -202,6 +202,7 @@ void manotete_inference_unload_translation(manotete_inference *inference) {
         // rest of the session.
         inference->translation_tokenizer.reset();
         inference->translation.reset();
+        // NOLINTNEXTLINE(bugprone-empty-catch)
     } catch (...) {
         // Only memory exhaustion inside the translator's cache shrink reaches
         // here, after reset() has already dropped ownership. The stranded

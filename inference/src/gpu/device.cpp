@@ -174,9 +174,8 @@ buffer_id device::impl::buffer_new(std::size_t bytes, buffer_kind kind,
     if (appended) {
         buffers.emplace_back();
     } else {
-        arena_slots.erase(
-            std::remove(arena_slots.begin(), arena_slots.end(), slot),
-            arena_slots.end());
+        arena_slots.erase(std::ranges::remove(arena_slots, slot).begin(),
+                          arena_slots.end());
     }
 
     buffer &entry = buffers.at(slot);
