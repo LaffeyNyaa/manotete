@@ -277,7 +277,7 @@ void draw_admin_entries(frame_state &frame, play_state &state,
 
     const rect kick_box{
         .x = body.x,
-        .y = body.y + admin_button_height + admin_button_gap,
+        .y = login_box.bottom() + admin_button_gap,
         .w = metrics.column_width,
         .h = admin_button_height,
     };
