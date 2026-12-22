@@ -4,7 +4,32 @@ set -euo pipefail
 
 binary="/opt/manotete/manotete"
 data_home="${XDG_DATA_HOME:-${HOME:-/home/manotete}/.local/share}"
-prefs="${data_home}/Manotete/Manotete"
+prefs="${data_home}/Manotete"
+
+# Versions before 0.3.3 kept their data one level deeper because SDL appended
+# the organisation name; flatten that legacy directory before the game runs,
+# because the entrypoint rewrites the settings the game would otherwise find
+# only after its own migration had moved the old files aside.
+legacy="${data_home}/Manotete/Manotete"
+
+if [ -d "$legacy" ]; then
+    shopt -s dotglob nullglob
+
+    for entry in "$legacy"/*; do
+        name="${entry##*/}"
+
+        if [ -e "$prefs/$name" ]; then
+            mv "$entry" "$prefs/$name.migrated-backup"
+        else
+            mv "$entry" "$prefs/"
+        fi
+    done
+
+    shopt -u dotglob nullglob
+
+    rmdir "$legacy" 2> /dev/null || true
+fi
+
 state="${prefs}/.docker-imports.json"
 
 log() {

@@ -218,6 +218,7 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/platform/keyboard.cpp
     engine/src/platform/memory.cpp
     engine/src/platform/paths.cpp
+    engine/src/platform/pref_migration.cpp
     engine/src/network/host.cpp
     engine/src/online/base64.cpp
     engine/src/online/chat.cpp

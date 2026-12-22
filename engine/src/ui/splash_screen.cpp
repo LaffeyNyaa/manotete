@@ -63,10 +63,15 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
     title.tint = theme::body_text.scaled_alpha(alpha);
     title.line_height = splash_title_height;
 
-    text.draw(draw,
-              i18n::tr(phase == splash_phase::Shaders
-                           ? i18n::key::shaderCompiling
-                           : i18n::key::fontBaking),
+    std::string_view title_text = i18n::tr(i18n::key::fontBaking);
+
+    if (phase == splash_phase::Migrate) {
+        title_text = i18n::tr(i18n::key::migrateFromOldVersion);
+    } else if (phase == splash_phase::Shaders) {
+        title_text = i18n::tr(i18n::key::shaderCompiling);
+    }
+
+    text.draw(draw, title_text,
               {
                   .x = panel.x + splash_padding,
                   .y = panel.y + splash_padding,
@@ -95,7 +100,10 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
 
 std::vector<std::uint32_t> splash_codepoints() {
     std::vector<std::uint32_t> splash =
-        i18n::codepoints_of(i18n::tr(i18n::key::shaderCompiling));
+        i18n::codepoints_of(i18n::tr(i18n::key::migrateFromOldVersion));
+
+    std::ranges::copy(i18n::codepoints_of(i18n::tr(i18n::key::shaderCompiling)),
+                      std::back_inserter(splash));
 
     std::ranges::copy(i18n::codepoints_of(i18n::tr(i18n::key::fontBaking)),
                       std::back_inserter(splash));

@@ -16,8 +16,8 @@
 
 namespace manotete::engine::ui {
 /// Which startup stage the one loading screen reports, so its title names the
-/// work still running while the bar spans both stages.
-enum class splash_phase : std::uint8_t { Shaders, Fonts };
+/// work still running while the bar spans every stage.
+enum class splash_phase : std::uint8_t { Migrate, Shaders, Fonts };
 
 /// Hosts the hand-written user interface on top of the shared GPU renderer: it
 /// owns the frame input state, the glyph atlas and the draw list of the screen

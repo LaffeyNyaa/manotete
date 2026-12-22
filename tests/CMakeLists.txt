@@ -49,6 +49,7 @@ add_executable(
     src/test_package_json.cpp
     src/test_package_parts.cpp
     src/test_playback_derive.cpp
+    src/test_pref_migration.cpp
     src/test_protocol.cpp
     src/test_protocol_wire.cpp
     src/test_recording.cpp

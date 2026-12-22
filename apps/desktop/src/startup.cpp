@@ -7,6 +7,7 @@
 #include "manotete/apps/console_attach.h"
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/pref_migration.h"
 
 #ifdef __ANDROID__
 #include "manotete/apps/android_assets.h"
@@ -33,6 +34,11 @@ void begin_startup() {
 #endif
 
     manotete::engine::i18n::set_language(manotete::engine::i18n::detect());
+
+    // The migration must finish before the first log record opens the log
+    // file in `<base>/logs`: a later move of the nested `logs` folder would
+    // then conflict with the open file inside and never complete on Windows.
+    manotete::engine::platform::pref_migration_run();
 
     const std::string_view language_code = manotete::engine::i18n::language();
     const std::string_view platform{SDL_GetPlatform()};

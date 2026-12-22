@@ -229,10 +229,10 @@
 
 ## Loading screen
 
-- Shader compilation and font baking share one startup loading screen that shows a single progress bar; do not bring back a splash per stage.
+- Shader compilation, font baking and the old-version data migration share one startup loading screen that shows a single progress bar; do not bring back a splash per stage.
 - During loading, the main thread only uploads textures within a per-frame budget so the frame rate does not collapse.
 - Both stages persist their result under the preferences directory, keyed by everything that would change that result, so an update or a swapped font retires a stale cache instead of reading it.
-- When both caches already answer the whole startup, the loading screen is skipped and the main menu fades in directly; any miss still shows it.
+- When both caches already answer the whole startup and nothing was migrated from the old data layout, the loading screen is skipped and the main menu fades in directly; any miss still shows it.
 
 ## Main game
 

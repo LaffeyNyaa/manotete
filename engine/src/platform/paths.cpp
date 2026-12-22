@@ -61,8 +61,14 @@ std::string find_assets(std::string_view base) {
 std::string pref_directory() {
     const auto release = [](char *text) { SDL_free(text); };
 
+    // An empty organisation is the only call that yields a single-level
+    // directory on every platform: Windows and Unix append the organisation
+    // whenever it is not empty, while Android ignores both arguments
+    // entirely. A null organisation crashes the platform backends instead,
+    // and an org of "Manotete" is what nested the data directory until
+    // version 0.3.3.
     const std::unique_ptr<char, decltype(release)> user(
-        SDL_GetPrefPath("Manotete", "Manotete"), release);
+        SDL_GetPrefPath("", "Manotete"), release);
 
     if (user == nullptr) {
         return {};
