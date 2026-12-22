@@ -3,13 +3,16 @@
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
+#include <nlohmann/json.hpp>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/archive.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/rename.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/script/package.h"
+#include "manotete/game/script/package_parts.h"
 #include "manotete/tests/test_files.h"
 #include "manotete/tests/test_i18n.h"
 #include "manotete/tests/test_temp_dir.h"
@@ -17,10 +20,14 @@
 namespace {
 namespace i18n_keys = manotete::engine::i18n::key;
 namespace file = manotete::engine::platform::file;
+namespace archive = manotete::engine::platform::archive;
 
 using namespace manotete::game::data;
+using manotete::game::script::asset_prefix;
 using manotete::game::script::export_script;
 using manotete::game::script::import_script;
+using manotete::game::script::manifest_name;
+using manotete::game::script::script_to_json;
 using manotete::tests::localized;
 using manotete::tests::temp_dir;
 using manotete::tests::write_file;
@@ -35,6 +42,11 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
         const std::string &target_dir = target_temp.path();
         const std::string package_path = source_dir + "/story.manotetescript";
         const std::string voice_rel = "scripts/Story/voices/s001_l001.ogg";
+
+        const std::string snapshot_sprite =
+            "scripts/Story/snapshot/characters/Yuki/smile.webp";
+
+        const std::string snapshot_music = "scripts/Story/snapshot/map/bgm.ogg";
 
         {
             store source(source_dir);
@@ -68,11 +80,11 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
             line.voice_ready = true;
             line.voice = voice_rel;
             line.tone = tts_tone::Angry;
-            REQUIRE(source.script_save(script));
             write_file(source.path("characters/Yuki/smile.webp"), "sprite");
             write_file(source.path("maps/Campus/hall.webp"), "scene");
             write_file(source.path("maps/Campus/bgm.ogg"), "music");
             write_file(source.path(voice_rel), "voice");
+            REQUIRE(source.script_save(script));
             REQUIRE(export_script(source, script, package_path).ok);
 
             REQUIRE(export_script(source, source.script_create("故事"),
@@ -95,14 +107,99 @@ TEST_CASE("a script package round trips and rejects what it cannot place",
 
         REQUIRE(chinese_id == "故事");
         REQUIRE(file::exists(target.path(voice_rel)));
-        REQUIRE(file::exists(target.path("characters/Yuki/smile.webp")));
-        REQUIRE(file::exists(target.path("maps/Campus/bgm.ogg")));
+        // A v2 package writes nothing outside the script's own folder: the
+        // captured cast and map live in the snapshot sidecars alone.
+        REQUIRE_FALSE(file::exists(target.path("characters/Yuki")));
+        REQUIRE_FALSE(file::exists(target.path("maps/Campus")));
+        REQUIRE(file::exists(target.path(snapshot_sprite)));
+        REQUIRE(file::exists(target.path(snapshot_music)));
         const script_document &loaded = target.scripts().at(1);
         REQUIRE(loaded.map_id == "Campus");
         REQUIRE(loaded.scenes.at(0).lines.at(0).tone == tts_tone::Angry);
 
         REQUIRE(loaded.scenes.at(0).lines.at(0).actors.at(0).character_id ==
                 "Yuki");
+
+        REQUIRE(loaded.snapshot.characters.size() == 1);
+        REQUIRE(loaded.snapshot.characters.at(0).id == "Yuki");
+        REQUIRE(loaded.snapshot.characters.at(0).expressions.size() == 1);
+
+        REQUIRE(loaded.snapshot.characters.at(0).expressions.at(0).sprite ==
+                snapshot_sprite);
+
+        REQUIRE(loaded.snapshot.bound_map.has_value());
+
+        if (loaded.snapshot.bound_map.has_value()) {
+            const map &captured_map = *loaded.snapshot.bound_map;
+
+            REQUIRE(captured_map.scenes.at(0).image ==
+                    "scripts/Story/snapshot/map/hall.webp");
+
+            REQUIRE(captured_map.musics.size() == 1);
+            REQUIRE(captured_map.musics.at(0).rel == snapshot_music);
+        }
+    }
+
+    SECTION("a v1 package never writes outside the script folder") {
+        const temp_dir source_temp;
+        const temp_dir target_temp;
+
+        const std::string package_path =
+            source_temp.path() + "/old.manotetescript";
+
+        const std::string keeper_rel = "characters/Yuki/keep.txt";
+        const std::string voice_rel = "scripts/OldStory/voices/v.ogg";
+
+        {
+            store source(source_temp.path());
+            script_document script;
+            script.id = "OldStory";
+            script.name = "OldStory";
+            script.scene_add("hall", std::nullopt);
+            script.line_add(0, "hello");
+
+            nlohmann::json manifest;
+            manifest.update({{"version", 1}});
+            manifest.update({{"script", script_to_json(script)}});
+            manifest.update({{"map", nlohmann::json::object()}});
+
+            manifest.update(
+                {{"assets", nlohmann::json::array({voice_rel, keeper_rel})}});
+
+            const std::string text = manifest.dump(4);
+
+            const std::vector<archive::entry> entries{
+                {
+                    .name = std::string(manifest_name),
+                    .bytes = manotete::tests::to_bytes(text),
+                },
+                {
+                    .name = std::string(asset_prefix) + voice_rel,
+                    .bytes = manotete::tests::to_bytes("voice"),
+                },
+                {
+                    .name = std::string(asset_prefix) + keeper_rel,
+                    .bytes = manotete::tests::to_bytes("package"),
+                },
+            };
+
+            REQUIRE(archive::write(package_path, entries));
+        }
+
+        store target(target_temp.path());
+        target.character_create();
+        REQUIRE(character_rename(target, 0, "Yuki").empty());
+        manotete::tests::write_file(target.path(keeper_rel), "local");
+
+        std::string imported_id;
+        REQUIRE(import_script(target, package_path, imported_id).ok);
+        REQUIRE(imported_id == "OldStory");
+        REQUIRE(file::exists(target.path(voice_rel)));
+
+        // The library file the old package named keeps its own content: a v1
+        // import is scripts-only now.
+        const std::string kept = file::read_text(target.path(keeper_rel));
+        REQUIRE(kept == "local");
     }
 
     SECTION("a folded duplicate name is refused before writing") {

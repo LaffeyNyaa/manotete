@@ -10,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "manotete/game/data/script.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/data/tone.h"
 

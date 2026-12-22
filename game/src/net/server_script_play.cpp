@@ -263,6 +263,12 @@ flatten_script(const server_state &state, const data::store &store,
         cast.emplace(character_data.id, &character_data);
     }
 
+    // The script's own snapshot speaks for characters the host library lost,
+    // so a line never loses its speaker, name and colour to a deletion.
+    for (const data::character &captured : script.snapshot.characters) {
+        cast.emplace(captured.id, &captured);
+    }
+
     const bool same_map =
         bound_map != nullptr && state.owner->map.id == bound_map->id;
 
@@ -555,6 +561,12 @@ script_error script_start(server_state &state, std::string_view name,
     }
 
     const data::map *bound_map = script_map(*store, *script);
+
+    // A host whose library lost the bound map still plays the script from its
+    // own captured copy, exactly like a device that imported the package.
+    if (bound_map == nullptr && script->snapshot.bound_map.has_value()) {
+        bound_map = &*script->snapshot.bound_map;
+    }
 
     std::vector<play::character> speakers;
 

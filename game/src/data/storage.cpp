@@ -19,6 +19,7 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/data/entity_paths.h"
 #include "manotete/game/data/json_fields.h"
+#include "manotete/game/data/model_json.h"
 #include "manotete/game/data/storage_json.h"
 
 namespace manotete::game::data {
@@ -211,16 +212,11 @@ void parse_presets(const json &root, character &character_data) {
 /// character level, or leaves one of its expressions without a framing of its
 /// own, reports itself repaired, because a written character.json now states
 /// the framing on every expression and nowhere else.
-bool parse_character(const std::string &directory, std::string_view dir_id,
-                     character &out, bool &repaired) {
-    const std::optional<json> document =
-        storage_detail::read_document(directory, "character.json");
-
-    if (!document) {
+bool parse_character_fields(const json &root, std::string_view dir_id,
+                            character &out, bool &repaired) {
+    if (!root.is_object()) {
         return false;
     }
-
-    const json &root = *document;
 
     out = reset_character(dir_id);
     repaired = false;
@@ -258,9 +254,8 @@ bool parse_character(const std::string &directory, std::string_view dir_id,
     parse_presets(root, character_data);
 
     if (!stored_id.empty() && stored_id != dir_id) {
-        rewrite_character_paths(character_data,
-                                {stored_id, std::string(dir_id)});
-
+        const id_pair rename{stored_id, std::string(dir_id)};
+        rewrite_character_paths(character_data, rename);
         repaired = true;
     }
 
@@ -269,6 +264,18 @@ bool parse_character(const std::string &directory, std::string_view dir_id,
     }
 
     return true;
+}
+
+bool parse_character(const std::string &directory, std::string_view dir_id,
+                     character &out, bool &repaired) {
+    const std::optional<json> document =
+        storage_detail::read_document(directory, "character.json");
+
+    if (!document) {
+        return false;
+    }
+
+    return parse_character_fields(*document, dir_id, out, repaired);
 }
 
 /// An edge waits because a scene may name an adjacency to a scene that has
@@ -377,16 +384,11 @@ void parse_musics(const json &root, map &map_data) {
     }
 }
 
-bool parse_map(const std::string &directory, std::string_view dir_id, map &out,
-               bool &repaired) {
-    const std::optional<json> document =
-        storage_detail::read_document(directory, "map.json");
-
-    if (!document) {
+bool parse_map_fields(const json &root, std::string_view dir_id, map &out,
+                      bool &repaired) {
+    if (!root.is_object()) {
         return false;
     }
-
-    const json &root = *document;
 
     out = reset_map(dir_id);
     repaired = false;
@@ -439,11 +441,24 @@ bool parse_map(const std::string &directory, std::string_view dir_id, map &out,
     }
 
     if (!stored_id.empty() && stored_id != dir_id) {
-        rewrite_map_paths(map_data, {stored_id, std::string(dir_id)});
+        const id_pair rename{stored_id, std::string(dir_id)};
+        rewrite_map_paths(map_data, rename);
         repaired = true;
     }
 
     return true;
+}
+
+bool parse_map(const std::string &directory, std::string_view dir_id, map &out,
+               bool &repaired) {
+    const std::optional<json> document =
+        storage_detail::read_document(directory, "map.json");
+
+    if (!document) {
+        return false;
+    }
+
+    return parse_map_fields(*document, dir_id, out, repaired);
 }
 } // namespace
 
@@ -542,4 +557,48 @@ std::optional<std::size_t> store::map_reload(const std::string &id) {
     items.push_back(std::move(parsed));
     return items.size() - 1;
 }
+
+namespace storage_detail {
+bool character_from_json(const json &root, std::string_view id,
+                         character &out) {
+    bool repaired = false;
+    return parse_character_fields(root, id, out, repaired);
+}
+
+bool map_from_json(const json &root, std::string_view id, map &out) {
+    bool repaired = false;
+    return parse_map_fields(root, id, out, repaired);
+}
+
+json map_document_to_json(const map &map_data) {
+    json root;
+    root.update({{"id", map_data.id}});
+    root.update({{"name", map_data.name}});
+    root.update({{"thumbnail", map_data.thumbnail}});
+    root.update({{"background", map_data.background}});
+
+    // -1 is the stored contract value for "no spawn scene".
+    root.update(
+        {{"spawn_scene", map_data.spawn_scene.value_or(no_spawn_scene_value)}});
+
+    json scenes = json::array();
+
+    std::ranges::transform(map_data.scenes, std::back_inserter(scenes),
+                           [](const scene &scene_data) {
+                               return model_json::scene_to_json(scene_data);
+                           });
+
+    root.update({{"scenes", std::move(scenes)}});
+
+    json musics = json::array();
+
+    std::ranges::transform(map_data.musics, std::back_inserter(musics),
+                           [](const music_track &music) {
+                               return model_json::music_to_json(music);
+                           });
+
+    root.update({{"musics", std::move(musics)}});
+    return root;
+}
+} // namespace storage_detail
 } // namespace manotete::game::data

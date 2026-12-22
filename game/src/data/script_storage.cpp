@@ -14,6 +14,7 @@
 #include "manotete/game/data/entity_paths.h"
 #include "manotete/game/data/json_fields.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/data/script_snapshot.h"
 #include "manotete/game/data/storage.h"
 #include "manotete/game/data/storage_json.h"
 
@@ -173,11 +174,18 @@ bool parse_script(store &data, const std::string &directory,
         }
     }
 
+    script_snapshot_load(data, script_data);
+
     if (!stored_id.empty() && stored_id != dir_id) {
         rewrite_script_voice_paths(script_data,
                                    {stored_id, std::string(dir_id)});
 
-        std::ignore = data.script_save(script_data);
+        // The snapshot sidecars carry the same folder prefix, so the repair
+        // rewrites them too instead of waiting for the next edit.
+        std::ignore = script_snapshot_write(data, script_data);
+
+        const script_document &stored = script_data;
+        std::ignore = data.script_save(stored);
     }
 
     data.scripts().push_back(std::move(script_data));

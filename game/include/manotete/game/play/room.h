@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
 #include "manotete/game/net/protocol.h"
 
 namespace manotete::game::play {

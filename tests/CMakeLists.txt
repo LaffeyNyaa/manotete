@@ -69,6 +69,7 @@ add_executable(
     src/test_scene_echo.cpp
     src/test_script_model.cpp
     src/test_script_package.cpp
+    src/test_script_snapshot.cpp
     src/test_script_voice_generation.cpp
     src/test_server_address.cpp
     src/test_server_memory.cpp

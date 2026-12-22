@@ -13,6 +13,7 @@
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/error_report.h"
+#include "manotete/game/ui/script_cast.h"
 #include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/state.h"
 
@@ -28,6 +29,28 @@ const data::map *bound_map(core::state &game) {
 
     if (script == nullptr) {
         return nullptr;
+    }
+
+    // The captured map leads while it still names the binding, so a device
+    // without the map draws the script from the snapshot; a freshly rebound
+    // script reads the new library map until its next save recaptures.
+    if (script->snapshot.bound_map.has_value()) {
+        const data::map &captured = *script->snapshot.bound_map;
+
+        if (captured.id == script->map_id) {
+            return &captured;
+        }
+
+        const auto found = std::ranges::find_if(
+            game.data->maps(), [script](const data::map &entry) {
+                return entry.id == script->map_id;
+            });
+
+        if (found != std::ranges::end(game.data->maps())) {
+            return &*found;
+        }
+
+        return &captured;
     }
 
     const auto found = std::ranges::find_if(
@@ -61,7 +84,24 @@ data::script_line *selected_line(core::state &game) {
     return &scene->lines.at(game.script_view->line_index);
 }
 
+/// The pointer may reach into the current script's snapshot, which stays put
+/// while its document does; callers read it within one frame, never across a
+/// scripts-vector edit.
 const data::character *character_by_id(core::state &game, std::string_view id) {
+    // The snapshot entry wins: a device without the character still speaks
+    // with the captured name, colour and sprites, and a library edit does not
+    // rewrite what the script saved.
+    if (const data::script_document *script = current_script(game);
+        script != nullptr) {
+        const auto captured = std::ranges::find_if(
+            script->snapshot.characters,
+            [&id](const data::character &entry) { return entry.id == id; });
+
+        if (captured != std::ranges::end(script->snapshot.characters)) {
+            return &*captured;
+        }
+    }
+
     const auto found = std::ranges::find_if(
         game.data->characters(),
         [&id](const data::character &entry) { return entry.id == id; });
@@ -118,30 +158,31 @@ void apply_actor_change(core::state &game, const speaker_field &target,
     data::script_actor &actor = line->actors.at(row);
 
     if (field == 0) {
-        const std::vector<data::character> &characters =
-            game.data->characters();
+        const std::vector<script_cast::character_choice> choices =
+            script_cast::character_choices(game);
 
-        if (index <= 0 || static_cast<std::size_t>(index) > characters.size()) {
+        if (index <= 0 || static_cast<std::size_t>(index) > choices.size()) {
             actor.character_id.clear();
             actor.expression.clear();
         } else {
-            const data::character &character =
-                characters.at(static_cast<std::size_t>(index) - 1);
+            const script_cast::character_choice &choice =
+                choices.at(static_cast<std::size_t>(index) - 1);
 
-            actor.character_id = character.id;
+            actor.character_id = choice.id;
 
-            actor.expression = character.expressions.empty()
-                                   ? std::string()
-                                   : character.expressions.front().name;
+            const std::vector<std::string> expressions =
+                script_cast::expression_choices(game, choice.id);
+
+            actor.expression =
+                expressions.empty() ? std::string() : expressions.front();
         }
     } else if (field == 1) {
-        const data::character *character =
-            character_by_id(game, actor.character_id);
+        const std::vector<std::string> expressions =
+            script_cast::expression_choices(game, actor.character_id);
 
-        if (character != nullptr && index >= 0 &&
-            static_cast<std::size_t>(index) < character->expressions.size()) {
-            actor.expression =
-                character->expressions.at(static_cast<std::size_t>(index)).name;
+        if (index >= 0 &&
+            static_cast<std::size_t>(index) < expressions.size()) {
+            actor.expression = expressions.at(static_cast<std::size_t>(index));
         } else {
             actor.expression.clear();
         }

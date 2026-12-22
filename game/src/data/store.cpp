@@ -19,7 +19,9 @@
 #include "manotete/game/data/migration.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/model_json.h"
+#include "manotete/game/data/script_snapshot.h"
 #include "manotete/game/data/storage.h"
+#include "manotete/game/data/storage_json.h"
 
 namespace manotete::game::data {
 namespace {
@@ -274,33 +276,8 @@ map &store::map_create() {
 }
 
 bool store::map_save(const map &map_data) const {
-    nlohmann::ordered_json root;
-    root.update({{"id", map_data.id}});
-    root.update({{"name", map_data.name}});
-    root.update({{"thumbnail", map_data.thumbnail}});
-    root.update({{"background", map_data.background}});
-
-    // -1 is the stored contract value for "no spawn scene".
-    root.update(
-        {{"spawn_scene", map_data.spawn_scene.value_or(no_spawn_scene_value)}});
-
-    nlohmann::ordered_json scenes = nlohmann::ordered_json::array();
-
-    std::ranges::transform(map_data.scenes, std::back_inserter(scenes),
-                           [](const scene &scene_data) {
-                               return model_json::scene_to_json(scene_data);
-                           });
-
-    root.update({{"scenes", std::move(scenes)}});
-
-    nlohmann::ordered_json musics = nlohmann::ordered_json::array();
-
-    std::ranges::transform(map_data.musics, std::back_inserter(musics),
-                           [](const music_track &music) {
-                               return model_json::music_to_json(music);
-                           });
-
-    root.update({{"musics", std::move(musics)}});
+    const nlohmann::ordered_json root =
+        storage_detail::map_document_to_json(map_data);
 
     const std::string path = engine::platform::file::join(
         {.directory = map_dir(map_data), .name = "map.json"});
@@ -443,6 +420,14 @@ script_document &store::script_create(const std::string &name) {
     created.id = name;
     created.name = name;
     return created;
+}
+
+bool store::script_save(script_document &script_data) {
+    // The snapshot merge runs before the stored document so the sidecars and
+    // the script land in step; a merge failure still saves the script itself.
+    std::ignore = script_snapshot_sync(*this, script_data);
+    const script_document &stored = script_data;
+    return script_save(stored);
 }
 
 bool store::script_save(const script_document &script_data) const {

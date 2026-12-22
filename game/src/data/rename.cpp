@@ -12,6 +12,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/naming.h"
 #include "manotete/game/data/script.h"
+#include "manotete/game/data/script_snapshot.h"
 
 namespace manotete::game::data {
 namespace {
@@ -36,15 +37,39 @@ bool save_script_renames(store &data, const id_pair &rename, bool characters) {
     bool saved = true;
 
     for (script_document &script : data.scripts()) {
-        const bool changed =
-            characters ? rewrite_script_references(script, renames, {})
-                       : rewrite_script_references(script, {}, renames);
+        bool changed = false;
+
+        if (characters) {
+            if (script_snapshot_has_character(script, rename.first)) {
+                // The folder moves first: a failed move leaves the entry and
+                // its files under the old id instead of a half-moved pair.
+                if (!script_snapshot_rename_character_folder(data, script.id,
+                                                             rename)) {
+                    saved = false;
+                    continue;
+                }
+
+                script_snapshot_rename_character(script, rename);
+                changed = true;
+            }
+
+            changed = rewrite_script_references(script, renames, {}) || changed;
+        } else {
+            script_snapshot_rename_map(script, rename);
+            changed = rewrite_script_references(script, {}, renames) || changed;
+        }
 
         if (!changed) {
             continue;
         }
 
-        saved = data.script_save(script) && saved;
+        // The sidecar documents follow the rewritten entries; the const save
+        // below covers only script.json, so a rename never re-merges the
+        // library into the snapshot.
+        std::ignore = script_snapshot_write(data, script);
+
+        const script_document &stored = script;
+        saved = data.script_save(stored) && saved;
     }
 
     return saved;
@@ -253,7 +278,12 @@ std::string_view script_rename(store &data, std::size_t index,
         [](script_document &item, const id_pair &rename) {
             rewrite_script_voice_paths(item, rename);
         },
-        [&data](const script_document &item) { return data.script_save(item); },
+        [&data](const script_document &item) {
+            // The folder move already carries the snapshot tree to its new
+            // name, so only the sidecar documents need their paths repointed.
+            std::ignore = script_snapshot_write(data, item);
+            return data.script_save(item);
+        },
         [](const id_pair &) { return true; },
         [&data, &old_id, &value] {
             rename_directory(data.path("scripts/" + value),

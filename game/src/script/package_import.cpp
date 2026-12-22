@@ -18,6 +18,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/naming.h"
 #include "manotete/game/data/script.h"
+#include "manotete/game/data/script_snapshot.h"
 #include "manotete/game/script/package.h"
 #include "manotete/game/script/package_parts.h"
 
@@ -43,17 +44,18 @@ void rollback_writes(std::vector<pending_write> &writes) {
     }
 }
 
-/// The three sub-objects a script package manifest is built from. They travel
-/// as one value because three output `json &` in a row assign a map document
-/// into the script slot without any type error.
+/// The sub-objects a script package manifest is built from. They travel as one
+/// value because three output `json &` in a row assign a map document into the
+/// script slot without any type error; a v2 manifest fills only the script.
 struct manifest_parts {
+    int version = 0;
     json script;
     json map;
     json assets;
 };
 
 /// Reads the archive and validates the manifest shape every import relies on,
-/// handing the three sub-objects out so the caller never re-checks a field.
+/// handing the sub-objects out so the caller never re-checks a field.
 bool read_package_manifest(
     const data::store &data, const std::string &package_path,
     std::vector<engine::platform::archive::entry> &entries,
@@ -105,22 +107,41 @@ bool read_package_manifest(
         return false;
     }
 
-    const auto version = manifest.find("version");
-    const auto script_json = manifest.find("script");
-    const auto map_json = manifest.find("map");
-    const auto assets_json = manifest.find("assets");
-
-    if (!manifest.is_object() || version == manifest.end() ||
-        !version->is_number() || version->get<int>() != package_version ||
-        script_json == manifest.end() || !script_json->is_object() ||
-        map_json == manifest.end() || !map_json->is_object() ||
-        assets_json == manifest.end() || !assets_json->is_array()) {
+    if (!manifest.is_object()) {
         return false;
     }
 
+    const auto version = manifest.find("version");
+    const auto script_json = manifest.find("script");
+
+    if (version == manifest.end() || !version->is_number() ||
+        script_json == manifest.end() || !script_json->is_object()) {
+        return false;
+    }
+
+    parts.version = version->get<int>();
+
+    if (parts.version != package_version &&
+        parts.version != package_version_v1) {
+        return false;
+    }
+
+    if (parts.version == package_version_v1) {
+        // A v1 manifest carries the bound map and the flat asset list; a v2
+        // one names neither, because the whole tree travels under `data/`.
+        const auto map_json = manifest.find("map");
+        const auto assets_json = manifest.find("assets");
+
+        if (map_json == manifest.end() || !map_json->is_object() ||
+            assets_json == manifest.end() || !assets_json->is_array()) {
+            return false;
+        }
+
+        parts.map = *map_json;
+        parts.assets = *assets_json;
+    }
+
     parts.script = *script_json;
-    parts.map = *map_json;
-    parts.assets = *assets_json;
 
     return true;
 }
@@ -172,8 +193,8 @@ imported_map_ids read_map_ids(const json &map_root) {
     return ids;
 }
 
-/// Collects every asset the manifest names, keeping each relative path unique
-/// and refusing one that leaves the package's own tree.
+/// Collects every asset the v1 manifest names, keeping each relative path
+/// unique and refusing one that leaves the package's own tree.
 bool collect_import_assets(
     const json &assets_root,
     std::vector<engine::platform::archive::entry> &entries,
@@ -209,6 +230,37 @@ bool collect_import_assets(
         asset_paths.push_back(relative);
 
         payloads.emplace_back(relative, std::move(asset->bytes));
+    }
+
+    return true;
+}
+
+/// Collects every `data/` entry of a v2 package as one payload; a relative
+/// path that leaves the tree fails the import instead of writing anywhere.
+bool collect_tree_payloads(
+    const std::vector<engine::platform::archive::entry> &entries,
+    std::vector<package_payload> &payloads) {
+    std::vector<std::string> seen;
+
+    for (const engine::platform::archive::entry &item : entries) {
+        const std::string_view prefix = data_prefix;
+
+        if (!item.name.starts_with(prefix)) {
+            continue;
+        }
+
+        const std::string relative = item.name.substr(prefix.size());
+
+        if (!engine::platform::archive::safe_relative(relative)) {
+            return false;
+        }
+
+        if (std::ranges::find(seen, relative) != seen.end()) {
+            continue;
+        }
+
+        seen.push_back(relative);
+        payloads.emplace_back(relative, item.bytes);
     }
 
     return true;
@@ -277,19 +329,98 @@ void adopt_import_names(data::script_document &imported,
                            new_map_id);
 }
 
-/// Writes the assets and the stored document into the staging directory; a
+/// Repoints the snapshot documents inside a v2 package's payloads, so the
+/// captured files keep pointing at the script folder they land in.
+void rewrite_snapshot_payloads(std::vector<package_payload> &payloads,
+                               const std::string &destination,
+                               const std::string &old_id) {
+    const std::string script_from = "scripts/" + old_id + "/";
+    const std::string script_to = "scripts/" + destination + "/";
+
+    const data::path_prefix_pair prefixes{
+        .from = script_from,
+        .to = script_to,
+    };
+
+    const std::string characters =
+        "scripts/" + destination + "/snapshot/characters/";
+
+    for (package_payload &payload : payloads) {
+        if (!payload.first.starts_with(characters) ||
+            !payload.first.ends_with("/character.json")) {
+            continue;
+        }
+
+        const std::size_t id_begin = characters.size();
+        const std::size_t id_end = payload.first.rfind("/character.json");
+
+        const std::string id =
+            payload.first.substr(id_begin, id_end - id_begin);
+
+        json root;
+
+        try {
+            root = json::parse(payload.second.begin(), payload.second.end());
+        } catch (const std::exception &) {
+            continue;
+        }
+
+        if (!data::script_snapshot_rewrite_character_json(root, id, prefixes)) {
+            continue;
+        }
+
+        const std::string text = root.dump(4);
+        payload.second.assign(text.begin(), text.end());
+    }
+
+    const std::string map_document =
+        "scripts/" + destination + "/snapshot/map/map.json";
+
+    for (package_payload &payload : payloads) {
+        if (payload.first != map_document) {
+            continue;
+        }
+
+        json root;
+
+        try {
+            root = json::parse(payload.second.begin(), payload.second.end());
+        } catch (const std::exception &) {
+            continue;
+        }
+
+        if (!data::script_snapshot_rewrite_map_json(root, prefixes)) {
+            continue;
+        }
+
+        const std::string text = root.dump(4);
+        payload.second.assign(text.begin(), text.end());
+    }
+}
+
+/// Stores the imported document and its assets into the staging directory; a
 /// failure leaves the caller to remove the whole directory.
 bool assemble_import(const std::string &temporary_dir,
                      const std::vector<package_payload> &payloads,
                      const data::script_document &imported,
                      const std::string &destination) {
+    bool has_document = false;
+
     for (const package_payload &payload : payloads) {
+        if (payload.first == "scripts/" + destination + "/script.json") {
+            has_document = true;
+        }
+
         if (!write_bytes(
                 engine::platform::file::join(
                     {.directory = temporary_dir, .name = payload.first}),
                 payload.second)) {
             return false;
         }
+    }
+
+    if (has_document) {
+        return true;
     }
 
     const json stored = script_to_json(imported);
@@ -310,6 +441,8 @@ bool commit_import(const data::store &data, const std::string &temporary_dir,
                    const std::string &destination) {
     std::vector<pending_write> writes;
     writes.reserve(payloads.size() + 1U);
+
+    const std::string document_rel = "scripts/" + destination + "/script.json";
 
     bool committed = true;
 
@@ -355,7 +488,12 @@ bool commit_import(const data::store &data, const std::string &temporary_dir,
         stage(payload.first);
     }
 
-    stage("scripts/" + destination + "/script.json");
+    if (std::ranges::find_if(payloads,
+                             [&document_rel](const package_payload &payload) {
+                                 return payload.first == document_rel;
+                             }) == payloads.end()) {
+        stage(document_rel);
+    }
 
     if (!committed) {
         rollback_writes(writes);
@@ -392,18 +530,39 @@ package_result stage_script_import(const data::store &data,
 
     const imported_map_ids map_ids = read_map_ids(manifest.map);
 
-    if (!map_ids.new_id.empty() && !data::name_usable(map_ids.new_id)) {
+    if (manifest.version == package_version_v1 && !map_ids.new_id.empty() &&
+        !data::name_usable(map_ids.new_id)) {
         return fail_named(engine::i18n::key::packageErrorName, map_ids.new_id);
     }
 
     std::vector<package_payload> payloads;
 
-    if (!collect_import_assets(manifest.assets, entries, payloads)) {
+    if (manifest.version == package_version) {
+        if (!collect_tree_payloads(entries, payloads)) {
+            return fail(engine::i18n::key::scriptErrorInvalidPackage);
+        }
+    } else if (!collect_import_assets(manifest.assets, entries, payloads)) {
         return fail(engine::i18n::key::scriptErrorInvalidPackage);
     }
 
-    adopt_import_names(imported, payloads, destination, map_ids.old_id,
-                       map_ids.new_id);
+    const std::string old_id = imported.id;
+
+    if (manifest.version == package_version_v1) {
+        adopt_import_names(imported, payloads, destination, map_ids.old_id,
+                           map_ids.new_id);
+
+        // A v1 package named library assets it no longer writes: they were
+        // either dead weight or a silent overwrite of this machine's own
+        // files, so everything outside the script folder is dropped.
+        const std::string keep = "scripts/" + destination + "/";
+
+        std::erase_if(payloads, [&keep](const package_payload &payload) {
+            return !payload.first.starts_with(keep);
+        });
+    } else {
+        adopt_import_names(imported, payloads, destination, {}, {});
+        rewrite_snapshot_payloads(payloads, destination, old_id);
+    }
 
     const std::string temporary_dir = engine::platform::file::join({
         .directory = data.user_dir(),
@@ -426,6 +585,10 @@ package_result stage_script_import(const data::store &data,
     }
 
     engine::platform::file::remove_tree_quiet(temporary_dir);
+
+    // The imported snapshot sidecars are already on disk at their rewritten
+    // paths, so the document leaves the import with its own cast and map.
+    data::script_snapshot_load(data, imported);
 
     document = std::move(imported);
     imported_id = destination;

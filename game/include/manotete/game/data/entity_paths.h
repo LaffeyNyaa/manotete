@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "manotete/game/data/model.h"
+#include "manotete/game/data/naming.h"
+#include "manotete/game/data/script.h"
 
 namespace manotete::game::data {
 using id_pair = std::pair<std::string, std::string>;
@@ -14,9 +16,17 @@ using id_pair = std::pair<std::string, std::string>;
 /// its new one.
 void rewrite_character_paths(character &target, const id_pair &rename);
 
+/// The prefix form of the character repoint, so a copied document can move its
+/// files between any two folders, not only a rename of its own.
+void rewrite_character_paths(character &target,
+                             const path_prefix_pair &prefixes);
+
 /// Repoints a map's stored asset paths from the pair's old folder id to its new
 /// one.
 void rewrite_map_paths(map &target, const id_pair &rename);
+
+/// The prefix form of the map repoint, matching the character one.
+void rewrite_map_paths(map &target, const path_prefix_pair &prefixes);
 
 /// Repoints a script's voice paths from the pair's old folder id to its new
 /// one.

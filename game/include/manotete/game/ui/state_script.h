@@ -14,6 +14,7 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
 #include "manotete/game/ui/dialogue.h"
 #include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/online_api_dialog.h"

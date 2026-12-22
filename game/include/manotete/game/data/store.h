@@ -91,8 +91,12 @@ class store {
     /// unique.
     script_document &script_create(const std::string &name);
 
-    /// Writes the script next to its voices; false when the file cannot be
-    /// written.
+    /// Writes the script next to its voices and merges the local state into
+    /// its snapshot; false when a file cannot be written.
+    [[nodiscard]] bool script_save(script_document &script);
+
+    /// Writes the script without touching its snapshot, for restores and
+    /// load-time repair; false when the file cannot be written.
     [[nodiscard]] bool script_save(const script_document &script) const;
 
     /// Deletes the script and its folder; false when the folder cannot be

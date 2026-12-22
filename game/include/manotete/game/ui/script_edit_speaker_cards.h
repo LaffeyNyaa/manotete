@@ -10,7 +10,7 @@
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/core/state.h"
-#include "manotete/game/data/model.h"
+#include "manotete/game/ui/script_cast.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
@@ -25,15 +25,15 @@ inline constexpr float label_column = 56.0F;
 inline constexpr float arrow_margin_tight = 2.0F;
 
 /// The cache key of a character list that opens with `first`, so the speaker
-/// menus share one recipe and a list is rebuilt only when the library, its
-/// labels or the language change.
+/// menus share one recipe and a list is rebuilt only when the merged cast,
+/// its labels or the language change.
 std::uint64_t
 character_list_key(std::string_view first,
-                   const std::vector<data::character> &characters);
+                   const std::vector<script_cast::character_choice> &choices);
 
-std::vector<std::string>
-character_list_options(std::string_view first,
-                       const std::vector<data::character> &characters);
+std::vector<std::string> character_list_options(
+    std::string_view first,
+    const std::vector<script_cast::character_choice> &choices);
 
 /// Height one speaker card occupies in the left column, including the gap the
 /// next card keeps below it.

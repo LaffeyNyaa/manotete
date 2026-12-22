@@ -21,6 +21,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/script_cast.h"
 #include "manotete/game/ui/script_edit_chrome.h"
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_edit_panels.h"
@@ -175,19 +176,20 @@ int scene_selected(core::state &game) {
 }
 
 /// The character labels of the speaker dropdown, shared with its popup and
-/// rebuilt only when the character list or the language changes.
+/// rebuilt only when the merged cast or the language changes.
 std::shared_ptr<const std::vector<std::string>>
 cached_speaker_options(script_state &view, core::state &game) {
-    const std::vector<data::character> &characters = game.data->characters();
+    const std::vector<script_cast::character_choice> choices =
+        script_cast::character_choices(game);
 
     const std::string_view first =
         engine::i18n::tr(engine::i18n::key::scriptNone);
 
-    const std::uint64_t key = character_list_key(first, characters);
+    const std::uint64_t key = character_list_key(first, choices);
 
     if (view.speaker_options == nullptr || view.speaker_options_key != key) {
         view.speaker_options = std::make_shared<const std::vector<std::string>>(
-            character_list_options(first, characters));
+            character_list_options(first, choices));
 
         view.speaker_options_key = key;
     }
@@ -200,18 +202,19 @@ int speaker_selected(core::state &game, const data::script_line *line) {
         return 0;
     }
 
-    const std::vector<data::character> &characters = game.data->characters();
+    const std::vector<script_cast::character_choice> choices =
+        script_cast::character_choices(game);
 
     const auto found = std::ranges::find_if(
-        characters, [line](const data::character &character) {
-            return character.id == line->speaker;
+        choices, [line](const script_cast::character_choice &choice) {
+            return choice.id == line->speaker;
         });
 
-    if (found == std::ranges::end(characters)) {
+    if (found == std::ranges::end(choices)) {
         return 0;
     }
 
-    return static_cast<int>(found - characters.begin()) + 1;
+    return static_cast<int>(found - choices.begin()) + 1;
 }
 
 /// The label and dropdown boxes of one props row.
@@ -359,14 +362,13 @@ void draw_speaker_row(core::state &game, frame_state &frame, const rect &view,
                 return;
             }
 
-            const std::vector<data::character> &characters =
-                game.data->characters();
+            const std::vector<script_cast::character_choice> choices =
+                script_cast::character_choices(game);
 
             current->speaker =
-                index <= 0 ||
-                        static_cast<std::size_t>(index) > characters.size()
+                index <= 0 || static_cast<std::size_t>(index) > choices.size()
                     ? std::string()
-                    : characters.at(static_cast<std::size_t>(index) - 1).id;
+                    : choices.at(static_cast<std::size_t>(index) - 1).id;
 
             save_script(game);
         },

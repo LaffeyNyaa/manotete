@@ -74,7 +74,24 @@ const data::character *speaker_character(const core::state &game,
         return nullptr;
     }
 
-    return find_character(*game.data, speaker_of(line));
+    const std::string speaker = speaker_of(line);
+
+    // The script's own snapshot speaks first, so a device without the
+    // character still synthesizes from the captured sample and terms.
+    if (const data::script_document *script = active_script(game);
+        script != nullptr) {
+        const auto captured =
+            std::ranges::find_if(script->snapshot.characters,
+                                 [&speaker](const data::character &entry) {
+                                     return entry.id == speaker;
+                                 });
+
+        if (captured != std::ranges::end(script->snapshot.characters)) {
+            return &*captured;
+        }
+    }
+
+    return find_character(*game.data, speaker);
 }
 
 bool line_can_generate(const core::state &game, const data::script_line &line) {

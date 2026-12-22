@@ -12,6 +12,7 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/data/entity_paths.h"
 #include "manotete/game/data/naming.h"
+#include "manotete/game/data/script_snapshot.h"
 
 namespace manotete::game::data {
 namespace {
@@ -224,7 +225,8 @@ bool apply_renames(std::vector<entity> &items,
 bool rename_character(store &data, character &item,
                       const std::string &desired) {
     if (item.id != desired) {
-        rewrite_character_paths(item, {item.id, desired});
+        const id_pair rename{item.id, desired};
+        rewrite_character_paths(item, rename);
         item.id = desired;
     }
 
@@ -234,7 +236,8 @@ bool rename_character(store &data, character &item,
 
 bool rename_map(store &data, map &item, const std::string &desired) {
     if (item.id != desired) {
-        rewrite_map_paths(item, {item.id, desired});
+        const id_pair rename{item.id, desired};
+        rewrite_map_paths(item, rename);
         item.id = desired;
     }
 
@@ -243,7 +246,9 @@ bool rename_map(store &data, map &item, const std::string &desired) {
 }
 
 /// A script persists when either its own name moved or a character or map it
-/// references did.
+/// references did. The snapshot follows the same renames, moving its captured
+/// character folders before their documents, so a failed move keeps the entry
+/// and its files together under the old id.
 bool rename_script(store &data, script_document &item,
                    const std::string &desired,
                    const std::vector<id_pair> &character_changes,
@@ -251,7 +256,30 @@ bool rename_script(store &data, script_document &item,
     const bool references =
         rewrite_script_references(item, character_changes, map_changes);
 
-    if (!references && !name_dirty(item, desired)) {
+    bool snapshot_moved = false;
+
+    for (const id_pair &pair : character_changes) {
+        if (!script_snapshot_has_character(item, pair.first)) {
+            continue;
+        }
+
+        if (!script_snapshot_rename_character_folder(data, desired, pair)) {
+            return false;
+        }
+
+        script_snapshot_rename_character(item, pair);
+        snapshot_moved = true;
+    }
+
+    for (const id_pair &pair : map_changes) {
+        const bool held = item.snapshot.bound_map.has_value() &&
+                          item.snapshot.bound_map->id == pair.first;
+
+        script_snapshot_rename_map(item, pair);
+        snapshot_moved = snapshot_moved || held;
+    }
+
+    if (!references && !snapshot_moved && !name_dirty(item, desired)) {
         return true;
     }
 
@@ -261,7 +289,14 @@ bool rename_script(store &data, script_document &item,
     }
 
     item.name = desired;
-    return data.script_save(item);
+
+    // The sidecar documents follow the rewritten paths; the const save below
+    // covers only script.json, so a migration must not re-merge the library
+    // into the snapshot either.
+    std::ignore = script_snapshot_write(data, item);
+
+    const script_document &stored = item;
+    return data.script_save(stored);
 }
 } // namespace
 

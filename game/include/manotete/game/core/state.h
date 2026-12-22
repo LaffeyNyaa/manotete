@@ -23,6 +23,7 @@
 #include "manotete/game/core/controller.h"
 #include "manotete/game/core/settings.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/ui/about.h"
 #include "manotete/game/ui/screen.h"

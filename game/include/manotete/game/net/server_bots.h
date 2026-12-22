@@ -14,6 +14,7 @@
 #include "manotete/engine/online/chat.h"
 #include "manotete/engine/online/chat_client.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
 #include "manotete/game/net/bot_brain.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/room.h"

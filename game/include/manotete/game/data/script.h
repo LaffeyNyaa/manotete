@@ -8,10 +8,25 @@
 #include <string_view>
 #include <vector>
 
+#include "manotete/game/data/model.h"
 #include "manotete/game/data/tone.h"
 
 namespace manotete::game::data {
 class store;
+
+/// The character and map state a script captured when it last saved. A
+/// receiving device plays the script from this snapshot even without the
+/// matching library entries, and a library edit never removes what the
+/// snapshot already holds.
+struct script_snapshot {
+    /// The captured speaking characters, keyed by the library ids they were
+    /// mirrored from.
+    std::vector<character> characters;
+
+    /// The captured bound map; empty while the script binds no map or none
+    /// could be captured.
+    std::optional<map> bound_map;
+};
 
 /// Speaking characters one dialogue can hold.
 inline constexpr std::size_t script_actor_limit = 3;
@@ -70,6 +85,10 @@ struct script_document {
     std::string name;
     std::string map_id;
     std::vector<script_scene_entry> scenes;
+
+    /// The snapshot the script resolves its cast and bound map from before
+    /// falling back to the library; synced on save, never cleared by one.
+    script_snapshot snapshot;
 
     /// Adds a scene bound to a map scene index; an empty index leaves the
     /// entry unbound. Returns the new entry's index.

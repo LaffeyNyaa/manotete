@@ -25,6 +25,7 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/recording/capture_journal.h"

@@ -18,9 +18,21 @@
 namespace manotete::game::script {
 using json = nlohmann::ordered_json;
 
-inline constexpr int package_version = 1;
+/// Version 2 packages carry the script's own folder tree, snapshot sidecars
+/// included, under `data/`; version 1 packages carried a flat asset list.
+inline constexpr int package_version = 2;
+
+/// The manifest version a v1 package declares, kept for reading old packages.
+inline constexpr int package_version_v1 = 1;
+
 inline constexpr std::string_view manifest_name = "manifest.json";
+
+/// The entry prefix a v1 package keeps its asset list under, kept for reading
+/// old packages; version 2 entries live under `data/` instead.
 inline constexpr std::string_view asset_prefix = "assets/";
+
+/// The entry prefix every version 2 payload sits under.
+inline constexpr std::string_view data_prefix = "data/";
 
 /// One file an import replaces, kept so a later failure can restore it or
 /// delete a file that did not exist before.

@@ -384,6 +384,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/data/package_shared.cpp
     game/src/data/rename.cpp
     game/src/data/script.cpp
+    game/src/data/script_snapshot.cpp
     game/src/data/script_storage.cpp
     game/src/data/storage.cpp
     game/src/data/store.cpp
@@ -575,6 +576,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/scene_edit_adjacent.cpp
     game/src/ui/scene_adjacency.cpp
     game/src/ui/script_assets.cpp
+    game/src/ui/script_cast.cpp
     game/src/ui/script_edit.cpp
     game/src/ui/script_edit_panels.cpp
     game/src/ui/script_edit_bars.cpp

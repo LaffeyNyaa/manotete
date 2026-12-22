@@ -11,6 +11,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/core/state.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
 #include "manotete/game/script/package.h"
 #include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/state.h"

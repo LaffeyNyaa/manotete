@@ -448,8 +448,25 @@ room_snapshot_result build_room_snapshot(const room_snapshot_source &source,
     }
 
     const data::script_document &script = *found;
+
+    // The script's own snapshot fills the gaps the packer's library leaves: a
+    // character the library lost and a bound map it never had travel inside
+    // the script, with their files under the script's snapshot folder.
+    std::vector<data::character> cast = source.characters;
+
+    for (const data::character &captured : script.snapshot.characters) {
+        if (find_character(cast, captured.id) == nullptr) {
+            cast.push_back(captured);
+        }
+    }
+
     const data::map *bound_map = find_bound_map(source.maps, script.map_id);
-    const std::span<const data::character> characters{source.characters};
+
+    if (bound_map == nullptr && script.snapshot.bound_map.has_value()) {
+        bound_map = &*script.snapshot.bound_map;
+    }
+
+    const std::span<const data::character> characters{cast};
 
     snapshot_writer writer;
 

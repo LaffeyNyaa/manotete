@@ -19,6 +19,7 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/card_surface.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/script_cast.h"
 #include "manotete/game/ui/script_edit_chrome.h"
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_edit_panels.h"
@@ -27,31 +28,32 @@
 namespace manotete::game::ui::script_edit {
 std::uint64_t
 character_list_key(std::string_view first,
-                   const std::vector<data::character> &characters) {
+                   const std::vector<script_cast::character_choice> &choices) {
     std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
 
     key = engine::core::fnv1a(first, key);
 
     return std::accumulate(
-        characters.begin(), characters.end(), key,
-        [](std::uint64_t value, const data::character &character) {
-            return engine::core::fnv1a(
-                character.name, engine::core::fnv1a(character.id, value));
+        choices.begin(), choices.end(), key,
+        [](std::uint64_t value, const script_cast::character_choice &choice) {
+            return engine::core::fnv1a(choice.name,
+                                       engine::core::fnv1a(choice.id, value));
         });
 }
 
-std::vector<std::string>
-character_list_options(std::string_view first,
-                       const std::vector<data::character> &characters) {
+std::vector<std::string> character_list_options(
+    std::string_view first,
+    const std::vector<script_cast::character_choice> &choices) {
     std::vector<std::string> options;
 
-    options.reserve(characters.size() + 1);
+    options.reserve(choices.size() + 1);
 
     options.emplace_back(first);
 
-    std::ranges::transform(
-        characters, std::back_inserter(options),
-        [](const data::character &character) { return character.name; });
+    std::ranges::transform(choices, std::back_inserter(options),
+                           [](const script_cast::character_choice &choice) {
+                               return choice.name;
+                           });
 
     return options;
 }
@@ -94,17 +96,18 @@ float actor_card_height() {
 
 const std::vector<std::string> &actor_character_options(script_state &view,
                                                         core::state &game) {
-    const std::vector<data::character> &characters = game.data->characters();
+    const std::vector<script_cast::character_choice> choices =
+        script_cast::character_choices(game);
 
     const std::string_view first =
         engine::i18n::tr(engine::i18n::key::scriptSelectCharacter);
 
-    const std::uint64_t key = character_list_key(first, characters);
+    const std::uint64_t key = character_list_key(first, choices);
 
     script_actor_options &lists = view.actor_options;
 
     if (lists.characters.empty() || lists.characters_key != key) {
-        lists.characters = character_list_options(first, characters);
+        lists.characters = character_list_options(first, choices);
         lists.characters_key = key;
     }
 
@@ -150,22 +153,25 @@ const std::vector<std::string> &actor_position_options(script_state &view,
 }
 
 const std::vector<std::string> &
-actor_expression_options(script_state &view, const data::character *character) {
+actor_expression_options(script_state &view, core::state &game,
+                         std::string_view character_id) {
     script_actor_options &lists = view.actor_options;
 
-    if (character == nullptr) {
+    if (character_id.empty()) {
         return lists.no_expressions;
     }
 
+    std::vector<std::string> names =
+        script_cast::expression_choices(game, character_id);
+
     std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
 
-    key = engine::core::fnv1a(character->id, key);
+    key = engine::core::fnv1a(character_id, key);
 
-    key = std::accumulate(
-        character->expressions.begin(), character->expressions.end(), key,
-        [](std::uint64_t value, const data::expression &expression) {
-            return engine::core::fnv1a(expression.name, value);
-        });
+    key = std::accumulate(names.begin(), names.end(), key,
+                          [](std::uint64_t value, const std::string &name) {
+                              return engine::core::fnv1a(name, value);
+                          });
 
     for (const auto &entry : lists.expressions) {
         if (entry.first == key) {
@@ -173,24 +179,16 @@ actor_expression_options(script_state &view, const data::character *character) {
         }
     }
 
-    std::vector<std::string> options;
-
-    options.reserve(character->expressions.size());
-
-    std::ranges::transform(
-        character->expressions, std::back_inserter(options),
-        [](const data::expression &expression) { return expression.name; });
-
     if (lists.expressions.size() < actor_expression_cache_limit) {
         lists.expressions.reserve(actor_expression_cache_limit);
-        lists.expressions.emplace_back(key, std::move(options));
+        lists.expressions.emplace_back(key, std::move(names));
         return lists.expressions.back().second;
     }
 
     const std::size_t replaced = lists.expression_turn;
 
     lists.expressions.at(replaced).first = key;
-    lists.expressions.at(replaced).second = std::move(options);
+    lists.expressions.at(replaced).second = std::move(names);
     lists.expression_turn = (replaced + 1) % actor_expression_cache_limit;
 
     return lists.expressions.at(replaced).second;
@@ -217,24 +215,24 @@ int actor_field_selected(core::state &game, script_state &state,
     expressions = nullptr;
 
     if (field == 0) {
-        const std::vector<data::character> &characters =
-            game.data->characters();
+        const std::vector<script_cast::character_choice> choices =
+            script_cast::character_choices(game);
 
         const auto found = std::ranges::find_if(
-            characters, [&actor](const data::character &character) {
-                return character.id == actor.character_id;
+            choices, [&actor](const script_cast::character_choice &choice) {
+                return choice.id == actor.character_id;
             });
 
-        if (found == std::ranges::end(characters)) {
+        if (found == std::ranges::end(choices)) {
             return 0;
         }
 
-        return static_cast<int>(found - characters.begin()) + 1;
+        return static_cast<int>(found - choices.begin()) + 1;
     }
 
     if (field == 1) {
-        expressions = &actor_expression_options(
-            state, character_by_id(game, actor.character_id));
+        expressions =
+            &actor_expression_options(state, game, actor.character_id);
 
         int selected = 0;
 
