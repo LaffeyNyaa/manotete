@@ -44,6 +44,7 @@
 
 namespace manotete::game::net {
 using json = nlohmann::ordered_json;
+
 struct session::impl {
     session_context context;
     play::room_view room_view;
@@ -449,36 +450,65 @@ session::~session() {
 }
 
 session_context &session::context() { return impl_->context; }
+
 const session_context &session::context() const { return impl_->context; }
+
 play::room_view &session::room_view() { return impl_->room_view; }
+
 const play::room_view &session::room_view() const { return impl_->room_view; }
+
 play::room &session::room() { return impl_->room_view.data(); }
+
 const play::room &session::room() const { return impl_->room_view.data(); }
 
 session_boot &session::boot() { return impl_->boot; }
+
 const session_boot &session::boot() const { return impl_->boot; }
+
 session_resources &session::resources() { return impl_->resources; }
+
 const session_resources &session::resources() const { return impl_->resources; }
+
 session_voice &session::voice() { return impl_->voice; }
+
 const session_voice &session::voice() const { return impl_->voice; }
+
 session_bots &session::bots() { return impl_->bots; }
+
 const session_bots &session::bots() const { return impl_->bots; }
+
 session_scripts &session::scripts() { return impl_->scripts; }
+
 const session_scripts &session::scripts() const { return impl_->scripts; }
+
 session_loading &session::loading() { return impl_->loading; }
+
 const session_loading &session::loading() const { return impl_->loading; }
+
 session_messages &session::messages() { return impl_->messages; }
+
 const session_messages &session::messages() const { return impl_->messages; }
+
 session_commands &session::commands() { return impl_->commands; }
+
 const session_commands &session::commands() const { return impl_->commands; }
+
 session_room &session::room_ops() { return impl_->room_ops; }
+
 const session_room &session::room_ops() const { return impl_->room_ops; }
+
 session_net &session::net_ops() { return impl_->net_ops; }
+
 const session_net &session::net_ops() const { return impl_->net_ops; }
+
 session_downloads &session::downloads() { return impl_->downloads; }
+
 const session_downloads &session::downloads() const { return impl_->downloads; }
+
 session_load &session::load() { return impl_->load; }
+
 const session_load &session::load() const { return impl_->load; }
+
 class voice_prep &session::voice_prep() { return impl_->voice_prep; }
 
 const class voice_prep &session::voice_prep() const {

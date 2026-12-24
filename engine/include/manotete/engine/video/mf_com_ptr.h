@@ -6,6 +6,7 @@ namespace manotete::engine::video::video_detail {
 template <typename interface_type> class mf_com_ptr {
   public:
     mf_com_ptr() = default;
+
     ~mf_com_ptr() { reset(); }
 
     mf_com_ptr(const mf_com_ptr &) = delete;

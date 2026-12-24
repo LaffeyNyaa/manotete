@@ -43,9 +43,11 @@ const float &play_menus::menu_rows_width() const {
 }
 
 fade &play_menus::menus() { return impl_->menus; }
+
 const fade &play_menus::menus() const { return impl_->menus; }
 
 bool &play_menus::move_menu_open() { return impl_->move_menu_open; }
+
 const bool &play_menus::move_menu_open() const { return impl_->move_menu_open; }
 
 bool &play_menus::stand_menu_open() { return impl_->stand_menu_open; }
@@ -61,6 +63,7 @@ const bool &play_menus::expression_menu_open() const {
 }
 
 bool &play_menus::tone_menu_open() { return impl_->tone_menu_open; }
+
 const bool &play_menus::tone_menu_open() const { return impl_->tone_menu_open; }
 
 bool &play_menus::preset_menu_open() { return impl_->preset_menu_open; }

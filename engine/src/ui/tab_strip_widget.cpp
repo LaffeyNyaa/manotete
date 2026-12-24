@@ -16,6 +16,7 @@
 
 namespace manotete::engine::ui {
 using namespace widget_detail;
+
 struct tab_strip_widget::impl {
     class frame *frame;
     surface_painter *painter;

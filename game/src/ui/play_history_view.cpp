@@ -31,6 +31,7 @@ const std::uint32_t &play_history_view::history_voice_utterance() const {
 }
 
 fade &play_history_view::history() { return impl_->history; }
+
 const fade &play_history_view::history() const { return impl_->history; }
 
 bool &play_history_view::history_open() { return impl_->history_open; }

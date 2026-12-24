@@ -52,6 +52,7 @@ struct server_catalog::impl {
 };
 
 server_catalog::server_catalog() : impl_(std::make_unique<impl>()) {}
+
 server_catalog::~server_catalog() = default;
 
 std::vector<server_catalog_entry> &server_catalog::catalog() {

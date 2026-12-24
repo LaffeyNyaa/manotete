@@ -140,6 +140,7 @@ const server_packet_io &server_state_accessors::packet_io_component() const {
 }
 
 session *&server_state_accessors::owner() { return impl_->owner; }
+
 session *const &server_state_accessors::owner() const { return impl_->owner; }
 
 std::vector<server_catalog_entry> &server_state_accessors::catalog() {

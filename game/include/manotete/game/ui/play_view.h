@@ -25,13 +25,16 @@
 namespace manotete::game::core {
 class game;
 }
+
 namespace manotete::engine::ui {
 class frame;
 }
+
 namespace manotete::game::net {
 struct bot_info;
 class session;
 } // namespace manotete::game::net
+
 namespace manotete::game::play {
 struct history_line;
 struct player;

@@ -15,6 +15,7 @@
 
 namespace manotete::game::recording {
 using recorder_detail::recorder_io;
+
 namespace {
 using fields = json_fields;
 

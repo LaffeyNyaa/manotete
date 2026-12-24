@@ -39,15 +39,18 @@ struct walk_state {
     std::vector<std::string> files;
     std::vector<std::string> pending;
 };
+
 struct library_hit {
     engine::core::sha256_digest digest;
     std::string path;
 };
+
 struct library_sink {
     std::mutex mutex;
     std::vector<library_hit> done;
     bool finished = false;
 };
+
 struct library_index_io {
     static SDL_EnumerationResult SDLCALL
     walk_entry(void *userdata, [[maybe_unused]] const char *directory,

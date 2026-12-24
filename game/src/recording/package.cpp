@@ -36,6 +36,7 @@ using archive_entry = engine::platform::archive::entry;
 using engine::platform::file::file_io;
 constexpr std::size_t manifest_limit = std::size_t{1} << 20U;
 constexpr std::uint64_t max_package_bytes = 512ULL * 1024ULL * 1024ULL;
+
 struct temp_file {
     temp_file() = default;
 
@@ -63,6 +64,7 @@ struct temp_file {
     /// file, and only a commit step hands the path over before that.
     std::string file_path;
 };
+
 struct temp_directory {
     explicit temp_directory(std::string path) : dir_path(std::move(path)) {}
 
@@ -446,10 +448,12 @@ struct entry_result {
     std::string recording;
     std::string error;
 };
+
 struct extract_result {
     std::string target;
     std::string error;
 };
+
 struct package_io2 {
     static bool read_import_entries(const std::string &source,
                                     temp_file &temporary,

@@ -20,6 +20,7 @@
 
 namespace manotete::engine::ui {
 using namespace widget_detail;
+
 struct text_field_widget::impl {
     class frame *frame;
     surface_painter *painter;

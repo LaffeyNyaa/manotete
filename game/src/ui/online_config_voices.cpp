@@ -23,6 +23,7 @@
 namespace manotete::game::ui::online_config_fields::voices_detail {
 namespace {
 struct voice_call;
+
 struct online_config_voices_local {
 
     static void submit_voice_job(core::game &game,

@@ -249,6 +249,7 @@ struct form_helpers {
     /// cancel.
     static bool dialog_cancelled(frame &frame, bool cancel_button);
 };
+
 struct dropdown_detail {
     /// Keeps a stored selection inside the option range, resetting it to the
     /// first option when it does not fit.

@@ -41,6 +41,7 @@ session_messages_room::session_messages_room(session &owner)
 session_messages_room::~session_messages_room() = default;
 
 namespace {} // namespace
+
 [[nodiscard]] std::string
 session_messages_room::script_asset_path(std::string_view rel) const {
     [[maybe_unused]] auto &session_ = *impl_->session_;

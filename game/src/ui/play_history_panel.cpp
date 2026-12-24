@@ -86,6 +86,7 @@ struct history_notices {
     std::string_view voice;
     std::string_view text_voice;
 };
+
 namespace {
 /// Measures one history row: its blocks, annotation and wrapped heights.
 struct play_history_panel_local {

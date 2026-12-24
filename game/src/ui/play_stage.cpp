@@ -97,6 +97,7 @@ const std::optional<int> &play_stage::stage_scene() const {
 }
 
 stage_image &play_stage::background() { return impl_->background; }
+
 const stage_image &play_stage::background() const { return impl_->background; }
 
 stage_image &play_stage::script_background() {
@@ -108,9 +109,11 @@ const stage_image &play_stage::script_background() const {
 }
 
 hud_metrics &play_stage::hud() { return impl_->hud; }
+
 const hud_metrics &play_stage::hud() const { return impl_->hud; }
 
 bool &play_stage::hud_measured() { return impl_->hud_measured; }
+
 const bool &play_stage::hud_measured() const { return impl_->hud_measured; }
 
 void play_stage::advance_script_actors(float dt) {

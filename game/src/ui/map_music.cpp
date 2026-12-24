@@ -60,6 +60,7 @@ struct music_modal_layout {
     rect close_box;
 };
 struct button_pair;
+
 struct map_music_local {
     static void toggle_music_preview(core::game &game, std::size_t index);
     static void delete_music_track(core::game &game, std::size_t index);

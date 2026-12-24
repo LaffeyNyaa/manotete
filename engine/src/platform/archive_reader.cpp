@@ -54,6 +54,7 @@ struct zip_file_reader {
     ~zip_file_reader() = default;
 
     [[nodiscard]] bool valid() const { return opened; }
+
     [[nodiscard]] std::uint64_t size() const { return file_size; }
 
     bool seek(std::uint64_t position) {

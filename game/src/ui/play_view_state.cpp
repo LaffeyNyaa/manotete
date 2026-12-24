@@ -72,9 +72,13 @@ using script_actor_array =
 } // namespace
 
 play_stage &play_view::stage() { return impl_->stage; }
+
 const play_stage &play_view::stage() const { return impl_->stage; }
+
 play_bots_view &play_view::bots_view() { return impl_->bots_view; }
+
 const play_bots_view &play_view::bots_view() const { return impl_->bots_view; }
+
 play_history_view &play_view::history_view() { return impl_->history_view; }
 
 const play_history_view &play_view::history_view() const {
@@ -94,6 +98,7 @@ const play_script_panel &play_view::script_panel() const {
 }
 
 play_menus &play_view::menu_view() { return impl_->menu_view; }
+
 const play_menus &play_view::menu_view() const { return impl_->menu_view; }
 
 std::uint64_t &play_view::notice_cursor() {
@@ -235,7 +240,9 @@ const std::string &play_view::voice_status_next() const {
 }
 
 std::string &play_view::chat() { return impl_->chat; }
+
 const std::string &play_view::chat() const { return impl_->chat; }
+
 std::string &play_view::admin_password() { return impl_->admin_password; }
 
 const std::string &play_view::admin_password() const {
@@ -263,9 +270,13 @@ const std::string &play_view::expression_label() const {
 }
 
 std::string &play_view::tone_label() { return impl_->tone_label; }
+
 const std::string &play_view::tone_label() const { return impl_->tone_label; }
+
 std::string &play_view::send_label() { return impl_->send_label; }
+
 const std::string &play_view::send_label() const { return impl_->send_label; }
+
 std::string &play_view::elided_label() { return impl_->elided_label; }
 
 const std::string &play_view::elided_label() const {
@@ -273,6 +284,7 @@ const std::string &play_view::elided_label() const {
 }
 
 sprite_map &play_view::sprites() { return impl_->stage.sprites(); }
+
 const sprite_map &play_view::sprites() const { return impl_->stage.sprites(); }
 
 play_stage_snapshot &play_view::stage_snapshot() {
@@ -378,6 +390,7 @@ const float &play_view::menu_rows_width() const {
 }
 
 data::tts_tone &play_view::tone() { return impl_->tone; }
+
 const data::tts_tone &play_view::tone() const { return impl_->tone; }
 
 std::uint32_t &play_view::dialog_generation() {
@@ -427,25 +440,45 @@ const stage_image &play_view::script_background() const {
 }
 
 fade &play_view::history() { return impl_->history_view.history(); }
+
 const fade &play_view::history() const { return impl_->history_view.history(); }
+
 fade &play_view::characters() { return impl_->characters; }
+
 const fade &play_view::characters() const { return impl_->characters; }
+
 fade &play_view::server() { return impl_->server; }
+
 const fade &play_view::server() const { return impl_->server; }
+
 fade &play_view::admin() { return impl_->admin; }
+
 const fade &play_view::admin() const { return impl_->admin; }
+
 fade &play_view::admin_login() { return impl_->admin_login; }
+
 const fade &play_view::admin_login() const { return impl_->admin_login; }
+
 fade &play_view::kick() { return impl_->kick; }
+
 const fade &play_view::kick() const { return impl_->kick; }
+
 fade &play_view::bots() { return impl_->bots; }
+
 const fade &play_view::bots() const { return impl_->bots; }
+
 fade &play_view::bots_add() { return impl_->bots_add; }
+
 const fade &play_view::bots_add() const { return impl_->bots_add; }
+
 fade &play_view::broadcast() { return impl_->broadcast; }
+
 const fade &play_view::broadcast() const { return impl_->broadcast; }
+
 fade &play_view::script() { return impl_->script_panel.script(); }
+
 const fade &play_view::script() const { return impl_->script_panel.script(); }
+
 fade &play_view::script_add() { return impl_->script_panel.script_add(); }
 
 const fade &play_view::script_add() const {
@@ -459,7 +492,9 @@ const fade &play_view::script_delete() const {
 }
 
 fade &play_view::menus() { return impl_->menu_view.menus(); }
+
 const fade &play_view::menus() const { return impl_->menu_view.menus(); }
+
 fade &play_view::voice_status() { return impl_->script_panel.voice_status(); }
 
 const fade &play_view::voice_status() const {
@@ -473,6 +508,7 @@ const fade &play_view::moderation_notice() const {
 }
 
 hud_metrics &play_view::hud() { return impl_->stage.hud(); }
+
 const hud_metrics &play_view::hud() const { return impl_->stage.hud(); }
 
 bool &play_view::script_dropdown_open() {
@@ -544,7 +580,9 @@ const bool &play_view::voice_status_swapping() const {
 }
 
 bool &play_view::login_was_open() { return impl_->login_was_open; }
+
 const bool &play_view::login_was_open() const { return impl_->login_was_open; }
+
 bool &play_view::hud_measured() { return impl_->stage.hud_measured(); }
 
 const bool &play_view::hud_measured() const {
@@ -560,6 +598,7 @@ const bool &play_view::bots_add_pending() const {
 }
 
 std::string &play_view::ping_text() { return impl_->ping_text; }
+
 const std::string &play_view::ping_text() const { return impl_->ping_text; }
 
 bool play_view::history_open() const {
@@ -573,25 +612,45 @@ void play_view::close_history_open() {
 }
 
 bool play_view::characters_open() const { return impl_->characters_open; }
+
 bool &play_view::characters_open() { return impl_->characters_open; }
+
 void play_view::close_characters_open() { impl_->characters_open = false; }
+
 bool play_view::server_open() const { return impl_->server_open; }
+
 bool &play_view::server_open() { return impl_->server_open; }
+
 void play_view::close_server_open() { impl_->server_open = false; }
+
 bool play_view::admin_open() const { return impl_->admin_open; }
+
 bool &play_view::admin_open() { return impl_->admin_open; }
+
 void play_view::close_admin_open() { impl_->admin_open = false; }
+
 bool play_view::admin_modal_open() const { return impl_->admin_modal_open; }
+
 bool &play_view::admin_modal_open() { return impl_->admin_modal_open; }
+
 void play_view::close_admin_modal_open() { impl_->admin_modal_open = false; }
+
 bool play_view::kick_modal_open() const { return impl_->kick_modal_open; }
+
 bool &play_view::kick_modal_open() { return impl_->kick_modal_open; }
+
 void play_view::close_kick_modal_open() { impl_->kick_modal_open = false; }
+
 bool play_view::bots_open() const { return impl_->bots_open; }
+
 bool &play_view::bots_open() { return impl_->bots_open; }
+
 void play_view::close_bots_open() { impl_->bots_open = false; }
+
 bool play_view::bots_add_open() const { return impl_->bots_add_open; }
+
 bool &play_view::bots_add_open() { return impl_->bots_add_open; }
+
 void play_view::close_bots_add_open() { impl_->bots_add_open = false; }
 
 bool play_view::broadcast_modal_open() const {

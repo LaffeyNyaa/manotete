@@ -85,6 +85,7 @@ struct bar_fade {
 /// fill and label, so this binds the dialog's look to it and hands over the
 /// localized percentage the export dialog shows.
 struct progress_state;
+
 struct script_export_progress_local {
     static void faded_progress_bar(frame &frame, const rect &box,
                                    const bar_fade &fade);

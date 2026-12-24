@@ -45,6 +45,7 @@ struct server_scripts::impl {
 };
 
 server_scripts::server_scripts() : impl_(std::make_unique<impl>()) {}
+
 server_scripts::~server_scripts() = default;
 
 std::vector<server_script> &server_scripts::scripts() { return impl_->scripts; }

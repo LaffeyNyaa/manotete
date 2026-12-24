@@ -42,6 +42,7 @@ struct online_row_fit;
 struct online_row_inputs;
 struct button_fit;
 struct online_row_ids;
+
 struct script_voice_panel_local {
 
     static void draw_voice_buttons(core::game &game, frame &frame,

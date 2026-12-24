@@ -25,11 +25,13 @@ constexpr double import_min_seconds = 5.0;
 constexpr double import_max_seconds = 60.0;
 constexpr int import_min_rate = 16000;
 constexpr float import_quality = 90.0F;
+
 struct voice_rules {
     bool check_size = false;
     bool check_duration = false;
     bool check_rate = false;
 };
+
 struct import_media_io {
     static bool commit_import(const std::string &staged,
                               const std::string &target) {

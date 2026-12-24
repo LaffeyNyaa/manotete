@@ -37,6 +37,7 @@ constexpr std::size_t snapshot_manifest_bytes = 64ULL * 1024ULL;
 constexpr std::size_t snapshot_eocd_search_bytes = 22U + 65535U;
 constexpr std::size_t snapshot_max_entries = 4096;
 constexpr std::uint64_t snapshot_max_total_bytes = 256ULL * 1024ULL * 1024ULL;
+
 struct snapshot_member {
     std::string rel;
     const std::vector<std::uint8_t> *bytes = nullptr;

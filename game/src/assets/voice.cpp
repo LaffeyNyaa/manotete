@@ -28,6 +28,7 @@ struct worker_unit {
     std::string speaker_path;
     engine::inference::bridge *model = nullptr;
 };
+
 struct voice_io {
     static bool holds(voice_detail::voice_runtime &runtime,
                       const std::string &path) {

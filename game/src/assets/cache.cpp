@@ -32,6 +32,7 @@ constexpr std::uint32_t uploads_per_frame = 4;
 constexpr std::uint64_t upload_budget_us = 4000;
 constexpr std::uint8_t max_attempts = 3;
 constexpr std::uint64_t retry_ms = 500;
+
 struct asset_entry {
     engine::gpu::texture_id texture = engine::gpu::texture_none;
     std::uint8_t attempts = 0;
@@ -39,6 +40,7 @@ struct asset_entry {
     std::uint64_t retry_ticks = 0;
     std::uint32_t serial = 0;
 };
+
 struct path_hash {
     using is_transparent = void;
 
@@ -46,12 +48,14 @@ struct path_hash {
         return std::hash<std::string_view>{}(path);
     }
 };
+
 struct asset_job {
     std::string path;
     std::uint32_t serial = 0;
     engine::media::image image;
     bool ok = false;
 };
+
 using asset_job_ptr = std::shared_ptr<asset_job>;
 
 bool queued_matches(const asset_entry *entry, const asset_job &job) {

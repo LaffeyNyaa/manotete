@@ -44,6 +44,7 @@ constexpr std::string_view snapshot_offer_prefix = "room-scripts/snapshots/";
 constexpr std::string_view script_catalog_root = "room-scripts/";
 constexpr std::string_view snapshot_archive_suffix = ".zip";
 constexpr std::uint64_t snapshot_timeout_ms = 60000;
+
 struct server_script_room_io {
     static void run_snapshot_submission(
         server_state *room, const script_snapshot_job &job,

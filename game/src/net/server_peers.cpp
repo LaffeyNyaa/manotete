@@ -11,6 +11,7 @@ struct server_peers::impl {
 };
 
 server_peers::server_peers() : impl_(std::make_unique<impl>()) {}
+
 server_peers::~server_peers() = default;
 
 std::vector<server_peer> &server_peers::peers() { return impl_->peers; }

@@ -15,6 +15,7 @@ namespace manotete::inference {
 namespace gpu {
 class device;
 }
+
 namespace text {
 class tokenizer;
 }

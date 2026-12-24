@@ -13,6 +13,7 @@
 
 namespace manotete::engine::ui {
 using namespace widget_detail;
+
 namespace {
 float approach_value(float value, float target, float step) {
     if (value == target) {

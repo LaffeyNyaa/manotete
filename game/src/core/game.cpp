@@ -399,23 +399,39 @@ void game::close_served_room(std::string_view reason_key) {
 }
 
 screen_router &game::screens() { return impl_->screens; }
+
 const screen_router &game::screens() const { return impl_->screens; }
+
 dialog_host &game::dialogs() { return impl_->dialogs; }
+
 const dialog_host &game::dialogs() const { return impl_->dialogs; }
+
 package_flow &game::packages() { return impl_->packages; }
+
 const package_flow &game::packages() const { return impl_->packages; }
+
 menu_backdrop &game::backdrop() { return impl_->backdrop; }
+
 const menu_backdrop &game::backdrop() const { return impl_->backdrop; }
+
 recording_flow &game::recordings() { return impl_->recordings; }
+
 const recording_flow &game::recordings() const { return impl_->recordings; }
+
 lobby_form &game::lobby() { return impl_->lobby; }
+
 const lobby_form &game::lobby() const { return impl_->lobby; }
 
 engine::platform::app *game::app() const { return impl_->app; }
+
 engine::gpu::renderer *game::gpu() const { return impl_->gpu; }
+
 engine::ui::context *game::ui() const { return impl_->ui; }
+
 engine::media::audio *game::audio() const { return impl_->audio; }
+
 assets::cache *game::assets() const { return impl_->assets.get(); }
+
 data::store *game::data() const { return impl_->data.get(); }
 
 play::music_arbitrator *game::music_arbitrator() const {
@@ -423,6 +439,7 @@ play::music_arbitrator *game::music_arbitrator() const {
 }
 
 play::music_director *game::music() const { return impl_->music.get(); }
+
 net::session *game::session() const { return impl_->session.get(); }
 
 void game::set_server_browser(std::unique_ptr<net::server_browser> value) {
@@ -519,6 +536,7 @@ ui::settings_state *game::settings_view() const {
 }
 
 ui::join_state *game::join_view() const { return impl_->join_view.get(); }
+
 ui::new_game_state *game::new_view() const { return impl_->new_view.get(); }
 
 ui::role_select_state *game::role_view() const {
@@ -534,8 +552,11 @@ ui::character_state *game::character_view() const {
 }
 
 ui::map_state *game::map_view() const { return impl_->map_view.get(); }
+
 ui::scene_state *game::scene_view() const { return impl_->scene_view.get(); }
+
 ui::script_state *game::script_view() const { return impl_->script_view.get(); }
+
 ui::play_view *game::play_view() const { return impl_->play_view.get(); }
 
 void game::set_play_view(std::unique_ptr<ui::play_view> value) {
@@ -561,9 +582,13 @@ void game::set_script_view(std::unique_ptr<ui::script_state> value) {
 }
 
 struct settings &game::settings() { return impl_->settings; }
+
 const struct settings &game::settings() const { return impl_->settings; }
+
 const std::string &game::settings_path() const { return impl_->settings_path; }
+
 const std::string &game::version() const { return impl_->version; }
+
 ui::about_state &game::about() { return impl_->about; }
 
 character_editor_state &game::character_editor() {
@@ -571,6 +596,7 @@ character_editor_state &game::character_editor() {
 }
 
 map_editor_state &game::map_editor() { return impl_->map_editor; }
+
 script_editor_state &game::script_editor() { return impl_->script_editor; }
 
 const script_editor_state &game::script_editor() const {
@@ -586,8 +612,11 @@ std::unordered_map<engine::ui::widget_id, std::string> &game::field_texts() {
 }
 
 std::size_t &game::delete_index() { return impl_->delete_index; }
+
 delete_kind &game::delete_type() { return impl_->delete_type; }
+
 bool &game::delete_confirm_open() { return impl_->delete_confirm_open; }
+
 bool game::delete_confirm_open() const { return impl_->delete_confirm_open; }
 
 float &game::return_menu_confirm_alpha() {
@@ -599,7 +628,9 @@ bool &game::return_menu_confirm_open() {
 }
 
 float &game::import_phase() { return impl_->import_phase; }
+
 bool &game::language_changed() { return impl_->language_changed; }
+
 bool &game::translation_available() { return impl_->translation_available; }
 
 bool game::translation_available() const {
@@ -613,8 +644,11 @@ std::uint64_t &game::fps_window_start_ns() {
 }
 
 std::uint64_t &game::last_frame_ns() { return impl_->last_frame_ns; }
+
 float &game::fps() { return impl_->fps; }
+
 std::uint32_t &game::fps_frame_count() { return impl_->fps_frame_count; }
+
 engine::gpu::texture_id &game::github_icon() { return impl_->github_icon; }
 
 std::optional<std::size_t>

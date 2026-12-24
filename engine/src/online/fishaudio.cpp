@@ -77,6 +77,7 @@ struct fishaudio_client::impl {
 };
 
 fishaudio_client::fishaudio_client() : impl_(std::make_unique<impl>()) {}
+
 fishaudio_client::~fishaudio_client() = default;
 
 bool fishaudio_client::tts_stream(

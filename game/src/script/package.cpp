@@ -37,6 +37,7 @@ struct tree_walk {
     std::string directory;
     std::string base;
 };
+
 struct package_io {
     static void collect_tree(const tree_walk &walk,
                              std::vector<std::string> &out) {

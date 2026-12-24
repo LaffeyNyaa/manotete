@@ -30,6 +30,7 @@
 namespace manotete::game::ui {
 namespace {
 struct server_row_labels;
+
 struct lobby_list_local {
     static void open_delete_dialog(core::game &game, join_state &view);
     static void join_selected(core::game &game, join_state &view);

@@ -27,6 +27,7 @@
 namespace manotete::game::ui::script_edit {
 namespace {
 struct stage_target;
+
 struct script_edit_stage_draw_local {
     static std::vector<stage_target>
     collect_stage_targets(core::game &game, script_state &state,

@@ -61,6 +61,7 @@ void ui::editor_host::draw_color_channels(frame &frame, character_state &view,
                                           const rect &control,
                                           float top) const {
     core::game &game = owner();
+
     struct channel {
         std::array<char, 4> *buffer = nullptr;
         std::uint8_t *value = nullptr;

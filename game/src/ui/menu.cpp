@@ -34,6 +34,7 @@
 namespace manotete::game::ui {
 namespace {
 struct menu_entry;
+
 struct menu_local {
     static void enter_settings(core::game &game);
     static void enter_about(core::game &game);

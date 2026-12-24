@@ -31,6 +31,7 @@ struct store_restore_io {
                                 const std::vector<script_document> &scripts,
                                 const std::vector<std::size_t> &affected);
 };
+
 /// A display name claimed for an entity and the id exempt from the clash
 /// check; bundled so a swapped pair cannot compile.
 struct name_claim {

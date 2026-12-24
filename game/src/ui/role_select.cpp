@@ -31,6 +31,7 @@
 namespace manotete::game::ui {
 namespace {
 struct role_select_boxes;
+
 struct role_select_local {
     static image role_image(core::game &game, const net::playable_role &role);
     static void claim(core::game &game, const net::playable_role &role);

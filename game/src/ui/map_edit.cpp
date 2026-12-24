@@ -43,6 +43,7 @@ namespace {
 struct canvas_hover;
 struct canvas_boxes;
 struct canvas_pointer;
+
 struct map_edit_local {
 
     static bool sync_canvas_assets(core::game &game, frame &frame,

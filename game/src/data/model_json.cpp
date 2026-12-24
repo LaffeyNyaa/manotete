@@ -13,6 +13,7 @@
 
 namespace manotete::game::data {
 using json = model_json::json;
+
 namespace {
 using fields = json_field_reader;
 

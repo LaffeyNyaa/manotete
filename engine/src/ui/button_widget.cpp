@@ -12,6 +12,7 @@
 
 namespace manotete::engine::ui {
 using namespace widget_detail;
+
 struct button_widget::impl {
     class frame *frame;
     surface_painter *painter;

@@ -11,6 +11,7 @@
 
 namespace manotete::engine::ui {
 class frame;
+
 /// Shared editing rules for the single-line field and the multi-line area:
 /// caret clamping, selection, deletion, insertion and clipboard access.
 class text_edit_buffer {

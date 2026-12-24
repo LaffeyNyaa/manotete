@@ -44,6 +44,7 @@ struct server_bots::impl {
 };
 
 server_bots::server_bots() : impl_(std::make_unique<impl>()) {}
+
 server_bots::~server_bots() = default;
 
 std::vector<server_bot> &server_bots::bots() { return impl_->bots; }

@@ -30,6 +30,7 @@ namespace manotete::game::ui::script_edit {
 namespace {
 struct actor_field_place;
 struct speaker_card_style;
+
 struct script_edit_columns_actors_local {
 
     static int

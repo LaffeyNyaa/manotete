@@ -20,6 +20,7 @@
 namespace manotete::game::script {
 namespace {
 using fields = data::json_field_reader;
+
 struct package_json_io {
     static void read_line(const json &line_item, data::script_document &result,
                           int scene_index, data::script_scene_entry &entry) {

@@ -52,6 +52,7 @@ bool notice_live(const play_notice &notice) {
 
 /// Frame-drawing and state-mutating helpers for the play notices module.
 struct notice_measure;
+
 struct play_notices_local {
     static void advance_notice(play_notice &notice, float dt);
     static void limit_notices(std::vector<play_notice> &notices);

@@ -26,6 +26,7 @@ namespace manotete::game::ui {
 namespace {
 struct footer_place;
 struct presets_modal_metrics;
+
 struct character_edit_presets_modal_local {
 
     static void draw_presets_body(core::game &game, frame &frame,

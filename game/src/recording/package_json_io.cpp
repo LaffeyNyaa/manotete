@@ -18,6 +18,7 @@ namespace manotete::game::recording {
 namespace {
 namespace fs = std::filesystem;
 using json = nlohmann::ordered_json;
+
 struct package_json_io_io {
     static bool fail(std::string *error, std::string_view key) {
         if (error != nullptr) {

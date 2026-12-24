@@ -722,8 +722,12 @@ void recorder::capture_script_line(const net::message_script_line &line,
 }
 
 void recorder::update() { impl_->update(); }
+
 void recorder::finish() { impl_->finish(); }
+
 bool recorder::finished() const { return impl_->finished(); }
+
 bool recorder::failed() const { return impl_->failed(); }
+
 const std::string &recorder::directory() const { return impl_->directory(); }
 } // namespace manotete::game::recording

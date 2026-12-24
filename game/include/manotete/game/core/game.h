@@ -65,6 +65,7 @@ class script_work_host;
 class voice_preview;
 
 struct recording_manager_state;
+
 namespace script_voice {
 struct job_manager;
 } // namespace script_voice

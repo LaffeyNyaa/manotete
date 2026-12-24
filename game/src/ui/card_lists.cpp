@@ -32,6 +32,7 @@
 namespace manotete::game::ui {
 namespace {
 struct card_list_spec;
+
 struct card_lists_local {
     static void enter_character_edit(core::game &game, std::size_t index);
     static void enter_map_edit(core::game &game, std::size_t index);

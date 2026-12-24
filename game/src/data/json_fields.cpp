@@ -8,6 +8,7 @@
 
 namespace manotete::game::data {
 using json = json_field_reader::json;
+
 namespace {
 /// The integer as a wide signed value, saturating rather than folding an
 /// unsigned number past the sign bit into a negative one.

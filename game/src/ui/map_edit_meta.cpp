@@ -30,6 +30,7 @@
 namespace manotete::game::ui {
 namespace {
 struct meta_heights;
+
 struct map_edit_meta_local {
 
     static void commit_map_name(core::game &game, map_state &view,

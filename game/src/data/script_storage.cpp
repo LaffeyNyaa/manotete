@@ -20,6 +20,7 @@
 namespace manotete::game::data {
 namespace {
 using json = nlohmann::ordered_json;
+
 struct script_storage_io {
     static bool parse_script(store &data, const std::string &directory,
                              std::string_view name);
@@ -31,6 +32,7 @@ struct script_storage_io {
     static void parse_script_scene(const json &scene_item,
                                    script_document &script_data);
 };
+
 using fields = json_field_reader;
 
 script_document reset_script(std::string_view id) {

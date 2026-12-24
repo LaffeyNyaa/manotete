@@ -15,6 +15,7 @@ struct server_roles::impl {
 };
 
 server_roles::server_roles() : impl_(std::make_unique<impl>()) {}
+
 server_roles::~server_roles() = default;
 
 std::array<std::uint64_t, max_scenes> &server_roles::cooldown_until() {
@@ -61,6 +62,7 @@ struct server_voice::impl {
 };
 
 server_voice::server_voice() : impl_(std::make_unique<impl>()) {}
+
 server_voice::~server_voice() = default;
 
 std::uint32_t &server_voice::next_preset_utterance() {

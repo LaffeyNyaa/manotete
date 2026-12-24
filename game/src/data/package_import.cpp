@@ -76,6 +76,7 @@ struct entity_slot {
     std::string_view category;
     std::string_view entity_file;
 };
+
 struct staging_plan {
     std::string from_root;
     std::string to_root;

@@ -38,6 +38,7 @@ session_messages_catalog::session_messages_catalog(session &owner)
 session_messages_catalog::~session_messages_catalog() = default;
 
 namespace {} // namespace
+
 void session_messages_catalog::resolve_catalog_entry(
     const message_catalog_entry &entry) {
     [[maybe_unused]] auto &session_ = *impl_->session_;

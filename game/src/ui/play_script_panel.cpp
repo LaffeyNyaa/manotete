@@ -174,9 +174,11 @@ const float &play_script_panel::script_refresh_delay() const {
 }
 
 fade &play_script_panel::script() { return impl_->script; }
+
 const fade &play_script_panel::script() const { return impl_->script; }
 
 fade &play_script_panel::script_add() { return impl_->script_add; }
+
 const fade &play_script_panel::script_add() const { return impl_->script_add; }
 
 fade &play_script_panel::script_delete() { return impl_->script_delete; }

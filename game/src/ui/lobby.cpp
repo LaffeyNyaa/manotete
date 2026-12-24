@@ -30,6 +30,7 @@
 namespace manotete::game::ui {
 namespace {
 enum class join_variant : std::uint8_t;
+
 struct lobby_local {
 
     static void draw_failed(core::game &game, join_state &view,

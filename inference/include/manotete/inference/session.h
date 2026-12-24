@@ -13,6 +13,7 @@ inline constexpr std::size_t translation_compute_bytes =
 namespace text {
 class tokenizer;
 }
+
 namespace translate {
 class translator;
 }

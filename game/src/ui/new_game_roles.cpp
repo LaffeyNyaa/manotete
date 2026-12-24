@@ -27,6 +27,7 @@
 namespace manotete::game::ui {
 namespace {
 struct role_row_layout;
+
 struct new_game_roles_local {
 
     static const data::character *find_character(core::game &game,

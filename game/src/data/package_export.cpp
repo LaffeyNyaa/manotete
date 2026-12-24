@@ -36,6 +36,7 @@ struct package_identity {
     std::string id;
     std::string name;
 };
+
 struct package_export_io {
     static void add_asset(std::vector<std::string> &paths,
                           const std::string &relative) {

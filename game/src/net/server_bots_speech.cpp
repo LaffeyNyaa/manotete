@@ -30,6 +30,7 @@ namespace {
 constexpr std::uint64_t bot_trigger_jitter_min_ms = 1000;
 constexpr std::uint64_t bot_trigger_jitter_max_ms = 3000;
 constexpr std::size_t bot_log_preview_bytes = 120;
+
 struct trigger_jitter_source {
     static trigger_jitter_source &instance() {
         static trigger_jitter_source instance;
@@ -43,6 +44,7 @@ struct trigger_jitter_source {
 
     std::mt19937_64 generator{std::random_device{}()};
 };
+
 struct server_bots_speech_io1 {
     static void bot_schedule_call(server_bot &bot, std::uint64_t trigger_at) {
         if (bot.next_call_ticks == 0) {

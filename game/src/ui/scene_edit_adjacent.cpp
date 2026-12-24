@@ -42,6 +42,7 @@ struct adjacent_panel_layout {
 struct adjacent_face;
 struct adjacent_row_result;
 struct adjacent_row_widths;
+
 struct scene_edit_adjacent_local {
     static void confirm_adjacent_dialog(core::game &game, scene_state &view);
 

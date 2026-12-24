@@ -31,6 +31,7 @@ struct server_packet_io::impl {
 };
 
 server_packet_io::server_packet_io() : impl_(std::make_unique<impl>()) {}
+
 server_packet_io::~server_packet_io() = default;
 
 std::vector<std::uint8_t> &server_packet_io::download_buffer() {

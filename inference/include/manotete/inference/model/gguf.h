@@ -65,6 +65,7 @@ enum class ggml_type : std::uint8_t {
 // NOLINTBEGIN(cppcoreguidelines-pro-type-union-access)
 struct gguf_value {
     gguf_type type = gguf_type::Uint8;
+
     union {
         std::uint8_t u8;
         std::int8_t i8;
@@ -78,6 +79,7 @@ struct gguf_value {
         std::int64_t i64;
         double f64;
     } scalar = {};
+
     // NOLINTEND(cppcoreguidelines-pro-type-union-access)
     gguf_type elem_type = gguf_type::Uint8;
     std::string string;

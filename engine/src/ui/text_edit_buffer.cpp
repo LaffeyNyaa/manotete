@@ -20,6 +20,7 @@
 namespace manotete::engine::ui {
 struct text_edit_buffer::impl {
     class frame *owner;
+
     explicit impl(class frame &target) : owner(&target) {}
 };
 

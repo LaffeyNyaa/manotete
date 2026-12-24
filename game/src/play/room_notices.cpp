@@ -19,6 +19,7 @@ struct room_notices_io {
                                      std::span<const player> members,
                                      std::optional<std::int32_t> local_scene);
 };
+
 constexpr std::size_t notice_queue_limit = 64;
 
 /// The name a notice uses: a character when the member plays one, the player

@@ -140,6 +140,7 @@ class audio {
             return to_pcm16(source);
         }
     };
+
     audio();
     ~audio();
     audio(const audio &) = delete;

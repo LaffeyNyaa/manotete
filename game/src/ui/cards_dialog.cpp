@@ -44,6 +44,7 @@ struct body_fade {
 
 /// Frame-drawing and state-mutating helpers for the cards dialog module.
 struct dialog_copy;
+
 struct cards_dialog_local {
     static float dialog_panel_height(frame &frame, std::string_view text);
 

@@ -21,6 +21,7 @@
 namespace manotete::game::ui {
 namespace {
 struct preset_voice_boxes;
+
 struct character_edit_presets_modal_detail_local {
 
     static void draw_preset_voice_buttons(core::game &game, frame &frame,
