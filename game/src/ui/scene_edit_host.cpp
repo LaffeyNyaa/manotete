@@ -53,6 +53,8 @@ void ui::editor_host::draw_scene_edit() const {
         guard.emplace(frame);
     }
 
+    handle_scene_edit_navigation(game, frame, view, editor, blocking);
+
     frame.surfaces().panel_surface(
         layout.panel,
         {.face = engine::ui::theme::panel, .line = engine::ui::theme::border});

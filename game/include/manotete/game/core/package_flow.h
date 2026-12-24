@@ -123,7 +123,7 @@ class package_flow {
     /// @throws std::bad_alloc when applying the result allocates.
     void poll_script_package();
 
-    /// Releases worker-owned jobs before the worker pools are joined.
+    /// Releases worker-owned jobs once the worker pools have been joined.
     /// @throws std::bad_alloc or std::runtime_error on job teardown.
     void shutdown();
 

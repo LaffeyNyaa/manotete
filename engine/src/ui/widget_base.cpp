@@ -38,19 +38,6 @@ float widget_base::approach_select(widget_state &state, bool selected,
     return state.select;
 }
 
-void widget_base::approach_bar(widget_state &state, bool hot,
-                               bool dragging) const {
-    frame_.approach(state.bar_hover, {
-                                         .target = hot ? 1.0F : 0.0F,
-                                         .speed = widget_detail::hover_speed,
-                                     });
-
-    frame_.approach(state.bar_drag, {
-                                        .target = dragging ? 1.0F : 0.0F,
-                                        .speed = widget_detail::hover_speed,
-                                    });
-}
-
 bool widget_base::pressable(widget_id id, const rect &box, widget_state &state,
                             bool enabled) {
     if (!state.enabled_known) {

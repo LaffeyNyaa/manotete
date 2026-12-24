@@ -27,7 +27,6 @@ namespace {
 struct play_local {
     static void open_return_menu_confirmation(core::game &game, frame &frame);
 
-    static void close_return_menu_confirmation(core::game &game);
     static void leave_play(core::game &game);
 
     static void draw_return_menu_confirmation(core::game &game, frame &frame,
@@ -86,15 +85,6 @@ void play_local::open_return_menu_confirmation(core::game &game, frame &frame) {
     game.return_menu_confirm_open() = true;
     frame.focus().set_focus_id(0);
     frame.focus().clear_text_focus();
-}
-
-/// Drops the confirmation without waiting for its fade: every path that leaves
-/// the play screen ends here, so a half faded panel cannot reappear over the
-/// next recording the player opens.
-/// @param game Game services supplying state, settings and engine handles.
-void play_local::close_return_menu_confirmation(core::game &game) {
-    game.return_menu_confirm_open() = false;
-    game.return_menu_confirm_alpha() = 0.0F;
 }
 
 void play_local::clear_text_focus(frame &frame) {
@@ -158,7 +148,7 @@ void play_local::draw_return_menu_confirmation(core::game &game, frame &frame,
     }
 
     if (action == card_dialog_action::Confirm) {
-        play_local::close_return_menu_confirmation(game);
+        play_view::close_return_menu_confirmation(game);
         play_local::clear_text_focus(frame);
         play_local::leave_play(game);
     } else if (action == card_dialog_action::Cancel) {
@@ -185,7 +175,7 @@ void play_local::handle_play_keys(core::game &game, frame &frame,
 
         if (game.return_menu_confirm_open() &&
             play_local::consume_enter(frame)) {
-            play_local::close_return_menu_confirmation(game);
+            play_view::close_return_menu_confirmation(game);
             play_local::clear_text_focus(frame);
             play_local::leave_play(game);
         }
@@ -200,6 +190,34 @@ void play_local::handle_play_keys(core::game &game, frame &frame,
     }
 }
 } // namespace
+
+/// Drops the confirmation without waiting for its fade: every path that leaves
+/// the play screen ends here, so a half faded panel cannot reappear over the
+/// next recording the player opens.
+/// @param game Game services supplying state, settings and engine handles.
+void play_view::close_return_menu_confirmation(core::game &game) {
+    game.return_menu_confirm_open() = false;
+    game.return_menu_confirm_alpha() = 0.0F;
+}
+
+void play_view::draw_play_loading(frame &frame) {
+    frame.surfaces().draw().fill(frame.metrics().viewport(),
+                                 engine::ui::theme::backdrop);
+
+    screen_helpers::label(
+        frame,
+        {
+            .x = 0.0F,
+            .y = (static_cast<float>(frame.metrics().dp_height()) * 0.5F) -
+                 20.0F,
+            .w = static_cast<float>(frame.metrics().dp_width()),
+            .h = 40.0F,
+        },
+        engine::i18n::tr(engine::i18n::key::loadingTitle), 20,
+        engine::ui::theme::secondary, engine::ui::text_align::Center);
+
+    frame.focus().set_blocked(true);
+}
 
 void play_view::send_play_chat(core::game &game) {
     play_view &state = *this;
@@ -235,7 +253,7 @@ void play_view::begin_play_frame(core::game &game, frame &frame) {
         play::room_driver *driver =
             active != nullptr ? active->as_room_driver() : nullptr;
 
-        if (driver != nullptr && room_admin) {
+        if (driver != nullptr && driver->script_available() && room_admin) {
             state.script_open() = true;
         }
     }

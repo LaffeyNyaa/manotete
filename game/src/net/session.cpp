@@ -97,6 +97,14 @@ constexpr std::uint64_t thumbnail_grace_ms = 10000;
 void session::send_ready() {
     impl_->context.ready_sent = true;
     impl_->context.loading_step = loading_phase::Wait;
+
+    impl_->context.wait_reason = accept_wait::None;
+    impl_->context.wait_player = 0;
+    impl_->context.wait_missing = 0;
+    impl_->context.wait_status_received = false;
+
+    const std::uint32_t empty = 0;
+    client_send(msg::Ready, &empty, sizeof(empty));
 }
 
 void session::try_send_join() {

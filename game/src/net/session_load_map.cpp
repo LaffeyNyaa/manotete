@@ -230,7 +230,7 @@ bool session_load_map::map_load() {
     // -1 is the wire and old-save contract value for "no spawn scene".
     std::int32_t spawn_scene = data::no_spawn_scene_value;
 
-    fields::read_int(root, "spawn_scene", spawn_scene);
+    fields::read_numeric_int(root, "spawn_scene", spawn_scene);
 
     if (spawn_scene >= 0) {
         ctx.room->map.spawn_scene = spawn_scene;

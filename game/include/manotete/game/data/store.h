@@ -135,10 +135,6 @@ class store {
     static std::string_view script_rename(store &data, std::size_t index,
                                           std::string_view name);
 
-    static void restore_scripts(store &data,
-                                const std::vector<script_document> &scripts,
-                                const std::vector<std::size_t> &indices);
-
   private:
     struct impl;
     std::unique_ptr<impl> impl_;

@@ -36,8 +36,8 @@ constexpr float broadcast_modal_width = 460.0F;
 constexpr float broadcast_modal_height = 184.0F;
 } // namespace
 
-/// Computes the kick dialog's height, list box and column widths from the
-/// listed players and viewport.
+/// Computes the kick dialog's height, listed player count, row extent and
+/// button width from the room and viewport.
 /// @param frame Current UI frame whose surface draws the widgets.
 /// @param room Room state providing players, roles and history.
 /// @throws std::bad_alloc when drawing, formatting or allocating state.
@@ -62,16 +62,6 @@ kick_modal_layout play_view::layout_kick_modal(frame &frame,
         .footer_gap = modal_footer_gap,
     });
 
-    const rect list_box{
-        .x = 0.0F,
-        .y = modal.list_y,
-        .w = 0.0F,
-        .h = modal.list_height,
-    };
-
-    const float content_width =
-        engine::ui::widget_detail::scroll_content_width(list_box, rows_height);
-
     const std::string_view kick_label =
         engine::i18n::tr(engine::i18n::key::adminKickPlayer);
 
@@ -82,27 +72,17 @@ kick_modal_layout play_view::layout_kick_modal(frame &frame,
                             text_align::Left, 0.0F)) +
         ((kick_button_padding + engine::ui::theme::stroke) * 2.0F);
 
-    // The action column never shrinks under the button it holds: a narrow
-    // panel pays for it out of the text columns, which elide.
-    const float action_width = std::max(kick_width, content_width * 0.16F);
-
-    const std::array<float, 4> widths = player_table_columns({
-        .row = content_width,
-        .action = action_width,
-        .include_action = true,
-    });
-
     return {
         .modal = modal,
         .listed = listed,
         .rows_height = rows_height,
         .top = 0.0F,
-        .list_box = list_box,
+        .list_box = {},
         .head = {},
         .footer = {},
-        .content_width = content_width,
+        .content_width = 0.0F,
         .kick_width = kick_width,
-        .widths = widths,
+        .widths = {},
     };
 }
 
@@ -285,8 +265,27 @@ void play_view::draw_kick_modal(core::game &game, frame &frame, bool open) {
     const rect area = shell.content();
 
     layout.top = area.y + table_gap;
-    layout.list_box.x = area.x;
-    layout.list_box.w = area.w;
+
+    layout.list_box = {
+        .x = area.x,
+        .y = layout.top + table_row_height,
+        .w = area.w,
+        .h = layout.modal.list_height,
+    };
+
+    layout.content_width = engine::ui::widget_detail::scroll_content_width(
+        layout.list_box, layout.rows_height);
+
+    // The action column never shrinks under the button it holds: a narrow
+    // panel pays for it out of the text columns, which elide.
+    const float action_width =
+        std::max(layout.kick_width, layout.content_width * 0.16F);
+
+    layout.widths = player_table_columns({
+        .row = layout.content_width,
+        .action = action_width,
+        .include_action = true,
+    });
 
     layout.head = {
         .x = area.x,
@@ -297,7 +296,7 @@ void play_view::draw_kick_modal(core::game &game, frame &frame, bool open) {
 
     layout.footer = {
         .x = area.x,
-        .y = area.y + layout.modal.footer_top,
+        .y = layout.list_box.bottom() + modal_footer_gap,
         .w = area.w,
         .h = engine::ui::theme::modal_footer_height,
     };

@@ -82,8 +82,16 @@ struct bigram {
     std::int32_t rank;
 };
 
-/// Work space for one word, kept across calls so merges stop reallocating.
+/// Work space for one word, kept per thread across calls so merges stop
+/// reallocating.
 struct encode_scratch {
+    /// Returns this thread's workspace so concurrent encodes never share its
+    /// buffers.
+    static encode_scratch &instance() {
+        thread_local encode_scratch scratch;
+        return scratch;
+    }
+
     std::vector<char> encoded;
     std::vector<std::uint64_t> symbol_offsets;
     std::vector<symbol> symbols;
@@ -288,7 +296,6 @@ struct vocab_state::impl {
     std::vector<char> merge_arena;
     std::vector<merge_entry> merge_table;
     std::vector<std::uint32_t> special_ids;
-    encode_scratch scratch;
 
     void table_insert(const token_entry &entry) {
         const std::uint64_t mask = vocab_table.size() - 1;
@@ -532,7 +539,8 @@ struct vocab_state::impl {
     }
 
     /// Queues the merge of two neighbouring symbols the model actually knows.
-    void push_merge(std::uint64_t left, std::uint64_t right) {
+    void push_merge(encode_scratch &scratch, std::uint64_t left,
+                    std::uint64_t right) const {
         const symbol &a = scratch.symbols.at(left);
         const symbol &b = scratch.symbols.at(right);
 
@@ -560,7 +568,7 @@ struct vocab_state::impl {
 
     /// Applies merges in rank order. A queued bigram can go stale while earlier
     /// merges run, so its bounds are re-checked before the list is rewritten.
-    void apply_merges() {
+    void apply_merges(encode_scratch &scratch) const {
         while (!scratch.heap.empty()) {
             const bigram pair = scratch.pop();
             symbol &left = scratch.symbols.at(pair.left);
@@ -580,16 +588,19 @@ struct vocab_state::impl {
             }
 
             if (left.prev >= 0) {
-                push_merge(static_cast<std::uint64_t>(left.prev), pair.left);
+                push_merge(scratch, static_cast<std::uint64_t>(left.prev),
+                           pair.left);
             }
 
             if (left.next >= 0) {
-                push_merge(pair.left, static_cast<std::uint64_t>(left.next));
+                push_merge(scratch, pair.left,
+                           static_cast<std::uint64_t>(left.next));
             }
         }
     }
 
-    void emit_tokens(std::vector<std::uint32_t> &out) const {
+    void emit_tokens(encode_scratch &scratch,
+                     std::vector<std::uint32_t> &out) const {
         for (const symbol &sym : scratch.symbols) {
             if (sym.end == sym.start) {
                 continue;
@@ -619,15 +630,16 @@ struct vocab_state::impl {
     }
 
     void encode_word(std::string_view text, const text_window &word,
-                     std::vector<std::uint32_t> &out) {
+                     std::vector<std::uint32_t> &out) const {
+        encode_scratch &scratch = encode_scratch::instance();
         scratch.build_symbols(text, word);
 
         for (std::uint64_t i = 1; i < scratch.symbols.size(); i++) {
-            push_merge(i - 1, i);
+            push_merge(scratch, i - 1, i);
         }
 
-        apply_merges();
-        emit_tokens(out);
+        apply_merges(scratch);
+        emit_tokens(scratch, out);
     }
 
     void append_piece(std::uint32_t id, bool special, std::string &out) const {

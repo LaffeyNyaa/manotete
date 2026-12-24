@@ -1,8 +1,10 @@
 #include "manotete/game/core/dialog_host.h"
 
+#include <exception>
 #include <format>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -69,7 +71,28 @@ struct dialog_host::impl {
     dialog_kind dialog_type = dialog_kind::None;
     bool error_open = false;
 
-    explicit impl(game &owner_ref) : owner(&owner_ref) {}
+    explicit impl(game &owner_ref)
+        : owner(&owner_ref), dialog_mutex(SDL_CreateMutex()) {
+        if (dialog_mutex == nullptr) {
+            const char *error = SDL_GetError();
+
+            throw std::runtime_error(
+                std::string("failed to create dialog mutex: ") +
+                (error != nullptr ? error : ""));
+        }
+    }
+
+    ~impl() {
+        if (dialog_mutex != nullptr) {
+            SDL_DestroyMutex(dialog_mutex);
+            dialog_mutex = nullptr;
+        }
+    }
+
+    impl(const impl &) = delete;
+    impl &operator=(const impl &) = delete;
+    impl(impl &&) = delete;
+    impl &operator=(impl &&) = delete;
 
     void set_dialog_filter(const dialog_filter_source &source) {
         dialog_filter_name.assign(engine::i18n::tr(source.name_key));
@@ -91,6 +114,29 @@ struct dialog_host::impl {
         return true;
     }
 
+    void release_dialog() {
+        SDL_LockMutex(dialog_mutex);
+        dialog_type = dialog_kind::None;
+        dialog_path.clear();
+        SDL_UnlockMutex(dialog_mutex);
+    }
+
+    bool prepare_dialog(dialog_kind kind, std::string_view filter_key,
+                        std::string_view pattern) {
+        if (!begin_dialog(kind)) {
+            return false;
+        }
+
+        try {
+            set_dialog_filter({.name_key = filter_key, .pattern = pattern});
+        } catch (...) {
+            release_dialog();
+            throw;
+        }
+
+        return true;
+    }
+
     static void SDLCALL dialog_callback(void *userdata,
                                         const char *const *filelist,
                                         int filter) {
@@ -105,10 +151,16 @@ struct dialog_host::impl {
 
         SDL_LockMutex(self->dialog_mutex);
 
-        if (failed || *filelist == nullptr) {
+        if (failed || *filelist == nullptr || **filelist == '\0') {
             self->dialog_type = dialog_kind::None;
+            self->dialog_path.clear();
         } else {
-            self->dialog_path = *filelist;
+            try {
+                self->dialog_path.assign(*filelist);
+            } catch (...) {
+                self->dialog_type = dialog_kind::None;
+                self->dialog_path.clear();
+            }
         }
 
         SDL_UnlockMutex(self->dialog_mutex);
@@ -119,8 +171,13 @@ struct dialog_host::impl {
             const char *error = SDL_GetError();
 
             if (error != nullptr && *error != '\0') {
-                engine::core::log_warning(engine::i18n::key::logDialogFailed,
-                                          error);
+                try {
+                    engine::core::log_warning(
+                        engine::i18n::key::logDialogFailed, error);
+                } catch (...) {
+                    [[maybe_unused]] const std::exception_ptr ignored =
+                        std::current_exception();
+                }
             }
         }
     }
@@ -140,11 +197,15 @@ struct dialog_host::impl {
         dialog_kind kind = dialog_kind::None;
         SDL_LockMutex(dialog_mutex);
 
-        if (!dialog_path.empty()) {
-            path = std::move(dialog_path);
+        if (dialog_type != dialog_kind::None) {
+            if (!dialog_path.empty()) {
+                path = std::move(dialog_path);
+                dialog_path.clear();
+                kind = dialog_type;
+                dialog_type = dialog_kind::None;
+            }
+        } else {
             dialog_path.clear();
-            kind = dialog_type;
-            dialog_type = dialog_kind::None;
         }
 
         SDL_UnlockMutex(dialog_mutex);
@@ -189,11 +250,9 @@ struct dialog_host::impl {
 
     void open_dialog(dialog_kind kind, std::string_view filter_key,
                      std::string_view pattern) {
-        if (!begin_dialog(kind)) {
+        if (!prepare_dialog(kind, filter_key, pattern)) {
             return;
         }
-
-        set_dialog_filter({.name_key = filter_key, .pattern = pattern});
 
         SDL_ShowOpenFileDialog(dialog_callback, this, owner->app()->window(),
                                &dialog_filter, 1, nullptr, false);
@@ -202,11 +261,9 @@ struct dialog_host::impl {
     void open_save_dialog(dialog_kind kind, std::string_view filter_key,
                           std::string_view pattern,
                           const std::string &suggested_name) {
-        if (!begin_dialog(kind)) {
+        if (!prepare_dialog(kind, filter_key, pattern)) {
             return;
         }
-
-        set_dialog_filter({.name_key = filter_key, .pattern = pattern});
 
 #ifdef _WIN32
         // SDL treats a bare name as SetFileName only, preserving the last

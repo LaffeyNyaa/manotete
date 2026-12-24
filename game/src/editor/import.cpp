@@ -582,8 +582,7 @@ struct import_flow {
 
         owner->tasks()->poll();
 
-        std::unique_ptr<import_job> job{owner->import_job()};
-        owner->set_import_job(nullptr);
+        std::unique_ptr<import_job> job = owner->take_import_job();
         apply_import(*job);
     }
 };

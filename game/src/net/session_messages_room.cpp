@@ -629,6 +629,12 @@ void session_messages_room::dispatch_room_bots(msg type, const void *data,
 void session_messages_room::handle_room_message(std::uint32_t type,
                                                 const void *data,
                                                 std::size_t size) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+
+    if (session_.handle_catalog_room_message(type, data, size)) {
+        return;
+    }
+
     const auto kind = static_cast<msg>(type);
     dispatch_room_entry(kind, data, size);
     dispatch_room_script(kind, data, size);

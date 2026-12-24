@@ -177,7 +177,7 @@ void play_view::draw_script_add_modal(core::game &game, frame &frame,
     play::room_driver *driver =
         active != nullptr ? active->as_room_driver() : nullptr;
 
-    if (driver == nullptr) {
+    if (driver == nullptr || !driver->script_available()) {
         return;
     }
 
@@ -248,7 +248,7 @@ void play_view::draw_script_delete_modal(core::game &game, frame &frame,
     play::room_driver *driver =
         active != nullptr ? active->as_room_driver() : nullptr;
 
-    if (driver == nullptr) {
+    if (driver == nullptr || !driver->script_available()) {
         return;
     }
 

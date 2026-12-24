@@ -406,13 +406,6 @@ struct room {
     static void append_history(room &target, const player &speaker,
                                std::string_view text, bool distant,
                                std::uint32_t utterance, bool preset_voiced);
-
-    static void bump_history_revision(room &target);
-    static void push_history_entry(room &target, history_line entry);
-
-    static void update_member_notice(room &target, const player &speaker,
-                                     std::span<const player> members,
-                                     std::optional<std::int32_t> local_scene);
 };
 } // namespace manotete::game::play
 

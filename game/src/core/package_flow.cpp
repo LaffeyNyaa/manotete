@@ -234,6 +234,8 @@ struct package_flow::impl {
         script_package.reset();
         package_export.reset();
         package_job.reset();
+        package_busy = false;
+        package_export_busy = false;
     }
 };
 

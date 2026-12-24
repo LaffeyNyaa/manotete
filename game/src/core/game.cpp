@@ -106,9 +106,23 @@ void game::draw_role_select() { impl_->lobby_ui.draw_role_select(); }
 void game::draw_loading() { impl_->lobby_ui.draw_loading(); }
 
 void game::draw_play() {
-    if (!play_screen_active() || ui() == nullptr ||
-        active_play_room() == nullptr) {
+    if (!play_screen_active() || ui() == nullptr) {
+        ui::play_view::close_return_menu_confirmation(*this);
         return;
+    }
+
+    if (recordings().play_loading()) {
+        ui::play_view::draw_play_loading(ui()->frame());
+        return;
+    }
+
+    if (active_play_room() == nullptr) {
+        ui::play_view::close_return_menu_confirmation(*this);
+        return;
+    }
+
+    if (screens().pending_screen() != screens().current_screen()) {
+        ui::play_view::close_return_menu_confirmation(*this);
     }
 
     if (impl_->play_view == nullptr) {
@@ -271,6 +285,7 @@ void game::clear_departed_screen_dialogs() {
     impl_->return_menu_confirm_alpha = 0.0F;
     impl_->delete_confirm_open = false;
     impl_->delete_type = delete_kind::None;
+    impl_->delete_index = 0;
 
     if (impl_->packages.active_modal() == package_modal::Message ||
         impl_->packages.active_modal() == package_modal::Import) {
@@ -476,6 +491,10 @@ editor::import_job *game::import_job() const { return impl_->import_job.get(); }
 
 void game::set_import_job(std::unique_ptr<editor::import_job> value) {
     impl_->import_job = std::move(value);
+}
+
+std::unique_ptr<editor::import_job> game::take_import_job() {
+    return std::move(impl_->import_job);
 }
 
 ui::voice_preview *game::preset_voice_preview() const {

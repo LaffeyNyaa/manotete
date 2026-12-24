@@ -119,7 +119,6 @@ class screen_host {
   private:
     static void draw_about_license_list(core::game &game,
                                         engine::ui::frame &frame,
-                                        const engine::ui::rect &left_panel,
                                         const engine::ui::rect &left_inner);
 
     static void draw_about_document(core::game &game, engine::ui::frame &frame,

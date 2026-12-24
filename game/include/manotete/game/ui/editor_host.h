@@ -197,6 +197,12 @@ class editor_host {
                                    core::map_editor_state &editor,
                                    bool &blocking);
 
+    static void handle_scene_edit_navigation(core::game &game,
+                                             engine::ui::frame &frame,
+                                             scene_state &view,
+                                             core::map_editor_state &editor,
+                                             bool blocking);
+
     static void draw_scene_edit_fields(core::game &game,
                                        engine::ui::frame &frame,
                                        scene_state &view, data::map &map_data,

@@ -607,7 +607,11 @@ void ui::editor_host::prepare_scene_edit(core::game &game, frame &frame,
     screen_helpers::advance_fade(frame, view.adjacent_modal);
 
     blocking = editor.adjacent_add_open || view.adjacent_modal.visible();
+}
 
+void ui::editor_host::handle_scene_edit_navigation(
+    core::game &game, frame &frame, scene_state &view,
+    core::map_editor_state &editor, bool blocking) {
     scene_edit_local::handle_scene_escape(game, frame, editor, view, blocking);
 
     if (blocking) {

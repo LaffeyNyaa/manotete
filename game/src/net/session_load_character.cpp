@@ -394,9 +394,10 @@ std::optional<character_json> parse_character_json(std::string_view text) {
         parsed.color = session_load_character_io::parse_color_array(*color);
     }
 
-    if (fields::has_integer(root, "gender")) {
-        parsed.gender = static_cast<data::gender_kind>(
-            SDL_clamp(fields::int32_or(root, "gender", 0), 0, 2));
+    int gender = 0;
+
+    if (fields::read_numeric_int(root, "gender", gender)) {
+        parsed.gender = static_cast<data::gender_kind>(SDL_clamp(gender, 0, 2));
     }
 
     if (root.contains("humanoid")) {
@@ -407,10 +408,11 @@ std::optional<character_json> parse_character_json(std::string_view text) {
         }
     }
 
-    if (fields::has_integer(root, "tts_language")) {
-        parsed.speech_language = static_cast<data::tts_language>(
-            SDL_clamp(fields::int32_or(root, "tts_language", 0), 0,
-                      static_cast<int>(data::tts_language::Count) - 1));
+    int language = 0;
+
+    if (fields::read_numeric_int(root, "tts_language", language)) {
+        parsed.speech_language = static_cast<data::tts_language>(SDL_clamp(
+            language, 0, static_cast<int>(data::tts_language::Count) - 1));
     }
 
     if (fields::has_string(root, "fish_audio_voice")) {

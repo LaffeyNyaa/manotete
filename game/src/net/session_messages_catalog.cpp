@@ -377,7 +377,7 @@ void session_messages_catalog::apply_resource_part(
 
         break;
     default:
-        break;
+        return false;
     }
 
     return true;

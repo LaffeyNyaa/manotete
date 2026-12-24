@@ -46,6 +46,17 @@ class json_field_reader {
 
     static bool read_int(const json &object, std::string_view key, int &out);
 
+    /// Reads an integer field written as any JSON number, accepting the
+    /// integer-valued floating numbers legacy documents may carry.
+    /// @param object JSON object to inspect.
+    /// @param key Field name to look for.
+    /// @param out Destination, written only when the key exists as a number.
+    /// @return True if the key is absent or is a number.
+    /// @throws nlohmann::json::exception, std::bad_alloc on conversion or
+    /// allocation failure.
+    static bool read_numeric_int(const json &object, std::string_view key,
+                                 int &out);
+
     static bool read_number(const json &object, std::string_view key,
                             float &out);
 

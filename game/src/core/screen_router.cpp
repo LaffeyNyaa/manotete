@@ -43,7 +43,7 @@ struct screen_router::impl {
     game *owner;
     screen current_screen = screen::Menu;
     screen pending_screen = screen::Menu;
-    float transition_alpha = 0.0F;
+    float transition_alpha = 1.0F;
     bool transition_pending = false;
     float menu_cover = 0.0F;
     std::vector<std::string> transition_assets;

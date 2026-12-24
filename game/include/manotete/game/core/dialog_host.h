@@ -34,6 +34,7 @@ enum class dialog_kind : std::uint8_t {
 /// Owns native file dialogs and the shared error dialog mutex.
 class dialog_host {
   public:
+    /// @throws std::runtime_error when SDL cannot create the dialog lock.
     explicit dialog_host(game &owner);
 
     ~dialog_host();

@@ -408,6 +408,11 @@ class game {
     [[nodiscard]] engine::core::task_pool *online_tasks() const;
     [[nodiscard]] editor::import_job *import_job() const;
     void set_import_job(std::unique_ptr<editor::import_job> value);
+
+    /// Transfers the active import job to the caller, leaving the slot empty.
+    /// @return The active job, or null while none is running.
+    [[nodiscard]] std::unique_ptr<editor::import_job> take_import_job();
+
     [[nodiscard]] ui::voice_preview *preset_voice_preview() const;
 
     [[nodiscard]] std::shared_ptr<ui::script_voice::job_manager>

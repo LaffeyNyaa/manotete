@@ -547,6 +547,10 @@ bool android_encoder::do_open(const encoder::config &settings) {
 }
 
 bool android_encoder::do_write_video(const video_frame_request &request) {
+    if (impl_->video_codec == nullptr) {
+        return fail(encoder_error::VideoFailed);
+    }
+
     const std::span<const std::uint8_t> frame{
         request.rgba, static_cast<std::size_t>(impl_->width) *
                           static_cast<std::size_t>(impl_->height) * 4U};
@@ -560,6 +564,10 @@ bool android_encoder::do_write_video(const video_frame_request &request) {
 
 bool android_encoder::do_write_audio(const std::int16_t *pcm,
                                      std::size_t frames) {
+    if (impl_->audio_codec == nullptr) {
+        return fail(encoder_error::AudioFailed);
+    }
+
     std::size_t offset = 0;
 
     while (offset < frames) {

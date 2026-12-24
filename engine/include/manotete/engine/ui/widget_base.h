@@ -27,9 +27,6 @@ class widget_base {
     float approach_select(widget_state &state, bool selected,
                           float speed = widget_detail::hover_speed) const;
 
-    /// Eases the hover and drag shares a scrollbar thumb paints its color with.
-    void approach_bar(widget_state &state, bool hot, bool dragging) const;
-
     /// Applies the hover and press animation of a control; reports whether it
     /// consumed the press started this frame. It claims the press before easing
     /// it, so a hold starts animating on the frame the pointer went down.

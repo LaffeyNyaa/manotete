@@ -250,25 +250,6 @@ void ui::editor_host::prepare_character_edit(
         view.gender_open = false;
         view.tts_open = false;
     }
-
-    character_edit_local::handle_edit_escape(frame, view);
-
-    if (screen_helpers::page_header(
-            frame, engine::i18n::tr(engine::i18n::key::characterEdit))) {
-        game.editors_ui().close_presets_modal();
-        game.editors_ui().close_terms_modal();
-        game.screens().set_screen(core::screen::CharacterList);
-    }
-
-    if (screen_helpers::draw_header_action(
-            frame, widget_key("char-export"),
-            engine::i18n::tr(engine::i18n::key::commonExport))) {
-        game.open_save_dialog(
-            core::dialog_kind::CharacterExport,
-            engine::i18n::key::packageFilterCharacter, "manotetecharacter",
-            core::package_export_filename(entry.name, entry.id,
-                                          data::character_package_extension));
-    }
 }
 
 void ui::editor_host::draw_character_edit_fields(core::game &game, frame &frame,
@@ -402,6 +383,25 @@ void ui::editor_host::draw_character_edit() const {
 
     if (blocking) {
         guard.emplace(frame);
+    }
+
+    character_edit_local::handle_edit_escape(frame, view);
+
+    if (screen_helpers::page_header(
+            frame, engine::i18n::tr(engine::i18n::key::characterEdit))) {
+        game.editors_ui().close_presets_modal();
+        game.editors_ui().close_terms_modal();
+        game.screens().set_screen(core::screen::CharacterList);
+    }
+
+    if (screen_helpers::draw_header_action(
+            frame, widget_key("char-export"),
+            engine::i18n::tr(engine::i18n::key::commonExport))) {
+        game.open_save_dialog(
+            core::dialog_kind::CharacterExport,
+            engine::i18n::key::packageFilterCharacter, "manotetecharacter",
+            core::package_export_filename(entry->name, entry->id,
+                                          data::character_package_extension));
     }
 
     const page_boxes boxes =

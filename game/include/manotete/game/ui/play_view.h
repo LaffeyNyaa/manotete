@@ -67,6 +67,14 @@ class play_view {
 
     void draw(core::game &game);
 
+    /// Draws the black cover shown while a replay package is loading.
+    /// @param frame Current UI frame whose surface draws the label.
+    static void draw_play_loading(frame &frame);
+
+    /// Drops the return-to-menu confirmation without waiting for its fade.
+    /// @param game Game services supplying state, settings and engine handles.
+    static void close_return_menu_confirmation(core::game &game);
+
     /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
     void update(float dt);
 

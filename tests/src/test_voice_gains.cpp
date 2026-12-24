@@ -45,7 +45,18 @@ struct test_stream {
         handle = SDL_CreateAudioStream(&spec, &spec);
     }
 
-    ~test_stream() { SDL_DestroyAudioStream(handle); }
+    ~test_stream() {
+        if (handle != nullptr) {
+            SDL_DestroyAudioStream(handle);
+        }
+    }
+
+    /// Hands the stream to a mixer, which owns and destroys it from then on.
+    SDL_AudioStream *release() {
+        SDL_AudioStream *owned = handle;
+        handle = nullptr;
+        return owned;
+    }
 
     test_stream(const test_stream &) = delete;
     test_stream &operator=(const test_stream &) = delete;
@@ -137,7 +148,7 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
     SECTION("a voice chunk without a sample rate is rejected") {
         test_stream stream;
         audio_mixer s;
-        s.set_stream(stream.handle);
+        s.set_stream(stream.release());
         const void *owner = &s;
         const voice_pose origin = {.position = listener};
         clip chunk;
@@ -168,7 +179,7 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
     SECTION("a mixer with no rule installed sounds centered and dry") {
         test_stream stream;
         audio_mixer s;
-        s.set_stream(stream.handle);
+        s.set_stream(stream.release());
         s.set_voice_volume(0.5F);
         clip chunk;
         chunk.sample_rate = 48000;
@@ -188,7 +199,7 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
     SECTION("the installed rule answers once for gains and send") {
         test_stream stream;
         audio_mixer s;
-        s.set_stream(stream.handle);
+        s.set_stream(stream.release());
         s.set_rule(manotete::game::play::make_voice_rule());
 
         const voice_pose upstairs = {

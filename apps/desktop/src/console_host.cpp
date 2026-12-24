@@ -55,7 +55,7 @@ struct console_state {
     /// @return True when the operation succeeded; false on refusal or failure.
     /// @throws std::bad_alloc when allocating, formatting or logging.
     bool request_exit() {
-        if (!exit_requested.exchange(true)) {
+        if (exit_requested.exchange(true)) {
             return false;
         }
 

@@ -1,5 +1,9 @@
 #include "manotete/game/net/server_state.h"
 
+#include <memory>
+#include <string>
+
+#include "manotete/game/data/model.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_catalog.h"
 #include "manotete/game/net/server_packet_io.h"
@@ -7,6 +11,7 @@
 #include "manotete/game/net/server_roles.h"
 #include "manotete/game/net/server_scripts.h"
 #include "manotete/game/net/server_voice.h"
+#include "manotete/game/net/session_context.h"
 
 namespace manotete::game::net {
 struct server_roles::impl {
@@ -124,6 +129,28 @@ server_voice::preset_streams() const {
 
 server_state::server_state(session &session_data, const boot_digests &digests) {
     owner() = &session_data;
+
+    const session_context &ctx = session_data.context();
+
+    bots_provider() = ctx.bots_provider;
+    bots_model() = ctx.bots_model;
+    bots_key() = ctx.bots_key;
+
+    if (ctx.bots_allowed) {
+        bot_tasks() = std::make_unique<engine::core::task_pool>(2);
+    }
+
+    const data::map *map_data = server_map();
+
+    if (map_data != nullptr && !map_data->thumbnail.empty()) {
+        const std::string path = ctx.game->data()->path(map_data->thumbnail);
+
+        if (const engine::core::sha256_digest *digest = digests.find(path)) {
+            thumbnail_hash() = *digest;
+            has_thumbnail() = true;
+        }
+    }
+
     roles_build(digests);
 }
 

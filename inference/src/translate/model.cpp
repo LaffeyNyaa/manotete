@@ -10,7 +10,6 @@
 #include <string_view>
 #include <vector>
 
-#include "manotete/inference/cancel_registry.h"
 #include "manotete/inference/ops/sampler.h"
 #include "manotete/inference/text/tokenizer.h"
 #include "manotete/inference/translate/model_state.h"
@@ -315,7 +314,7 @@ std::string translator::run_generation(text::tokenizer &tok,
     const std::int64_t eos_id = tok.eos_id();
 
     while (sequence.size() < budget) {
-        if (cancelled && cancel_registry::cancelled()) {
+        if (cancelled && cancelled()) {
             break;
         }
 

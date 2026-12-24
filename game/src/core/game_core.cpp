@@ -67,25 +67,19 @@ void game_core::shutdown() {
     preset_voice_preview.reset();
     backdrop.shutdown();
     recordings.shutdown();
-    packages.shutdown();
 
     // The pools join their workers before the job objects die: a worker
     // still running reaches into its job directly, and the pools are
     // declared after the jobs, so they are destroyed first here.
     tasks.reset();
     online_tasks.reset();
+    packages.shutdown();
     import_job.reset();
     music.reset();
     music_arbitrator.reset();
 
     if (gpu != nullptr && github_icon != engine::gpu::texture_none) {
         gpu->texture_destroy(github_icon);
-    }
-
-    SDL_Mutex *mutex = dialogs.mutex();
-
-    if (mutex != nullptr) {
-        SDL_DestroyMutex(mutex);
     }
 }
 
@@ -332,7 +326,7 @@ void game_core::update(const engine::platform::frame &window) {
         {.width = window.pixel_width, .height = window.pixel_height}, delta);
 
     owner.update_recording_flow();
-    screens.update_transition(delta);
+    screens.update_transition(ui->frame().metrics().dt());
     screens.release_pending_assets();
 
     engine::ui::frame &frame = ui->frame();

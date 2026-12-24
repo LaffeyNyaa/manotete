@@ -449,7 +449,6 @@ void about_local::draw_document_body(frame &frame, const rect &box,
 } // namespace
 
 void ui::screen_host::draw_about_license_list(core::game &game, frame &frame,
-                                              const rect &left_panel,
                                               const rect &left_inner) {
     about_state &state = game.about();
     const license_row_order order = visible_license_rows();
@@ -506,7 +505,7 @@ void ui::screen_host::draw_about_license_list(core::game &game, frame &frame,
     about_local::draw_version(frame,
                               {
                                   .x = left_inner.x,
-                                  .y = left_panel.bottom() - version_height,
+                                  .y = left_inner.bottom() - version_height,
                                   .w = list_width,
                                   .h = version_height,
                               },
@@ -589,8 +588,7 @@ void ui::screen_host::draw_about() const {
     screen_helpers::page_panel(frame, left_panel);
     screen_helpers::page_panel(frame, right_panel);
 
-    draw_about_license_list(game, frame, left_panel,
-                            left_panel.inset(panel_padding));
+    draw_about_license_list(game, frame, left_panel.inset(panel_padding));
 
     draw_about_document(game, frame, right_panel.inset(panel_padding));
 }

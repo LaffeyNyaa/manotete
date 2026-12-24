@@ -345,7 +345,7 @@ void play_server_panels_local::draw_optional_admin_buttons(
     style.font_size = admin_button_size;
     style.alpha = metrics.opacity;
 
-    if (driver != nullptr) {
+    if (driver != nullptr && driver->script_available()) {
         button_style script_style = style;
         script_style.disabled = !room.admin_logged;
 
@@ -367,7 +367,7 @@ void play_server_panels_local::draw_optional_admin_buttons(
         next_y = script_box.bottom() + admin_button_gap;
     }
 
-    if (driver != nullptr) {
+    if (driver != nullptr && driver->bots_available()) {
         button_style bots_style = style;
         bots_style.disabled = !room.admin_logged;
 

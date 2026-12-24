@@ -418,7 +418,8 @@ void new_game_host_form::draw(frame &frame, core::game &game,
 
     draw_host_voice_rows(frame, game, state, rows, inner, top, voice_main_x);
 
-    draw_host_roles_row(frame, game, state, inner, top,
+    draw_host_roles_row(frame, game, state, inner,
+                        top + (3.0F * (engine::ui::row_height + row_gap)),
                         inner.w * wide_label_share);
 
     frame.scrolling().scroll_area_end(

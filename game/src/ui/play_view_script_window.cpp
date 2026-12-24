@@ -457,7 +457,7 @@ void play_view::draw_play_script_window(core::game &game, frame &frame,
     play::room_driver *driver =
         active != nullptr ? active->as_room_driver() : nullptr;
 
-    if (driver == nullptr) {
+    if (driver == nullptr || !driver->script_available()) {
         return;
     }
 

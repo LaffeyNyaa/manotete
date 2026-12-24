@@ -275,8 +275,6 @@ void scroll_widget::draw_scrollbar(widget_state &state,
                                    const scroll_metrics &metrics,
                                    const widget_detail::scrollbar_view &view,
                                    bool enabled) {
-    approach_bar(state, frame_.scrollbar_hot(metrics, enabled), state.dragging);
-
     painter_.draw_scrollbar(state, metrics, view,
                             frame_.scrollbar_hot(metrics, enabled),
                             state.dragging);

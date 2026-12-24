@@ -94,6 +94,36 @@ bool json_field_reader::read_int(const json &object, std::string_view key,
     return true;
 }
 
+bool json_field_reader::read_numeric_int(const json &object,
+                                         std::string_view key, int &out) {
+    const auto value = object.find(key);
+
+    if (value == object.end()) {
+        return true;
+    }
+
+    if (value->is_number_integer()) {
+        out = clamped_int(*value);
+        return true;
+    }
+
+    if (!value->is_number_float()) {
+        return false;
+    }
+
+    const double number = value->get<double>();
+
+    if (number >= static_cast<double>(std::numeric_limits<int>::max())) {
+        out = std::numeric_limits<int>::max();
+    } else if (number <= static_cast<double>(std::numeric_limits<int>::min())) {
+        out = std::numeric_limits<int>::min();
+    } else {
+        out = static_cast<int>(number);
+    }
+
+    return true;
+}
+
 bool json_field_reader::read_number(const json &object, std::string_view key,
                                     float &out) {
     const auto value = object.find(key);

@@ -151,7 +151,7 @@ void audio_mixer::impl::on_device_callback(SDL_AudioStream *device,
 
 audio_mixer::audio_mixer() : impl_(std::make_unique<impl>()) {}
 
-audio_mixer::~audio_mixer() = default;
+audio_mixer::~audio_mixer() { close(); }
 
 void audio_mixer::open() {
     if (impl_->lock == nullptr) {
@@ -196,6 +196,10 @@ void audio_mixer::open() {
 }
 
 void audio_mixer::close() {
+    if (impl_->stream == nullptr && impl_->lock == nullptr) {
+        return;
+    }
+
     stop_music(0.0F);
     stop_voices(nullptr);
 
