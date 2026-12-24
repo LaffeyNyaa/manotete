@@ -104,6 +104,8 @@ struct context::impl : context_state {
           } {
         SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 
+        frame.attach({.gpu = gpu, .draw = &draw, .text = &text});
+
         const std::array<std::uint8_t, 4> pixel = {255, 255, 255, 255};
 
         white =
