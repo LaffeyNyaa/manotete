@@ -49,6 +49,11 @@ struct enet_packet_free {
 
 /// Pairs enet initialization and deinitialization through a reference count.
 struct enet_library {
+    static enet_library &instance() {
+        static enet_library instance;
+        return instance;
+    }
+
     void acquire() {
         if (count == 0 && enet_initialize() != 0) {
             throw std::runtime_error("failed to initialize enet");
@@ -70,45 +75,44 @@ struct enet_library {
     int count = 0;
 };
 
-enet_library &library() {
-    static enet_library instance;
-    return instance;
-}
+struct host_tuning_helpers {
+    static void enlarge_socket_buffers(ENetHost *host) {
+        if (host == nullptr) {
+            return;
+        }
 
-void enlarge_socket_buffers(ENetHost *host) {
-    if (host == nullptr) {
-        return;
+        static_cast<void>(
+            enet_socket_set_option(host->socket, ENET_SOCKOPT_SNDBUF,
+                                   static_cast<int>(socket_buffer_bytes)));
+
+        static_cast<void>(
+            enet_socket_set_option(host->socket, ENET_SOCKOPT_RCVBUF,
+                                   static_cast<int>(socket_buffer_bytes)));
     }
 
-    static_cast<void>(
-        enet_socket_set_option(host->socket, ENET_SOCKOPT_SNDBUF,
-                               static_cast<int>(socket_buffer_bytes)));
+    /// Applies the bulk-transfer tuning to one connected peer. ENet resets the
+    /// window on its 1 s bandwidth-limit epoch, so every poll repeats it
+    /// instead of configuring once.
+    static void tune_peer(ENetPeer *peer) {
+        if (peer == nullptr || peer->state != ENET_PEER_STATE_CONNECTED) {
+            return;
+        }
 
-    static_cast<void>(
-        enet_socket_set_option(host->socket, ENET_SOCKOPT_RCVBUF,
-                               static_cast<int>(socket_buffer_bytes)));
-}
-
-/// Applies the bulk-transfer tuning to one connected peer. ENet resets the
-/// window on its 1 s bandwidth-limit epoch, so every poll repeats it instead
-/// of configuring once.
-void tune_peer(ENetPeer *peer) {
-    if (peer == nullptr || peer->state != ENET_PEER_STATE_CONNECTED) {
-        return;
+        peer->windowSize = reliable_window_bytes;
     }
 
-    peer->windowSize = reliable_window_bytes;
-}
+    static void tune_peers(ENetHost *host) {
+        if (host == nullptr) {
+            return;
+        }
 
-void tune_peers(ENetHost *host) {
-    if (host == nullptr) {
-        return;
+        const std::span<ENetPeer> peers(host->peers, host->peerCount);
+
+        std::ranges::for_each(peers, [](ENetPeer &peer) {
+            host_tuning_helpers::tune_peer(&peer);
+        });
     }
-
-    const std::span<ENetPeer> peers(host->peers, host->peerCount);
-
-    std::ranges::for_each(peers, [](ENetPeer &peer) { tune_peer(&peer); });
-}
+};
 } // namespace
 
 struct host::impl {
@@ -125,14 +129,16 @@ struct host::impl {
     std::uint32_t next_peer_id = 0;
 };
 
-host::host() : impl_(std::make_unique<impl>()) { library().acquire(); }
+host::host() : impl_(std::make_unique<impl>()) {
+    enet_library::instance().acquire();
+}
 
 host::~host() {
     if (impl_->host != nullptr) {
         enet_host_destroy(impl_->host);
     }
 
-    library().release();
+    enet_library::instance().release();
 }
 
 bool host::listen(listen_limits limits) {
@@ -151,7 +157,7 @@ bool host::listen(listen_limits limits) {
         return false;
     }
 
-    enlarge_socket_buffers(impl_->host);
+    host_tuning_helpers::enlarge_socket_buffers(impl_->host);
 
     impl_->is_server = true;
     impl_->connected = true;
@@ -178,7 +184,7 @@ bool host::connect(const std::string &remote_address, std::uint16_t port) {
         return false;
     }
 
-    enlarge_socket_buffers(impl_->host);
+    host_tuning_helpers::enlarge_socket_buffers(impl_->host);
 
     impl_->client_peer =
         enet_host_connect(impl_->host, &address, channel_count, 0);
@@ -205,141 +211,148 @@ namespace {
 /// frame, so the last answer is remembered per id; a recording only counts
 /// while the peer still answers to that id, which is also what makes a pointer
 /// to a peer that died fail the check instead of reaching a stranger.
-ENetPeer *find_peer(ENetHost *enet_host,
-                    std::unordered_map<std::uint32_t, ENetPeer *> &cache,
-                    std::uint32_t peer_id) {
-    if (enet_host == nullptr || peer_id == 0) {
-        return nullptr;
-    }
-
-    const auto live = [peer_id](const ENetPeer &peer) {
-        if (peer.state == ENET_PEER_STATE_DISCONNECTED ||
-            peer.state == ENET_PEER_STATE_ZOMBIE) {
-            return false;
+struct host_poll_helpers {
+    static ENetPeer *
+    find_peer(ENetHost *enet_host,
+              std::unordered_map<std::uint32_t, ENetPeer *> &cache,
+              std::uint32_t peer_id) {
+        if (enet_host == nullptr || peer_id == 0) {
+            return nullptr;
         }
 
-        return peer.data != nullptr &&
-               static_cast<std::uint32_t>(
-                   std::bit_cast<std::uintptr_t>(peer.data)) == peer_id;
-    };
+        const auto live = [peer_id](const ENetPeer &peer) {
+            if (peer.state == ENET_PEER_STATE_DISCONNECTED ||
+                peer.state == ENET_PEER_STATE_ZOMBIE) {
+                return false;
+            }
 
-    const auto recorded = cache.find(peer_id);
+            return peer.data != nullptr &&
+                   static_cast<std::uint32_t>(
+                       std::bit_cast<std::uintptr_t>(peer.data)) == peer_id;
+        };
 
-    if (recorded != cache.end()) {
-        if (live(*recorded->second)) {
-            return recorded->second;
+        const auto recorded = cache.find(peer_id);
+
+        if (recorded != cache.end()) {
+            if (live(*recorded->second)) {
+                return recorded->second;
+            }
+
+            cache.erase(recorded);
         }
 
-        cache.erase(recorded);
+        const std::span<ENetPeer> peers(enet_host->peers, enet_host->peerCount);
+
+        const auto matched = std::ranges::find_if(peers, live);
+
+        if (matched == std::ranges::end(peers)) {
+            return nullptr;
+        }
+
+        cache.insert_or_assign(peer_id, &*matched);
+        return &*matched;
     }
 
-    const std::span<ENetPeer> peers(enet_host->peers, enet_host->peerCount);
-
-    const auto matched = std::ranges::find_if(peers, live);
-
-    if (matched == std::ranges::end(peers)) {
-        return nullptr;
+    /// ENet's intrusive list keeps the command's list node as the first member,
+    /// so the walk recovers the owner from the node pointer through its C ABI.
+    static ENetOutgoingCommand *command_at(ENetListIterator iterator) {
+        // NOLINTNEXTLINE(bugprone-bitwise-pointer-cast)
+        return std::bit_cast<ENetOutgoingCommand *>(iterator);
     }
 
-    cache.insert_or_assign(peer_id, &*matched);
-    return &*matched;
-}
+    static std::size_t queued_command_bytes(ENetList &commands,
+                                            std::size_t cap) {
+        std::size_t total = 0;
 
-/// ENet's intrusive list keeps the command's list node as the first member, so
-/// the walk recovers the owner from the node pointer through its C ABI.
-ENetOutgoingCommand *command_at(ENetListIterator iterator) {
-    // NOLINTNEXTLINE(bugprone-bitwise-pointer-cast)
-    return std::bit_cast<ENetOutgoingCommand *>(iterator);
-}
+        for (ENetListIterator iterator = enet_list_begin(&commands);
+             iterator != enet_list_end(&commands);
+             iterator = enet_list_next(iterator)) {
+            total += host_poll_helpers::command_at(iterator)->fragmentLength;
 
-std::size_t queued_command_bytes(ENetList &commands, std::size_t cap) {
-    std::size_t total = 0;
+            if (total >= cap) {
+                return total;
+            }
+        }
 
-    for (ENetListIterator iterator = enet_list_begin(&commands);
-         iterator != enet_list_end(&commands);
-         iterator = enet_list_next(iterator)) {
-        total += command_at(iterator)->fragmentLength;
+        return total;
+    }
 
-        if (total >= cap) {
-            return total;
+    static void handle_receive(const event_fn &on_event, ENetPeer *peer,
+                               ENetPacket *packet) {
+        const auto peer_id = static_cast<std::uint32_t>(
+            std::bit_cast<std::uintptr_t>(peer->data));
+
+        const std::span bytes{static_cast<const std::uint8_t *>(packet->data),
+                              packet->dataLength};
+
+        if (bytes.size() < sizeof(message_header)) {
+            return;
+        }
+
+        message_header header;
+        std::memcpy(&header, bytes.data(), sizeof(header));
+
+        if (header.size > max_packet_payload ||
+            static_cast<std::size_t>(header.size) >
+                bytes.size() - sizeof(header)) {
+            return;
+        }
+
+        const std::span payload = bytes.subspan(sizeof(header));
+
+        if (on_event) {
+            on_event(event_kind::Receive, peer_id, header.type, payload.data(),
+                     header.size);
         }
     }
 
-    return total;
-}
-
-void handle_receive(const event_fn &on_event, ENetPeer *peer,
-                    ENetPacket *packet) {
-    const auto peer_id =
-        static_cast<std::uint32_t>(std::bit_cast<std::uintptr_t>(peer->data));
-
-    const std::span bytes{static_cast<const std::uint8_t *>(packet->data),
-                          packet->dataLength};
-
-    if (bytes.size() < sizeof(message_header)) {
-        return;
-    }
-
-    message_header header;
-    std::memcpy(&header, bytes.data(), sizeof(header));
-
-    if (header.size > max_packet_payload ||
-        static_cast<std::size_t>(header.size) > bytes.size() - sizeof(header)) {
-        return;
-    }
-
-    const std::span payload = bytes.subspan(sizeof(header));
-
-    if (on_event) {
-        on_event(event_kind::Receive, peer_id, header.type, payload.data(),
-                 header.size);
-    }
-}
-
-void handle_connect(const event_fn &on_event, std::uint32_t &next_peer_id,
-                    ENetPeer *peer, bool is_server, bool &connected) {
-    if (is_server) {
-        ++next_peer_id;
-
-        if (next_peer_id == 0) {
+    static void handle_connect(const event_fn &on_event,
+                               std::uint32_t &next_peer_id, ENetPeer *peer,
+                               bool is_server, bool &connected) {
+        if (is_server) {
             ++next_peer_id;
+
+            if (next_peer_id == 0) {
+                ++next_peer_id;
+            }
+
+            peer->data = std::bit_cast<void *>(
+                static_cast<std::uintptr_t>(next_peer_id));
+        } else {
+            connected = true;
         }
 
-        peer->data =
-            std::bit_cast<void *>(static_cast<std::uintptr_t>(next_peer_id));
-    } else {
-        connected = true;
+        const auto peer_id = static_cast<std::uint32_t>(
+            std::bit_cast<std::uintptr_t>(peer->data));
+
+        enet_peer_throttle_configure(peer, throttle_interval_ms, 0, 0);
+        host_tuning_helpers::tune_peer(peer);
+
+        if (on_event) {
+            on_event(event_kind::Connected, peer_id, 0, nullptr, 0);
+        }
     }
 
-    const auto peer_id =
-        static_cast<std::uint32_t>(std::bit_cast<std::uintptr_t>(peer->data));
+    static void handle_disconnect(const event_fn &on_event, ENetPeer *peer,
+                                  bool is_server, bool &connected) {
+        const auto peer_id = static_cast<std::uint32_t>(
+            std::bit_cast<std::uintptr_t>(peer->data));
 
-    enet_peer_throttle_configure(peer, throttle_interval_ms, 0, 0);
-    tune_peer(peer);
+        const bool failed = !is_server && !connected;
 
-    if (on_event) {
-        on_event(event_kind::Connected, peer_id, 0, nullptr, 0);
+        if (!is_server) {
+            connected = false;
+        }
+
+        peer->data = nullptr;
+
+        if (on_event) {
+            on_event(failed ? event_kind::ConnectFailed
+                            : event_kind::Disconnected,
+                     peer_id, 0, nullptr, 0);
+        }
     }
-}
-
-void handle_disconnect(const event_fn &on_event, ENetPeer *peer, bool is_server,
-                       bool &connected) {
-    const auto peer_id =
-        static_cast<std::uint32_t>(std::bit_cast<std::uintptr_t>(peer->data));
-
-    const bool failed = !is_server && !connected;
-
-    if (!is_server) {
-        connected = false;
-    }
-
-    peer->data = nullptr;
-
-    if (on_event) {
-        on_event(failed ? event_kind::ConnectFailed : event_kind::Disconnected,
-                 peer_id, 0, nullptr, 0);
-    }
-}
+};
 } // namespace
 
 void host::poll(const event_fn &on_event) {
@@ -357,14 +370,15 @@ void host::poll(const event_fn &on_event) {
 
         switch (event.type) {
         case ENET_EVENT_TYPE_CONNECT:
-            handle_connect(on_event, impl_->next_peer_id, event.peer,
-                           impl_->is_server, impl_->connected);
+            host_poll_helpers::handle_connect(on_event, impl_->next_peer_id,
+                                              event.peer, impl_->is_server,
+                                              impl_->connected);
 
             break;
 
         case ENET_EVENT_TYPE_DISCONNECT:
-            handle_disconnect(on_event, event.peer, impl_->is_server,
-                              impl_->connected);
+            host_poll_helpers::handle_disconnect(
+                on_event, event.peer, impl_->is_server, impl_->connected);
 
             break;
 
@@ -372,7 +386,9 @@ void host::poll(const event_fn &on_event) {
             const std::unique_ptr<ENetPacket, enet_packet_free> received(
                 event.packet);
 
-            handle_receive(on_event, event.peer, received.get());
+            host_poll_helpers::handle_receive(on_event, event.peer,
+                                              received.get());
+
             break;
         }
 
@@ -385,14 +401,14 @@ void host::poll(const event_fn &on_event) {
         }
     }
 
-    tune_peers(impl_->host);
+    host_tuning_helpers::tune_peers(impl_->host);
     enet_host_flush(impl_->host);
     impl_->peer_cache.clear();
 }
 
 void host::flush() {
     if (impl_->host != nullptr) {
-        tune_peers(impl_->host);
+        host_tuning_helpers::tune_peers(impl_->host);
         enet_host_flush(impl_->host);
         impl_->peer_cache.clear();
     }
@@ -405,7 +421,8 @@ bool host::send(message_target target, const void *data, std::size_t size,
         return false;
     }
 
-    ENetPeer *peer = find_peer(impl_->host, impl_->peer_cache, target.peer);
+    ENetPeer *peer = host_poll_helpers::find_peer(
+        impl_->host, impl_->peer_cache, target.peer);
 
     if (peer == nullptr) {
         return false;
@@ -445,7 +462,8 @@ std::size_t host::queued_bytes(queue_probe probe) const {
         return 0;
     }
 
-    ENetPeer *target = find_peer(impl_->host, impl_->peer_cache, probe.peer);
+    ENetPeer *target = host_poll_helpers::find_peer(
+        impl_->host, impl_->peer_cache, probe.peer);
 
     if (target == nullptr) {
         return 0;
@@ -459,14 +477,15 @@ std::size_t host::queued_bytes(queue_probe probe) const {
         return total;
     }
 
-    total +=
-        queued_command_bytes(target->outgoingSendReliableCommands, cap - total);
+    total += host_poll_helpers::queued_command_bytes(
+        target->outgoingSendReliableCommands, cap - total);
 
     if (total >= cap) {
         return total;
     }
 
-    return total + queued_command_bytes(target->outgoingCommands, cap - total);
+    return total + host_poll_helpers::queued_command_bytes(
+                       target->outgoingCommands, cap - total);
 }
 
 void host::disconnect(std::uint32_t peer) {
@@ -474,7 +493,8 @@ void host::disconnect(std::uint32_t peer) {
         return;
     }
 
-    ENetPeer *target = find_peer(impl_->host, impl_->peer_cache, peer);
+    ENetPeer *target =
+        host_poll_helpers::find_peer(impl_->host, impl_->peer_cache, peer);
 
     if (target != nullptr) {
         enet_peer_disconnect(target, 0);
@@ -506,7 +526,8 @@ bool host::peer_is_local(std::uint32_t peer) const {
         return false;
     }
 
-    const ENetPeer *target = find_peer(impl_->host, impl_->peer_cache, peer);
+    const ENetPeer *target =
+        host_poll_helpers::find_peer(impl_->host, impl_->peer_cache, peer);
 
     if (target == nullptr) {
         return false;

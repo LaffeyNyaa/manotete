@@ -34,7 +34,6 @@ struct http_response {
     std::string content_type;
 };
 
-/// The outcome of one request.
 struct http_result {
     bool completed = false;
     bool cancelled = false;
@@ -55,12 +54,14 @@ class http_client {
 
     /// Sends the request and streams every response chunk into `on_bytes`.
     /// Aborts with `cancelled` set once `cancelled()` returns true.
+    /// @throws std::bad_alloc when a container or string grows.
     http_result
     post(const http_request &req, const std::function<bool()> &cancelled,
          const std::function<void(std::string_view)> &on_bytes) const;
 
-    /// Posts a request; `on_response` lets binary
-    /// consumers reject error bodies before interpreting them as audio.
+    /// Posts a request; `on_response` lets binary consumers reject error bodies
+    /// before interpreting them as audio.
+    /// @throws std::bad_alloc when a container or string grows.
     http_result
     send(const http_request &req, const std::function<bool()> &cancelled,
          const std::function<void(std::string_view)> &on_bytes,

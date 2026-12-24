@@ -12,13 +12,16 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/script_edit_document.h"
-#include "manotete/game/video/export_teardown.h"
+#include "manotete/game/ui/script_editor_host.h"
+#include "manotete/game/video/export_job.h"
+#include "manotete/game/video/export_job_state.h"
 #include "manotete/game/video/timeline.h"
 
-namespace manotete::game::video::export_detail {
-void snapshot_plan(export_job_state &state, core::state &game) {
-    const data::script_document *script = ui::script_edit::current_script(game);
-    const data::map *map = ui::script_edit::bound_map(game);
+namespace manotete::game::video {
+void export_job::snapshot_plan(export_detail::export_job_state &state,
+                               core::game &game) {
+    const data::script_document *script = game.script_ui().current_script();
+    const data::map *map = game.script_ui().bound_map();
 
     if (script == nullptr) {
         throw std::runtime_error("missing script");
@@ -27,9 +30,9 @@ void snapshot_plan(export_job_state &state, core::state &game) {
     export_plan &plan = state.plan;
     plan = export_plan{};
     plan.frame_rate = state.chosen.frame_rate;
-    plan.voice_volume = game.settings.voice_volume;
-    plan.music_volume = game.settings.music_volume;
-    plan.pcm_path = make_pcm_path();
+    plan.voice_volume = game.settings().voice_volume;
+    plan.music_volume = game.settings().music_volume;
+    plan.pcm_path = export_job::make_pcm_path();
 
     const std::size_t line_count = std::accumulate(
         script->scenes.begin(), script->scenes.end(), std::size_t{0},
@@ -68,7 +71,7 @@ void snapshot_plan(export_job_state &state, core::state &game) {
             out.indoor_echo = indoor_echo;
 
             if (line.voice_ready && !line.voice.empty()) {
-                out.voice_path = game.data->path(line.voice);
+                out.voice_path = game.data()->path(line.voice);
             }
 
             if (map_scene_valid) {
@@ -82,7 +85,7 @@ void snapshot_plan(export_job_state &state, core::state &game) {
                         music_resolved.at(music) = true;
 
                         music_paths.at(music) =
-                            game.data->path(map->musics.at(music).rel);
+                            game.data()->path(map->musics.at(music).rel);
 
                         music_gains.at(music) = map->musics.at(music).gain;
                     }
@@ -96,4 +99,4 @@ void snapshot_plan(export_job_state &state, core::state &game) {
         }
     }
 }
-} // namespace manotete::game::video::export_detail
+} // namespace manotete::game::video

@@ -16,26 +16,26 @@ enum class play_layer_kind : std::uint8_t { Menu = 0, Panel, Modal };
 /// it closes. The table below is the only place a layer is registered, so a
 /// new panel, menu or modal reaches every query and close path at once.
 struct play_layer_rule {
-    bool ui::play_state::*open;
-    ui::fade ui::play_state::*visibility;
+    bool (ui::play_view::*open)() const;
+    const ui::fade &(ui::play_view::*visibility)() const;
+    void (ui::play_view::*close)();
     play_layer_kind kind;
 };
 
 extern const std::array<play_layer_rule, 18> play_layer_rules;
 
-bool play_layer_open(const ui::play_state &state, const play_layer_rule &rule);
+bool play_layer_open(const ui::play_view &state, const play_layer_rule &rule);
 
 /// Whether one layer is open or still visible while its fade runs out.
-bool play_layer_visible(const ui::play_state &state,
+bool play_layer_visible(const ui::play_view &state,
                         const play_layer_rule &rule);
 
-/// Whether any layer's open flag is set.
-bool any_play_layer_open(const ui::play_state &state);
+bool any_play_layer_open(const ui::play_view &state);
 
-bool any_play_layer_open(const ui::play_state &state, play_layer_kind kind);
+bool any_play_layer_open(const ui::play_view &state, play_layer_kind kind);
 
 /// Whether any layer is open or still visible while its fade runs out.
-bool any_play_layer_visible(const ui::play_state &state);
+bool any_play_layer_visible(const ui::play_view &state);
 } // namespace manotete::game::play
 
 #endif // MANOTETE_GAME_PLAY_LAYERS_H

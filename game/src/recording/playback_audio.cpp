@@ -83,7 +83,9 @@ playback_audio::playback_audio(engine::core::task_pool &workers,
 /// backdrop that took the audio over keep sounding.
 playback_audio::~playback_audio() {
     stop_history();
-    playback_detail::stop_owner_voices(impl_->audio, impl_.get());
+
+    playback_detail::playback_output::stop_owner_voices(impl_->audio,
+                                                        impl_.get());
 }
 
 void playback_audio::attach(std::shared_ptr<const replay_source> source) {
@@ -116,7 +118,10 @@ void playback_audio::resume(const play::room &room, std::uint64_t time_ms,
 
 void playback_audio::stop() {
     impl_->history->stop();
-    playback_detail::stop_owner_voices(impl_->audio, impl_.get());
+
+    playback_detail::playback_output::stop_owner_voices(impl_->audio,
+                                                        impl_.get());
+
     impl_->timeline->stop();
 }
 

@@ -12,12 +12,12 @@ namespace {
 struct chunk_list {
     std::vector<std::uint64_t> starts;
     std::vector<std::uint64_t> ends;
-};
 
-void chunk_list_push(chunk_list &list, std::uint64_t start, std::uint64_t end) {
-    list.starts.push_back(start);
-    list.ends.push_back(end);
-}
+    void push(std::uint64_t start, std::uint64_t end) {
+        starts.push_back(start);
+        ends.push_back(end);
+    }
+};
 
 std::uint16_t cpt_flags_at(std::span<const std::uint32_t> cpts,
                            std::uint64_t pos) {
@@ -197,7 +197,7 @@ void pretokenize_qwen2(std::span<const std::uint32_t> cpts,
         }
 
         pos = end.value_or(step.pos + 1);
-        chunk_list_push(chunks, step.pos, pos);
+        chunks.push(step.pos, pos);
     }
 }
 
@@ -429,10 +429,10 @@ void hy_split_pass(chunk_list &out, std::span<const std::uint32_t> cpts,
 
             if (len > 0) {
                 if (gap < pos) {
-                    chunk_list_push(out, gap, pos);
+                    out.push(gap, pos);
                 }
 
-                chunk_list_push(out, pos, pos + len);
+                out.push(pos, pos + len);
                 pos += len;
                 gap = pos;
             } else {
@@ -441,7 +441,7 @@ void hy_split_pass(chunk_list &out, std::span<const std::uint32_t> cpts,
         }
 
         if (gap < region_end) {
-            chunk_list_push(out, gap, region_end);
+            out.push(gap, region_end);
         }
     }
 }
@@ -486,7 +486,7 @@ std::vector<text_window> pretokenize(pre mode, std::string_view text,
         chunk_list pass1;
         chunk_list pass2;
         chunk_list pass3;
-        chunk_list_push(pass1, 0, count);
+        pass1.push(0, count);
         hy_split_pass(pass2, cpt_view, pass1, hy_match_numbers);
         hy_split_pass(pass3, cpt_view, pass2, hy_match_cjk);
         hy_split_pass(chunks, cpt_view, pass3, hy_match_main);

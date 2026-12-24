@@ -10,12 +10,13 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/net/protocol.h"
-#include "manotete/game/play/driver.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/play/room_driver.h"
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/play_player_table.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
@@ -24,23 +25,91 @@
 namespace manotete::game::ui {
 namespace {
 using engine::ui::button_style;
-
 constexpr float login_modal_width = 460.0F;
 constexpr float login_modal_height = 184.0F;
 constexpr float modal_footer_gap = 16.0F;
 constexpr float kick_modal_width = 640.0F;
-
 constexpr float kick_button_padding = 10.0F;
 constexpr int kick_button_size = 14;
 constexpr float kick_button_height = 26.0F;
-
 constexpr float broadcast_modal_width = 460.0F;
 constexpr float broadcast_modal_height = 184.0F;
 } // namespace
 
-void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
-                      bool open, bool focus_input) {
-    const bool ready = open && state.admin_login.revealed();
+/// Computes the kick dialog's height, list box and column widths from the
+/// listed players and viewport.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param room Room state providing players, roles and history.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+kick_modal_layout play_view::layout_kick_modal(frame &frame,
+                                               const play::room &room) {
+    const auto listed = static_cast<std::size_t>(
+        std::ranges::count_if(room.players, play_listed_player));
+
+    const float rows_height = table_row_height * static_cast<float>(listed);
+
+    const float fixed_body = table_gap + table_row_height + modal_footer_gap +
+                             engine::ui::theme::modal_footer_height;
+
+    const modal_list_layout modal = list_layout({
+        .viewport_height = static_cast<float>(frame.metrics().dp_height()),
+        .margin = play_modal_margin,
+        .dialog_overhead =
+            dialog_content_top + dialog_padding + engine::ui::theme::stroke,
+        .fixed_body = fixed_body,
+        .rows_height = rows_height,
+        .header_height = table_gap + table_row_height,
+        .footer_gap = modal_footer_gap,
+    });
+
+    const rect list_box{
+        .x = 0.0F,
+        .y = modal.list_y,
+        .w = 0.0F,
+        .h = modal.list_height,
+    };
+
+    const float content_width =
+        engine::ui::widget_detail::scroll_content_width(list_box, rows_height);
+
+    const std::string_view kick_label =
+        engine::i18n::tr(engine::i18n::key::adminKickPlayer);
+
+    const float kick_width =
+        frame.surfaces().text().measure(
+            kick_label, engine::ui::make_text_style(
+                            kick_button_size, engine::ui::theme::body_text,
+                            text_align::Left, 0.0F)) +
+        ((kick_button_padding + engine::ui::theme::stroke) * 2.0F);
+
+    // The action column never shrinks under the button it holds: a narrow
+    // panel pays for it out of the text columns, which elide.
+    const float action_width = std::max(kick_width, content_width * 0.16F);
+
+    const std::array<float, 4> widths = player_table_columns({
+        .row = content_width,
+        .action = action_width,
+        .include_action = true,
+    });
+
+    return {
+        .modal = modal,
+        .listed = listed,
+        .rows_height = rows_height,
+        .top = 0.0F,
+        .list_box = list_box,
+        .head = {},
+        .footer = {},
+        .content_width = content_width,
+        .kick_width = kick_width,
+        .widths = widths,
+    };
+}
+
+void play_view::draw_login_modal(core::game &game, frame &frame, bool open,
+                                 bool focus_input) {
+    play_view &state = *this;
+    const bool ready = open && state.admin_login().revealed();
 
     const dialog_window shell(frame,
                               {
@@ -49,23 +118,25 @@ void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
                                   .margin = play_modal_margin,
                               },
                               engine::i18n::tr(engine::i18n::key::adminLogin),
-                              state.admin_login.alpha(), ready);
+                              state.admin_login().alpha(), ready);
 
     const float opacity = shell.alpha();
     const rect area = shell.content();
 
     const row_boxes row = split_row(area, area.y + row_gap);
 
-    field_label(frame, row.label,
-                engine::i18n::tr(engine::i18n::key::adminPassword), opacity);
+    screen_helpers::field_label(
+        frame, row.label, engine::i18n::tr(engine::i18n::key::adminPassword),
+        opacity);
 
     if (focus_input) {
-        frame.focus_id = widget_key("play-admin-password");
-        frame.focus_clicked = true;
+        frame.focus().set_focus_id(widget_key("play-admin-password"));
+        frame.focus().set_focus_clicked(true);
     }
 
-    password_field(frame, widget_key("play-admin-password"), row.control,
-                   state.admin_password, 0, opacity);
+    form_helpers::password_field(frame, widget_key("play-admin-password"),
+                                 row.control, state.admin_password(), 0,
+                                 opacity);
 
     const rect footer{
         .x = area.x,
@@ -74,7 +145,7 @@ void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
         .h = engine::ui::theme::modal_footer_height,
     };
 
-    const dialog_action action = dialog_footer(
+    const dialog_action action = form_helpers::dialog_footer(
         frame, footer,
         {
             .confirm = engine::i18n::tr(engine::i18n::key::commonOk),
@@ -95,20 +166,21 @@ void draw_login_modal(core::state &game, frame_state &frame, play_state &state,
     }
 
     if (submit) {
-        if (play::driver *driver = core::active_play_driver(game)) {
-            driver->submit_admin_login(state.admin_password);
-            state.admin_password.clear();
-            state.admin_modal_open = false;
+        if (play::driver *driver = game.active_play_driver()) {
+            driver->submit_admin_login(state.admin_password());
+            state.admin_password().clear();
+            state.admin_modal_open() = false;
         }
     } else if (action == dialog_action::Cancel) {
-        state.admin_password.clear();
-        state.admin_modal_open = false;
+        state.admin_password().clear();
+        state.admin_modal_open() = false;
     }
 }
 
-void draw_broadcast_modal(core::state &game, frame_state &frame,
-                          play_state &state, bool open) {
-    const bool ready = open && state.broadcast.revealed();
+void play_view::draw_broadcast_modal(core::game &game, frame &frame,
+                                     bool open) {
+    play_view &state = *this;
+    const bool ready = open && state.broadcast().revealed();
 
     const dialog_window shell(
         frame,
@@ -118,20 +190,20 @@ void draw_broadcast_modal(core::state &game, frame_state &frame,
             .margin = play_modal_margin,
         },
         engine::i18n::tr(engine::i18n::key::adminBroadcastTitle),
-        state.broadcast.alpha(), ready);
+        state.broadcast().alpha(), ready);
 
     const float opacity = shell.alpha();
     const rect area = shell.content();
 
     const row_boxes row = split_row(area, area.y + row_gap);
 
-    field_label(frame, row.label,
-                engine::i18n::tr(engine::i18n::key::adminBroadcastText),
-                opacity);
+    screen_helpers::field_label(
+        frame, row.label,
+        engine::i18n::tr(engine::i18n::key::adminBroadcastText), opacity);
 
-    engine::ui::text_input(frame, widget_key("play-admin-broadcast-text"),
-                           row.control, state.broadcast_text,
-                           net::chat_capacity - 1, false, opacity);
+    frame.text_fields().text_input(widget_key("play-admin-broadcast-text"),
+                                   row.control, state.broadcast_text(),
+                                   net::chat_capacity - 1, false, opacity);
 
     const rect footer{
         .x = area.x,
@@ -140,7 +212,7 @@ void draw_broadcast_modal(core::state &game, frame_state &frame,
         .h = engine::ui::theme::modal_footer_height,
     };
 
-    const dialog_action action = dialog_footer(
+    const dialog_action action = form_helpers::dialog_footer(
         frame, footer,
         {
             .confirm = engine::i18n::tr(engine::i18n::key::commonConfirm),
@@ -148,7 +220,7 @@ void draw_broadcast_modal(core::state &game, frame_state &frame,
         },
         {
             .confirm_primary = false,
-            .confirm_enabled = !state.broadcast_text.empty(),
+            .confirm_enabled = !state.broadcast_text().empty(),
             .opacity = opacity,
         },
         widget_key("server-dialog-confirm"),
@@ -164,47 +236,37 @@ void draw_broadcast_modal(core::state &game, frame_state &frame,
         submit = true;
     }
 
-    if (submit && !state.broadcast_text.empty()) {
-        if (play::driver *driver = core::active_play_driver(game)) {
-            driver->submit_broadcast(state.broadcast_text);
-            state.broadcast_text.clear();
-            state.broadcast_modal_open = false;
+    if (submit && !state.broadcast_text().empty()) {
+        if (play::driver *active = game.active_play_driver()) {
+            if (play::room_driver *driver = active->as_room_driver()) {
+                driver->submit_broadcast(state.broadcast_text());
+            }
+
+            state.broadcast_text().clear();
+            state.broadcast_modal_open() = false;
         }
     } else if (action == dialog_action::Cancel) {
-        state.broadcast_text.clear();
-        state.broadcast_modal_open = false;
+        state.broadcast_text().clear();
+        state.broadcast_modal_open() = false;
     }
 }
 
-void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
-                     bool open) {
-    const play::room *room_ptr = core::active_play_room(game);
+/// The kick dialog's four passes: layout, shell, listed rows and footer.
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param open True while the dialog or overlay is open.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void play_view::draw_kick_modal(core::game &game, frame &frame, bool open) {
+    play_view &state = *this;
+    const play::room *room_ptr = game.active_play_room();
 
     if (room_ptr == nullptr) {
         return;
     }
 
     const play::room &room = *room_ptr;
-
-    const bool ready = open && state.kick.revealed();
-
-    const auto listed = static_cast<std::size_t>(
-        std::ranges::count_if(room.players, play_listed_player));
-
-    const float rows_height = table_row_height * static_cast<float>(listed);
-
-    const float fixed_height = dialog_content_top + table_gap +
-                               table_row_height + modal_footer_gap +
-                               engine::ui::theme::modal_footer_height +
-                               dialog_padding + engine::ui::theme::stroke;
-
-    const float max_height =
-        static_cast<float>(frame.dp_height) - (play_modal_margin * 2.0F);
-
-    const float list_height =
-        std::min(rows_height, std::max(0.0F, max_height - fixed_height));
-
-    const float height = fixed_height + list_height;
+    const bool ready = open && state.kick().revealed();
+    kick_modal_layout layout = layout_kick_modal(frame, room);
 
     // The authored width is the ideal: a viewport narrower than it takes the
     // panel's own measure, because an unclamped 640dp panel puts the Kick
@@ -213,53 +275,42 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
         frame,
         {
             .width = kick_modal_width,
-            .height = height,
+            .height = layout.modal.height,
             .margin = play_modal_margin,
         },
         engine::i18n::tr(engine::i18n::key::adminKickPlayer),
-        state.kick.alpha(), ready);
+        state.kick().alpha(), ready);
 
     const float opacity = shell.alpha();
     const rect area = shell.content();
 
-    const float top = area.y + table_gap;
+    layout.top = area.y + table_gap;
+    layout.list_box.x = area.x;
+    layout.list_box.w = area.w;
 
-    const rect list_box{
+    layout.head = {
         .x = area.x,
-        .y = top + table_row_height,
-        .w = area.w,
-        .h = list_height,
-    };
-
-    const float content_width =
-        engine::ui::widget_detail::scroll_content_width(list_box, rows_height);
-
-    const std::string_view kick_label =
-        engine::i18n::tr(engine::i18n::key::adminKickPlayer);
-
-    const float kick_width =
-        frame.text->measure(kick_label,
-                            engine::ui::make_text_style(
-                                kick_button_size, engine::ui::theme::body_text,
-                                text_align::Left, 0.0F)) +
-        ((kick_button_padding + engine::ui::theme::stroke) * 2.0F);
-
-    // The action column never shrinks under the button it holds: a narrow
-    // panel pays for it out of the text columns, which elide.
-    const float action_width = std::max(kick_width, content_width * 0.16F);
-
-    const std::array<float, 4> widths = player_table_columns({
-        .row = content_width,
-        .action = action_width,
-        .include_action = true,
-    });
-
-    const rect head{
-        .x = area.x,
-        .y = top,
-        .w = content_width,
+        .y = layout.top,
+        .w = layout.content_width,
         .h = table_row_height,
     };
+
+    layout.footer = {
+        .x = area.x,
+        .y = area.y + layout.modal.footer_top,
+        .w = area.w,
+        .h = engine::ui::theme::modal_footer_height,
+    };
+
+    draw_kick_rows(game, frame, room, layout, ready, opacity);
+    draw_kick_footer(frame, layout, ready, opacity);
+}
+
+void play_view::draw_kick_rows(core::game &game, frame &frame,
+                               const play::room &room,
+                               const kick_modal_layout &layout, bool ready,
+                               float opacity) {
+    play_view &state = *this;
 
     const std::array<std::string_view, 4> labels{
         engine::i18n::tr(engine::i18n::key::columnPlayer),
@@ -268,9 +319,9 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
         std::string_view{},
     };
 
-    draw_table_head(frame, head,
-                    {.labels = labels, .widths = widths, .left_count = 3},
-                    opacity);
+    play_player_table_helpers::draw_table_head(
+        frame, layout.head,
+        {.labels = labels, .widths = layout.widths, .left_count = 3}, opacity);
 
     // The offset is cleared by `reset_hidden_scrolls` in the panel pass, which
     // waits for the fade to leave the screen instead of snapping a list the
@@ -278,11 +329,14 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
     const widget_id scroll_id = widget_key("play-kick-scroll");
 
     const float offset =
-        listed > 0
-            ? engine::ui::scroll_area(frame, scroll_id, list_box, rows_height)
-            : 0.0F;
+        layout.listed > 0 ? frame.scrolling().scroll_area(
+                                scroll_id, layout.list_box, layout.rows_height)
+                          : 0.0F;
 
-    float y = list_box.y - offset;
+    float y = layout.list_box.y - offset;
+
+    const std::string_view kick_label =
+        engine::i18n::tr(engine::i18n::key::adminKickPlayer);
 
     for (const play::player &player : room.players) {
         if (!play_listed_player(player)) {
@@ -290,18 +344,18 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
         }
 
         const rect row{
-            .x = area.x,
+            .x = layout.list_box.x,
             .y = y,
-            .w = content_width,
+            .w = layout.content_width,
             .h = table_row_height,
         };
 
-        draw_player_row(
-            frame, row, widths,
+        play_player_table_helpers::draw_player_row(
+            frame, row, layout.widths,
             {
                 .player = display_player_name(player),
                 .character = display_character_name(player),
-                .ping = ping_text(player.info.ping, state.ping_text),
+                .ping = ui::ping_text(player.info.ping, state.ping_text()),
             },
             opacity);
 
@@ -310,17 +364,17 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
         kick_style.alpha = opacity;
 
         const rect kick_box{
-            .x = row.right() - kick_width,
+            .x = row.right() - layout.kick_width,
             .y = row.y + ((table_row_height - kick_button_height) * 0.5F),
-            .w = kick_width,
+            .w = layout.kick_width,
             .h = kick_button_height,
         };
 
-        if (engine::ui::button(frame,
-                               widget_key("play-kick-player", player.info.id),
-                               kick_box, kick_label, kick_style) &&
+        if (frame.buttons().button(
+                widget_key("play-kick-player", player.info.id), kick_box,
+                kick_label, kick_style) &&
             ready) {
-            if (play::driver *driver = core::active_play_driver(game)) {
+            if (play::driver *driver = game.active_play_driver()) {
                 driver->submit_kick(player.info.id);
             }
         }
@@ -328,27 +382,24 @@ void draw_kick_modal(core::state &game, frame_state &frame, play_state &state,
         y += table_row_height;
     }
 
-    if (listed > 0) {
-        engine::ui::scroll_area_end(
-            frame, scroll_id, list_box,
-            {.content_height = rows_height, .offset = offset});
+    if (layout.listed > 0) {
+        frame.scrolling().scroll_area_end(
+            scroll_id, layout.list_box,
+            {.content_height = layout.rows_height, .offset = offset});
     }
+}
 
-    const rect footer{
-        .x = area.x,
-        .y = list_box.bottom() + modal_footer_gap,
-        .w = area.w,
-        .h = engine::ui::theme::modal_footer_height,
-    };
-
+void play_view::draw_kick_footer(frame &frame, const kick_modal_layout &layout,
+                                 bool ready, float opacity) {
+    play_view &state = *this;
     button_style close_style;
     close_style.alpha = opacity;
 
-    if (engine::ui::button(frame, widget_key("play-kick-close"), footer,
-                           engine::i18n::tr(engine::i18n::key::commonClose),
-                           close_style) &&
+    if (frame.buttons().button(widget_key("play-kick-close"), layout.footer,
+                               engine::i18n::tr(engine::i18n::key::commonClose),
+                               close_style) &&
         ready) {
-        state.kick_modal_open = false;
+        state.kick_modal_open() = false;
     }
 }
 } // namespace manotete::game::ui

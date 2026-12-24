@@ -84,7 +84,8 @@ class renderer {
         bool clear_shader_cache;
     };
 
-    /// Throws std::runtime_error when the backend cannot be initialized.
+    /// @throws std::runtime_error when the backend cannot be initialized.
+    /// @throws std::bad_alloc on failure.
     explicit renderer(const config &renderer_config);
 
     ~renderer();
@@ -112,7 +113,8 @@ class renderer {
 
     void texture_destroy(texture_id id);
 
-    /// Returns {0, 0} for unknown textures.
+    /// @return Texture width and height in device pixels, or {0, 0} for an
+    /// unknown id.
     [[nodiscard]] std::pair<int, int> texture_size(texture_id id) const;
 
     /// Clears the frame and sets up rendering state.
@@ -131,7 +133,8 @@ class renderer {
 
     /// Binds and clears the capture target for one offscreen frame; the
     /// following draws and `draw_ui_prepare` target it until
-    /// `capture_frame_end`. False when no capture target exists.
+    /// `capture_frame_end`.
+    /// @return False when no capture target exists.
     bool capture_frame_begin();
 
     /// Closes the offscreen frame opened by `capture_frame_begin`, so the
@@ -139,24 +142,23 @@ class renderer {
     /// repeatedly.
     void capture_frame_end();
 
-    /// Copies the last captured frame back as tightly packed RGBA8 rows,
-    /// origin at the top-left.
+    /// Copies the last captured frame back as tightly packed RGBA8 rows, origin
+    /// at the top-left.
+    /// @throws std::bad_alloc when a container or string grows.
     bool capture_read(std::vector<std::uint8_t> &pixels, pixel_size &surface);
 
-    /// Releases the capture target allocated by `capture_begin`.
     void capture_end();
 
-    /// Uploads a vertex/index stream for an extra UI pass.
     bool draw_ui_upload(const void *vertices, std::size_t vertex_bytes,
                         const void *indices, std::size_t index_bytes);
 
     void draw_ui_pipeline(pipeline kind, pixel_size surface);
 
-    /// Clip rectangle in device pixels: x, y, width, height.
+    /// @param clip Clip rectangle in device pixels as x, y, width, height.
     void draw_ui_clip(std::span<const float> clip);
 
-    /// Whether the following geometry samples a distance field as glyph
-    /// coverage instead of a premultiplied color image.
+    /// @param sdf Whether the following geometry samples a distance field as
+    /// glyph coverage.
     void draw_ui_text_mode(bool sdf);
 
     /// Binds the texture the following draws sample; an id that is no longer
@@ -178,8 +180,8 @@ class renderer {
     /// Reports whether the compiling-shaders screen should stay up.
     [[nodiscard]] bool shader_cache_pending() const;
 
-    /// Warms one pipeline per call and stores the shader cache when finished;
-    /// returns false once the screen can close.
+    /// @return True while warm-up steps remain; false once the loading screen
+    /// can close.
     bool shader_cache_advance();
 
     /// Warm-up progress counters for the compiling-shaders screen.

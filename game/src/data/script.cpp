@@ -26,8 +26,6 @@ const character *find_character(const store &data, const std::string &id) {
     return found != data.characters().end() ? &*found : nullptr;
 }
 
-/// Gathers the referenced files once: the same image or voice may be asked
-/// for by many lines.
 struct asset_collector {
     std::vector<std::string> assets;
     std::unordered_set<std::string> seen;
@@ -53,40 +51,44 @@ const expression *find_expression(const character &owner,
     return found != owner.expressions.end() ? &*found : nullptr;
 }
 
-void collect_actor_assets(const script_line &line, const store &data,
-                          asset_collector &collector) {
-    for (const script_actor &actor : line.actors) {
-        const character *owner = find_character(data, actor.character_id);
+struct script_io {
+    static void collect_actor_assets(const script_line &line, const store &data,
+                                     asset_collector &collector) {
+        for (const script_actor &actor : line.actors) {
+            const character *owner = find_character(data, actor.character_id);
 
-        if (owner == nullptr) {
-            continue;
-        }
+            if (owner == nullptr) {
+                continue;
+            }
 
-        const expression *sprite = find_expression(*owner, actor.expression);
+            const expression *sprite =
+                find_expression(*owner, actor.expression);
 
-        if (sprite != nullptr) {
-            collector.add(sprite->sprite);
-        }
-    }
-}
-
-void collect_line_assets(const script_line &line, const map *bound_map,
-                         const store &data, asset_collector &collector) {
-    if (bound_map != nullptr && !line.music_id.empty()) {
-        const std::optional<std::size_t> music =
-            bound_map->music_index(line.music_id);
-
-        if (music) {
-            collector.add(bound_map->musics.at(*music).rel);
+            if (sprite != nullptr) {
+                collector.add(sprite->sprite);
+            }
         }
     }
 
-    collect_actor_assets(line, data, collector);
+    static void collect_line_assets(const script_line &line,
+                                    const map *bound_map, const store &data,
+                                    asset_collector &collector) {
+        if (bound_map != nullptr && !line.music_id.empty()) {
+            const std::optional<std::size_t> music =
+                bound_map->music_index(line.music_id);
 
-    if (line.voice_ready) {
-        collector.add(line.voice);
+            if (music) {
+                collector.add(bound_map->musics.at(*music).rel);
+            }
+        }
+
+        collect_actor_assets(line, data, collector);
+
+        if (line.voice_ready) {
+            collector.add(line.voice);
+        }
     }
-}
+};
 } // namespace
 
 int script_document::scene_add(std::string scene_name,
@@ -202,7 +204,7 @@ std::vector<std::string> script_assets(const script_document &script,
         }
 
         for (const script_line &line : entry.lines) {
-            collect_line_assets(line, bound_map, data, collector);
+            script_io::collect_line_assets(line, bound_map, data, collector);
         }
     }
 

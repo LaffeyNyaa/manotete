@@ -54,12 +54,12 @@ TEST_CASE("replay cursors, journal lookups and legacy voice pairing",
         recording::replay_cursor cursor;
         REQUIRE(room.observer);
         REQUIRE(room.self_id == 0);
-        recording::apply_events_up_to(room, source, 600, cursor);
+        recording::replay_state::apply_events_up_to(room, source, 600, cursor);
         REQUIRE(cursor.next_event == 1);
         REQUIRE(room.global_music_index == net::no_music_index);
-        recording::apply_events_up_to(room, source, 1600, cursor);
+        recording::replay_state::apply_events_up_to(room, source, 1600, cursor);
         REQUIRE(cursor.next_event == 2);
-        recording::apply_events_up_to(room, source, 2500, cursor);
+        recording::replay_state::apply_events_up_to(room, source, 2500, cursor);
         REQUIRE(cursor.next_event == 6);
         REQUIRE(room.global_music_index == 4);
         REQUIRE(room.voice_status.speaker == 7);
@@ -112,7 +112,7 @@ TEST_CASE("replay cursors, journal lookups and legacy voice pairing",
                          R"("file":"one.mp3"})"),
         };
 
-        recording::pair_legacy_voice_utterances(events);
+        recording::replay_state::pair_legacy_voice_utterances(events);
         REQUIRE(events.at(0).chat.utterance == 7);
         REQUIRE(events.at(1).chat.utterance == 20);
         REQUIRE(events.at(3).voice.utterance == 9);

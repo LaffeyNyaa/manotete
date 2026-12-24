@@ -1,731 +1,438 @@
 #ifndef MANOTETE_GAME_NET_SESSION_H
 #define MANOTETE_GAME_NET_SESSION_H
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <deque>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <unordered_map>
+#include <type_traits>
 #include <vector>
 
-#include "manotete/engine/core/bytes.h"
-#include "manotete/engine/network/host.h"
-#include "manotete/game/assets/voice.h"
-#include "manotete/game/core/state.h"
-#include "manotete/game/data/model.h"
-#include "manotete/game/net/boot_digests.h"
-#include "manotete/game/net/roles.h"
-#include "manotete/game/play/driver.h"
-#include "manotete/game/play/room.h"
-#include "manotete/game/script/room_snapshot.h"
+#include <nlohmann/json.hpp>
 
-namespace manotete::game::data {
-class library_index;
-} // namespace manotete::game::data
+#include "manotete/game/data/tone.h"
+#include "manotete/game/net/character_json.h"
+#include "manotete/game/net/resource_store.h"
+#include "manotete/game/net/server_types.h"
+#include "manotete/game/net/session_context.h"
+#include "manotete/game/net/voice_prep.h"
+#include "manotete/game/play/driver.h"
+#include "manotete/game/play/room_view.h"
 
 namespace manotete::game::net {
-class resource_store;
-struct server_state;
-
-/// `Serving` marks a host whose room is up although this machine never joined
-/// it as a player, so nothing local is drawn and nobody waits for it.
-enum class stage : std::uint8_t {
-    Idle = 0,
-    Connecting,
-    Preview,
-    Loading,
-    Playing,
-    Closed,
-    Serving,
-};
-
-enum class loading_phase : std::uint8_t {
-    StartServer = 0,
-    Sync,
-    Load,
-    VoiceClone,
-    Wait,
-};
-
-/// The steps the host walks through to bring the room up without blocking the
-/// main thread.
-enum class boot_step : std::uint8_t {
-    BindServer = 0,
-    PrepareRoles,
-    Connect,
-    WaitReady,
-    VoiceClone,
-    Done,
-};
-
-struct session_config {
-    bool host = false;
-
-    /// Runs the room without a local client, so this machine only hosts: no
-    /// window needs the room, and the room never waits for it.
-    bool serve_only = false;
-
-    std::string room_name;
-    int capacity = 0;
-    std::string admin_password;
-    std::uint16_t port = 0;
-    bool voice_synthesis = false;
-    bool voice_translation = false;
-    assets::voice_backend voice_backend;
-    bool host_roles = false;
-
-    /// Hosts computer players; their brains run on the serving machine and
-    /// read this provider configuration.
-    bool bots = false;
-
-    std::string bots_provider;
-    std::string bots_model;
-    std::string bots_key;
-
-    std::size_t map_index = 0;
-    std::string join_host;
-    std::uint16_t join_port = 0;
-};
-
-using session_expression = play::expression;
-
-using session_character = play::character;
-
-using session_music = play::music;
-
-using session_scene = play::scene;
-
-using session_map = play::map;
-
-using session_player = play::player;
-
-struct owned_resource {
-    std::array<std::uint8_t, hash_size> hash{};
-    std::string rel;
-    std::string path;
-
-    /// The wire identity the room knows this file by, kept so a file that
-    /// changed after it was offered can be re-offered as a new resource.
-    std::uint8_t kind = 0;
-
-    std::uint32_t owner = 0;
-};
-
-/// A resource queued for background hashing and upload offering.
-struct offer_job {
-    std::string rel;
-    std::string path;
-    resource_kind kind = resource_kind::CharacterJson;
-    std::uint32_t owner = 0;
-    bool ok = false;
-    std::array<std::uint8_t, hash_size> hash{};
-    std::uint32_t size = 0;
-};
-
-/// A resource file being read and re-verified on a worker in answer to the
-/// server's upload request; only bytes that still hash to the requested digest
-/// may be sent, so a file changed after it was offered never travels stale.
-struct upload_job {
-    std::string rel;
-    std::string path;
-    std::uint8_t kind = 0;
-    std::uint32_t owner = 0;
-    std::array<std::uint8_t, hash_size> requested{};
-    std::array<std::uint8_t, hash_size> digest{};
-    std::vector<std::uint8_t> data;
-    bool read = false;
-};
-
-/// One room script this machine is adding through a snapshot it packed itself:
-/// the name the room lists it under, the offered archive's relative and
-/// absolute paths, and the counts the uploading row shows.
-struct pending_script_upload {
-    std::string name;
-    std::string rel;
-    std::string path;
-    std::uint32_t scenes = 0;
-    std::uint32_t lines = 0;
-
-    /// False once the add was refused or its build failed; the archive path
-    /// stays listed until session teardown so a worker still hashing it never
-    /// loses its file.
-    bool active = true;
-
-    /// True once the worker finished packing and the room was sent the add.
-    bool offered = false;
-};
-
-/// The result one worker produced while packing a room snapshot.
-struct script_build_job {
-    std::string name;
-    std::string rel;
-    std::string path;
-    script::room_snapshot_status status = script::room_snapshot_status::Ok;
-    std::string detail;
-};
-
-/// A ResourceNeed the server has not answered with data yet, kept with the
-/// request time so a lost request is repeated quickly instead of stalling the
-/// whole sync on a 5 s timeout.
-struct pending_download {
-    std::array<std::uint8_t, hash_size> hash{};
-    std::uint64_t requested_ticks = 0;
-
-    /// When this need was first sent, so one that still received nothing after
-    /// the stall interval is reported once instead of on every retry.
-    std::uint64_t first_requested_ticks = 0;
-
-    bool stall_warned = false;
-};
-
-/// One computer player the admin window lists, as the server reports it.
-struct bot_info {
-    std::uint32_t player_id = 0;
-    bot_status status = bot_status::WaitingSync;
-    std::uint32_t context_tokens = 0;
-    std::uint32_t cache_permille = 0;
-    std::string character_name;
-
-    /// True when the window has already received the whole conversation.
-    bool log_complete = false;
-};
-
-/// One conversation line of a computer player; notice texts carry a
-/// localization key instead of display text.
-struct bot_log_entry {
-    std::uint32_t player_id = 0;
-    std::uint32_t ordinal = 0;
-    bot_entry_kind kind = bot_entry_kind::Heard;
-    std::string speaker;
-    std::string text;
-};
-
-/// The float PCM of one utterance this client received, kept so the history
-/// panel can replay it without asking the room to synthesize it again.
-struct retained_voice {
-    std::uint32_t utterance = 0;
-    int sample_rate = 0;
-
-    /// Set by the terminal voice chunk; a still-streaming utterance is not
-    /// playable, because the history would cut it off.
-    bool complete = false;
-
-    /// Set once this utterance passed what a single clip may hold: the stream
-    /// is then dropped instead of growing, because a synthesis service that
-    /// never ends its delivery would otherwise fill the machine with PCM.
-    bool capped = false;
-
-    std::vector<float> samples;
-};
+using json = nlohmann::ordered_json;
+class session_boot;
+class session_resources;
+class session_voice;
+class session_bots;
+class session_scripts;
+class session_loading;
+class session_messages;
+class session_commands;
+class session_room;
+class session_net;
+class session_downloads;
+class session_load;
+class voice_prep;
+class session_messages_room;
+class session_messages_catalog;
+class session_messages_voice;
 
 /// One net session: a client socket, a host server when this machine hosts, and
-/// the room state both sides share.
-struct session : public play::room, public play::driver {
-    session(core::state &game_state, const session_config &config);
-
-    ~session() override;
+/// the room state both sides share. Behaviour is split among composed internal
+/// classes, each with its own single-TU Pimpl; the session owns the shared data
+/// block and forwards their public operations.
+class session {
+  public:
+    session(core::game &game_state, const session_config &config);
+    ~session();
     session(const session &) = delete;
     session &operator=(const session &) = delete;
     session(session &&) = delete;
     session &operator=(session &&) = delete;
 
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
     void update();
+
     void flush() const;
 
-    bool request_role(const playable_role &role);
+    [[nodiscard]] std::optional<int> active_download_index() const;
+    [[nodiscard]] bool admin_available() const;
+    void advance_boot();
+    void apply_admin_result(const message_admin_result &result);
+    void apply_bot_entry(const message_bot_entry &entry);
+    void apply_bot_list(const message_bot_list &list);
+    void apply_bot_result(const message_bot_result &result);
+    void apply_bot_state(const message_bot_state &bot);
+    void apply_catalog_batch(const void *data, std::size_t size);
 
-    bool request_observer();
+    void apply_catalog_end([[maybe_unused]] const void *data,
+                           [[maybe_unused]] std::size_t size);
 
-    void send_chat(std::string_view text, data::tts_tone tone);
-    void send_move(int scene);
-    void send_teleport(std::uint32_t target);
-    void send_stand(std::uint32_t target);
-    void send_expression(std::uint32_t index);
-    void send_admin_login(std::string_view password);
-    void send_kick(std::uint32_t target);
+    void apply_catalog_remove(const message_catalog_remove &remove);
 
-    [[nodiscard]] bool can_speak() const override;
+    void apply_character_json(session_player &player,
+                              const character_json &parsed);
 
-    [[nodiscard]] bool observer_mode() const override;
+    void apply_chat_rejected_message(const message_chat_rejected &rejected);
+    void apply_cooldown(const message_cooldown &cooldown);
+    void apply_cooldown_batch(const void *data, std::size_t size);
+    void apply_enter_accepted(const message_enter_accepted &accepted);
+    void apply_global_music(std::uint32_t index);
+    void apply_global_music_message(const message_global_music &music);
 
-    [[nodiscard]] std::uint32_t
-    cooldown_remaining(std::uint64_t now_ms) const override;
+    void apply_kicked([[maybe_unused]] const void *data,
+                      [[maybe_unused]] std::size_t size);
 
-    void submit_chat(std::string_view text, data::tts_tone tone) override;
-    void submit_preset(std::size_t index) override;
-    void submit_move(int scene) override;
-    void submit_stand(std::uint32_t target) override;
-    void submit_expression(std::uint32_t index) override;
-    void submit_teleport(std::uint32_t target) override;
-    [[nodiscard]] bool admin_available() const override;
-    void submit_admin_login(std::string_view password) override;
-    void submit_kick(std::uint32_t target) override;
+    void apply_parsed_expressions(const session_player &player,
+                                  const character_json &parsed,
+                                  session_character &character_data) const;
 
-    [[nodiscard]] bool
-    history_voice_available(std::uint32_t utterance) const override;
+    void apply_parsed_presets(const session_player &player,
+                              const character_json &parsed,
+                              session_character &character_data);
 
-    void play_history_voice(std::uint32_t utterance) override;
-    void stop_history_voice() override;
-    [[nodiscard]] bool history_voice_playing() const override;
+    void apply_ping(const message_ping &ping);
+    void apply_reject(const message_reject &reject);
 
-    [[nodiscard]] bool script_available() const override;
-    [[nodiscard]] std::vector<std::string> script_library() const override;
-    [[nodiscard]] std::vector<play::script_entry> script_added() const override;
+    void apply_resource_part(const message_resource_part &part,
+                             const std::uint8_t *body, std::size_t body_size);
 
-    [[nodiscard]] std::vector<std::string>
-    script_teleport_scenes() const override;
+    void apply_resource_ready(const message_resource_ready &ready);
+    void apply_role_denied([[maybe_unused]] const message_role_denied &denied);
 
-    [[nodiscard]] bool script_playing() const override;
-    [[nodiscard]] std::string script_playing_name() const override;
-    void submit_script_add(std::string_view name) override;
-    void submit_script_remove(std::string_view name) override;
+    void apply_role_history(const message_history &header,
+                            const std::uint8_t *body, std::size_t body_size);
 
-    void submit_script_play(std::string_view name,
-                            std::optional<int> teleport_scene) override;
+    void apply_roles(const message_roles &payload);
+    void apply_roles_message(const message_roles &roles);
+    void apply_room_closed(const message_room_closed &closed);
+    void apply_room_script_list(const message_script_list &list);
+    void apply_room_script_result(const message_script_result &result);
+    void apply_room_state(const message_room_state &state);
+    void apply_room_state_message(const message_room_state &room);
+    void apply_room_state_packet(const void *data, std::size_t size);
+    void apply_script_line_message(const message_script_line &line);
+    void apply_script_state_message(const message_script_state &status);
 
-    void submit_script_stop() override;
+    void apply_upload_done([[maybe_unused]] const void *data,
+                           [[maybe_unused]] std::size_t size);
 
-    [[nodiscard]] std::uint64_t script_feedback_generation() const override;
-    [[nodiscard]] std::string script_feedback_text() const override;
+    void apply_upload_request(const message_upload_request &request);
+    void apply_wait_status(const message_wait_status &status);
+    void apply_welcome(const message_welcome &welcome);
+    void bind_server();
+    [[nodiscard]] std::string_view boot_detail_key() const;
+    [[nodiscard]] float boot_progress() const;
+    [[nodiscard]] bool can_speak() const;
+    [[nodiscard]] bool character_load(session_player &player);
 
-    /// The error that closed the session, already localized.
+    [[nodiscard]] std::optional<int>
+    chunk_target(engine::core::const_byte_span hash) const;
+
+    void clear_script_uploads();
+    void client_send(msg type, const void *data, std::size_t size);
+
+    void client_send_on(msg type, const void *data, std::size_t size,
+                        std::uint32_t channel);
+
+    void clone_host_voices();
+    void collect_offer(const std::shared_ptr<offer_job> &job);
+    void connect_local();
+    [[nodiscard]] std::uint32_t cooldown_remaining(std::uint64_t now_ms) const;
+    [[nodiscard]] bool download_active() const;
+
+    void enqueue_offer(std::string_view rel, std::string path,
+                       resource_kind kind, std::uint32_t owner);
+
     [[nodiscard]] std::string_view error_text() const;
 
-    core::state *game = nullptr;
-
-    bool host = false;
-
-    /// Serves the room without a local client, so no window waits for it.
-    bool serve_only = false;
-
-    std::size_t map_index = 0;
-
-    std::unique_ptr<engine::network::host> server;
-    std::unique_ptr<engine::network::host> client;
-    std::unique_ptr<struct server_state> server_state;
-
-    bool server_started = false;
-    bool client_connected = false;
-    std::uint64_t connect_started = 0;
-
-    std::uint16_t listen_port = 0;
-
-    std::string join_host;
-    std::uint16_t join_port = 0;
-
-    boot_step boot = boot_step::BindServer;
-
-    /// Filled by the boot hashing workers, consumed when the server starts.
-    boot_digests digests;
-
-    std::size_t boot_hash_total = 0;
-    std::size_t boot_hash_done = 0;
-
-    std::vector<std::string> boot_hash_paths;
-
-    /// Guards `boot_done`; the workers push, the main thread drains.
-    std::mutex boot_mutex;
-
-    std::deque<std::shared_ptr<boot_hash_slot>> boot_done;
-
-    std::string error;
-
-    std::unique_ptr<resource_store> resources;
-    std::vector<owned_resource> owned;
-
-    /// Rows of `owned` remembered from the last lookup, the way the mirror
-    /// index tracks the catalog: every catalog line and every upload request
-    /// asks this table one question, and a scan per question made a catalog
-    /// burst quadratic. The table is only ever appended to, so a recording
-    /// cannot shift out of place; the rel key stays exact, and a remembered
-    /// digest may name any row of the same content, because byte-identical
-    /// rows serve identically.
-    mutable std::unordered_map<std::string, std::size_t> owned_rel_rows;
-
-    mutable std::unordered_map<std::string, std::size_t> owned_hash_rows;
-
-    /// Matches the room's catalog against this machine's libraries, so a manual
-    /// import is never downloaded a second time.
-    std::unique_ptr<data::library_index> library;
-
-    bool library_resolved = false;
-
-    /// Entry count of the last library match, so catalog entries that arrive
-    /// after the index finished are matched against it too.
-    std::size_t resolved_entries = 0;
-
-    /// The served room's catalog is mirrored in chunks, not on every frame.
-    std::size_t mirror_entries = 0;
-
-    std::uint64_t mirror_ticks = 0;
-
-    /// The store row every served catalog row was already mirrored into, keyed
-    /// by the owner and the name the store indexes by; a scan then adds only
-    /// what the store does not hold yet instead of replaying the whole catalog
-    /// against its linear lookup. A recorded index is consulted only while the
-    /// store still holds exactly that row, because a removed owner's entries
-    /// shift every later one.
-    std::unordered_map<std::uint32_t,
-                       std::unordered_map<std::string, std::size_t>>
-        mirror_index;
-
-    assets::voice_backend voice_backend;
-
-    /// The room supplies the role list instead of this machine.
-    bool host_characters = false;
-
-    /// This machine provides the room's role list.
-    bool host_roles = false;
-
-    /// The room was created with computer players allowed, so the host's
-    /// server wires their brains up; reported to clients by the Welcome
-    /// message as `bots_enabled`.
-    bool bots_allowed = false;
-
-    std::string bots_provider;
-    std::string bots_model;
-    std::string bots_key;
-
-    /// The room was created with computer players allowed, so an admin may
-    /// open their window; reported by the Welcome message.
-    bool bots_enabled = false;
-
-    std::unique_ptr<assets::voice> voice;
-
-    std::uint64_t voice_started = 0;
-
-    /// Recently received PCM of the utterances this client's own history shows;
-    /// the oldest utterance drops first, and one that dropped shows a disabled
-    /// button.
-    std::deque<retained_voice> retained_voices;
-
-    std::size_t retained_voice_size = 0;
-
-    /// The history utterance this client is replaying. Its clip lives under a
-    /// token nothing else uses, so stopping it never cuts the room's voices.
-    play::history_voice_playback history_voice;
-
-    std::string admin_password;
-    playable_role claim;
-    bool claim_requested = false;
-
-    bool observer_requested = false;
-
-    std::array<std::uint8_t, hash_size> thumbnail_hash{};
-    bool has_thumbnail_hash = false;
-    std::string thumbnail_path;
-
-    bool thumbnail_warned = false;
-    bool welcome_received = false;
-
-    /// The local player clicked into the room, so the server counts it from now
-    /// on; kept apart from the sent flag because the join message must wait for
-    /// the Welcome that carries this client's player id.
-    bool joined = false;
-
-    bool join_sent = false;
-    bool catalog_complete = false;
-    bool claim_sent = false;
-    bool uploads_done = false;
-    bool ready_sent = false;
-    bool enter_accepted = false;
-    std::int32_t spawn_scene = 0;
-
-    /// The wait reason the host last reported, so the loading screen can name
-    /// what it waits for and who blocks it.
-    accept_wait wait_reason = accept_wait::None;
-
-    std::uint32_t wait_player = 0;
-    std::uint32_t wait_missing = 0;
-    bool wait_status_received = false;
-
-    bool manifest_sent = false;
-    bool manifest_started = false;
-    bool map_offered = false;
-    bool character_offered = false;
-    bool prepared_offered = false;
-    std::uint32_t offers_sent = 0;
-    std::unique_ptr<engine::core::task_pool> hashes;
-
-    /// Guards `offer_done`; the workers push, the main thread drains.
-    std::mutex offer_mutex;
-
-    std::deque<std::shared_ptr<offer_job>> offer_done;
-
-    /// A FIFO drained one job at a time while the manifest is in flight, so a
-    /// queue of a whole library never moves its survivors on every pop.
-    std::deque<offer_job> offer_queue;
-
-    std::vector<std::shared_ptr<offer_job>> offer_running;
-    std::uint32_t last_reported_missing = 0;
-
-    /// Set when a catalog packet changes what this peer owns. A peer whose
-    /// missing count stays at zero still has to report after a new script is
-    /// published, because the room only advances that script's sync state on a
-    /// CatalogState received after the publish.
-    bool catalog_state_dirty = false;
-
-    /// Kept so a recorder started when the play screen opens can still write
-    /// the entry state.
-    message_room_state last_room_state{};
-
-    /// Host-authoritative global playlist ordinal; snapshots carry it too, so a
-    /// player joining mid-session starts on the current track.
-    std::uint32_t global_music_index = no_music_index;
-
-    bool room_state_seen = false;
-
-    stage current_stage = stage::Idle;
-
-    loading_phase loading_step = loading_phase::StartServer;
-    float progress_shown = 0.0F;
-    float progress_target = 0.0F;
-    std::uint64_t last_ticks = 0;
-    float delta_time = 0.0F;
-    std::string loading_title;
-    std::string loading_detail;
-
-    /// The optional resource-sync progress line shown during the wait phase
-    /// while transfers are still active; empty otherwise.
-    std::string loading_sync_detail;
-
-    /// Already localized and formatted; empty while nothing failed. The room
-    /// still runs, because an unusable voice only silences one character.
-    std::string loading_error;
-
-    /// Resources the room announced it can serve but has not started sending
-    /// yet; several may wait at once, so one slow file never idles the sync.
-    std::vector<pending_download> pending_downloads;
-
-    std::uint32_t upload_index = 0;
-    std::uint32_t upload_chunk_count = 0;
-    std::vector<std::uint8_t> upload_data;
-    std::array<std::uint8_t, hash_size> upload_hash{};
-
-    /// One request at a time, so a later verification never overtakes an
-    /// earlier one.
-    bool upload_loading = false;
-
-    std::mutex upload_mutex;
-    std::deque<std::shared_ptr<upload_job>> upload_done;
-
-    std::uint64_t speed_ticks = 0;
-
-    /// Bytes taken in during the current speed window, kept apart from the
-    /// upload side so the loading screen reports the direction actually
-    /// carrying data instead of their sum.
-    std::uint64_t speed_received_bytes = 0;
-
-    std::uint64_t speed_sent_bytes = 0;
-    float sync_speed = 0.0F;
-
-    std::uint32_t load_task = 0;
-    std::uint32_t load_tasks = 0;
-
-    /// The room's voice sample paths already queued with the voice worker.
-    std::vector<std::string> voice_prep_paths;
-
-    bool chat_pending = false;
-    std::uint64_t chat_sent_ticks = 0;
-
-    /// The computer players and their conversations the server pushes to the
-    /// admin windows; empty when the room runs without bots.
-    std::vector<bot_info> bots;
-
-    std::vector<bot_log_entry> bot_log;
-
-    /// The local character the add window last offered a bot from; the room's
-    /// acceptance then publishes this machine's files for it the way a claim
-    /// does, and any outcome clears it.
-    std::string bot_offer_pending;
-
-    /// The outcome of the last add the room answered; the window shows the
-    /// acceptance or the localized refusal once and then clears the pair.
-    bool bot_result_seen = false;
-
-    bot_add_reason bot_result = bot_add_reason::None;
-
-    std::vector<playable_role> role_catalog;
-
-    /// The room's script list as the server last sent it; empty before the
-    /// first list arrives or while the room holds no scripts.
-    std::vector<message_script_entry> room_scripts;
-
-    /// Snapshot archives packed by this session: listed as uploading rows
-    /// until the room confirms them, and kept until session teardown so the
-    /// server can still pull the archive it was offered.
-    std::vector<pending_script_upload> pending_script_uploads;
-
-    /// Worker-built snapshots the main thread has not drained yet.
-    std::mutex script_build_mutex;
-
-    std::deque<std::shared_ptr<script_build_job>> script_build_done;
-
-    /// The newest non-fatal script outcome, shown in the script window: a
-    /// localization key and a sequence that advances on every new outcome.
-    std::uint64_t script_feedback_seq = 0;
-
-    std::string script_feedback_key;
-};
-
-/// Queues a reliable client message to the server.
-void client_send(session &session, msg type, const void *data,
-                 std::size_t size);
-
-/// Closes the session with a localized error message.
-void set_error(session &session_data, std::string_view key);
-
-/// Advances the session's boot sequence by one non-blocking step.
-void advance_boot(session &session);
-
-float boot_progress(const session &session);
-
-std::string_view boot_detail_key(const session &session);
-
-void apply_room_state(session &session, const message_room_state &state);
-
-void apply_global_music(session &session, std::uint32_t index);
-
-/// Publishes the host's change to the room and its own recorder.
-void broadcast_global_music(session &session, std::uint32_t index);
-
-void handle_chat(session &session, const message_chat &chat);
-
-/// Keeps one decoded voice chunk for later history playback; the terminal chunk
-/// marks the utterance complete and therefore playable. False when the
-/// utterance passed its own budget, so the caller stops sounding a stream that
-/// is no longer being kept either.
-bool retain_voice_chunk(session &session_data, std::uint32_t utterance,
-                        std::span<const float> samples, int sample_rate,
-                        bool last);
-
-/// Adds one computer player from the admin window: the claim mirrors a
-/// joining player's claim, and for a room without its own role list the
-/// character comes from the asking machine's library.
-void send_bot_add(session &session, const message_claim &claim);
-
-/// Asks the room for the current computer players and their conversations.
-void send_bot_list_request(session &session);
-
-/// Asks the room for `count` older conversation lines of one computer player;
-/// the newest loaded ordinal is the one the window has already read.
-void send_bot_history_request(session &session,
-                              const play::bot_history_ref &request);
-
-void handle_bot_list(session &session, const message_bot_list &list);
-
-void handle_bot_state(session &session, const message_bot_state &bot);
-
-void handle_bot_entry(session &session, const message_bot_entry &entry);
-
-void handle_bot_result(session &session, const message_bot_result &result);
-
-void handle_chat_rejected(session &session,
-                          const message_chat_rejected &rejected);
-
-void restore_history(session &session, const message_history_line *lines,
-                     std::size_t count);
-
-void handle_net_event(session &session, bool from_server,
-                      engine::network::event_kind kind, std::uint32_t peer,
-                      std::uint32_t type, const void *data, std::size_t size);
-
-void queue_manifest(session &session);
-
-/// Sends the role claim the local player asked for, as soon as the server has
-/// given this client an id.
-void try_send_claim(session &session);
-
-std::uint32_t self_resource_owner(const session &session);
-
-void refresh_role_previews(session &session);
-
-void pump_offers(session &session);
-
-/// Starts packing one script of this machine's library into a snapshot and
-/// adding it to the room; a missing script, refusal or failed pack becomes
-/// script feedback instead of an error that closes the room.
-void submit_room_script_add(session &session_data, std::string_view name);
-
-/// Drains worker-built snapshots: a finished archive is sent to the room as a
-/// script add and queued for offering, a failed one becomes feedback.
-void pump_script_uploads(session &session_data);
-
-/// Applies the full script list the room broadcasts after any change.
-void apply_room_script_list(session &session_data,
-                            const message_script_list &list);
-
-/// Applies the answer to one admin script action this client sent.
-void apply_room_script_result(session &session_data,
-                              const message_script_result &result);
-
-/// Records one non-fatal script outcome for the window to show.
-void set_script_feedback(session &session_data, std::string_view key);
-
-/// Removes the snapshot archives this session still keeps; called after the
-/// hash workers have been joined.
-void clear_script_uploads(session &session_data);
-
-owned_resource *owned_add(session &session, engine::core::const_byte_span hash,
-                          std::string_view rel, std::string_view path,
+    [[nodiscard]] const retained_voice *
+    find_retained_voice(std::uint32_t utterance) const;
+
+    void format_sync_stats(char *detail, std::size_t capacity) const;
+    void handle_bot_entry(const message_bot_entry &entry);
+    void handle_bot_list(const message_bot_list &list);
+    void handle_bot_result(const message_bot_result &result);
+    void handle_bot_state(const message_bot_state &bot);
+    void handle_broadcast_line(const message_broadcast &broadcast);
+
+    void handle_build_failure(std::string_view rel,
+                              script::room_snapshot_status status);
+
+    [[nodiscard]] bool handle_catalog_room_message(std::uint32_t type,
+                                                   const void *data,
+                                                   std::size_t size);
+
+    void handle_chat(const message_chat &chat);
+    void handle_chat_line(const message_chat &chat);
+
+    void handle_chat_message(std::uint32_t type, const void *data,
+                             std::size_t size);
+
+    void handle_chat_rejected(
+        [[maybe_unused]] const message_chat_rejected &rejected);
+
+    void handle_client_message(std::uint32_t type, const void *data,
+                               std::size_t size);
+
+    void handle_net_event(bool from_server, engine::network::event_kind kind,
+                          std::uint32_t peer, std::uint32_t type,
+                          const void *data, std::size_t size);
+
+    void handle_room_message(std::uint32_t type, const void *data,
+                             std::size_t size);
+
+    void handle_voice_chunk(const void *data, std::size_t size);
+    void handle_voice_status_note(const void *data);
+    [[nodiscard]] bool history_voice_available(std::uint32_t utterance) const;
+    [[nodiscard]] bool history_voice_playing() const;
+    [[nodiscard]] bool is_preview_resource(const resource_entry &entry) const;
+    [[nodiscard]] bool listed_room_script(std::string_view name) const;
+    void load_map_music(const json &item);
+    void load_map_musics(const json &root);
+    void load_map_scene(const json &item);
+    void load_map_scenes(const json &root);
+    [[nodiscard]] std::string_view load_phase_key(std::uint32_t pending) const;
+    [[nodiscard]] float load_phase_target(std::uint32_t pending) const;
+    [[nodiscard]] bool map_load();
+
+    [[nodiscard]] std::optional<int>
+    mirrored_index(const server_catalog_entry &entry,
+                   std::span<const resource_entry> mirrored) const;
+
+    [[nodiscard]] bool need_pending(engine::core::const_byte_span hash) const;
+    void note_voice_failure();
+    [[nodiscard]] bool observer_mode() const;
+    [[nodiscard]] std::size_t occupied_script_slots() const;
+    void offer_bot_character();
+    void offer_character();
+
+    void offer_character_data(const data::character &character_data,
+                              std::uint32_t owner);
+
+    void offer_map();
+    void offer_prepared();
+
+    [[nodiscard]] owned_resource *
+    owned_add(engine::core::const_byte_span hash, std::string_view rel,
+              std::string_view path, resource_kind kind, std::uint32_t owner);
+
+    [[nodiscard]] const owned_resource *
+    owned_find_hash(engine::core::const_byte_span hash) const;
+
+    [[nodiscard]] const owned_resource *
+    owned_find_rel(std::string_view rel) const;
+
+    [[nodiscard]] bool pending_upload(std::string_view name) const;
+    void play_history_voice(std::uint32_t utterance);
+    [[nodiscard]] std::optional<std::shared_ptr<offer_job>> pop_done_job();
+    void preload_character(session_player &player);
+    void preload_map();
+    void prepare_roles();
+    void prune_pending_downloads();
+    void publish_character_files(const data::character &character_data);
+    void publish_local_room();
+    void publish_prepared_roles();
+
+    [[nodiscard]] bool publish_room_file(resource_kind kind,
+                                         std::string_view rel);
+
+    void pump_offers();
+    void pump_script_uploads();
+    void pump_upload_request();
+    void queue_boot_hashes();
+    void queue_manifest();
+
+    void queue_offer(std::string_view rel, resource_kind kind,
+                     std::uint32_t owner);
+
+    void queue_offer_path(std::string_view rel, std::string_view path,
                           resource_kind kind, std::uint32_t owner);
 
-/// Points every unresolved catalog entry at a manual import whose content
-/// matches, once the library index is complete.
-void resolve_library_entries(session &session);
+    void refresh_role_previews();
+    void refresh_runtime();
+    void reject_unopened_room(std::uint32_t peer_id);
+    void release_character(session_player &player);
 
-/// Verified bytes go out; a file that changed since it was offered is
-/// re-offered instead of sending bytes that no longer match the catalog.
-void pump_upload_request(session &session);
+    [[nodiscard]] std::string repair_inbound_text(std::uint32_t speaker,
+                                                  std::string_view text) const;
 
-const owned_resource *owned_find_hash(const session &session,
-                                      engine::core::const_byte_span hash);
+    void report_catalog_state();
+    void request_downloads(bool preview_only);
+    [[nodiscard]] bool request_observer();
+    [[nodiscard]] bool request_role(const playable_role &role);
+    void resolve_catalog_entry(const message_catalog_entry &entry);
+    void resolve_character(session_player &player);
+    void resolve_library_entries();
+    void resolve_pending_music_paths();
 
-const owned_resource *owned_find_rel(const session &session,
-                                     std::string_view rel);
+    [[nodiscard]] std::string_view resource_path(std::uint32_t owner,
+                                                 std::string_view rel) const;
 
-void release_character(session &session, session_player &player);
+    void restore_history(const message_history_line *lines, std::size_t count);
 
-/// The cached file path of a resource, or an empty view when the room does
-/// not hold the file yet. The view borrows from the session, so it stays
-/// valid only as long as the session does.
-std::string_view resource_path(const session &session, std::uint32_t owner,
-                               std::string_view rel);
+    [[nodiscard]] bool retain_voice_chunk(std::uint32_t utterance,
+                                          std::span<const float> samples,
+                                          int sample_rate, bool last);
 
-void map_clear(session_map &map);
+    void retry_pending_downloads(std::uint64_t now);
+    void run_load_task();
 
-void refresh_runtime(session &session);
+    [[nodiscard]] std::string_view
+    sample_path(const session_player &player) const;
 
-/// Keeps a served room's own copy of its players, roles and resources current,
-/// so the host can gate, load and voice them without a local client.
-void serve_room(session &session);
+    [[nodiscard]] std::vector<play::script_entry> script_added() const;
+    [[nodiscard]] std::string script_asset_path(std::string_view rel) const;
+    [[nodiscard]] bool script_available() const;
+    [[nodiscard]] std::uint64_t script_feedback_generation() const;
+    [[nodiscard]] std::string script_feedback_text() const;
+    [[nodiscard]] std::vector<std::string> script_library() const;
+    [[nodiscard]] bool script_playing() const;
+    [[nodiscard]] std::string script_playing_name() const;
+    [[nodiscard]] std::vector<std::string> script_teleport_scenes() const;
+    [[nodiscard]] std::uint32_t self_resource_owner() const;
+    void send_admin_login(std::string_view password);
+    void send_bot_add(const message_claim &claim);
+    void send_bot_history_request(const play::bot_history_ref &request);
+    void send_bot_list_request();
+    void send_bulk(msg type, const void *data, std::size_t size);
+    void send_chat(std::string_view text, data::tts_tone tone);
+    void send_chat_message(const message_chat &chat);
+    void send_expression(std::uint32_t index);
+    void send_kick(std::uint32_t target);
+    void send_move(int scene_data);
+    void send_offer(const offer_job &job);
+    void send_stand(std::uint32_t target);
+    void send_teleport(std::uint32_t target);
+    void send_upload_chunks();
+    void serve_room();
+    void set_error(std::string_view key);
+    void set_script_feedback(std::string_view key);
+    [[nodiscard]] std::vector<std::string> snapshot_boot_paths() const;
 
-void send_upload_chunks(session &session);
+    [[nodiscard]] play::script_line
+    staged_script_line(const message_script_line &message) const;
 
-/// Asks the room for every resource it announced as ready that fits in the
-/// transfer window, so the next file starts as soon as one finishes.
-void request_downloads(session &session, bool preview_only);
+    [[nodiscard]] bool start_history_clip();
+    void start_voice();
+    void stop_history_voice();
 
-/// Whether any resource is being downloaded or awaited right now.
-bool download_active(const session &session);
+    /// @throws std::bad_alloc when queueing allocates.
+    void submit(assets::voice &model, std::string_view path);
 
-/// The first entry whose chunks are arriving, or -1.
-/// The first entry whose chunks are arriving; empty when none is.
-std::optional<int> active_download_index(const session &session);
+    void submit_admin_login(std::string_view password);
+    void submit_boot_hash(std::string_view path);
+    void submit_chat(std::string_view text, data::tts_tone tone);
+    void submit_expression(std::uint32_t index);
+    void submit_kick(std::uint32_t target);
+    void submit_move(int scene_data);
+    void submit_preset(std::size_t index);
+    void submit_room_script_add(std::string_view name);
+    void submit_script_add(std::string_view name);
 
-void report_catalog_state(session &session);
+    void submit_script_play(std::string_view name,
+                            std::optional<int> teleport_scene);
 
-void run_load_task(session &session);
+    void submit_script_remove(std::string_view name);
+    void submit_script_stop();
+    void submit_stand(std::uint32_t target);
+    void submit_teleport(std::uint32_t target);
+    [[nodiscard]] std::string_view sync_asset_label() const;
 
-void update_progress(session &session);
+    /// Queues an accepted utterance for translation and synthesis; returns the
+    /// utterance the queue assigned, or zero when nothing was queued. A
+    /// non-zero `utterance` pins the id the caller already reserved, so a
+    /// script's synthesized voice stays inside the range its recorded voice
+    /// uses and the client exempts it like a script line.
+    [[nodiscard]] std::uint32_t
+    synthesize(std::uint32_t speaker, std::int32_t scene, std::string_view text,
+               const session_character &character_data, data::tts_tone tone,
+               std::uint32_t utterance);
 
-void update_speed(session &session, std::uint64_t now);
+    [[nodiscard]] bool sync_transfer_active() const;
+    void try_send_claim();
+    void update_progress();
+    void update_speed(std::uint64_t now);
+
+    [[nodiscard]] bool voice_chunk_sound(const struct message_voice &message,
+                                         std::size_t frame_count, bool last,
+                                         std::size_t size) const;
+
+    [[nodiscard]] bool voice_prep_gate(const session_player &player,
+                                       voice_gate_block *block);
+
+    [[nodiscard]] voice_prep_state voice_prep_progress() const;
+    void voice_prep_queue();
+    void voice_prep_queue_roles();
+    [[nodiscard]] bool voice_prep_waiting();
+    void wait_detail(char *detail, std::size_t capacity);
+
+    void wait_progress(std::string_view &title, char *detail,
+                       std::size_t capacity);
+
+    void wait_ready();
+    [[nodiscard]] assets::voice *worker();
+
+    [[nodiscard]] session_context &context();
+    [[nodiscard]] const session_context &context() const;
+    [[nodiscard]] play::room_view &room_view();
+    [[nodiscard]] const play::room_view &room_view() const;
+    [[nodiscard]] play::room &room();
+    [[nodiscard]] const play::room &room() const;
+
+    [[nodiscard]] session_boot &boot();
+    [[nodiscard]] const session_boot &boot() const;
+    [[nodiscard]] session_resources &resources();
+    [[nodiscard]] const session_resources &resources() const;
+    [[nodiscard]] session_voice &voice();
+    [[nodiscard]] const session_voice &voice() const;
+    [[nodiscard]] session_bots &bots();
+    [[nodiscard]] const session_bots &bots() const;
+    [[nodiscard]] session_scripts &scripts();
+    [[nodiscard]] const session_scripts &scripts() const;
+    [[nodiscard]] session_loading &loading();
+    [[nodiscard]] const session_loading &loading() const;
+    [[nodiscard]] session_messages &messages();
+    [[nodiscard]] const session_messages &messages() const;
+    [[nodiscard]] session_commands &commands();
+    [[nodiscard]] const session_commands &commands() const;
+    [[nodiscard]] session_room &room_ops();
+    [[nodiscard]] const session_room &room_ops() const;
+    [[nodiscard]] session_net &net_ops();
+    [[nodiscard]] const session_net &net_ops() const;
+    [[nodiscard]] session_downloads &downloads();
+    [[nodiscard]] const session_downloads &downloads() const;
+    [[nodiscard]] session_load &load();
+    [[nodiscard]] const session_load &load() const;
+    [[nodiscard]] class voice_prep &voice_prep();
+    [[nodiscard]] const class voice_prep &voice_prep() const;
+    [[nodiscard]] session_messages_room &message_room();
+    [[nodiscard]] const session_messages_room &message_room() const;
+    [[nodiscard]] session_messages_catalog &message_catalog();
+    [[nodiscard]] const session_messages_catalog &message_catalog() const;
+    [[nodiscard]] session_messages_voice &message_voice();
+    [[nodiscard]] const session_messages_voice &message_voice() const;
+
+  private:
+    void send_ready();
+    void try_send_join();
+    void advance_history_voice();
+    void poll_events();
+    void pump_library();
+    void watch_voice_failure();
+    void finish_loading();
+    void advance_loading(std::uint64_t now);
+
+    struct impl;
+
+    std::unique_ptr<impl> impl_;
+};
+
+static_assert(!std::is_base_of_v<play::driver, session>);
 } // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_SESSION_H

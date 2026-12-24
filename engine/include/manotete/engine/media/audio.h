@@ -10,61 +10,11 @@
 #include <string>
 #include <vector>
 
+#include "manotete/engine/media/clip.h"
+#include "manotete/engine/media/stereo_clip.h"
 #include "manotete/engine/media/voice_reverb.h"
 
 namespace manotete::engine::media {
-/// A decoded mono audio clip; samples run at sample_rate.
-struct clip {
-    std::vector<float> samples;
-    int sample_rate = 0;
-
-    [[nodiscard]] std::size_t frame_count() const { return samples.size(); }
-};
-
-/// Throws std::runtime_error when the file cannot be decoded.
-clip decode(const std::string &path);
-
-/// Decodes `path` to mono samples; when `sample_rate` is positive the result
-/// is resampled to that rate. Throws std::runtime_error when the file cannot
-/// be decoded.
-clip decode(const std::string &path, int sample_rate);
-
-/// A decoded stereo clip; samples are interleaved left, right.
-struct stereo_clip {
-    std::vector<float> samples;
-    int sample_rate = 0;
-
-    [[nodiscard]] std::size_t frame_count() const {
-        return samples.size() / 2U;
-    }
-};
-
-/// Decodes an OGG file to interleaved stereo, resampled to `sample_rate` when
-/// positive. Throws std::runtime_error on failure.
-stereo_clip decode_ogg_stereo(const std::string &path, int sample_rate);
-
-/// Computes the normalized gain of an OGG file without buffering its samples.
-/// Throws std::runtime_error on failure.
-float ogg_loudness_gain(const std::string &path);
-
-/// The play time of a music file in seconds, or zero when it cannot be
-/// determined. OGG answers from its stream headers; a legacy MP3 is decoded to
-/// count its frames, because dr_mp3 exposes no header-only length.
-double music_length_seconds(const std::string &path);
-
-/// Decodes an MP3 file to interleaved stereo for format conversion, resampled
-/// to `sample_rate` when positive. Throws std::runtime_error on failure.
-stereo_clip decode_mp3_stereo(const std::string &path, int sample_rate);
-
-/// Encodes a decoded stereo clip to an OGG file at Vorbis VBR quality 4.
-/// `serial` numbers the OGG logical stream: libogg only requires a serial to be
-/// unique inside one logical stream, so the caller passes a nonzero value and
-/// the engine keeps no process-wide counter, which would make the written bytes
-/// depend on how many files the process encoded before; a file that holds one
-/// stream passes `1`. Throws std::runtime_error on failure.
-void encode_ogg(const std::string &path, const stereo_clip &source,
-                unsigned int serial);
-
 /// Reference RMS used for both music and voice loudness normalization.
 inline constexpr float audio_reference_rms = 0.24F;
 
@@ -75,21 +25,9 @@ float music_playback_gain(float source_gain, float volume);
 /// Default crossfade for music, so every caller fades instead of cutting.
 inline constexpr float music_fade_seconds = 0.5F;
 
-/// Returns the gain that maps the RMS of `samples` to audio_reference_rms,
-/// clamped to [0.30, 16.0]; returns 1.0 for silence.
+/// @return Gain mapping the RMS of `samples` to audio_reference_rms, clamped to
+/// [0.30, 16.0], or 1.0 for silence.
 float loudness_gain(const float *samples, std::size_t count);
-
-/// Throws std::runtime_error for empty or invalid input.
-clip from_pcm16(const std::int16_t *samples, std::size_t frame_count,
-                int sample_rate);
-
-/// Quantizes decoded mono float samples to 16-bit integers, the form the
-/// room's voice chunks carry; values outside [-1, 1] clip at full scale.
-void to_pcm16(const float *samples, std::size_t count, std::int16_t *out);
-
-/// Quantizes a decoded clip to mono 16-bit samples, the form the room's voice
-/// chunks and recordings carry; an empty clip yields no samples.
-std::vector<std::int16_t> to_pcm16(const clip &source);
 
 /// Borrowed mono samples and their rate; bundling them keeps a frame count
 /// from being passed where a sample rate belongs.
@@ -97,11 +35,6 @@ struct mono_pcm {
     std::span<const float> samples;
     int sample_rate = 0;
 };
-
-/// Encodes `source` as an interleaved-stereo OGG file; `serial` must be nonzero
-/// and stable for a given file. Throws std::runtime_error on failure.
-void encode_ogg_mono(const std::string &path, const mono_pcm &source,
-                     unsigned int serial);
 
 /// Left and right channel gains for one voice source.
 struct voice_gains {
@@ -150,6 +83,63 @@ using voice_rule = std::function<voice_acoustics(
 /// far it carries and what it echoes through all come from `set_rule`.
 class audio {
   public:
+    /// @param sample_rate When positive, resample to this rate; otherwise keep
+    /// the native rate.
+    /// @throws std::runtime_error when `path` cannot be decoded.
+    static clip decode(const std::string &path);
+
+    /// Decodes `path` to mono samples at `sample_rate` when positive.
+    /// @throws std::bad_alloc when a container or string grows.
+    static clip decode(const std::string &path, int sample_rate);
+
+    static stereo_clip decode_ogg_stereo(const std::string &path,
+                                         int sample_rate);
+
+    /// Computes the normalized gain of an OGG file without buffering samples.
+    static float ogg_loudness_gain(const std::string &path);
+
+    /// @return Play time in seconds, or 0 when undetermined.
+    static double music_length_seconds(const std::string &path);
+
+    static stereo_clip decode_mp3_stereo(const std::string &path,
+                                         int sample_rate);
+
+    static void encode_ogg(const std::string &path, const stereo_clip &source,
+                           unsigned int serial);
+
+    /// @throws std::runtime_error for empty or invalid input.
+    /// @throws std::bad_alloc on failure.
+    static clip from_pcm16(const std::int16_t *samples, std::size_t frame_count,
+                           int sample_rate);
+
+    static void to_pcm16(const float *samples, std::size_t count,
+                         std::int16_t *out);
+
+    static std::vector<std::int16_t> to_pcm16(const clip &source);
+
+    /// Encodes `source` as an interleaved-stereo OGG file.
+    /// @throws std::runtime_error or std::bad_alloc on failure.
+    static void encode_ogg_mono(const std::string &path, const mono_pcm &source,
+                                unsigned int serial);
+
+    struct decode_fn {
+        clip operator()(const std::string &path) const { return decode(path); }
+
+        clip operator()(const std::string &path, int sample_rate) const {
+            return decode(path, sample_rate);
+        }
+    };
+
+    struct to_pcm16_fn {
+        void operator()(const float *samples, std::size_t count,
+                        std::int16_t *out) const {
+            to_pcm16(samples, count, out);
+        }
+
+        std::vector<std::int16_t> operator()(const clip &source) const {
+            return to_pcm16(source);
+        }
+    };
     audio();
     ~audio();
     audio(const audio &) = delete;
@@ -209,21 +199,24 @@ class audio {
     /// for a track that already ended restarts it from the beginning.
     void set_music_loop(bool loop);
 
-    /// True once a non-looping track reached its end; clears the flag.
+    /// @return True once a non-looping track ended; clears the flag.
     bool music_ended();
 
-    /// True while a track is audible or waiting to fade in. Read under the
-    /// mixer lock, so a caller may poll it every frame to notice a track
-    /// stopped from elsewhere.
+    /// Read under the mixer lock, so a caller may poll it every frame to notice
+    /// a track stopped from elsewhere.
+    /// @return True while a track is audible or waiting to fade in.
     [[nodiscard]] bool music_active() const;
 
-    /// True once a track could not be decoded; clears the flag.
+    /// @return True once a track could not be decoded; clears the flag.
     bool music_failed();
 
   private:
     struct impl;
     std::unique_ptr<impl> impl_;
 };
+
+inline constexpr audio::decode_fn decode{};
+inline constexpr audio::to_pcm16_fn to_pcm16{};
 } // namespace manotete::engine::media
 
 #endif // MANOTETE_ENGINE_MEDIA_AUDIO_H

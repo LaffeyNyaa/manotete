@@ -18,7 +18,7 @@ bpe_vocab::bpe_vocab() : impl_(std::make_unique<impl>()) {}
 
 bpe_vocab::bpe_vocab(const model::gguf &gguf)
     : impl_(std::make_unique<impl>()) {
-    vocab_load(impl_->state, gguf);
+    impl_->state.load(gguf);
 }
 
 bpe_vocab::~bpe_vocab() = default;
@@ -37,36 +37,27 @@ bpe_vocab &bpe_vocab::operator=(bpe_vocab &&other) noexcept {
     return *this;
 }
 
-std::uint32_t bpe_vocab::size() const { return impl_->state.vocab_size; }
+std::uint32_t bpe_vocab::size() const { return impl_->state.size(); }
 
 std::string_view bpe_vocab::text(std::uint32_t id) const {
-    if (id >= impl_->state.vocab_size) {
-        return {};
-    }
-
-    return impl_->state.tokens.at(id).text;
+    return impl_->state.text(id);
 }
 
 bool bpe_vocab::is_control(std::uint32_t id) const {
-    if (id >= impl_->state.vocab_size) {
-        return false;
-    }
-
-    return (impl_->state.tokens.at(id).attr &
-            (token_attr_control | token_attr_unknown)) != 0U;
+    return impl_->state.is_control(id);
 }
 
 const std::vector<std::uint32_t> &bpe_vocab::specials() const {
-    return impl_->state.special_ids;
+    return impl_->state.specials();
 }
 
 void bpe_vocab::encode_word(std::string_view text, const text_window &word,
                             std::vector<std::uint32_t> &out) const {
-    vocab_encode_word(impl_->state, text, word, out);
+    impl_->state.encode_word(text, word, out);
 }
 
 void bpe_vocab::append_piece(std::uint32_t id, bool special,
                              std::string &out) const {
-    vocab_append_piece(impl_->state, id, special, out);
+    impl_->state.append_piece(id, special, out);
 }
 } // namespace manotete::inference::text

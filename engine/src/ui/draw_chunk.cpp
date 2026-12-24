@@ -47,7 +47,9 @@ crossfade_params(const crossfade_pair &pair, float scale, float pan) {
 }
 } // namespace
 
-void scale_recorded_vertices(draw_list_state &state, float scale, float pan) {
+void draw_list_state::scale_recorded_vertices(float scale, float pan) {
+    auto &state = *this;
+
     for (gpu::vertex &target : state.vertices) {
         target.x *= scale;
         target.y = (target.y - pan) * scale;
@@ -64,7 +66,8 @@ void scale_recorded_vertices(draw_list_state &state, float scale, float pan) {
     }
 }
 
-void gather_chunk(draw_list_state &state) {
+void draw_list_state::gather_chunk() {
+    auto &state = *this;
     state.first_vertex = static_cast<std::size_t>(-1);
     state.last_vertex = 0;
     state.index_total = 0;
@@ -132,37 +135,40 @@ void gather_chunk(draw_list_state &state) {
     }
 }
 
-bool upload_chunk(draw_list_state &state, gpu::renderer &gpu) {
+bool draw_list_state::upload_chunk(gpu::renderer &gpu) {
+    auto &state = *this;
     const std::size_t vertex_count = state.last_vertex - state.first_vertex;
 
     // Every part of the chunk sits on one contiguous run of `indices`, so the
     // rebasing can happen in place; those entries are never read as absolute
     // values again, and later chunks own the untouched tail.
     const std::size_t first = state.parts.front().first;
-    const std::size_t index_total = state.index_total;
-    const std::size_t first_vertex = state.first_vertex;
+    const std::size_t chunk_index_total = state.index_total;
+    const std::size_t chunk_first_vertex = state.first_vertex;
 
     const auto begin =
         state.indices.begin() + static_cast<std::ptrdiff_t>(first);
 
-    const auto stop = begin + static_cast<std::ptrdiff_t>(index_total);
+    const auto stop = begin + static_cast<std::ptrdiff_t>(chunk_index_total);
 
-    for (auto cursor = begin; cursor != stop; ++cursor) {
-        *cursor = static_cast<std::uint32_t>(static_cast<std::size_t>(*cursor) -
-                                             first_vertex);
+    for (auto index_cursor = begin; index_cursor != stop; ++index_cursor) {
+        *index_cursor = static_cast<std::uint32_t>(
+            static_cast<std::size_t>(*index_cursor) - chunk_first_vertex);
     }
 
-    const std::span<const gpu::vertex> vertices{state.vertices};
-    const std::span<const std::uint32_t> indices{state.indices};
+    const std::span<const gpu::vertex> vertex_span{state.vertices};
+    const std::span<const std::uint32_t> index_span{state.indices};
 
-    return gpu.draw_ui_upload(vertices.subspan(state.first_vertex).data(),
-                              vertex_count * sizeof(gpu::vertex),
-                              indices.subspan(first, index_total).data(),
-                              index_total * sizeof(std::uint32_t));
+    return gpu.draw_ui_upload(
+        vertex_span.subspan(state.first_vertex).data(),
+        vertex_count * sizeof(gpu::vertex),
+        index_span.subspan(first, chunk_index_total).data(),
+        chunk_index_total * sizeof(std::uint32_t));
 }
 
-void draw_chunk_parts(const draw_list_state &state, gpu::renderer &gpu,
-                      float scale, float pan) {
+void draw_list_state::draw_chunk_parts(const draw_list_state &state,
+                                       gpu::renderer &gpu, float scale,
+                                       float pan) {
     std::size_t offset = 0;
 
     const auto pixel_width = static_cast<float>(state.pixel_width);

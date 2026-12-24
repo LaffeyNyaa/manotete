@@ -18,11 +18,11 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::core {
-struct state;
+class game;
 }
 
 namespace manotete::game::ui {
-using engine::ui::frame_state;
+using engine::ui::frame;
 using engine::ui::rect;
 
 struct card_view {
@@ -63,37 +63,40 @@ card_grid_layout measure_card_grid(const rect &area, std::size_t count,
                                    bool plus,
                                    const card_grid_style &style = {});
 
-/// Draws a wrapped grid of cards followed by a plus card whose label is
-/// `plus_label`; an empty label leaves the plus card out. A non-null
-/// `reorder` turns body presses into drag reordering instead of clicks.
-card_grid_result
-draw_card_grid(frame_state &frame, std::string_view family, const rect &area,
-               const std::vector<card_view> &cards, std::string_view plus_label,
-               const card_grid_style &style = default_card_grid_style,
-               reorder_list_view *reorder = nullptr, float opacity = 1.0F);
-
 enum class card_dialog_action : std::uint8_t { None, Confirm, Cancel };
-
-card_dialog_action draw_delete_modal(frame_state &frame, float opacity,
-                                     bool interactive, std::string_view text);
-
-/// Draws the dialog of an import that is waiting for its answer; `cancel`
-/// leaves the footer without the cancel button.
-card_dialog_action draw_package_modal(frame_state &frame, float opacity,
-                                      bool interactive, std::string_view title,
-                                      std::string_view text,
-                                      std::string_view confirm, bool cancel,
-                                      bool danger = false);
-
-card_dialog_action draw_message_modal(frame_state &frame, float opacity,
-                                      bool interactive, std::string_view title,
-                                      std::string_view text);
 
 /// Whether a message modal has fully closed, so its text may be released
 /// without resizing the dialog while it is still fading out.
 bool message_modal_closed(const fade &modal);
 
-std::string delete_confirm_text(core::state &game);
+struct cards_helpers {
+    /// Draws a wrapped grid of cards followed by a plus card whose label is
+    /// `plus_label`; an empty label leaves the plus card out. A non-null
+    /// `reorder` turns body presses into drag reordering instead of clicks.
+    static card_grid_result
+    draw_card_grid(frame &frame, std::string_view family, const rect &area,
+                   const std::vector<card_view> &cards,
+                   std::string_view plus_label,
+                   const card_grid_style &style = default_card_grid_style,
+                   reorder_list_view *reorder = nullptr, float opacity = 1.0F);
+
+    static card_dialog_action draw_delete_modal(frame &frame, float opacity,
+                                                bool interactive,
+                                                std::string_view text);
+
+    /// Draws the dialog of an import that is waiting for its answer; `cancel`
+    /// leaves the footer without the cancel button.
+    static card_dialog_action
+    draw_package_modal(frame &frame, float opacity, bool interactive,
+                       std::string_view title, std::string_view text,
+                       std::string_view confirm, bool cancel,
+                       bool danger = false);
+
+    static card_dialog_action draw_message_modal(frame &frame, float opacity,
+                                                 bool interactive,
+                                                 std::string_view title,
+                                                 std::string_view text);
+};
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_CARDS_H

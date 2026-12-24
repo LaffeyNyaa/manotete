@@ -73,16 +73,52 @@ struct replay_position {
     std::uint64_t history_revision_seed = 0;
 };
 
-/// Reads the map, the character definitions and the journal of one recording
-/// directory. Returns false and a localized error when any of them is missing
-/// or malformed.
-bool load_replay_source(const std::string &directory, replay_source &out,
-                        std::string &error);
+class replay_state {
+  public:
+    /// Reads the map, the character definitions and the journal of one
+    /// recording directory. Returns false and a localized error when any of
+    /// them is missing or malformed.
+    static bool load_replay_source(const std::string &directory,
+                                   replay_source &out, std::string &error);
 
-/// An older journal stored no utterance on a chat event, so each chat is paired
-/// with the same speaker's earliest unclaimed voice event that starts at or
-/// after it. Utterances the journal already carries are left alone.
-void pair_legacy_voice_utterances(std::vector<event> &events);
+    /// An older journal stored no utterance on a chat event, so each chat is
+    /// paired with the same speaker's earliest unclaimed voice event that
+    /// starts at or after it. Utterances the journal already carries are left
+    /// alone.
+    static void pair_legacy_voice_utterances(std::vector<event> &events);
+
+    /// Attaches the recorded character data to every player that does not carry
+    /// it yet, which is what makes names, colors and sprites show on a replay.
+    static void
+    attach_characters(play::room &target,
+                      const std::vector<play::character> &characters);
+
+    /// Applies one journal event to a room exactly as live playback does.
+    /// Script lines resolve their recorded asset paths against `directory`, the
+    /// recording being replayed.
+    static void apply_event(play::room &target, const event &value,
+                            const std::vector<play::character> &characters,
+                            const std::string &directory,
+                            replay_cursor &cursor);
+
+    /// Replays every event at or before `time_ms`, continuing where `cursor`
+    /// stopped so incremental playback and from-scratch derivations share one
+    /// implementation.
+    static void apply_events_up_to(play::room &target,
+                                   const replay_source &source,
+                                   std::uint64_t time_ms,
+                                   replay_cursor &cursor);
+
+    /// The room a recording shows at `position` with the given camera scene,
+    /// music index included, so a room derived at the very start already
+    /// carries what the host published. Stale notices are dropped because a
+    /// jump must not replay them.
+    static play::room derive_room(const replay_source &source,
+                                  std::optional<int> camera_scene,
+                                  bool voice_synthesis,
+                                  const replay_position &position,
+                                  replay_cursor &cursor);
+};
 
 /// The observer room every derivation starts from: map loaded, no player, the
 /// spawn scene as the listener scene, and `history_revision_seed` as the
@@ -92,32 +128,6 @@ void pair_legacy_voice_utterances(std::vector<event> &events);
 /// over and the room seeds itself.
 play::room base_room(const replay_source &source,
                      std::uint64_t history_revision_seed);
-
-/// Attaches the recorded character data to every player that does not carry it
-/// yet, which is what makes names, colors and sprites show on a replay.
-void attach_characters(play::room &target,
-                       const std::vector<play::character> &characters);
-
-/// Applies one journal event to a room exactly as live playback does. Script
-/// lines resolve their recorded asset paths against `directory`, the recording
-/// being replayed.
-void apply_event(play::room &target, const event &value,
-                 const std::vector<play::character> &characters,
-                 const std::string &directory, replay_cursor &cursor);
-
-/// Replays every event at or before `time_ms`, continuing where `cursor`
-/// stopped so incremental playback and from-scratch derivations share one
-/// implementation.
-void apply_events_up_to(play::room &target, const replay_source &source,
-                        std::uint64_t time_ms, replay_cursor &cursor);
-
-/// The room a recording shows at `position` with the given camera scene, music
-/// index included, so a room derived at the very start already carries what the
-/// host published. Stale notices are dropped because a jump must not replay
-/// them.
-play::room derive_room(const replay_source &source,
-                       std::optional<int> camera_scene, bool voice_synthesis,
-                       const replay_position &position, replay_cursor &cursor);
 
 /// The last music ordinal recorded at or before `time_ms`, used to seed a
 /// derived room and to reconcile playback before a seek's worker result

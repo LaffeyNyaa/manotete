@@ -118,7 +118,6 @@ class resource_store {
     [[nodiscard]] bool cache_check_pending(engine::core::const_byte_span hash,
                                            std::string_view rel) const;
 
-    /// Whether chunks of this entry are being received right now.
     [[nodiscard]] bool downloading(int index) const;
 
     /// The first entry receiving chunks right now, or nothing: one pass over

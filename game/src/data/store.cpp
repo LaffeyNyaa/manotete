@@ -19,12 +19,18 @@
 #include "manotete/game/data/migration.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/model_json.h"
+#include "manotete/game/data/script_json.h"
 #include "manotete/game/data/script_snapshot.h"
 #include "manotete/game/data/storage.h"
 #include "manotete/game/data/storage_json.h"
 
 namespace manotete::game::data {
 namespace {
+struct store_restore_io {
+    static void restore_scripts(store &data,
+                                const std::vector<script_document> &scripts,
+                                const std::vector<std::size_t> &affected);
+};
 /// A display name claimed for an entity and the id exempt from the clash
 /// check; bundled so a swapped pair cannot compile.
 struct name_claim {
@@ -48,6 +54,10 @@ bool name_taken(const std::vector<entity> &items, const name_claim &claim) {
 
 /// The next free name for a new entity: `base`, then `base 2`, `base 3` and so
 /// on, so repeated creation never writes a duplicate.
+/// @param items Read-only std::vector<entity> borrowed for the call.
+/// @param base Base progress or value before this stage is added.
+/// @return UTF-8 text produced by the call.
+/// @throws std::bad_alloc when allocating state or buffers.
 template <typename entity>
 std::string free_name(const std::vector<entity> &items,
                       const std::string &base) {
@@ -68,10 +78,14 @@ std::string free_name(const std::vector<entity> &items,
 
 /// Replacing the document only after the new one hit the disk keeps an
 /// interrupted save from truncating the previous copy.
+/// @param path Game-form path using forward slashes.
+/// @param root Root JSON object or directory the walk starts from.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::exception when file, JSON or text conversion fails.
 bool write_document(const std::string &path,
                     const nlohmann::ordered_json &root) {
     try {
-        engine::platform::file::write_atomic_text(path, root.dump(4));
+        engine::platform::file::file_io::write_atomic_text(path, root.dump(4));
     } catch (const std::exception &) {
         return false;
     }
@@ -100,16 +114,22 @@ struct library_folder {
 /// inside — keeps the library entry untouched, because discarding it would
 /// resurrect the folder on the next launch; the warning `rename` logs is the
 /// only trace.
+/// @param folder Read-only library_folder borrowed for the call.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc or std::exception when allocating or when file, JSON
+/// or engine operations
+///         fail.
 bool discard_library_folder(const library_folder &folder) {
-    if (!engine::platform::file::is_directory(folder.directory)) {
+    if (!engine::platform::file::file_io::is_directory(folder.directory)) {
         return true;
     }
 
     const std::string trash = engine::platform::file::join(
         {.directory = folder.root, .name = library_trash_name});
 
-    const bool can_stage = engine::platform::file::is_directory(trash) ||
-                           engine::platform::file::make_dir(trash);
+    const bool can_stage =
+        engine::platform::file::file_io::is_directory(trash) ||
+        engine::platform::file::file_io::make_dir(trash);
 
     if (!can_stage) {
         return false;
@@ -117,25 +137,31 @@ bool discard_library_folder(const library_folder &folder) {
 
     const std::string staged = engine::platform::file::join({
         .directory = trash,
-        .name = engine::platform::file::random_token(8) + "." + folder.name,
+        .name = engine::platform::file::file_io::random_token(8) + "." +
+                folder.name,
     });
 
-    if (!engine::platform::file::rename(
+    if (!engine::platform::file::file_io::rename(
             {.source = folder.directory, .destination = staged})) {
         return false;
     }
 
     // Leftover bytes of a still-held file wait in the trash for a later sweep;
     // they are invisible to the library and cost nothing to retry.
-    std::ignore = engine::platform::file::remove_tree_quiet(staged);
+    std::ignore = engine::platform::file::file_io::remove_tree_quiet(staged);
 
     return true;
 }
 
 /// Puts the scripts back to their pre-edit snapshot and rewrites every
 /// affected one, so a failed map edit leaves no half-applied script state.
-void restore_scripts(store &data, const std::vector<script_document> &scripts,
-                     const std::vector<std::size_t> &affected) {
+/// @param data Store holding the in-memory library and its documents.
+/// @param scripts Pre-edit script snapshots used to restore state.
+/// @param affected Read-only std::vector<std::size_t> borrowed for the call.
+/// @throws std::bad_alloc when allocating state or buffers.
+void store_restore_io::restore_scripts(
+    store &data, const std::vector<script_document> &scripts,
+    const std::vector<std::size_t> &affected) {
     data.scripts() = scripts;
 
     for (const std::size_t script_index : affected) {
@@ -146,23 +172,28 @@ void restore_scripts(store &data, const std::vector<script_document> &scripts,
 /// Empties a root's trash; an entry another process still holds is left for
 /// the next launch, which is what keeps a second window's open files from
 /// feeding an error dialog at every startup.
+/// @param root Root JSON object or directory the walk starts from.
+/// @throws std::bad_alloc or std::exception when allocating or when file, JSON
+/// or engine operations
+///         fail.
 void sweep_library_trash(const std::string &root) {
     const std::string trash = engine::platform::file::join(
         {.directory = root, .name = library_trash_name});
 
-    if (!engine::platform::file::is_directory(trash)) {
+    if (!engine::platform::file::file_io::is_directory(trash)) {
         return;
     }
 
-    for (const std::string &entry : engine::platform::file::entries(
+    for (const std::string &entry : engine::platform::file::file_io::entries(
              trash, "*", engine::platform::file::entry_filter::All)) {
         const std::string path =
             engine::platform::file::join({.directory = trash, .name = entry});
 
-        if (engine::platform::file::is_directory(path)) {
-            std::ignore = engine::platform::file::remove_tree_quiet(path);
+        if (engine::platform::file::file_io::is_directory(path)) {
+            std::ignore =
+                engine::platform::file::file_io::remove_tree_quiet(path);
         } else {
-            std::ignore = engine::platform::file::remove_quiet(path);
+            std::ignore = engine::platform::file::file_io::remove_quiet(path);
         }
     }
 }
@@ -188,10 +219,10 @@ store::store(const std::string &user) : impl_(std::make_unique<impl>()) {
     sweep_library_trash(
         engine::platform::file::join({.directory = user, .name = "scripts"}));
 
-    load_characters(*this);
-    load_maps(*this);
-    load_scripts(*this);
-    impl_->load_renames = migrate_store(*this);
+    storage_io::load_characters(*this);
+    storage_io::load_maps(*this);
+    storage_io::load_scripts(*this);
+    impl_->load_renames = store::migrate_store(*this);
 }
 
 store::~store() = default;
@@ -227,7 +258,7 @@ character &store::character_create() {
     created.gender = gender_kind::Other;
     created.speech_language = tts_language::Original;
 
-    engine::platform::file::make_dir(character_dir(created));
+    engine::platform::file::file_io::make_dir(character_dir(created));
     std::ignore = character_save(created);
     return created;
 }
@@ -270,7 +301,7 @@ map &store::map_create() {
     created.name = name;
     created.spawn_scene = std::nullopt;
 
-    engine::platform::file::make_dir(map_dir(created));
+    engine::platform::file::file_io::make_dir(map_dir(created));
     std::ignore = map_save(created);
     return created;
 }
@@ -320,7 +351,7 @@ bool store::map_delete(std::size_t index) {
     }
 
     if (!saved) {
-        restore_scripts(*this, scripts, affected);
+        store_restore_io::restore_scripts(*this, scripts, affected);
         return false;
     }
 
@@ -329,7 +360,7 @@ bool store::map_delete(std::size_t index) {
             .name = items.at(index).id,
             .directory = map_dir(items.at(index)),
         })) {
-        restore_scripts(*this, scripts, affected);
+        store_restore_io::restore_scripts(*this, scripts, affected);
         return false;
     }
 
@@ -399,7 +430,7 @@ bool store::map_scene_remove(const map_scene_ref &ref) {
 
     items.at(ref.map) = original;
     std::ignore = map_save(original);
-    restore_scripts(*this, scripts, affected);
+    store_restore_io::restore_scripts(*this, scripts, affected);
 
     return false;
 }
@@ -425,7 +456,7 @@ script_document &store::script_create(const std::string &name) {
 bool store::script_save(script_document &script_data) {
     // The snapshot merge runs before the stored document so the sidecars and
     // the script land in step; a merge failure still saves the script itself.
-    std::ignore = script_snapshot_sync(*this, script_data);
+    std::ignore = script_snapshot_io::script_snapshot_sync(*this, script_data);
     const script_document &stored = script_data;
     return script_save(stored);
 }
@@ -449,26 +480,11 @@ bool store::script_save(const script_document &script_data) const {
         nlohmann::ordered_json lines = nlohmann::ordered_json::array();
 
         for (const script_line &line : entry.lines) {
-            nlohmann::ordered_json line_item;
-            line_item.update({{"text", line.text}});
-            line_item.update({{"speaker", line.speaker}});
-            line_item.update({{"spoken_text", line.spoken_text}});
-            line_item.update({{"voice", line.voice}});
-            line_item.update({{"voice_ready", line.voice_ready}});
-            line_item.update({{"tone", static_cast<int>(line.tone)}});
-            line_item.update({{"music_id", line.music_id}});
+            nlohmann::ordered_json line_item = script_json::line_to_json(line);
 
-            nlohmann::ordered_json actors = nlohmann::ordered_json::array();
+            line_item.update(
+                {{"actors", script_json::line_actors_to_json(line)}});
 
-            for (const script_actor &actor : line.actors) {
-                nlohmann::ordered_json actor_item;
-                actor_item.update({{"character_id", actor.character_id}});
-                actor_item.update({{"expression", actor.expression}});
-                actor_item.update({{"position", actor.position}});
-                actors.push_back(std::move(actor_item));
-            }
-
-            line_item.update({{"actors", std::move(actors)}});
             lines.push_back(std::move(line_item));
         }
 
@@ -479,7 +495,7 @@ bool store::script_save(const script_document &script_data) const {
     root.update({{"scenes", std::move(scenes)}});
 
     const std::string directory = script_dir(script_data);
-    engine::platform::file::make_dir(directory);
+    engine::platform::file::file_io::make_dir(directory);
 
     const std::string path = engine::platform::file::join(
         {.directory = directory, .name = "script.json"});

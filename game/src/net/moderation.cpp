@@ -13,6 +13,18 @@
 
 namespace manotete::game::net {
 namespace {
+struct moderation_io {
+    static std::uint32_t decode_utf8(std::string_view text,
+                                     std::size_t &index) {
+        const engine::core::utf8_codepoint unit =
+            engine::core::utf8_decode(text, index);
+
+        index += unit.length;
+
+        return unit.length == 1 && unit.code == U'\uFFFD' ? 0 : unit.code;
+    }
+};
+
 constexpr std::array<std::string_view, 125> prohibited_words = {
     "傻逼",    "傻屄",     "煞笔",     "煞筆",     "沙比",         "沙逼",
     "脑残",    "腦殘",     "智障",     "弱智",     "贱人",         "賤人",
@@ -54,24 +66,7 @@ constexpr std::array<std::string_view, 16> link_domains = {
     "top", "xyz", "vip", "gg",  "link", "shop", "site", "app",
 };
 
-/// The longest message one review scans. This is a defensive guard, not the
-/// real limit: every utterance reaches review through the wire, where chat and
-/// broadcast text are fixed `chat_capacity` (512-byte) fields, so a live caller
-/// can never supply this much. The cap exists so a future caller that feeds
-/// unbounded text cannot make the room pay a linear scan per pasted byte; a
-/// violation can only ever sit inside the protocol's own first 512 bytes.
 constexpr std::size_t moderation_scan_limit = 8192;
-
-/// Malformed bytes decode as U+FFFD, which moderation has always skipped; a
-/// real U+FFFD arrives as a three-byte sequence and is kept.
-std::uint32_t decode_utf8(std::string_view text, std::size_t &index) {
-    const engine::core::utf8_codepoint unit =
-        engine::core::utf8_decode(text, index);
-
-    index += unit.length;
-
-    return unit.length == 1 && unit.code == U'\uFFFD' ? 0 : unit.code;
-}
 
 std::uint32_t fold(std::uint32_t codepoint) {
     if (codepoint >= 0xFF01 && codepoint <= 0xFF5E) {
@@ -147,7 +142,8 @@ std::string loose_form(std::string_view text) {
     std::size_t index = 0;
 
     while (index < text.size()) {
-        const std::uint32_t codepoint = fold(decode_utf8(text, index));
+        const std::uint32_t codepoint =
+            fold(moderation_io::decode_utf8(text, index));
 
         if (codepoint == 0) {
             continue;
@@ -161,7 +157,7 @@ std::string loose_form(std::string_view text) {
             continue;
         }
 
-        engine::core::utf8_append(out, static_cast<char32_t>(codepoint));
+        engine::core::utf8::utf8_append(out, static_cast<char32_t>(codepoint));
     }
 
     return out;
@@ -172,7 +168,8 @@ std::string compact_form(std::string_view text) {
     std::size_t index = 0;
 
     while (index < text.size()) {
-        const std::uint32_t codepoint = fold(decode_utf8(text, index));
+        const std::uint32_t codepoint =
+            fold(moderation_io::decode_utf8(text, index));
 
         if (codepoint == 0) {
             continue;
@@ -181,7 +178,7 @@ std::string compact_form(std::string_view text) {
         const std::uint16_t mapped = leet(codepoint);
 
         if (is_word_codepoint(mapped)) {
-            engine::core::utf8_append(out, static_cast<char32_t>(mapped));
+            engine::core::utf8::utf8_append(out, static_cast<char32_t>(mapped));
         }
     }
 
@@ -252,10 +249,6 @@ bool contains_term(std::string_view compact, std::string_view collapsed,
     return collapsed.find(term) != std::string_view::npos;
 }
 
-/// The word lists bucketed by the lead byte of each term. Testing every term
-/// against every message meant some two hundred substring scans per utterance;
-/// a byte absent from the haystack can never start a match, so the haystack's
-/// own byte set prunes the buckets almost for free. Built once, read-only.
 struct word_buckets {
     std::array<std::vector<std::string_view>, 256> prohibited;
     std::array<std::vector<std::string_view>, 256> advertisement;

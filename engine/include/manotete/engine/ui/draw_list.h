@@ -44,7 +44,7 @@ class draw_list {
     /// without the screen laying itself out again.
     void set_vertical_pan(float offset);
 
-    /// The current clip rectangle; the whole viewport when nothing is clipped.
+    /// @return Current clip rectangle, or the whole viewport when unclipped.
     [[nodiscard]] rect clip() const;
 
     void push_clip(const rect &area);
@@ -80,7 +80,6 @@ class draw_list {
     void crossfade(const image_face &previous, const image_face &current,
                    const image_style &style, float t);
 
-    /// Paints one glyph from the distance-field text atlas.
     void glyph(gpu::texture_id texture, const rect &area, float u0, float v0,
                float u1, float v1, const color &tint);
 

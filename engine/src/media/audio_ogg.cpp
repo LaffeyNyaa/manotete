@@ -13,6 +13,7 @@
 #include <vector>
 
 #include <ogg/ogg.h>
+#include <scope_guard.hpp>
 #include <vorbis/codec.h>
 #include <vorbis/vorbisenc.h>
 #include <vorbis/vorbisfile.h>
@@ -25,19 +26,6 @@
 
 namespace manotete::engine::media {
 namespace {
-template <typename Cleanup> struct scope_guard {
-    explicit scope_guard(Cleanup cleanup) : cleanup(std::move(cleanup)) {}
-
-    ~scope_guard() { cleanup(); }
-
-    scope_guard(const scope_guard &) = delete;
-    scope_guard &operator=(const scope_guard &) = delete;
-    scope_guard(scope_guard &&) = delete;
-    scope_guard &operator=(scope_guard &&) = delete;
-
-    Cleanup cleanup;
-};
-
 /// One OGG file held in memory. libvorbisfile's filename entry points open the
 /// path as narrow bytes, which cannot reach non-ASCII paths on Windows, so the
 /// file is read through the platform layer and decoded from these callbacks.
@@ -118,11 +106,12 @@ constexpr ov_callbacks ogg_memory_callbacks = {
 /// Owns one decoded OGG file so the open, format lookup and close cannot drift
 /// apart between the length query and the two decoders.
 struct ogg_stream {
-    /// Throws std::runtime_error carrying `path` when it cannot be read or
+    /// @throws std::runtime_error carrying `path` when it cannot be read or
     /// opened.
     explicit ogg_stream(const std::string &path)
-        : source{.data = platform::file::read(path), .position = 0} {
+        : source{.data = platform::file::file_io::read(path), .position = 0} {
         if (source.data.empty() ||
+            /// @throws std::runtime_error on failure.
             ov_open_callbacks(&source, &file, nullptr, 0,
                               ogg_memory_callbacks) != 0) {
             throw std::runtime_error("cannot open " + path);
@@ -175,79 +164,82 @@ struct ogg_planes {
 
 constexpr std::size_t max_ogg_reserve_frames = 1U << 23U;
 
-template <typename Consumer>
-ogg_stream_info read_ogg_stereo(const std::string &path,
-                                std::size_t *reserve_frames,
-                                Consumer &&consume) {
-    Consumer sink = std::forward<Consumer>(consume);
-    ogg_stream stream(path);
+struct ogg_reader_helpers {
+    template <typename consumer_type>
+    /// @throws std::runtime_error on failure.
+    static ogg_stream_info read_ogg_stereo(const std::string &path,
+                                           std::size_t *reserve_frames,
+                                           consumer_type &&consume) {
+        consumer_type sink = std::forward<consumer_type>(consume);
+        ogg_stream stream(path);
 
-    vorbis_info *info = stream.info();
+        vorbis_info *info = stream.info();
 
-    if (info == nullptr || info->channels <= 0 || info->rate <= 0) {
-        throw std::runtime_error("cannot read " + path);
-    }
-
-    const int rate = static_cast<int>(info->rate);
-    const std::size_t right_channel = info->channels > 1 ? 1U : 0U;
-
-    if (reserve_frames != nullptr) {
-        const ogg_int64_t total = stream.frame_count();
-
-        if (total > 0) {
-            // An OGG header may declare any length; cap the upfront reservation
-            // so a crafted file cannot force one huge allocation. A longer
-            // track simply grows while it decodes.
-            *reserve_frames = std::min(static_cast<std::size_t>(total),
-                                       max_ogg_reserve_frames);
-        }
-    }
-
-    std::size_t frames = 0;
-    float **planes = nullptr;
-
-    while (true) {
-        int bitstream = 0;
-
-        const long read =
-            ov_read_float(&stream.handle(), &planes, 1024, &bitstream);
-
-        if (read == 0) {
-            break;
+        if (info == nullptr || info->channels <= 0 || info->rate <= 0) {
+            throw std::runtime_error("cannot read " + path);
         }
 
-        if (read < 0) {
+        const int rate = static_cast<int>(info->rate);
+        const std::size_t right_channel = info->channels > 1 ? 1U : 0U;
+
+        if (reserve_frames != nullptr) {
+            const ogg_int64_t total = stream.frame_count();
+
+            if (total > 0) {
+                // An OGG header may declare any length; cap the upfront
+                // reservation so a crafted file cannot force one huge
+                // allocation. A longer track simply grows while it decodes.
+                *reserve_frames = std::min(static_cast<std::size_t>(total),
+                                           max_ogg_reserve_frames);
+            }
+        }
+
+        std::size_t frames = 0;
+        float **planes = nullptr;
+
+        while (true) {
+            int bitstream = 0;
+
+            const long read =
+                ov_read_float(&stream.handle(), &planes, 1024, &bitstream);
+
+            if (read == 0) {
+                break;
+            }
+
+            if (read < 0) {
+                throw std::runtime_error("cannot decode " + path);
+            }
+
+            const auto count = static_cast<std::size_t>(read);
+
+            const std::span<float *> rows{
+                planes, static_cast<std::size_t>(info->channels)};
+
+            sink(
+                ogg_planes{
+                    .left = rows.front(),
+                    .right = rows.subspan(right_channel, 1).front(),
+                },
+                count);
+
+            frames += count;
+        }
+
+        if (frames == 0U) {
             throw std::runtime_error("cannot decode " + path);
         }
 
-        const auto count = static_cast<std::size_t>(read);
-
-        const std::span<float *> rows{planes,
-                                      static_cast<std::size_t>(info->channels)};
-
-        sink(
-            ogg_planes{
-                .left = rows.front(),
-                .right = rows.subspan(right_channel, 1).front(),
-            },
-            count);
-
-        frames += count;
+        return ogg_stream_info{.rate = rate, .frames = frames};
     }
-
-    if (frames == 0U) {
-        throw std::runtime_error("cannot decode " + path);
-    }
-
-    return ogg_stream_info{.rate = rate, .frames = frames};
-}
+};
 } // namespace
 
-stereo_clip decode_ogg_stereo(const std::string &path, int sample_rate) {
+stereo_clip audio::decode_ogg_stereo(const std::string &path, int sample_rate) {
     std::size_t reserve_frames = 0U;
     std::vector<float> samples;
 
-    const ogg_stream_info stream = read_ogg_stereo(
+    const ogg_stream_info stream = ogg_reader_helpers::read_ogg_stereo(
         path, &reserve_frames,
         [&](const ogg_planes &planes, std::size_t count) {
             if (reserve_frames > 0U &&
@@ -263,7 +255,7 @@ stereo_clip decode_ogg_stereo(const std::string &path, int sample_rate) {
 
     int rate = stream.rate;
 
-    audio_detail::resample_stereo_to(samples, rate, sample_rate);
+    audio_detail::audio_codec::resample_stereo_to(samples, rate, sample_rate);
 
     stereo_clip result;
     result.samples = std::move(samples);
@@ -271,11 +263,11 @@ stereo_clip decode_ogg_stereo(const std::string &path, int sample_rate) {
     return result;
 }
 
-float ogg_loudness_gain(const std::string &path) {
+float audio::ogg_loudness_gain(const std::string &path) {
     double sum = 0.0;
     std::size_t count = 0U;
 
-    read_ogg_stereo(
+    ogg_reader_helpers::read_ogg_stereo(
         path, nullptr, [&](const ogg_planes &planes, std::size_t frames) {
             const std::span<const float> left{planes.left, frames};
             const std::span<const float> right{planes.right, frames};
@@ -293,10 +285,10 @@ float ogg_loudness_gain(const std::string &path) {
                                                static_cast<double>(count));
 }
 
-double music_length_seconds(const std::string &path) {
-    if (detect_audio_format(path) == audio_format::Mp3) {
+double audio::music_length_seconds(const std::string &path) {
+    if (audio_format_probe::detect(path) == audio_format::Mp3) {
         try {
-            const stereo_clip clip = decode_mp3_stereo(path, 0);
+            const stereo_clip clip = audio::decode_mp3_stereo(path, 0);
 
             if (clip.sample_rate <= 0 || clip.frame_count() == 0U) {
                 return 0.0;
@@ -331,16 +323,19 @@ double music_length_seconds(const std::string &path) {
 }
 
 namespace {
-void append_ogg_page(std::vector<unsigned char> &output, const ogg_page &page) {
-    const std::span<const std::uint8_t> header{
-        page.header, static_cast<std::size_t>(page.header_len)};
+struct ogg_encoder_helpers {
+    static void append_ogg_page(std::vector<unsigned char> &output,
+                                const ogg_page &page) {
+        const std::span<const std::uint8_t> header{
+            page.header, static_cast<std::size_t>(page.header_len)};
 
-    const std::span<const std::uint8_t> body{
-        page.body, static_cast<std::size_t>(page.body_len)};
+        const std::span<const std::uint8_t> body{
+            page.body, static_cast<std::size_t>(page.body_len)};
 
-    output.insert(output.end(), header.begin(), header.end());
-    output.insert(output.end(), body.begin(), body.end());
-}
+        output.insert(output.end(), header.begin(), header.end());
+        output.insert(output.end(), body.begin(), body.end());
+    }
+};
 
 /// Owns the codec objects of one Ogg encode. They are members because both
 /// libraries keep pointers into them, and each is released in the reverse order
@@ -353,18 +348,22 @@ struct ogg_encoder {
 
     /// Brings up a stereo VBR encoder for this clip, throwing with the stage
     /// that refused.
+    /// @throws std::runtime_error on failure.
     explicit ogg_encoder(const stereo_clip &source, unsigned int serial);
 
     ~ogg_encoder();
 
     /// Emits the identification, comment and setup packets as leading pages.
+    /// @throws std::runtime_error or std::bad_alloc on failure.
     void write_headers(std::vector<unsigned char> &output);
 
     /// Feeds the whole clip through the analyser, emitting pages as they fill.
+    /// @throws std::runtime_error or std::bad_alloc on failure.
     void write_pcm(const stereo_clip &source,
                    std::vector<unsigned char> &output);
 
     /// Closes the analyser and emits the trailing pages.
+    /// @throws std::runtime_error or std::bad_alloc on failure.
     void finish(std::vector<unsigned char> &output);
 
     /// How far the codec objects were brought up, so a failure unwinds exactly
@@ -380,13 +379,16 @@ struct ogg_encoder {
 
     /// Copies one run of interleaved source frames into the analyser buffer;
     /// the run is an even count so both channels stay whole.
+    /// @throws std::runtime_error on failure.
     void submit(std::span<const float> interleaved);
 
     /// Pumps finished blocks through the bitrate and the stream, emitting every
     /// page they fill.
+    /// @throws std::runtime_error or std::bad_alloc on failure.
     void drain(std::vector<unsigned char> &output);
 
     /// Emits every buffered page, ending the current stream offset.
+    /// @throws std::bad_alloc when a container or string grows.
     void flush_pages(std::vector<unsigned char> &output);
 
     // Zeroed before the library fills them, so an early throw still hands
@@ -408,7 +410,7 @@ struct ogg_encoder {
 ogg_encoder::ogg_encoder(const stereo_clip &source, unsigned int serial) {
     // The guard unwinds what has been acquired when a later stage refuses; only
     // a complete setup hands the objects to the destructor.
-    const scope_guard unwind([this] {
+    const auto unwind = sg::make_scope_guard([this] {
         if (!ready) {
             release();
         }
@@ -491,6 +493,8 @@ void ogg_encoder::submit(std::span<const float> interleaved) {
         left.subspan(frame, 1).front() = pair.front();
         right.subspan(frame, 1).front() = pair.back();
     }
+
+    /// @throws std::bad_alloc on failure.
 }
 
 void ogg_encoder::drain(std::vector<unsigned char> &output) {
@@ -508,7 +512,7 @@ void ogg_encoder::drain(std::vector<unsigned char> &output) {
             ogg_stream_packetin(&stream, &packet);
 
             while (ogg_stream_pageout(&stream, &page) != 0) {
-                append_ogg_page(output, page);
+                ogg_encoder_helpers::append_ogg_page(output, page);
             }
         }
     }
@@ -518,7 +522,7 @@ void ogg_encoder::flush_pages(std::vector<unsigned char> &output) {
     ogg_page page;
 
     while (ogg_stream_flush(&stream, &page) != 0) {
-        append_ogg_page(output, page);
+        ogg_encoder_helpers::append_ogg_page(output, page);
     }
 }
 
@@ -565,6 +569,7 @@ void ogg_encoder::write_pcm(const stereo_clip &source,
 void ogg_encoder::finish(std::vector<unsigned char> &output) {
     if (vorbis_analysis_wrote(&dsp, 0) != 0) {
         throw std::runtime_error("ogg encoding failed");
+        /// @throws std::runtime_error on failure.
     }
 
     drain(output);
@@ -572,8 +577,8 @@ void ogg_encoder::finish(std::vector<unsigned char> &output) {
 }
 } // namespace
 
-void encode_ogg(const std::string &path, const stereo_clip &source,
-                unsigned int serial) {
+void audio::encode_ogg(const std::string &path, const stereo_clip &source,
+                       unsigned int serial) {
     if (source.samples.empty() || source.sample_rate <= 0) {
         throw std::runtime_error("invalid ogg input");
     }
@@ -586,13 +591,13 @@ void encode_ogg(const std::string &path, const stereo_clip &source,
     encoder.write_pcm(source, output);
     encoder.finish(output);
 
-    if (!platform::file::write(path, output.data(), output.size())) {
+    if (!platform::file::file_io::write(path, output.data(), output.size())) {
         throw std::runtime_error("failed to write " + path);
     }
 }
 
-void encode_ogg_mono(const std::string &path, const mono_pcm &source,
-                     unsigned int serial) {
+void audio::encode_ogg_mono(const std::string &path, const mono_pcm &source,
+                            unsigned int serial) {
     if (source.samples.empty() || source.sample_rate <= 0) {
         throw std::runtime_error("invalid ogg input");
     }
@@ -607,23 +612,23 @@ void encode_ogg_mono(const std::string &path, const mono_pcm &source,
         clip.samples.at((frame * 2U) + 1U) = value;
     }
 
-    encode_ogg(path, clip, serial);
+    audio::encode_ogg(path, clip, serial);
 }
 
 namespace audio_detail {
-void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
-                      const std::string &path) {
+void audio_codec::stream_ogg_music(const std::shared_ptr<music_ring> &stream,
+                                   const std::string &path) {
     const std::unique_ptr<ogg_stream> decoded = try_open_ogg(path);
 
     if (decoded == nullptr) {
-        fail_music_stream(stream);
+        audio_codec::fail_music_stream(stream);
         return;
     }
 
     vorbis_info *info = decoded->info();
 
     if (info == nullptr || info->channels <= 0 || info->rate <= 0) {
-        fail_music_stream(stream);
+        audio_codec::fail_music_stream(stream);
         return;
     }
 
@@ -644,20 +649,20 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
         if (read == 0) {
             if (stream->loop.load(std::memory_order_acquire)) {
                 if (ov_pcm_seek(&decoded->handle(), 0) != 0) {
-                    fail_music_stream(stream);
+                    audio_codec::fail_music_stream(stream);
                     break;
                 }
 
                 continue;
             }
 
-            end_music_stream(stream);
+            audio_codec::end_music_stream(stream);
 
             break;
         }
 
         if (read < 0) {
-            fail_music_stream(stream);
+            audio_codec::fail_music_stream(stream);
             break;
         }
 
@@ -672,9 +677,9 @@ void stream_ogg_music(const std::shared_ptr<music_ring> &stream,
             rows.subspan(right_channel, 1).front(), count};
 
         interleaved.clear();
-        append_interleaved_stereo(interleaved, left, right);
+        audio_codec::append_interleaved_stereo(interleaved, left, right);
 
-        write = write_music_frames(stream, interleaved, write);
+        write = audio_codec::write_music_frames(stream, interleaved, write);
 
         if (stream->cancel.load(std::memory_order_acquire)) {
             break;

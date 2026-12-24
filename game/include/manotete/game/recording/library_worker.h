@@ -10,12 +10,21 @@
 #include "manotete/game/recording/recording_text.h"
 
 namespace manotete::game::recording {
-/// Lists the recordings under the root from their manifests alone: a finished
-/// recording's journal is never read and no directory size is measured, so the
-/// scan cost grows only with the number of recordings, not with how much data
-/// they hold. A directory an interrupted session left behind is still finalized
-/// on the way, which needs its journal.
-std::vector<recording_info> scan_root(const std::string &root);
+struct mutation_job;
+
+/// Worker-thread scan and mutation entry points for the recordings library.
+class library_ops {
+  public:
+    /// Lists the recordings under the root from their manifests alone: a
+    /// finished recording's journal is never read and no directory size is
+    /// measured, so the scan cost grows only with the number of recordings, not
+    /// with how much data they hold. A directory an interrupted session left
+    /// behind is still finalized on the way, which needs its journal.
+    static std::vector<recording_info> scan_root(const std::string &root);
+
+    /// Runs one mutation, then replaces `job.entries` with a fresh scan.
+    static void run_mutation(const std::string &root, mutation_job &job);
+};
 
 /// Deletes finished recordings shorter than three minutes, leaving the
 /// protected directories alone.
@@ -55,9 +64,6 @@ struct mutation_job {
 
 /// The localized message shown when `type` failed without a more specific one.
 std::string fallback_message(operation_kind type);
-
-/// Runs one mutation, then replaces `job.entries` with a fresh scan.
-void run_mutation(const std::string &root, mutation_job &job);
 } // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_LIBRARY_WORKER_H

@@ -10,7 +10,7 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-rect lobby_center_area(const frame_state &frame) {
+rect lobby_center_area(const frame &frame) {
     const rect body = page_area(frame);
 
     return {
@@ -32,7 +32,7 @@ rect lobby_panel_content(const rect &panel, float padding) {
     };
 }
 
-rect lobby_panel_box(const frame_state &frame, const panel_measure &measure) {
+rect lobby_panel_box(const frame &frame, const panel_measure &measure) {
     const rect center = lobby_center_area(frame);
     const float inset = measure.padding + engine::ui::theme::stroke;
 
@@ -51,11 +51,12 @@ rect lobby_panel_box(const frame_state &frame, const panel_measure &measure) {
     };
 }
 
-void draw_lobby_panel(frame_state &frame, const rect &panel, float opacity) {
+void lobby_panel_helpers::draw_lobby_panel(frame &frame, const rect &panel,
+                                           float opacity) {
     const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
-    engine::ui::panel_surface(
-        frame, panel,
+    frame.surfaces().panel_surface(
+        panel,
         {
             .face = engine::ui::theme::dialog.with_alpha(0xF5),
             .line = engine::ui::theme::border_strong,

@@ -58,6 +58,7 @@ class d3d11_output {
 
     /// Reads the capture target back as tightly packed top-left RGBA8 rows;
     /// false before a frame has been drawn into the target.
+    /// @throws std::bad_alloc when a container or string grows.
     bool capture_read(std::vector<std::uint8_t> &pixels, pixel_size &surface);
 
     /// Releases the capture target; safe when inactive.

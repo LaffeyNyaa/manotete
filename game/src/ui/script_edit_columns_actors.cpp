@@ -24,12 +24,57 @@
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/script_edit_speaker_cards.h"
+#include "manotete/game/ui/script_editor_host.h"
+
+namespace manotete::game::ui::script_edit {
+namespace {
+struct actor_field_place;
+struct speaker_card_style;
+struct script_edit_columns_actors_local {
+
+    static int
+    actor_field_selected(core::game &game, script_state &state,
+                         const data::script_actor &actor,
+                         const actor_field_place &place,
+                         const std::vector<std::string> *&expressions);
+
+    static void draw_speaker_field(core::game &game, frame &frame,
+                                   script_state &state, data::script_line &line,
+                                   std::size_t row,
+                                   const actor_field_place &place,
+                                   const rect &inner, float field_y,
+                                   const speaker_card_style &style);
+
+    static bool draw_speaker_card(core::game &game, frame &frame,
+                                  script_state &state, data::script_line &line,
+                                  std::size_t row, std::size_t actors,
+                                  const speaker_card_style &style,
+                                  const rect &content, float y);
+
+    static void draw_speaker_cards(core::game &game, frame &frame,
+                                   script_state &state, data::script_line &line,
+                                   std::size_t actors,
+                                   const speaker_card_style &style,
+                                   const rect &content, float &y);
+
+    static const std::vector<std::string> &
+    actor_character_options(script_state &view, core::game &game);
+
+    static const std::vector<std::string> &
+    actor_position_options(script_state &view, std::size_t actors);
+
+    static const std::vector<std::string> &
+    actor_expression_options(script_state &view, core::game &game,
+                             std::string_view character_id);
+};
+} // namespace
+} // namespace manotete::game::ui::script_edit
 
 namespace manotete::game::ui::script_edit {
 std::uint64_t
 character_list_key(std::string_view first,
                    const std::vector<script_cast::character_choice> &choices) {
-    std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
+    std::uint64_t key = engine::core::fnv1a(engine::i18n::locale::language());
 
     key = engine::core::fnv1a(first, key);
 
@@ -94,10 +139,11 @@ float actor_card_height() {
            (static_cast<float>(actor_fields - 1) * card_field_gap);
 }
 
-const std::vector<std::string> &actor_character_options(script_state &view,
-                                                        core::state &game) {
+const std::vector<std::string> &
+script_edit_columns_actors_local::actor_character_options(script_state &view,
+                                                          core::game &game) {
     const std::vector<script_cast::character_choice> choices =
-        script_cast::character_choices(game);
+        game.script_ui().character_choices();
 
     const std::string_view first =
         engine::i18n::tr(engine::i18n::key::scriptSelectCharacter);
@@ -114,9 +160,10 @@ const std::vector<std::string> &actor_character_options(script_state &view,
     return lists.characters;
 }
 
-const std::vector<std::string> &actor_position_options(script_state &view,
-                                                       std::size_t actors) {
-    std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
+const std::vector<std::string> &
+script_edit_columns_actors_local::actor_position_options(script_state &view,
+                                                         std::size_t actors) {
+    std::uint64_t key = engine::core::fnv1a(engine::i18n::locale::language());
 
     key = engine::core::fnv1a_bytes(&actors, sizeof(actors), {key});
 
@@ -153,8 +200,8 @@ const std::vector<std::string> &actor_position_options(script_state &view,
 }
 
 const std::vector<std::string> &
-actor_expression_options(script_state &view, core::state &game,
-                         std::string_view character_id) {
+script_edit_columns_actors_local::actor_expression_options(
+    script_state &view, core::game &game, std::string_view character_id) {
     script_actor_options &lists = view.actor_options;
 
     if (character_id.empty()) {
@@ -162,9 +209,9 @@ actor_expression_options(script_state &view, core::state &game,
     }
 
     std::vector<std::string> names =
-        script_cast::expression_choices(game, character_id);
+        game.script_ui().expression_choices(character_id);
 
-    std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
+    std::uint64_t key = engine::core::fnv1a(engine::i18n::locale::language());
 
     key = engine::core::fnv1a(character_id, key);
 
@@ -205,10 +252,18 @@ struct actor_field_place {
 /// The selected option of one card field; a field that shows a character's
 /// expressions hands its list back through `expressions` because the dropdown
 /// borrows it as its labels.
-int actor_field_selected(core::state &game, script_state &state,
-                         const data::script_actor &actor,
-                         const actor_field_place &place,
-                         const std::vector<std::string> *&expressions) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param state Mutable state updated during the call.
+/// @param actor Read-only data::script_actor borrowed for the call.
+/// @param place Scene card whose opacity and box are derived.
+/// @param expressions Borrowed std::vector<std::string> * pointer, or nullptr
+/// when absent.
+/// @return Computed count or index.
+/// @throws std::bad_alloc when allocating state or buffers.
+int script_edit_columns_actors_local::actor_field_selected(
+    core::game &game, script_state &state, const data::script_actor &actor,
+    const actor_field_place &place,
+    const std::vector<std::string> *&expressions) {
     const std::size_t field = place.field;
     const std::size_t actors = place.actors;
 
@@ -216,7 +271,7 @@ int actor_field_selected(core::state &game, script_state &state,
 
     if (field == 0) {
         const std::vector<script_cast::character_choice> choices =
-            script_cast::character_choices(game);
+            game.script_ui().character_choices();
 
         const auto found = std::ranges::find_if(
             choices, [&actor](const script_cast::character_choice &choice) {
@@ -232,7 +287,8 @@ int actor_field_selected(core::state &game, script_state &state,
 
     if (field == 1) {
         expressions =
-            &actor_expression_options(state, game, actor.character_id);
+            &script_edit_columns_actors_local::actor_expression_options(
+                state, game, actor.character_id);
 
         int selected = 0;
 
@@ -268,11 +324,21 @@ struct speaker_card_style {
 
 /// One labelled dropdown row of a speaker card; the picked index is applied by
 /// `apply_actor_change`, which saves the script.
-void draw_speaker_field(core::state &game, frame_state &frame,
-                        script_state &state, data::script_line &line,
-                        std::size_t row, const actor_field_place &place,
-                        const rect &inner, float field_y,
-                        const speaker_card_style &style) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param state Mutable state updated during the call.
+/// @param line Zero-based line index.
+/// @param row Zero-based row index.
+/// @param place Scene card whose opacity and box are derived.
+/// @param inner Read-only rect borrowed for the call.
+/// @param field_y Scalar value in field y, in the units of the surrounding
+/// layout.
+/// @param style Visual style constants applied to the drawn widget.
+/// @throws std::bad_alloc when allocating state or buffers.
+void script_edit_columns_actors_local::draw_speaker_field(
+    core::game &game, frame &frame, script_state &state,
+    data::script_line &line, std::size_t row, const actor_field_place &place,
+    const rect &inner, float field_y, const speaker_card_style &style) {
     const std::size_t field = place.field;
     const std::size_t actors = place.actors;
 
@@ -285,14 +351,15 @@ void draw_speaker_field(core::state &game, frame_state &frame,
 
     const float field_label_width = style.field_label_widths.at(field);
 
-    frame.text->draw(*frame.draw, style.field_labels.at(field),
-                     {
-                         .x = field_box.x,
-                         .y = field_box.y,
-                         .w = field_label_width,
-                         .h = card_field_height,
-                     },
-                     style.field_label_style);
+    frame.surfaces().text().draw(frame.surfaces().draw(),
+                                 style.field_labels.at(field),
+                                 {
+                                     .x = field_box.x,
+                                     .y = field_box.y,
+                                     .w = field_label_width,
+                                     .h = card_field_height,
+                                 },
+                                 style.field_label_style);
 
     const rect box{
         .x = field_box.x + field_label_width + label_gap,
@@ -305,8 +372,8 @@ void draw_speaker_field(core::state &game, frame_state &frame,
 
     const std::vector<std::string> *expressions = nullptr;
 
-    const int selected =
-        actor_field_selected(game, state, actor, place, expressions);
+    const int selected = script_edit_columns_actors_local::actor_field_selected(
+        game, state, actor, place, expressions);
 
     const std::vector<std::string> *options_ptr = &*style.position_options;
 
@@ -326,11 +393,12 @@ void draw_speaker_field(core::state &game, frame_state &frame,
 
     const bool position_field = field == 2;
 
-    chrome_dropdown(
+    script_edit::script_edit_chrome_helpers::chrome_dropdown(
         frame, widget_key("script-actor", (row * actor_fields) + field), box,
         options, selected, open, style.alpha,
         [&game, row, field](int index) {
-            apply_actor_change(game, {.row = row, .field = field}, index);
+            game.script_ui().apply_actor_change({.row = row, .field = field},
+                                                index);
         },
         !position_field || actors > 1, true,
         {
@@ -341,17 +409,27 @@ void draw_speaker_field(core::state &game, frame_state &frame,
         &state.dropdown_area);
 
     if (!was && open) {
-        close_dropdowns(state, &open);
+        script_edit::script_edit_panels_helpers::close_dropdowns(state, &open);
     }
 }
 
 /// Draws one speaker card and reports whether it was removed, which stops the
 /// column from laying out the cards that shifted up.
-bool draw_speaker_card(core::state &game, frame_state &frame,
-                       script_state &state, data::script_line &line,
-                       std::size_t row, std::size_t actors,
-                       const speaker_card_style &style, const rect &content,
-                       float y) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param state Mutable state updated during the call.
+/// @param line Zero-based line index.
+/// @param row Zero-based row index.
+/// @param actors Number of speaker cards on the line.
+/// @param style Visual style constants applied to the drawn widget.
+/// @param content Inner content rectangle, excluding panel padding.
+/// @param y Vertical cursor in logical pixels, advanced by the call.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when allocating state or buffers.
+bool script_edit_columns_actors_local::draw_speaker_card(
+    core::game &game, frame &frame, script_state &state,
+    data::script_line &line, std::size_t row, std::size_t actors,
+    const speaker_card_style &style, const rect &content, float y) {
     const rect card{
         .x = content.x,
         .y = y,
@@ -359,8 +437,8 @@ bool draw_speaker_card(core::state &game, frame_state &frame,
         .h = actor_card_height(),
     };
 
-    draw_card_face(frame, card_geometry_flush(card, 10.0F),
-                   {.opacity = style.alpha});
+    card_surface_helpers::draw_card_face(
+        frame, card_geometry_flush(card, 10.0F), {.opacity = style.alpha});
 
     const rect inner =
         card.inset(card_padding_x + engine::ui::theme::stroke,
@@ -374,8 +452,8 @@ bool draw_speaker_card(core::state &game, frame_state &frame,
     title += ' ';
     title += std::to_string(row + 1);
 
-    frame.text->draw(
-        *frame.draw, title,
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(), title,
         {.x = inner.x, .y = inner.y, .w = inner.w, .h = card_header_height},
         style.title_style);
 
@@ -388,8 +466,9 @@ bool draw_speaker_card(core::state &game, frame_state &frame,
 
     const widget_id remove_id = widget_key("script-actor-remove", row);
 
-    if (chrome_button(frame, remove_id, remove_box, style.remove_label,
-                      style.alpha, {.danger = true, .enabled = true})) {
+    if (script_edit::script_edit_chrome_helpers::chrome_button(
+            frame, remove_id, remove_box, style.remove_label, style.alpha,
+            {.danger = true, .enabled = true})) {
         line.actors.erase(line.actors.begin() +
                           static_cast<std::ptrdiff_t>(row));
 
@@ -398,7 +477,7 @@ bool draw_speaker_card(core::state &game, frame_state &frame,
         }
 
         state.actor_open.fill({});
-        save_script(game);
+        game.script_ui().save_script();
 
         return true;
     }
@@ -406,9 +485,9 @@ bool draw_speaker_card(core::state &game, frame_state &frame,
     float field_y = inner.y + card_header_height + card_header_gap;
 
     for (std::size_t field = 0; field < actor_fields; ++field) {
-        draw_speaker_field(game, frame, state, line, row,
-                           {.field = field, .actors = actors}, inner, field_y,
-                           style);
+        script_edit_columns_actors_local::draw_speaker_field(
+            game, frame, state, line, row, {.field = field, .actors = actors},
+            inner, field_y, style);
 
         field_y += card_field_height + card_field_gap;
     }
@@ -417,13 +496,22 @@ bool draw_speaker_card(core::state &game, frame_state &frame,
 }
 
 /// The cards of one line, with the column cursor in `y`.
-void draw_speaker_cards(core::state &game, frame_state &frame,
-                        script_state &state, data::script_line &line,
-                        std::size_t actors, const speaker_card_style &style,
-                        const rect &content, float &y) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param state Mutable state updated during the call.
+/// @param line Zero-based line index.
+/// @param actors Number of speaker cards on the line.
+/// @param style Visual style constants applied to the drawn widget.
+/// @param content Inner content rectangle, excluding panel padding.
+/// @param y Vertical cursor in logical pixels, advanced by the call.
+/// @throws std::exception when a called operation fails or allocates.
+void script_edit_columns_actors_local::draw_speaker_cards(
+    core::game &game, frame &frame, script_state &state,
+    data::script_line &line, std::size_t actors,
+    const speaker_card_style &style, const rect &content, float &y) {
     for (std::size_t row = 0; row < actors; ++row) {
-        if (draw_speaker_card(game, frame, state, line, row, actors, style,
-                              content, y)) {
+        if (script_edit_columns_actors_local::draw_speaker_card(
+                game, frame, state, line, row, actors, style, content, y)) {
             break;
         }
 
@@ -439,23 +527,27 @@ float actor_card_band_height() {
 float add_actor_band_height() {
     return add_button_margin_top + add_button_height + left_padding_bottom;
 }
+} // namespace manotete::game::ui::script_edit
 
-void draw_actors(core::state &game, frame_state &frame, const rect &view,
-                 script_state &state, float alpha, const rect &content,
-                 float &y) {
-    data::script_line *line = selected_line(game);
+namespace manotete::game::ui {
+void script_editor_host::draw_actors(frame &frame, const rect &view,
+                                     script_state &state, float alpha,
+                                     const rect &content, float &y) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+    data::script_line *line = game.script_ui().selected_line();
 
     y += section_margin_top;
 
-    chrome_section_title(frame,
-                         {
-                             .x = content.x,
-                             .y = y - section_glyph_offset,
-                             .w = content.w,
-                             .h = section_height,
-                         },
-                         engine::i18n::tr(engine::i18n::key::scriptSpeakers),
-                         alpha);
+    script_edit::script_edit_chrome_helpers::chrome_section_title(
+        frame,
+        {
+            .x = content.x,
+            .y = y - section_glyph_offset,
+            .w = content.w,
+            .h = section_height,
+        },
+        engine::i18n::tr(engine::i18n::key::scriptSpeakers), alpha);
 
     y += section_line_height + section_margin_bottom;
 
@@ -463,14 +555,14 @@ void draw_actors(core::state &game, frame_state &frame, const rect &view,
 
     if (actors == 1 && line->actors.front().position != lone_actor_position) {
         line->actors.front().position = lone_actor_position;
-        save_script(game);
+        game.script_ui().save_script();
     }
 
     const std::vector<std::string> &character_options =
-        actor_character_options(state, game);
+        script_edit_columns_actors_local::actor_character_options(state, game);
 
     const std::vector<std::string> &position_options =
-        actor_position_options(state, actors);
+        script_edit_columns_actors_local::actor_position_options(state, actors);
 
     std::array<std::string_view, actor_fields> field_labels{
         engine::i18n::tr(engine::i18n::key::scriptSpeakerCharacter),
@@ -488,8 +580,8 @@ void draw_actors(core::state &game, frame_state &frame, const rect &view,
         std::ranges::transform(
             field_labels, field_label_widths.begin(),
             [&frame, &field_label_style](std::string_view label) {
-                return std::max(label_column,
-                                frame.text->measure(label, field_label_style));
+                return std::max(label_column, frame.surfaces().text().measure(
+                                                  label, field_label_style));
             });
     }
 
@@ -515,18 +607,27 @@ void draw_actors(core::state &game, frame_state &frame, const rect &view,
     };
 
     if (actors > 0) {
-        draw_speaker_cards(game, frame, state, *line, actors, style, content,
-                           y);
+        script_edit_columns_actors_local::draw_speaker_cards(
+            game, frame, state, *line, actors, style, content, y);
     }
 }
+} // namespace manotete::game::ui
 
-void draw_add_actor(core::state &game, frame_state &frame, script_state &state,
-                    float alpha, const add_actor_place &place) {
+namespace manotete::game::ui::script_edit {
+
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+void script_editor_host::draw_add_actor(
+    frame &frame, script_state &state, float alpha,
+    const script_edit::add_actor_place &place) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
     const float x = place.x;
     const float width = place.width;
     const float bottom = place.bottom;
 
-    data::script_line *line = selected_line(game);
+    data::script_line *line = game.script_ui().selected_line();
 
     if (line == nullptr || line->actors.size() >= data::script_actor_limit) {
         return;
@@ -546,8 +647,9 @@ void draw_add_actor(core::state &game, frame_state &frame, script_state &state,
         .h = add_button_height,
     };
 
-    if (chrome_button(frame, widget_key("script-speaker-add"), box, label,
-                      alpha, {.enabled = !state.preview_active})) {
+    if (script_edit::script_edit_chrome_helpers::chrome_button(
+            frame, widget_key("script-speaker-add"), box, label, alpha,
+            {.enabled = !state.preview_active})) {
         line->actors.emplace_back();
 
         if (line->actors.size() == 2) {
@@ -555,7 +657,10 @@ void draw_add_actor(core::state &game, frame_state &frame, script_state &state,
                 line->actors.front().position == 2 ? 1 : 2;
         }
 
-        save_script(game);
+        game.script_ui().save_script();
     }
 }
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui::script_edit {
 } // namespace manotete::game::ui::script_edit

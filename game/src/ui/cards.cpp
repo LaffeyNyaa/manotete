@@ -26,6 +26,9 @@ enum class card_widget : std::uint8_t { Body, Delete, Plus, Count };
 
 /// Keys one card widget by list family and index, so the grid does not build a
 /// temporary name string for every visible card each frame.
+/// @param family Card family name selecting the displayed collection.
+/// @param index Zero-based index into the surrounding list.
+/// @param part Borrowed card_widget supplied by the caller.
 widget_id card_widget_key(std::string_view family, std::size_t index,
                           card_widget part) {
     const auto stride = static_cast<std::size_t>(card_widget::Count);
@@ -50,46 +53,99 @@ rect card_slot(const rect &area, std::size_t index, std::size_t columns,
 /// Paints one card through the shared card surface — face, image, feedback,
 /// name bar and, for the add card, the plus mark — all from one geometry so
 /// the parts can never land on different rects again.
-void draw_card_frame(frame_state &frame, const card_geometry &geometry,
-                     const card_view &card, widget_state &state, float opacity,
-                     bool plus) {
-    draw_card_face(frame, geometry,
-                   {
-                       .image = card.image,
-                       .image_aspect = card.image_aspect,
-                       .fit = card.fit,
-                       .image_dim = card.disabled ? 0.45F : 1.0F,
-                       .opacity = opacity,
-                   });
+struct cards_local {
+    static void draw_card_frame(frame &frame, const card_geometry &geometry,
+                                const card_view &card, widget_state &state,
+                                float opacity, bool plus);
 
-    const float blend =
-        engine::ui::widget_detail::approach_select(frame, state, card.selected);
+    static void sync_drag_slots(frame &frame,
+                                const std::vector<card_view> &cards,
+                                reorder_list_view *reorder, const rect &area,
+                                const card_grid_style &style,
+                                std::size_t columns, bool dragging,
+                                std::optional<std::size_t> dragged);
 
-    draw_card_feedback(frame, geometry,
-                       {
-                           .hover = state.hover,
-                           .press = state.press,
-                           .selected = blend,
-                           .opacity = opacity,
-                       });
+    static void handle_delete_press(frame &frame, widget_id delete_id,
+                                    bool over_delete, bool dragging,
+                                    std::size_t index,
+                                    card_grid_result &result);
+
+    static void draw_grid_card(frame &frame, std::string_view family,
+                               std::size_t index, const card_view &card,
+                               const rect &box, reorder_list_view *reorder,
+                               bool dragging, bool &touch_started,
+                               card_grid_result &result, float opacity);
+
+    static void draw_plus_card(frame &frame, std::string_view family,
+                               const rect &area, std::size_t count,
+                               std::size_t columns,
+                               const card_grid_style &style,
+                               std::string_view plus_label, bool dragging,
+                               card_grid_result &result, float opacity);
+
+    static void draw_dragged_card(frame &frame, std::string_view family,
+                                  const card_view &card, std::size_t index,
+                                  reorder_list_view &reorder,
+                                  const card_grid_style &style, float opacity);
+
+    static void apply_drop_result(reorder_list_view &reorder,
+                                  const std::vector<card_view> &cards,
+                                  card_grid_result &result);
+};
+
+void cards_local::draw_card_frame(frame &frame, const card_geometry &geometry,
+                                  const card_view &card, widget_state &state,
+                                  float opacity, bool plus) {
+    card_surface_helpers::draw_card_face(
+        frame, geometry,
+        {
+            .image = card.image,
+            .image_aspect = card.image_aspect,
+            .fit = card.fit,
+            .image_dim = card.disabled ? 0.45F : 1.0F,
+            .opacity = opacity,
+        });
+
+    const float blend = frame.buttons().approach_select(state, card.selected);
+
+    card_surface_helpers::draw_card_feedback(frame, geometry,
+                                             {
+                                                 .hover = state.hover,
+                                                 .press = state.press,
+                                                 .selected = blend,
+                                                 .opacity = opacity,
+                                             });
 
     const color name_tint = engine::ui::mix(
         card.name_tint, engine::ui::theme::body_text_hover, blend);
 
-    draw_card_bar(frame, geometry,
-                  {.name = card.name, .tint = name_tint, .opacity = opacity});
+    card_surface_helpers::draw_card_bar(
+        frame, geometry,
+        {.name = card.name, .tint = name_tint, .opacity = opacity});
 
     if (plus) {
-        draw_card_plus_mark(frame, geometry, opacity);
+        card_surface_helpers::draw_card_plus_mark(frame, geometry, opacity);
     }
 }
 
 /// Tracks which slot the pointer is over while a card is dragged, then animates
 /// the rows the remaining cards slide into.
-void sync_drag_slots(frame_state &frame, const std::vector<card_view> &cards,
-                     reorder_list_view *reorder, const rect &area,
-                     const card_grid_style &style, std::size_t columns,
-                     bool dragging, std::optional<std::size_t> dragged) {
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param cards Laid-out link cards whose boxes are considered.
+/// @param reorder Optional drag-reorder view, or nullptr when reordering is
+/// off.
+/// @param area Screen rectangle in logical pixels.
+/// @param style Visual style constants applied to the drawn widget.
+/// @param columns Count or index used by columns.
+/// @param dragging True while a drag gesture is in progress.
+/// @param dragged Borrowed std::optional<std::size_t> supplied by the caller.
+/// @throws std::bad_alloc when allocating state or buffers.
+void cards_local::sync_drag_slots(frame &frame,
+                                  const std::vector<card_view> &cards,
+                                  reorder_list_view *reorder, const rect &area,
+                                  const card_grid_style &style,
+                                  std::size_t columns, bool dragging,
+                                  std::optional<std::size_t> dragged) {
     std::vector<rect> cells;
 
     if (dragging) {
@@ -106,31 +162,42 @@ void sync_drag_slots(frame_state &frame, const std::vector<card_view> &cards,
 
             const std::size_t slot = drag_list_slot(*reorder, index);
 
-            if (cells.at(slot).contains(
-                    {.x = frame.mouse.x, .y = frame.mouse.y})) {
-                drag_list_hover(*reorder, slot);
+            if (cells.at(slot).contains({
+                    .x = frame.pointer().mouse().x,
+                    .y = frame.pointer().mouse().y,
+                })) {
+                drag_list_helpers::drag_list_hover(*reorder, slot);
                 break;
             }
         }
     }
 
     if (reorder != nullptr) {
-        drag_list_animate(*reorder, frame.dt, cells, cards.size());
+        drag_list_helpers::drag_list_animate(*reorder, frame.metrics().dt(),
+                                             cells, cards.size());
     }
 }
 
 /// The delete cross keeps its own press, so a release over it deletes the card
 /// instead of opening it.
-void handle_delete_press(frame_state &frame, widget_id delete_id,
-                         bool over_delete, bool dragging, std::size_t index,
-                         card_grid_result &result) {
-    if (over_delete && frame.mouse_pressed && frame.pressed_id == 0 &&
-        !dragging) {
-        frame.pressed_id = delete_id;
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param delete_id Borrowed widget_id supplied by the caller.
+/// @param over_delete True to enable over delete; false to leave it off.
+/// @param dragging True while a drag gesture is in progress.
+/// @param index Zero-based index into the surrounding list.
+/// @param result Result value propagated to the caller.
+void cards_local::handle_delete_press(frame &frame, widget_id delete_id,
+                                      bool over_delete, bool dragging,
+                                      std::size_t index,
+                                      card_grid_result &result) {
+    if (over_delete && frame.pointer().buttons().pressed &&
+        frame.focus().pressed_id() == 0 && !dragging) {
+        frame.focus().set_pressed_id(delete_id);
     }
 
-    if (frame.mouse_released && frame.pressed_id == delete_id) {
-        frame.pressed_id = 0;
+    if (frame.pointer().buttons().released &&
+        frame.focus().pressed_id() == delete_id) {
+        frame.focus().set_pressed_id(0);
 
         if (over_delete) {
             result.deleted = index;
@@ -140,11 +207,23 @@ void handle_delete_press(frame_state &frame, widget_id delete_id,
 
 /// Draws one card of the grid and routes its press, release and long press,
 /// which either opens the card, starts a drag or deletes it.
-void draw_grid_card(frame_state &frame, std::string_view family,
-                    std::size_t index, const card_view &card, const rect &box,
-                    reorder_list_view *reorder, bool dragging,
-                    bool &touch_started, card_grid_result &result,
-                    float opacity) {
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param family Card family name selecting the displayed collection.
+/// @param index Zero-based index into the surrounding list.
+/// @param card Read-only card_view borrowed for the call.
+/// @param box Rectangle the widget occupies in logical pixels.
+/// @param reorder Optional drag-reorder view, or nullptr when reordering is
+/// off.
+/// @param dragging True while a drag gesture is in progress.
+/// @param touch_started True to enable touch started; false to leave it off.
+/// @param result Result value propagated to the caller.
+/// @param opacity Clamped fade opacity in 0 to 1.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void cards_local::draw_grid_card(frame &frame, std::string_view family,
+                                 std::size_t index, const card_view &card,
+                                 const rect &box, reorder_list_view *reorder,
+                                 bool dragging, bool &touch_started,
+                                 card_grid_result &result, float opacity) {
     const card_geometry geometry = card_geometry_for(box);
 
     const widget_id body_id = card_widget_key(family, index, card_widget::Body);
@@ -166,58 +245,75 @@ void draw_grid_card(frame_state &frame, std::string_view family,
     const bool over_delete =
         card.deletable && interactive && frame.hot(card_cross_slot(geometry));
 
-    handle_delete_press(frame, delete_id, over_delete, dragging, index, result);
+    cards_local::handle_delete_press(frame, delete_id, over_delete, dragging,
+                                     index, result);
 
     frame.approach(body.hover, engine::ui::glide{
                                    .target = hot && !over_delete ? 1.0F : 0.0F,
                                    .speed = hover_speed,
                                });
 
-    const bool held = frame.mouse_down && frame.pressed_id == body_id;
+    const bool held =
+        frame.pointer().buttons().down && frame.focus().pressed_id() == body_id;
 
     frame.approach(body.press, engine::ui::glide{
                                    .target = held ? 1.0F : 0.0F,
                                    .speed = engine::ui::card_press_speed,
                                });
 
-    if (hot && !over_delete && frame.mouse_pressed && frame.pressed_id == 0 &&
-        !dragging) {
-        frame.pressed_id = body_id;
+    if (hot && !over_delete && frame.pointer().buttons().pressed &&
+        frame.focus().pressed_id() == 0 && !dragging) {
+        frame.focus().set_pressed_id(body_id);
 
-        if (reorder != nullptr && !frame.touch.finger_down) {
-            drag_list_begin(*reorder, index, frame.mouse, box);
+        if (reorder != nullptr && !frame.pointer().touch().finger_down) {
+            drag_list_helpers::drag_list_begin(*reorder, index,
+                                               frame.pointer().mouse(), box);
         }
     }
 
-    if (frame.mouse_released && frame.pressed_id == body_id) {
-        frame.pressed_id = 0;
+    if (frame.pointer().buttons().released &&
+        frame.focus().pressed_id() == body_id) {
+        frame.focus().set_pressed_id(0);
 
-        if ((reorder == nullptr || frame.touch.finger_released) &&
+        if ((reorder == nullptr || frame.pointer().touch().finger_released) &&
             frame.hot(box)) {
             result.pressed = index;
         }
     }
 
     if (reorder != nullptr && !dragging && !touch_started &&
-        frame.touch.long_pressed && hot && !over_delete) {
-        drag_list_begin_touch(*reorder, index, box);
+        frame.pointer().touch().long_pressed && hot && !over_delete) {
+        drag_list_helpers::drag_list_begin_touch(*reorder, index, box);
         touch_started = true;
     }
 
-    draw_card_frame(frame, geometry, card, body, opacity, false);
+    cards_local::draw_card_frame(frame, geometry, card, body, opacity, false);
 
     if (card.deletable && enabled) {
-        draw_card_cross(frame, delete_id, remove, geometry, interactive,
-                        opacity);
+        card_surface_helpers::draw_card_cross(frame, delete_id, remove,
+                                              geometry, interactive, opacity);
     }
 }
 
 /// The add card always sits after the last card, so it never takes part in the
 /// reorder.
-void draw_plus_card(frame_state &frame, std::string_view family,
-                    const rect &area, std::size_t count, std::size_t columns,
-                    const card_grid_style &style, std::string_view plus_label,
-                    bool dragging, card_grid_result &result, float opacity) {
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param family Card family name selecting the displayed collection.
+/// @param area Screen rectangle in logical pixels.
+/// @param count Number of entries or repetitions requested; zero produces none.
+/// @param columns Count or index used by columns.
+/// @param style Visual style constants applied to the drawn widget.
+/// @param plus_label Borrowed UTF-8 text; must outlive the call.
+/// @param dragging True while a drag gesture is in progress.
+/// @param result Result value propagated to the caller.
+/// @param opacity Clamped fade opacity in 0 to 1.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void cards_local::draw_plus_card(frame &frame, std::string_view family,
+                                 const rect &area, std::size_t count,
+                                 std::size_t columns,
+                                 const card_grid_style &style,
+                                 std::string_view plus_label, bool dragging,
+                                 card_grid_result &result, float opacity) {
     const rect box = card_slot(area, count, columns, style);
 
     card_view plus;
@@ -233,44 +329,58 @@ void draw_plus_card(frame_state &frame, std::string_view family,
                                     .speed = hover_speed,
                                 });
 
-    const bool held = frame.mouse_down && frame.pressed_id == id;
+    const bool held =
+        frame.pointer().buttons().down && frame.focus().pressed_id() == id;
 
     frame.approach(state.press, engine::ui::glide{
                                     .target = held ? 1.0F : 0.0F,
                                     .speed = engine::ui::card_press_speed,
                                 });
 
-    if (hot && frame.mouse_pressed && frame.pressed_id == 0 && !dragging) {
-        frame.pressed_id = id;
+    if (hot && frame.pointer().buttons().pressed &&
+        frame.focus().pressed_id() == 0 && !dragging) {
+        frame.focus().set_pressed_id(id);
     }
 
-    if (frame.mouse_released && frame.pressed_id == id) {
-        frame.pressed_id = 0;
+    if (frame.pointer().buttons().released &&
+        frame.focus().pressed_id() == id) {
+        frame.focus().set_pressed_id(0);
 
         if (frame.hot(box)) {
             result.plus_pressed = true;
         }
     }
 
-    draw_card_frame(frame, card_geometry_for(box), plus, state, opacity, true);
+    cards_local::draw_card_frame(frame, card_geometry_for(box), plus, state,
+                                 opacity, true);
 }
 
 /// The held card floats above the remaining rows, drawn last at the pointer.
-void draw_dragged_card(frame_state &frame, std::string_view family,
-                       const card_view &card, std::size_t index,
-                       reorder_list_view &reorder, const card_grid_style &style,
-                       float opacity) {
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param family Card family name selecting the displayed collection.
+/// @param card Read-only card_view borrowed for the call.
+/// @param index Zero-based index into the surrounding list.
+/// @param reorder Optional drag-reorder view, or nullptr when reordering is
+/// off.
+/// @param style Visual style constants applied to the drawn widget.
+/// @param opacity Clamped fade opacity in 0 to 1.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void cards_local::draw_dragged_card(frame &frame, std::string_view family,
+                                    const card_view &card, std::size_t index,
+                                    reorder_list_view &reorder,
+                                    const card_grid_style &style,
+                                    float opacity) {
     const widget_id body_id = card_widget_key(family, index, card_widget::Body);
 
     widget_state &state = frame.state(body_id);
 
     const rect box = drag_list_box(
         reorder, {.x = 0.0F, .y = 0.0F, .w = style.width, .h = style.height},
-        frame.mouse);
+        frame.pointer().mouse());
 
     const card_geometry geometry = card_geometry_for(box);
 
-    draw_card_frame(frame, geometry, card, state, opacity, false);
+    cards_local::draw_card_frame(frame, geometry, card, state, opacity, false);
 
     if (card.deletable && !card.disabled) {
         const widget_id delete_id =
@@ -278,20 +388,26 @@ void draw_dragged_card(frame_state &frame, std::string_view family,
 
         widget_state &remove = frame.state(delete_id);
 
-        draw_card_cross(frame, delete_id, remove, geometry, false, opacity);
+        card_surface_helpers::draw_card_cross(frame, delete_id, remove,
+                                              geometry, false, opacity);
     }
 }
 
 /// A drag that ended over a card reports the move, and one released without
 /// moving reports the card it started on.
-void apply_drop_result(reorder_list_view &reorder,
-                       const std::vector<card_view> &cards,
-                       card_grid_result &result) {
+/// @param reorder Optional drag-reorder view, or nullptr when reordering is
+/// off.
+/// @param cards Laid-out link cards whose boxes are considered.
+/// @param result Result value propagated to the caller.
+void cards_local::apply_drop_result(reorder_list_view &reorder,
+                                    const std::vector<card_view> &cards,
+                                    card_grid_result &result) {
     const std::size_t from = drag_list_dragged(reorder);
     const std::size_t to = reorder.drop;
     const bool moved = reorder.moved;
 
-    const std::optional<std::size_t> pressed = drag_list_end(reorder);
+    const std::optional<std::size_t> pressed =
+        drag_list_helpers::drag_list_end(reorder);
 
     if (pressed.has_value()) {
         result.pressed = pressed;
@@ -326,12 +442,10 @@ card_grid_layout measure_card_grid(const rect &area, std::size_t count,
     return layout;
 }
 
-card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
-                                const rect &area,
-                                const std::vector<card_view> &cards,
-                                std::string_view plus_label,
-                                const card_grid_style &style,
-                                reorder_list_view *reorder, float opacity) {
+card_grid_result cards_helpers::draw_card_grid(
+    frame &frame, std::string_view family, const rect &area,
+    const std::vector<card_view> &cards, std::string_view plus_label,
+    const card_grid_style &style, reorder_list_view *reorder, float opacity) {
     card_grid_result result;
 
     if (cards.empty() && plus_label.empty()) {
@@ -347,8 +461,8 @@ card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
         dragging ? std::optional<std::size_t>{drag_list_dragged(*reorder)}
                  : std::nullopt;
 
-    sync_drag_slots(frame, cards, reorder, area, style, layout.columns,
-                    dragging, dragged);
+    cards_local::sync_drag_slots(frame, cards, reorder, area, style,
+                                 layout.columns, dragging, dragged);
 
     bool touch_started = false;
 
@@ -363,23 +477,25 @@ card_grid_result draw_card_grid(frame_state &frame, std::string_view family,
                              ? reorder->slots.at(index)
                              : card_slot(area, index, layout.columns, style);
 
-        draw_grid_card(frame, family, index, card, box, reorder, dragging,
-                       touch_started, result, opacity);
+        cards_local::draw_grid_card(frame, family, index, card, box, reorder,
+                                    dragging, touch_started, result, opacity);
     }
 
     if (!plus_label.empty()) {
-        draw_plus_card(frame, family, area, cards.size(), layout.columns, style,
-                       plus_label, dragging, result, opacity);
+        cards_local::draw_plus_card(frame, family, area, cards.size(),
+                                    layout.columns, style, plus_label, dragging,
+                                    result, opacity);
     }
 
     if (dragged.has_value() && *dragged < cards.size()) {
-        draw_dragged_card(frame, family, cards.at(*dragged), *dragged, *reorder,
-                          style, opacity);
+        cards_local::draw_dragged_card(frame, family, cards.at(*dragged),
+                                       *dragged, *reorder, style, opacity);
     }
 
     if (reorder != nullptr && drag_list_active(*reorder) &&
-        (frame.mouse_released || frame.touch.finger_released)) {
-        apply_drop_result(*reorder, cards, result);
+        (frame.pointer().buttons().released ||
+         frame.pointer().touch().finger_released)) {
+        cards_local::apply_drop_result(*reorder, cards, result);
     }
 
     return result;

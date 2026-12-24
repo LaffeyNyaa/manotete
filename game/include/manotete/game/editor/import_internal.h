@@ -9,11 +9,8 @@
 /// it takes everything from the job snapshot and never reads editor state.
 namespace manotete::game::editor {
 /// Short random id used as the stored stem of an imported music file.
+/// @throws std::bad_alloc when formatting the id allocates.
 std::string random_music_id();
-
-/// Carries out the conversion the job asked for and records its outcome in the
-/// job, which the main thread collects once `finished` is set.
-void run_import_job(import_job &job);
 } // namespace manotete::game::editor
 
 #endif // MANOTETE_GAME_EDITOR_IMPORT_INTERNAL_H

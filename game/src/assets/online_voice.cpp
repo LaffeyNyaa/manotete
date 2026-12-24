@@ -33,9 +33,6 @@ constexpr std::size_t clone_max_seconds = 20;
 constexpr std::chrono::seconds clone_poll_interval{1};
 constexpr std::chrono::seconds clone_deploy_limit{15};
 
-/// The natural-language delivery prompt of each tone, as the DashScope speech
-/// models read it from `input.instruction`. Empty means the default delivery.
-/// Kept under the provider's count limit: a Chinese character costs two.
 constexpr std::array tone_instructions = std::to_array<std::string_view>({
     "",
     "用开心、愉快的语气说。",
@@ -46,8 +43,6 @@ constexpr std::array tone_instructions = std::to_array<std::string_view>({
     "用害怕、紧张的语气说。",
 });
 
-/// The delivery tag of each tone, prefixed to the text for Fish, whose
-/// request body has no delivery field. Empty means the default delivery.
 constexpr std::array tone_tags = std::to_array<std::string_view>({
     "",
     "happy",
@@ -58,8 +53,8 @@ constexpr std::array tone_tags = std::to_array<std::string_view>({
     "scared",
 });
 
-template <typename Range>
-bool listed(const Range &values, std::string_view value) {
+template <typename range_type>
+bool listed(const range_type &values, std::string_view value) {
     return std::ranges::any_of(
         values, [value](std::string_view item) { return item == value; });
 }
@@ -84,15 +79,15 @@ std::string tone_tag(data::tts_tone tone) {
     return std::string(tone_tags.at(index));
 }
 
-/// Fills `error` with a localized reason, so a failure the loading screen shows
-/// reads as a whole sentence there and the log can name the file itself.
-void set_error(std::string *error, std::string_view reason) {
-    if (error == nullptr) {
-        return;
-    }
+struct online_voice_helpers {
+    static void set_error(std::string *error, std::string_view reason) {
+        if (error == nullptr) {
+            return;
+        }
 
-    *error = engine::i18n::tr(reason);
-}
+        *error = engine::i18n::tr(reason);
+    }
+};
 } // namespace
 
 std::string encode_wav_pcm16(std::span<const float> samples,
@@ -104,11 +99,10 @@ std::string encode_wav_pcm16(std::span<const float> samples,
     return {core::as_chars(wave.data()), wave.size()};
 }
 
-std::string clone_online_voice(const engine::online::dashscope_client &client,
-                               const voice_online_config &config,
-                               const std::string &path,
-                               const std::function<bool()> &cancelled,
-                               std::string *error) {
+std::string online_voice_io::clone_online_voice(
+    const engine::online::dashscope_client &client,
+    const voice_online_config &config, const std::string &path,
+    const std::function<bool()> &cancelled, std::string *error) {
     if (error != nullptr) {
         error->clear();
     }
@@ -118,7 +112,9 @@ std::string clone_online_voice(const engine::online::dashscope_client &client,
     }
 
     if (config.tts_provider == engine::online::fishaudio_provider_id) {
-        set_error(error, engine::i18n::key::fishAudioVoiceMissing);
+        online_voice_helpers::set_error(
+            error, engine::i18n::key::fishAudioVoiceMissing);
+
         return {};
     }
 
@@ -130,14 +126,16 @@ std::string clone_online_voice(const engine::online::dashscope_client &client,
                           static_cast<float>(sample.sample_rate);
 
     if (seconds < clone_min_seconds) {
-        set_error(error, engine::i18n::key::voiceCloneShortSample);
+        online_voice_helpers::set_error(
+            error, engine::i18n::key::voiceCloneShortSample);
+
         return {};
     }
 
     // The enrollment rate is part of the fingerprint so a clone made in an
     // older format is never reused.
     const std::string digest =
-        engine::core::sha256_hex(engine::core::sha256_file(path));
+        engine::core::sha256_hex(engine::core::sha256::sha256_file(path));
 
     const std::string fingerprint =
         digest + ":" + std::to_string(sample.sample_rate);
@@ -149,7 +147,9 @@ std::string clone_online_voice(const engine::online::dashscope_client &client,
 
     if (!config.tts_provider.empty() &&
         config.tts_provider != engine::online::dashscope_provider_id) {
-        set_error(error, engine::i18n::key::voiceProviderUnsupported);
+        online_voice_helpers::set_error(
+            error, engine::i18n::key::voiceProviderUnsupported);
+
         return {};
     }
 
@@ -207,18 +207,18 @@ std::string clone_online_voice(const engine::online::dashscope_client &client,
         }
     }
 
-    set_error(error, engine::i18n::key::voiceCloneDeployTimeout);
+    online_voice_helpers::set_error(error,
+                                    engine::i18n::key::voiceCloneDeployTimeout);
 
     return {};
 }
 
-std::string ensure_online_voice(const engine::online::dashscope_client &client,
-                                const voice_online_config &config,
-                                const std::string &path,
-                                std::map<std::string, std::string> &voices,
-                                const std::function<bool()> &cancelled,
-                                std::string *error,
-                                const std::string &reference_id) {
+std::string online_voice_io::ensure_online_voice(
+    const engine::online::dashscope_client &client,
+    const voice_online_config &config, const std::string &path,
+    std::map<std::string, std::string> &voices,
+    const std::function<bool()> &cancelled, std::string *error,
+    const std::string &reference_id) {
     if (error != nullptr) {
         error->clear();
     }
@@ -229,7 +229,8 @@ std::string ensure_online_voice(const engine::online::dashscope_client &client,
 
     if (config.tts_provider == engine::online::fishaudio_provider_id) {
         if (reference_id.empty()) {
-            set_error(error, engine::i18n::key::fishAudioVoiceMissing);
+            online_voice_helpers::set_error(
+                error, engine::i18n::key::fishAudioVoiceMissing);
         }
 
         return reference_id;
@@ -255,7 +256,8 @@ std::string ensure_online_voice(const engine::online::dashscope_client &client,
     std::string voice_id;
 
     try {
-        voice_id = clone_online_voice(client, config, path, cancelled, error);
+        voice_id = online_voice_io::clone_online_voice(client, config, path,
+                                                       cancelled, error);
     } catch (const std::exception &failure) {
         if (error != nullptr) {
             *error = failure.what();
@@ -295,14 +297,12 @@ bool tts_supports_tone(const voice_model_ref &model) {
     return false;
 }
 
-bool translate_online(const engine::online::dashscope_client &client,
-                      const voice_online_config &config,
-                      const std::string &text,
-                      const std::string &target_language,
-                      const engine::inference::term *terms,
-                      std::size_t term_count,
-                      const std::function<bool()> &cancelled,
-                      std::string &out_text) {
+bool online_voice_io::translate_online(
+    const engine::online::dashscope_client &client,
+    const voice_online_config &config, const std::string &text,
+    const std::string &target_language, const engine::inference::term *terms,
+    std::size_t term_count, const std::function<bool()> &cancelled,
+    std::string &out_text) {
     const engine::online::translation_call call{
         .api_key = config.mt_key,
         .model = config.mt_model,
@@ -322,13 +322,13 @@ bool translate_online(const engine::online::dashscope_client &client,
            !out_text.empty();
 }
 
-bool synthesize_online(const engine::online::dashscope_client &client,
-                       const voice_online_config &config,
-                       const std::string &text, const std::string &voice_id,
-                       const std::string &language_hint, data::tts_tone tone,
-                       const std::function<bool()> &cancelled,
-                       const std::function<void(std::vector<std::int16_t>,
-                                                std::uint32_t)> &on_pcm) {
+bool online_voice_io::synthesize_online(
+    const engine::online::dashscope_client &client,
+    const voice_online_config &config, const std::string &text,
+    const std::string &voice_id, const std::string &language_hint,
+    data::tts_tone tone, const std::function<bool()> &cancelled,
+    const std::function<void(std::vector<std::int16_t>, std::uint32_t)>
+        &on_pcm) {
     bool delivered = false;
 
     const auto on_chunk = [&on_pcm, &cancelled,

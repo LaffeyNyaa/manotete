@@ -15,8 +15,8 @@
 namespace manotete::inference::gpu {
 #ifdef _WIN32
 
-std::optional<vram> probe_vram() {
-    IDXGIAdapter1 *adapter = dxgi_best_adapter();
+std::optional<vram> vram_probe::probe() {
+    IDXGIAdapter1 *adapter = dxgi_adapter::best();
 
     if (adapter == nullptr) {
         return std::nullopt;
@@ -34,7 +34,7 @@ std::optional<vram> probe_vram() {
     IDXGIAdapter3 *adapter3 = nullptr;
 
     if (adapter->QueryInterface(
-            dxgi_iid(dxgi_interface::Adapter3),
+            dxgi_adapter::iid(dxgi_interface::Adapter3),
             // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
             reinterpret_cast<void **>(&adapter3)) == S_OK) {
         DXGI_QUERY_VIDEO_MEMORY_INFO info;
@@ -59,7 +59,7 @@ std::optional<vram> probe_vram() {
 
 #else
 
-std::optional<vram> probe_vram() { return std::nullopt; }
+std::optional<vram> vram_probe::probe() { return std::nullopt; }
 
 #endif
 

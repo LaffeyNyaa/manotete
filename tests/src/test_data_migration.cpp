@@ -56,9 +56,9 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
             REQUIRE(data.scripts().at(0).map_id == "校园");
             REQUIRE(line.voice == "scripts/序章/voices/s001_l001.mp3");
             REQUIRE(line.actors.at(0).character_id == "雪乃");
-            REQUIRE(file::exists(data.path("maps/校园/map.json")));
-            REQUIRE_FALSE(file::exists(data.path("characters/c_1")));
-            REQUIRE_FALSE(file::exists(data.path("scripts/s_1")));
+            REQUIRE(file::file_io::exists(data.path("maps/校园/map.json")));
+            REQUIRE_FALSE(file::file_io::exists(data.path("characters/c_1")));
+            REQUIRE_FALSE(file::file_io::exists(data.path("scripts/s_1")));
             const auto renames = data.load_renames().characters;
             REQUIRE(renames == std::vector<rename_pair>{{"c_1", "雪乃"}});
         }
@@ -98,8 +98,8 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
         store data(user_dir);
         REQUIRE(data.characters().at(0).expressions.at(0).non_humanoid);
 
-        const std::string rewritten =
-            file::read_text(data.path("characters/旧角色/character.json"));
+        const std::string rewritten = file::file_io::read_text(
+            data.path("characters/旧角色/character.json"));
 
         REQUIRE(rewritten.find("\"humanoid\"") == std::string::npos);
         REQUIRE(rewritten.find("\"non_humanoid\": true") != std::string::npos);
@@ -135,17 +135,17 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
         store data(user_dir);
         REQUIRE(data.characters().at(0).id == "B");
         REQUIRE(data.characters().at(1).id == "A");
-        REQUIRE_FALSE(file::exists(data.path("characters/a")));
-        REQUIRE_FALSE(file::exists(data.path("characters/b")));
+        REQUIRE_FALSE(file::file_io::exists(data.path("characters/a")));
+        REQUIRE_FALSE(file::file_io::exists(data.path("characters/b")));
     }
 
     SECTION("renaming cascades through scripts") {
         {
             store data(user_dir);
             data.character_create();
-            REQUIRE(character_rename(data, 0, "Yuki").empty());
+            REQUIRE(store::character_rename(data, 0, "Yuki").empty());
             data.map_create();
-            REQUIRE(map_rename(data, 0, "Campus").empty());
+            REQUIRE(store::map_rename(data, 0, "Campus").empty());
             script_document &script = data.script_create("Story");
             script.map_id = "Campus";
             REQUIRE(script.scene_add("hall", 0) == 0);
@@ -161,16 +161,16 @@ TEST_CASE("startup migration renames legacy folders and cascades renames",
 
         {
             store data(user_dir);
-            REQUIRE(character_rename(data, 0, "Hana").empty());
+            REQUIRE(store::character_rename(data, 0, "Hana").empty());
 
             const script_line &line =
                 data.scripts().at(0).scenes.at(0).lines.at(0);
 
             REQUIRE(line.actors.at(0).character_id == "Hana");
-            REQUIRE(map_rename(data, 0, "School").empty());
-            REQUIRE(script_rename(data, 0, "Prologue").empty());
+            REQUIRE(store::map_rename(data, 0, "School").empty());
+            REQUIRE(store::script_rename(data, 0, "Prologue").empty());
             REQUIRE(line.voice == "scripts/Prologue/voices/s001_l001.ogg");
-            REQUIRE_FALSE(file::exists(data.path("scripts/Story")));
+            REQUIRE_FALSE(file::file_io::exists(data.path("scripts/Story")));
         }
     }
 }

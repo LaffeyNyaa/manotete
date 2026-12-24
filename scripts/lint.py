@@ -3,6 +3,7 @@
 
 Usage:
     python scripts/lint.py [build-dir] [--paths GLOB...] [--all] [-j N]
+                           [--refactor-rules]
 
 Must be run from the repository root. The checks come from the ``.clang-tidy``
 file at the root, so the script itself passes none. With no argument the newest
@@ -19,7 +20,9 @@ so are notes and source echoes: each surviving finding is a single
 kinds of run end with the ``checked`` / ``cached`` / ``skipped`` / ``warned`` /
 ``failed`` / ``warnings`` counters and the elapsed time, where ``failed``
 counts units whose clang-tidy run errored without a project-code diagnostic to
-show. Results are cached in ``build/lint-cache`` and reused only while the
+show. The optional ``--refactor-rules`` flag additionally runs
+``scripts/check_refactor_rules.py --fail-on all`` after the tidy report, leaving
+the default run untouched. Results are cached in ``build/lint-cache`` and reused only while the
 source, its exact include set (mapped with clang-scan-deps), its compile
 command, the root configuration and the clang-tidy version all agree; without
 clang-scan-deps nothing is reused. A missing clang-tidy, a missing compilation

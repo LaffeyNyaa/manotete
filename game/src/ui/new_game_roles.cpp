@@ -14,10 +14,11 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/new_game_metrics.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
@@ -25,9 +26,52 @@
 
 namespace manotete::game::ui {
 namespace {
+struct role_row_layout;
+struct new_game_roles_local {
+
+    static const data::character *find_character(core::game &game,
+                                                 std::string_view id);
+
+    static std::vector<std::size_t> role_candidates(core::game &game);
+
+    static void release_role_list_modal(core::game &game,
+                                        new_game_state &state);
+
+    static bool draw_role_row(core::game &game, frame &frame,
+                              const rect &content,
+                              const role_row_layout &layout, std::size_t index);
+
+    static void apply_role_modal_result(core::game &game, bool ready,
+                                        std::optional<std::size_t> removed,
+                                        dialog_action action);
+
+    static void begin_close_role_add_modal(new_game_state &state);
+    static void release_role_add_modal(new_game_state &state);
+    static void open_role_add(new_game_state &state);
+
+    static void draw_role_list_header(frame &frame, core::game &game,
+                                      new_game_state &state,
+                                      const rect &content, float header_top,
+                                      float name_width, float opacity);
+
+    static bool draw_role_add_footer(
+        frame &frame, core::game &game, new_game_state &state,
+        const rect &content, const std::vector<std::size_t> &candidates,
+        const std::vector<data::character> &characters,
+        const dropdown_state &choice, float opacity, bool ready);
+
+    static void draw_role_add_popup(frame &frame, core::game &game,
+                                    new_game_state &state, float opacity,
+                                    bool ready);
+};
+} // namespace
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui {
+namespace {
 using engine::ui::button_style;
 using engine::ui::color;
-using engine::ui::frame_state;
+using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::text_align;
 using engine::ui::text_style;
@@ -49,8 +93,9 @@ constexpr float role_drop_height = 26.0F;
 constexpr float footer_gap = 16.0F;
 constexpr float role_first_gap = 8.0F;
 
-const data::character *find_character(core::state &game, std::string_view id) {
-    for (const data::character &entry : game.data->characters()) {
+const data::character *
+new_game_roles_local::find_character(core::game &game, std::string_view id) {
+    for (const data::character &entry : game.data()->characters()) {
         if (entry.id == id) {
             return &entry;
         }
@@ -59,23 +104,24 @@ const data::character *find_character(core::state &game, std::string_view id) {
     return nullptr;
 }
 
-bool listed_role(const core::state &game, std::string_view id) {
-    return std::ranges::any_of(game.lobby.prepared_roles,
+bool listed_role(const core::game &game, std::string_view id) {
+    return std::ranges::any_of(game.lobby().state().prepared_roles,
                                [id](const core::host_role &entry) {
                                    return entry.character_id == id;
                                });
 }
 
-bool has_role_candidate(const core::state &game) {
-    return std::ranges::any_of(game.data->characters(),
+bool has_role_candidate(const core::game &game) {
+    return std::ranges::any_of(game.data()->characters(),
                                [&game](const data::character &character) {
                                    return !listed_role(game, character.id);
                                });
 }
 
-std::vector<std::size_t> role_candidates(core::state &game) {
+std::vector<std::size_t>
+new_game_roles_local::role_candidates(core::game &game) {
     std::vector<std::size_t> candidates;
-    const std::vector<data::character> &characters = game.data->characters();
+    const std::vector<data::character> &characters = game.data()->characters();
 
     candidates.reserve(characters.size());
 
@@ -98,32 +144,36 @@ float role_panel_height(std::size_t rows) {
            dialog_padding + theme::stroke;
 }
 
-void begin_close_role_add_modal(new_game_state &state) {
+void new_game_roles_local::begin_close_role_add_modal(new_game_state &state) {
     state.role_add_dropdown_open = false;
     state.role_add_modal.sync(false);
 }
 
-void release_role_add_modal(new_game_state &state) {
+void new_game_roles_local::release_role_add_modal(new_game_state &state) {
     state.role_add_open = false;
     state.role_add_index = 0;
     state.role_add_dropdown_open = false;
     state.role_add_modal.reset();
 }
 
-void release_role_list_modal(core::state &game, new_game_state &state) {
+void new_game_roles_local::release_role_list_modal(core::game &game,
+                                                   new_game_state &state) {
     if (state.role_list_cancelled) {
-        game.lobby.prepared_roles = game.lobby.prepared_snapshot;
+        game.lobby().state().prepared_roles =
+            game.lobby().state().prepared_snapshot;
+
         state.role_list_cancelled = false;
     }
 
-    game.lobby.role_list_open = false;
+    game.lobby().state().role_list_open = false;
 
     state.role_list_modal.reset();
-    release_role_add_modal(state);
+    new_game_roles_local::release_role_add_modal(state);
 }
 
 /// Opens the add-role dialog fresh on the first candidate.
-void open_role_add(new_game_state &state) {
+/// @param state Mutable state updated during the call.
+void new_game_roles_local::open_role_add(new_game_state &state) {
     state.role_add_open = true;
     state.role_add_index = 0;
     state.role_add_dropdown_open = false;
@@ -139,10 +189,20 @@ struct role_row_layout {
     float opacity;
 };
 
-/// Draws one role row and reports whether its drop button was pressed.
-bool draw_role_row(core::state &game, frame_state &frame, const rect &content,
-                   const role_row_layout &layout, std::size_t index) {
-    const std::vector<core::host_role> &roles = game.lobby.prepared_roles;
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param content Inner content rectangle, excluding panel padding.
+/// @param layout Precomputed boxes and metrics for this frame.
+/// @param index Zero-based index into the surrounding list.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when allocating state or buffers.
+bool new_game_roles_local::draw_role_row(core::game &game, frame &frame,
+                                         const rect &content,
+                                         const role_row_layout &layout,
+                                         std::size_t index) {
+    const std::vector<core::host_role> &roles =
+        game.lobby().state().prepared_roles;
+
     const float opacity = layout.opacity;
     const float name_width = layout.name_width;
 
@@ -165,12 +225,12 @@ bool draw_role_row(core::state &game, frame_state &frame, const rect &content,
                    });
 
     if (band.hover > 0.004F) {
-        frame.draw->fill(
+        frame.surfaces().draw().fill(
             row, theme::control_hover.scaled_alpha(opacity * band.hover));
     }
 
-    const data::character *character =
-        find_character(game, roles.at(index).character_id);
+    const data::character *character = new_game_roles_local::find_character(
+        game, roles.at(index).character_id);
 
     if (character != nullptr) {
         const color tint{
@@ -180,16 +240,17 @@ bool draw_role_row(core::state &game, frame_state &frame, const rect &content,
             .a = 255,
         };
 
-        frame.text->draw(*frame.draw, character->name,
-                         {
-                             .x = row.x,
-                             .y = row.y,
-                             .w = name_width,
-                             .h = role_row_height,
-                         },
-                         engine::ui::make_text_style(
-                             theme::small_size, tint.scaled_alpha(opacity),
-                             text_align::Left, role_row_height));
+        frame.surfaces().text().draw(
+            frame.surfaces().draw(), character->name,
+            {
+                .x = row.x,
+                .y = row.y,
+                .w = name_width,
+                .h = role_row_height,
+            },
+            engine::ui::make_text_style(theme::small_size,
+                                        tint.scaled_alpha(opacity),
+                                        text_align::Left, role_row_height));
     }
 
     const rect unique_box{
@@ -200,11 +261,11 @@ bool draw_role_row(core::state &game, frame_state &frame, const rect &content,
     };
 
     const bool unique =
-        engine::ui::checkbox(frame, widget_key("role-unique", index),
-                             unique_box, roles.at(index).unique, true, opacity);
+        frame.buttons().checkbox(widget_key("role-unique", index), unique_box,
+                                 roles.at(index).unique, true, opacity);
 
     if (unique != roles.at(index).unique) {
-        game.lobby.prepared_roles.at(index).unique = unique;
+        game.lobby().state().prepared_roles.at(index).unique = unique;
     }
 
     button_style drop_style;
@@ -212,8 +273,8 @@ bool draw_role_row(core::state &game, frame_state &frame, const rect &content,
     drop_style.font_size = theme::small_size;
     drop_style.alpha = opacity;
 
-    return engine::ui::button(
-        frame, widget_key("role-drop", index),
+    return frame.buttons().button(
+        widget_key("role-drop", index),
         {
             .x = row.right() - role_drop_width,
             .y = row.y + ((role_row_height - role_drop_height) * 0.5F),
@@ -224,12 +285,17 @@ bool draw_role_row(core::state &game, frame_state &frame, const rect &content,
 }
 
 /// Applies the role list result: a removal wins over the footer buttons.
-void apply_role_modal_result(core::state &game, bool ready,
-                             std::optional<std::size_t> removed,
-                             dialog_action action) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param ready True when the action is enabled and acknowledged.
+/// @param removed Borrowed std::optional<std::size_t> supplied by the caller.
+/// @param action Dialog action returned by the modal for the caller to apply.
+void new_game_roles_local::apply_role_modal_result(
+    core::game &game, bool ready, std::optional<std::size_t> removed,
+    dialog_action action) {
     if (removed.has_value()) {
-        game.lobby.prepared_roles.erase(game.lobby.prepared_roles.begin() +
-                                        static_cast<std::ptrdiff_t>(*removed));
+        game.lobby().state().prepared_roles.erase(
+            game.lobby().state().prepared_roles.begin() +
+            static_cast<std::ptrdiff_t>(*removed));
 
         return;
     }
@@ -240,11 +306,11 @@ void apply_role_modal_result(core::state &game, bool ready,
 
     switch (action) {
     case dialog_action::Confirm:
-        confirm_role_modal(game);
+        game.lobby_ui().confirm_role_modal();
         break;
 
     case dialog_action::Cancel:
-        cancel_role_modal(game);
+        game.lobby_ui().cancel_role_modal();
         break;
 
     default:
@@ -253,15 +319,22 @@ void apply_role_modal_result(core::state &game, bool ready,
 }
 } // namespace
 
-void prune_missing_roles(core::state &game) {
-    std::erase_if(
-        game.lobby.prepared_roles, [&game](const core::host_role &entry) {
-            return find_character(game, entry.character_id) == nullptr;
-        });
+void ui::lobby_host::prune_missing_roles() const {
+    core::game &game = owner();
+
+    std::erase_if(game.lobby().state().prepared_roles,
+                  [&game](const core::host_role &entry) {
+                      return new_game_roles_local::find_character(
+                                 game, entry.character_id) == nullptr;
+                  });
 }
 
-void open_role_modal(core::state &game, new_game_state &state) {
-    game.lobby.prepared_snapshot = game.lobby.prepared_roles;
+void ui::lobby_host::open_role_modal(new_game_state &state) const {
+    core::game &game = owner();
+
+    game.lobby().state().prepared_snapshot =
+        game.lobby().state().prepared_roles;
+
     state.role_list_cancelled = false;
     state.role_add_open = false;
     state.role_add_index = 0;
@@ -269,25 +342,35 @@ void open_role_modal(core::state &game, new_game_state &state) {
     state.role_add_modal.reset();
     state.role_list_modal.reset();
     state.role_list_modal.sync(true);
-    game.lobby.role_list_open = true;
+    game.lobby().state().role_list_open = true;
 }
 
-void close_role_add_modal(new_game_state &state) {
+void new_game_roles_helpers::close_role_add_modal(new_game_state &state) {
     if (!state.role_add_open) {
         return;
     }
 
-    begin_close_role_add_modal(state);
+    new_game_roles_local::begin_close_role_add_modal(state);
 }
 
 namespace {
 /// Draws the role list's column captions and the Add button that opens the
 /// add dialog, above the scrolling rows.
-void draw_role_list_header(frame_state &frame, core::state &game,
-                           new_game_state &state, const rect &content,
-                           float header_top, float name_width, float opacity) {
-    frame.text->draw(
-        *frame.draw, i18n::tr(i18n::key::roleListCharacter),
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param game Game services supplying state, settings and engine handles.
+/// @param state Mutable state updated during the call.
+/// @param content Inner content rectangle, excluding panel padding.
+/// @param header_top Scalar value in header top, in the units of the
+/// surrounding layout.
+/// @param name_width Scalar value in name width, in the units of the
+/// surrounding layout.
+/// @param opacity Clamped fade opacity in 0 to 1.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void new_game_roles_local::draw_role_list_header(
+    frame &frame, core::game &game, new_game_state &state, const rect &content,
+    float header_top, float name_width, float opacity) {
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(), i18n::tr(i18n::key::roleListCharacter),
         {
             .x = content.x,
             .y = header_top,
@@ -298,8 +381,8 @@ void draw_role_list_header(frame_state &frame, core::state &game,
                                     theme::secondary.scaled_alpha(opacity),
                                     text_align::Left, role_header_height));
 
-    frame.text->draw(
-        *frame.draw, i18n::tr(i18n::key::roleListUnique),
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(), i18n::tr(i18n::key::roleListUnique),
         {
             .x = content.x + name_width,
             .y = header_top,
@@ -314,54 +397,54 @@ void draw_role_list_header(frame_state &frame, core::state &game,
         engine::ui::make_text_style(theme::small_size, theme::body_text,
                                     text_align::Center, role_header_height);
 
-    const float add_width =
-        frame.text->measure(i18n::tr(i18n::key::commonAdd), add_text) +
-        ((wide_button_padding + theme::stroke) * 2.0F);
+    const float add_width = frame.surfaces().text().measure(
+                                i18n::tr(i18n::key::commonAdd), add_text) +
+                            ((wide_button_padding + theme::stroke) * 2.0F);
 
     button_style add_style;
     add_style.disabled = !has_role_candidate(game);
     add_style.font_size = theme::small_size;
     add_style.alpha = opacity;
 
-    if (engine::ui::button(frame, widget_key("role-add"),
-                           {
-                               .x = content.right() - add_width,
-                               .y = header_top,
-                               .w = add_width,
-                               .h = role_header_height,
-                           },
-                           i18n::tr(i18n::key::commonAdd), add_style)) {
-        open_role_add(state);
+    if (frame.buttons().button(widget_key("role-add"),
+                               {
+                                   .x = content.right() - add_width,
+                                   .y = header_top,
+                                   .w = add_width,
+                                   .h = role_header_height,
+                               },
+                               i18n::tr(i18n::key::commonAdd), add_style)) {
+        new_game_roles_local::open_role_add(state);
     }
 }
 } // namespace
 
-void draw_role_modal(frame_state &frame, core::state &game,
-                     new_game_state &state) {
-    advance_fade(frame, state.role_list_modal);
+void lobby_host::draw_role_modal(frame &frame, new_game_state &state) const {
+    core::game &game = owner();
+    screen_helpers::advance_fade(frame, state.role_list_modal);
 
-    if (!game.lobby.role_list_open) {
+    if (!game.lobby().state().role_list_open) {
         state.role_list_modal.reset();
         return;
     }
 
     const float opacity = state.role_list_modal.alpha();
-
     const bool ready = state.role_list_modal.revealed();
 
     if (opacity <= 0.0F) {
         if (state.role_list_modal.target <= 0.0F) {
-            release_role_list_modal(game, state);
+            new_game_roles_local::release_role_list_modal(game, state);
         }
 
         return;
     }
 
-    frame.popups.emplace_back([&frame, &game, &state, opacity, ready] {
-        const std::vector<core::host_role> &roles = game.lobby.prepared_roles;
+    frame.deferred().queue_popup([&frame, &game, &state, opacity, ready, this] {
+        const std::vector<core::host_role> &roles =
+            game.lobby().state().prepared_roles;
 
-        if (!game.lobby.role_list_open) {
-            engine::ui::scroll_reset(frame, widget_key("role-list-scroll"));
+        if (!game.lobby().state().role_list_open) {
+            frame.scrolling().scroll_reset(widget_key("role-list-scroll"));
         }
 
         // The add dialog draws above this one, so the list must not take the
@@ -376,7 +459,6 @@ void draw_role_modal(frame_state &frame, core::state &game,
                                   ready && !state.role_add_open);
 
         const rect content = shell.content();
-
         const float header_top = content.y + role_first_gap;
         const float rows_top = header_top + role_header_height;
 
@@ -397,71 +479,213 @@ void draw_role_modal(frame_state &frame, core::state &game,
             engine::ui::widget_detail::scroll_content_width(list_view,
                                                             rows_height);
 
-        const float name_width = (list_width - role_action_width) * 0.5F;
-
-        draw_role_list_header(frame, game, state, content, header_top,
-                              name_width, opacity);
-
-        std::optional<std::size_t> removed;
-
-        const float offset = engine::ui::scroll_area(
-            frame, widget_key("role-list-scroll"), list_view, rows_height);
-
-        if (roles.empty()) {
-            field_label(frame,
-                        {
-                            .x = content.x,
-                            .y = rows_top - offset,
-                            .w = list_width,
-                            .h = role_empty_height,
-                        },
-                        i18n::tr(i18n::key::roleListEmpty), opacity);
-        } else {
-            for (std::size_t index = 0; index < roles.size(); ++index) {
-                const role_row_layout layout{
-                    .name_width = name_width,
-                    .rows_top = rows_top - offset,
-                    .width = list_width,
-                    .opacity = opacity,
-                };
-
-                if (draw_role_row(game, frame, content, layout, index)) {
-                    removed = index;
-                }
-            }
-        }
-
-        engine::ui::scroll_area_end(
-            frame, widget_key("role-list-scroll"), list_view,
-            {.content_height = rows_height, .offset = offset}, opacity);
-
-        const rect footer{
-            .x = content.x,
-            .y = footer_top,
-            .w = content.w,
-            .h = theme::modal_footer_height,
+        const role_modal_boxes boxes{
+            .content = content,
+            .list_view = list_view,
+            .rows_top = rows_top,
+            .rows_height = rows_height,
+            .footer_top = footer_top,
+            .name_width = (list_width - role_action_width) * 0.5F,
+            .list_width = list_width,
         };
 
-        const dialog_action action = dialog_footer(
-            frame, footer,
-            {
-                .confirm = i18n::tr(i18n::key::commonOk),
-                .cancel = i18n::tr(i18n::key::commonCancel),
-            },
-            {
-                .confirm_primary = false,
-                .confirm_enabled = true,
-                .opacity = opacity,
-            },
-            widget_key("role-confirm"), widget_key("role-cancel"));
+        new_game_roles_local::draw_role_list_header(
+            frame, game, state, content, header_top, boxes.name_width, opacity);
 
-        apply_role_modal_result(game, ready, removed, action);
+        new_game_roles_local::apply_role_modal_result(
+            game, ready, draw_role_modal_rows(frame, state, boxes),
+            draw_role_modal_footer(frame, boxes, opacity));
     });
 }
 
-void draw_role_add_modal(frame_state &frame, core::state &game,
-                         new_game_state &state) {
-    advance_fade(frame, state.role_add_modal);
+std::optional<std::size_t>
+lobby_host::draw_role_modal_rows(frame &frame, new_game_state &state,
+                                 const role_modal_boxes &boxes) const {
+    core::game &game = owner();
+
+    const std::vector<core::host_role> &roles =
+        game.lobby().state().prepared_roles;
+
+    const float opacity = state.role_list_modal.alpha();
+    std::optional<std::size_t> removed;
+
+    const float offset = frame.scrolling().scroll_area(
+        widget_key("role-list-scroll"), boxes.list_view, boxes.rows_height);
+
+    if (roles.empty()) {
+        screen_helpers::field_label(frame,
+                                    {
+                                        .x = boxes.content.x,
+                                        .y = boxes.rows_top - offset,
+                                        .w = boxes.list_width,
+                                        .h = role_empty_height,
+                                    },
+                                    i18n::tr(i18n::key::roleListEmpty),
+                                    opacity);
+    } else {
+        for (std::size_t index = 0; index < roles.size(); ++index) {
+            const role_row_layout layout{
+                .name_width = boxes.name_width,
+                .rows_top = boxes.rows_top - offset,
+                .width = boxes.list_width,
+                .opacity = opacity,
+            };
+
+            if (new_game_roles_local::draw_role_row(game, frame, boxes.content,
+                                                    layout, index)) {
+                removed = index;
+            }
+        }
+    }
+
+    frame.scrolling().scroll_area_end(
+        widget_key("role-list-scroll"), boxes.list_view,
+        {.content_height = boxes.rows_height, .offset = offset}, opacity);
+
+    return removed;
+}
+
+dialog_action lobby_host::draw_role_modal_footer(frame &frame,
+                                                 const role_modal_boxes &boxes,
+                                                 float opacity) {
+    const rect footer{
+        .x = boxes.content.x,
+        .y = boxes.footer_top,
+        .w = boxes.content.w,
+        .h = theme::modal_footer_height,
+    };
+
+    return form_helpers::dialog_footer(
+        frame, footer,
+        {
+            .confirm = i18n::tr(i18n::key::commonOk),
+            .cancel = i18n::tr(i18n::key::commonCancel),
+        },
+        {
+            .confirm_primary = false,
+            .confirm_enabled = true,
+            .opacity = opacity,
+        },
+        widget_key("role-confirm"), widget_key("role-cancel"));
+}
+
+bool new_game_roles_local::draw_role_add_footer(
+    frame &frame, core::game &game, new_game_state &state, const rect &content,
+    const std::vector<std::size_t> &candidates,
+    const std::vector<data::character> &characters,
+    const dropdown_state &choice, float opacity, bool ready) {
+    const rect footer{
+        .x = content.x,
+        .y = content.bottom() - theme::modal_footer_height,
+        .w = content.w,
+        .h = theme::modal_footer_height,
+    };
+
+    const dialog_action action = form_helpers::dialog_footer(
+        frame, footer,
+        {
+            .confirm = i18n::tr(i18n::key::commonAdd),
+            .cancel = i18n::tr(i18n::key::commonCancel),
+        },
+        {
+            .confirm_primary = false,
+            .confirm_enabled = choice.selected > 0,
+            .opacity = opacity,
+        },
+        widget_key("role-add-confirm"), widget_key("role-add-cancel"));
+
+    if (ready && action == dialog_action::Confirm &&
+        choice.selected.has_value() && *choice.selected > 0) {
+        const std::size_t picked = candidates.at(*choice.selected - 1);
+
+        game.lobby().state().prepared_roles.push_back(core::host_role{
+            .character_id = characters.at(picked).id,
+            .unique = false,
+        });
+
+        begin_close_role_add_modal(state);
+        return false;
+    }
+
+    if (ready && action == dialog_action::Cancel) {
+        begin_close_role_add_modal(state);
+        return false;
+    }
+
+    return ready;
+}
+
+void new_game_roles_local::draw_role_add_popup(frame &frame, core::game &game,
+                                               new_game_state &state,
+                                               float opacity, bool ready) {
+    const std::vector<std::size_t> candidates = role_candidates(game);
+    const std::vector<data::character> &characters = game.data()->characters();
+
+    const float height = dialog_content_top + row_gap + engine::ui::row_height +
+                         footer_gap + theme::modal_footer_height +
+                         dialog_padding + theme::stroke;
+
+    const dialog_window shell(
+        frame,
+        {.width = role_add_width, .height = height, .margin = page_padding_y},
+        i18n::tr(i18n::key::roleListAddTitle), opacity, ready);
+
+    const rect content = shell.content();
+    const float row_top = content.y + row_gap;
+    const row_boxes boxes = split_row(content, row_top);
+
+    screen_helpers::field_label(frame,
+                                {
+                                    .x = boxes.label.x,
+                                    .y = row_top,
+                                    .w = boxes.label.w,
+                                    .h = engine::ui::row_height,
+                                },
+                                i18n::tr(i18n::key::roleListCharacter),
+                                opacity);
+
+    std::vector<std::string> labels;
+    labels.reserve(candidates.size() + 1);
+    labels.emplace_back(i18n::tr(i18n::key::roleListPick));
+
+    std::ranges::transform(
+        candidates, std::back_inserter(labels),
+        [&characters](std::size_t index) { return characters.at(index).name; });
+
+    dropdown_state choice{
+        .open = state.role_add_dropdown_open,
+        .selected = state.role_add_index,
+    };
+
+    panel_block covered(frame);
+    bool close_requested = false;
+
+    form_helpers::dropdown_field(
+        frame, widget_key("role-add-choice"), boxes.control, labels, choice,
+        [](int) {}, &covered,
+        {
+            .shown = {},
+            .before_panel =
+                [&] {
+                    return draw_role_add_footer(frame, game, state, content,
+                                                candidates, characters, choice,
+                                                opacity, ready);
+                },
+            .enabled = true,
+            .opacity = opacity,
+        });
+
+    state.role_add_dropdown_open = choice.open;
+    state.role_add_index = static_cast<int>(choice.selected.value_or(0));
+
+    if (close_requested) {
+        return;
+    }
+}
+
+void new_game_roles_helpers::draw_role_add_modal(frame &frame, core::game &game,
+                                                 new_game_state &state) {
+    screen_helpers::advance_fade(frame, state.role_add_modal);
 
     if (!state.role_add_open) {
         state.role_add_modal.reset();
@@ -473,139 +697,33 @@ void draw_role_add_modal(frame_state &frame, core::state &game,
 
     if (opacity <= 0.0F) {
         if (state.role_add_modal.target <= 0.0F) {
-            release_role_add_modal(state);
+            new_game_roles_local::release_role_add_modal(state);
         }
 
         return;
     }
 
-    frame.popups.emplace_back([&frame, &game, &state, opacity, ready] {
-        const std::vector<std::size_t> candidates = role_candidates(game);
-
-        const std::vector<data::character> &characters =
-            game.data->characters();
-
-        const float height =
-            dialog_content_top + row_gap + engine::ui::row_height + footer_gap +
-            theme::modal_footer_height + dialog_padding + theme::stroke;
-
-        const dialog_window shell(frame,
-                                  {
-                                      .width = role_add_width,
-                                      .height = height,
-                                      .margin = page_padding_y,
-                                  },
-                                  i18n::tr(i18n::key::roleListAddTitle),
-                                  opacity, ready);
-
-        const rect content = shell.content();
-
-        const float row_top = content.y + row_gap;
-        const row_boxes boxes = split_row(content, row_top);
-
-        field_label(frame,
-                    {
-                        .x = boxes.label.x,
-                        .y = row_top,
-                        .w = boxes.label.w,
-                        .h = engine::ui::row_height,
-                    },
-                    i18n::tr(i18n::key::roleListCharacter), opacity);
-
-        std::vector<std::string> labels;
-        labels.reserve(candidates.size() + 1);
-        labels.emplace_back(i18n::tr(i18n::key::roleListPick));
-
-        std::ranges::transform(candidates, std::back_inserter(labels),
-                               [&characters](std::size_t index) {
-                                   return characters.at(index).name;
-                               });
-
-        dropdown_state choice{
-            .open = state.role_add_dropdown_open,
-            .selected = state.role_add_index,
-        };
-
-        panel_block covered(frame);
-
-        bool close_requested = false;
-
-        dropdown_field(
-            frame, widget_key("role-add-choice"), boxes.control, labels, choice,
-            [](int) {}, &covered,
-            {
-                .shown = {},
-                .before_panel =
-                    [&] {
-                        const rect footer{
-                            .x = content.x,
-                            .y = content.bottom() - theme::modal_footer_height,
-                            .w = content.w,
-                            .h = theme::modal_footer_height,
-                        };
-
-                        const dialog_action action = dialog_footer(
-                            frame, footer,
-                            {
-                                .confirm = i18n::tr(i18n::key::commonAdd),
-                                .cancel = i18n::tr(i18n::key::commonCancel),
-                            },
-                            {
-                                .confirm_primary = false,
-                                .confirm_enabled = choice.selected > 0,
-                                .opacity = opacity,
-                            },
-                            widget_key("role-add-confirm"),
-                            widget_key("role-add-cancel"));
-
-                        if (ready && action == dialog_action::Confirm &&
-                            choice.selected.has_value() &&
-                            *choice.selected > 0) {
-                            const std::size_t picked =
-                                candidates.at(*choice.selected - 1);
-
-                            game.lobby.prepared_roles.push_back(core::host_role{
-                                .character_id = characters.at(picked).id,
-                                .unique = false,
-                            });
-
-                            begin_close_role_add_modal(state);
-                            close_requested = true;
-
-                            return false;
-                        }
-
-                        if (ready && action == dialog_action::Cancel) {
-                            begin_close_role_add_modal(state);
-                            close_requested = true;
-                            return false;
-                        }
-
-                        return ready;
-                    },
-                .enabled = true,
-                .opacity = opacity,
-            });
-
-        state.role_add_dropdown_open = choice.open;
-        state.role_add_index = static_cast<int>(choice.selected.value_or(0));
-
-        if (close_requested) {
-            return;
-        }
+    frame.deferred().queue_popup([&frame, &game, &state, opacity, ready] {
+        new_game_roles_local::draw_role_add_popup(frame, game, state, opacity,
+                                                  ready);
     });
 }
 
-void cancel_role_modal(core::state &game) {
-    if (!game.lobby.role_list_open) {
+/// Cancels the role list modal, restoring the prepared snapshot if the form is
+/// gone.
+void ui::lobby_host::cancel_role_modal() const {
+    core::game &game = owner();
+    core::lobby_state &lobby = game.lobby().state();
+
+    if (!lobby.role_list_open) {
         return;
     }
 
-    new_game_state *state = game.new_view.get();
+    new_game_state *state = game.new_view();
 
     if (state == nullptr) {
-        game.lobby.prepared_roles = game.lobby.prepared_snapshot;
-        game.lobby.role_list_open = false;
+        lobby.prepared_roles = lobby.prepared_snapshot;
+        lobby.role_list_open = false;
         return;
     }
 
@@ -614,22 +732,27 @@ void cancel_role_modal(core::state &game) {
     }
 
     state->role_list_cancelled = true;
-    begin_close_role_add_modal(*state);
+    new_game_roles_local::begin_close_role_add_modal(*state);
     state->role_list_modal.sync(false);
 }
 
-void confirm_role_modal(core::state &game) {
-    if (!game.lobby.role_list_open) {
+/// Confirms the role list modal and persists the resulting lobby settings.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void ui::lobby_host::confirm_role_modal() const {
+    core::game &game = owner();
+    core::lobby_state &lobby = game.lobby().state();
+
+    if (!lobby.role_list_open) {
         return;
     }
 
-    if (game.new_view) {
-        begin_close_role_add_modal(*game.new_view);
-        game.new_view->role_list_modal.sync(false);
+    if (new_game_state *state = game.new_view(); state != nullptr) {
+        new_game_roles_local::begin_close_role_add_modal(*state);
+        state->role_list_modal.sync(false);
     } else {
-        game.lobby.role_list_open = false;
+        lobby.role_list_open = false;
     }
 
-    core::save_settings(game);
+    game.save_settings();
 }
 } // namespace manotete::game::ui

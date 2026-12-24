@@ -4,7 +4,7 @@
 #include <string_view>
 
 namespace manotete::game::core {
-struct state;
+class game;
 }
 
 namespace manotete::game::data {
@@ -12,7 +12,7 @@ struct script_line;
 }
 
 namespace manotete::engine::ui {
-struct frame_state;
+class frame;
 }
 
 namespace manotete::game::ui {
@@ -24,11 +24,6 @@ namespace script_edit {
 /// rather than in two string literals that can drift apart.
 inline constexpr std::string_view dialogue_scroll_name =
     "script-dialogue-scroll";
-
-/// A null `typer` shows the whole text, as the idle editor needs.
-void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
-                          const data::script_line *line,
-                          const typewriter *typer);
 } // namespace script_edit
 } // namespace manotete::game::ui
 

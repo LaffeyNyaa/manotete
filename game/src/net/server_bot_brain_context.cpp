@@ -9,38 +9,35 @@
 
 namespace manotete::game::net {
 namespace {
-/// The host bytes one retained context entry costs, close enough to what the
-/// vector holds to size the budget.
 std::size_t bot_entry_bytes(const bot_context_entry &entry) {
     return sizeof(bot_context_entry) + entry.speaker.size() + entry.text.size();
 }
 
-/// Drops the oldest folded context entries until the host-side copy fits its
-/// budget; the provider transcript already holds everything folded, while the
-/// entries the next fold still has to read are never touched, so an unfolded
-/// bundle that alone exceeds the budget survives whole.
-void bot_trim_context(server_bot &bot) {
-    std::size_t bytes =
-        std::accumulate(bot.context.begin(), bot.context.end(), std::size_t{0},
-                        [](std::size_t total, const bot_context_entry &entry) {
-                            return total + bot_entry_bytes(entry);
-                        });
+struct server_bot_brain_context_io {
+    static void bot_trim_context(server_bot &bot) {
+        std::size_t bytes = std::accumulate(
+            bot.context.begin(), bot.context.end(), std::size_t{0},
+            [](std::size_t total, const bot_context_entry &entry) {
+                return total + bot_entry_bytes(entry);
+            });
 
-    std::size_t first = 0;
+        std::size_t first = 0;
 
-    while (bytes > bot_context_bytes && first < bot.context.size() &&
-           bot.context.at(first).ordinal <= bot.folded_ordinal) {
-        bytes -= bot_entry_bytes(bot.context.at(first));
-        ++first;
+        while (bytes > bot_context_bytes && first < bot.context.size() &&
+               bot.context.at(first).ordinal <= bot.folded_ordinal) {
+            bytes -= bot_entry_bytes(bot.context.at(first));
+            ++first;
+        }
+
+        if (first == 0) {
+            return;
+        }
+
+        bot.context.erase(bot.context.begin(),
+                          bot.context.begin() +
+                              static_cast<std::ptrdiff_t>(first));
     }
-
-    if (first == 0) {
-        return;
-    }
-
-    bot.context.erase(bot.context.begin(),
-                      bot.context.begin() + static_cast<std::ptrdiff_t>(first));
-}
+};
 } // namespace
 
 /// Copies every context entry the transcript does not hold yet into it, in
@@ -58,7 +55,9 @@ void bot_trim_context(server_bot &bot) {
 /// anybody, so it needs no line here. Once the watermark covers the entries,
 /// the host-side copy drops the oldest folded ones if it outgrew its budget,
 /// so only the admin window's retained history shrinks.
-void bot_fold_entries(server_bot &bot) {
+/// @param bot Bot player state and its configured behaviour.
+/// @throws std::bad_alloc when allocating state or buffers.
+void server_bot_ops::bot_fold_entries(server_bot &bot) {
     std::string lines;
 
     const auto flush_lines = [&bot, &lines] {
@@ -136,10 +135,10 @@ void bot_fold_entries(server_bot &bot) {
 
     bot.folded_ordinal = bot.next_ordinal - 1;
 
-    bot_trim_context(bot);
+    server_bot_brain_context_io::bot_trim_context(bot);
 }
 
-void bot_cap_unfolded(server_bot &bot) {
+void server_bot_ops::bot_cap_unfolded(server_bot &bot) {
     std::size_t unfolded = bot.context.size();
 
     while (unfolded > 0 &&
@@ -178,6 +177,6 @@ void bot_cap_unfolded(server_bot &bot) {
     // call sends and lets the compression over the 100K threshold summarize it
     // later. The fold that follows then trims only entries the transcript
     // already holds.
-    bot_fold_entries(bot);
+    server_bot_ops::bot_fold_entries(bot);
 }
 } // namespace manotete::game::net

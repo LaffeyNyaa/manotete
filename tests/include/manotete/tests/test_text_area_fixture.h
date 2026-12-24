@@ -5,14 +5,16 @@
 #include <string>
 
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/text_area_editor.h"
 #include "manotete/engine/ui/text_area_session.h"
 
 namespace manotete::tests {
-/// Owns what the session only points at, so no case can dangle.
+/// Owns what the editor only points at, so no case can dangle.
 struct text_area_fixture {
-    manotete::engine::ui::frame_state frame;
+    class manotete::engine::ui::frame frame;
     manotete::engine::ui::widget_state state;
     std::string text;
+    manotete::engine::ui::text_area_editor editor;
     manotete::engine::ui::text_area_session session;
 
     explicit text_area_fixture(std::string initial = "start");

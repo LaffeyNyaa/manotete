@@ -32,7 +32,7 @@ bool net_driver::observer_mode() const {
 bool net_driver::can_speak() const { return impl_->session->can_speak(); }
 
 std::uint32_t net_driver::cooldown_remaining(std::uint64_t now_ms) const {
-    return impl_->session->cooldown_remaining(now_ms);
+    return impl_->session->room().cooldown_remaining(now_ms);
 }
 
 void net_driver::submit_chat(std::string_view text, data::tts_tone tone) {
@@ -72,30 +72,28 @@ void net_driver::submit_kick(std::uint32_t target) {
 void net_driver::submit_broadcast(std::string_view text) {
     net::message_broadcast message{};
     net::wire_copy(message.text, text);
-
-    net::client_send(*impl_->session, net::msg::Broadcast, &message,
-                     sizeof(message));
+    impl_->session->client_send(net::msg::Broadcast, &message, sizeof(message));
 }
 
-bool net_driver::bots_available() const { return impl_->session->bots_enabled; }
-
-void net_driver::request_bot_list() {
-    net::send_bot_list_request(*impl_->session);
+bool net_driver::bots_available() const {
+    return impl_->session->context().bots_enabled;
 }
+
+void net_driver::request_bot_list() { impl_->session->send_bot_list_request(); }
 
 void net_driver::submit_bot_add(const net::playable_role &role) {
-    net::send_bot_add(*impl_->session, net::claim_of(role));
+    impl_->session->send_bot_add(net::claim_of(role));
 
     // A room without its own role list cannot provide this character itself,
     // so the acceptance must know which local character to publish from this
     // machine.
-    if (!impl_->session->host_characters) {
-        impl_->session->bot_offer_pending = role.id;
+    if (!impl_->session->context().host_characters) {
+        impl_->session->context().bot_offer_pending = role.id;
     }
 }
 
 void net_driver::request_bot_history(const bot_history_ref &request) {
-    net::send_bot_history_request(*impl_->session, request);
+    impl_->session->send_bot_history_request(request);
 }
 
 bool net_driver::history_voice_available(std::uint32_t utterance) const {

@@ -18,6 +18,8 @@
 #include <utility>
 #include <vector>
 
+#include "manotete/engine/platform/file_io.h"
+
 #ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
@@ -31,16 +33,6 @@
 
 namespace manotete::engine::platform::file {
 namespace {
-std::string last_error() {
-    const char *text = SDL_GetError();
-    return text == nullptr ? std::string() : std::string(text);
-}
-
-void report_failure(file_operation operation, std::string_view path,
-                    const std::string &detail) {
-    failure_queue::instance().report(operation, std::string(path), detail);
-}
-
 #ifdef SDL_PLATFORM_ANDROID
 // Android's ContentResolver only accepts modes without the stdio "b" suffix,
 // and SDL_LoadFile/SDL_SaveFile always append it.
@@ -51,110 +43,11 @@ constexpr std::string_view input_mode = "rb";
 constexpr std::string_view output_mode = "wb";
 #endif
 
-/// Hands SDL the C string its file API asks for; the modes and the glob
-/// patterns crossing this seam are literal-backed views, so their pointers
-/// already end at a null terminator.
-const char *c_string(std::string_view text) { return text.data(); }
-
 struct io_stream_close {
     void operator()(SDL_IOStream *stream) const { SDL_CloseIO(stream); }
 };
 
 using stream_ptr = std::unique_ptr<SDL_IOStream, io_stream_close>;
-
-/// An SDL file handle that closes on every exit path.
-stream_ptr open_stream(std::string_view path, std::string_view mode) {
-    return stream_ptr{SDL_IOFromFile(c_string(path), c_string(mode))};
-}
-
-/// Writes the payload without filing a failure, because `write_atomic` reports
-/// the target path while `write` reports the path it was given.
-bool write_bytes(const std::string &path, const void *data, std::size_t size,
-                 std::string &detail) {
-#ifdef SDL_PLATFORM_ANDROID
-    if (is_content_uri(path)) {
-        SDL_ClearError();
-
-        // `release` is a non-const member, so the handle must stay mutable.
-        stream_ptr stream = open_stream(path, output_mode);
-
-        if (stream == nullptr) {
-            detail = last_error();
-            return false;
-        }
-
-        const std::size_t written = SDL_WriteIO(stream.get(), data, size);
-        detail = last_error();
-
-        const bool failed =
-            SDL_GetIOStatus(stream.get()) == SDL_IO_STATUS_ERROR;
-
-        SDL_IOStream *raw = stream.release();
-        const bool closed = SDL_CloseIO(raw);
-
-        if (written != size || failed || !closed) {
-            if (detail.empty()) {
-                detail = last_error();
-            }
-
-            return false;
-        }
-
-        return true;
-    }
-#endif
-
-    SDL_ClearError();
-
-    if (!SDL_SaveFile(path.c_str(), data, size)) {
-        detail = last_error();
-        return false;
-    }
-
-    return true;
-}
-
-/// Removes `path` and either files the failure for the game's dialog or logs a
-/// warning, which is the only difference between `remove` and `remove_quiet`.
-bool remove_checked(const std::string &path, bool report) {
-    SDL_ClearError();
-
-    if (SDL_RemovePath(path.c_str())) {
-        return true;
-    }
-
-    const std::string detail = last_error();
-    SDL_PathInfo info;
-
-    if (!SDL_GetPathInfo(path.c_str(), &info)) {
-        return true;
-    }
-
-    if (report) {
-        report_failure(file_operation::Remove, path, detail);
-    } else {
-        core::log_warning(i18n::key::logFileRemoveFailed, path, detail);
-    }
-
-    return false;
-}
-
-bool write_checked(const std::string &path, const void *data, std::size_t size,
-                   bool report) {
-    std::string detail;
-
-    if (write_bytes(path, data, size, detail)) {
-        return true;
-    }
-
-    if (report) {
-        report_failure(file_operation::Write, path, detail);
-    } else {
-        core::log_warning(i18n::key::logFileWriteFailed, path, detail);
-    }
-
-    return false;
-}
 
 /// The two equal-length slices one SDL case comparison consumes; bundled so a
 /// caller can never hand the bounded tail and the limit swapped.
@@ -163,18 +56,132 @@ struct case_fold_pair {
     std::string_view extension;
 };
 
-/// SDL's C string API pins the parameters to bare const char*, so the views
-/// cross as pointers at this one seam; the tail is cut to exactly
-/// extension.size() bytes and ends at the path's own terminator, so the
-/// bounded read never leaves the buffer.
-bool equals_ignore_case(const case_fold_pair &input) {
-    // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
-    return SDL_strncasecmp(input.tail.data(), input.extension.data(),
-                           input.extension.size()) == 0;
-}
+struct file_io_helpers {
+    static std::string last_error() {
+        const char *text = SDL_GetError();
+        return text == nullptr ? std::string() : std::string(text);
+    }
+
+    static void report_failure(file_operation operation, std::string_view path,
+                               const std::string &detail) {
+        failure_queue::instance().report(operation, std::string(path), detail);
+    }
+
+    /// Hands SDL the C string its file API asks for; the modes and the glob
+    /// patterns crossing this seam are literal-backed views, so their pointers
+    /// already end at a null terminator.
+    static const char *c_string(std::string_view text) { return text.data(); }
+
+    /// An SDL file handle that closes on every exit path.
+    static stream_ptr open_stream(std::string_view path,
+                                  std::string_view mode) {
+        return stream_ptr{SDL_IOFromFile(c_string(path), c_string(mode))};
+    }
+
+    /// Writes the payload without filing a failure, because `write_atomic`
+    /// reports the target path while `write` reports the path it was given.
+    static bool write_bytes(const std::string &path, const void *data,
+                            std::size_t size, std::string &detail) {
+#ifdef SDL_PLATFORM_ANDROID
+        if (file_io::is_content_uri(path)) {
+            SDL_ClearError();
+
+            // `release` is a non-const member, so the handle must stay mutable.
+            stream_ptr stream = open_stream(path, output_mode);
+
+            if (stream == nullptr) {
+                detail = last_error();
+                return false;
+            }
+
+            const std::size_t written = SDL_WriteIO(stream.get(), data, size);
+            detail = last_error();
+
+            const bool failed =
+                SDL_GetIOStatus(stream.get()) == SDL_IO_STATUS_ERROR;
+
+            SDL_IOStream *raw = stream.release();
+            const bool closed = SDL_CloseIO(raw);
+
+            if (written != size || failed || !closed) {
+                if (detail.empty()) {
+                    detail = last_error();
+                }
+
+                return false;
+            }
+
+            return true;
+        }
+#endif
+
+        SDL_ClearError();
+
+        if (!SDL_SaveFile(path.c_str(), data, size)) {
+            detail = last_error();
+            return false;
+        }
+
+        return true;
+    }
+
+    /// Removes `path` and either files the failure for the game's dialog or
+    /// logs a warning, which is the only difference between `remove` and
+    /// `remove_quiet`.
+    static bool remove_checked(const std::string &path, bool report) {
+        SDL_ClearError();
+
+        if (SDL_RemovePath(path.c_str())) {
+            return true;
+        }
+
+        const std::string detail = last_error();
+        SDL_PathInfo info;
+
+        if (!SDL_GetPathInfo(path.c_str(), &info)) {
+            return true;
+        }
+
+        if (report) {
+            report_failure(file_operation::Remove, path, detail);
+        } else {
+            core::log_warning(i18n::key::logFileRemoveFailed, path, detail);
+        }
+
+        return false;
+    }
+
+    static bool write_checked(const std::string &path, const void *data,
+                              std::size_t size, bool report) {
+        std::string detail;
+
+        if (write_bytes(path, data, size, detail)) {
+            return true;
+        }
+
+        if (report) {
+            report_failure(file_operation::Write, path, detail);
+        } else {
+            core::log_warning(i18n::key::logFileWriteFailed, path, detail);
+        }
+
+        return false;
+    }
+
+    /// SDL's C string API pins the parameters to bare const char*, so the views
+    /// cross as pointers at this one seam; the tail is cut to exactly
+    /// extension.size() bytes and ends at the path's own terminator, so the
+    /// bounded read never leaves the buffer.
+    static bool equals_ignore_case(const case_fold_pair &input) {
+        // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
+        return SDL_strncasecmp(input.tail.data(), input.extension.data(),
+                               input.extension.size()) == 0;
+    }
+};
 } // namespace
 
-std::filesystem::path native_path(const std::string &utf8) {
+/// @throws std::filesystem::filesystem_error on failure.
+std::filesystem::path file_io::native_path(const std::string &utf8) {
 #ifdef _WIN32
     const int units =
         MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
@@ -192,23 +199,23 @@ std::filesystem::path native_path(const std::string &utf8) {
 #endif
 }
 
-bool exists(const std::string &path) {
+bool file_io::exists(const std::string &path) {
     SDL_PathInfo info;
 
     return SDL_GetPathInfo(path.c_str(), &info) &&
            info.type == SDL_PATHTYPE_FILE;
 }
 
-bool is_directory(const std::string &path) {
+bool file_io::is_directory(const std::string &path) {
     SDL_PathInfo info;
 
     return SDL_GetPathInfo(path.c_str(), &info) &&
            info.type == SDL_PATHTYPE_DIRECTORY;
 }
 
-std::vector<std::string> entries(const std::string &directory,
-                                 std::string_view pattern,
-                                 entry_filter filter) {
+std::vector<std::string> file_io::entries(const std::string &directory,
+                                          std::string_view pattern,
+                                          entry_filter filter) {
     int count = 0;
 
     const auto release = [](char **list) {
@@ -216,7 +223,8 @@ std::vector<std::string> entries(const std::string &directory,
     };
 
     std::unique_ptr<char *, decltype(release)> found(
-        SDL_GlobDirectory(directory.c_str(), c_string(pattern), 0, &count),
+        SDL_GlobDirectory(directory.c_str(), file_io_helpers::c_string(pattern),
+                          0, &count),
         release);
 
     if (found == nullptr) {
@@ -255,11 +263,11 @@ std::vector<std::string> entries(const std::string &directory,
     return names;
 }
 
-bool is_content_uri(std::string_view path) {
+bool file_io::is_content_uri(std::string_view path) {
     return path.starts_with("content://");
 }
 
-std::optional<std::size_t> size(const std::string &path) {
+std::optional<std::size_t> file_io::size(const std::string &path) {
     SDL_PathInfo info;
 
     if (!SDL_GetPathInfo(path.c_str(), &info) ||
@@ -270,7 +278,7 @@ std::optional<std::size_t> size(const std::string &path) {
     return static_cast<std::size_t>(info.size);
 }
 
-std::optional<std::int64_t> modified(const std::string &path) {
+std::optional<std::int64_t> file_io::modified(const std::string &path) {
     SDL_PathInfo info;
 
     if (!SDL_GetPathInfo(path.c_str(), &info) ||
@@ -281,12 +289,13 @@ std::optional<std::int64_t> modified(const std::string &path) {
     return info.modify_time;
 }
 
-std::vector<std::uint8_t> read(const std::string &path) {
+std::vector<std::uint8_t> file_io::read(const std::string &path) {
 #ifdef SDL_PLATFORM_ANDROID
-    if (is_content_uri(path)) {
+    if (file_io::is_content_uri(path)) {
         SDL_ClearError();
 
-        const stream_ptr stream = open_stream(path, input_mode);
+        const stream_ptr stream =
+            file_io_helpers::open_stream(path, input_mode);
 
         if (stream == nullptr) {
             throw std::runtime_error("failed to read " + path + ": " +
@@ -312,7 +321,8 @@ std::vector<std::uint8_t> read(const std::string &path) {
         const bool failed =
             SDL_GetIOStatus(stream.get()) == SDL_IO_STATUS_ERROR;
 
-        const std::string detail = failed ? last_error() : std::string();
+        const std::string detail =
+            failed ? file_io_helpers::last_error() : std::string();
 
         if (failed) {
             throw std::runtime_error("failed to read " + path + ": " + detail);
@@ -340,15 +350,15 @@ std::vector<std::uint8_t> read(const std::string &path) {
     return {bytes.begin(), bytes.end()};
 }
 
-std::vector<std::uint8_t> read_prefix(const std::string &path,
-                                      std::size_t max_bytes) {
+std::vector<std::uint8_t> file_io::read_prefix(const std::string &path,
+                                               std::size_t max_bytes) {
     if (max_bytes == 0U) {
         return {};
     }
 
     SDL_ClearError();
 
-    const stream_ptr stream = open_stream(path, input_mode);
+    const stream_ptr stream = file_io_helpers::open_stream(path, input_mode);
 
     if (stream == nullptr) {
         throw std::runtime_error("failed to read " + path + ": " +
@@ -361,7 +371,9 @@ std::vector<std::uint8_t> read_prefix(const std::string &path,
         SDL_ReadIO(stream.get(), prefix.data(), prefix.size());
 
     const bool failed = SDL_GetIOStatus(stream.get()) == SDL_IO_STATUS_ERROR;
-    const std::string detail = failed ? last_error() : std::string();
+
+    const std::string detail =
+        failed ? file_io_helpers::last_error() : std::string();
 
     if (failed) {
         throw std::runtime_error("failed to read " + path + ": " + detail);
@@ -371,14 +383,14 @@ std::vector<std::uint8_t> read_prefix(const std::string &path,
     return prefix;
 }
 
-bool read_range(const std::string &path, std::uint64_t offset, void *data,
-                std::size_t size) {
+bool file_io::read_range(const std::string &path, std::uint64_t offset,
+                         void *data, std::size_t size) {
     if (data == nullptr || size == 0 ||
         offset > static_cast<std::uint64_t>(SDL_MAX_SINT64)) {
         return false;
     }
 
-    const stream_ptr stream = open_stream(path, input_mode);
+    const stream_ptr stream = file_io_helpers::open_stream(path, input_mode);
 
     if (stream == nullptr) {
         return false;
@@ -407,7 +419,7 @@ stream::~stream() {
 }
 
 std::unique_ptr<stream> stream::open(const std::string &path) {
-    stream_ptr handle = open_stream(path, input_mode);
+    stream_ptr handle = file_io_helpers::open_stream(path, input_mode);
 
     if (handle == nullptr) {
         return nullptr;
@@ -419,9 +431,10 @@ std::unique_ptr<stream> stream::open(const std::string &path) {
     return opened;
 }
 
-bool stream::read_at(std::uint64_t offset, void *data, std::size_t size) {
+bool stream::read_at(std::uint64_t offset, void *data, std::size_t byte_count) {
     if (impl_ == nullptr || impl_->handle == nullptr || data == nullptr ||
-        size == 0 || offset > static_cast<std::uint64_t>(SDL_MAX_SINT64)) {
+        byte_count == 0 ||
+        offset > static_cast<std::uint64_t>(SDL_MAX_SINT64)) {
         return false;
     }
 
@@ -431,48 +444,52 @@ bool stream::read_at(std::uint64_t offset, void *data, std::size_t size) {
         return false;
     }
 
-    return SDL_ReadIO(impl_->handle, data, size) == size;
+    return SDL_ReadIO(impl_->handle, data, byte_count) == byte_count;
 }
 
-std::string read_text(const std::string &path) {
-    const std::vector<std::uint8_t> data = read(path);
+std::string file_io::read_text(const std::string &path) {
+    const std::vector<std::uint8_t> data = file_io::read(path);
     return {data.begin(), data.end()};
 }
 
-bool write(const std::string &path, const void *data, std::size_t size) {
-    return write_checked(path, data, size, true);
+bool file_io::write(const std::string &path, const void *data,
+                    std::size_t size) {
+    return file_io_helpers::write_checked(path, data, size, true);
 }
 
-bool write_text(const std::string &path, std::string_view text) {
-    return write(path, text.data(), text.size());
+bool file_io::write_text(const std::string &path, std::string_view text) {
+    return file_io::write(path, text.data(), text.size());
 }
 
-bool write_text_quiet(const std::string &path, std::string_view text) {
-    return write_checked(path, text.data(), text.size(), false);
+bool file_io::write_text_quiet(const std::string &path, std::string_view text) {
+    return file_io_helpers::write_checked(path, text.data(), text.size(),
+                                          false);
 }
 
-void write_atomic(const std::string &path, const void *data, std::size_t size) {
-    const std::string staged = temp_path(path);
+void file_io::write_atomic(const std::string &path, const void *data,
+                           std::size_t size) {
+    const std::string staged = file_io::temp_path(path);
 
     std::string detail;
 
-    if (!write_bytes(staged, data, size, detail)) {
-        remove_quiet(staged);
-        report_failure(file_operation::Write, path, detail);
+    if (!file_io_helpers::write_bytes(staged, data, size, detail)) {
+        file_io::remove_quiet(staged);
+        file_io_helpers::report_failure(file_operation::Write, path, detail);
         throw std::runtime_error("failed to write " + path);
     }
 
-    if (!rename({.source = staged, .destination = path})) {
-        remove_quiet(staged);
+    if (!file_io::rename({.source = staged, .destination = path})) {
+        file_io::remove_quiet(staged);
         throw std::runtime_error("failed to replace " + path);
     }
 }
 
-void write_atomic_text(const std::string &path, std::string_view text) {
-    write_atomic(path, text.data(), text.size());
+void file_io::write_atomic_text(const std::string &path,
+                                std::string_view text) {
+    file_io::write_atomic(path, text.data(), text.size());
 }
 
-std::string temp_path(const std::string &path) {
+std::string file_io::temp_path(const std::string &path) {
     const std::size_t slash = path.find_last_of("/\\");
 
     const std::string_view directory =
@@ -489,11 +506,11 @@ std::string temp_path(const std::string &path) {
     result.append(directory).push_back('.');
     result.append(name);
     result.append(".tmp_");
-    result.append(random_token(16));
+    result.append(file_io::random_token(16));
     return result;
 }
 
-std::string random_token(std::size_t length) {
+std::string file_io::random_token(std::size_t length) {
     constexpr std::string_view digits = "0123456789abcdef";
 
     thread_local std::mt19937_64 engine(std::random_device{}());
@@ -523,7 +540,8 @@ bool has_extension(const std::string &path, std::string_view extension) {
         const std::string_view tail =
             name.substr(name.size() - extension.size());
 
-        return equals_ignore_case({.tail = tail, .extension = extension});
+        return file_io_helpers::equals_ignore_case(
+            {.tail = tail, .extension = extension});
     }
 
     if (path.size() <= extension.size()) {
@@ -534,7 +552,8 @@ bool has_extension(const std::string &path, std::string_view extension) {
     const std::string_view tail = name.substr(start);
 
     return name.at(start - 1U) == '.' &&
-           equals_ignore_case({.tail = tail, .extension = extension});
+           file_io_helpers::equals_ignore_case(
+               {.tail = tail, .extension = extension});
 }
 
 std::string stem(const std::string &path) {
@@ -553,24 +572,32 @@ std::string stem(const std::string &path) {
     return std::string(name.substr(0, dot));
 }
 
-bool copy(const path_pair &paths) { return copy_stream(paths); }
+bool file_io::copy(const path_pair &paths) {
+    return file_io::copy_stream(paths);
+}
 
-bool copy_stream(const path_pair &paths) {
+bool file_io::copy_stream(const path_pair &paths) {
     SDL_ClearError();
 
-    const stream_ptr input = open_stream(paths.source, input_mode);
+    const stream_ptr input =
+        file_io_helpers::open_stream(paths.source, input_mode);
 
     if (input == nullptr) {
-        report_failure(file_operation::Copy, paths.source, last_error());
+        file_io_helpers::report_failure(file_operation::Copy, paths.source,
+                                        file_io_helpers::last_error());
+
         return false;
     }
 
     SDL_ClearError();
 
-    stream_ptr output = open_stream(paths.destination, output_mode);
+    stream_ptr output =
+        file_io_helpers::open_stream(paths.destination, output_mode);
 
     if (output == nullptr) {
-        report_failure(file_operation::Copy, paths.destination, last_error());
+        file_io_helpers::report_failure(file_operation::Copy, paths.destination,
+                                        file_io_helpers::last_error());
+
         return false;
     }
 
@@ -589,7 +616,7 @@ bool copy_stream(const path_pair &paths) {
             if (SDL_GetIOStatus(input.get()) == SDL_IO_STATUS_ERROR) {
                 ok = false;
                 failed_path = std::string(paths.source);
-                detail = last_error();
+                detail = file_io_helpers::last_error();
             }
 
             break;
@@ -600,7 +627,7 @@ bool copy_stream(const path_pair &paths) {
         if (SDL_WriteIO(output.get(), buffer.data(), count) != count) {
             ok = false;
             failed_path = std::string(paths.destination);
-            detail = last_error();
+            detail = file_io_helpers::last_error();
             break;
         }
     }
@@ -612,19 +639,22 @@ bool copy_stream(const path_pair &paths) {
     if (ok && !closed) {
         ok = false;
         failed_path = std::string(paths.destination);
-        detail = last_error();
+        detail = file_io_helpers::last_error();
     }
 
     if (!ok) {
-        report_failure(file_operation::Copy, failed_path, detail);
+        file_io_helpers::report_failure(file_operation::Copy, failed_path,
+                                        detail);
     }
 
     return ok;
 }
 
-bool remove(const std::string &path) { return remove_checked(path, true); }
+bool file_io::remove(const std::string &path) {
+    return file_io_helpers::remove_checked(path, true);
+}
 
-bool remove_tree(const std::string &path) {
+bool file_io::remove_tree(const std::string &path) {
     SDL_PathInfo info;
 
     if (!SDL_GetPathInfo(path.c_str(), &info)) {
@@ -632,23 +662,25 @@ bool remove_tree(const std::string &path) {
     }
 
     std::error_code error;
-    std::filesystem::remove_all(native_path(path), error);
+    std::filesystem::remove_all(file_io::native_path(path), error);
 
     if (error) {
-        report_failure(file_operation::Remove, path, error.message());
+        file_io_helpers::report_failure(file_operation::Remove, path,
+                                        error.message());
+
         return false;
     }
 
     return true;
 }
 
-bool remove_quiet(const std::string &path) {
-    return remove_checked(path, false);
+bool file_io::remove_quiet(const std::string &path) {
+    return file_io_helpers::remove_checked(path, false);
 }
 
-bool remove_tree_quiet(const std::string &path) {
+bool file_io::remove_tree_quiet(const std::string &path) {
     std::error_code error;
-    std::filesystem::remove_all(native_path(path), error);
+    std::filesystem::remove_all(file_io::native_path(path), error);
 
     if (error) {
         core::log_warning(i18n::key::logFileRemoveFailed, path,
@@ -660,20 +692,21 @@ bool remove_tree_quiet(const std::string &path) {
     return true;
 }
 
-bool rename(const path_pair &paths) {
+bool file_io::rename(const path_pair &paths) {
     SDL_ClearError();
 
-    if (SDL_RenamePath(c_string(paths.source), c_string(paths.destination))) {
+    if (SDL_RenamePath(file_io_helpers::c_string(paths.source),
+                       file_io_helpers::c_string(paths.destination))) {
         return true;
     }
 
     core::log_warning(i18n::key::logFileRenameFailed, std::string(paths.source),
-                      last_error());
+                      file_io_helpers::last_error());
 
     return false;
 }
 
-bool make_dir(const std::string &path) {
+bool file_io::make_dir(const std::string &path) {
     if (path.empty()) {
         return false;
     }
@@ -696,11 +729,13 @@ bool make_dir(const std::string &path) {
         return true;
     }
 
-    report_failure(file_operation::MakeDir, path, last_error());
+    file_io_helpers::report_failure(file_operation::MakeDir, path,
+                                    file_io_helpers::last_error());
+
     return false;
 }
 
-bool make_dir_exclusive(const std::string &path) {
+bool file_io::make_dir_exclusive(const std::string &path) {
     if (path.empty()) {
         return false;
     }
@@ -708,7 +743,7 @@ bool make_dir_exclusive(const std::string &path) {
     std::error_code error;
 
     const bool created =
-        std::filesystem::create_directory(native_path(path), error);
+        std::filesystem::create_directory(file_io::native_path(path), error);
 
     return created && !error;
 }

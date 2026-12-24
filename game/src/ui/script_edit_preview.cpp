@@ -9,12 +9,22 @@
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/script_assets.h"
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_edit_voice_preview.h"
+#include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
+
+namespace manotete::game::ui::script_edit {
+namespace {
+struct script_edit_preview_local {
+    static void begin_preview_closing(core::game &game, script_state &state);
+    static void finish_preview_content(core::game &game, script_state &state);
+};
+} // namespace
+} // namespace manotete::game::ui::script_edit
 
 namespace manotete::game::ui::script_edit {
 namespace {
@@ -37,7 +47,8 @@ float preview_black_alpha(const preview_black &black) {
     return std::clamp(black.alpha, 0.0F, 1.0F);
 }
 
-void begin_preview_closing(core::state &game, script_state &state) {
+void script_edit_preview_local::begin_preview_closing(core::game &game,
+                                                      script_state &state) {
     if (state.black.closing) {
         return;
     }
@@ -46,16 +57,17 @@ void begin_preview_closing(core::state &game, script_state &state) {
     state.black.phase = preview_black_phase::Cover;
     state.black.held = 0.0F;
 
-    stop_voice_preview(game, state);
+    game.script_ui().stop_voice_preview(state);
     state.preview_music_path.clear();
 
-    if (game.audio != nullptr && !state.export_mode) {
-        game.audio->stop_music();
+    if (game.audio() != nullptr && !state.export_mode) {
+        game.audio()->stop_music();
     }
 }
 
-void finish_preview_content(core::state &game, script_state &state) {
-    stop_voice_preview(game, state);
+void script_edit_preview_local::finish_preview_content(core::game &game,
+                                                       script_state &state) {
+    game.script_ui().stop_voice_preview(state);
 
     state.preview_active = false;
     state.preview_scene_only = false;
@@ -74,14 +86,18 @@ void finish_preview_content(core::state &game, script_state &state) {
     state.preview_typer_line = std::nullopt;
     state.preview_assets.clear();
 
-    if (game.audio != nullptr && !state.export_mode) {
-        game.audio->stop_music();
+    if (game.audio() != nullptr && !state.export_mode) {
+        game.audio()->stop_music();
     }
 }
 } // namespace
+} // namespace manotete::game::ui::script_edit
 
-bool preview_available(core::state &game, bool scene_only) {
-    data::script_document *script = current_script(game);
+namespace manotete::game::ui {
+bool ui::script_editor_host::preview_available(bool scene_only) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+    data::script_document *script = game.script_ui().current_script();
 
     if (script == nullptr) {
         return false;
@@ -92,19 +108,28 @@ bool preview_available(core::state &game, bool scene_only) {
     }
 
     const std::size_t scene =
-        game.script_view != nullptr ? game.script_view->scene_index : 0;
+        game.script_view() != nullptr ? game.script_view()->scene_index : 0;
 
     return scene < script->scenes.size() &&
            !script->scenes.at(scene).lines.empty();
 }
+} // namespace manotete::game::ui
 
-void begin_script_preview(core::state &game, bool scene_only) {
-    if (game.script_view == nullptr) {
+namespace manotete::game::ui::script_edit {
+
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+void ui::script_editor_host::begin_script_preview(bool scene_only) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+
+    if (game.script_view() == nullptr) {
         return;
     }
 
-    script_state &state = *game.script_view;
-    data::script_document *script = current_script(game);
+    script_state &state = *game.script_view();
+    data::script_document *script = game.script_ui().current_script();
 
     if (script == nullptr) {
         return;
@@ -128,7 +153,7 @@ void begin_script_preview(core::state &game, bool scene_only) {
         end = 0;
     }
 
-    stop_voice_preview(game, state);
+    game.script_ui().stop_voice_preview(state);
 
     if (start >= end) {
         return;
@@ -161,52 +186,69 @@ void begin_script_preview(core::state &game, bool scene_only) {
     state.preview_typer_line = std::nullopt;
 
     if (scene_only) {
-        state.preview_assets =
-            script_assets::scene_paths(game, state.scene_index);
+        state.preview_assets = game.script_ui().scene_paths(state.scene_index);
     } else {
-        state.preview_assets = script_assets::script_paths(game);
+        state.preview_assets = game.script_ui().script_paths();
     }
 
-    script_assets::prefetch(game, state.preview_assets);
+    game.script_ui().prefetch(state.preview_assets);
 
-    if (game.audio != nullptr && !state.export_mode) {
-        game.audio->stop_music();
+    if (game.audio() != nullptr && !state.export_mode) {
+        game.audio()->stop_music();
     }
 }
+} // namespace manotete::game::ui
 
-void end_script_preview(core::state &game) {
-    if (game.script_view == nullptr) {
+namespace manotete::game::ui::script_edit {
+
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+void ui::script_editor_host::end_script_preview() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+
+    if (game.script_view() == nullptr) {
         return;
     }
 
-    script_state &state = *game.script_view;
+    script_state &state = *game.script_view();
 
     if (!state.preview_active) {
         return;
     }
 
     if (state.export_mode) {
-        finish_preview_content(game, state);
+        script_edit_preview_local::finish_preview_content(game, state);
         state.black = preview_black{};
         return;
     }
 
-    begin_preview_closing(game, state);
+    script_edit_preview_local::begin_preview_closing(game, state);
 }
+} // namespace manotete::game::ui
 
-void advance_script_preview(core::state &game) {
-    if (game.script_view == nullptr || !game.script_view->preview_active) {
+namespace manotete::game::ui::script_edit {
+
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+void ui::script_editor_host::advance_script_preview() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+
+    if (game.script_view() == nullptr || !game.script_view()->preview_active) {
         return;
     }
 
-    script_state &state = *game.script_view;
+    script_state &state = *game.script_view();
 
     if (state.preview_line + 1 >= state.preview_end) {
-        end_script_preview(game);
+        game.script_ui().end_script_preview();
         return;
     }
 
-    stop_voice_preview(game, state);
+    game.script_ui().stop_voice_preview(state);
 
     ++state.preview_line;
     state.preview_timer = 0.0F;
@@ -219,32 +261,51 @@ void advance_script_preview(core::state &game) {
     state.preview_voice_frames = 0;
     state.preview_delay_frames = 0;
 }
+} // namespace manotete::game::ui
 
-void draw_script_preview_black(core::state &game) {
-    if (game.script_view == nullptr) {
+namespace manotete::game::ui::script_edit {
+
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+void ui::script_editor_host::draw_script_preview_black() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+
+    if (game.script_view() == nullptr) {
         return;
     }
 
-    script_state &state = *game.script_view;
+    script_state &state = *game.script_view();
     const float alpha = preview_black_alpha(state.black);
 
     if (alpha <= 0.0F) {
         return;
     }
 
-    frame_state &frame = game.ui->frame();
+    frame &frame = game.ui()->frame();
 
-    frame.draw->fill(frame.viewport,
-                     engine::ui::color{
-                         .r = 0,
-                         .g = 0,
-                         .b = 0,
-                         .a = static_cast<std::uint8_t>(
-                             std::clamp(alpha, 0.0F, 1.0F) * 255.0F),
-                     });
+    frame.surfaces().draw().fill(
+        frame.metrics().viewport(),
+        engine::ui::color{
+            .r = 0,
+            .g = 0,
+            .b = 0,
+            .a = static_cast<std::uint8_t>(std::clamp(alpha, 0.0F, 1.0F) *
+                                           255.0F),
+        });
 }
+} // namespace manotete::game::ui
 
-void update_preview_black(core::state &game, script_state &state, float delta) {
+namespace manotete::game::ui::script_edit {
+
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+void ui::script_editor_host::update_preview_black(script_state &state,
+                                                  float delta) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
     preview_black &black = state.black;
 
     switch (black.phase) {
@@ -260,7 +321,7 @@ void update_preview_black(core::state &game, script_state &state, float delta) {
         black.held = 0.0F;
 
         if (black.closing) {
-            finish_preview_content(game, state);
+            script_edit_preview_local::finish_preview_content(game, state);
         }
 
         break;
@@ -271,8 +332,7 @@ void update_preview_black(core::state &game, script_state &state, float delta) {
             break;
         }
 
-        if (!black.closing &&
-            !script_assets::ready(game, state.preview_assets)) {
+        if (!black.closing && !game.script_ui().ready(state.preview_assets)) {
             break;
         }
 
@@ -294,9 +354,12 @@ void update_preview_black(core::state &game, script_state &state, float delta) {
         break;
     }
 }
+} // namespace manotete::game::ui
 
-void start_stage_fade(script_state &state, const stage_fade_from &from,
-                      std::string_view background) {
+namespace manotete::game::ui::script_edit {
+void script_edit_preview_helpers::start_stage_fade(
+    script_state &state, const stage_fade_from &from,
+    std::string_view background) {
     state.stage_fade.phase = stage_fade_phase::In;
     state.stage_fade.frames = 0;
     state.stage_fade.alpha = 0.0F;

@@ -5,8 +5,9 @@
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/ui/error_report.h"
+#include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/video/export_job.h"
 
@@ -14,13 +15,18 @@ namespace manotete::game::ui::script_export {
 namespace {
 namespace key = engine::i18n::key;
 } // namespace
+} // namespace manotete::game::ui::script_export
 
-void report_result(core::state &game) {
-    if (game.script_view == nullptr) {
+namespace manotete::game::ui {
+void ui::screen_host::report_result() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_export;
+
+    if (game.script_view() == nullptr) {
         return;
     }
 
-    script_state &state = *game.script_view;
+    script_state &state = *game.script_view();
     video_export_session &session = state.video_export;
 
     if (session.job == nullptr) {
@@ -72,7 +78,11 @@ void report_result(core::state &game) {
         engine::core::log_error(key::logUnexpectedError, job.error_detail());
     }
 
-    show_error(game, std::string(engine::i18n::tr(key::videoExportFailed)),
-               std::string(engine::i18n::tr(reason)));
+    game.screens_ui().show_error(
+        std::string(engine::i18n::tr(key::videoExportFailed)),
+        std::string(engine::i18n::tr(reason)));
 }
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui::script_export {
 } // namespace manotete::game::ui::script_export

@@ -33,9 +33,15 @@ struct progress_bar_style {
     bool round_percent = true;
 };
 
-/// Paints a track filled to `fraction` with a percentage centred inside it.
-void draw_progress_bar(draw_list &draw, text_engine &text, const rect &box,
-                       float fraction, const progress_bar_style &style);
+/// Paints the shared progress bar used by the loading splash and widgets.
+class progress_draw {
+  public:
+    /// Paints a track filled to `fraction` with a percentage centred inside it.
+    /// @throws std::bad_alloc when a container or string grows.
+    static void draw_progress_bar(draw_list &draw, text_engine &text,
+                                  const rect &box, float fraction,
+                                  const progress_bar_style &style);
+};
 } // namespace manotete::engine::ui::widget_detail
 
 #endif // MANOTETE_ENGINE_UI_PROGRESS_DRAW_H

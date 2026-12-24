@@ -13,8 +13,8 @@
 namespace manotete::engine::ui {
 using namespace draw_detail;
 
-namespace draw_detail {
-void reset_draw_list(draw_list_state &state) {
+void draw_list_state::reset_draw_list() {
+    auto &state = *this;
     state.vertices.clear();
     state.indices.clear();
     state.batches.clear();
@@ -22,10 +22,9 @@ void reset_draw_list(draw_list_state &state) {
     state.submitted = false;
 }
 
-rect current_clip(const draw_list_state &state) {
-    return state.clips.empty() ? state.viewport : state.clips.back();
+rect draw_list_state::current_clip() const {
+    return clips.empty() ? viewport : clips.back();
 }
-} // namespace draw_detail
 
 namespace {
 constexpr float shape_margin = 1.0F;
@@ -128,17 +127,19 @@ rect union_area(const rect &earlier, const rect &later) {
         .h = std::max(earlier.bottom(), later.bottom()) - top,
     };
 }
+} // namespace
 
-void record_batch(draw_list_state &state, gpu::texture_id texture,
-                  std::size_t first, bool text,
-                  std::optional<crossfade_pair> blend = std::nullopt) {
+void draw_list_state::record_batch(gpu::texture_id texture, std::size_t first,
+                                   bool text,
+                                   std::optional<crossfade_pair> blend) {
+    auto &state = *this;
     const std::size_t count = state.indices.size() - first;
 
     if (count == 0) {
         return;
     }
 
-    const rect clip_area = current_clip(state);
+    const rect clip_area = state.current_clip();
 
     // A cross-fade never merges with another batch: its rectangles and
     // weight ride in the uniform block, so one draw can carry only one
@@ -166,69 +167,78 @@ void record_batch(draw_list_state &state, gpu::texture_id texture,
     });
 }
 
-std::uint32_t push_vertex(draw_list_state &state, float x, float y, float u,
-                          float v, const color &tint) {
+std::uint32_t draw_list_state::push_vertex(float x, float y, float u, float v,
+                                           const color &tint) {
+    auto &state = *this;
     state.vertices.push_back(make_vertex(x, y, u, v, tint));
     return static_cast<std::uint32_t>(state.vertices.size() - 1);
 }
 
-std::uint32_t push_shape_vertex(draw_list_state &state, float x, float y,
-                                float u, float v, const color &tint,
-                                const rect &area, const corners &radius,
-                                float stroke) {
+std::uint32_t draw_list_state::push_shape_vertex(float x, float y, float u,
+                                                 float v, const color &tint,
+                                                 const rect &area,
+                                                 const corners &radius,
+                                                 float stroke) {
+    auto &state = *this;
+
     state.vertices.push_back(
         make_shape_vertex(x, y, u, v, tint, area, radius, stroke));
 
     return static_cast<std::uint32_t>(state.vertices.size() - 1);
 }
 
-void push_triangle(draw_list_state &state, std::uint32_t a, std::uint32_t b,
-                   std::uint32_t c) {
+void draw_list_state::push_triangle(std::uint32_t a, std::uint32_t b,
+                                    std::uint32_t c) {
+    auto &state = *this;
     state.indices.push_back(a);
     state.indices.push_back(b);
     state.indices.push_back(c);
 }
 
-void push_quad(draw_list_state &state, const rect &area, const color &tint,
-               gpu::texture_id texture, const uvs &uv, bool text = false) {
+void draw_list_state::push_quad(const rect &area, const color &tint,
+                                gpu::texture_id texture, const uvs &uv,
+                                bool text) {
+    auto &state = *this;
     const std::size_t first = state.indices.size();
-    const auto a = push_vertex(state, area.x, area.y, uv.u0, uv.v0, tint);
-    const auto b = push_vertex(state, area.right(), area.y, uv.u1, uv.v0, tint);
+    const auto a = state.push_vertex(area.x, area.y, uv.u0, uv.v0, tint);
+    const auto b = state.push_vertex(area.right(), area.y, uv.u1, uv.v0, tint);
 
     const auto c =
-        push_vertex(state, area.right(), area.bottom(), uv.u1, uv.v1, tint);
+        state.push_vertex(area.right(), area.bottom(), uv.u1, uv.v1, tint);
 
-    const auto d =
-        push_vertex(state, area.x, area.bottom(), uv.u0, uv.v1, tint);
+    const auto d = state.push_vertex(area.x, area.bottom(), uv.u0, uv.v1, tint);
 
-    push_triangle(state, a, b, c);
-    push_triangle(state, a, c, d);
-    record_batch(state, texture, first, text);
+    state.push_triangle(a, b, c);
+    state.push_triangle(a, c, d);
+    state.record_batch(texture, first, text);
 }
 
 /// Records the one quad a cross-fade paints. Its vertices carry no uv because
 /// the shader remaps each side from the pixel position, which also keeps the
 /// blend clear of the rounded-box fields the shape path fills.
-void blend_quad(draw_list_state &state, const crossfade_pair &pair,
-                const color &tint) {
+void draw_list_state::blend_quad(const crossfade_pair &pair,
+                                 const color &tint) {
+    auto &state = *this;
     const rect area = union_area(pair.previous_area, pair.current_area);
     const std::size_t first = state.indices.size();
-    const auto a = push_vertex(state, area.x, area.y, 0.0F, 0.0F, tint);
-    const auto b = push_vertex(state, area.right(), area.y, 0.0F, 0.0F, tint);
+    const auto a = state.push_vertex(area.x, area.y, 0.0F, 0.0F, tint);
+    const auto b = state.push_vertex(area.right(), area.y, 0.0F, 0.0F, tint);
 
     const auto c =
-        push_vertex(state, area.right(), area.bottom(), 0.0F, 0.0F, tint);
+        state.push_vertex(area.right(), area.bottom(), 0.0F, 0.0F, tint);
 
-    const auto d = push_vertex(state, area.x, area.bottom(), 0.0F, 0.0F, tint);
+    const auto d = state.push_vertex(area.x, area.bottom(), 0.0F, 0.0F, tint);
 
-    push_triangle(state, a, b, c);
-    push_triangle(state, a, c, d);
-    record_batch(state, pair.current, first, false, pair);
+    state.push_triangle(a, b, c);
+    state.push_triangle(a, c, d);
+    state.record_batch(pair.current, first, false, pair);
 }
 
-void shape_quad(draw_list_state &state, const rect &area, const color &top,
-                const color &bottom, const corners &radius,
-                gpu::texture_id texture, const uvs &uv, float stroke) {
+void draw_list_state::shape_quad(const rect &area, const color &top,
+                                 const color &bottom, const corners &radius,
+                                 gpu::texture_id texture, const uvs &uv,
+                                 float stroke) {
+    auto &state = *this;
     const corners clamped = clamp_corners(area, radius);
 
     const rect box{
@@ -250,26 +260,25 @@ void shape_quad(draw_list_state &state, const rect &area, const color &top,
 
     const std::size_t first = state.indices.size();
 
-    const auto a = push_shape_vertex(state, box.x, box.y, u_at(box.x),
-                                     v_at(box.y), top, area, clamped, stroke);
+    const auto a = state.push_shape_vertex(
+        box.x, box.y, u_at(box.x), v_at(box.y), top, area, clamped, stroke);
 
     const auto b =
-        push_shape_vertex(state, box.right(), box.y, u_at(box.right()),
-                          v_at(box.y), top, area, clamped, stroke);
+        state.push_shape_vertex(box.right(), box.y, u_at(box.right()),
+                                v_at(box.y), top, area, clamped, stroke);
 
-    const auto c =
-        push_shape_vertex(state, box.right(), box.bottom(), u_at(box.right()),
-                          v_at(box.bottom()), bottom, area, clamped, stroke);
+    const auto c = state.push_shape_vertex(
+        box.right(), box.bottom(), u_at(box.right()), v_at(box.bottom()),
+        bottom, area, clamped, stroke);
 
-    const auto d =
-        push_shape_vertex(state, box.x, box.bottom(), u_at(box.x),
-                          v_at(box.bottom()), bottom, area, clamped, stroke);
+    const auto d = state.push_shape_vertex(box.x, box.bottom(), u_at(box.x),
+                                           v_at(box.bottom()), bottom, area,
+                                           clamped, stroke);
 
-    push_triangle(state, a, b, c);
-    push_triangle(state, a, c, d);
-    record_batch(state, texture, first, false);
+    state.push_triangle(a, b, c);
+    state.push_triangle(a, c, d);
+    state.record_batch(texture, first, false);
 }
-} // namespace
 
 struct draw_list::impl : draw_list_state {};
 
@@ -282,7 +291,7 @@ draw_list::draw_list(draw_list &&list) noexcept = default;
 draw_list &draw_list::operator=(draw_list &&list) noexcept = default;
 
 void draw_list::begin(gpu::texture_id white) {
-    reset_draw_list(*impl_);
+    impl_->reset_draw_list();
     impl_->white = white;
     impl_->vertical_pan = 0.0F;
 }
@@ -297,10 +306,10 @@ void draw_list::set_vertical_pan(float offset) {
     impl_->vertical_pan = std::max(offset, 0.0F);
 }
 
-rect draw_list::clip() const { return current_clip(*impl_); }
+rect draw_list::clip() const { return impl_->current_clip(); }
 
 void draw_list::push_clip(const rect &area) {
-    impl_->clips.push_back(current_clip(*impl_).intersect(area));
+    impl_->clips.push_back(impl_->current_clip().intersect(area));
 }
 
 void draw_list::pop_clip() {
@@ -314,7 +323,7 @@ void draw_list::fill(const rect &area, const color &tint) {
         return;
     }
 
-    push_quad(*impl_, area, tint, impl_->white, {});
+    impl_->push_quad(area, tint, impl_->white, {});
 }
 
 void draw_list::fill_rounded(const rect &area, const color &tint,
@@ -323,8 +332,7 @@ void draw_list::fill_rounded(const rect &area, const color &tint,
         return;
     }
 
-    shape_quad(*impl_, area, tint, tint, radius, impl_->white, default_uv,
-               0.0F);
+    impl_->shape_quad(area, tint, tint, radius, impl_->white, default_uv, 0.0F);
 }
 
 void draw_list::fill_gradient(const rect &area, const color &top,
@@ -333,8 +341,8 @@ void draw_list::fill_gradient(const rect &area, const color &top,
         return;
     }
 
-    shape_quad(*impl_, area, top, bottom, radius, impl_->white, default_uv,
-               0.0F);
+    impl_->shape_quad(area, top, bottom, radius, impl_->white, default_uv,
+                      0.0F);
 }
 
 void draw_list::stroke(const rect &area, const color &tint,
@@ -343,8 +351,8 @@ void draw_list::stroke(const rect &area, const color &tint,
         return;
     }
 
-    shape_quad(*impl_, area, tint, tint, radius, impl_->white, default_uv,
-               thickness);
+    impl_->shape_quad(area, tint, tint, radius, impl_->white, default_uv,
+                      thickness);
 }
 
 void draw_list::image(gpu::texture_id texture, const rect &area,
@@ -356,12 +364,12 @@ void draw_list::image(gpu::texture_id texture, const rect &area,
     const uvs uv = image_uvs(area, style, aspect);
 
     if (!rounded(style.radius)) {
-        push_quad(*impl_, area, style.tint, texture, uv);
+        impl_->push_quad(area, style.tint, texture, uv);
         return;
     }
 
-    shape_quad(*impl_, area, style.tint, style.tint, style.radius, texture, uv,
-               0.0F);
+    impl_->shape_quad(area, style.tint, style.tint, style.radius, texture, uv,
+                      0.0F);
 }
 
 void draw_list::crossfade(const image_face &previous, const image_face &current,
@@ -393,8 +401,7 @@ void draw_list::crossfade(const image_face &previous, const image_face &current,
         return;
     }
 
-    blend_quad(
-        *impl_,
+    impl_->blend_quad(
         {
             .previous = previous.texture,
             .current = current.texture,
@@ -413,8 +420,8 @@ void draw_list::glyph(gpu::texture_id texture, const rect &area, float u0,
         return;
     }
 
-    push_quad(*impl_, area, tint, texture,
-              {.u0 = u0, .v0 = v0, .u1 = u1, .v1 = v1}, true);
+    impl_->push_quad(area, tint, texture,
+                     {.u0 = u0, .v0 = v0, .u1 = u1, .v1 = v1}, true);
 }
 
 bool draw_list::empty() const { return impl_->batches.empty(); }
@@ -437,7 +444,7 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
 
     const float pan = state.vertical_pan;
 
-    scale_recorded_vertices(state, scale, pan);
+    state.scale_recorded_vertices(scale, pan);
 
     gpu.draw_ui_pipeline(gpu::pipeline::Ui, {
                                                 .width = state.pixel_width,
@@ -448,17 +455,17 @@ void draw_list::submit(gpu::renderer &gpu, float scale) {
     state.cursor = state.batches.front().first;
 
     while (state.batch_index < state.batches.size()) {
-        gather_chunk(state);
+        state.gather_chunk();
 
         if (state.parts.empty()) {
             break;
         }
 
-        if (!upload_chunk(state, gpu)) {
+        if (!state.upload_chunk(gpu)) {
             return;
         }
 
-        draw_chunk_parts(state, gpu, scale, pan);
+        draw_list_state::draw_chunk_parts(state, gpu, scale, pan);
     }
 }
 } // namespace manotete::engine::ui

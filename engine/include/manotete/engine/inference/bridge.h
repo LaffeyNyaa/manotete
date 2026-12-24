@@ -18,9 +18,9 @@ class bridge {
     /// present.
     static bool translation_available();
 
-    /// Opens a session hosting only the translation model. Throws when the
-    /// module or the translation model is missing or the session cannot be
-    /// created.
+    /// Opens a session hosting only the translation model.
+    /// @throws std::runtime_error or std::bad_alloc when the module or the
+    /// translation model is missing or the session cannot be created.
     static std::unique_ptr<bridge>
     translation_only(const std::function<bool()> &cancelled);
 
@@ -30,14 +30,15 @@ class bridge {
     bridge(bridge &&) = delete;
     bridge &operator=(bridge &&) = delete;
 
-    /// Loads the translation model; returns false when cancelled or on
-    /// failure.
+    /// Loads the translation model; returns false when cancelled or on failure.
+    /// @throws std::bad_alloc when a container or string grows.
     bool load_translation(const std::function<bool()> &cancelled);
 
     [[nodiscard]] bool translation_ready() const;
 
     /// Translates text using the glossary terms; returns false when cancelled
     /// or on failure.
+    /// @throws std::bad_alloc when a container or string grows.
     bool translate(const std::string &text, const std::string &target_language,
                    const term *terms, std::size_t term_count,
                    const std::function<bool()> &cancelled,

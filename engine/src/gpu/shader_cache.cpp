@@ -9,8 +9,8 @@
 #include "manotete/engine/platform/paths.h"
 
 namespace manotete::engine::gpu {
-std::string shader_cache_directory() {
-    const std::string user = platform::pref_directory();
+std::string shader_cache::shader_cache_directory() {
+    const std::string user = platform::paths::pref_directory();
 
     if (user.empty()) {
         return {};
@@ -19,19 +19,19 @@ std::string shader_cache_directory() {
     const std::string directory =
         platform::file::join({.directory = user, .name = "cache/shaders"});
 
-    platform::file::make_dir(directory);
+    platform::file::file_io::make_dir(directory);
     return directory;
 }
 
-void clear_shader_cache_directory() {
+void shader_cache::clear_shader_cache_directory() {
     const std::string directory = shader_cache_directory();
 
     if (directory.empty()) {
         return;
     }
 
-    platform::file::remove_tree(directory);
-    platform::file::make_dir(directory);
+    platform::file::file_io::remove_tree(directory);
+    platform::file::file_io::make_dir(directory);
 
     core::log_info(i18n::key::logShaderCacheCleared);
 }

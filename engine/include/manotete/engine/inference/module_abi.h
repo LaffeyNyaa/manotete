@@ -66,26 +66,33 @@ using translate_fn = bool (*)(manotete_inference *handle, const char *text,
 
 using set_log_fn = void (*)(manotete_log_callback callback, void *userdata);
 
-/// Copies `text` into one fixed ABI field, truncating and terminating it.
-void copy_term_text(std::span<char> destination, const std::string &text);
+/// Helpers that bridge engine state into the inference module's C ABI.
+class module_abi {
+  public:
+    /// Copies `text` into one fixed ABI field, truncating and terminating it.
+    static void copy_term_text(std::span<char> destination,
+                               const std::string &text);
+
+    /// Hands a cancellation function to the C ABI, which only calls it while
+    /// the surrounding call runs, so the pointer never outlives the caller's.
+    /// @throws std::bad_alloc when a container or string grows.
+    static void *cancel_userdata(std::function<bool()> &cancelled);
+
+    /// Resolves `relative` against the executable's directory; empty when the
+    /// file is missing. The relative part is a view because every caller passes
+    /// a constant that outlives the call.
+    static std::string locate(std::string_view relative);
+};
 
 /// The module's diagnostic records, forwarded into the engine's log.
 void log_trampoline(void *userdata, manotete_log_level level,
                     manotete_log_stage stage, std::int64_t first,
                     std::int64_t second, std::int64_t third, const char *text);
 
-/// The cancellation callback the module runs; `userdata` is the function
-/// handed over through `cancel_userdata`.
+/// The cancellation callback the module runs; `userdata` is the function handed
+/// over through `cancel_userdata`.
+/// @throws std::bad_alloc when a container or string grows.
 bool cancel_trampoline(void *userdata);
-
-/// Hands a cancellation function to the C ABI, which only calls it while the
-/// surrounding call runs, so the pointer never outlives the caller's.
-void *cancel_userdata(std::function<bool()> &cancelled);
-
-/// Resolves `relative` against the executable's directory; empty when the file
-/// is missing. The relative part is a view because every caller passes a
-/// constant that outlives the call.
-std::string locate(std::string_view relative);
 } // namespace manotete::engine::inference::detail
 
 #endif // MANOTETE_ENGINE_INFERENCE_MODULE_ABI_H

@@ -64,14 +64,18 @@ struct voice_decode_sink {
     std::shared_ptr<voice_clip_cache> cache;
 };
 
-/// Queues one decode on the worker pool; false when the pool already shut
-/// down and took no job.
-bool submit_voice_decode(engine::core::task_pool &workers,
-                         const std::shared_ptr<voice_decode_sink> &sink,
-                         std::size_t event, std::uint64_t epoch,
-                         std::string path, bool for_seek,
-                         std::uint64_t offset_ms, bool history = false,
-                         std::uint32_t utterance = 0);
+class playback_decode {
+  public:
+    /// Queues one decode on the worker pool; false when the pool already shut
+    /// down and took no job.
+    static bool
+    submit_voice_decode(engine::core::task_pool &workers,
+                        const std::shared_ptr<voice_decode_sink> &sink,
+                        std::size_t event, std::uint64_t epoch,
+                        std::string path, bool for_seek,
+                        std::uint64_t offset_ms, bool history = false,
+                        std::uint32_t utterance = 0);
+};
 
 /// Takes every finished decode at once, so the caller dispatches them without
 /// holding the sink lock.

@@ -5,6 +5,7 @@
 
 namespace manotete::engine::online::response_json {
 namespace {
+/// @throws nlohmann::json::exception on failure.
 std::optional<std::string> choice_content(const nlohmann::json &choices) {
     if (!choices.is_array() || choices.empty()) {
         return std::nullopt;
@@ -28,6 +29,7 @@ std::optional<std::string> choice_content(const nlohmann::json &choices) {
 
 /// The choice list either at the top level or inside DashScope's `output`
 /// wrapper.
+/// @throws nlohmann::json::exception on failure.
 const nlohmann::json *first_choices(const nlohmann::json &body) {
     if (body.contains("choices") && body.at("choices").is_array()) {
         return &body.at("choices");
@@ -51,7 +53,7 @@ std::optional<nlohmann::json> exchange_translation(
     const std::function<bool()> &cancelled,
     const std::function<bool(const nlohmann::json &)> &failed) {
     const request_detail::json_exchange exchange =
-        request_detail::exchange_json(
+        request_detail::request_exchange::exchange_json(
             http, request_detail::json_request(target, api_key, body),
             cancelled);
 

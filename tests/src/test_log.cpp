@@ -9,22 +9,21 @@
 #include "manotete/engine/core/log.h"
 
 namespace {
-using manotete::engine::core::log_format_lines;
+using manotete::engine::core::log;
 using manotete::engine::core::log_level;
-using manotete::engine::core::log_level_name;
 
 constexpr std::size_t head_length = 26;
 } // namespace
 
 TEST_CASE("log lines carry a timestamp and their level tag", "[log]") {
-    REQUIRE(log_level_name(log_level::Info) == "INFO");
-    REQUIRE(log_level_name(log_level::Warning) == "WARN");
-    REQUIRE(log_level_name(log_level::Error) == "ERROR");
+    REQUIRE(log::level_name(log_level::Info) == "INFO");
+    REQUIRE(log::level_name(log_level::Warning) == "WARN");
+    REQUIRE(log::level_name(log_level::Error) == "ERROR");
 
     SECTION("a single line starts with the date, the time and its tag") {
         for (const auto level :
              {log_level::Info, log_level::Warning, log_level::Error}) {
-            const auto lines = log_format_lines(level, "shader cache cleared");
+            const auto lines = log::format_lines(level, "shader cache cleared");
             REQUIRE(lines.size() == 1);
 
             const auto &line = lines.front();
@@ -32,7 +31,7 @@ TEST_CASE("log lines carry a timestamp and their level tag", "[log]") {
             REQUIRE(line.at(11) == ' ');
             REQUIRE(line.at(24) == ']');
 
-            const std::string_view tag = log_level_name(level);
+            const std::string_view tag = log::level_name(level);
 
             REQUIRE(line.compare(head_length, tag.size() + 2,
                                  "[" + std::string(tag) + "]") == 0);
@@ -43,12 +42,12 @@ TEST_CASE("log lines carry a timestamp and their level tag", "[log]") {
 
     SECTION("multi-line text yields one tagged record per line") {
         const std::vector<std::string> lines =
-            log_format_lines(log_level::Error, "first\r\nsecond\n");
+            log::format_lines(log_level::Error, "first\r\nsecond\n");
 
         REQUIRE(lines.size() == 2);
 
         const std::size_t head_size =
-            head_length + log_level_name(log_level::Error).size() + 3;
+            head_length + log::level_name(log_level::Error).size() + 3;
 
         REQUIRE(lines.front().substr(0, head_size) ==
                 lines.back().substr(0, head_size));

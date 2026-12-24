@@ -23,19 +23,19 @@
 #include "manotete/game/data/storage_json.h"
 
 namespace manotete::game::data {
-namespace storage_detail {
 std::optional<nlohmann::ordered_json>
-read_document(const std::string &directory, std::string_view file_name) {
+storage_detail::read_document(const std::string &directory,
+                              std::string_view file_name) {
     const std::string path = engine::platform::file::join(
         {.directory = directory, .name = file_name});
 
-    if (!engine::platform::file::exists(path)) {
+    if (!engine::platform::file::file_io::exists(path)) {
         return std::nullopt;
     }
 
     try {
         nlohmann::ordered_json root = nlohmann::ordered_json::parse(
-            engine::platform::file::read_text(path), nullptr, false);
+            engine::platform::file::file_io::read_text(path), nullptr, false);
 
         if (!root.is_discarded()) {
             return root;
@@ -49,11 +49,10 @@ read_document(const std::string &directory, std::string_view file_name) {
 
     return std::nullopt;
 }
-} // namespace storage_detail
 
 namespace {
 using json = nlohmann::ordered_json;
-namespace fields = json_fields;
+using fields = json_field_reader;
 
 character reset_character(std::string_view id) {
     character character_data;
@@ -75,8 +74,9 @@ map reset_map(std::string_view id) {
     map_data.spawn_scene = std::nullopt;
     return map_data;
 }
+} // namespace
 
-void parse_color(const json &root, character &character_data) {
+void storage_detail::parse_color(const json &root, character &out) {
     const auto it = root.find("color");
 
     if (it == root.end() || !it->is_array() || it->size() != 3) {
@@ -89,7 +89,7 @@ void parse_color(const json &root, character &character_data) {
         if (value.is_number()) {
             const int component = static_cast<int>(value.get<double>());
 
-            character_data.color.at(channel) =
+            out.color.at(channel) =
                 static_cast<std::uint8_t>(std::clamp(component, 0, 255));
         }
     }
@@ -99,7 +99,11 @@ void parse_color(const json &root, character &character_data) {
 /// flag. Such an item falls back to the character-level legacy flag, which
 /// itself defaults to a humanoid sprite, so an old document keeps drawing the
 /// way it did before the flag moved onto each expression.
-bool parse_expressions(const json &root, character &character_data) {
+/// @param root Root JSON object or directory the walk starts from.
+/// @param out Caller-owned result filled on success.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when allocating state or buffers.
+bool storage_detail::parse_expressions(const json &root, character &out) {
     const auto it = root.find("expressions");
     bool legacy = false;
 
@@ -120,7 +124,7 @@ bool parse_expressions(const json &root, character &character_data) {
             continue;
         }
 
-        expression &added = character_data.expression_add(
+        expression &added = out.expression_add(
             expression_name->get<std::string>(), sprite->get<std::string>());
 
         if (const auto flag = item.find("non_humanoid");
@@ -129,14 +133,14 @@ bool parse_expressions(const json &root, character &character_data) {
             continue;
         }
 
-        added.non_humanoid = !character_data.humanoid;
+        added.non_humanoid = !out.humanoid;
         legacy = true;
     }
 
     return legacy;
 }
 
-void parse_terms(const json &root, character &character_data) {
+void storage_detail::parse_terms(const json &root, character &out) {
     const auto it = root.find("terms");
 
     if (it == root.end() || !it->is_array()) {
@@ -156,7 +160,7 @@ void parse_terms(const json &root, character &character_data) {
             continue;
         }
 
-        term *term_data = character_data.term_add();
+        term *term_data = out.term_add();
 
         if (term_data == nullptr) {
             break;
@@ -167,7 +171,7 @@ void parse_terms(const json &root, character &character_data) {
     }
 }
 
-void parse_presets(const json &root, character &character_data) {
+void storage_detail::parse_presets(const json &root, character &out) {
     const auto it = root.find("presets");
 
     if (it == root.end() || !it->is_array()) {
@@ -195,7 +199,7 @@ void parse_presets(const json &root, character &character_data) {
             continue;
         }
 
-        preset *preset_data = character_data.preset_add();
+        preset *preset_data = out.preset_add();
 
         if (preset_data == nullptr) {
             break;
@@ -212,14 +216,21 @@ void parse_presets(const json &root, character &character_data) {
 /// character level, or leaves one of its expressions without a framing of its
 /// own, reports itself repaired, because a written character.json now states
 /// the framing on every expression and nowhere else.
-bool parse_character_fields(const json &root, std::string_view dir_id,
-                            character &out, bool &repaired) {
+/// @param root Root JSON object or directory the walk starts from.
+/// @param id Widget identifier carrying pressed state across frames.
+/// @param out Caller-owned result filled on success.
+/// @param changed True to enable changed; false to leave it off.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when allocating state or buffers.
+bool storage_detail::parse_character_fields(const json &root,
+                                            std::string_view id, character &out,
+                                            bool &changed) {
     if (!root.is_object()) {
         return false;
     }
 
-    out = reset_character(dir_id);
-    repaired = false;
+    out = reset_character(id);
+    changed = false;
     character &character_data = out;
 
     const bool legacy_humanoid = root.contains("humanoid");
@@ -227,7 +238,7 @@ bool parse_character_fields(const json &root, std::string_view dir_id,
     std::string stored_id;
     fields::read_string(root, "id", stored_id);
     fields::read_string(root, "name", character_data.name);
-    parse_color(root, character_data);
+    storage_detail::parse_color(root, character_data);
 
     if (const auto it = root.find("gender");
         it != root.end() && it->is_number()) {
@@ -249,25 +260,29 @@ bool parse_character_fields(const json &root, std::string_view dir_id,
                         character_data.fish_audio_voice);
 
     fields::read_string(root, "persona", character_data.persona);
-    const bool legacy_expressions = parse_expressions(root, character_data);
-    parse_terms(root, character_data);
-    parse_presets(root, character_data);
 
-    if (!stored_id.empty() && stored_id != dir_id) {
-        const id_pair rename{stored_id, std::string(dir_id)};
-        rewrite_character_paths(character_data, rename);
-        repaired = true;
+    const bool legacy_expressions =
+        storage_detail::parse_expressions(root, character_data);
+
+    storage_detail::parse_terms(root, character_data);
+    storage_detail::parse_presets(root, character_data);
+
+    if (!stored_id.empty() && stored_id != id) {
+        const id_pair rename{stored_id, std::string(id)};
+        entity_paths::rewrite_character_paths(character_data, rename);
+        changed = true;
     }
 
     if (legacy_humanoid || legacy_expressions) {
-        repaired = true;
+        changed = true;
     }
 
     return true;
 }
 
-bool parse_character(const std::string &directory, std::string_view dir_id,
-                     character &out, bool &repaired) {
+bool storage_detail::parse_character(const std::string &directory,
+                                     std::string_view id, character &out,
+                                     bool &changed) {
     const std::optional<json> document =
         storage_detail::read_document(directory, "character.json");
 
@@ -275,7 +290,7 @@ bool parse_character(const std::string &directory, std::string_view dir_id,
         return false;
     }
 
-    return parse_character_fields(*document, dir_id, out, repaired);
+    return storage_detail::parse_character_fields(*document, id, out, changed);
 }
 
 /// An edge waits because a scene may name an adjacency to a scene that has
@@ -285,8 +300,13 @@ struct adjacency_edge {
     int other_index;
 };
 
-void parse_scene_entry(const json &item, map &map_data,
-                       std::vector<adjacency_edge> &edges) {
+struct scene_entry_parser {
+    static void parse(const json &item, map &map_data,
+                      std::vector<adjacency_edge> &edges);
+};
+
+void scene_entry_parser::parse(const json &item, map &map_data,
+                               std::vector<adjacency_edge> &edges) {
     const auto scene_name = item.find("name");
 
     const int scene_index = map_data.scene_add(
@@ -344,14 +364,14 @@ void parse_scene_entry(const json &item, map &map_data,
     }
 }
 
-void parse_musics(const json &root, map &map_data) {
+void storage_detail::parse_musics(const json &root, map &out) {
     const auto musics = root.find("musics");
 
     if (musics == root.end() || !musics->is_array()) {
         return;
     }
 
-    map_data.musics.reserve(musics->size());
+    out.musics.reserve(musics->size());
 
     for (const json &item : *musics) {
         if (!item.is_object()) {
@@ -380,18 +400,18 @@ void parse_musics(const json &root, map &map_data) {
 
         fields::read_boolean(item, "global", music.global);
 
-        map_data.musics.push_back(std::move(music));
+        out.musics.push_back(std::move(music));
     }
 }
 
-bool parse_map_fields(const json &root, std::string_view dir_id, map &out,
-                      bool &repaired) {
+bool storage_detail::parse_map_fields(const json &root, std::string_view id,
+                                      map &out, bool &changed) {
     if (!root.is_object()) {
         return false;
     }
 
-    out = reset_map(dir_id);
-    repaired = false;
+    out = reset_map(id);
+    changed = false;
     map &map_data = out;
 
     std::string stored_id;
@@ -414,7 +434,7 @@ bool parse_map_fields(const json &root, std::string_view dir_id, map &out,
     if (scenes != root.end() && scenes->is_array()) {
         for (const json &item : *scenes) {
             if (item.is_object()) {
-                parse_scene_entry(item, map_data, edges);
+                scene_entry_parser::parse(item, map_data, edges);
             }
         }
     }
@@ -424,7 +444,7 @@ bool parse_map_fields(const json &root, std::string_view dir_id, map &out,
                                     static_cast<std::size_t>(edge.other_index));
     }
 
-    parse_musics(root, map_data);
+    storage_detail::parse_musics(root, map_data);
 
     if (!map_data.spawn_scene.has_value() && !map_data.scenes.empty()) {
         map_data.spawn_scene = 0;
@@ -440,17 +460,17 @@ bool parse_map_fields(const json &root, std::string_view dir_id, map &out,
                                      1};
     }
 
-    if (!stored_id.empty() && stored_id != dir_id) {
-        const id_pair rename{stored_id, std::string(dir_id)};
-        rewrite_map_paths(map_data, rename);
-        repaired = true;
+    if (!stored_id.empty() && stored_id != id) {
+        const id_pair rename{stored_id, std::string(id)};
+        entity_paths::rewrite_map_paths(map_data, rename);
+        changed = true;
     }
 
     return true;
 }
 
-bool parse_map(const std::string &directory, std::string_view dir_id, map &out,
-               bool &repaired) {
+bool storage_detail::parse_map(const std::string &directory,
+                               std::string_view id, map &out, bool &changed) {
     const std::optional<json> document =
         storage_detail::read_document(directory, "map.json");
 
@@ -458,15 +478,14 @@ bool parse_map(const std::string &directory, std::string_view dir_id, map &out,
         return false;
     }
 
-    return parse_map_fields(*document, dir_id, out, repaired);
+    return storage_detail::parse_map_fields(*document, id, out, changed);
 }
-} // namespace
 
-void load_characters(store &data) {
+void storage_io::load_characters(store &data) {
     const std::string directory = engine::platform::file::join(
         {.directory = data.user_dir(), .name = "characters"});
 
-    for (const std::string &entry : engine::platform::file::entries(
+    for (const std::string &entry : engine::platform::file::file_io::entries(
              directory, "*",
              engine::platform::file::entry_filter::Directories)) {
         const std::string entry_path = engine::platform::file::join(
@@ -475,7 +494,8 @@ void load_characters(store &data) {
         character parsed;
         bool repaired = false;
 
-        if (parse_character(entry_path, entry, parsed, repaired)) {
+        if (storage_detail::parse_character(entry_path, entry, parsed,
+                                            repaired)) {
             if (repaired) {
                 std::ignore = data.character_save(parsed);
             }
@@ -485,11 +505,11 @@ void load_characters(store &data) {
     }
 }
 
-void load_maps(store &data) {
+void storage_io::load_maps(store &data) {
     const std::string directory = engine::platform::file::join(
         {.directory = data.user_dir(), .name = "maps"});
 
-    for (const std::string &entry : engine::platform::file::entries(
+    for (const std::string &entry : engine::platform::file::file_io::entries(
              directory, "*",
              engine::platform::file::entry_filter::Directories)) {
         const std::string entry_path = engine::platform::file::join(
@@ -498,7 +518,7 @@ void load_maps(store &data) {
         map parsed;
         bool repaired = false;
 
-        if (parse_map(entry_path, entry, parsed, repaired)) {
+        if (storage_detail::parse_map(entry_path, entry, parsed, repaired)) {
             if (repaired) {
                 std::ignore = data.map_save(parsed);
             }
@@ -512,7 +532,8 @@ std::optional<std::size_t> store::character_reload(const std::string &id) {
     character parsed;
     bool repaired = false;
 
-    if (!parse_character(path("characters/" + id), id, parsed, repaired)) {
+    if (!storage_detail::parse_character(path("characters/" + id), id, parsed,
+                                         repaired)) {
         return {};
     }
 
@@ -537,7 +558,7 @@ std::optional<std::size_t> store::map_reload(const std::string &id) {
     map parsed;
     bool repaired = false;
 
-    if (!parse_map(path("maps/" + id), id, parsed, repaired)) {
+    if (!storage_detail::parse_map(path("maps/" + id), id, parsed, repaired)) {
         return {};
     }
 
@@ -558,19 +579,19 @@ std::optional<std::size_t> store::map_reload(const std::string &id) {
     return items.size() - 1;
 }
 
-namespace storage_detail {
-bool character_from_json(const json &root, std::string_view id,
-                         character &out) {
+bool storage_detail::character_from_json(const json &root, std::string_view id,
+                                         character &out) {
     bool repaired = false;
-    return parse_character_fields(root, id, out, repaired);
+    return storage_detail::parse_character_fields(root, id, out, repaired);
 }
 
-bool map_from_json(const json &root, std::string_view id, map &out) {
+bool storage_detail::map_from_json(const json &root, std::string_view id,
+                                   map &out) {
     bool repaired = false;
-    return parse_map_fields(root, id, out, repaired);
+    return storage_detail::parse_map_fields(root, id, out, repaired);
 }
 
-json map_document_to_json(const map &map_data) {
+json storage_detail::map_document_to_json(const map &map_data) {
     json root;
     root.update({{"id", map_data.id}});
     root.update({{"name", map_data.name}});
@@ -600,5 +621,4 @@ json map_document_to_json(const map &map_data) {
     root.update({{"musics", std::move(musics)}});
     return root;
 }
-} // namespace storage_detail
 } // namespace manotete::game::data

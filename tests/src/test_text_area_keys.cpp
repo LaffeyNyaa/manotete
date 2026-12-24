@@ -16,25 +16,25 @@ TEST_CASE("text area keys edit, move and focus the buffer", "[ui][text_area]") {
     SECTION("keys reach the buffer only while the area holds focus") {
         text_area_fixture area;
         area.session.focused = false;
-        area.frame.text_input = "typed";
-        ui::handle_text_area_keys(area.session);
+        area.frame.keys().set_text_input("typed");
+        area.editor.handle_keys();
 
         REQUIRE(area.text == "start");
         REQUIRE_FALSE(area.session.result.focused);
 
         area.session.focused = true;
-        area.frame.composition = "candidate";
-        area.frame.text_input.clear();
-        area.frame.keys = {ui::key_event{.keycode = SDLK_BACKSPACE}};
-        ui::handle_text_area_keys(area.session);
+        area.frame.keys().set_composition("candidate");
+        area.frame.keys().clear_text_input();
+        area.frame.keys().set_keys({ui::key_event{.keycode = SDLK_BACKSPACE}});
+        area.editor.handle_keys();
 
         REQUIRE(area.text == "start");
         REQUIRE(area.session.result.focused);
 
-        area.frame.composition.clear();
-        area.frame.keys.clear();
-        area.frame.text_input = "typed";
-        ui::handle_text_area_keys(area.session);
+        area.frame.keys().set_composition("");
+        area.frame.keys().clear_keys();
+        area.frame.keys().set_text_input("typed");
+        area.editor.handle_keys();
 
         REQUIRE(area.text == "starttyped");
         REQUIRE(area.state.undo.size() == 1);
@@ -46,24 +46,24 @@ TEST_CASE("text area keys edit, move and focus the buffer", "[ui][text_area]") {
         // the same frame the next composition starts must not be dropped
         // together with the keys the input method owns.
         text_area_fixture area;
-        area.frame.composition = "ni";
-        area.frame.text_input = "你";
-        area.frame.keys = {ui::key_event{.keycode = SDLK_BACKSPACE}};
-        ui::handle_text_area_keys(area.session);
+        area.frame.keys().set_composition("ni");
+        area.frame.keys().set_text_input("你");
+        area.frame.keys().set_keys({ui::key_event{.keycode = SDLK_BACKSPACE}});
+        area.editor.handle_keys();
 
         REQUIRE(area.text == "start你");
-        REQUIRE(area.frame.text_input.empty());
+        REQUIRE(area.frame.keys().text_input().empty());
         REQUIRE(area.state.caret == 8);
         REQUIRE(area.state.undo.size() == 1);
     }
 
     SECTION("typed text loses its carriage returns before the edit") {
         text_area_fixture area;
-        area.frame.text_input = "hi\r\n";
-        ui::handle_text_area_keys(area.session);
+        area.frame.keys().set_text_input("hi\r\n");
+        area.editor.handle_keys();
 
         REQUIRE(area.text == "starthi\n");
-        REQUIRE(area.frame.text_input.empty());
+        REQUIRE(area.frame.keys().text_input().empty());
         REQUIRE(area.state.caret == 8);
     }
 

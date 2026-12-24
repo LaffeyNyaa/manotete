@@ -8,11 +8,11 @@
 #include "manotete/engine/media/audio_normalize.h"
 
 namespace {
-using manotete::engine::media::normalize_voice_chunk;
 using manotete::engine::media::voice_lock_max_gain;
 using manotete::engine::media::voice_lock_min_gain;
 using manotete::engine::media::voice_lock_peak_ceiling;
 using manotete::engine::media::voice_loudness_lock;
+using manotete::engine::media::voice_normalizer;
 using manotete::engine::media::voice_target_rms;
 
 constexpr std::uint32_t rate = 48000;
@@ -30,6 +30,7 @@ struct block_shape {
 
 /// `milliseconds` of a constant 16-bit amplitude, with an optional full-scale
 /// first sample standing in for a plosive onset.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<std::int16_t> pcm_block(block_shape shape) {
     const std::size_t count =
         static_cast<std::size_t>(rate) * shape.milliseconds / 1000U;
@@ -58,7 +59,8 @@ TEST_CASE("one locked gain serves a whole utterance", "[voice_normalize]") {
         std::vector<std::int16_t> chunk =
             pcm_block({.milliseconds = 80, .amplitude = 0.1F});
 
-        const float gain = normalize_voice_chunk(lock, chunk, rate, false);
+        const float gain =
+            voice_normalizer::normalize_chunk(lock, chunk, rate, false);
 
         REQUIRE(lock.locked);
         REQUIRE(gain == Catch::Approx(expected_gain(0.1F)).margin(1e-3F));
@@ -74,7 +76,7 @@ TEST_CASE("one locked gain serves a whole utterance", "[voice_normalize]") {
         std::vector<std::int16_t> weak =
             pcm_block({.milliseconds = 80, .amplitude = 0.03F});
 
-        REQUIRE(normalize_voice_chunk(quiet, weak, rate, false) ==
+        REQUIRE(voice_normalizer::normalize_chunk(quiet, weak, rate, false) ==
                 Catch::Approx(voice_lock_max_gain));
 
         voice_loudness_lock loud;
@@ -82,7 +84,7 @@ TEST_CASE("one locked gain serves a whole utterance", "[voice_normalize]") {
         std::vector<std::int16_t> hot =
             pcm_block({.milliseconds = 80, .amplitude = 0.99F});
 
-        REQUIRE(normalize_voice_chunk(loud, hot, rate, false) ==
+        REQUIRE(voice_normalizer::normalize_chunk(loud, hot, rate, false) ==
                 Catch::Approx(voice_lock_min_gain));
     }
 
@@ -92,7 +94,7 @@ TEST_CASE("one locked gain serves a whole utterance", "[voice_normalize]") {
         std::vector<std::int16_t> chunk =
             pcm_block({.milliseconds = 80, .amplitude = 0.03F, .spike = true});
 
-        REQUIRE(normalize_voice_chunk(lock, chunk, rate, false) ==
+        REQUIRE(voice_normalizer::normalize_chunk(lock, chunk, rate, false) ==
                 Catch::Approx(voice_lock_peak_ceiling));
     }
 
@@ -102,13 +104,16 @@ TEST_CASE("one locked gain serves a whole utterance", "[voice_normalize]") {
         std::vector<std::int16_t> silence =
             pcm_block({.milliseconds = 80, .amplitude = 0.0F});
 
-        REQUIRE(normalize_voice_chunk(lock, silence, rate, false) == 1.0F);
+        REQUIRE(voice_normalizer::normalize_chunk(lock, silence, rate, false) ==
+                1.0F);
+
         REQUIRE_FALSE(lock.locked);
 
         std::vector<std::int16_t> speech =
             pcm_block({.milliseconds = 80, .amplitude = 0.1F});
 
-        const float gain = normalize_voice_chunk(lock, speech, rate, false);
+        const float gain =
+            voice_normalizer::normalize_chunk(lock, speech, rate, false);
 
         REQUIRE(gain == Catch::Approx(expected_gain(0.1F)).margin(1e-3F));
         REQUIRE(silence.front() == 0);
@@ -120,13 +125,16 @@ TEST_CASE("one locked gain serves a whole utterance", "[voice_normalize]") {
         std::vector<std::int16_t> first =
             pcm_block({.milliseconds = 25, .amplitude = 0.1F});
 
-        REQUIRE(normalize_voice_chunk(lock, first, rate, false) == 1.0F);
+        REQUIRE(voice_normalizer::normalize_chunk(lock, first, rate, false) ==
+                1.0F);
+
         REQUIRE_FALSE(lock.locked);
 
         std::vector<std::int16_t> second =
             pcm_block({.milliseconds = 25, .amplitude = 0.1F});
 
-        const float fixed = normalize_voice_chunk(lock, second, rate, false);
+        const float fixed =
+            voice_normalizer::normalize_chunk(lock, second, rate, false);
 
         REQUIRE(lock.locked);
         REQUIRE(fixed == Catch::Approx(expected_gain(0.1F)).margin(1e-3F));
@@ -134,7 +142,8 @@ TEST_CASE("one locked gain serves a whole utterance", "[voice_normalize]") {
         std::vector<std::int16_t> louder =
             pcm_block({.milliseconds = 80, .amplitude = 0.6F});
 
-        REQUIRE(normalize_voice_chunk(lock, louder, rate, false) == fixed);
+        REQUIRE(voice_normalizer::normalize_chunk(lock, louder, rate, false) ==
+                fixed);
     }
 
     SECTION("a whole preset file locks as one closing block") {
@@ -143,7 +152,8 @@ TEST_CASE("one locked gain serves a whole utterance", "[voice_normalize]") {
         std::vector<std::int16_t> file =
             pcm_block({.milliseconds = 10, .amplitude = 0.12F});
 
-        const float gain = normalize_voice_chunk(lock, file, rate, true);
+        const float gain =
+            voice_normalizer::normalize_chunk(lock, file, rate, true);
 
         REQUIRE(lock.locked);
         REQUIRE(gain == Catch::Approx(expected_gain(0.12F)).margin(1e-3F));
@@ -151,19 +161,23 @@ TEST_CASE("one locked gain serves a whole utterance", "[voice_normalize]") {
         std::vector<std::int16_t> later =
             pcm_block({.milliseconds = 80, .amplitude = 0.05F});
 
-        REQUIRE(normalize_voice_chunk(lock, later, rate, false) == gain);
+        REQUIRE(voice_normalizer::normalize_chunk(lock, later, rate, false) ==
+                gain);
     }
 
     SECTION("empty input or rate never locks the gain") {
         voice_loudness_lock lock;
         std::vector<std::int16_t> none;
 
-        REQUIRE(normalize_voice_chunk(lock, none, rate, true) == 1.0F);
+        REQUIRE(voice_normalizer::normalize_chunk(lock, none, rate, true) ==
+                1.0F);
 
         std::vector<std::int16_t> chunk =
             pcm_block({.milliseconds = 80, .amplitude = 0.1F});
 
-        REQUIRE(normalize_voice_chunk(lock, chunk, 0, false) == 1.0F);
+        REQUIRE(voice_normalizer::normalize_chunk(lock, chunk, 0, false) ==
+                1.0F);
+
         REQUIRE_FALSE(lock.locked);
     }
 }

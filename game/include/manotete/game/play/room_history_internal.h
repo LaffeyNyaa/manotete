@@ -19,11 +19,6 @@ std::string player_name_of(const player &target);
 
 std::array<std::uint8_t, 3> player_color_of(const player &target);
 
-/// Appends one line, merging it into the last one when the same speaker said
-/// it again under the same conditions; an empty text appends nothing.
-void append_history(room &target, const player &speaker, std::string_view text,
-                    bool distant, std::uint32_t utterance, bool preset_voiced);
-
 /// Text as the room is allowed to hold it: repaired to valid UTF-8, stripped of
 /// what renders as nothing or overrides direction, and bounded in total and per
 /// line. Every writer of incoming text runs it once at the entry to the shared

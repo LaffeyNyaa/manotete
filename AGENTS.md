@@ -9,19 +9,21 @@
 
 # Coding conventions
 
-- Public classes, structs, functions and variables get a brief English doc comment only where it helps, and it explains why the thing exists or when to use it instead of restating what the code does.
+- Public classes, structs, functions and variables get a brief English Doxygen doc comment only where it helps: it explains why the thing exists or when to use it, never restating what the code does.
 - No comments anywhere other than doc comments, except a non-doc comment in English may be preserved when it records a pitfall or hard-won lesson.
-- In C++ code, a doc comment is written with the `///` form and sits only above a declaration; an ordinary comment is always `//`, including the pitfall notes and the closing `#endif` comment. The `/** */` block form is no longer used: existing ones migrate to `///`.
-- Do not write restating comments: a comment must say why, not merely repeat what the code says.
-- Follow the single responsibility principle: extract shared logic and split large source files.
-- Keep a single source file under roughly 800 lines, except pure data tables; extracting helpers from a long function can push that count up, because the formatter separates every statement, so judge a file by its longest function as well as by its lines.
-- Never hold a mutable process-wide value in a bare file-scope `static` variable: give it a small state class reached through a static instance function.
+- In C++ code, a doc comment is written with the `///` form in Doxygen style with @param, @return and @throws tags where applicable, and sits only above a declaration; an ordinary comment is always `//`, including the pitfall notes and the closing `#endif` comment. The `/** */` block form is no longer used: existing ones migrate to `///`. Exception contracts are extra information: a function that may throw must state @throws with the exception type or category, judging conservatively — an explicit throw or a call to a standard-library or third-party API that may throw (e.g. std::filesystem, nlohmann::json, std::stoi, allocation) counts as potentially throwing.
+- Extract shared logic instead of duplicating it; keep a single source file under roughly 800 lines (except pure data tables) and judge a file by its longest function as well as by its lines, because the formatter separates every statement.
+- Never hold a mutable process-wide value in a bare file-scope static variable: give it a small state class reached through a static instance function, and keep process-wide mutable state out of free functions.
+- Free functions are pure computations only: they take no non-const reference or pointer to a mutable object, hold no mutable global state, and perform no I/O.
+- To change an object, call one of its own member functions; every function that mutates state or performs I/O belongs to the state's class, never to file scope.
+- Wrap stateful responsibilities in classes; put each non-POD class in its own .h/.cpp pair named after that class, and split an oversized class by composing or inheriting smaller classes rather than by moving its logic back to free functions.
+- Design public interfaces around behaviour with narrow member functions; use inheritance only for a genuine is-a relationship and prefer composition otherwise.
 - Keep `AGENTS.md` concise: key information only, no technical details.
 - Follow `C++20` and use modern C++ syntax wherever possible, but not modules.
 - Never write `inline` on a function and never write a `constexpr` function; `inline constexpr` on a constant is the only allowed `inline`. Declare a compile-time constant as `constexpr` rather than `const`, and keep `const` only where the initialiser is not a constant expression. A header defines its compile-time constants as `inline constexpr`, a source file keeps its own in an anonymous namespace, and a constant shared by several translation units stays `extern const` in the header with a `constexpr` definition in its source file. A header otherwise keeps only declarations.
 - A compile-time string constant is a `constexpr std::string_view`, never a `const char *`; an interface that only carries text takes and returns `std::string_view`, and a C API that needs a C string gets `.data()` at the call site.
 - Pass a borrowed byte buffer as `core::byte_span` or `const_byte_span`; a value that owns its bytes — a digest, a colour, a network field — stays a `std::array`, and an absent value is `std::optional`, never a magic sentinel index.
-- snake_case for classes, structs, enum classes, functions and variables.
+- snake_case for classes, structs, enum classes, functions, variables and template parameters (including type, non-type and template-template parameters, with no single-letter uppercase exception).
 - snake_case also for variables qualified with const.
 - PascalCase for enumerators.
 - Namespace form `<project>::<module>::<submodule if any>`, e.g. `manotete::engine`.
@@ -32,12 +34,12 @@
 - Headers go in `include`, sources in `src`.
 - Wrap third-party headers in angle brackets.
 - Always include project headers as `#include "<project>/<module>/<submodule if any>/<header>.h"`.
-- Stateful types are a class or a struct: a type that needs only public members is a struct, and a POD is always a struct; a class earns its private section only where members must be guarded to keep an invariant.
-- A type declared and defined inside a source file is always a struct with no access specifiers, because the whole translation unit is already its private part; lifetime rules on its handle-like members are pinned by a pitfall comment instead.
+- A POD is always a struct with public members; a stateful type with behaviour or invariants is a class with private data and member functions, and only its member functions mutate it.
+- A helper type defined wholly inside a source file is a struct with no access specifiers, because the whole translation unit is already its private part; this exception covers anonymous and POD helpers only, never a class with its own header and source file.
 - Bundle two or more adjacent same-typed function parameters into a named POD argument, so a swapped call can never compile; only a signature pinned by an external C ABI may stay unpacked, with a `NOLINTNEXTLINE` naming the check it suppresses.
-- At most one class per header; multiple PODs are allowed. A header that defines a class and exists for it is named after that class, and so is its source file; a module header of free functions and PODs keeps the module name.
+- One .h/.cpp pair corresponds to one non-POD class, named after that class; multiple PODs may share a header and source file, and a module header of pure free functions and PODs keeps the module name.
 - Class headers expose no private details. Use single-TU Pimpl uniformly: the `impl` struct is defined in exactly one source file, and no `::impl` type appears in the header.
-- When a class implementation genuinely spans several source files, split it into internal classes (each still single-TU Pimpl), or switch to a POD state struct plus free functions.
+- When a class implementation spans several source files, split it into internal classes, each in its own .h/.cpp pair; never revert to a POD state struct plus mutating free functions.
 - Internal types shared across source files get their own header by responsibility. Do not stuff them into an existing header, and do not use `_impl.h` naming.
 - Treat the `impl` struct as an internal data block: its members take no trailing underscore. Underscores are only for private class members.
 - Enable exceptions, use them, and guarantee exception safety.

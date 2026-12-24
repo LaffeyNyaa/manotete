@@ -8,7 +8,7 @@
 #include "manotete/game/ui/modal_metrics.h"
 
 namespace manotete::engine::ui {
-struct frame_state;
+class frame;
 }
 
 namespace manotete::game::ui {
@@ -33,7 +33,7 @@ class dialog_window {
     /// `opacity` is the dialog's live fade value; `ready` is the caller's own
     /// gate for whether the dialog may take input this frame, which the shell
     /// does not second-guess so each screen keeps its existing rule.
-    dialog_window(engine::ui::frame_state &frame, const dialog_shape &shape,
+    dialog_window(engine::ui::frame &frame, const dialog_shape &shape,
                   std::string_view title, float opacity, bool ready);
 
     dialog_window(const dialog_window &) = delete;

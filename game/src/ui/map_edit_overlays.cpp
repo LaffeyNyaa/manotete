@@ -16,14 +16,32 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/map_edit_actions.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/state.h"
+
+namespace manotete::game::ui {
+namespace {
+struct map_edit_overlays_local {
+
+    static void add_scene_from_menu(core::game &game, data::map &target,
+                                    core::map_editor_state &editor);
+
+    static void open_scene_delete(core::game &game,
+                                  core::map_editor_state &editor);
+
+    static bool menu_item(frame &frame, widget_id id, const rect &area,
+                          std::string_view text, float opacity);
+};
+} // namespace
+} // namespace manotete::game::ui
 
 namespace manotete::game::ui {
 namespace {
@@ -54,18 +72,28 @@ const color floor_face_press = rgb(0x0D0D12);
 
 constexpr std::string_view glyph_down = "\xE2\x96\xBC";
 
-/// Draws one context menu row and returns whether it was activated.
-bool menu_item(frame_state &frame, widget_id id, const rect &area,
-               std::string_view text, float opacity) {
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param id Widget identifier carrying pressed state across frames.
+/// @param area Screen rectangle in logical pixels.
+/// @param text Borrowed UTF-8 text; must outlive the call.
+/// @param opacity Clamped fade opacity in 0 to 1.
+/// @return True when the operation succeeded; false on refusal or failure.
+bool map_edit_overlays_local::menu_item(frame &frame, widget_id id,
+                                        const rect &area, std::string_view text,
+                                        float opacity) {
     engine::ui::button_style style;
     style.alpha = opacity;
-    return engine::ui::button(frame, id, area, text, style);
+    return frame.buttons().button(id, area, text, style);
 }
 
 /// Appends a scene at the spot the menu was opened on, adopting it as the
 /// spawn while the map still has none.
-void add_scene_from_menu(core::state &game, data::map &target,
-                         core::map_editor_state &editor) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param target Destination selected by the current layout or request.
+/// @param editor Editor state owning the current selection.
+/// @throws std::bad_alloc when allocating state or buffers.
+void map_edit_overlays_local::add_scene_from_menu(
+    core::game &game, data::map &target, core::map_editor_state &editor) {
     const int index =
         target.scene_add(std::string{tr(engine::i18n::key::sceneNew)},
                          {
@@ -79,11 +107,11 @@ void add_scene_from_menu(core::state &game, data::map &target,
                          });
 
     if (index >= 0) {
-        std::ignore = game.data->map_save(target);
+        std::ignore = game.data()->map_save(target);
 
         if (!target.spawn_scene.has_value()) {
             target.spawn_scene = index;
-            std::ignore = game.data->map_save(target);
+            std::ignore = game.data()->map_save(target);
         }
     }
 
@@ -91,23 +119,27 @@ void add_scene_from_menu(core::state &game, data::map &target,
 }
 
 /// Hands the scene deletion over to the shared confirmation dialog.
-void open_scene_delete(core::state &game, core::map_editor_state &editor) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param editor Editor state owning the current selection.
+void map_edit_overlays_local::open_scene_delete(
+    core::game &game, core::map_editor_state &editor) {
     if (!editor.context_scene_index) {
         return;
     }
 
-    game.delete_confirm_open = true;
-    game.delete_type = core::delete_kind::Scene;
+    game.delete_confirm_open() = true;
+    game.delete_type() = core::delete_kind::Scene;
 
-    game.delete_index = static_cast<std::size_t>(*editor.context_scene_index);
+    game.delete_index() = static_cast<std::size_t>(*editor.context_scene_index);
 
     editor.context_menu_open = false;
 }
 } // namespace
 
-void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
-                         map_state &view, const map_layout &layout,
-                         bool assets_ready, const std::vector<float> &floors) {
+void map_edit_actions_helpers::draw_floor_dropdown(
+    frame &frame, core::map_editor_state &editor, map_state &view,
+    const map_layout &layout, bool assets_ready,
+    const std::vector<float> &floors) {
     if (!assets_ready) {
         view.floor_open = false;
         return;
@@ -118,7 +150,7 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
     const widget_id id = widget_key("dd-floor");
     widget_state &state = frame.state(id);
 
-    if (engine::ui::pressable(frame, id, box, state, true)) {
+    if (frame.buttons().pressable(id, box, state, true)) {
         view.floor_open = !view.floor_open;
     }
 
@@ -133,11 +165,11 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
         engine::ui::theme::border_strong, engine::ui::theme::border_hover,
         engine::ui::theme::border_press, state.hover, state.press);
 
-    frame.draw->fill_rounded(
+    frame.surfaces().draw().fill_rounded(
         box, face,
         engine::ui::uniform_corners(engine::ui::theme::control_radius));
 
-    frame.draw->stroke(
+    frame.surfaces().draw().stroke(
         box, line,
         engine::ui::uniform_corners(engine::ui::theme::control_radius),
         engine::ui::theme::stroke);
@@ -155,12 +187,12 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
         const std::string shown =
             data::floor_label(floors.at(static_cast<std::size_t>(selected)));
 
-        label(frame, box, shown, engine::ui::theme::body_size,
-              engine::ui::theme::body_text, text_align::Center);
+        screen_helpers::label(frame, box, shown, engine::ui::theme::body_size,
+                              engine::ui::theme::body_text, text_align::Center);
     }
 
-    frame.text->draw(
-        *frame.draw, glyph_down,
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(), glyph_down,
         {
             .x = box.right() - floor_arrow_right - floor_arrow_size,
             .y = box.y + floor_arrow_top,
@@ -193,7 +225,7 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
     };
 
     const auto picked =
-        dropdown_animated(frame, id, box, options, floor_choice);
+        form_helpers::dropdown_animated(frame, id, box, options, floor_choice);
 
     view.floor_open = floor_choice.open;
 
@@ -202,9 +234,9 @@ void draw_floor_dropdown(frame_state &frame, core::map_editor_state &editor,
     }
 }
 
-void draw_coordinates(frame_state &frame, const map_layout &layout,
-                      const core::map_editor_state &editor, float unit,
-                      bool assets_ready) {
+void map_edit_actions_helpers::draw_coordinates(
+    frame &frame, const map_layout &layout,
+    const core::map_editor_state &editor, float unit, bool assets_ready) {
     if (!assets_ready) {
         return;
     }
@@ -213,13 +245,14 @@ void draw_coordinates(frame_state &frame, const map_layout &layout,
         engine::i18n::format(
             engine::i18n::key::mapCoordinates,
             data::fixed_text({
-                .value = static_cast<double>(
-                    (frame.mouse.x - layout.canvas_inner.x - editor.pan_x) /
-                    unit),
+                .value =
+                    static_cast<double>((frame.pointer().mouse().x -
+                                         layout.canvas_inner.x - editor.pan_x) /
+                                        unit),
                 .digits = 2,
             }),
             data::fixed_text({
-                .value = static_cast<double>(-(frame.mouse.y -
+                .value = static_cast<double>(-(frame.pointer().mouse().y -
                                                layout.canvas_inner.y -
                                                editor.pan_y - editor::map_top) /
                                              unit),
@@ -229,16 +262,19 @@ void draw_coordinates(frame_state &frame, const map_layout &layout,
 
     const rect readout = coordinates_overlay_box(layout.canvas_inner);
 
-    frame.text->draw(*frame.draw, text, readout,
-                     engine::ui::make_text_style(engine::ui::theme::small_size,
-                                                 engine::ui::theme::secondary,
-                                                 text_align::Right,
-                                                 coordinates_height));
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(), text, readout,
+        engine::ui::make_text_style(engine::ui::theme::small_size,
+                                    engine::ui::theme::secondary,
+                                    text_align::Right, coordinates_height));
 }
 
-void draw_context_menu(core::state &game, frame_state &frame,
-                       core::map_editor_state &editor, map_state &view,
-                       data::map &map_data, const map_layout &layout) {
+void ui::editor_host::draw_context_menu(frame &frame,
+                                        core::map_editor_state &editor,
+                                        map_state &view, data::map &map_data,
+                                        const map_layout &layout) const {
+    core::game &game = owner();
+
     if (!editor.context_menu_open && !view.context_menu.visible()) {
         return;
     }
@@ -264,8 +300,8 @@ void draw_context_menu(core::state &game, frame_state &frame,
         .h = menu_height,
     };
 
-    if (editor.context_menu_open && frame.mouse_pressed &&
-        !box.contains(frame.mouse)) {
+    if (editor.context_menu_open && frame.pointer().buttons().pressed &&
+        !box.contains(frame.pointer().mouse())) {
         editor.context_menu_open = false;
     }
 
@@ -292,72 +328,76 @@ void draw_context_menu(core::state &game, frame_state &frame,
 
     data::map *target = &map_data;
 
-    frame.popups.emplace_back([&frame, &game, &editor, target, box, new_item,
-                               delete_item, has_delete, open, opacity] {
+    frame.deferred().queue_popup([&frame, &game, &editor, target, box, new_item,
+                                  delete_item, has_delete, open, opacity] {
         std::optional<input_block> menu_guard;
 
         if (!open) {
             menu_guard.emplace(frame);
         }
 
-        frame.draw->fill_rounded(
+        frame.surfaces().draw().fill_rounded(
             box, engine::ui::theme::dialog.scaled_alpha(opacity),
             engine::ui::uniform_corners(engine::ui::theme::control_radius));
 
-        frame.draw->stroke(
+        frame.surfaces().draw().stroke(
             box, engine::ui::theme::border_strong.scaled_alpha(opacity),
             engine::ui::uniform_corners(engine::ui::theme::control_radius),
             engine::ui::theme::stroke);
 
-        if (menu_item(frame, widget_key("menu-new-scene"), new_item,
-                      tr(engine::i18n::key::mapNewScene), opacity)) {
-            add_scene_from_menu(game, *target, editor);
+        if (map_edit_overlays_local::menu_item(
+                frame, widget_key("menu-new-scene"), new_item,
+                tr(engine::i18n::key::mapNewScene), opacity)) {
+            map_edit_overlays_local::add_scene_from_menu(game, *target, editor);
         }
 
         if (has_delete &&
-            menu_item(frame, widget_key("menu-delete-scene"), delete_item,
-                      tr(engine::i18n::key::mapDeleteScene), opacity)) {
-            open_scene_delete(game, editor);
+            map_edit_overlays_local::menu_item(
+                frame, widget_key("menu-delete-scene"), delete_item,
+                tr(engine::i18n::key::mapDeleteScene), opacity)) {
+            map_edit_overlays_local::open_scene_delete(game, editor);
         }
     });
 }
 
-void draw_modals(core::state &game, frame_state &frame, map_state &view) {
+void ui::editor_host::draw_modals(frame &frame, map_state &view) const {
+    core::game &game = owner();
+
     if (view.music_modal.visible()) {
-        draw_map_music_modal(game, frame, view);
+        game.editors_ui().draw_map_music_modal(frame, view);
     }
 
-    if (game.delete_confirm_open || view.delete_modal.visible()) {
-        const card_dialog_action action = draw_delete_modal(
-            frame, view.delete_modal.current, game.delete_confirm_open,
-            delete_confirm_text(game));
+    if (game.delete_confirm_open() || view.delete_modal.visible()) {
+        const card_dialog_action action = cards_helpers::draw_delete_modal(
+            frame, view.delete_modal.current, game.delete_confirm_open(),
+            game.screens_ui().delete_confirm_text());
 
-        if (game.delete_confirm_open) {
+        if (game.delete_confirm_open()) {
             if (action == card_dialog_action::Confirm) {
-                editor::execute_delete(game);
-                game.delete_confirm_open = false;
+                game.execute_delete();
+                game.delete_confirm_open() = false;
             } else if (action == card_dialog_action::Cancel) {
-                game.delete_confirm_open = false;
+                game.delete_confirm_open() = false;
             }
         }
     }
 
     const bool message_open =
-        game.package_modal_active == core::package_modal::Message;
+        game.packages().active_modal() == core::package_modal::Message;
 
     if (message_open) {
-        view.package_message_text = game.package_message;
+        view.package_message_text = game.packages().message();
     }
 
     if (message_open || view.package_message_modal.visible()) {
-        const card_dialog_action action = draw_message_modal(
+        const card_dialog_action action = cards_helpers::draw_message_modal(
             frame, view.package_message_modal.current, message_open,
             tr(engine::i18n::key::dialogExportTitle),
             view.package_message_text);
 
-        if (message_open &&
-            dialog_confirmed(frame, action == card_dialog_action::Confirm)) {
-            core::close_package_modal(game);
+        if (message_open && form_helpers::dialog_confirmed(
+                                frame, action == card_dialog_action::Confirm)) {
+            game.close_package_modal();
         }
     }
 

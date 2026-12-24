@@ -7,12 +7,8 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-using manotete::engine::platform::file::exists;
-using manotete::engine::platform::file::is_directory;
+using manotete::engine::platform::file::file_io;
 using manotete::engine::platform::file::join;
-using manotete::engine::platform::file::make_dir;
-using manotete::engine::platform::file::read_text;
-using manotete::engine::platform::file::write_text;
 } // namespace
 
 TEST_CASE("preference migration flattens the nested data layout",
@@ -28,9 +24,11 @@ TEST_CASE("preference migration flattens the nested data layout",
     }
 
     SECTION("every nested entry moves into the base directory") {
-        REQUIRE(make_dir(join({nested, "characters"})));
-        REQUIRE(write_text(join({nested, "settings.json"}), "old"));
-        REQUIRE(write_text(join({nested, "characters/alice.txt"}), "a"));
+        REQUIRE(file_io::make_dir(join({nested, "characters"})));
+        REQUIRE(file_io::write_text(join({nested, "settings.json"}), "old"));
+
+        REQUIRE(
+            file_io::write_text(join({nested, "characters/alice.txt"}), "a"));
 
         manotete::engine::platform::pref_migration migration{base};
 
@@ -44,15 +42,18 @@ TEST_CASE("preference migration flattens the nested data layout",
 
         REQUIRE(status.step == status.total);
         REQUIRE(status.total == 2);
-        REQUIRE(read_text(join({base, "settings.json"})) == "old");
-        REQUIRE(read_text(join({base, "characters/alice.txt"})) == "a");
-        REQUIRE_FALSE(is_directory(nested));
+        REQUIRE(file_io::read_text(join({base, "settings.json"})) == "old");
+
+        REQUIRE(file_io::read_text(join({base, "characters/alice.txt"})) ==
+                "a");
+
+        REQUIRE_FALSE(file_io::is_directory(nested));
     }
 
     SECTION("an occupied destination moves aside and the nested entry wins") {
-        REQUIRE(make_dir(nested));
-        REQUIRE(write_text(join({base, "settings.json"}), "fresh"));
-        REQUIRE(write_text(join({nested, "settings.json"}), "old"));
+        REQUIRE(file_io::make_dir(nested));
+        REQUIRE(file_io::write_text(join({base, "settings.json"}), "fresh"));
+        REQUIRE(file_io::write_text(join({nested, "settings.json"}), "old"));
 
         manotete::engine::platform::pref_migration migration{base};
 
@@ -62,23 +63,25 @@ TEST_CASE("preference migration flattens the nested data layout",
             migration.advance();
         }
 
-        REQUIRE(read_text(join({base, "settings.json"})) == "old");
+        REQUIRE(file_io::read_text(join({base, "settings.json"})) == "old");
 
         const std::string backup =
             join({.directory = base, .name = "settings.json.migrated-backup"});
 
-        REQUIRE(read_text(backup) == "fresh");
+        REQUIRE(file_io::read_text(backup) == "fresh");
     }
 
     SECTION("a backup name that is taken too gains a random token") {
-        REQUIRE(write_text(join({base, "settings.json"}), "fresh"));
-        REQUIRE(write_text(join({base, "settings.json.migrated-backup"}), "b"));
+        REQUIRE(file_io::write_text(join({base, "settings.json"}), "fresh"));
+
+        REQUIRE(file_io::write_text(
+            join({base, "settings.json.migrated-backup"}), "b"));
 
         const std::string backup =
             manotete::engine::platform::migration_backup_name(
                 join({.directory = base, .name = "settings.json"}));
 
-        REQUIRE_FALSE(exists(backup));
-        REQUIRE_FALSE(is_directory(backup));
+        REQUIRE_FALSE(file_io::exists(backup));
+        REQUIRE_FALSE(file_io::is_directory(backup));
     }
 }

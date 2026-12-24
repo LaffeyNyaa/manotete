@@ -72,6 +72,7 @@ struct sampler::impl {
     std::int32_t selected = -1;
 };
 
+/// @throws std::invalid_argument on failure.
 sampler::sampler(const sampler_params &params) {
     if (params.vocab_size == 0 || params.penalty_last_n < 0 ||
         params.top_k < 0) {
@@ -316,6 +317,7 @@ void sampler::impl::apply_dist() {
     }
 }
 
+/// @throws std::invalid_argument on failure.
 void sampler::apply(const float *logits) {
     impl &chain = *impl_;
 

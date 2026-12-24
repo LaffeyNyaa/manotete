@@ -16,7 +16,7 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/online_api_dialog.h"
 
@@ -43,10 +43,8 @@ inline constexpr float voice_cancel_padding = 32.0F;
 /// beside it.
 inline constexpr float voices_button_gap = 8.0F;
 
-/// Gap between the last form row and the footer of an online modal.
 inline constexpr float footer_gap = 16.0F;
 
-/// Gap above the cloned voice list.
 inline constexpr float voice_list_gap = 8.0F;
 
 /// Height of one cloned voice row, the distance between two of them and the
@@ -135,10 +133,14 @@ std::vector<std::string> model_ids(stage which, int provider_index);
 
 /// The dropdown position of `provider_id` for `which`; unknown ids take the
 /// first position.
+/// @throws std::out_of_range on a malformed dropdown; std::bad_alloc on
+/// allocation.
 int provider_index_of(stage which, std::string_view provider_id);
 
 /// The dropdown position of `model_id` for the chosen provider; unknown ids
 /// take the first position.
+/// @throws std::out_of_range on a malformed dropdown; std::bad_alloc on
+/// allocation.
 int model_index_of(stage which, int provider_index, std::string_view model_id);
 
 /// The provider id at a dropdown position of `which`.
@@ -195,25 +197,6 @@ struct form_draw {
 /// The key field widget id, so a screen can focus it after opening.
 engine::ui::widget_id key_id(stage which);
 
-/// Draws the provider, model and key rows of one stage from `top` inside
-/// `content`; `model_trailing` reserves room on the right of the model row for
-/// a screen specific button. The dropdown panels are drawn separately by
-/// `draw_panels`, so a screen that closes on its footer press never leaves a
-/// panel behind.
-form_draw draw_form(engine::ui::frame_state &frame, const labels &options,
-                    stage which, form value, const engine::ui::rect &content,
-                    float top,
-                    trailing_space model_trailing = no_trailing_space,
-                    float opacity = 1.0F);
-
-/// Draws the dropdown option panels of one form and returns the picked
-/// options; call it after the footer press was handled.
-form_result draw_panels(engine::ui::frame_state &frame, const labels &options,
-                        stage which, form value,
-                        const engine::ui::rect &content, float top,
-                        trailing_space model_trailing = no_trailing_space,
-                        float opacity = 1.0F);
-
 /// The cloned voice list of the account and the operations still in flight;
 /// `screen` tags the operations of one screen and `session` of one opening of
 /// that screen, so a result never applies to another screen's list or to a
@@ -226,7 +209,6 @@ struct voices {
     std::uint64_t session = 0;
 };
 
-/// Whether a list fetch or a deletion is still running.
 bool busy(const voices &value);
 
 /// Whether a list fetch is still running for a list that has nothing to show,
@@ -237,27 +219,9 @@ bool fetching(const voices &value);
 /// hint instead.
 float list_height(std::size_t count);
 
-/// Resolves `key` through the provider environment fallback and queues the
-/// account's cloned voice list; an unresolvable key clears the list instead of
-/// sending a request that cannot succeed.
-void reload(core::state &game, voices value, const std::string &key);
-
-/// Queues the deletion of the voice at `index`; ignored while another
-/// operation runs.
-void remove(core::state &game, voices value, std::size_t index);
-
-/// Queues deleting every cloned voice of the account; ignored while another
-/// operation runs or the list is empty.
-void remove_all(core::state &game, voices value);
-
 /// Marks the queued operations unwanted, so a list closed before they finish
 /// never applies their result to a later opening.
 void cancel(voices value);
-
-/// Collects the finished operations and applies their result while `active`;
-/// call it every frame while the screen exists, even with the list closed, so
-/// its finished operations keep meeting their opening.
-void poll(core::state &game, voices value, bool active);
 
 /// The widget name pair of one cloned voice list; bundled because swapping two
 /// adjacent names silently gives two lists one scroll id.
@@ -266,11 +230,34 @@ struct voice_list_names {
     std::string_view remove;
 };
 
-/// Draws the cloned voice rows scrolled inside `box`; both widget names must be
-/// unique per screen because the two screens share the same widget registry.
-void draw_voice_list(engine::ui::frame_state &frame, core::state &game,
-                     voices value, voice_list_names names,
-                     const engine::ui::rect &box, float opacity = 1.0F);
+struct online_config_fields_helpers {
+    /// Draws the provider, model and key rows of one stage from `top` inside
+    /// `content`; `model_trailing` reserves room on the right of the model row
+    /// for a screen specific button. The dropdown panels are drawn separately
+    /// by `draw_panels`, so a screen that closes on its footer press never
+    /// leaves a panel behind.
+    static form_draw
+    draw_form(engine::ui::frame &frame, const labels &options, stage which,
+              form value, const engine::ui::rect &content, float top,
+              trailing_space model_trailing = no_trailing_space,
+              float opacity = 1.0F);
+
+    /// Draws the dropdown option panels of one form and returns the picked
+    /// options; call it after the footer press was handled.
+    static form_result
+    draw_panels(engine::ui::frame &frame, const labels &options, stage which,
+                form value, const engine::ui::rect &content, float top,
+                trailing_space model_trailing = no_trailing_space,
+                float opacity = 1.0F);
+
+    /// Draws the cloned voice rows scrolled inside `box`; both widget names
+    /// must be unique per screen because the two screens share the same widget
+    /// registry.
+    static void draw_voice_list(engine::ui::frame &frame, core::game &game,
+                                voices value, voice_list_names names,
+                                const engine::ui::rect &box,
+                                float opacity = 1.0F);
+};
 } // namespace manotete::game::ui::online_config_fields
 
 #endif // MANOTETE_GAME_UI_ONLINE_CONFIG_FIELDS_H

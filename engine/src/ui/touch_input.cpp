@@ -10,64 +10,71 @@
 
 namespace manotete::engine::ui::touch_detail {
 namespace {
-float distance(point first, point second) {
-    return std::hypot(first.x - second.x, first.y - second.y);
-}
-
-point midpoint(point first, point second) {
-    return {.x = (first.x + second.x) * 0.5F, .y = (first.y + second.y) * 0.5F};
-}
-
-std::size_t find_finger(const state &value, std::uint64_t id) {
-    const std::span active(value.fingers.data(), value.count);
-
-    // The span iterator is a class, so the qualified-auto suggestion does
-    // not compile here.
-    // NOLINTNEXTLINE(readability-qualified-auto)
-    const auto found = std::ranges::find_if(
-        active, [id](const finger &entry) { return entry.id == id; });
-
-    return static_cast<std::size_t>(std::distance(active.begin(), found));
-}
-
-void remove_finger(state &value, std::size_t index) {
-    const std::span active(value.fingers.data(), value.count);
-
-    const std::span tail = active.subspan(index);
-
-    std::ranges::rotate(tail, tail.begin() + 1);
-
-    --value.count;
-    value.fingers.at(value.count) = {};
-}
-
-void update_pinch(state &value) {
-    if (value.count < 2) {
-        value.pinching = false;
-        value.pinch_distance = 0.0F;
-        return;
+struct touch_helpers {
+    static float distance(point first, point second) {
+        return std::hypot(first.x - second.x, first.y - second.y);
     }
 
-    const point center =
-        midpoint(value.fingers.at(0).position, value.fingers.at(1).position);
-
-    const float separation =
-        distance(value.fingers.at(0).position, value.fingers.at(1).position);
-
-    value.zoom_anchor = center;
-
-    if (value.pinching && value.pinch_distance > 0.0F && separation > 0.0F) {
-        value.zoom_scale *= separation / value.pinch_distance;
+    static point midpoint(point first, point second) {
+        return {
+            .x = (first.x + second.x) * 0.5F,
+            .y = (first.y + second.y) * 0.5F,
+        };
     }
 
-    value.pinch_distance = separation;
-    value.pinching = true;
-    value.suppress_click = true;
-    value.long_press_fired = true;
-}
+    static std::size_t find_finger(const state &value, std::uint64_t id) {
+        const std::span active(value.fingers.data(), value.count);
+
+        // The span iterator is a class, so the qualified-auto suggestion does
+        // not compile here.
+        // NOLINTNEXTLINE(readability-qualified-auto)
+        const auto found = std::ranges::find_if(
+            active, [id](const finger &entry) { return entry.id == id; });
+
+        return static_cast<std::size_t>(std::distance(active.begin(), found));
+    }
+
+    static void remove_finger(state &value, std::size_t index) {
+        const std::span active(value.fingers.data(), value.count);
+
+        const std::span tail = active.subspan(index);
+
+        std::ranges::rotate(tail, tail.begin() + 1);
+
+        --value.count;
+        value.fingers.at(value.count) = {};
+    }
+
+    static void update_pinch(state &value) {
+        if (value.count < 2) {
+            value.pinching = false;
+            value.pinch_distance = 0.0F;
+            return;
+        }
+
+        const point center = midpoint(value.fingers.at(0).position,
+                                      value.fingers.at(1).position);
+
+        const float separation = distance(value.fingers.at(0).position,
+                                          value.fingers.at(1).position);
+
+        value.zoom_anchor = center;
+
+        if (value.pinching && value.pinch_distance > 0.0F &&
+            separation > 0.0F) {
+            value.zoom_scale *= separation / value.pinch_distance;
+        }
+
+        value.pinch_distance = separation;
+        value.pinching = true;
+        value.suppress_click = true;
+        value.long_press_fired = true;
+    }
+};
 } // namespace
 
-void begin_frame(state &value, std::uint64_t now_ms, touch_gesture &output) {
+void state::begin_frame(std::uint64_t now_ms, touch_gesture &output) {
+    auto &value = *this;
     output = {};
     output.pan_delta = value.pan_delta;
     output.zoom_scale = value.zoom_scale;
@@ -94,10 +101,11 @@ void begin_frame(state &value, std::uint64_t now_ms, touch_gesture &output) {
     }
 }
 
-void down(state &value, std::uint64_t id, point position,
-          std::uint64_t now_ms) {
+void state::down(std::uint64_t id, point position, std::uint64_t now_ms) {
+    auto &value = *this;
+
     if (value.count == maximum_fingers ||
-        find_finger(value, id) != value.count) {
+        touch_helpers::find_finger(value, id) != value.count) {
         return;
     }
 
@@ -113,12 +121,13 @@ void down(state &value, std::uint64_t id, point position,
 
     if (value.count >= 2) {
         value.panning = false;
-        update_pinch(value);
+        touch_helpers::update_pinch(value);
     }
 }
 
-void move(state &value, std::uint64_t id, point position) {
-    const std::size_t index = find_finger(value, id);
+void state::move(std::uint64_t id, point position) {
+    auto &value = *this;
+    const std::size_t index = touch_helpers::find_finger(value, id);
 
     if (index == value.count) {
         return;
@@ -129,11 +138,11 @@ void move(state &value, std::uint64_t id, point position) {
     active.position = position;
 
     if (value.count >= 2) {
-        update_pinch(value);
+        touch_helpers::update_pinch(value);
         return;
     }
 
-    if (distance(position, active.start) > drag_threshold) {
+    if (touch_helpers::distance(position, active.start) > drag_threshold) {
         value.panning = true;
         value.suppress_click = true;
         value.long_press_fired = true;
@@ -145,15 +154,16 @@ void move(state &value, std::uint64_t id, point position) {
     }
 }
 
-void up(state &value, std::uint64_t id) {
-    const std::size_t index = find_finger(value, id);
+void state::up(std::uint64_t id) {
+    auto &value = *this;
+    const std::size_t index = touch_helpers::find_finger(value, id);
 
     if (index == value.count) {
         return;
     }
 
     const bool was_single = value.count == 1;
-    remove_finger(value, index);
+    touch_helpers::remove_finger(value, index);
 
     if (was_single) {
         value.tap_pending = !value.suppress_click;
@@ -165,10 +175,11 @@ void up(state &value, std::uint64_t id) {
 
     value.suppress_click = true;
     value.tap_pending = false;
-    update_pinch(value);
+    touch_helpers::update_pinch(value);
 }
 
-void cancel(state &value) {
+void state::cancel() {
+    auto &value = *this;
     value = {};
     value.suppress_click = true;
     value.released = true;

@@ -17,52 +17,99 @@ enum class log_level : std::uint8_t {
     Error,
 };
 
-/// The bracketed tag a level gets in the console and in the log file.
-std::string_view log_level_name(log_level level);
+/// Owns the console and rotating file sinks for engine records.
+class log {
+  public:
+    /// @return The bracketed tag for `level` in console and log-file records.
+    static std::string_view level_name(log_level level);
 
-/// Composes `[YYYY-MM-DD HH:MM:SS.mmm] [TAG] text` records out of a level and
-/// its text; text spanning several lines yields one record per line.
-std::vector<std::string> log_format_lines(log_level level,
-                                          std::string_view text);
+    /// Composes `[YYYY-MM-DD HH:MM:SS.mmm] [TAG] text` records out of a level
+    /// and its text; text spanning several lines yields one record per line.
+    /// @throws std::bad_alloc or std::format_error on allocation or formatting
+    /// failure.
+    static std::vector<std::string> format_lines(log_level level,
+                                                 std::string_view text);
 
-/// Writes `text` to the console and the current log file, tagging every line
-/// with its timestamp and level.
-void log_write(log_level level, std::string_view text);
+    /// Writes `text` to the console and the current log file, tagging every
+    /// line with its timestamp and level.
+    /// @throws std::bad_alloc when a container or string grows.
+    static void write(log_level level, std::string_view text);
 
-/// Flushes and closes the log file; later writes stay console-only.
-void log_close();
+    /// Flushes and closes the log file; later writes stay console-only.
+    static void close();
 
-/// Writes the localized text of `key` at `level`, with no arguments to
-/// format.
-void log_message(log_level level, std::string_view key);
+    /// Writes the localized text of `key` at `level`, with no arguments to
+    /// format.
+    /// @throws std::bad_alloc when the localized text cannot be allocated.
+    static void message(log_level level, std::string_view key);
 
-/// Writes the localized text of `key` at `level`. Each argument must be
-/// format-compatible with that text.
-template <typename... Args>
-void log_message(log_level level, std::string_view key, const Args &...args) {
-    const std::string text(i18n::tr(key));
+    /// Writes the localized text of `key` at `level`. Each argument must be
+    /// format-compatible with that text.
+    /// @throws std::bad_alloc or std::format_error on allocation or formatting
+    /// failure.
+    template <typename... arg_types>
+    static void message(log_level level, std::string_view key,
+                        const arg_types &...args) {
+        const std::string text(i18n::tr(key));
 
-    try {
-        log_write(level, std::vformat(text, std::make_format_args(args...)));
-    } catch (const std::exception &) {
-        log_write(level, text);
+        try {
+            write(level, std::vformat(text, std::make_format_args(args...)));
+        } catch (const std::exception &) {
+            write(level, text);
+        }
     }
-}
 
-template <typename... Args>
-void log_info(std::string_view key, const Args &...args) {
-    log_message(log_level::Info, key, args...);
-}
+    template <typename... arg_types>
+    static void info(std::string_view key, const arg_types &...args) {
+        message(log_level::Info, key, args...);
+    }
 
-template <typename... Args>
-void log_warning(std::string_view key, const Args &...args) {
-    log_message(log_level::Warning, key, args...);
-}
+    template <typename... arg_types>
+    static void warning(std::string_view key, const arg_types &...args) {
+        message(log_level::Warning, key, args...);
+    }
 
-template <typename... Args>
-void log_error(std::string_view key, const Args &...args) {
-    log_message(log_level::Error, key, args...);
-}
+    template <typename... arg_types>
+    static void error(std::string_view key, const arg_types &...args) {
+        message(log_level::Error, key, args...);
+    }
+
+    /// Callable alias for the level-specific message dispatchers, kept so
+    /// callers can spell `log_info(...)` without a free function.
+    struct info_fn {
+        template <typename... arg_types>
+        void operator()(std::string_view key, const arg_types &...args) const {
+            info(key, args...);
+        }
+    };
+
+    struct warning_fn {
+        template <typename... arg_types>
+        void operator()(std::string_view key, const arg_types &...args) const {
+            warning(key, args...);
+        }
+    };
+
+    struct error_fn {
+        template <typename... arg_types>
+        void operator()(std::string_view key, const arg_types &...args) const {
+            error(key, args...);
+        }
+    };
+
+    struct message_fn {
+        template <typename... arg_types>
+        void operator()(log_level level, std::string_view key,
+                        const arg_types &...args) const {
+            message(level, key, args...);
+        }
+    };
+};
+
+inline constexpr log::message_fn log_message{};
+inline constexpr log::info_fn log_info{};
+inline constexpr log::warning_fn log_warning{};
+inline constexpr log::error_fn log_error{};
 } // namespace manotete::engine::core
 
 #endif // MANOTETE_ENGINE_CORE_LOG_H

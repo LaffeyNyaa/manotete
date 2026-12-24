@@ -12,7 +12,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/interactivity_scope.h"
@@ -20,9 +20,32 @@
 #include "manotete/game/ui/menu_background_subtitle.h"
 #include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/script_export.h"
+#include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
+
+namespace manotete::game::ui {
+namespace {
+struct overlay_local {
+    static void draw_hud(core::game &game, overlay_state &state);
+    static void draw_busy(core::game &game, overlay_state &state);
+
+    static void draw_error_text(frame &frame, const overlay_state &state,
+                                const rect &content, text_style &style,
+                                float &text_width, float &text_height,
+                                float alpha);
+
+    static void draw_error_button(core::game &game, frame &frame,
+                                  const rect &content, bool interactive,
+                                  float alpha);
+
+    static void draw_error(core::game &game, overlay_state &state,
+                           bool interactive);
+};
+} // namespace
+} // namespace manotete::game::ui
 
 namespace manotete::game::ui {
 namespace {
@@ -41,44 +64,49 @@ constexpr float track_height = 26.0F;
 constexpr float import_flow_speed = 0.65F;
 constexpr float import_flow_fraction = 0.3F;
 
-void draw_hud(core::state &game, overlay_state &state) {
-    frame_state &frame = game.ui->frame();
+void overlay_local::draw_hud(core::game &game, overlay_state &state) {
+    frame &frame = game.ui()->frame();
 
-    state.hud_fade.sync(game.settings.show_fps);
-    advance_fade(frame, state.hud_fade);
+    state.hud_fade.sync(game.settings().show_fps);
+    screen_helpers::advance_fade(frame, state.hud_fade);
 
     if (!state.hud_fade.visible()) {
         return;
     }
 
-    const int fps = static_cast<int>(std::lround(game.fps));
+    const int fps = static_cast<int>(std::lround(game.fps()));
 
     const std::string text =
         engine::i18n::format(engine::i18n::key::hudFps, fps);
 
     const rect box{
-        .x = static_cast<float>(frame.dp_width) - hud_margin - hud_width,
+        .x = static_cast<float>(frame.metrics().dp_width()) - hud_margin -
+             hud_width,
         .y = hud_top,
         .w = hud_width,
         .h = static_cast<float>(engine::ui::theme::body_size) * 1.3F,
     };
 
-    label(frame, box, text, engine::ui::theme::body_size,
-          engine::ui::theme::body_text.scaled_alpha(state.hud_fade.current),
-          text_align::Right);
+    screen_helpers::label(
+        frame, box, text, engine::ui::theme::body_size,
+        engine::ui::theme::body_text.scaled_alpha(state.hud_fade.current),
+        text_align::Right);
 }
 
 /// The panel height a dialog body of `body_height` asks for, so the busy and
 /// error dialogs share the title bar geometry every other dialog draws. The
 /// panel clamps to the frame, so a tall message scrolls instead of
 /// running off a short window.
+/// @param body_height Scalar value in body height, in the units of the
+/// surrounding layout.
+/// @return Computed value in the units of the surrounding layout.
 float modal_height(float body_height) {
     return dialog_content_top + body_height + dialog_padding +
            engine::ui::theme::stroke;
 }
 
-void draw_busy(core::state &game, overlay_state &state) {
-    frame_state &frame = game.ui->frame();
+void overlay_local::draw_busy(core::game &game, overlay_state &state) {
+    frame &frame = game.ui()->frame();
 
     const bool exporting = state.busy_exporting;
 
@@ -110,8 +138,8 @@ void draw_busy(core::state &game, overlay_state &state) {
         .h = modal_text_line,
     };
 
-    label(frame, text_box, hint, engine::ui::theme::body_size,
-          engine::ui::theme::body_text.scaled_alpha(alpha));
+    screen_helpers::label(frame, text_box, hint, engine::ui::theme::body_size,
+                          engine::ui::theme::body_text.scaled_alpha(alpha));
 
     const rect track{
         .x = content.x,
@@ -123,16 +151,17 @@ void draw_busy(core::state &game, overlay_state &state) {
     const corners radius =
         engine::ui::uniform_corners(engine::ui::theme::input_radius);
 
-    frame.draw->fill_rounded(
+    frame.surfaces().draw().fill_rounded(
         track, engine::ui::theme::input.scaled_alpha(alpha), radius);
 
-    frame.draw->stroke(track, engine::ui::theme::border.scaled_alpha(alpha),
-                       radius, engine::ui::theme::stroke);
+    frame.surfaces().draw().stroke(
+        track, engine::ui::theme::border.scaled_alpha(alpha), radius,
+        engine::ui::theme::stroke);
 
-    game.import_phase =
-        std::fmod(game.import_phase + (frame.dt * import_flow_speed), 1.0F);
+    game.import_phase() = std::fmod(
+        game.import_phase() + (frame.metrics().dt() * import_flow_speed), 1.0F);
 
-    const float sweep = 1.0F - std::fabs(1.0F - (2.0F * game.import_phase));
+    const float sweep = 1.0F - std::fabs(1.0F - (2.0F * game.import_phase()));
     const float bar_width = track.w * import_flow_fraction;
 
     const rect bar{
@@ -142,24 +171,100 @@ void draw_busy(core::state &game, overlay_state &state) {
         .h = track.h,
     };
 
-    frame.draw->push_clip(track);
+    frame.surfaces().draw().push_clip(track);
 
-    frame.draw->fill_rounded(bar, engine::ui::theme::blue.scaled_alpha(alpha),
-                             radius);
+    frame.surfaces().draw().fill_rounded(
+        bar, engine::ui::theme::blue.scaled_alpha(alpha), radius);
 
-    frame.draw->pop_clip();
+    frame.surfaces().draw().pop_clip();
 }
 
-void draw_error(core::state &game, overlay_state &state, bool interactive) {
-    frame_state &frame = game.ui->frame();
-    const float inset = dialog_padding + engine::ui::theme::stroke;
+void overlay_local::draw_error_text(frame &frame, const overlay_state &state,
+                                    const rect &content, text_style &style,
+                                    float &text_width, float &text_height,
+                                    float alpha) {
+    if (content.w != text_width) {
+        text_width = std::max(1.0F, content.w);
 
+        text_height = frame.surfaces().text().measure_height(
+            state.error_message, style, text_width);
+    }
+
+    // The footer stays pinned to the panel's bottom edge and the message
+    // scrolls above it, so a message longer than the viewport never pushes the
+    // OK button off screen.
+    const rect text_area{
+        .x = content.x,
+        .y = content.y,
+        .w = content.w,
+        .h = std::max(0.0F, content.bottom() -
+                                engine::ui::theme::modal_footer_height -
+                                modal_buttons_gap - content.y),
+    };
+
+    if (engine::ui::widget_detail::scrolls(text_area, text_height)) {
+        text_width = engine::ui::widget_detail::scroll_content_width(
+            text_area, text_height);
+
+        text_height = frame.surfaces().text().measure_height(
+            state.error_message, style, text_width);
+    }
+
+    const engine::ui::widget_id scroll_id = widget_key("overlay-error-text");
+
+    const float offset =
+        frame.scrolling().scroll_area(scroll_id, text_area, text_height);
+
+    frame.surfaces().text().draw(frame.surfaces().draw(), state.error_message,
+                                 {
+                                     .x = text_area.x,
+                                     .y = text_area.y - offset,
+                                     .w = text_width,
+                                     .h = text_height,
+                                 },
+                                 style);
+
+    frame.scrolling().scroll_area_end(
+        scroll_id, text_area, {.content_height = text_height, .offset = offset},
+        alpha);
+}
+
+void overlay_local::draw_error_button(core::game &game, frame &frame,
+                                      const rect &content, bool interactive,
+                                      float alpha) {
+    const rect button_box{
+        .x = content.x,
+        .y = content.bottom() - engine::ui::theme::modal_footer_height,
+        .w = content.w,
+        .h = engine::ui::theme::modal_footer_height,
+    };
+
+    engine::ui::button_style button;
+    button.alpha = alpha;
+    interactivity_scope scope(frame, true);
+
+    const bool activated =
+        frame.buttons().button(widget_key("import-ok"), button_box,
+                               engine::i18n::tr(engine::i18n::key::commonOk),
+                               button) ||
+        (interactive && (enter_pressed(frame) || escape_pressed(frame)));
+
+    if (activated) {
+        game.dialogs().set_error_open(false);
+    }
+}
+
+void overlay_local::draw_error(core::game &game, overlay_state &state,
+                               bool interactive) {
+    frame &frame = game.ui()->frame();
+    const float inset = dialog_padding + engine::ui::theme::stroke;
     const float footer_height = engine::ui::theme::modal_footer_height;
 
-    const float probe_width = std::max(
-        1.0F, std::min(panel_width, static_cast<float>(frame.dp_width) -
-                                        (modal_margin * 2.0F)) -
-                  (inset * 2.0F));
+    const float probe_width =
+        std::max(1.0F, std::min(panel_width,
+                                static_cast<float>(frame.metrics().dp_width()) -
+                                    (modal_margin * 2.0F)) -
+                           (inset * 2.0F));
 
     text_style style = engine::ui::make_text_style(
         engine::ui::theme::body_size,
@@ -168,11 +273,10 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
         text_align::Left, modal_text_line);
 
     style.wrap = true;
-
     float text_width = probe_width;
 
-    float text_height =
-        frame.text->measure_height(state.error_message, style, text_width);
+    float text_height = frame.surfaces().text().measure_height(
+        state.error_message, style, text_width);
 
     const float body = text_height + modal_buttons_gap + footer_height;
 
@@ -188,120 +292,62 @@ void draw_error(core::state &game, overlay_state &state, bool interactive) {
     const float alpha = shell.alpha();
     const rect content = shell.content();
 
-    if (content.w != text_width) {
-        text_width = std::max(1.0F, content.w);
+    draw_error_text(frame, state, content, style, text_width, text_height,
+                    alpha);
 
-        text_height =
-            frame.text->measure_height(state.error_message, style, text_width);
-    }
-
-    // The footer stays pinned to the panel's bottom edge and the message
-    // scrolls above it, so a message longer than the viewport never pushes the
-    // OK button off screen.
-    const rect text_area{
-        .x = content.x,
-        .y = content.y,
-        .w = content.w,
-        .h = std::max(0.0F, content.bottom() - footer_height -
-                                modal_buttons_gap - content.y),
-    };
-
-    if (engine::ui::widget_detail::scrolls(text_area, text_height)) {
-        text_width = engine::ui::widget_detail::scroll_content_width(
-            text_area, text_height);
-
-        text_height =
-            frame.text->measure_height(state.error_message, style, text_width);
-    }
-
-    const engine::ui::widget_id scroll_id = widget_key("overlay-error-text");
-
-    const float offset =
-        engine::ui::scroll_area(frame, scroll_id, text_area, text_height);
-
-    frame.text->draw(*frame.draw, state.error_message,
-                     {
-                         .x = text_area.x,
-                         .y = text_area.y - offset,
-                         .w = text_width,
-                         .h = text_height,
-                     },
-                     style);
-
-    engine::ui::scroll_area_end(
-        frame, scroll_id, text_area,
-        {.content_height = text_height, .offset = offset}, alpha);
-
-    const rect button_box{
-        .x = content.x,
-        .y = content.bottom() - footer_height,
-        .w = content.w,
-        .h = footer_height,
-    };
-
-    engine::ui::button_style button;
-    button.alpha = alpha;
-
-    interactivity_scope scope(frame, true);
-
-    const bool activated =
-        engine::ui::button(frame, widget_key("import-ok"), button_box,
-                           engine::i18n::tr(engine::i18n::key::commonOk),
-                           button) ||
-        (interactive && (enter_pressed(frame) || escape_pressed(frame)));
-
-    if (activated) {
-        game.error_open = false;
-    }
+    draw_error_button(game, frame, content, interactive, alpha);
 }
 } // namespace
 
-bool overlay_blocking(const core::state &game) {
+bool overlay_blocking(const core::game &game) {
     // A dialog that is still fading out keeps the screen below non-interactive
     // too, or a click would pass through the translucent panel.
-    if (game.overlays != nullptr &&
-        (game.overlays->busy.visible() || game.overlays->error.visible())) {
+    if (game.overlays() != nullptr &&
+        (game.overlays()->busy.visible() || game.overlays()->error.visible())) {
         return true;
     }
 
-    return game.import_job != nullptr || game.package_busy ||
-           game.package_export_busy || game.error_open ||
-           (game.script_view != nullptr &&
-            game.script_view->video_export.job != nullptr);
+    return game.import_job() != nullptr || game.packages().busy() ||
+           game.packages().export_busy() || game.dialogs().error_open() ||
+           (game.script_view() != nullptr &&
+            game.script_view()->video_export.job != nullptr);
 }
 
-void draw_overlays(core::state &game) {
-    if (game.overlays == nullptr) {
-        game.overlays = std::make_unique<overlay_state>();
+void ui::screen_host::draw_overlays() const {
+    core::game &game = owner();
+
+    if (game.overlays() == nullptr) {
+        game.overlays_slot() = std::make_unique<overlay_state>();
     }
 
-    overlay_state &state = *game.overlays;
+    overlay_state &state = *game.overlays();
 
-    frame_state &frame = game.ui->frame();
+    frame &frame = game.ui()->frame();
 
-    frame.readouts.emplace_back([&game, &state] { draw_hud(game, state); });
+    frame.deferred().queue_readout(
+        [&game, &state] { overlay_local::draw_hud(game, state); });
 
-    if (game.menu_background != nullptr &&
-        game.current_screen != core::screen::Replay) {
-        frame.readouts.emplace_back([&game] {
-            draw_menu_subtitle(game.ui->frame(),
-                               game.menu_background->subtitle());
+    if (game.backdrop().current() != nullptr &&
+        game.screens().current_screen() != core::screen::Replay) {
+        frame.deferred().queue_readout([&game] {
+            menu_background_subtitle_helpers::draw_menu_subtitle(
+                game.ui()->frame(), game.backdrop().current()->subtitle());
         });
     }
 
-    const bool busy = game.import_job != nullptr || game.package_busy ||
-                      game.package_export_busy;
+    const bool busy = game.import_job() != nullptr || game.packages().busy() ||
+                      game.packages().export_busy();
 
-    const bool error = !busy && game.error_open;
+    const bool error = !busy && game.dialogs().error_open();
 
-    latch_busy_kind(state, busy, game.package_export_busy);
+    state_helpers::latch_busy_kind(state, busy, game.packages().export_busy());
 
     state.busy.sync(busy);
     state.error.sync(error);
-    advance_fade(frame, state.busy);
-    advance_fade(frame, state.error);
+    screen_helpers::advance_fade(frame, state.busy);
+    screen_helpers::advance_fade(frame, state.error);
 
-    if (error_dialog_idle(game.error_open, state.error)) {
+    if (error_dialog_idle(game.dialogs().error_open(), state.error)) {
         state.error_title.clear();
         state.error_message.clear();
 
@@ -311,98 +357,23 @@ void draw_overlays(core::state &game) {
             state.error_message = std::move(state.error_queue.front().message);
 
             state.error_queue.erase(state.error_queue.begin());
-            game.error_open = true;
+            game.dialogs().set_error_open(true);
         }
     }
 
     if (state.busy.visible()) {
-        frame.popups.emplace_back([&game, &state] { draw_busy(game, state); });
+        frame.deferred().queue_popup(
+            [&game, &state] { overlay_local::draw_busy(game, state); });
     } else if (state.error.visible()) {
-        frame.popups.emplace_back([&game, &state, interactive = error] {
-            draw_error(game, state, interactive);
+        frame.deferred().queue_popup([&game, &state, interactive = error] {
+            overlay_local::draw_error(game, state, interactive);
         });
     }
 
-    if (game.script_view != nullptr &&
-        game.script_view->video_export.job != nullptr) {
-        frame.popups.emplace_back(
-            [&game] { script_export::draw_progress(game); });
-    }
-}
-
-void clear_departed_screen_dialogs(core::state &game) {
-    game.return_menu_confirm_open = false;
-    game.return_menu_confirm_alpha = 0.0F;
-
-    game.delete_confirm_open = false;
-    game.delete_type = core::delete_kind::None;
-    game.delete_index = 0;
-
-    if (game.package_modal_active == core::package_modal::Message ||
-        game.package_modal_active == core::package_modal::Import) {
-        core::close_package_modal(game);
-    }
-
-    if (game.package_modal_active == core::package_modal::None) {
-        game.package_message.clear();
-        game.package_overwrite_text.clear();
-    }
-
-    const auto reset_dialog = [](fade &value) { value.reset(); };
-
-    if (game.editor_view != nullptr) {
-        card_list_state &view = *game.editor_view;
-
-        reset_dialog(view.delete_modal);
-        reset_dialog(view.import_modal);
-        reset_dialog(view.overwrite_modal);
-        reset_dialog(view.message_modal);
-
-        view.import_text.clear();
-        view.overwrite_text.clear();
-        view.message_text.clear();
-    }
-
-    if (game.character_view != nullptr) {
-        character_state &view = *game.character_view;
-
-        reset_dialog(view.expression_modal);
-        reset_dialog(view.terms_modal);
-        reset_dialog(view.delete_modal);
-        reset_dialog(view.package_message_modal);
-
-        view.package_message_text.clear();
-    }
-
-    if (game.map_view != nullptr) {
-        map_state &view = *game.map_view;
-
-        reset_dialog(view.context_menu);
-        reset_dialog(view.delete_modal);
-        reset_dialog(view.music_modal);
-        reset_dialog(view.package_message_modal);
-
-        view.package_message_text.clear();
-    }
-
-    if (game.scene_view != nullptr) {
-        reset_dialog(game.scene_view->adjacent_modal);
-    }
-
-    if (game.join_view != nullptr) {
-        join_state &view = *game.join_view;
-
-        reset_dialog(view.add_modal);
-        reset_dialog(view.delete_modal);
-
-        view.add_error.clear();
-        view.add_address.clear();
-        view.add_focus = false;
-        view.delete_text.clear();
-        view.refreshed = false;
-        view.leave_pending = false;
-        view.click_timer = 0.0F;
-        view.click_index = std::nullopt;
+    if (game.script_view() != nullptr &&
+        game.script_view()->video_export.job != nullptr) {
+        frame.deferred().queue_popup(
+            [&game] { game.script_work_ui().draw_progress(); });
     }
 }
 } // namespace manotete::game::ui

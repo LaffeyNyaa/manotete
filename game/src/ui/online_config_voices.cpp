@@ -15,8 +15,22 @@
 #include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/online/dashscope.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/ui/error_report.h"
+#include "manotete/game/ui/lobby_host.h"
+#include "manotete/game/ui/screen_host.h"
+
+namespace manotete::game::ui::online_config_fields::voices_detail {
+namespace {
+struct voice_call;
+struct online_config_voices_local {
+
+    static void submit_voice_job(core::game &game,
+                                 online_config_fields::voices value,
+                                 voice_call call, std::string_view failure_key);
+};
+} // namespace
+} // namespace manotete::game::ui::online_config_fields::voices_detail
 
 namespace manotete::game::ui::online_config_fields::voices_detail {
 namespace i18n = engine::i18n;
@@ -40,6 +54,11 @@ struct voice_call {
 /// Handoffs between a finished voice worker and the screen that queued it; the
 /// worker runs on a background task, so the queue needs its own lock.
 struct voice_completion_queue {
+    static voice_completion_queue &instance() {
+        static voice_completion_queue instance;
+        return instance;
+    }
+
     void post(voice_completion completion) {
         const std::scoped_lock lock(mutex);
         completions.push_back(std::move(completion));
@@ -68,13 +87,8 @@ struct voice_completion_queue {
     std::vector<voice_completion> completions;
 };
 
-voice_completion_queue &completion_queue() {
-    static voice_completion_queue instance;
-    return instance;
-}
-
 void post_completion(voice_completion completion) {
-    completion_queue().post(std::move(completion));
+    voice_completion_queue::instance().post(std::move(completion));
 }
 
 void run_voice_job(const voice_call &call) {
@@ -117,8 +131,9 @@ void run_voice_job(const voice_call &call) {
     post_completion(std::move(completion));
 }
 
-void submit_voice_job(core::state &game, voices value, voice_call call,
-                      std::string_view failure_key) {
+void online_config_voices_local::submit_voice_job(
+    core::game &game, voices value, voice_call call,
+    std::string_view failure_key) {
     auto job = std::make_unique<online_voice_job>();
 
     job->api_key = std::move(call.api_key);
@@ -138,7 +153,7 @@ void submit_voice_job(core::state &game, voices value, voice_call call,
     pending->delete_operation = call.delete_operation;
     pending->delete_all_operation = call.delete_all_operation;
 
-    engine::core::task_pool *pool = game.online_tasks.get();
+    engine::core::task_pool *pool = game.online_tasks();
 
     // The job joins the busy list only after the task was queued, so an
     // allocation that fails above or a queue that refuses the task never
@@ -159,61 +174,86 @@ void submit_voice_job(core::state &game, voices value, voice_call call,
                                    },
                                .discard = [] {},
                            })) {
-        show_error(game, failure_key);
+        game.lobby_ui().show_error(failure_key);
         return;
     }
 
     value.jobs->push_back(std::move(job));
 }
 } // namespace
+} // namespace manotete::game::ui::online_config_fields::voices_detail
 
-void queue_list(core::state &game, voices value) {
-    submit_voice_job(game, value,
-                     {
-                         .api_key = (*value.api_key),
-                         .voice_id = "",
-                         .delete_operation = false,
-                         .delete_all_operation = false,
-                         .screen = value.screen,
-                         .session = value.session,
-                     },
-                     i18n::key::roomClonedVoiceListFailed);
+namespace manotete::game::ui {
+void lobby_host::queue_list(online_config_fields::voices value) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::online_config_fields::voices_detail;
+
+    online_config_voices_local::submit_voice_job(
+        game, value,
+        {
+            .api_key = (*value.api_key),
+            .voice_id = "",
+            .delete_operation = false,
+            .delete_all_operation = false,
+            .screen = value.screen,
+            .session = value.session,
+        },
+        i18n::key::roomClonedVoiceListFailed);
 }
+} // namespace manotete::game::ui
 
-void queue_delete(core::state &game, voices value,
-                  const std::string &voice_id) {
-    submit_voice_job(game, value,
-                     {
-                         .api_key = (*value.api_key),
-                         .voice_id = voice_id,
-                         .delete_operation = true,
-                         .delete_all_operation = false,
-                         .screen = value.screen,
-                         .session = value.session,
-                     },
-                     i18n::key::roomClonedVoiceDeleteFailed);
+namespace manotete::game::ui {
+void lobby_host::queue_delete(online_config_fields::voices value,
+                              const std::string &voice_id) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::online_config_fields::voices_detail;
+
+    online_config_voices_local::submit_voice_job(
+        game, value,
+        {
+            .api_key = (*value.api_key),
+            .voice_id = voice_id,
+            .delete_operation = true,
+            .delete_all_operation = false,
+            .screen = value.screen,
+            .session = value.session,
+        },
+        i18n::key::roomClonedVoiceDeleteFailed);
 }
+} // namespace manotete::game::ui
 
-void queue_delete_all(core::state &game, voices value) {
-    submit_voice_job(game, value,
-                     {
-                         .api_key = (*value.api_key),
-                         .voice_id = "",
-                         .delete_operation = true,
-                         .delete_all_operation = true,
-                         .screen = value.screen,
-                         .session = value.session,
-                     },
-                     i18n::key::roomClonedVoiceDeleteFailed);
+namespace manotete::game::ui {
+void lobby_host::queue_delete_all(online_config_fields::voices value) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::online_config_fields::voices_detail;
+
+    online_config_voices_local::submit_voice_job(
+        game, value,
+        {
+            .api_key = (*value.api_key),
+            .voice_id = "",
+            .delete_operation = true,
+            .delete_all_operation = true,
+            .screen = value.screen,
+            .session = value.session,
+        },
+        i18n::key::roomClonedVoiceDeleteFailed);
 }
+} // namespace manotete::game::ui
 
-void show_error(core::state &game, std::string_view key) {
-    ::manotete::game::ui::show_error(
-        game, std::string(i18n::tr(i18n::key::errVoiceOperation)),
+namespace manotete::game::ui {
+void lobby_host::show_error(std::string_view key) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::online_config_fields::voices_detail;
+
+    game.screens_ui().show_error(
+        std::string(i18n::tr(i18n::key::errVoiceOperation)),
         std::string(i18n::tr(key)));
 }
+} // namespace manotete::game::ui
 
+namespace manotete::game::ui::online_config_fields::voices_detail {
 std::vector<voice_completion> take_completions(std::string_view screen) {
-    return completion_queue().take(screen);
+    return voice_completion_queue::instance().take(screen);
 }
 } // namespace manotete::game::ui::online_config_fields::voices_detail

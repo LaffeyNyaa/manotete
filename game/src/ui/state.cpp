@@ -24,7 +24,8 @@ bool error_dialog_idle(bool open, const fade &error) {
 
 bool dialog_released(const fade &value) { return value.released(); }
 
-void latch_busy_kind(overlay_state &state, bool busy, bool exporting) {
+void state_helpers::latch_busy_kind(overlay_state &state, bool busy,
+                                    bool exporting) {
     if (!busy) {
         state.busy_open = false;
         return;

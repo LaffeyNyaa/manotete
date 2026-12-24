@@ -24,7 +24,8 @@ constexpr float splash_fade_in_speed = 6.0F;
 constexpr float splash_fade_out_speed = 4.0F;
 } // namespace
 
-void advance_splash_fade(float &alpha, float delta_time, bool shown) {
+void splash_screen::advance_splash_fade(float &alpha, float delta_time,
+                                        bool shown) {
     const float target = shown ? 1.0F : 0.0F;
     const float speed = shown ? splash_fade_in_speed : splash_fade_out_speed;
     const float step = delta_time * speed;
@@ -36,9 +37,9 @@ void advance_splash_fade(float &alpha, float delta_time, bool shown) {
     }
 }
 
-void draw_splash_screen(draw_list &draw, text_engine &text,
-                        const rect &viewport, float alpha, splash_phase phase,
-                        float progress) {
+void splash_screen::draw_splash_screen(draw_list &draw, text_engine &text,
+                                       const rect &viewport, float alpha,
+                                       splash_phase phase, float progress) {
     const float fraction = std::clamp(progress, 0.0F, 1.0F);
 
     draw.fill(viewport, theme::backdrop);
@@ -95,18 +96,21 @@ void draw_splash_screen(draw_list &draw, text_engine &text,
     bar.text = theme::body_text.scaled_alpha(alpha);
     bar.round_percent = false;
 
-    widget_detail::draw_progress_bar(draw, text, track, fraction, bar);
+    widget_detail::progress_draw::draw_progress_bar(draw, text, track, fraction,
+                                                    bar);
 }
 
 std::vector<std::uint32_t> splash_codepoints() {
     std::vector<std::uint32_t> splash =
-        i18n::codepoints_of(i18n::tr(i18n::key::migrateFromOldVersion));
+        i18n::locale::codepoints_of(i18n::tr(i18n::key::migrateFromOldVersion));
 
-    std::ranges::copy(i18n::codepoints_of(i18n::tr(i18n::key::shaderCompiling)),
-                      std::back_inserter(splash));
+    std::ranges::copy(
+        i18n::locale::codepoints_of(i18n::tr(i18n::key::shaderCompiling)),
+        std::back_inserter(splash));
 
-    std::ranges::copy(i18n::codepoints_of(i18n::tr(i18n::key::fontBaking)),
-                      std::back_inserter(splash));
+    std::ranges::copy(
+        i18n::locale::codepoints_of(i18n::tr(i18n::key::fontBaking)),
+        std::back_inserter(splash));
 
     std::ranges::copy(std::views::iota(static_cast<std::uint32_t>('0'),
                                        static_cast<std::uint32_t>('9') + 1U),

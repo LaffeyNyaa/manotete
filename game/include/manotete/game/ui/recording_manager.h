@@ -10,7 +10,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::core {
-struct state;
+class game;
 }
 
 namespace manotete::game::ui {
@@ -77,13 +77,6 @@ struct recording_manager_state {
     /// The selected row is scrolled back into view on this frame.
     bool reveal_selection = true;
 };
-
-/// Enters the recording manager, releasing whatever screen state it still
-/// holds and starting a fresh background scan.
-void enter_recording_manager(core::state &game);
-
-/// Draws the recording manager screen.
-void draw_recording_manager(core::state &game);
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_RECORDING_MANAGER_H

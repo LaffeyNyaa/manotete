@@ -11,8 +11,6 @@
 #include "manotete/engine/media/audio.h"
 
 namespace manotete::engine::media::audio_detail {
-struct audio_state;
-
 inline constexpr std::size_t music_ring_frames = 65536;
 
 /// Decoded music shared by its decode thread and the mix callback; the
@@ -42,7 +40,7 @@ struct music_playback {
 
 /// A track that waits for the outgoing one to fade out, or the stop that waits
 /// for it to fade out and release. Only the mix callback can see the envelope
-/// reach silence, so it performs that swap while holding `state.lock`; the
+/// reach silence, so it performs that swap while holding the audio lock; the
 /// main thread therefore never waits on the audio clock, and no thread copies
 /// or replaces a stream while the mix is reading it.
 struct music_request {
@@ -60,36 +58,6 @@ struct music_fade {
     float target = 0.0F;
     float step = 0.0F;
 };
-
-/// Mixes the current music track into an interleaved stereo buffer; the caller
-/// holds the lock. This is also where a deferred switch or stop runs, because
-/// the fade it waits for only advances inside the mix.
-void mix_music(audio_state &state, float *buffer, std::size_t frames);
-
-void set_music_volume(audio_state &state, float volume);
-
-/// Replaces the background track, fading the previous one out first and the
-/// new one in. A track that already plays with the same loop flag is left
-/// untouched.
-void play_music(audio_state &state, const std::string &path, float gain,
-                bool loop, float fade_seconds = music_fade_seconds);
-
-/// Fades the background track out and releases it, without latching the
-/// natural end of the track.
-void stop_music(audio_state &state, float fade_seconds = music_fade_seconds);
-
-void set_music_loop(audio_state &state, bool loop);
-
-/// True while a track is audible or waiting to fade in; a deliberate stop, a
-/// finished track and a failed decode report false. Reads the mixer state under
-/// its lock, so the mix callback may swap streams while a caller polls.
-bool music_active(audio_state &state);
-
-/// Returns and clears the end-of-track latch set by the mix callback.
-bool take_music_ended(audio_state &state);
-
-/// Returns and clears the decode-failure latch set by the mix callback.
-bool take_music_failed(audio_state &state);
 } // namespace manotete::engine::media::audio_detail
 
 #endif // MANOTETE_ENGINE_MEDIA_AUDIO_MUSIC_H

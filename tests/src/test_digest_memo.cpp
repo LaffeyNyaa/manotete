@@ -72,7 +72,7 @@ TEST_CASE("digest memos survive their own file format", "[digest_memo]") {
         const auto model =
             file::join({.directory = temp.path(), .name = "model.gguf"});
 
-        REQUIRE(file::write(model, "first content", 13));
+        REQUIRE(file::file_io::write(model, "first content", 13));
 
         const auto memo_path = file::join(
             {.directory = directory, .name = digest_memo_file_name(model)});
@@ -80,29 +80,31 @@ TEST_CASE("digest memos survive their own file format", "[digest_memo]") {
         {
             digest_memo memo(directory);
             REQUIRE(memo.digest(model) == digest_of("first content"));
-            REQUIRE(file::exists(memo_path));
+            REQUIRE(file::file_io::exists(memo_path));
         }
 
         auto trusted = entry_of("remembered");
-        trusted.size = file::size(model).value_or(0);
-        trusted.modified = file::modified(model).value_or(0);
+        trusted.size = file::file_io::size(model).value_or(0);
+        trusted.modified = file::file_io::modified(model).value_or(0);
         const auto encoded = digest_memo_encode(trusted);
-        REQUIRE(file::write(memo_path, encoded.data(), encoded.size()));
+
+        REQUIRE(
+            file::file_io::write(memo_path, encoded.data(), encoded.size()));
 
         digest_memo reloaded(directory);
         REQUIRE(reloaded.digest(model) == digest_of("remembered"));
 
         const std::string_view longer = "a much longer content";
-        REQUIRE(file::write(model, longer.data(), longer.size()));
+        REQUIRE(file::file_io::write(model, longer.data(), longer.size()));
         digest_memo resized(directory);
         REQUIRE(resized.digest(model) == digest_of("a much longer content"));
 
         const std::string_view junk = "not a digest memo";
-        REQUIRE(file::write(memo_path, junk.data(), junk.size()));
+        REQUIRE(file::file_io::write(memo_path, junk.data(), junk.size()));
         digest_memo repaired(directory);
         REQUIRE(repaired.digest(model) == digest_of("a much longer content"));
 
-        const auto rewritten = file::read(memo_path);
+        const auto rewritten = file::file_io::read(memo_path);
 
         REQUIRE(
             digest_memo_decode(rewritten.data(), rewritten.size()).has_value());

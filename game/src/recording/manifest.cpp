@@ -1,60 +1,42 @@
 #include "manotete/game/recording/manifest.h"
 
 #include <cstdint>
-#include <exception>
-#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 
 #include <nlohmann/json.hpp>
 
-#include "manotete/engine/platform/file.h"
 #include "manotete/game/recording/json_fields.h"
+#include "manotete/game/recording/package_json_io.h"
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recording_io.h"
 
 namespace manotete::game::recording {
+using recorder_detail::recorder_io;
 namespace {
-namespace fs = std::filesystem;
-namespace fields = json_fields;
+using fields = json_fields;
 
 using json = nlohmann::ordered_json;
-using recorder_detail::fail;
 } // namespace
 
-bool read_manifest(const std::string &directory, manifest &out,
-                   std::string &error) {
+bool manifest_io::read_manifest(const std::string &directory, manifest &out,
+                                std::string &error) {
     error.clear();
 
-    const std::string path = engine::platform::file::join(
-        {.directory = directory, .name = manifest_name});
+    package_json_io io;
+    json root;
 
-    if (!engine::platform::file::exists(path)) {
-        return fail(error, engine::i18n::key::packageErrorOpen);
-    }
-
-    std::string text;
-
-    try {
-        text = engine::platform::file::read_text(path);
-    } catch (const std::exception &) {
-        return fail(error, engine::i18n::key::packageErrorOpen);
-    }
-
-    const json root = json::parse(text, nullptr, false);
-
-    if (root.is_discarded() || !root.is_object()) {
-        return fail(error, engine::i18n::key::packageErrorFormat);
+    if (!io.read_json(directory, manifest_name, root, &error)) {
+        return false;
     }
 
     std::int64_t version = 0;
 
     if (!fields::required_integer(root, "format_version", version) ||
         !format_version_supported(static_cast<int>(version))) {
-        return fail(error, engine::i18n::key::packageErrorFormat);
+        return recorder_io::fail(error, engine::i18n::key::packageErrorFormat);
     }
 
     manifest result;
@@ -75,11 +57,11 @@ bool read_manifest(const std::string &directory, manifest &out,
         !fields::required_boolean(root, "voice_synthesis",
                                   result.voice_synthesis) ||
         !fields::required_boolean(root, "recovered", result.recovered)) {
-        return fail(error, engine::i18n::key::packageErrorFormat);
+        return recorder_io::fail(error, engine::i18n::key::packageErrorFormat);
     }
 
     if (duration_ms < 0) {
-        return fail(error, engine::i18n::key::packageErrorFormat);
+        return recorder_io::fail(error, engine::i18n::key::packageErrorFormat);
     }
 
     result.format_version = static_cast<int>(version);
@@ -91,25 +73,12 @@ bool read_manifest(const std::string &directory, manifest &out,
     return true;
 }
 
-std::optional<int> manifest_format_version(const std::string &directory) {
-    const std::string path = engine::platform::file::join(
-        {.directory = directory, .name = manifest_name});
+std::optional<int>
+manifest_io::manifest_format_version(const std::string &directory) {
+    package_json_io io;
+    json root;
 
-    if (!engine::platform::file::exists(path)) {
-        return std::nullopt;
-    }
-
-    std::string text;
-
-    try {
-        text = engine::platform::file::read_text(path);
-    } catch (const std::exception &) {
-        return std::nullopt;
-    }
-
-    const json root = json::parse(text, nullptr, false);
-
-    if (root.is_discarded() || !root.is_object()) {
+    if (!io.read_json(directory, manifest_name, root, nullptr)) {
         return std::nullopt;
     }
 
@@ -122,8 +91,8 @@ std::optional<int> manifest_format_version(const std::string &directory) {
     return static_cast<int>(version);
 }
 
-bool write_manifest(const std::string &directory, const manifest &value,
-                    std::string &error) {
+bool manifest_io::write_manifest(const std::string &directory,
+                                 const manifest &value, std::string &error) {
     error.clear();
 
     json root;
@@ -140,24 +109,7 @@ bool write_manifest(const std::string &directory, const manifest &value,
     root.update({{"voice_synthesis", value.voice_synthesis}});
     root.update({{"recovered", value.recovered}});
 
-    std::error_code code;
-
-    fs::create_directories(engine::platform::file::native_path(directory),
-                           code);
-
-    if (code) {
-        return fail(error, engine::i18n::key::packageErrorSave);
-    }
-
-    const std::string path = engine::platform::file::join(
-        {.directory = directory, .name = manifest_name});
-
-    try {
-        engine::platform::file::write_atomic_text(path, root.dump(2));
-    } catch (const std::exception &) {
-        return fail(error, engine::i18n::key::packageErrorSave);
-    }
-
-    return true;
+    package_json_io io;
+    return io.write_json(directory, manifest_name, root, &error);
 }
 } // namespace manotete::game::recording

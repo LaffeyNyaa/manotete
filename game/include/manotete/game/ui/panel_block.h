@@ -5,7 +5,7 @@
 #include <memory>
 
 namespace manotete::engine::ui {
-struct frame_state;
+class frame;
 struct rect;
 } // namespace manotete::engine::ui
 
@@ -14,7 +14,7 @@ namespace manotete::game::ui {
 /// rest of the screen still reacts, so an outside press can close it.
 class panel_block {
   public:
-    explicit panel_block(engine::ui::frame_state &frame);
+    explicit panel_block(engine::ui::frame &frame);
     ~panel_block();
 
     panel_block(const panel_block &) = delete;

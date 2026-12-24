@@ -1,4 +1,5 @@
 {
+  "aboutCppBase64": "cpp-base64",
   "aboutCurl": "libcurl",
   "aboutEnet": "ENet",
   "aboutFreetype": "FreeType",
@@ -9,6 +10,7 @@
   "aboutOcticons": "Octicons",
   "aboutOgg": "libogg",
   "aboutOpenssl": "OpenSSL",
+  "aboutPicosha2": "PicoSHA2",
   "aboutSdl": "SDL 3",
   "aboutSourceOffer": "Source Offer",
   "aboutStb": "stb",

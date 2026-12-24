@@ -130,7 +130,7 @@ struct library::impl {
 
         const bool submitted = submit_job(job, [job] {
             try {
-                job->entries = scan_root(job->root);
+                job->entries = library_ops::scan_root(job->root);
             } catch (const std::exception &error) {
                 job->ok = false;
 
@@ -167,7 +167,7 @@ struct library::impl {
 
         const bool submitted = submit_job(job, [job] {
             try {
-                run_mutation(job->root, *job);
+                library_ops::run_mutation(job->root, *job);
             } catch (const std::exception &error) {
                 job->ok = false;
                 job->error = fallback_message(job->type);

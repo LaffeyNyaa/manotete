@@ -16,14 +16,14 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
 
-namespace manotete::game::net::server_detail {
-void handle_broadcast(server_state &state, server_peer &peer,
-                      const message_broadcast &broadcast) {
+namespace manotete::game::net {
+void server_state::handle_broadcast(server_peer &peer,
+                                    const message_broadcast &payload) {
     if (!peer.ingame || !peer.admin) {
         return;
     }
 
-    const std::string text{wire_text(broadcast.text)};
+    const std::string text{wire_text(payload.text)};
 
     if (text.empty()) {
         return;
@@ -35,7 +35,7 @@ void handle_broadcast(server_state &state, server_peer &peer,
         message_chat_rejected rejected{};
         rejected.reason = static_cast<std::uint32_t>(review.category);
 
-        state.send(peer.id, msg::ChatRejected, &rejected, sizeof(rejected));
+        send(peer.id, msg::ChatRejected, &rejected, sizeof(rejected));
 
         engine::core::log_warning(engine::i18n::key::logBroadcastBlocked);
 
@@ -44,16 +44,16 @@ void handle_broadcast(server_state &state, server_peer &peer,
 
     message_broadcast message{};
     wire_copy(message.text, text);
-    state.broadcast(msg::Broadcast, &message, sizeof(message), true);
+    broadcast(msg::Broadcast, &message, sizeof(message), true);
 
     // A broadcast is a room-wide utterance: it ignores every scene's existing
     // cooldown, yet opens the same one everywhere, so each scene can reject
     // the utterance that would immediately follow it.
     const std::uint64_t now = SDL_GetTicks();
 
-    std::ranges::fill(state.cooldown_until, now + server_chat_cooldown_ms);
+    std::ranges::fill(cooldown_until(), now + server_chat_cooldown_ms);
 
-    if (const data::map *map_data = server_map(state); map_data != nullptr) {
+    if (const data::map *map_data = server_map(); map_data != nullptr) {
         const std::size_t scene_count =
             std::min<std::size_t>(map_data->scenes.size(), max_scenes);
 
@@ -71,12 +71,12 @@ void handle_broadcast(server_state &state, server_peer &peer,
         }
 
         std::vector<std::uint8_t> packet;
-        encode_cooldown_batch(cooldowns, packet);
-        state.broadcast(msg::Cooldown, packet.data(), packet.size(), true);
+        protocol_wire::encode_cooldown_batch(cooldowns, packet);
+        broadcast(msg::Cooldown, packet.data(), packet.size(), true);
     }
 
-    bot_hear_broadcast(state, text);
+    bot_hear_broadcast(text);
 
     engine::core::log_info(engine::i18n::key::logBroadcastSent, text.c_str());
 }
-} // namespace manotete::game::net::server_detail
+} // namespace manotete::game::net

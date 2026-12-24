@@ -49,7 +49,29 @@ bool path_clears_cards(const std::vector<link_anchor> &points,
         });
 }
 
-void append_anchor(link_route &route, const link_anchor &point) {
+/// Frame-drawing and state-mutating helpers for the map link detour module.
+struct map_link_detour_local {
+    static void append_anchor(link_route &route, const link_anchor &point);
+
+    static void append_detour(link_route &route,
+                              const std::vector<link_anchor> &path);
+
+    static bool apply_hop(link_route &route, std::vector<link_anchor> &original,
+                          std::size_t i, const link_anchor &start,
+                          const link_anchor &end, float shift,
+                          std::span<const link_card> hit,
+                          const std::vector<link_card> &obstacles);
+
+    static bool corner_route(link_route &route,
+                             const std::vector<link_anchor> &original,
+                             std::size_t i, const link_anchor &start,
+                             const link_anchor &end,
+                             std::span<const link_card> hit,
+                             const std::vector<link_card> &obstacles);
+};
+
+void map_link_detour_local::append_anchor(link_route &route,
+                                          const link_anchor &point) {
     if (route.points.back().x == point.x && route.points.back().y == point.y) {
         return;
     }
@@ -76,6 +98,13 @@ void append_anchor(link_route &route, const link_anchor &point) {
 }
 
 /// A card can cover the bend itself, so both legs must detour as one path.
+/// @param start Starting position or index, inclusive.
+/// @param corner Read-only link_anchor borrowed for the call.
+/// @param finish Read-only link_anchor borrowed for the call.
+/// @param hit Cards a segment crosses, used to compute detours.
+/// @param obstacles Boxes a route must clear.
+/// @return The requested value, or nullopt when none is available.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::optional<std::vector<link_anchor>>
 detour_corner(const link_anchor &start, const link_anchor &corner,
               const link_anchor &finish, std::span<const link_card> hit,
@@ -143,6 +172,11 @@ detour_corner(const link_anchor &start, const link_anchor &corner,
 }
 
 /// The cards a detour must respect: everything visible except the endpoints.
+/// @param cards Laid-out link cards whose boxes are considered.
+/// @param from Starting position or state of the transition.
+/// @param to Ending position or state of the transition.
+/// @return The resulting collection, empty when there is nothing to report.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<link_card> route_obstacles(const std::vector<link_card> &cards,
                                        std::size_t from, std::size_t to) {
     std::vector<link_card> obstacles;
@@ -158,7 +192,9 @@ std::vector<link_card> route_obstacles(const std::vector<link_card> &cards,
     return obstacles;
 }
 
-/// Moves an anchor along the segment axis by a signed amount.
+/// @param anchor Read-only link_anchor borrowed for the call.
+/// @param horizontal True along the horizontal axis, false along the vertical.
+/// @param amount Signed offset along the segment axis.
 link_anchor slid(const link_anchor &anchor, bool horizontal, float amount) {
     link_anchor value = anchor;
 
@@ -172,6 +208,10 @@ link_anchor slid(const link_anchor &anchor, bool horizontal, float amount) {
 }
 
 /// The side-clearing offsets around the cards a segment hits.
+/// @param hit Cards a segment crosses, used to compute detours.
+/// @param horizontal True along the horizontal axis, false along the vertical.
+/// @return The resulting collection, empty when there is nothing to report.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<float> detour_offsets(const std::vector<link_card> &hit,
                                   bool horizontal) {
     std::vector<float> offsets;
@@ -190,6 +230,13 @@ std::vector<float> detour_offsets(const std::vector<link_card> &hit,
 }
 
 /// The nearest four-point detour across `offset` that clears every card.
+/// @param start Starting position or index, inclusive.
+/// @param finish Read-only link_anchor borrowed for the call.
+/// @param horizontal True along the horizontal axis, false along the vertical.
+/// @param offsets Read-only std::vector<float> borrowed for the call.
+/// @param obstacles Boxes a route must clear.
+/// @return The requested value, or nullopt when none is available.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::optional<std::vector<link_anchor>>
 best_detour(const link_anchor &start, const link_anchor &finish,
             bool horizontal, const std::vector<float> &offsets,
@@ -222,6 +269,13 @@ best_detour(const link_anchor &start, const link_anchor &finish,
 }
 
 /// The early sideways hop a vertical segment takes before the row it enters.
+/// @param start Starting position or index, inclusive.
+/// @param end Ending position or index, exclusive where half-open.
+/// @param shift Scalar value in shift, in the units of the surrounding layout.
+/// @param hit Cards a segment crosses, used to compute detours.
+/// @param obstacles Boxes a route must clear.
+/// @return The requested value, or nullopt when none is available.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::optional<std::vector<link_anchor>>
 early_turn(const link_anchor &start, const link_anchor &end, float shift,
            std::span<const link_card> hit,
@@ -261,6 +315,13 @@ early_turn(const link_anchor &start, const link_anchor &end, float shift,
 }
 
 /// Routes the corner shared with the next segment around its own hits too.
+/// @param start Starting position or index, inclusive.
+/// @param end Ending position or index, exclusive where half-open.
+/// @param next Read-only link_anchor borrowed for the call.
+/// @param hit Cards a segment crosses, used to compute detours.
+/// @param obstacles Boxes a route must clear.
+/// @return The requested value, or nullopt when none is available.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::optional<std::vector<link_anchor>>
 corner_detour(const link_anchor &start, const link_anchor &end,
               const link_anchor &next, std::span<const link_card> hit,
@@ -277,17 +338,33 @@ corner_detour(const link_anchor &start, const link_anchor &end,
 }
 
 /// Appends a detour path; the shared first anchor is already on the route.
-void append_detour(link_route &route, const std::vector<link_anchor> &path) {
+/// @param route Computed route carrying its anchors and cost.
+/// @param path Game-form path using forward slashes.
+/// @throws std::bad_alloc when allocating state or buffers.
+void map_link_detour_local::append_detour(
+    link_route &route, const std::vector<link_anchor> &path) {
     for (const link_anchor &point : path) {
-        append_anchor(route, point);
+        map_link_detour_local::append_anchor(route, point);
     }
 }
 
 /// Applies the early hop and moves the shared endpoint onto its side lane.
-bool apply_hop(link_route &route, std::vector<link_anchor> &original,
-               std::size_t i, const link_anchor &start, const link_anchor &end,
-               float shift, std::span<const link_card> hit,
-               const std::vector<link_card> &obstacles) {
+/// @param route Computed route carrying its anchors and cost.
+/// @param original State before the operation, kept for rollback.
+/// @param i Count or index used by i.
+/// @param start Starting position or index, inclusive.
+/// @param end Ending position or index, exclusive where half-open.
+/// @param shift Scalar value in shift, in the units of the surrounding layout.
+/// @param hit Cards a segment crosses, used to compute detours.
+/// @param obstacles Boxes a route must clear.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when allocating state or buffers.
+bool map_link_detour_local::apply_hop(link_route &route,
+                                      std::vector<link_anchor> &original,
+                                      std::size_t i, const link_anchor &start,
+                                      const link_anchor &end, float shift,
+                                      std::span<const link_card> hit,
+                                      const std::vector<link_card> &obstacles) {
     const std::optional<std::vector<link_anchor>> hop =
         early_turn(start, end, shift, hit, obstacles);
 
@@ -295,17 +372,26 @@ bool apply_hop(link_route &route, std::vector<link_anchor> &original,
         return false;
     }
 
-    append_detour(route, *hop);
+    map_link_detour_local::append_detour(route, *hop);
     original.at(i).x = hop->back().x;
 
     return true;
 }
 
 /// Whether the bend shared with the next segment could be routed around.
-bool corner_route(link_route &route, const std::vector<link_anchor> &original,
-                  std::size_t i, const link_anchor &start,
-                  const link_anchor &end, std::span<const link_card> hit,
-                  const std::vector<link_card> &obstacles) {
+/// @param route Computed route carrying its anchors and cost.
+/// @param original State before the operation, kept for rollback.
+/// @param i Count or index used by i.
+/// @param start Starting position or index, inclusive.
+/// @param end Ending position or index, exclusive where half-open.
+/// @param hit Cards a segment crosses, used to compute detours.
+/// @param obstacles Boxes a route must clear.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when allocating state or buffers.
+bool map_link_detour_local::corner_route(
+    link_route &route, const std::vector<link_anchor> &original, std::size_t i,
+    const link_anchor &start, const link_anchor &end,
+    std::span<const link_card> hit, const std::vector<link_card> &obstacles) {
     if (i + 1 >= original.size()) {
         return false;
     }
@@ -323,15 +409,21 @@ bool corner_route(link_route &route, const std::vector<link_anchor> &original,
         return false;
     }
 
-    append_detour(route, *corner);
+    map_link_detour_local::append_detour(route, *corner);
 
     return true;
 }
 } // namespace
 
 /// Detours only around cards actually hit, without changing the route ports.
-void avoid_link_cards(link_route &route, const std::vector<link_card> &cards,
-                      std::size_t from, std::size_t to) {
+/// @param route Computed route carrying its anchors and cost.
+/// @param cards Laid-out link cards whose boxes are considered.
+/// @param from Starting position or state of the transition.
+/// @param to Ending position or state of the transition.
+/// @throws std::bad_alloc when allocating state or buffers.
+void map_link_detour_helpers::avoid_link_cards(
+    link_route &route, const std::vector<link_card> &cards, std::size_t from,
+    std::size_t to) {
     const std::vector<link_card> obstacles = route_obstacles(cards, from, to);
 
     if (obstacles.empty()) {
@@ -353,7 +445,7 @@ void avoid_link_cards(link_route &route, const std::vector<link_card> &cards,
                              });
 
         if (hit.empty()) {
-            append_anchor(route, end);
+            map_link_detour_local::append_anchor(route, end);
             continue;
         }
 
@@ -367,7 +459,8 @@ void avoid_link_cards(link_route &route, const std::vector<link_card> &cards,
                            original.at(i + 1).y == end.y;
 
         if (early &&
-            apply_hop(route, original, i, start, end, shift, hit, obstacles)) {
+            map_link_detour_local::apply_hop(route, original, i, start, end,
+                                             shift, hit, obstacles)) {
             continue;
         }
 
@@ -383,17 +476,18 @@ void avoid_link_cards(link_route &route, const std::vector<link_card> &cards,
                         detour_offsets(hit, horizontal), obstacles);
 
         if (best) {
-            append_detour(route, *best);
-            append_anchor(route, end);
+            map_link_detour_local::append_detour(route, *best);
+            map_link_detour_local::append_anchor(route, end);
             continue;
         }
 
-        if (corner_route(route, original, i, start, end, hit, obstacles)) {
+        if (map_link_detour_local::corner_route(route, original, i, start, end,
+                                                hit, obstacles)) {
             ++i;
             continue;
         }
 
-        append_anchor(route, end);
+        map_link_detour_local::append_anchor(route, end);
     }
 }
 } // namespace manotete::game::ui

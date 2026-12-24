@@ -26,7 +26,7 @@ namespace manotete::game::recording {
 namespace {
 std::string resolve_asset(const std::string &directory,
                           const std::string &rel) {
-    return rel.empty() ? std::string{} : asset_path(directory, rel);
+    return rel.empty() ? std::string{} : definition::asset_path(directory, rel);
 }
 
 play::map make_map(const std::string &directory,
@@ -118,6 +118,9 @@ std::string recorded_character_id(const play::player &member) {
 
 /// Rebuilds the staged line the play screen draws from a recorded one, with
 /// every asset path resolved against the recording's own package.
+/// @param directory Recording directory name, relative to the library root.
+/// @param value Value read from the parsed structure without taking ownership.
+/// @throws std::bad_alloc when allocating state or buffers.
 play::script_line staged_script_line(const std::string &directory,
                                      const script_line_event &value) {
     play::script_line line;
@@ -147,25 +150,27 @@ play::script_line staged_script_line(const std::string &directory,
 }
 } // namespace
 
-bool load_replay_source(const std::string &directory, replay_source &out,
-                        std::string &error) {
+bool replay_state::load_replay_source(const std::string &directory,
+                                      replay_source &out, std::string &error) {
     map_definition map_recorded;
 
-    if (!read_map_definition(directory, map_recorded, error)) {
+    if (!definition::read_map_definition(directory, map_recorded, error)) {
         return false;
     }
 
     std::vector<character_definition> characters_recorded;
 
-    if (!read_character_definitions(directory, characters_recorded, error)) {
+    if (!definition::read_character_definitions(directory, characters_recorded,
+                                                error)) {
         return false;
     }
 
     std::vector<event> events_recorded;
 
-    if (!read_events(engine::platform::file::join(
-                         {.directory = directory, .name = events_name}),
-                     events_recorded, error)) {
+    if (!journal_io::read_events(
+            engine::platform::file::join(
+                {.directory = directory, .name = events_name}),
+            events_recorded, error)) {
         return false;
     }
 
@@ -175,7 +180,7 @@ bool load_replay_source(const std::string &directory, replay_source &out,
     manifest meta;
     std::string manifest_error;
 
-    if (read_manifest(directory, meta, manifest_error)) {
+    if (manifest_io::read_manifest(directory, meta, manifest_error)) {
         out.protocol_version = meta.protocol_version;
     }
 
@@ -191,7 +196,7 @@ bool load_replay_source(const std::string &directory, replay_source &out,
     out.events = std::move(events_recorded);
 
     if (std::cmp_less(out.protocol_version, net::protocol_version)) {
-        pair_legacy_voice_utterances(out.events);
+        replay_state::pair_legacy_voice_utterances(out.events);
     }
 
     if (!out.events.empty()) {
@@ -204,8 +209,8 @@ bool load_replay_source(const std::string &directory, replay_source &out,
             continue;
         }
 
-        if (engine::platform::file::exists(
-                voice_path(directory, value.voice.file))) {
+        if (engine::platform::file::file_io::exists(
+                definition::voice_path(directory, value.voice.file))) {
             out.available_utterances.push_back(value.voice.utterance);
         }
     }
@@ -248,7 +253,7 @@ bool load_replay_source(const std::string &directory, replay_source &out,
     return true;
 }
 
-void pair_legacy_voice_utterances(std::vector<event> &events) {
+void replay_state::pair_legacy_voice_utterances(std::vector<event> &events) {
     /// Voice events waiting to be claimed, keyed by speaker and ordered by
     /// start time then event index, so each chat takes the earliest unclaimed
     /// voice that starts at or after it without rescanning the journal.
@@ -307,8 +312,8 @@ play::room base_room(const replay_source &source,
     return target;
 }
 
-void attach_characters(play::room &target,
-                       const std::vector<play::character> &characters) {
+void replay_state::attach_characters(
+    play::room &target, const std::vector<play::character> &characters) {
     for (play::player &member : target.players) {
         const std::string id = recorded_character_id(member);
 
@@ -326,16 +331,17 @@ void attach_characters(play::room &target,
     }
 }
 
-void apply_event(play::room &target, const event &value,
-                 const std::vector<play::character> &characters,
-                 const std::string &directory, replay_cursor &cursor) {
+void replay_state::apply_event(play::room &target, const event &value,
+                               const std::vector<play::character> &characters,
+                               const std::string &directory,
+                               replay_cursor &cursor) {
     switch (value.kind) {
     case event_kind::Room:
-        play::apply_room_state(target, value.room.state, true);
+        play::room::apply_room_state(target, value.room.state, true);
 
         target.self_id = 0;
         target.observer = true;
-        attach_characters(target, characters);
+        replay_state::attach_characters(target, characters);
         break;
 
     case event_kind::Chat: {
@@ -345,10 +351,11 @@ void apply_event(play::room &target, const event &value,
         // not a player, so it replays as the speakerless utterance every
         // scene sees.
         if (value.chat.speaker == 0) {
-            play::handle_broadcast(target, value.chat.text);
+            play::room::handle_broadcast(target, value.chat.text);
         } else {
-            play::handle_chat(target, value.chat.speaker, value.chat.text,
-                              value.chat.utterance, value.chat.preset_voiced);
+            play::room::handle_chat(target, value.chat.speaker, value.chat.text,
+                                    value.chat.utterance,
+                                    value.chat.preset_voiced);
         }
 
         if (target.dialog_generation != generation) {
@@ -366,9 +373,9 @@ void apply_event(play::room &target, const event &value,
         break;
 
     case event_kind::ScriptState:
-        play::apply_script_state(target, value.script_state.active,
-                                 value.script_state.name,
-                                 value.script_state.total_lines);
+        play::room::apply_script_state(target, value.script_state.active,
+                                       value.script_state.name,
+                                       value.script_state.total_lines);
 
         break;
 
@@ -376,7 +383,7 @@ void apply_event(play::room &target, const event &value,
         const play::script_line staged =
             staged_script_line(directory, value.script_line);
 
-        play::apply_script_line(target, staged);
+        play::room::apply_script_line(target, staged);
 
         // A script line always rewrites the dialog, so it takes the subtitle
         // slot the same way a chat line does.
@@ -402,24 +409,28 @@ void apply_event(play::room &target, const event &value,
     }
 }
 
-void apply_events_up_to(play::room &target, const replay_source &source,
-                        std::uint64_t time_ms, replay_cursor &cursor) {
+void replay_state::apply_events_up_to(play::room &target,
+                                      const replay_source &source,
+                                      std::uint64_t time_ms,
+                                      replay_cursor &cursor) {
     cursor.next_event = std::min(cursor.next_event, source.events.size());
 
     while (cursor.next_event < source.events.size() &&
            source.events.at(cursor.next_event).time_ms <= time_ms) {
         const std::size_t index = cursor.next_event;
 
-        apply_event(target, source.events.at(index), source.characters,
-                    source.directory, cursor);
+        replay_state::apply_event(target, source.events.at(index),
+                                  source.characters, source.directory, cursor);
 
         cursor.next_event = index + 1;
     }
 }
 
-play::room derive_room(const replay_source &source,
-                       std::optional<int> camera_scene, bool voice_synthesis,
-                       const replay_position &position, replay_cursor &cursor) {
+play::room replay_state::derive_room(const replay_source &source,
+                                     std::optional<int> camera_scene,
+                                     bool voice_synthesis,
+                                     const replay_position &position,
+                                     replay_cursor &cursor) {
     play::room target = base_room(source, position.history_revision_seed);
     cursor = replay_cursor{};
 
@@ -430,7 +441,7 @@ play::room derive_room(const replay_source &source,
 
     target.voice_synthesis = voice_synthesis;
 
-    apply_events_up_to(target, source, position.time_ms, cursor);
+    replay_state::apply_events_up_to(target, source, position.time_ms, cursor);
     target.notices.clear();
     return target;
 }

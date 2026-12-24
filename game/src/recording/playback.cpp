@@ -22,9 +22,10 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/assets/cache.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/music.h"
+#include "manotete/game/play/music_arbitrator.h"
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/play/voice_rules.h"
@@ -42,7 +43,9 @@ constexpr double max_frame_delta_seconds = 0.25;
 } // namespace
 
 struct playback::impl {
-    core::state *game = nullptr;
+    explicit impl(play::music_arbitrator &arbitrator) : music(arbitrator) {}
+
+    core::game *game = nullptr;
     std::string directory;
     std::string label;
 
@@ -137,7 +140,7 @@ void playback::impl::update() {
 
     // A paused replay keeps its claim: the recording is still in use, and the
     // sweep must not move the files out from under the window showing them.
-    if (activity_beat_due(claim, SDL_GetTicks())) {
+    if (activity_ops::activity_beat_due(claim, SDL_GetTicks())) {
         auto beat = std::make_shared<activity_claim>(claim);
 
         workers->submit({
@@ -178,19 +181,21 @@ void playback::impl::update() {
 
         target = position_ms() > duration_ms ? duration_ms : position_ms();
 
-        apply_events_up_to(room, *source, target, cursor);
+        replay_state::apply_events_up_to(room, *source, target, cursor);
         consistent_position = position;
         sync_music(room.global_music_index, false);
     }
 
     voices->update(room, target);
 
-    play::update_sprite_targets(room);
-    play::update_animations(room, static_cast<float>(delta));
+    play::room::update_sprite_targets(room);
+    play::room::update_animations(room, static_cast<float>(delta));
 }
 
 /// Adopts the recording that just finished loading: the playhead starts at the
 /// very beginning with the listener, the prefetch and the voices armed.
+/// @param result Result value propagated to the caller.
+/// @throws std::bad_alloc when allocating, formatting or logging.
 void playback::impl::accept_initial(replay_derive_result &result) {
     if (!result.ok) {
         state = status::Failed;
@@ -219,6 +224,9 @@ void playback::impl::accept_initial(replay_derive_result &result) {
 
 /// Adopts a room derived at `playhead_ms`: the moved playhead snaps every
 /// sprite to its target, so a jump never animates the crossing.
+/// @param result Result value propagated to the caller.
+/// @param playhead_ms Count or index used by playhead ms.
+/// @param initial True to enable initial; false to leave it off.
 void playback::impl::adopt_room(replay_derive_result &result,
                                 std::uint64_t playhead_ms, bool initial) {
     room = std::move(result.room);
@@ -231,7 +239,7 @@ void playback::impl::adopt_room(replay_derive_result &result,
         prefetch_assets();
     }
 
-    play::update_sprite_targets(room);
+    play::room::update_sprite_targets(room);
 
     for (play::player &member : room.players) {
         member.alpha = member.target_alpha;
@@ -333,7 +341,7 @@ void playback::impl::pump_derive() {
 }
 
 void playback::impl::apply_listener() {
-    if (game->audio == nullptr) {
+    if (game->audio() == nullptr) {
         return;
     }
 
@@ -351,7 +359,7 @@ void playback::impl::apply_listener() {
             .context = context,
         };
 
-        game->audio->set_listener(listener);
+        game->audio()->set_listener(listener);
 
         return;
     }
@@ -364,27 +372,29 @@ void playback::impl::apply_listener() {
             {.scene = std::nullopt, .indoor_echo = false}),
     };
 
-    game->audio->set_listener(listener);
+    game->audio()->set_listener(listener);
 }
 
 /// Reconciles the audible track with the recording. A `forced` call skips the
 /// change detection, which is what a seek, a camera switch or an adopted room
 /// needs; the per-frame call only reaches the director on a real change.
+/// @param index Zero-based index into the surrounding list.
+/// @param forced True to enable forced; false to leave it off.
 void playback::impl::sync_music(std::uint32_t index, bool forced) {
-    if (game->audio == nullptr) {
+    if (game->audio() == nullptr) {
         return;
     }
 
     // The screen this playback replaces stops every track when the transition
     // commits, so music started while the screen is still covered would be cut
     // and never come back until the next instruction; it starts once entered.
-    if (game->transition_pending) {
-        music_playing_last = game->audio->music_active();
+    if (game->screens().transition_pending()) {
+        music_playing_last = game->audio()->music_active();
         music_sync_deferred = true;
         return;
     }
 
-    const bool active = game->audio->music_active();
+    const bool active = game->audio()->music_active();
     const bool music_ended = music_playing_last && !active;
 
     music_playing_last = active;
@@ -402,23 +412,23 @@ void playback::impl::sync_music(std::uint32_t index, bool forced) {
 
     const std::uint32_t wanted = legacy_music ? net::no_music_index : index;
 
-    music.update(room.map, camera_scene, *game->audio, wanted, legacy_music);
+    music.update(room.map, camera_scene, *game->audio(), wanted, legacy_music);
 
-    music_playing_last = game->audio->music_active();
+    music_playing_last = game->audio()->music_active();
 }
 
 void playback::impl::prefetch_assets() {
-    if (game->assets == nullptr) {
+    if (game->assets() == nullptr) {
         return;
     }
 
     if (!room.map.thumbnail.empty()) {
-        game->assets->prefetch(room.map.thumbnail);
+        game->assets()->prefetch(room.map.thumbnail);
     }
 
     for (const play::scene &entry : room.map.scenes) {
         if (!entry.image.empty()) {
-            game->assets->prefetch(entry.image);
+            game->assets()->prefetch(entry.image);
         }
     }
 
@@ -431,7 +441,7 @@ void playback::impl::prefetch_assets() {
         for (const play::character &character : source->characters) {
             for (const play::expression &item : character.expressions) {
                 if (!item.path.empty()) {
-                    game->assets->prefetch(item.path);
+                    game->assets()->prefetch(item.path);
                 }
             }
         }
@@ -492,8 +502,8 @@ void playback::impl::set_paused(bool value) {
     if (paused) {
         voices->stop();
 
-        if (game->audio != nullptr) {
-            music.stop(*game->audio);
+        if (game->audio() != nullptr) {
+            music.stop(*game->audio());
         }
 
         return;
@@ -514,8 +524,8 @@ void playback::impl::set_paused(bool value) {
     }
 }
 
-playback::playback(core::state &game, std::string directory)
-    : impl_(std::make_unique<impl>()) {
+playback::playback(core::game &game, std::string directory)
+    : impl_(std::make_unique<impl>(*game.music_arbitrator())) {
     impl_->game = &game;
     impl_->directory = std::move(directory);
     impl_->sink = std::make_shared<replay_derive_sink>();
@@ -532,7 +542,7 @@ playback::playback(core::state &game, std::string directory)
     });
 
     impl_->voices = std::make_unique<playback_audio>(
-        *impl_->workers, game.audio, impl_->directory);
+        *impl_->workers, game.audio(), impl_->directory);
 
     if (!impl_->workers->submit({
             .work =
@@ -552,10 +562,11 @@ playback::playback(core::state &game, std::string directory)
 /// Releases only the audio this recording started: its voice track and its
 /// music director each skip the engine when a later recording already took the
 /// audio over.
+/// @throws std::bad_alloc when allocating state or buffers.
 playback::~playback() {
     try {
-        if (impl_->game != nullptr && impl_->game->audio != nullptr) {
-            impl_->music.stop(*impl_->game->audio);
+        if (impl_->game != nullptr && impl_->game->audio() != nullptr) {
+            impl_->music.stop(*impl_->game->audio());
         }
 
         // Queued ahead of the join below so the lock is certainly gone once
@@ -640,23 +651,7 @@ std::uint64_t playback::dialog_time_ms() const {
 
 const std::string &playback::room_label() const { return impl_->label; }
 
-bool playback::observer_mode() const { return true; }
-
-bool playback::can_speak() const { return false; }
-
-std::uint32_t
-playback::cooldown_remaining([[maybe_unused]] std::uint64_t now_ms) const {
-    return 0;
-}
-
-void playback::submit_chat([[maybe_unused]] std::string_view text,
-                           [[maybe_unused]] data::tts_tone tone) {}
-
 void playback::submit_move(int scene) { impl_->set_camera(scene); }
-
-void playback::submit_stand([[maybe_unused]] std::uint32_t target) {}
-
-void playback::submit_expression([[maybe_unused]] std::uint32_t index) {}
 
 void playback::submit_teleport(std::uint32_t target) {
     const play::player *member = impl_->room.player_by_id(target);
@@ -665,12 +660,6 @@ void playback::submit_teleport(std::uint32_t target) {
         impl_->set_camera(member->info.scene);
     }
 }
-
-bool playback::admin_available() const { return false; }
-
-void playback::submit_admin_login([[maybe_unused]] std::string_view password) {}
-
-void playback::submit_kick([[maybe_unused]] std::uint32_t target) {}
 
 bool playback::history_voice_available(std::uint32_t utterance) const {
     return impl_->voices->history_available(utterance);

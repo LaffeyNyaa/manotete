@@ -38,7 +38,6 @@ struct voice_status_event {
     voice_status status = voice_status::Clear;
 };
 
-/// Credentials of the online speech services.
 struct voice_online_config {
     std::string tts_provider;
     std::string tts_key;
@@ -48,7 +47,6 @@ struct voice_online_config {
     std::string mt_model;
 };
 
-/// Which backend serves each stage of the voice pipeline.
 struct voice_backend {
     bool tts_online = false;
     bool mt_online = false;
@@ -87,6 +85,8 @@ class voice {
 
     /// Starts the pipeline; `translation` enables the translation stage.
     /// Does nothing once loading has started or has been stopped.
+    /// @throws std::bad_alloc or std::runtime_error when starting the pipeline
+    /// allocates or opens a worker.
     void start(bool translation, const voice_backend &backend);
 
     /// Cancels loading and stops synthesizing. The threads stay alive until
@@ -101,6 +101,7 @@ class voice {
     /// that was never synthesized. The submission's `target_language`
     /// translates the text with its glossary `terms` first. Its `tone` only
     /// reaches an online model that accepts a delivery prompt.
+    /// @throws std::bad_alloc when queueing the submission allocates.
     std::uint32_t enqueue(const voice_submission &submission);
 
     /// Queues the online clone registration of `speaker_path` before anyone

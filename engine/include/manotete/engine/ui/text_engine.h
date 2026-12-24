@@ -25,7 +25,8 @@ struct text_layout;
 /// game ships in, and caches the measured layouts.
 class text_engine {
   public:
-    /// Throws std::runtime_error when no usable system font is found.
+    /// @throws std::runtime_error when no usable system font is found.
+    /// @throws std::bad_alloc when a container or string grows.
     explicit text_engine(gpu::renderer &target);
 
     ~text_engine();
@@ -41,13 +42,14 @@ class text_engine {
     [[nodiscard]] float scale() const;
 
     /// Height of one line of the given style in dp.
+    /// @return Line box height in dp.
     [[nodiscard]] float line_height(const text_style &style) const;
 
-    /// Width of the text laid out on a single line, in dp.
+    /// @return Single-line text width in dp.
     [[nodiscard]] float measure(std::string_view text,
                                 const text_style &style) const;
 
-    /// Height the text would occupy inside a box of the given width, in dp.
+    /// @return Height in dp inside a box of the given width.
     [[nodiscard]] float measure_height(std::string_view text,
                                        const text_style &style,
                                        float width) const;
@@ -59,24 +61,25 @@ class text_engine {
     [[nodiscard]] std::shared_ptr<const text_detail::text_layout>
     layout(std::string_view text, const text_style &style, float width) const;
 
-    /// Lays the text out inside a box and adds its glyphs to the draw list;
-    /// returns the height the text occupied, in dp.
+    /// @return Height the text occupied, in dp.
     float draw(draw_list &out, std::string_view text, const rect &box,
                const text_style &style);
 
-    /// Writes the text shortened with an ellipsis so that it fits the width,
-    /// or copies it unchanged when it already fits. `side` picks which end is
-    /// kept: `Start` keeps the tail, for paths whose file name matters most.
+    /// Writes the text shortened with an ellipsis so that it fits the width, or
+    /// copies it unchanged when it already fits.
+    /// @param side Which end of an overlong line to keep.
+    /// @throws std::bad_alloc when a container or string grows.
+    /// @out Elided text written to `out`.
     void elide(std::string_view text, const text_style &style, float width,
                std::string &out, elide_side side = elide_side::End);
 
-    /// Distance in dp from the left edge of the text to a caret that sits
-    /// before the given byte offset of a single line.
+    /// @return Distance in dp from the text left edge to a caret before
+    /// `byte_offset`.
     float caret_offset(std::string_view text, const text_style &style,
                        std::size_t byte_offset);
 
-    /// Byte offset of the character nearest to the given dp offset on a single
-    /// line, always landing on a character boundary.
+    /// @return Byte offset of the nearest character on a single line, on a
+    /// character boundary.
     std::size_t caret_index(std::string_view text, const text_style &style,
                             float offset);
 
@@ -91,10 +94,9 @@ class text_engine {
     /// formats, for background rasterization.
     void begin_prebake(std::span<const std::uint32_t> codepoints);
 
-    /// Fraction of the queued glyphs already packed into the atlas, 0 to 1.
+    /// @return Fraction of queued glyphs already packed, in [0, 1].
     [[nodiscard]] float prebake_progress() const;
 
-    /// Whether queued glyphs are still being baked or packed.
     [[nodiscard]] bool prebake_pending() const;
 
     /// Whether the queue just started was served entirely from the disk cache
@@ -102,7 +104,7 @@ class text_engine {
     /// the loading screen instead of presenting one already-complete frame.
     [[nodiscard]] bool prebake_cached() const;
 
-    /// Packs finished glyphs into the atlas for about the given time.
+    /// @param budget_microseconds Time budget for packing finished glyphs.
     void advance_prebake(std::uint64_t budget_microseconds);
 
     /// Runs once per frame before anything is laid out: it packs the glyphs

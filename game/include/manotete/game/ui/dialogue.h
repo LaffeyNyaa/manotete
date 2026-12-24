@@ -31,6 +31,8 @@ struct typewriter {
 
     void advance(float delta);
 
+    /// @throws std::bad_alloc or std::runtime_error on allocation or teardown
+    /// I/O.
     void finish();
 
     [[nodiscard]] bool complete() const;
@@ -48,7 +50,7 @@ inline constexpr float play_dialogue_height = 270.0F;
 /// dialogue box.
 inline constexpr float play_dialogue_top_gap = 10.0F;
 
-engine::ui::rect play_dialogue_box(const engine::ui::frame_state &frame);
+engine::ui::rect play_dialogue_box(const engine::ui::frame &frame);
 
 /// The geometry and colors of one dialogue panel, so screens with different
 /// box sizes still draw the shared surface and text.
@@ -88,19 +90,29 @@ struct dialogue_style {
     bool text_shadow = false;
 };
 
-/// Draws the rounded surface and returns the box left for its content.
-engine::ui::rect dialogue_panel(engine::ui::frame_state &frame,
-                                const engine::ui::rect &box,
-                                const dialogue_style &style);
+/// The speaker caption and body of one dialogue line, bundled so their
+/// adjacent string_views cannot trade places at a call site.
+struct dialogue_lines {
+    std::string_view speaker;
+    std::string_view text;
+};
 
-/// Draws the speaker and the typewritten body inside `content`; the body ends
-/// at `body_bottom` and scrolls there when the text is taller. A null `typer`
-/// shows the whole text, which the editor uses while editing.
-void dialogue_body(engine::ui::frame_state &frame,
-                   const engine::ui::rect &content, float body_bottom,
-                   std::string_view speaker, std::string_view text,
-                   const typewriter *typer, const dialogue_style &style,
-                   engine::ui::widget_id scroll_id);
+struct dialogue_helpers {
+    /// Draws the rounded surface and returns the box left for its content.
+    static engine::ui::rect dialogue_panel(engine::ui::frame &frame,
+                                           const engine::ui::rect &box,
+                                           const dialogue_style &style);
+
+    /// Draws the speaker and the typewritten body inside `content`; the body
+    /// ends at `body_bottom` and scrolls there when the text is taller. A null
+    /// `typer` shows the whole text, which the editor uses while editing.
+    static void dialogue_body(engine::ui::frame &frame,
+                              const engine::ui::rect &content,
+                              float body_bottom, const dialogue_lines &lines,
+                              const typewriter *typer,
+                              const dialogue_style &style,
+                              engine::ui::widget_id scroll_id);
+};
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_DIALOGUE_H

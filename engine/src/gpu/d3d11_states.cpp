@@ -26,9 +26,8 @@
 
 namespace manotete::engine::gpu {
 namespace {
-using d3d11_detail::com_out;
+using d3d11_detail::d3d11_helpers;
 using d3d11_detail::iid_of;
-using d3d11_detail::release;
 
 DXGI_FORMAT dxgi_format(texture_format format) {
     return format == texture_format::R8 ? DXGI_FORMAT_R8_UNORM
@@ -271,7 +270,7 @@ bool d3d11_states::impl::ensure_buffer(ID3D11Buffer **buffer,
         return true;
     }
 
-    release(*buffer);
+    d3d11_helpers::release(*buffer);
 
     D3D11_BUFFER_DESC description{};
     description.ByteWidth = static_cast<UINT>(bytes);
@@ -553,7 +552,9 @@ bool d3d11_states::texture_update(std::uintptr_t handle, texture_format format,
     ID3D11Texture2D *texture = nullptr;
 
     if (resource != nullptr) {
-        resource->QueryInterface(iid_of<ID3D11Texture2D>(), com_out(&texture));
+        resource->QueryInterface(iid_of<ID3D11Texture2D>(),
+                                 d3d11_helpers::com_out(&texture));
+
         resource->Release();
     }
 
@@ -720,15 +721,13 @@ void d3d11_states::bind_texture(const texture_binding &binding) {
     impl_->context->PSSetShaderResources(binding.slot, 1, &view);
 }
 
-void d3d11_states::draw(state &frame_state, std::size_t first_index,
-                        std::uint32_t count) {
-    static_cast<void>(frame_state);
+void d3d11_states::draw(std::size_t first_index, std::uint32_t count) {
     impl_->context->DrawIndexed(count, static_cast<UINT>(first_index), 0);
 }
 
 std::uint32_t d3d11_states::warmup_steps() { return 1; }
 
-void d3d11_states::warmup_step(state &frame_state, std::uint32_t step) {
+void d3d11_states::warmup_step(std::uint32_t step) {
     if (step > 0) {
         return;
     }
@@ -744,21 +743,21 @@ void d3d11_states::warmup_step(state &frame_state, std::uint32_t step) {
 
     impl_->context->OMSetBlendState(impl_->blend, nullptr, 0xFFFFFFFFU);
     impl_->context->OMSetDepthStencilState(impl_->depth_state_off, 0U);
-    draw(frame_state, 0, 6);
+    draw(0, 6);
 }
 
 void d3d11_states::shutdown() {
-    release(impl_->vertex_buffer);
-    release(impl_->index_buffer);
-    release(impl_->vertex_uniforms);
-    release(impl_->fragment_uniforms);
-    release(impl_->vertex_shader);
-    release(impl_->pixel_shader);
-    release(impl_->input_layout);
-    release(impl_->rasterizer);
-    release(impl_->blend);
-    release(impl_->depth_state_off);
-    release(impl_->sampler);
+    d3d11_helpers::release(impl_->vertex_buffer);
+    d3d11_helpers::release(impl_->index_buffer);
+    d3d11_helpers::release(impl_->vertex_uniforms);
+    d3d11_helpers::release(impl_->fragment_uniforms);
+    d3d11_helpers::release(impl_->vertex_shader);
+    d3d11_helpers::release(impl_->pixel_shader);
+    d3d11_helpers::release(impl_->input_layout);
+    d3d11_helpers::release(impl_->rasterizer);
+    d3d11_helpers::release(impl_->blend);
+    d3d11_helpers::release(impl_->depth_state_off);
+    d3d11_helpers::release(impl_->sampler);
 
     // A later create() starts from a cleared context, so the caches must not
     // claim bindings and uploads that no longer exist.

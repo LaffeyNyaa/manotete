@@ -13,14 +13,16 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/net/lobby.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/play/room_driver.h"
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/label_cache.h"
 #include "manotete/game/ui/play_bots_layout.h"
+#include "manotete/game/ui/play_bots_view.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
@@ -28,19 +30,16 @@
 namespace manotete::game::ui {
 namespace {
 using engine::ui::button_style;
-using engine::ui::frame_state;
+using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::text_align;
 using engine::ui::text_style;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
-
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
-
 constexpr float bots_window_width = 720.0F;
 constexpr float bots_window_height = 520.0F;
-
 constexpr float bots_list_width = 236.0F;
 
 /// Least width a conversation pane needs before its wrapped lines still read
@@ -61,13 +60,12 @@ constexpr float bots_list_actions_gap = 12.0F;
 
 constexpr int bots_status_size = 14;
 
-/// The per-bot conversation copy stops growing here, the way the session log
-/// does; older lines drop and the "view more" control can fetch them again.
-constexpr std::size_t bots_view_limit = 2000;
-
 /// The context token count as the footer reads it: plain below a thousand,
 /// one decimal of K above, and a whole number of K without the decimal, so
 /// 999 stays "999" while 1189 reads "1.2K" and 200000 reads "200K".
+/// @param tokens Count or index used by tokens.
+/// @return UTF-8 text produced by the call.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::string bots_token_text(std::uint32_t tokens) {
     if (tokens < 1000U) {
         return std::to_string(tokens);
@@ -100,7 +98,7 @@ struct bots_stats_caption {
     const std::string &text(std::uint32_t context_tokens,
                             std::uint32_t cache_permille) {
         std::uint64_t key =
-            label_key_text(label_key_seed(), engine::i18n::language());
+            label_key_text(label_key_seed(), engine::i18n::locale::language());
 
         key = label_key_value(key, context_tokens);
         key = label_key_value(key, cache_permille);
@@ -131,91 +129,20 @@ std::string_view bot_status_label(net::bot_status status) {
         return engine::i18n::tr(key::botsStatusWaitingSync);
     }
 }
+} // namespace
 
-/// Merges the session log lines of one bot into the window's ordered copy, so
-/// the pane keeps lines the shared log may later prune and never shows a line
-/// twice. A line that arrives live, while the window watches this pane and
-/// has already shown its newest, starts its appear animation here.
-void merge_bot_lines(net::session &session_data, play_state &state,
-                     std::uint32_t player_id, bool ready) {
-    bot_window_view &view = state.bots_views[player_id];
-
-    const std::size_t before = view.entries.size();
-
-    for (const net::bot_log_entry &line : session_data.bot_log) {
-        if (line.player_id != player_id) {
-            continue;
-        }
-
-        const auto found = std::ranges::lower_bound(view.entries, line.ordinal,
-                                                    std::ranges::less{},
-                                                    &bot_view_entry::ordinal);
-
-        if (found != view.entries.end() && found->ordinal == line.ordinal) {
-            continue;
-        }
-
-        bot_view_entry copy;
-        copy.ordinal = line.ordinal;
-        copy.kind = line.kind;
-        copy.speaker = line.speaker;
-
-        // A heard line reads as one sentence naming its speaker, so the pane
-        // needs no name label over the bubble.
-        copy.text = line.kind == net::bot_entry_kind::Heard
-                        ? engine::i18n::format(key::botsHeardLine, line.speaker,
-                                               line.text)
-                        : line.text;
-
-        if (ready && view.newest_seen > 0 && line.ordinal > view.newest_seen) {
-            view.appear.try_emplace(line.ordinal, 0.0F);
-        }
-
-        view.entries.insert(found, std::move(copy));
-
-        if (view.entries.size() > bots_view_limit) {
-            view.entries.erase(view.entries.begin());
-        }
-
-        ++view.entries_revision;
-    }
-
-    // The newest page answered, so the empty-pane latch no longer guards
-    // anything.
-    if (before == 0 && !view.entries.empty()) {
-        view.newest_requested = false;
-    }
-}
-
-/// Ages every line's appear animation one frame and drops the finished ones,
-/// so the per-ordinal maps hold only the lines still animating in.
-void advance_entry_ages(play_state &state, float dt) {
-    for (auto &pair : state.bots_views) {
-        bot_window_view &view = pair.second;
-
-        for (auto age = view.appear.begin(); age != view.appear.end();) {
-            age->second += dt;
-
-            if (age->second >= bots_appear_seconds) {
-                age = view.appear.erase(age);
-            } else {
-                ++age;
-            }
-        }
-    }
-}
-
-void draw_bots_list(frame_state &frame, play_state &state,
-                    net::session &session_data, const rect &list_box,
-                    bool ready, float opacity) {
-    draw_pane_face(frame, list_box, opacity);
+void play_view::draw_bots_list(frame &frame, net::session &session_data,
+                               const rect &list_box, bool ready,
+                               float opacity) {
+    play_view &state = *this;
+    play_shared_helpers::draw_pane_face(frame, list_box, opacity);
 
     const rect inner = list_box.inset(bots_list_padding);
 
     const float stride = engine::ui::row_height + bots_row_gap;
 
     const float list_content =
-        stride * static_cast<float>(session_data.bots.size());
+        stride * static_cast<float>(session_data.context().bots.size());
 
     // The bar's band comes off the rows only while the list scrolls: a room
     // with a few bots keeps every dp of the name for its status label.
@@ -225,12 +152,13 @@ void draw_bots_list(frame_state &frame, play_state &state,
     const widget_id list_scroll = widget_key("play-bots-list-scroll");
 
     const float offset =
-        engine::ui::scroll_area(frame, list_scroll, inner, list_content);
+        frame.scrolling().scroll_area(list_scroll, inner, list_content);
 
     float y = inner.y - offset;
 
-    for (std::size_t index = 0; index < session_data.bots.size(); ++index) {
-        const net::bot_info &row = session_data.bots.at(index);
+    for (std::size_t index = 0; index < session_data.context().bots.size();
+         ++index) {
+        const net::bot_info &row = session_data.context().bots.at(index);
 
         const rect row_box{
             .x = inner.x,
@@ -241,9 +169,10 @@ void draw_bots_list(frame_state &frame, play_state &state,
 
         const widget_id row_id = widget_key("play-bots-row", index);
 
-        if (draw_row_face(frame, row_id, row_box, ready,
-                          row.player_id == state.bots_selected, opacity)) {
-            state.bots_selected = row.player_id;
+        if (play_shared_helpers::draw_row_face(
+                frame, row_id, row_box, ready,
+                row.player_id == state.bots_selected(), opacity)) {
+            state.bots_selected() = row.player_id;
         }
 
         const std::string_view status = bot_status_label(row.status);
@@ -254,7 +183,8 @@ void draw_bots_list(frame_state &frame, play_state &state,
 
         status_style.ellipsis = true;
 
-        const float status_width = frame.text->measure(status, status_style);
+        const float status_width =
+            frame.surfaces().text().measure(status, status_style);
 
         text_style name_style = engine::ui::make_text_style(
             theme::body_size, theme::body_text.scaled_alpha(opacity),
@@ -265,8 +195,8 @@ void draw_bots_list(frame_state &frame, play_state &state,
         const float text_left = row_box.x + bots_text_padding;
         const float text_width = row_box.w - (bots_text_padding * 2.0F);
 
-        frame.text->draw(
-            *frame.draw, row.character_name,
+        frame.surfaces().text().draw(
+            frame.surfaces().draw(), row.character_name,
             {
                 .x = text_left,
                 .y = row_box.y,
@@ -275,103 +205,48 @@ void draw_bots_list(frame_state &frame, play_state &state,
             },
             name_style);
 
-        frame.text->draw(*frame.draw, status,
-                         {
-                             .x = text_left + text_width - status_width,
-                             .y = row_box.y,
-                             .w = status_width,
-                             .h = row_box.h,
-                         },
-                         status_style);
+        frame.surfaces().text().draw(
+            frame.surfaces().draw(), status,
+            {
+                .x = text_left + text_width - status_width,
+                .y = row_box.y,
+                .w = status_width,
+                .h = row_box.h,
+            },
+            status_style);
 
         y += stride;
     }
 
-    engine::ui::scroll_area_end(
-        frame, list_scroll, inner,
-        {.content_height = list_content, .offset = offset}, opacity);
+    frame.scrolling().scroll_area_end(
+        list_scroll, inner, {.content_height = list_content, .offset = offset},
+        opacity);
 
-    if (session_data.bots.empty()) {
-        label(frame, inner, engine::i18n::tr(key::botsEmpty), theme::small_size,
-              theme::secondary.scaled_alpha(opacity), text_align::Center);
+    if (session_data.context().bots.empty()) {
+        screen_helpers::label(
+            frame, inner, engine::i18n::tr(key::botsEmpty), theme::small_size,
+            theme::secondary.scaled_alpha(opacity), text_align::Center);
     }
-}
-
-/// Drops the per-bot copies of bots that left the room and folds the log lines
-/// of the ones still listed, so the pane never keeps a conversation of a bot
-/// the list no longer shows.
-void prune_bot_views(net::session &session_data, play_state &state,
-                     bool ready) {
-    for (auto view = state.bots_views.begin();
-         view != state.bots_views.end();) {
-        const bool present = std::ranges::any_of(
-            session_data.bots, [id = view->first](const net::bot_info &row) {
-                return row.player_id == id;
-            });
-
-        if (present) {
-            merge_bot_lines(session_data, state, view->first, ready);
-            ++view;
-        } else {
-            view = state.bots_views.erase(view);
-        }
-    }
-}
-
-/// Keeps the selection on a bot that still exists, falling back to the first
-/// row, and returns it for the panes that draw it.
-net::bot_info *select_bot(net::session &session_data, play_state &state) {
-    if (std::ranges::none_of(session_data.bots, [id = state.bots_selected](
-                                                    const net::bot_info &row) {
-            return row.player_id == id;
-        })) {
-        state.bots_selected =
-            session_data.bots.empty() ? 0 : session_data.bots.front().player_id;
-    }
-
-    const auto found = std::ranges::find_if(
-        session_data.bots,
-        [id = state.bots_selected](const net::bot_info &row) {
-            return row.player_id == id;
-        });
-
-    if (found == session_data.bots.end()) {
-        return nullptr;
-    }
-
-    return &*found;
-}
-
-/// An admin that missed the live pushes still sees the conversation: selecting
-/// a bot with nothing loaded asks for the newest page once, and the pane then
-/// knows whether it already holds the very first line.
-void load_newest_page(play::driver *driver, play_state &state,
-                      net::bot_info *bot) {
-    if (bot == nullptr) {
-        return;
-    }
-
-    bot_window_view &view = state.bots_views[state.bots_selected];
-
-    if (view.entries.empty() && !view.newest_requested) {
-        view.newest_requested = true;
-
-        if (driver != nullptr) {
-            driver->request_bot_history(
-                {.player_id = state.bots_selected, .ordinal = bots_no_ordinal});
-        }
-    }
-
-    bot->log_complete =
-        !view.entries.empty() && view.entries.front().ordinal == 1;
 }
 
 /// The Add and Kick row under the list; Add opens a window that starts from a
 /// clean answer, and Kick asks the room through the driver.
-void draw_bots_buttons(core::state &game, frame_state &frame, play_state &state,
-                       net::session &session_data, const rect &list_box,
-                       float buttons_y, bool ready, float opacity,
-                       net::bot_info *bot) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param session_data Session state being initialized or restored.
+/// @param list_box Bounding rectangle of the scrolling list.
+/// @param buttons_y Scalar value in buttons y, in the units of the surrounding
+/// layout.
+/// @param ready True when the action is enabled and acknowledged.
+/// @param opacity Clamped fade opacity in 0 to 1.
+/// @param bot Bot player state and its configured behaviour.
+/// @throws std::bad_alloc when allocating state or buffers.
+void play_view::draw_bots_buttons(core::game &game, frame &frame,
+                                  net::session &session_data,
+                                  const rect &list_box, float buttons_y,
+                                  bool ready, float opacity,
+                                  net::bot_info *bot) {
+    play_view &state = *this;
     const std::string_view add_label = engine::i18n::tr(key::commonAdd);
 
     const rect add_box = button_box(
@@ -381,17 +256,17 @@ void draw_bots_buttons(core::state &game, frame_state &frame, play_state &state,
     button_style add_style;
     add_style.alpha = opacity;
 
-    if (engine::ui::button(frame, widget_key("play-bots-add"), add_box,
-                           add_label, add_style) &&
+    if (frame.buttons().button(widget_key("play-bots-add"), add_box, add_label,
+                               add_style) &&
         ready) {
         // A result that arrived while the add window was closed is stale; the
         // new attempt starts from a clean answer.
-        session_data.bot_result_seen = false;
+        session_data.context().bot_result_seen = false;
 
-        session_data.bot_result = net::bot_add_reason::None;
-        state.bots_denial = net::bot_add_reason::None;
-        state.bots_add_pending = false;
-        state.bots_add_open = true;
+        session_data.context().bot_result = net::bot_add_reason::None;
+        state.bots_denial() = net::bot_add_reason::None;
+        state.bots_add_pending() = false;
+        state.bots_add_open() = true;
     }
 
     const std::string_view kick_label = engine::i18n::tr(key::botsKick);
@@ -405,18 +280,25 @@ void draw_bots_buttons(core::state &game, frame_state &frame, play_state &state,
     kick_style.alpha = opacity;
     kick_style.disabled = bot == nullptr;
 
-    if (engine::ui::button(frame, widget_key("play-bots-kick"), kick_box,
-                           kick_label, kick_style) &&
+    if (frame.buttons().button(widget_key("play-bots-kick"), kick_box,
+                               kick_label, kick_style) &&
         ready && bot != nullptr) {
-        core::active_play_driver(game)->submit_kick(bot->player_id);
+        game.active_play_driver()->submit_kick(bot->player_id);
     }
 }
 
 /// The Close button and the context statistics beside it, so the footer of both
 /// the conversation and the role list reads the same way.
-void draw_bots_footer(frame_state &frame, play_state &state,
-                      const net::bot_info *bot, const rect &footer,
-                      float opacity, bool ready) {
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param bot Bot player state and its configured behaviour.
+/// @param footer Footer rectangle or button identifiers of the dialog.
+/// @param opacity Clamped fade opacity in 0 to 1.
+/// @param ready True when the action is enabled and acknowledged.
+/// @throws std::bad_alloc when allocating state or buffers.
+void play_view::draw_bots_footer(frame &frame, const net::bot_info *bot,
+                                 const rect &footer, float opacity,
+                                 bool ready) {
+    play_view &state = *this;
     const std::string_view close_label = engine::i18n::tr(key::commonClose);
 
     const rect close_box = button_box(
@@ -426,10 +308,10 @@ void draw_bots_footer(frame_state &frame, play_state &state,
     button_style close_style;
     close_style.alpha = opacity;
 
-    if (engine::ui::button(frame, widget_key("play-bots-close"), close_box,
-                           close_label, close_style) &&
+    if (frame.buttons().button(widget_key("play-bots-close"), close_box,
+                               close_label, close_style) &&
         ready) {
-        state.bots_open = false;
+        state.bots_open() = false;
     }
 
     if (bot == nullptr) {
@@ -445,8 +327,8 @@ void draw_bots_footer(frame_state &frame, play_state &state,
 
     stats_style.ellipsis = true;
 
-    frame.text->draw(
-        *frame.draw, stats,
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(), stats,
         {
             .x = close_box.right() + bots_pane_gap,
             .y = footer.y,
@@ -455,17 +337,11 @@ void draw_bots_footer(frame_state &frame, play_state &state,
         },
         stats_style);
 }
-} // namespace
 
 /// Where the roster, its buttons and the conversation sit inside the window's
 /// body: side by side while the body is wide enough for both columns to read,
 /// stacked once it is not.
-struct bots_body_boxes {
-    rect list;
-    float buttons_y = 0.0F;
-    rect pane;
-};
-
+/// @param body Inner body rectangle in logical pixels.
 bots_body_boxes bots_boxes_for(const rect &body) {
     bots_body_boxes boxes;
 
@@ -515,17 +391,17 @@ bots_body_boxes bots_boxes_for(const rect &body) {
     return boxes;
 }
 
-void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
-                      bool open) {
-    const float opacity = state.bots.alpha();
+void play_view::draw_bots_window(core::game &game, frame &frame, bool open) {
+    play_view &state = *this;
+    const float opacity = state.bots().alpha();
 
-    const bool ready = open && state.bots.revealed();
+    const bool ready = open && state.bots().revealed();
 
     // The add window draws above this one from the same popup pass, so it
     // covers the roster while it is on screen, even while it fades out;
     // leaving the rows live underneath lets a tap through its dim pick a
     // different bot.
-    const bool covered = state.bots_add.visible();
+    const bool covered = state.bots_add().visible();
 
     const dialog_window shell{frame,
                               {
@@ -539,21 +415,24 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
 
     const rect area = shell.content();
 
-    if (game.session == nullptr) {
+    if (game.session() == nullptr) {
         return;
     }
 
-    net::session &session_data = *game.session;
+    net::session &session_data = *game.session();
 
-    play::driver *driver = core::active_play_driver(game);
+    play::driver *active = game.active_play_driver();
 
-    prune_bot_views(session_data, state, ready);
+    play::room_driver *driver =
+        active != nullptr ? active->as_room_driver() : nullptr;
 
-    advance_entry_ages(state, frame.dt);
+    state.bots_view().prune_bot_views(session_data, ready);
 
-    net::bot_info *bot = select_bot(session_data, state);
+    state.bots_view().advance_entry_ages(frame.metrics().dt());
 
-    load_newest_page(driver, state, bot);
+    net::bot_info *bot = state.bots_view().select_bot(session_data);
+
+    state.bots_view().load_newest_page(driver, bot);
 
     const rect footer = shell.footer_box();
 
@@ -570,18 +449,20 @@ void draw_bots_window(core::state &game, frame_state &frame, play_state &state,
 
     const bots_body_boxes boxes = bots_boxes_for(body);
 
-    draw_bots_list(frame, state, session_data, boxes.list, ready, opacity);
+    state.draw_bots_list(frame, session_data, boxes.list, ready, opacity);
 
-    draw_bots_buttons(game, frame, state, session_data, boxes.list,
-                      boxes.buttons_y, ready, opacity, bot);
+    state.draw_bots_buttons(game, frame, session_data, boxes.list,
+                            boxes.buttons_y, ready, opacity, bot);
 
     if (bot != nullptr) {
-        draw_conversation(frame, *bot, state.bots_views[state.bots_selected],
-                          boxes.pane, ready, opacity, driver);
+        play_shared_helpers::draw_conversation(
+            frame, *bot, state.bots_views()[state.bots_selected()], boxes.pane,
+            ready, opacity, driver);
     } else {
-        draw_conversation_empty(frame, boxes.pane, opacity);
+        play_shared_helpers::draw_conversation_empty(frame, boxes.pane,
+                                                     opacity);
     }
 
-    draw_bots_footer(frame, state, bot, footer, opacity, ready);
+    state.draw_bots_footer(frame, bot, footer, opacity, ready);
 }
 } // namespace manotete::game::ui

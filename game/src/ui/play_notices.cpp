@@ -12,8 +12,9 @@
 #include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/ui/play_notices_view.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
@@ -21,27 +22,21 @@
 
 namespace manotete::game::ui {
 namespace {
-using engine::ui::frame_state;
+using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::text_align;
 using engine::ui::text_style;
-
 using notice_phase = play_notice::phase;
-
 constexpr float notice_fade_in_seconds = 0.25F;
 constexpr float notice_hold_seconds = 3.0F;
 constexpr float notice_fade_out_seconds = 0.3F;
-
 constexpr float notice_fade_in_speed = 1.0F / notice_fade_in_seconds;
 constexpr float notice_fade_out_speed = 1.0F / notice_fade_out_seconds;
-
 constexpr float notice_y_rate = 12.0F;
-
 constexpr float notice_top_margin = 12.0F;
 constexpr float notice_gap = 8.0F;
 constexpr float notice_padding_x = 12.0F;
 constexpr float notice_padding_y = 8.0F;
-
 constexpr float notice_width_share = 0.70F;
 constexpr std::size_t notice_limit = 5;
 
@@ -50,35 +45,32 @@ constexpr std::size_t notice_limit = 5;
 /// dialog box and the chat row and says nothing anyone can act on.
 constexpr float notice_height_share = 0.30F;
 
-void consume_notices(core::state &game, play_state &state) {
-    play::room *room = core::active_play_room(game);
-
-    if (room == nullptr) {
-        return;
-    }
-
-    auto pending =
-        room->notices | std::views::filter([&state](const play::notice &event) {
-            return event.generation > state.notice_cursor;
-        });
-
-    std::ranges::transform(pending, std::back_inserter(state.notices),
-                           [&state](const play::notice &event) {
-                               state.notice_cursor = event.generation;
-
-                               play_notice notice;
-                               notice.text = event.text;
-
-                               return notice;
-                           });
-}
-
 bool notice_live(const play_notice &notice) {
     return notice.current_phase == notice_phase::FadeIn ||
            notice.current_phase == notice_phase::Hold;
 }
 
-void advance_notice(play_notice &notice, float dt) {
+/// Frame-drawing and state-mutating helpers for the play notices module.
+struct notice_measure;
+struct play_notices_local {
+    static void advance_notice(play_notice &notice, float dt);
+    static void limit_notices(std::vector<play_notice> &notices);
+
+    static notice_measure measure_notice(frame &frame,
+                                         const play_notice &notice);
+
+    static std::vector<notice_measure>
+    measure_notices(frame &frame, const std::vector<play_notice> &notices);
+
+    static void trim_notices(std::vector<play_notice> &notices,
+                             const std::vector<notice_measure> &measures,
+                             float budget);
+
+    static void layout_notice(frame &frame, play_notice &notice,
+                              const notice_measure &measure, float &next_y);
+};
+
+void play_notices_local::advance_notice(play_notice &notice, float dt) {
     switch (notice.current_phase) {
     case notice_phase::FadeIn:
         notice.alpha = engine::core::approach(
@@ -115,7 +107,7 @@ void advance_notice(play_notice &notice, float dt) {
     }
 }
 
-void limit_notices(std::vector<play_notice> &notices) {
+void play_notices_local::limit_notices(std::vector<play_notice> &notices) {
     auto live = static_cast<std::size_t>(
         std::count_if(notices.begin(), notices.end(), notice_live));
 
@@ -150,22 +142,24 @@ struct notice_measure {
     float box_height = 0.0F;
 };
 
-notice_measure measure_notice(frame_state &frame, const play_notice &notice) {
+notice_measure play_notices_local::measure_notice(frame &frame,
+                                                  const play_notice &notice) {
     const text_style style = notice_style(notice.alpha);
 
-    const float text_width = frame.text->measure(notice.text, style);
+    const float text_width =
+        frame.surfaces().text().measure(notice.text, style);
 
     notice_measure measure;
 
-    measure.box_width =
-        std::min(static_cast<float>(frame.dp_width) * notice_width_share,
-                 text_width + (notice_padding_x * 2.0F));
+    measure.box_width = std::min(
+        static_cast<float>(frame.metrics().dp_width()) * notice_width_share,
+        text_width + (notice_padding_x * 2.0F));
 
     measure.inner_width =
         std::max(1.0F, measure.box_width - (notice_padding_x * 2.0F));
 
-    measure.text_height =
-        frame.text->measure_height(notice.text, style, measure.inner_width);
+    measure.text_height = frame.surfaces().text().measure_height(
+        notice.text, style, measure.inner_width);
 
     measure.box_height = measure.text_height + (notice_padding_y * 2.0F);
 
@@ -173,13 +167,15 @@ notice_measure measure_notice(frame_state &frame, const play_notice &notice) {
 }
 
 std::vector<notice_measure>
-measure_notices(frame_state &frame, const std::vector<play_notice> &notices) {
+play_notices_local::measure_notices(frame &frame,
+                                    const std::vector<play_notice> &notices) {
     std::vector<notice_measure> measures;
     measures.reserve(notices.size());
 
     std::ranges::transform(notices, std::back_inserter(measures),
                            [&frame](const play_notice &notice) {
-                               return measure_notice(frame, notice);
+                               return play_notices_local::measure_notice(
+                                   frame, notice);
                            });
 
     return measures;
@@ -187,6 +183,10 @@ measure_notices(frame_state &frame, const std::vector<play_notice> &notices) {
 
 /// The oldest notice still inside the band, counted from the newest down: the
 /// newest one always keeps a place, or a single long line would say nothing.
+/// @param measures Read-only std::vector<notice_measure> borrowed for the call.
+/// @param budget Scalar value in budget, in the units of the surrounding
+/// layout.
+/// @return Computed count or index.
 std::size_t first_notice_kept(const std::vector<notice_measure> &measures,
                               float budget) {
     if (measures.empty()) {
@@ -209,8 +209,14 @@ std::size_t first_notice_kept(const std::vector<notice_measure> &measures,
 /// Hands the lines that fall out of the band to their fade out. They start at
 /// the top like the ones the count limit drops, so what the player still has
 /// time to read is always the most recent part of the room.
-void trim_notices(std::vector<play_notice> &notices,
-                  const std::vector<notice_measure> &measures, float budget) {
+/// @param notices Borrowed std::vector<play_notice> supplied by the caller.
+/// @param measures Read-only std::vector<notice_measure> borrowed for the call.
+/// @param budget Scalar value in budget, in the units of the surrounding
+/// layout.
+/// @throws std::bad_alloc when allocating state or buffers.
+void play_notices_local::trim_notices(
+    std::vector<play_notice> &notices,
+    const std::vector<notice_measure> &measures, float budget) {
     const std::size_t first = first_notice_kept(measures, budget);
 
     for (std::size_t index = 0; index < first; ++index) {
@@ -220,16 +226,20 @@ void trim_notices(std::vector<play_notice> &notices,
     }
 }
 
-void layout_notice(frame_state &frame, play_notice &notice,
-                   const notice_measure &measure, float &next_y) {
+void play_notices_local::layout_notice(frame &frame, play_notice &notice,
+                                       const notice_measure &measure,
+                                       float &next_y) {
     const text_style style = notice_style(notice.alpha);
 
     float row_y = next_y;
 
     if (notice.y.has_value()) {
-        row_y = engine::core::ease(
-            notice.y.value(),
-            {.target = next_y, .delta_time = frame.dt, .rate = notice_y_rate});
+        row_y = engine::core::ease(notice.y.value(),
+                                   {
+                                       .target = next_y,
+                                       .delta_time = frame.metrics().dt(),
+                                       .rate = notice_y_rate,
+                                   });
     }
 
     notice.y = row_y;
@@ -237,14 +247,16 @@ void layout_notice(frame_state &frame, play_notice &notice,
     next_y += measure.box_height + notice_gap;
 
     const rect box{
-        .x = (static_cast<float>(frame.dp_width) - measure.box_width) * 0.5F,
+        .x = (static_cast<float>(frame.metrics().dp_width()) -
+              measure.box_width) *
+             0.5F,
         .y = row_y,
         .w = measure.box_width,
         .h = measure.box_height,
     };
 
-    engine::ui::panel_surface(
-        frame, box,
+    frame.surfaces().panel_surface(
+        box,
         {
             .face = engine::ui::theme::panel.scaled_alpha(notice.alpha * 0.92F),
             .line = engine::ui::theme::border.scaled_alpha(notice.alpha),
@@ -258,41 +270,45 @@ void layout_notice(frame_state &frame, play_notice &notice,
         .h = measure.text_height,
     };
 
-    frame.text->draw(*frame.draw, notice.text, inner_box, style);
+    frame.surfaces().text().draw(frame.surfaces().draw(), notice.text,
+                                 inner_box, style);
 }
 } // namespace
+  // namespace
 
-void draw_play_notices(core::state &game, frame_state &frame,
-                       play_state &state) {
-    if (core::active_play_room(game) == nullptr) {
+void play_view::draw_play_notices(core::game &game, frame &frame) {
+    play_view &state = *this;
+
+    if (game.active_play_room() == nullptr) {
         return;
     }
 
-    consume_notices(game, state);
+    state.refresh_notices(game);
 
-    for (play_notice &notice : state.notices) {
-        advance_notice(notice, frame.dt);
+    for (play_notice &notice : state.notices()) {
+        play_notices_local::advance_notice(notice, frame.metrics().dt());
     }
 
-    limit_notices(state.notices);
+    play_notices_local::limit_notices(state.notices());
 
-    std::erase_if(state.notices, [](const play_notice &notice) {
+    std::erase_if(state.notices(), [](const play_notice &notice) {
         return notice.current_phase == notice_phase::Done;
     });
 
     const std::vector<notice_measure> measures =
-        measure_notices(frame, state.notices);
+        play_notices_local::measure_notices(frame, state.notices());
 
     // Both limits hand their lines to the fade out from the top: how many the
     // screen keeps, and how much of it their text may take.
-    trim_notices(state.notices, measures,
-                 static_cast<float>(frame.dp_height) * notice_height_share);
+    play_notices_local::trim_notices(
+        state.notices(), measures,
+        static_cast<float>(frame.metrics().dp_height()) * notice_height_share);
 
     float next_y = notice_top_margin;
 
-    for (std::size_t index = 0; index < state.notices.size(); ++index) {
-        layout_notice(frame, state.notices.at(index), measures.at(index),
-                      next_y);
+    for (std::size_t index = 0; index < state.notices().size(); ++index) {
+        play_notices_local::layout_notice(frame, state.notices().at(index),
+                                          measures.at(index), next_y);
     }
 }
 } // namespace manotete::game::ui

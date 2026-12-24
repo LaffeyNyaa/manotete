@@ -27,6 +27,8 @@ std::size_t yuv420_frame_bytes(int width, int height);
 
 /// Rounds a frame dimension up to the stride/slice-height alignment encoders
 /// expect.
+/// @param value Frame dimension to round up.
+/// @return Dimension aligned for encoder strides and slice heights.
 int yuv420_aligned_dimension(int value);
 
 /// Bytes needed for one raw frame stored with the layout's own luma row stride

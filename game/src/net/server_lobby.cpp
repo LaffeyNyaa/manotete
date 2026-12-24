@@ -11,19 +11,14 @@
 #include "manotete/game/net/server_internal.h"
 
 namespace manotete::game::net {
-namespace {
-/// Records that a peer entered the room, so every later snapshot lists it and
-/// the capacity counts it. The capacity is checked here rather than at one
-/// message, so no path can make a peer a member into a room that already
-/// filled up.
-join_admission mark_joined(server_state &state, server_peer &peer) {
+namespace {}
+
+join_admission server_state::mark_joined(server_peer &peer) {
     const join_admission admission =
-        admit_member(peer.joined, member_count(state), state.owner->capacity);
+        admit_member(peer.joined, member_count(), owner()->room().capacity);
 
     if (admission == join_admission::Full) {
-        server_detail::reject_peer(state, peer, engine::i18n::key::netRoomFull,
-                                   false);
-
+        reject_peer(peer, engine::i18n::key::netRoomFull, false);
         return admission;
     }
 
@@ -40,25 +35,23 @@ join_admission mark_joined(server_state &state, server_peer &peer) {
     return admission;
 }
 
-/// Tells a player that the role it asked for is not available.
-void deny_claim(server_state &state, server_peer &peer,
-                std::string_view character_id) {
+void server_state::deny_claim(server_peer &peer,
+                              std::string_view character_id) const {
     message_role_denied denied{};
     wire_copy(denied.character_id, character_id);
-    state.send(peer.id, msg::RoleDenied, &denied, sizeof(denied));
+    send(peer.id, msg::RoleDenied, &denied, sizeof(denied));
 
     engine::core::log_warning(engine::i18n::key::logRoleDenied,
                               static_cast<unsigned long long>(peer.id),
                               std::string(character_id).c_str());
 }
 
-/// Binds a room-provided role, or refuses the claim when it is taken.
-bool claim_room_role(server_state &state, server_peer &peer,
-                     std::string_view character_id) {
-    server_role *role = role_find(state, character_id);
+bool server_state::claim_room_role(server_peer &peer,
+                                   std::string_view character_id) {
+    server_role *role = role_find(character_id);
 
     if (role == nullptr || (role->unique && role->holder != 0)) {
-        deny_claim(state, peer, character_id);
+        deny_claim(peer, character_id);
         return false;
     }
 
@@ -72,14 +65,13 @@ bool claim_room_role(server_state &state, server_peer &peer,
 
     peer.info.resource_owner = 0;
     peer.entered = true;
-    roles_hold(state, *role, peer);
+    roles_hold(*role, peer);
     return true;
-}
 } // namespace
 
-namespace server_detail {
-void handle_hello(server_state &state, server_peer &peer,
-                  const message_hello &hello) {
+namespace server_detail {}
+
+void server_state::handle_hello(server_peer &peer, const message_hello &hello) {
     // A peer that has already been told to leave cannot claim a place while
     // its disconnect waits for the rejection to reach it.
     if (peer.hello || peer.disconnect_at != 0) {
@@ -87,22 +79,20 @@ void handle_hello(server_state &state, server_peer &peer,
     }
 
     if (hello.version != protocol_version) {
-        reject_peer(state, peer, engine::i18n::key::netVersionMismatch, true);
+        reject_peer(peer, engine::i18n::key::netVersionMismatch, true);
         return;
     }
 
     if (!game_version_matches(hello, MANOTETE_PROJECT_VERSION)) {
-        reject_peer(state, peer, engine::i18n::key::netGameVersionMismatch,
-                    true);
-
+        reject_peer(peer, engine::i18n::key::netGameVersionMismatch, true);
         return;
     }
 
     // The room's capacity counts everyone in the single player list, so a
     // computer player already holds a slot of it like a peer does.
-    if (admit_member(false, member_count(state), state.owner->capacity) ==
+    if (admit_member(false, member_count(), owner()->room().capacity) ==
         join_admission::Full) {
-        reject_peer(state, peer, engine::i18n::key::netRoomFull, false);
+        reject_peer(peer, engine::i18n::key::netRoomFull, false);
         return;
     }
 
@@ -129,51 +119,47 @@ void handle_hello(server_state &state, server_peer &peer,
 
     message_welcome welcome{};
     welcome.player_id = peer.id;
-    welcome.capacity = state.owner->capacity;
-    welcome.voice_synthesis = state.owner->voice_synthesis ? 1 : 0;
-    welcome.voice_translation = state.owner->voice_translation ? 1 : 0;
-    welcome.has_thumbnail = state.has_thumbnail ? 1 : 0;
-    welcome.host_characters = state.host_characters ? 1 : 0;
-    welcome.bots_enabled = state.owner->bots_allowed ? 1 : 0;
+    welcome.capacity = owner()->room().capacity;
+    welcome.voice_synthesis = owner()->room().voice_synthesis ? 1 : 0;
+    welcome.voice_translation = owner()->room().voice_translation ? 1 : 0;
+    welcome.has_thumbnail = has_thumbnail() ? 1 : 0;
+    welcome.host_characters = host_characters() ? 1 : 0;
+    welcome.bots_enabled = owner()->context().bots_allowed ? 1 : 0;
 
-    welcome.voice_online = online_flag(state.owner->voice_synthesis,
-                                       state.owner->voice_backend.tts_online);
+    welcome.voice_online =
+        online_flag(owner()->room().voice_synthesis,
+                    owner()->context().voice_backend.tts_online);
 
-    welcome.mt_online = online_flag(state.owner->voice_translation,
-                                    state.owner->voice_backend.mt_online);
+    welcome.mt_online = online_flag(owner()->room().voice_translation,
+                                    owner()->context().voice_backend.mt_online);
 
-    if (state.has_thumbnail) {
-        std::ranges::copy(state.thumbnail_hash, welcome.thumbnail.begin());
+    if (has_thumbnail()) {
+        std::ranges::copy(thumbnail_hash(), welcome.thumbnail.begin());
     }
 
-    wire_copy(welcome.room_name, state.owner->room_name);
+    wire_copy(welcome.room_name, owner()->room().room_name);
 
-    wire_copy(welcome.map_id, state.owner->map_id);
+    wire_copy(welcome.map_id, owner()->room().map_id);
 
-    wire_copy(welcome.map_name, state.owner->map_name);
+    wire_copy(welcome.map_name, owner()->room().map_name);
 
-    state.send(peer.id, msg::Welcome, &welcome, sizeof(welcome));
+    send(peer.id, msg::Welcome, &welcome, sizeof(welcome));
 
-    state.send_catalog(peer.id);
-    roles_send(state, peer.id);
-    broadcast_room(state);
+    send_catalog(peer.id);
+    roles_send(peer.id);
+    broadcast_room();
 }
 
-/// A client tells the room it clicked into it, which is the moment it becomes
-/// a member: merely previewing the room on the join screen does not count.
-void handle_join(server_state &state, server_peer &peer) {
+void server_state::handle_join(server_peer &peer) {
     if (!peer.hello || peer.disconnect_at != 0 ||
-        mark_joined(state, peer) != join_admission::Joined) {
+        mark_joined(peer) != join_admission::Joined) {
         return;
     }
 
-    broadcast_room(state);
+    broadcast_room();
 }
 
-/// Binds the claimed character to the peer and lets it enter the room. An
-/// empty claim joins as an observer, which plays no character.
-void handle_enter(server_state &state, server_peer &peer,
-                  const message_claim &claim) {
+void server_state::handle_enter(server_peer &peer, const message_claim &claim) {
     if (!peer.hello || peer.entered || peer.disconnect_at != 0) {
         return;
     }
@@ -181,7 +167,7 @@ void handle_enter(server_state &state, server_peer &peer,
     // Entering implies membership, or a client that skipped the join message
     // would play in the room while missing from every player list. A full
     // room refuses the claim before any of it is applied.
-    if (mark_joined(state, peer) == join_admission::Full) {
+    if (mark_joined(peer) == join_admission::Full) {
         return;
     }
 
@@ -194,15 +180,15 @@ void handle_enter(server_state &state, server_peer &peer,
         engine::core::log_info(engine::i18n::key::logObserverJoined,
                                static_cast<unsigned long long>(peer.id));
 
-        broadcast_room(state);
-        try_accept(state);
+        broadcast_room();
+        try_accept();
         return;
     }
 
     const std::string character_id{wire_text(claim.character_id)};
 
-    if (state.host_characters) {
-        if (!claim_room_role(state, peer, character_id)) {
+    if (host_characters()) {
+        if (!claim_room_role(peer, character_id)) {
             return;
         }
     } else {
@@ -222,9 +208,8 @@ void handle_enter(server_state &state, server_peer &peer,
                            static_cast<unsigned long long>(peer.id),
                            character_id.c_str());
 
-    broadcast_room(state);
-    roles_broadcast(state);
-    try_accept(state);
-}
+    broadcast_room();
+    roles_broadcast();
+    try_accept();
 } // namespace server_detail
 } // namespace manotete::game::net

@@ -18,18 +18,90 @@
 #include "manotete/game/net/server_bots_internal.h"
 #include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/server_standing.h"
+#include "manotete/game/net/server_state.h"
 
 namespace manotete::game::net {
-namespace {
-/// Tells the admin that the room refused one computer player, so its window
-/// shows the localized refusal instead of a silent nothing.
-void bot_refuse(server_state &state, std::uint32_t admin_peer,
-                bot_add_reason reason) {
+struct server_bots::impl {
+    std::vector<server_bot> bots;
+    std::uint32_t next_bot_id = bot_player_id_base;
+
+    /// The online chat model the room's brains call; empty when the room runs
+    /// without computer players.
+    std::string bots_provider;
+
+    std::string bots_model;
+    std::string bots_key;
+
+    /// One worker pool for the bots' model calls; the brains submit and poll
+    /// their own completion slots.
+    std::unique_ptr<engine::core::task_pool> bot_tasks;
+
+    /// Bot-published host files hashed on a worker; the server thread registers
+    /// them in batch order before the next admission pass.
+    std::mutex bot_publish_mutex;
+
+    std::deque<bot_publish_batch> bot_publish_done;
+};
+
+server_bots::server_bots() : impl_(std::make_unique<impl>()) {}
+server_bots::~server_bots() = default;
+
+std::vector<server_bot> &server_bots::bots() { return impl_->bots; }
+
+const std::vector<server_bot> &server_bots::bots() const { return impl_->bots; }
+
+std::uint32_t &server_bots::next_bot_id() { return impl_->next_bot_id; }
+
+const std::uint32_t &server_bots::next_bot_id() const {
+    return impl_->next_bot_id;
+}
+
+std::string &server_bots::bots_provider() { return impl_->bots_provider; }
+
+const std::string &server_bots::bots_provider() const {
+    return impl_->bots_provider;
+}
+
+std::string &server_bots::bots_model() { return impl_->bots_model; }
+
+const std::string &server_bots::bots_model() const { return impl_->bots_model; }
+
+std::string &server_bots::bots_key() { return impl_->bots_key; }
+
+const std::string &server_bots::bots_key() const { return impl_->bots_key; }
+
+std::unique_ptr<engine::core::task_pool> &server_bots::bot_tasks() {
+    return impl_->bot_tasks;
+}
+
+const std::unique_ptr<engine::core::task_pool> &server_bots::bot_tasks() const {
+    return impl_->bot_tasks;
+}
+
+std::mutex &server_bots::bot_publish_mutex() {
+    return impl_->bot_publish_mutex;
+}
+
+const std::mutex &server_bots::bot_publish_mutex() const {
+    return impl_->bot_publish_mutex;
+}
+
+std::deque<bot_publish_batch> &server_bots::bot_publish_done() {
+    return impl_->bot_publish_done;
+}
+
+const std::deque<bot_publish_batch> &server_bots::bot_publish_done() const {
+    return impl_->bot_publish_done;
+}
+
+namespace {}
+
+void server_state::bot_refuse(std::uint32_t admin_peer,
+                              bot_add_reason reason) const {
     message_bot_result result{};
     result.ok = 0;
     result.reason = static_cast<std::uint8_t>(reason);
-    state.send(admin_peer, msg::BotResult, &result, sizeof(result));
-}
+    send(admin_peer, msg::BotResult, &result, sizeof(result));
 } // namespace
 
 std::string bot_display_name(const server_bot &bot) {
@@ -38,8 +110,8 @@ std::string bot_display_name(const server_bot &bot) {
         .append(bot.character_name);
 }
 
-void bot_mirror_role(server_state &state, const server_bot &bot) {
-    server_role *role = bot_held_role(state, bot);
+void server_state::bot_mirror_role(const server_bot &bot) {
+    server_role *role = bot_held_role(bot);
 
     if (role == nullptr) {
         return;
@@ -49,44 +121,44 @@ void bot_mirror_role(server_state &state, const server_bot &bot) {
     role->info.expression = bot.info.expression;
 }
 
-const data::character *library_character_find(const server_state &state,
-                                              std::string_view character_id) {
-    return library_character(*state.owner->game, character_id);
+const data::character *
+server_state::library_character_find(std::string_view character_id) const {
+    return library_character(*owner()->context().game, character_id);
 }
 
-void bot_add(server_state &state, const message_claim &claim,
-             std::uint32_t admin_peer) {
-    const server_peer *admin = peer_find(state, admin_peer);
+void server_state::bot_add(const message_claim &claim,
+                           std::uint32_t admin_peer) {
+    const server_peer *admin = peer_find(admin_peer);
 
     if (admin == nullptr || !admin->admin) {
-        bot_refuse(state, admin_peer, bot_add_reason::NotAdmin);
+        bot_refuse(admin_peer, bot_add_reason::NotAdmin);
         return;
     }
 
-    if (!state.owner->bots_allowed) {
-        bot_refuse(state, admin_peer, bot_add_reason::NotEnabled);
+    if (!owner()->context().bots_allowed) {
+        bot_refuse(admin_peer, bot_add_reason::NotEnabled);
         return;
     }
 
-    if (state.bots_provider.empty() || state.bots_model.empty()) {
-        bot_refuse(state, admin_peer, bot_add_reason::NoConfig);
+    if (bots_provider().empty() || bots_model().empty()) {
+        bot_refuse(admin_peer, bot_add_reason::NoConfig);
         return;
     }
 
-    if (admit_member(false, member_count(state), state.owner->capacity) ==
+    if (admit_member(false, member_count(), owner()->room().capacity) ==
         join_admission::Full) {
-        bot_refuse(state, admin_peer, bot_add_reason::Capacity);
+        bot_refuse(admin_peer, bot_add_reason::Capacity);
         return;
     }
 
     server_bot bot;
-    bot.player_id = state.next_bot_id++;
+    bot.player_id = next_bot_id()++;
 
-    if (state.host_characters) {
-        server_role *role = role_find(state, wire_text(claim.character_id));
+    if (host_characters()) {
+        server_role *role = role_find(wire_text(claim.character_id));
 
         if (role == nullptr || (role->unique && role->holder != 0)) {
-            bot_refuse(state, admin_peer, bot_add_reason::CharacterUnavailable);
+            bot_refuse(admin_peer, bot_add_reason::CharacterUnavailable);
             return;
         }
 
@@ -94,7 +166,7 @@ void bot_add(server_state &state, const message_claim &claim,
         bot.character_name = role->name;
         bot.color = role->color;
 
-        bot.role_index = static_cast<std::size_t>(role - state.roles.data());
+        bot.role_index = static_cast<std::size_t>(role - roles().data());
     } else {
         bot.character_id = std::string(wire_text(claim.character_id));
 
@@ -102,8 +174,8 @@ void bot_add(server_state &state, const message_claim &claim,
 
         bot.color = {claim.color.at(0), claim.color.at(1), claim.color.at(2)};
 
-        if (admin_peer == state.owner->self_id &&
-            library_character_find(state, bot.character_id) != nullptr) {
+        if (admin_peer == owner()->room().self_id &&
+            library_character_find(bot.character_id) != nullptr) {
             bot.resource_peer = 0;
         } else {
             bot.resource_peer = admin_peer;
@@ -111,7 +183,7 @@ void bot_add(server_state &state, const message_claim &claim,
     }
 
     if (bot.character_id.empty()) {
-        bot_refuse(state, admin_peer, bot_add_reason::CharacterUnavailable);
+        bot_refuse(admin_peer, bot_add_reason::CharacterUnavailable);
         return;
     }
 
@@ -119,66 +191,66 @@ void bot_add(server_state &state, const message_claim &claim,
     bot.info.resource_owner = bot.resource_peer;
     bot.info.scene = no_scene_wire;
     bot.info.bot = 1;
-    bot_refresh_identity(bot);
+    server_bot_ops::bot_refresh_identity(bot);
 
-    state.bots.push_back(std::move(bot));
-    server_bot &stored = state.bots.back();
+    bots().push_back(std::move(bot));
+    server_bot &stored = bots().back();
 
-    if (state.host_characters) {
-        server_role *role = role_find(state, stored.character_id);
+    if (host_characters()) {
+        server_role *role = role_find(stored.character_id);
 
         if (role != nullptr) {
-            bot_take_role(state, stored, *role);
+            bot_take_role(stored, *role);
         }
     }
 
-    if (!state.host_characters && stored.resource_peer == 0) {
-        bot_publish_character(state, stored.character_id);
+    if (!host_characters() && stored.resource_peer == 0) {
+        bot_publish_character(stored.character_id);
     }
 
     message_bot_result result{};
     result.ok = 1;
-    state.send(admin_peer, msg::BotResult, &result, sizeof(result));
+    send(admin_peer, msg::BotResult, &result, sizeof(result));
 
-    bot_announce(state, stored);
+    bot_announce(stored);
 
     engine::core::log_info(engine::i18n::key::logBotsAdded,
                            bot_display_name(stored).c_str());
 }
 
-void bot_remove(server_state &state, std::uint32_t player_id) {
-    server_bot *bot = bot_find(state, player_id);
+void server_state::bot_remove(std::uint32_t player_id) {
+    server_bot *bot = bot_find(player_id);
 
     if (bot == nullptr) {
         return;
     }
 
-    bot_brain_detach(*bot);
+    server_bot_ops::bot_brain_detach(*bot);
 
     // The audio this bot still had playing ends with it, so the other bots
     // stop waiting on it and its own deferrals die with the brain.
-    server_detail::voice_stream_forget_speaker(state, player_id);
+    voice_stream_forget_speaker(player_id);
 
-    bot_reset_voice_wait(*bot);
+    server_bot_ops::bot_reset_voice_wait(*bot);
 
     const std::string display = bot_display_name(*bot);
-    const bool held_role = bot_held_role(state, *bot) != nullptr;
+    const bool held_role = bot_held_role(*bot) != nullptr;
 
     // A bot removed while still waiting for its character never stood in the
     // room, so the others never saw it join and must not see it leave.
     if (bot_in_room(bot->status)) {
-        bot_observe_leave(state, bot->character_name, bot->player_id);
+        bot_observe_leave(bot->character_name, bot->player_id);
     }
 
     if (held_role && bot->role_index.has_value()) {
-        roles_release(state, state.roles.at(*bot->role_index));
+        roles_release(roles().at(*bot->role_index));
     }
 
     // The group the removed bot anchored survives it the way a person's does:
     // a held unique role above already handed its members to the character's
     // presence, so this only re-keys groups with nothing to inherit them onto
     // one of the remaining members, and a kick never scatters them.
-    standing_leave(state, bot->info);
+    standing_leave(bot->info);
 
     // The admin windows learn the row is gone the same way they learned it
     // exists: one statistics message, this time with the removed status.
@@ -186,26 +258,26 @@ void bot_remove(server_state &state, std::uint32_t player_id) {
 
     removed.status = static_cast<std::uint8_t>(bot_status::Removed);
 
-    for (const server_peer &peer : state.peers) {
+    for (const server_peer &peer : peers()) {
         if (holds_slot(peer) && peer.admin) {
-            state.send(peer.id, msg::BotState, &removed, sizeof(removed));
+            send(peer.id, msg::BotState, &removed, sizeof(removed));
         }
     }
 
-    state.bots.erase(state.bots.begin() +
-                     static_cast<std::ptrdiff_t>(bot - state.bots.data()));
+    bots().erase(bots().begin() +
+                 static_cast<std::ptrdiff_t>(bot - bots().data()));
 
     engine::core::log_info(engine::i18n::key::logBotsRemoved, display.c_str());
 
     if (held_role) {
-        roles_broadcast(state);
+        roles_broadcast();
     }
 
-    broadcast_room(state);
+    broadcast_room();
 }
 
-void bot_fill_room(const server_state &state, message_room_state &room) {
-    for (const server_bot &bot : state.bots) {
+void server_state::bot_fill_room(message_room_state &room) const {
+    for (const server_bot &bot : bots()) {
         if (bot.info.joined == 0 || room.count >= max_players) {
             continue;
         }
@@ -233,8 +305,8 @@ std::vector<std::uint32_t> orphaned_bot_ids(const std::vector<server_bot> &bots,
     return ids;
 }
 
-server_bot *bot_find(server_state &state, std::uint32_t player_id) {
-    for (server_bot &bot : state.bots) {
+server_bot *server_state::bot_find(std::uint32_t player_id) {
+    for (server_bot &bot : bots()) {
         if (bot.player_id == player_id) {
             return &bot;
         }
@@ -243,63 +315,63 @@ server_bot *bot_find(server_state &state, std::uint32_t player_id) {
     return nullptr;
 }
 
-void bot_update(server_state &state) {
-    collect_bot_publishes(state);
+void server_state::bot_update() {
+    collect_bot_publishes();
 
-    for (server_bot &bot : state.bots) {
+    for (server_bot &bot : bots()) {
         if (bot.status == bot_status::WaitingSync) {
-            bot_enter(state, bot);
+            bot_enter(bot);
         }
     }
 
     // A playback silences the bots: a deferred move or a scheduled answer must
     // not fire over the script, so only the brain update runs, which drops a
     // finished call instead of publishing it.
-    const bool script_running = state.script_playback.active;
+    const bool script_running = script_playback().active;
 
-    for (server_bot &bot : state.bots) {
+    for (server_bot &bot : bots()) {
         if (bot.status == bot_status::Joined ||
             bot.status == bot_status::Thinking) {
             // The voice and preset paths self-heal every frame the way a
             // human player's character does, so a recording that reached the
             // room after the bot entered still reaches its speech.
-            bot_resolve_media_paths(state, bot);
+            bot_resolve_media_paths(bot);
 
             if (!script_running) {
-                bot_speech_update(state, bot);
+                bot_speech_update(bot);
             }
 
-            bot_brain_update(state, bot);
+            bot_brain_update(bot);
         }
     }
 }
 
-namespace server_detail {
-void handle_bot_add(server_state &state, server_peer &peer,
-                    const message_claim &claim) {
+namespace server_detail {}
+
+void server_state::handle_bot_add(server_peer &peer,
+                                  const message_claim &claim) {
     if (!holds_slot(peer)) {
         return;
     }
 
-    bot_add(state, claim, peer.id);
+    bot_add(claim, peer.id);
 }
 
-void handle_bot_list(server_state &state, server_peer &peer) {
+void server_state::handle_bot_list(server_peer &peer) {
     if (!holds_slot(peer) || !peer.admin) {
         return;
     }
 
-    bot_announce_list(state, peer.id);
+    bot_announce_list(peer.id);
 }
 
-void handle_bot_history(server_state &state, server_peer &peer,
-                        const message_bot_request &request) {
+void server_state::handle_bot_history(server_peer &peer,
+                                      const message_bot_request &request) {
     if (!holds_slot(peer) || !peer.admin) {
         return;
     }
 
-    bot_send_history(state, peer.id, request);
-}
+    bot_send_history(peer.id, request);
 } // namespace server_detail
 
 std::uint32_t member_slots(const std::vector<server_peer> &peers,
@@ -313,7 +385,7 @@ std::uint32_t member_slots(const std::vector<server_peer> &peers,
            static_cast<std::uint32_t>(bots.size());
 }
 
-std::uint32_t member_count(const server_state &state) {
-    return member_slots(state.peers, state.bots);
+std::uint32_t server_state::member_count() const {
+    return member_slots(peers(), bots());
 }
 } // namespace manotete::game::net

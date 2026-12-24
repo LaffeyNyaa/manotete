@@ -8,23 +8,26 @@
 #include <string_view>
 #include <vector>
 
-#include "manotete/game/play/driver.h"
+#include "manotete/game/play/replay_driver.h"
 #include "manotete/game/play/room.h"
 
 namespace manotete::game::core {
-struct state;
+class game;
 }
 
 namespace manotete::game::recording {
 /// Plays one recording into the shared play screen as an observer. Loading,
 /// seeking and voice decoding all run on background threads; the room shown to
 /// the interface only swaps when the new state is ready.
-class playback : public play::driver {
+class playback : public play::replay_driver {
   public:
     enum class status : std::uint8_t { Loading = 0, Ready, Failed };
 
     /// Starts loading the recording; `update` collects the result.
-    playback(core::state &game, std::string directory);
+    /// @param game Running game supplying audio, assets and music ownership.
+    /// @param directory Directory of the recording package.
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
+    playback(core::game &game, std::string directory);
 
     ~playback() override;
 
@@ -33,6 +36,7 @@ class playback : public play::driver {
     playback(playback &&) = delete;
     playback &operator=(playback &&) = delete;
 
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
     void update();
 
     [[nodiscard]] status state() const;
@@ -78,20 +82,8 @@ class playback : public play::driver {
     /// The manifest values shown in the window title bar.
     [[nodiscard]] const std::string &room_label() const;
 
-    [[nodiscard]] bool observer_mode() const override;
-    [[nodiscard]] bool can_speak() const override;
-
-    [[nodiscard]] std::uint32_t
-    cooldown_remaining(std::uint64_t now_ms) const override;
-
-    void submit_chat(std::string_view text, data::tts_tone tone) override;
     void submit_move(int scene) override;
-    void submit_stand(std::uint32_t target) override;
-    void submit_expression(std::uint32_t index) override;
     void submit_teleport(std::uint32_t target) override;
-    [[nodiscard]] bool admin_available() const override;
-    void submit_admin_login(std::string_view password) override;
-    void submit_kick(std::uint32_t target) override;
 
     [[nodiscard]] bool
     history_voice_available(std::uint32_t utterance) const override;

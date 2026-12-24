@@ -11,7 +11,7 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-action_group measure_action_group(const engine::ui::frame_state &frame,
+action_group measure_action_group(const engine::ui::frame &frame,
                                   const engine::ui::rect &content,
                                   std::span<const std::string_view> labels,
                                   const button_metrics &metrics, float gap,

@@ -161,8 +161,7 @@ struct functions {
     const char *(*get_string)(std::uint32_t name);
 };
 
-/// Resolves every entry for the current GL context; false when one is
-/// missing.
+/// @return False when at least one GL entry point is missing.
 bool load(functions &api);
 
 /// The two shader sources a program is built from, bundled so a swapped vertex
@@ -172,9 +171,9 @@ struct shader_sources {
     std::string_view fragment;
 };
 
-/// Compiles and links the given sources into a program; attribute locations
-/// and uniform block bindings come from the generated GLSL source. Returns 0
-/// on failure.
+/// Compiles and links the given sources into a program; attribute locations and
+/// uniform block bindings come from the generated GLSL source.
+/// @return Program handle, or 0 on compile or link failure.
 std::uint32_t program_create(const functions &api,
                              const shader_sources &sources);
 } // namespace manotete::engine::gpu::gl

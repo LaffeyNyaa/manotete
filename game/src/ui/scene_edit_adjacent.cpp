@@ -17,16 +17,74 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/drag_list.h"
+#include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/scene_adjacency.h"
 #include "manotete/game/ui/scene_edit_form.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
+
+namespace manotete::game::ui {
+namespace {
+/// Pure measurements of the adjacent list panel and its control boxes.
+struct adjacent_panel_layout {
+    float add_top = 0.0F;
+    float remove_width = 0.0F;
+    float name_width = 0.0F;
+    float rows_top = 0.0F;
+    rect add_box;
+};
+struct adjacent_face;
+struct adjacent_row_result;
+struct adjacent_row_widths;
+struct scene_edit_adjacent_local {
+    static void confirm_adjacent_dialog(core::game &game, scene_state &view);
+
+    static void
+    commit_adjacent_changes(core::game &game, frame &frame, scene_state &view,
+                            data::map &map_data, const data::scene &item,
+                            std::optional<std::size_t> removed_index);
+
+    static void draw_adjacent_faces(frame &frame, const rect &name_box,
+                                    std::string_view name,
+                                    const rect &remove_box,
+                                    const adjacent_face &face);
+
+    static adjacent_row_result
+    draw_adjacent_row(frame &frame, const rect &row_box, std::string_view name,
+                      std::size_t index, const adjacent_row_widths &widths);
+
+    static float empty_rows_height(frame &frame, float width);
+
+    static void hover_drag_slot(scene_state &view, const frame &frame,
+                                const std::vector<rect> &cells);
+
+    static adjacent_panel_layout measure_panel(frame &frame, const rect &area,
+                                               float top);
+
+    static void draw_add_controls(frame &frame, core::map_editor_state &editor,
+                                  scene_state &view, const data::map &map_data,
+                                  const adjacent_panel_layout &layout);
+
+    static std::optional<std::size_t>
+    draw_rows(frame &frame, scene_state &view, const data::map &map_data,
+              const data::scene &item, const rect &area,
+              const adjacent_panel_layout &layout);
+
+    static void draw_empty(frame &frame, const rect &area, float rows_top);
+
+    static void draw_held_row(frame &frame, scene_state &view,
+                              const data::map &map_data,
+                              const data::scene &item, const rect &area,
+                              const adjacent_panel_layout &layout);
+};
+} // namespace
+} // namespace manotete::game::ui
 
 namespace manotete::game::ui {
 namespace {
@@ -80,9 +138,10 @@ std::string_view adjacent_name(const data::map &map_data, int target) {
     return map_data.scenes.at(static_cast<std::size_t>(target)).name;
 }
 
-void confirm_adjacent_dialog(core::state &game, scene_state &view) {
-    core::map_editor_state &editor = game.map_editor;
-    data::map *map_data = editor::current_map(game);
+void scene_edit_adjacent_local::confirm_adjacent_dialog(core::game &game,
+                                                        scene_state &view) {
+    core::map_editor_state &editor = game.map_editor();
+    data::map *map_data = game.current_map();
     const std::size_t choice = editor.adjacent_add_index;
 
     if (map_data != nullptr && choice > 0) {
@@ -93,16 +152,18 @@ void confirm_adjacent_dialog(core::state &game, scene_state &view) {
             map_data->scene_add_adjacent(editor.scene_index,
                                          candidates.at(choice - 1));
 
-            std::ignore = game.data->map_save(*map_data);
+            std::ignore = game.data()->map_save(*map_data);
         }
     }
 
-    close_adjacent_dialog(game, view);
+    game.editors_ui().close_adjacent_dialog(view);
 }
 
-void draw_adjacent_faces(frame_state &frame, const rect &name_box,
-                         std::string_view name, const rect &remove_box,
-                         const adjacent_face &face) {
+void scene_edit_adjacent_local::draw_adjacent_faces(frame &frame,
+                                                    const rect &name_box,
+                                                    std::string_view name,
+                                                    const rect &remove_box,
+                                                    const adjacent_face &face) {
     const corners radius =
         engine::ui::uniform_corners(engine::ui::theme::control_radius);
 
@@ -114,8 +175,10 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
         engine::ui::theme::border, engine::ui::theme::border_hover,
         engine::ui::theme::border_press, face.name_hover, face.name_press);
 
-    frame.draw->fill_rounded(name_box, name_face, radius);
-    frame.draw->stroke(name_box, name_line, radius, engine::ui::theme::stroke);
+    frame.surfaces().draw().fill_rounded(name_box, name_face, radius);
+
+    frame.surfaces().draw().stroke(name_box, name_line, radius,
+                                   engine::ui::theme::stroke);
 
     const rect name_text{
         .x = name_box.x + adjacent_padding + engine::ui::theme::stroke,
@@ -124,8 +187,9 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
         .h = name_box.h,
     };
 
-    elided_label(frame, name_text, name, engine::ui::theme::body_size,
-                 engine::ui::theme::body_text, text_align::Left);
+    form_helpers::elided_label(frame, name_text, name,
+                               engine::ui::theme::body_size,
+                               engine::ui::theme::body_text, text_align::Left);
 
     const color remove_face = engine::ui::widget_detail::with_state(
         remove_idle, remove_hover_face, remove_press_face, face.remove_hover,
@@ -135,13 +199,14 @@ void draw_adjacent_faces(frame_state &frame, const rect &name_box,
         remove_press_face, remove_hover_face, remove_press_face,
         face.remove_hover, face.remove_press);
 
-    frame.draw->fill_rounded(remove_box, remove_face, radius);
+    frame.surfaces().draw().fill_rounded(remove_box, remove_face, radius);
 
-    frame.draw->stroke(remove_box, line_color, radius,
-                       engine::ui::theme::stroke);
+    frame.surfaces().draw().stroke(remove_box, line_color, radius,
+                                   engine::ui::theme::stroke);
 
-    label(frame, remove_box, tr(engine::i18n::key::commonDelete), 18,
-          engine::ui::theme::on_danger, text_align::Center);
+    screen_helpers::label(frame, remove_box,
+                          tr(engine::i18n::key::commonDelete), 18,
+                          engine::ui::theme::on_danger, text_align::Center);
 }
 
 /// The column widths of one adjacency row; bundled because two adjacent floats
@@ -151,9 +216,9 @@ struct adjacent_row_widths {
     float remove = 0.0F;
 };
 
-adjacent_row_result draw_adjacent_row(frame_state &frame, const rect &row_box,
-                                      std::string_view name, std::size_t index,
-                                      const adjacent_row_widths &widths) {
+adjacent_row_result scene_edit_adjacent_local::draw_adjacent_row(
+    frame &frame, const rect &row_box, std::string_view name, std::size_t index,
+    const adjacent_row_widths &widths) {
     const float name_width = widths.name;
     const float remove_width = widths.remove;
 
@@ -177,16 +242,17 @@ adjacent_row_result draw_adjacent_row(frame_state &frame, const rect &row_box,
 
     adjacent_row_result result;
 
-    result.pressed = frame.mouse_pressed && frame.pressed_id == 0 &&
-                     frame.hot(row_box) && !remove_box.contains(frame.mouse);
+    result.pressed = frame.pointer().buttons().pressed &&
+                     frame.focus().pressed_id() == 0 && frame.hot(row_box) &&
+                     !remove_box.contains(frame.pointer().mouse());
 
     widget_state &name_state = frame.state(name_id);
-    engine::ui::pressable(frame, name_id, name_box, name_state, true);
+    frame.buttons().pressable(name_id, name_box, name_state, true);
 
     widget_state &remove_state = frame.state(remove_id);
 
     result.removed =
-        engine::ui::pressable(frame, remove_id, remove_box, remove_state, true);
+        frame.buttons().pressable(remove_id, remove_box, remove_state, true);
 
     const bool row_hover = frame.hot(row_box);
 
@@ -208,45 +274,55 @@ adjacent_row_result draw_adjacent_row(frame_state &frame, const rect &row_box,
         .remove_press = remove_state.press,
     };
 
-    draw_adjacent_faces(frame, name_box, name, remove_box, face);
+    scene_edit_adjacent_local::draw_adjacent_faces(frame, name_box, name,
+                                                   remove_box, face);
 
     return result;
 }
 } // namespace
 
-void close_adjacent_dialog(core::state &game, scene_state &view) {
-    core::map_editor_state &editor = game.map_editor;
+void ui::editor_host::close_adjacent_dialog(scene_state &view) const {
+    core::game &game = owner();
+    core::map_editor_state &editor = game.map_editor();
     editor.adjacent_add_open = false;
     editor.adjacent_add_index = 0;
     view.adjacent_open = false;
     view.adjacent = {};
 }
 
-float empty_rows_height(frame_state &frame, float width) {
+float scene_edit_adjacent_local::empty_rows_height(frame &frame, float width) {
     text_style style = engine::ui::make_text_style(
         engine::ui::theme::body_size, engine::ui::theme::secondary);
 
     style.wrap = true;
 
-    return frame.text->measure_height(tr(engine::i18n::key::sceneNoAdjacent),
-                                      style, width);
+    return frame.surfaces().text().measure_height(
+        tr(engine::i18n::key::sceneNoAdjacent), style, width);
 }
 
-float adjacent_panel_height(frame_state &frame, const data::scene &item,
-                            float width) {
+float scene_edit_adjacent_helpers::adjacent_panel_height(
+    frame &frame, const data::scene &item, float width) {
     const std::size_t adjacent_count = item.adjacent.size();
 
     const float rows_height =
-        adjacent_count > 0 ? ((static_cast<float>(adjacent_count) - 1.0F) *
-                              (adjacent_height + adjacent_gap)) +
-                                 adjacent_height
-                           : empty_rows_height(frame, width);
+        adjacent_count > 0
+            ? ((static_cast<float>(adjacent_count) - 1.0F) *
+               (adjacent_height + adjacent_gap)) +
+                  adjacent_height
+            : scene_edit_adjacent_local::empty_rows_height(frame, width);
 
     return section_height + std::max(section_after, adjacent_gap) +
            adjacent_height + adjacent_gap + rows_height;
 }
 
 /// One box per row slot, or empty when nothing is being dragged.
+/// @param view Read-only view state consulted for this frame.
+/// @param area Screen rectangle in logical pixels.
+/// @param rows_top Scalar value in rows top, in the units of the surrounding
+/// layout.
+/// @param adjacent_count Count or index used by adjacent count.
+/// @return The resulting collection, empty when there is nothing to report.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<rect> drag_slot_boxes(const scene_state &view, const rect &area,
                                   float rows_top, std::size_t adjacent_count) {
     if (!drag_list_active(view.adjacent)) {
@@ -272,8 +348,12 @@ std::vector<rect> drag_slot_boxes(const scene_state &view, const rect &area,
 }
 
 /// Marks the slot the dragged row is hovering over.
-void hover_drag_slot(scene_state &view, const frame_state &frame,
-                     const std::vector<rect> &cells) {
+/// @param view View state read and updated for this frame.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param cells Read-only std::vector<rect> borrowed for the call.
+/// @throws std::bad_alloc when allocating state or buffers.
+void scene_edit_adjacent_local::hover_drag_slot(
+    scene_state &view, const frame &frame, const std::vector<rect> &cells) {
     const std::size_t dragged = drag_list_dragged(view.adjacent);
 
     for (std::size_t index = 0; index < cells.size(); ++index) {
@@ -283,33 +363,44 @@ void hover_drag_slot(scene_state &view, const frame_state &frame,
 
         const std::size_t slot = drag_list_slot(view.adjacent, index);
 
-        if (cells.at(slot).contains({.x = frame.mouse.x, .y = frame.mouse.y})) {
-            drag_list_hover(view.adjacent, slot);
+        if (cells.at(slot).contains({
+                .x = frame.pointer().mouse().x,
+                .y = frame.pointer().mouse().y,
+            })) {
+            drag_list_helpers::drag_list_hover(view.adjacent, slot);
             break;
         }
     }
 }
 
 /// Applies a delete or a finished reorder once the interaction settles.
-void commit_adjacent_changes(core::state &game, frame_state &frame,
-                             scene_state &view, data::map &map_data,
-                             const data::scene &item,
-                             std::optional<std::size_t> removed_index) {
-    core::map_editor_state &editor = game.map_editor;
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param view View state read and updated for this frame.
+/// @param map_data Mutable map entity whose fields and files are updated.
+/// @param item Single element of the caller's collection, borrowed for the
+/// call.
+/// @param removed_index Borrowed std::optional<std::size_t> supplied by the
+/// caller.
+void scene_edit_adjacent_local::commit_adjacent_changes(
+    core::game &game, frame &frame, scene_state &view, data::map &map_data,
+    const data::scene &item, std::optional<std::size_t> removed_index) {
+    core::map_editor_state &editor = game.map_editor();
 
     if (removed_index.has_value() && *removed_index < item.adjacent.size()) {
         const auto target =
             static_cast<std::size_t>(item.adjacent.at(*removed_index));
 
         map_data.scene_remove_adjacent(editor.scene_index, target);
-        std::ignore = game.data->map_save(map_data);
+        std::ignore = game.data()->map_save(map_data);
         view.adjacent = {};
 
         return;
     }
 
-    const bool released = frame.mouse_released || (view.adjacent.touch_drag &&
-                                                   frame.touch.finger_released);
+    const bool released =
+        frame.pointer().buttons().released ||
+        (view.adjacent.touch_drag && frame.pointer().touch().finger_released);
 
     if (!drag_list_active(view.adjacent) || !released) {
         return;
@@ -319,69 +410,75 @@ void commit_adjacent_changes(core::state &game, frame_state &frame,
     const std::size_t to = view.adjacent.drop;
     const bool moved = view.adjacent.moved;
 
-    drag_list_end(view.adjacent);
+    drag_list_helpers::drag_list_end(view.adjacent);
 
     if (moved && from != to && from < item.adjacent.size() &&
         to < item.adjacent.size()) {
         map_data.scene_move_adjacent(editor.scene_index, from, to);
-        std::ignore = game.data->map_save(map_data);
+        std::ignore = game.data()->map_save(map_data);
     }
 }
 
-void draw_adjacent_panel(core::state &game, frame_state &frame,
-                         scene_state &view, data::map &map_data,
-                         data::scene &item, const rect &area, float top) {
-    core::map_editor_state &editor = game.map_editor;
+adjacent_panel_layout scene_edit_adjacent_local::measure_panel(frame &frame,
+                                                               const rect &area,
+                                                               float top) {
+    adjacent_panel_layout layout;
 
-    section_title(frame, area, top, tr(engine::i18n::key::sceneAdjacent));
-
-    const float add_top =
+    layout.add_top =
         top + section_height + std::max(section_after, adjacent_gap);
-
-    const std::string_view add_label = tr(engine::i18n::key::commonAdd);
 
     const text_style body_style = engine::ui::make_text_style(
         engine::ui::theme::body_size, engine::ui::theme::body_text);
 
     const float add_width =
-        frame.text->measure(add_label, body_style) +
+        frame.surfaces().text().measure(tr(engine::i18n::key::commonAdd),
+                                        body_style) +
         ((remove_padding + engine::ui::theme::stroke) * 2.0F);
 
-    const rect add_box{
+    layout.add_box = {
         .x = area.x,
-        .y = add_top,
+        .y = layout.add_top,
         .w = add_width,
         .h = adjacent_height,
     };
 
+    layout.remove_width = frame.surfaces().text().measure(
+                              tr(engine::i18n::key::commonDelete), body_style) +
+                          ((remove_padding + engine::ui::theme::stroke) * 2.0F);
+
+    layout.name_width = area.w - layout.remove_width - remove_gap;
+    layout.rows_top = layout.add_top + adjacent_height + adjacent_gap;
+    return layout;
+}
+
+void scene_edit_adjacent_local::draw_add_controls(
+    frame &frame, core::map_editor_state &editor, scene_state &view,
+    const data::map &map_data, const adjacent_panel_layout &layout) {
     engine::ui::button_style add_style;
     add_style.disabled = !scene_has_candidates(map_data, editor.scene_index);
 
-    if (engine::ui::button(frame, widget_key("adjacent-add"), add_box,
-                           add_label, add_style)) {
+    if (frame.buttons().button(widget_key("adjacent-add"), layout.add_box,
+                               tr(engine::i18n::key::commonAdd), add_style)) {
         editor.adjacent_add_index = 0;
         editor.adjacent_add_open = true;
         view.adjacent_open = false;
     }
+}
 
-    const std::string_view remove_label = tr(engine::i18n::key::commonDelete);
-
-    const float remove_width =
-        frame.text->measure(remove_label, body_style) +
-        ((remove_padding + engine::ui::theme::stroke) * 2.0F);
-
-    const float name_width = area.w - remove_width - remove_gap;
-
+std::optional<std::size_t>
+scene_edit_adjacent_local::draw_rows(frame &frame, scene_state &view,
+                                     const data::map &map_data,
+                                     const data::scene &item, const rect &area,
+                                     const adjacent_panel_layout &layout) {
+    std::optional<std::size_t> removed_index;
     const bool dragging = drag_list_active(view.adjacent);
     const std::size_t dragged = drag_list_dragged(view.adjacent);
     const std::size_t adjacent_count = item.adjacent.size();
 
-    const float rows_top = add_top + adjacent_height + adjacent_gap;
-
     const auto slot_box = [&](std::size_t slot) {
         return rect{
             .x = area.x,
-            .y = rows_top +
+            .y = layout.rows_top +
                  (static_cast<float>(slot) * (adjacent_height + adjacent_gap)),
             .w = area.w,
             .h = adjacent_height,
@@ -389,14 +486,14 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
     };
 
     const std::vector<rect> cells =
-        drag_slot_boxes(view, area, rows_top, adjacent_count);
+        drag_slot_boxes(view, area, layout.rows_top, adjacent_count);
 
     if (!cells.empty()) {
         hover_drag_slot(view, frame, cells);
-        drag_list_animate(view.adjacent, frame.dt, cells, adjacent_count);
-    }
 
-    std::optional<std::size_t> removed_index;
+        drag_list_helpers::drag_list_animate(
+            view.adjacent, frame.metrics().dt(), cells, adjacent_count);
+    }
 
     for (std::size_t index = 0; index < adjacent_count; ++index) {
         if (dragging && index == dragged) {
@@ -408,18 +505,21 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
 
         const adjacent_row_result result = draw_adjacent_row(
             frame, row_box, adjacent_name(map_data, item.adjacent.at(index)),
-            index, {.name = name_width, .remove = remove_width});
+            index, {.name = layout.name_width, .remove = layout.remove_width});
 
-        if (frame.touch.long_pressed && !drag_list_active(view.adjacent) &&
+        if (frame.pointer().touch().long_pressed &&
+            !drag_list_active(view.adjacent) &&
             frame.hot({
                 .x = row_box.x,
                 .y = row_box.y,
-                .w = name_width,
+                .w = layout.name_width,
                 .h = row_box.h,
             })) {
-            drag_list_begin_touch(view.adjacent, index, row_box);
-        } else if (result.pressed && !frame.touch.finger_down) {
-            drag_list_begin(view.adjacent, index, frame.mouse, row_box);
+            drag_list_helpers::drag_list_begin_touch(view.adjacent, index,
+                                                     row_box);
+        } else if (result.pressed && !frame.pointer().touch().finger_down) {
+            drag_list_helpers::drag_list_begin(
+                view.adjacent, index, frame.pointer().mouse(), row_box);
         }
 
         if (result.removed && !drag_list_active(view.adjacent)) {
@@ -428,56 +528,97 @@ void draw_adjacent_panel(core::state &game, frame_state &frame,
         }
     }
 
-    if (adjacent_count == 0) {
-        text_style empty_style = engine::ui::make_text_style(
-            engine::ui::theme::body_size, engine::ui::theme::secondary);
-
-        empty_style.wrap = true;
-
-        const std::string_view empty_label =
-            tr(engine::i18n::key::sceneNoAdjacent);
-
-        const float empty_height =
-            frame.text->measure_height(empty_label, empty_style, area.w);
-
-        frame.text->draw(
-            *frame.draw, empty_label,
-            {.x = area.x, .y = rows_top, .w = area.w, .h = empty_height},
-            empty_style);
-    }
-
-    if (dragging && dragged < adjacent_count) {
-        const rect held_row = drag_list_box(
-            view.adjacent, {.x = area.w, .y = adjacent_height}, frame.mouse);
-
-        const rect held_name{
-            .x = held_row.x,
-            .y = held_row.y,
-            .w = name_width,
-            .h = held_row.h,
-        };
-
-        const rect held_remove{
-            .x = held_row.x + name_width + remove_gap,
-            .y = held_row.y,
-            .w = remove_width,
-            .h = held_row.h,
-        };
-
-        frame.popups.emplace_back([&frame, held_name, held_remove,
-                                   held_label = adjacent_name(
-                                       map_data, item.adjacent.at(dragged))] {
-            draw_adjacent_faces(frame, held_name, held_label, held_remove, {});
-        });
-    }
-
-    commit_adjacent_changes(game, frame, view, map_data, item, removed_index);
+    return removed_index;
 }
 
-void draw_adjacent_modal(core::state &game, frame_state &frame,
-                         scene_state &view) {
-    core::map_editor_state &editor = game.map_editor;
-    data::map *map_data = editor::current_map(game);
+void scene_edit_adjacent_local::draw_empty(frame &frame, const rect &area,
+                                           float rows_top) {
+    text_style empty_style = engine::ui::make_text_style(
+        engine::ui::theme::body_size, engine::ui::theme::secondary);
+
+    empty_style.wrap = true;
+    const std::string_view empty_label = tr(engine::i18n::key::sceneNoAdjacent);
+
+    const float empty_height = frame.surfaces().text().measure_height(
+        empty_label, empty_style, area.w);
+
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(), empty_label,
+        {.x = area.x, .y = rows_top, .w = area.w, .h = empty_height},
+        empty_style);
+}
+
+void scene_edit_adjacent_local::draw_held_row(
+    frame &frame, scene_state &view, const data::map &map_data,
+    const data::scene &item, const rect &area,
+    const adjacent_panel_layout &layout) {
+    const std::size_t dragged = drag_list_dragged(view.adjacent);
+
+    const rect held_row =
+        drag_list_box(view.adjacent, {.x = area.w, .y = adjacent_height},
+                      frame.pointer().mouse());
+
+    const rect held_name{
+        .x = held_row.x,
+        .y = held_row.y,
+        .w = layout.name_width,
+        .h = held_row.h,
+    };
+
+    const rect held_remove{
+        .x = held_row.x + layout.name_width + remove_gap,
+        .y = held_row.y,
+        .w = layout.remove_width,
+        .h = held_row.h,
+    };
+
+    frame.deferred().queue_popup(
+        [&frame, held_name, held_remove,
+         held_label = adjacent_name(map_data, item.adjacent.at(dragged))] {
+            scene_edit_adjacent_local::draw_adjacent_faces(
+                frame, held_name, held_label, held_remove, {});
+        });
+}
+
+void ui::editor_host::draw_adjacent_panel(frame &frame, scene_state &view,
+                                          data::map &map_data,
+                                          data::scene &item, const rect &area,
+                                          float top) const {
+    core::game &game = owner();
+    core::map_editor_state &editor = game.map_editor();
+
+    form_helpers::section_title(frame, area, top,
+                                tr(engine::i18n::key::sceneAdjacent));
+
+    const adjacent_panel_layout layout =
+        scene_edit_adjacent_local::measure_panel(frame, area, top);
+
+    scene_edit_adjacent_local::draw_add_controls(frame, editor, view, map_data,
+                                                 layout);
+
+    const std::optional<std::size_t> removed_index =
+        scene_edit_adjacent_local::draw_rows(frame, view, map_data, item, area,
+                                             layout);
+
+    if (item.adjacent.empty()) {
+        scene_edit_adjacent_local::draw_empty(frame, area, layout.rows_top);
+    }
+
+    if (drag_list_active(view.adjacent) &&
+        drag_list_dragged(view.adjacent) < item.adjacent.size()) {
+        scene_edit_adjacent_local::draw_held_row(frame, view, map_data, item,
+                                                 area, layout);
+    }
+
+    scene_edit_adjacent_local::commit_adjacent_changes(
+        game, frame, view, map_data, item, removed_index);
+}
+
+void ui::editor_host::draw_adjacent_modal(frame &frame,
+                                          scene_state &view) const {
+    core::game &game = owner();
+    core::map_editor_state &editor = game.map_editor();
+    data::map *map_data = game.current_map();
     const float opacity = engine::ui::modal_alpha(view.adjacent_modal.current);
 
     if (map_data == nullptr || opacity <= 0.0F) {
@@ -505,8 +646,9 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
     const float row_top = content.y + dialog_row_gap;
     const row_boxes row = split_row(content, row_top);
 
-    field_label(frame, row.label, tr(engine::i18n::key::labelScene), opacity,
-                field_caption_shift);
+    screen_helpers::field_label(frame, row.label,
+                                tr(engine::i18n::key::labelScene), opacity,
+                                field_caption_shift);
 
     std::vector<std::string> labels;
     labels.emplace_back(tr(engine::i18n::key::pickScene));
@@ -529,7 +671,7 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
 
     covered.cover(state.open, row.control, labels.size());
 
-    dropdown_field(
+    form_helpers::dropdown_field(
         frame, widget_key("dd-adjacent"), row.control, labels, state,
         [&editor](int picked) {
             editor.adjacent_add_index = static_cast<std::size_t>(picked);
@@ -541,25 +683,25 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
     const float footer_top =
         row_top + engine::ui::row_height + dialog_footer_gap;
 
-    const dialog_action action =
-        dialog_footer(frame,
-                      {
-                          .x = content.x,
-                          .y = footer_top,
-                          .w = content.w,
-                          .h = engine::ui::theme::modal_footer_height,
-                      },
-                      {
-                          .confirm = tr(engine::i18n::key::commonOk),
-                          .cancel = tr(engine::i18n::key::commonCancel),
-                      },
-                      {
-                          .confirm_primary = true,
-                          .confirm_enabled = editor.adjacent_add_index > 0,
-                          .opacity = opacity,
-                      },
-                      widget_key("adjacent-dialog-confirm"),
-                      widget_key("adjacent-dialog-cancel"));
+    const dialog_action action = form_helpers::dialog_footer(
+        frame,
+        {
+            .x = content.x,
+            .y = footer_top,
+            .w = content.w,
+            .h = engine::ui::theme::modal_footer_height,
+        },
+        {
+            .confirm = tr(engine::i18n::key::commonOk),
+            .cancel = tr(engine::i18n::key::commonCancel),
+        },
+        {
+            .confirm_primary = true,
+            .confirm_enabled = editor.adjacent_add_index > 0,
+            .opacity = opacity,
+        },
+        widget_key("adjacent-dialog-confirm"),
+        widget_key("adjacent-dialog-cancel"));
 
     if (!ready) {
         return;
@@ -567,9 +709,9 @@ void draw_adjacent_modal(core::state &game, frame_state &frame,
 
     if (action == dialog_action::Confirm ||
         (editor.adjacent_add_index > 0 && enter_pressed(frame))) {
-        confirm_adjacent_dialog(game, view);
+        scene_edit_adjacent_local::confirm_adjacent_dialog(game, view);
     } else if (action == dialog_action::Cancel) {
-        close_adjacent_dialog(game, view);
+        game.editors_ui().close_adjacent_dialog(view);
     }
 }
 } // namespace manotete::game::ui

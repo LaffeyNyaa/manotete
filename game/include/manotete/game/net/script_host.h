@@ -19,7 +19,7 @@ class store;
 } // namespace manotete::game::data
 
 namespace manotete::game::net {
-struct server_state;
+class server_state;
 
 /// The first utterance id a script voice takes; the range stays clear of both
 /// the synthesized and the preset ranges so the room never reuses an id.
@@ -115,7 +115,6 @@ struct server_script {
     /// The peer whose upload supplies `snapshot_rel`; zero for a host script.
     std::uint32_t uploader = 0;
 
-    /// The script document's id inside the source store.
     std::string script_id;
 
     /// The catalog path every file of this entry is registered under; empty
@@ -189,49 +188,9 @@ struct script_snapshot_result {
 };
 
 namespace server_detail {
-/// Adds one host-library script to the room and publishes every asset it
-/// references on a worker; false when the library has no such script, the
-/// script carries no line, or it is already added.
-bool script_add(server_state &state, std::string_view name);
-
-/// Removes one script the room holds; the catalog entries it published stay,
-/// because a peer may still be transferring one of them, so a removal only
-/// promises that the room no longer plays the script. A running playback of it
-/// stops first.
-void script_remove(server_state &state, std::string_view name);
-
-/// Registers the files the publish workers hashed, in batch order.
-void collect_script_publishes(server_state &state);
-
 /// Reads one admin snapshot archive on a worker, extracts it below the job's
 /// fresh root and derives every file the room has to catalog.
 script_snapshot_result run_snapshot_job(const script_snapshot_job &job);
-
-/// Whether one room script published all its assets, the host still holds
-/// them, and every joined player already reported a catalog state past them.
-bool script_ready(const server_state &state, const server_script &script);
-
-/// Whether every added script published all its assets and every player in the
-/// room already downloaded them.
-bool scripts_ready(const server_state &state);
-
-/// Starts playing one added script for the whole room; false while the room is
-/// not ready, the script is not one the room added, or it is still
-/// publishing.
-bool script_play(server_state &state, std::string_view name,
-                 std::optional<std::int32_t> teleport_scene);
-
-/// Ends a running playback; `teleport` decides whether everybody moves to the
-/// configured scene, so an admin's Stop leaves them where they are.
-void script_stop(server_state &state, bool teleport);
-
-/// Advances the running playback: stages the next line and, once the room's
-/// voice for the current line drained, waits the line gap and moves on.
-void update_script_playback(server_state &state);
-
-/// Sends one peer the playback state and the current line, so a late joiner
-/// joins the running script at once.
-void script_send_state(server_state &state, std::uint32_t peer);
 } // namespace server_detail
 } // namespace manotete::game::net
 

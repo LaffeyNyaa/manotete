@@ -35,7 +35,8 @@ class app {
         std::function<void(const frame &)> on_draw;
     };
 
-    /// Throws std::runtime_error when SDL or the window cannot be created.
+    /// @throws std::runtime_error when SDL or the window cannot be created.
+    /// @throws std::bad_alloc on failure.
     explicit app(const config &app_config);
 
     ~app();

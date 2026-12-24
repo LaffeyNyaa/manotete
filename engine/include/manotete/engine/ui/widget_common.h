@@ -1,20 +1,239 @@
 #ifndef MANOTETE_ENGINE_UI_WIDGET_COMMON_H
 #define MANOTETE_ENGINE_UI_WIDGET_COMMON_H
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
-#include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/text_layout.h"
+#include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
+/// Shared by a screen binding a row and the widget laying it out.
+inline constexpr float row_height = 36.0F;
+
+/// Card press feedback is slower than ordinary controls without changing their
+/// shared press speed.
+inline constexpr float card_press_speed = 7.0F;
+
+/// Padding shared by the text field and the text area, so a caller can size a
+/// box around a known number of text lines and measure the same content box
+/// the widgets lay out in.
+inline constexpr float text_box_padding_x = 12.0F;
+
+inline constexpr float text_box_padding_y = 5.0F;
+
+/// Space left between two tabs of a strip, part of the widget's own layout so a
+/// screen binding it never re-derives the distance.
+inline constexpr float tab_strip_gap = 14.0F;
+
 /// The distance one wheel notch scrolls a region, shared by every scrolling
 /// surface.
 inline constexpr float wheel_step = 56.0F;
+
+struct key_event {
+    std::uint32_t keycode = 0;
+    std::uint16_t modifiers = 0;
+    bool repeat = false;
+};
+
+/// One state of a multi-line text area kept for undo: snapshots are stored
+/// instead of inverse edits because an edit can replace an arbitrary range,
+/// and their bounded count keeps the memory flat.
+struct text_edit_snapshot {
+    std::string text;
+    std::size_t caret = 0;
+    std::size_t anchor = 0;
+};
+
+/// State a widget keeps between frames, such as its hover animation or the
+/// caret of a text field.
+struct widget_state {
+    float hover = 0.0F;
+    float press = 0.0F;
+
+    /// Blends a widget's idle look into its selected or checked look, so a
+    /// tab, a list row or a checkbox glides between the two color sets instead
+    /// of switching hard on the frame the flag flips.
+    float select = 0.0F;
+
+    /// Where a tab strip's underline indicator paints. Position and width both
+    /// ease toward the selected label, so a pick slides the bar instead of
+    /// teleporting it; the flag records that the pair was seeded once, so the
+    /// first frame lands on the goal rather than flying in from its edge.
+    float indicator_x = 0.0F;
+
+    float indicator_w = 0.0F;
+
+    bool indicator_known = false;
+
+    /// Eased shares of the scrollbar thumb's hover and drag tints; the painted
+    /// color interpolates through them instead of snapping.
+    float bar_hover = 0.0F;
+
+    float bar_drag = 0.0F;
+
+    /// Blends the disabled colors into the enabled ones when a control becomes
+    /// usable.
+    float enabled = 1.0F;
+
+    bool enabled_known = false;
+    float focus = 0.0F;
+    float reveal = 0.0F;
+
+    /// The eased opacity the caret is painted with: it breathes while the field
+    /// sits idle, restarts fully visible on input or a click, and fades out
+    /// after the focus moves away.
+    float caret_opacity = 0.0F;
+
+    /// Position in the breathing blink, so the animation continues instead of
+    /// restarting on every frame the field keeps the focus.
+    float caret_phase = 0.0F;
+
+    /// Whether the previous frame was focused, which tells a fresh focus from a
+    /// continuing one so the blink restarts at full opacity.
+    bool caret_focused = false;
+
+    /// Counts down after a press on a text field, so a second press inside the
+    /// window is a double click that selects a word.
+    float click_timer = 0.0F;
+
+    /// Where the pointer went down; extending a selection waits until the
+    /// pointer really moves.
+    point press_position{};
+
+    /// The text the undo history below belongs to, refreshed only when the
+    /// area itself edits the buffer; an idle frame neither compares nor copies
+    /// it. Undo validates the snapshot lazily when the screen swapped the text.
+    std::string history_text;
+
+    bool history_text_valid = false;
+
+    /// Past states of the text area that undo replays; the editor bounds their
+    /// count so the memory stays flat.
+    std::vector<text_edit_snapshot> undo;
+
+    /// States redo replays after an undo, cleared once a new edit lands.
+    std::vector<text_edit_snapshot> redo;
+
+    float scroll = 0.0F;
+
+    /// The bullet string a password field paints, rebuilt only when the code
+    /// point count of its text changes.
+    std::string mask;
+
+    std::size_t mask_codepoints = static_cast<std::size_t>(-1);
+
+    /// The eased offset the dropdown panel paints, while `scroll` stays the
+    /// wheel target, so a wheel step glides there instead of jumping.
+    float scroll_shown = 0.0F;
+
+    /// Where inside the grabbed scrollbar thumb the pointer went down, so the
+    /// drag keeps that grip: centering the thumb under the finger instead would
+    /// throw the view by half a thumb every time a long thumb is caught.
+    float scroll_grab = 0.0F;
+
+    bool dragging = false;
+    std::size_t caret = 0;
+    std::size_t anchor = 0;
+
+    /// The source span of every visual row of the multi-line area's selection,
+    /// rebuilt only when the layout it was measured on changes, so a selection
+    /// that merely stays put does not rescan the run every frame.
+    std::shared_ptr<const text_detail::text_layout> row_spans_layout;
+
+    std::vector<text_detail::row_byte_span> row_spans;
+};
+
+/// The destination and the rate of one eased animation, handed to `approach`
+/// as a single value so a speed can never land in a target's slot.
+struct glide {
+    float target = 0.0F;
+    float speed = 0.0F;
+};
+
+/// Touch gestures recognized for the current frame, in dp.
+struct touch_gesture {
+    point pan_delta{};
+    float zoom_scale = 1.0F;
+    point zoom_anchor{};
+    point long_press_position{};
+    bool panning = false;
+    bool pinching = false;
+    bool long_pressed = false;
+    bool suppress_click = false;
+    bool tap_pending = false;
+
+    bool finger_down = false;
+
+    /// True on the frame a finger lifted (also after a canceled touch), so a
+    /// long-press drag can end even though its synthetic click was suppressed.
+    bool finger_released = false;
+};
+
+struct button_style {
+    bool primary = false;
+
+    /// Paints a destructive action, such as deleting or removing a voice.
+    bool danger = false;
+
+    bool disabled = false;
+    int font_size = 18;
+    text_align align = text_align::Center;
+    float alpha = 1.0F;
+
+    /// Scales only the background fill's opacity, leaving the stroke and label
+    /// on the full `alpha`. A control over live footage can keep a see-through
+    /// face without dimming its outline or text; the share is applied after the
+    /// opaque state blend, so the face stays constant across rest, hover and
+    /// press while those colors still interpolate between themselves.
+    float face_alpha = 1.0F;
+};
+
+/// What a text field reports after it has consumed this frame's input.
+struct text_input_result {
+    bool changed = false;
+    bool submitted = false;
+    bool focused = false;
+};
+
+/// Which characters a text field accepts from new input; `Digits` keeps only
+/// ASCII '0'-'9' so a numeric field never holds text a plain number parser
+/// would silently truncate.
+enum class text_charset : std::uint8_t { Any, Digits };
+
+/// What a scrolling region holds and how far into it the view sits; one value
+/// so a region's content height and its offset can never be swapped.
+struct scroll_view {
+    float content_height = 0.0F;
+    float offset = 0.0F;
+};
+
+/// The size a floating panel asks for; zero width or height fills the frame
+/// instead. `margin` keeps every edge clear of the frame border.
+struct panel_request {
+    float width = 0.0F;
+    float height = 0.0F;
+    float margin = 0.0F;
+};
+
+/// Who may take the wheel and the pan for a scrollable surface: a dropdown
+/// panel paints above the screen, so only the pointer inside its own box
+/// scrolls it, while a region also refuses the wheel an open popup or a focused
+/// text area above it already owns.
+enum class scroll_scope : std::uint8_t { Region, Popup };
+
+/// The opacity a modal paints itself with, clamped to the visible range, so the
+/// backdrop and every widget of the dialog fade together.
+[[nodiscard]] float modal_alpha(float opacity);
 
 namespace widget_detail {
 inline constexpr float hover_speed = 8.0F;
@@ -51,62 +270,11 @@ struct face_steps {
     color press;
 };
 
-/// Blends a text ladder: selection owns the top step, so it outranks hover
-/// instead of adding to it, and a press sinks the result one step down the
-/// ladder. A text control has no darker pressed step of its own, and mixing the
-/// press share twice in opposite directions is what once made a tab show no
-/// press at all.
-color text_color(const text_steps &steps, const state_shares &shares);
-
-/// Blends a filled control's faces and mixes the pressed step last, so a press
-/// still reads on a control that is already hovered or selected.
-color face_color(const face_steps &steps, const state_shares &shares);
-
-/// Fades one idle color into its hover and pressed steps, for a control with no
-/// selected step of its own to climb to.
-color with_state(const color &base, const color &hover, const color &press,
-                 float hover_amount, float press_amount);
-
-/// Blends a widget's idle look into its selected or checked look by driving the
-/// widget's own glide slot and returning the eased share; a tab label, a list
-/// row or a checkbox mixes through it, so no selection ever switches hard.
-float approach_select(frame_state &frame, widget_state &state, bool selected,
-                      float speed = hover_speed);
-
-/// Eases a control's hover share toward whether the pointer is over it, at the
-/// shared hover speed, so every hoverable surface glides alike.
-void approach_hover(frame_state &frame, widget_state &state, bool hot);
-
-/// Eases the hover and drag shares a scrollbar thumb paints its color with, so
-/// the thumb glides between its idle, hover and grabbed tints.
-void approach_bar(frame_state &frame, widget_state &state, bool hot,
-                  bool dragging);
-
-/// Where a scrollbar's surface is scrolled to and how faint the bar paints.
+/// How far a scrollbar's surface is scrolled to and how faint the bar paints.
 struct scrollbar_view {
     float offset = 0.0F;
     float alpha = 1.0F;
 };
-
-/// Whether the pointer sits in a scrollbar's hit band of a surface that takes
-/// input this frame; a disabled editor keeps its bar inert while still painting
-/// it.
-bool scrollbar_hot(const frame_state &frame, const scroll_metrics &metrics,
-                   bool enabled = true);
-
-/// Paints a surface's scrollbar through the one shared path: it eases the
-/// thumb's hover and drag tints from the surface's state and paints the track
-/// and thumb, so a dropdown, a scroll region and the text area's own bar never
-/// drift apart.
-void draw_scrollbar(frame_state &frame, widget_state &state,
-                    const scroll_metrics &metrics, const scrollbar_view &view,
-                    bool enabled = true);
-
-void draw_text(frame_state &frame, const rect &box, std::string_view text,
-               const text_style &style);
-
-void label_centered(frame_state &frame, const rect &box, std::string_view text,
-                    int size, const color &tint);
 
 /// The byte range a selection covers, low end first; a field paints, cuts and
 /// reports a selection through the same range, so the two carets are folded in
@@ -116,60 +284,12 @@ struct text_selection {
     std::size_t end = 0;
 };
 
-/// The content box a text widget lays its text out in, inset by the padding
-/// every editor shares, so a caller sizing a field and the widget drawing it
-/// agree on where the text sits.
-rect text_content_box(const rect &box);
-
-/// Keeps a field's caret and anchor inside the text it now holds; a screen may
-/// replace the text while the field is focused, and a later erase must not
-/// trust a stale offset.
-void clamp_text_offsets(std::string_view text, widget_state &state);
-
-/// Drops the selection of a field that lost the focus, so the highlight never
-/// outlives the editing session and paints over an idle field.
-void drop_idle_selection(widget_state &state, bool focused);
-
-/// The selection range of two carets in either order.
-text_selection selection_span(std::size_t caret, std::size_t anchor);
-
-/// Removes the selected bytes and folds both carets onto the cut point; reports
-/// whether there was a selection at all.
-bool erase_selected_text(std::string &text, std::size_t &caret,
-                         std::size_t &anchor);
-
-/// Removes the code point before the caret and folds both carets onto it;
-/// reports whether there was one, so a caller reports a change only when the
-/// text really shrank.
-bool erase_previous_codepoint(std::string &text, widget_state &state);
-
-/// Removes the code point after the caret and leaves both carets where they
-/// are; reports whether there was one to remove.
-bool erase_next_codepoint(std::string &text, std::size_t &caret);
-
-/// Puts the selected bytes on the clipboard and reports whether there was a
-/// selection to copy.
-bool copy_selection(std::string_view text, std::size_t caret,
-                    std::size_t anchor);
-
-/// The clipboard's text, or nothing when the platform hands out none.
-std::optional<std::string> clipboard_text();
-
-/// Drops the carriage return a platform clipboard or input method puts before
-/// every newline, because a wrapped row only knows '\n' and would paint the
-/// carriage return as an unknown glyph.
-std::string strip_carriage_returns(std::string_view text);
-
-/// Selects the whole text.
-void select_all(std::string_view text, widget_state &state);
-
-/// Deletes the selection, or the code point before the caret; reports whether
-/// the text changed, so every editor's Backspace shares one rule.
-bool erase_backward(std::string &text, widget_state &state);
-
-/// Deletes the selection, or the code point after the caret; reports whether
-/// the text changed, so every editor's Delete shares one rule.
-bool erase_forward(std::string &text, widget_state &state);
+/// The caret fade and the selection flag a text field paints with; both editors
+/// feed the shared blink the same signals, so the two never drift apart.
+struct caret_paint {
+    bool selecting = false;
+    float blink = 0.0F;
+};
 
 /// The editing shortcut a key press asks for; the single-line field and the
 /// multi-line area read the same keys, so Ctrl+A/C/X/V behave alike in both.
@@ -183,62 +303,57 @@ enum class edit_command : std::uint8_t {
     Redo,
 };
 
+/// Blends a text ladder: selection owns the top step, so it outranks hover
+/// instead of adding to it, and a press sinks the result one step down the
+/// ladder. A text control has no darker pressed step of its own, and mixing the
+/// press share twice in opposite directions is what once made a tab show no
+/// press at all.
+[[nodiscard]] color text_color(const text_steps &steps,
+                               const state_shares &shares);
+
+/// Blends a filled control's faces and mixes the pressed step last, so a press
+/// still reads on a control that is already hovered or selected.
+[[nodiscard]] color face_color(const face_steps &steps,
+                               const state_shares &shares);
+
+/// Fades one idle color into its hover and pressed steps, for a control with no
+/// selected step of its own to climb to.
+[[nodiscard]] color with_state(const color &base, const color &hover,
+                               const color &press, float hover_amount,
+                               float press_amount);
+
+/// The content box a text widget lays its text out in, inset by the padding
+/// every editor shares, so a caller sizing a field and the widget drawing it
+/// agree on where the text sits.
+[[nodiscard]] rect text_content_box(const rect &box);
+
+/// @return Selection range of the two carets, in either order.
+[[nodiscard]] text_selection selection_span(std::size_t caret,
+                                            std::size_t anchor);
+
+/// Drops the carriage return a platform clipboard or input method puts before
+/// every newline, because a wrapped row only knows '\n' and would paint the
+/// carriage return as an unknown glyph.
+/// @throws std::bad_alloc when a container grows.
+[[nodiscard]] std::string strip_carriage_returns(std::string_view text);
+
 /// The command `key` names, or None when Ctrl is not held or the key names no
 /// command, so the same key still types normally.
-edit_command edit_command_of(const key_event &key);
+[[nodiscard]] edit_command edit_command_of(const key_event &key);
 
-/// Gives a text field the focus and the press it just took, leaving the caller
-/// to resolve the offset the pointer landed on.
-void begin_pointer_edit(frame_state &frame, widget_id id, widget_state &state);
+/// The layout-engine sizes of a floating panel and a dropdown panel; pure
+/// geometry so a caller can hit-test the same box the widget paints.
+[[nodiscard]] rect panel_box(const rect &viewport,
+                             const panel_request &request);
 
-/// True while the pointer is down, from a mouse button or from a finger. A drag
-/// has to keep following the pointer for as long as it is held, while
-/// `mouse_down` drops as soon as a touch pan suppresses the click the release
-/// would have made, which is exactly the frames a drag needs most. A drag ends
-/// on the frame this turns false, so the lift itself needs no separate signal.
-bool pointer_held(const frame_state &frame);
+[[nodiscard]] rect dropdown_panel_rect(const rect &viewport, float shown,
+                                       const rect &value_box,
+                                       std::size_t option_count);
 
-/// True when some other widget holds this finger, so a surface lying under the
-/// pointer leaves the pan to the control that grabbed it.
-bool finger_taken(const frame_state &frame, widget_id id);
-
-/// Latches a press into a selection drag once the pointer moves away from where
-/// it went down; `active` keeps a disabled field from recording a drag, and
-/// measuring against the pointer rather than the box keeps a plain click from
-/// extending the selection.
-void update_drag_latch(frame_state &frame, widget_id id, widget_state &state,
-                       bool active);
-
-/// Ends the pointer edit this field started.
-void release_pointer_edit(frame_state &frame, widget_id id,
-                          widget_state &state);
-
-/// The caret fade and the selection flag a text field paints with; both editors
-/// feed the shared blink the same signals, so the two never drift apart.
-struct caret_paint {
-    bool selecting = false;
-    float blink = 0.0F;
-};
-
-caret_paint caret_paint_of(frame_state &frame, widget_state &state,
-                           bool focused, bool clicked, bool typed);
-
-/// Paints a text field's frame: the focus animation, the filled box and the
-/// stroke; `enabled` selects the disabled border and `alpha` fades the field
-/// with the panel around it, after the focus animation so the stroke tracks the
-/// focus of this frame instead of the previous one.
-void text_field_frame(frame_state &frame, const rect &box, widget_state &state,
-                      bool focused, bool enabled, float alpha);
-
-/// Publishes the focused field's box and caret, so the interface lifts the
-/// caret clear of the on-screen keyboard.
-void publish_text_focus(frame_state &frame, widget_id id, const rect &box,
-                        const rect &caret_box);
-
-/// Paints the caret block at its spot with the blink fade; a fully faded caret
-/// draws nothing.
-void draw_caret(frame_state &frame, const rect &caret_box, float blink,
-                float alpha);
+[[nodiscard]] rect dropdown_panel_box(const rect &viewport,
+                                      const rect &value_box,
+                                      std::size_t option_count,
+                                      float reveal = 1.0F);
 } // namespace widget_detail
 } // namespace manotete::engine::ui
 

@@ -4,7 +4,7 @@
 
 namespace manotete::tests {
 text_area_fixture::text_area_fixture(std::string initial)
-    : text(std::move(initial)) {
+    : text(std::move(initial)), editor(frame) {
     session.frame = &frame;
     session.state = &state;
     session.text = &text;
@@ -12,20 +12,22 @@ text_area_fixture::text_area_fixture(std::string initial)
     session.focused = true;
     state.caret = text.size();
     state.anchor = text.size();
+
+    editor.bind(session);
 }
 
 void text_area_fixture::press(std::uint32_t keycode, std::uint16_t modifiers) {
-    frame.keys = {
+    frame.keys().set_keys({
         manotete::engine::ui::key_event{
             .keycode = keycode,
             .modifiers = modifiers,
         },
-    };
+    });
 
     session.recorded = false;
     session.result = {};
-    manotete::engine::ui::handle_text_area_keys(session);
-    frame.keys.clear();
+    editor.handle_keys();
+    frame.keys().clear_keys();
 
     if (session.result.changed) {
         state.history_text = text;

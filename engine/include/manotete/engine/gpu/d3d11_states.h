@@ -38,16 +38,16 @@ class d3d11_states {
                      ID3D11DepthStencilView *depth_stencil_view,
                      pixel_size surface);
 
-    /// Uploads the vertex and index stream for one frame.
     bool upload_stream(const void *vertices, std::size_t vertex_bytes,
                        const void *indices, std::size_t index_bytes);
 
     void use_pipeline(pipeline kind, pixel_size surface);
 
-    /// Clip rectangle in device pixels: x, y, width, height.
+    /// @param rect Clip rectangle in device pixels as x, y, width, height.
     void set_clip(std::span<const float> rect);
 
-    /// Whether the next geometry samples distance fields as glyph coverage.
+    /// @param sdf Whether the next geometry samples distance fields as glyph
+    /// coverage.
     void set_text_mode(bool sdf);
 
     /// Feeds the cross-fade part of the fragment block: the blend weight
@@ -57,7 +57,7 @@ class d3d11_states {
 
     void bind_texture(const texture_binding &binding);
 
-    void draw(state &frame_state, std::size_t first_index, std::uint32_t count);
+    void draw(std::size_t first_index, std::uint32_t count);
 
     /// Creates a texture for pixels of the given format and returns its view
     /// handle.
@@ -71,10 +71,9 @@ class d3d11_states {
     bool texture_update(std::uintptr_t handle, texture_format format,
                         const texture_rect &region, const std::uint8_t *pixels);
 
-    /// How many warm-up steps the pipeline needs before the cache is complete.
     static std::uint32_t warmup_steps();
 
-    void warmup_step(state &frame_state, std::uint32_t step);
+    void warmup_step(std::uint32_t step);
 
     void shutdown();
 

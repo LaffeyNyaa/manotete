@@ -5,11 +5,12 @@
 #include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/dialogue.h"
 #include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_editor_host.h"
 
 namespace manotete::game::ui::script_edit {
 namespace {
@@ -20,6 +21,7 @@ constexpr float dialogue_height = 210.0F;
 
 /// The bright text tint keeps the speaker name readable when its character was
 /// deleted after the script saved.
+/// @param speaker Localized speaker name, empty when no caption is shown.
 engine::ui::color character_tint(const data::character *speaker) {
     if (speaker == nullptr) {
         return engine::ui::theme::body_text_hover;
@@ -33,19 +35,25 @@ engine::ui::color character_tint(const data::character *speaker) {
     };
 }
 } // namespace
+} // namespace manotete::game::ui::script_edit
 
-void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
-                          const data::script_line *line,
-                          const typewriter *typer) {
+namespace manotete::game::ui {
+void script_editor_host::draw_script_dialogue(engine::ui::frame &frame,
+                                              const data::script_line *line,
+                                              const typewriter *typer) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+
     if (line == nullptr) {
         return;
     }
 
-    const auto width = static_cast<float>(frame.dp_width);
-    const auto height = static_cast<float>(frame.dp_height);
+    const auto width = static_cast<float>(frame.metrics().dp_width());
+    const auto height = static_cast<float>(frame.metrics().dp_height());
 
     const data::character *speaker =
-        line->speaker.empty() ? nullptr : character_by_id(game, line->speaker);
+        line->speaker.empty() ? nullptr
+                              : game.script_ui().character_by_id(line->speaker);
 
     const std::string_view name = speaker != nullptr
                                       ? std::string_view{speaker->name}
@@ -74,9 +82,14 @@ void draw_script_dialogue(core::state &game, engine::ui::frame_state &frame,
         .h = dialogue_height,
     };
 
-    const engine::ui::rect content = dialogue_panel(frame, box, style);
+    const engine::ui::rect content =
+        dialogue_helpers::dialogue_panel(frame, box, style);
 
-    dialogue_body(frame, content, content.bottom(), name, line->text, typer,
-                  style, engine::ui::widget_key(dialogue_scroll_name));
+    dialogue_helpers::dialogue_body(
+        frame, content, content.bottom(), {.speaker = name, .text = line->text},
+        typer, style, engine::ui::widget_key(dialogue_scroll_name));
 }
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui::script_edit {
 } // namespace manotete::game::ui::script_edit

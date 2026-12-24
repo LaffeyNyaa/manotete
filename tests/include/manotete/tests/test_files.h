@@ -7,7 +7,6 @@
 #include <vector>
 
 namespace manotete::tests {
-/// Creates every missing parent directory of `path`.
 void ensure_parent(const std::string &path);
 
 /// Writes UTF-8 text to `path`, creating missing parent directories first.

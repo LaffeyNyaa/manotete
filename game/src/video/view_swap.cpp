@@ -3,19 +3,19 @@
 #include <memory>
 #include <utility>
 
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::video::export_detail {
 struct view_swap::impl {
-    core::state &game;
+    core::game &game;
     std::unique_ptr<ui::script_state> saved;
     std::unique_ptr<ui::script_state> &owner;
 
-    impl(core::state &target, std::unique_ptr<ui::script_state> &state_owner)
-        : game(target), saved(std::move(target.script_view)),
+    impl(core::game &target, std::unique_ptr<ui::script_state> &state_owner)
+        : game(target), saved(std::move(target.script_view_slot())),
           owner(state_owner) {
-        game.script_view = std::move(owner);
+        game.set_script_view(std::move(owner));
     }
 
     impl(const impl &) = delete;
@@ -24,13 +24,12 @@ struct view_swap::impl {
     impl &operator=(impl &&) = delete;
 
     ~impl() {
-        owner = std::move(game.script_view);
-        game.script_view = std::move(saved);
+        owner = std::move(game.script_view_slot());
+        game.set_script_view(std::move(saved));
     }
 };
 
-view_swap::view_swap(core::state &game,
-                     std::unique_ptr<ui::script_state> &owner)
+view_swap::view_swap(core::game &game, std::unique_ptr<ui::script_state> &owner)
     : impl_(std::make_unique<impl>(game, owner)) {}
 
 view_swap::~view_swap() = default;

@@ -113,6 +113,7 @@ struct text_prebaker::impl {
         }
     }
 
+    /// @throws std::system_error on failure.
     void stop() {
         {
             std::scoped_lock lock(mutex);

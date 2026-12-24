@@ -25,6 +25,41 @@ constexpr std::string_view snapshot_characters_folder = "characters";
 /// id, so a map rename moves no snapshot file.
 constexpr std::string_view snapshot_map_folder = "map";
 
+struct snapshot_io {
+    static bool write_document_file(const std::string &path,
+                                    std::string_view text);
+
+    static void copy_snapshot_file(const store &data,
+                                   const std::string &from_rel,
+                                   const std::string &to_rel);
+
+    static void copy_character_files(const store &data, const character &local,
+                                     const std::string &prefix);
+
+    static void copy_map_files(const store &data, const map &local,
+                               const std::string &prefix);
+
+    static bool merge_character_entry(character &captured,
+                                      const character &local,
+                                      const std::string &prefix);
+
+    static bool merge_snapshot_characters(script_snapshot &merged,
+                                          const std::vector<character> &library,
+                                          const script_document &script,
+                                          const std::string &prefix);
+
+    static bool merge_snapshot_map(script_snapshot &merged,
+                                   const script_document &script,
+                                   const map *local_map,
+                                   const std::string &prefix);
+
+    static const character *find_character(const std::vector<character> &items,
+                                           std::string_view id);
+
+    static character *find_character(std::vector<character> &items,
+                                     std::string_view id);
+};
+
 std::string snapshot_root(const script_document &script) {
     return "scripts/" + script.id + "/" + std::string(script_snapshot_folder);
 }
@@ -44,15 +79,17 @@ std::string local_map_prefix(const map &entry) {
     return "maps/" + entry.id + "/";
 }
 
-const character *find_character(const std::vector<character> &items,
-                                std::string_view id) {
+const character *
+snapshot_io::find_character(const std::vector<character> &items,
+                            std::string_view id) {
     const auto found = std::ranges::find_if(
         items, [&id](const character &entry) { return entry.id == id; });
 
     return found != items.end() ? &*found : nullptr;
 }
 
-character *find_character(std::vector<character> &items, std::string_view id) {
+character *snapshot_io::find_character(std::vector<character> &items,
+                                       std::string_view id) {
     const auto found = std::ranges::find_if(
         items, [&id](const character &entry) { return entry.id == id; });
 
@@ -68,6 +105,10 @@ const map *find_map(const std::vector<map> &items, std::string_view id) {
 
 /// A captured entry counts as unchanged only when its whole document matches,
 /// so the snapshot document json is the one comparison the merge trusts.
+/// @param left Left edge in logical pixels.
+/// @param right Right edge in logical pixels.
+/// @return True when same character holds; false otherwise.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
 bool same_character(const character &left, const character &right) {
     return model_json::character_to_json(left) ==
            model_json::character_to_json(right);
@@ -75,15 +116,23 @@ bool same_character(const character &left, const character &right) {
 
 /// Writes one document file, creating its parent folders first; false when the
 /// write fails, which leaves the previous copy standing.
-bool write_document_file(const std::string &path, std::string_view text) {
-    const std::string parent = file::native_path(path).parent_path().string();
+/// @param path Game-form path using forward slashes.
+/// @param text Borrowed UTF-8 text; must outlive the call.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc or std::exception when allocating or when file, JSON
+/// or engine operations
+///         fail.
+bool snapshot_io::write_document_file(const std::string &path,
+                                      std::string_view text) {
+    const std::string parent =
+        file::file_io::native_path(path).parent_path().string();
 
-    if (!parent.empty() && !file::make_dir(parent)) {
+    if (!parent.empty() && !file::file_io::make_dir(parent)) {
         return false;
     }
 
     try {
-        file::write_text(path, text);
+        file::file_io::write_text(path, text);
     } catch (const std::exception &) {
         return false;
     }
@@ -96,8 +145,15 @@ bool write_document_file(const std::string &path, std::string_view text) {
 /// file. A same-size redraw of one sprite is left uncopied: the old image
 /// stays until the file's size changes, which is the accepted price of never
 /// hashing on every save.
-void copy_snapshot_file(const store &data, const std::string &from_rel,
-                        const std::string &to_rel) {
+/// @param data Store holding the in-memory library and its documents.
+/// @param from_rel Read-only std::string borrowed for the call.
+/// @param to_rel Read-only std::string borrowed for the call.
+/// @throws std::bad_alloc or std::exception when allocating or when file, JSON
+/// or engine operations
+///         fail.
+void snapshot_io::copy_snapshot_file(const store &data,
+                                     const std::string &from_rel,
+                                     const std::string &to_rel) {
     if (from_rel.empty() || to_rel.empty() || from_rel == to_rel) {
         return;
     }
@@ -105,29 +161,34 @@ void copy_snapshot_file(const store &data, const std::string &from_rel,
     const std::string from = data.path(from_rel);
     const std::string to = data.path(to_rel);
 
-    const std::optional<std::size_t> from_size = file::size(from);
+    const std::optional<std::size_t> from_size = file::file_io::size(from);
 
     if (!from_size.has_value() || *from_size == 0) {
         return;
     }
 
-    const std::optional<std::size_t> to_size = file::size(to);
+    const std::optional<std::size_t> to_size = file::file_io::size(to);
 
     if (to_size.has_value() && *to_size == *from_size) {
         return;
     }
 
-    const std::string parent = file::native_path(to).parent_path().string();
+    const std::string parent =
+        file::file_io::native_path(to).parent_path().string();
 
-    if (!parent.empty() && !file::make_dir(parent)) {
+    if (!parent.empty() && !file::file_io::make_dir(parent)) {
         return;
     }
 
-    std::ignore = file::copy_stream({.source = from, .destination = to});
+    std::ignore =
+        file::file_io::copy_stream({.source = from, .destination = to});
 }
 
 /// Captures a library character under the snapshot's own file prefix, so the
 /// copy never follows later library folder moves.
+/// @param local Library entity as currently stored, before capture.
+/// @param prefix Snapshot file prefix distinguishing captured copies.
+/// @throws std::bad_alloc when allocating state or buffers.
 character snapshot_character_from(const character &local,
                                   const std::string &prefix) {
     character captured = local;
@@ -135,22 +196,27 @@ character snapshot_character_from(const character &local,
     const std::string from = local_character_prefix(local);
     const path_prefix_pair prefixes{.from = from, .to = prefix};
 
-    rewrite_character_paths(captured, prefixes);
+    entity_paths::rewrite_character_paths(captured, prefixes);
     return captured;
 }
 
-/// Captures a library map under the snapshot's own file prefix.
+/// @param local Library entity as currently stored, before capture.
+/// @param prefix Snapshot file prefix distinguishing captured copies.
+/// @throws std::bad_alloc when allocating state or buffers.
 map snapshot_map_from(const map &local, const std::string &prefix) {
     map captured = local;
 
     const std::string from = local_map_prefix(local);
     const path_prefix_pair prefixes{.from = from, .to = prefix};
 
-    rewrite_map_paths(captured, prefixes);
+    entity_paths::rewrite_map_paths(captured, prefixes);
     return captured;
 }
 
-/// Captures one library music track under the snapshot's own file prefix.
+/// @param local Library entity as currently stored, before capture.
+/// @param track Read-only music_track borrowed for the call.
+/// @param prefix Snapshot file prefix distinguishing captured copies.
+/// @throws std::bad_alloc when allocating state or buffers.
 music_track snapshot_track_from(const map &local, const music_track &track,
                                 const std::string &prefix) {
     music_track captured = track;
@@ -164,46 +230,54 @@ music_track snapshot_track_from(const map &local, const music_track &track,
 
 /// Copies the library files one captured character stands for, keeping the
 /// snapshot's copies in step with the entries the merge just refreshed.
-void copy_character_files(const store &data, const character &local,
-                          const std::string &prefix) {
+/// @param data Store holding the in-memory library and its documents.
+/// @param local Library entity as currently stored, before capture.
+/// @param prefix Snapshot file prefix distinguishing captured copies.
+/// @throws std::bad_alloc when allocating state or buffers.
+void snapshot_io::copy_character_files(const store &data,
+                                       const character &local,
+                                       const std::string &prefix) {
     const std::string from = local_character_prefix(local);
     const path_prefix_pair prefixes{.from = from, .to = prefix};
 
-    copy_snapshot_file(data, local.voice,
-                       rewrite_path_prefix(local.voice, prefixes));
+    snapshot_io::copy_snapshot_file(data, local.voice,
+                                    rewrite_path_prefix(local.voice, prefixes));
 
     for (const expression &item : local.expressions) {
-        copy_snapshot_file(data, item.sprite,
-                           rewrite_path_prefix(item.sprite, prefixes));
+        snapshot_io::copy_snapshot_file(
+            data, item.sprite, rewrite_path_prefix(item.sprite, prefixes));
     }
 
     for (const preset &item : local.presets) {
-        copy_snapshot_file(data, item.voice,
-                           rewrite_path_prefix(item.voice, prefixes));
+        snapshot_io::copy_snapshot_file(
+            data, item.voice, rewrite_path_prefix(item.voice, prefixes));
     }
 }
 
-void copy_map_files(const store &data, const map &local,
-                    const std::string &prefix) {
+void snapshot_io::copy_map_files(const store &data, const map &local,
+                                 const std::string &prefix) {
     const std::string from = local_map_prefix(local);
     const path_prefix_pair prefixes{.from = from, .to = prefix};
 
-    copy_snapshot_file(data, local.thumbnail,
-                       rewrite_path_prefix(local.thumbnail, prefixes));
+    snapshot_io::copy_snapshot_file(
+        data, local.thumbnail, rewrite_path_prefix(local.thumbnail, prefixes));
 
     for (const scene &item : local.scenes) {
-        copy_snapshot_file(data, item.image,
-                           rewrite_path_prefix(item.image, prefixes));
+        snapshot_io::copy_snapshot_file(
+            data, item.image, rewrite_path_prefix(item.image, prefixes));
     }
 
     for (const music_track &item : local.musics) {
-        copy_snapshot_file(data, item.rel,
-                           rewrite_path_prefix(item.rel, prefixes));
+        snapshot_io::copy_snapshot_file(
+            data, item.rel, rewrite_path_prefix(item.rel, prefixes));
     }
 }
 
 /// The ids a script speaks with, in first-reference order: every staged
 /// character and every speaker, deduplicated.
+/// @param script Script document being edited or exported.
+/// @return UTF-8 text produced by the call.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<std::string> referenced_ids(const script_document &script) {
     std::vector<std::string> ids;
 
@@ -227,30 +301,30 @@ std::vector<std::string> referenced_ids(const script_document &script) {
 }
 } // namespace
 
-bool script_snapshot_has_character(const script_document &script,
-                                   std::string_view id) {
+bool script_snapshot_io::script_snapshot_has_character(
+    const script_document &script, std::string_view id) {
     return std::ranges::any_of(
         script.snapshot.characters,
         [&id](const character &entry) { return entry.id == id; });
 }
 
-bool script_snapshot_rename_character_folder(const store &data,
-                                             std::string_view script_id,
-                                             const id_pair &rename) {
+bool script_snapshot_io::script_snapshot_rename_character_folder(
+    const store &data, std::string_view script_id, const id_pair &rename) {
     const std::string base = "scripts/" + std::string(script_id) + "/" +
                              std::string(script_snapshot_folder) + "/" +
                              std::string(snapshot_characters_folder) + "/";
 
     const std::string from = data.path(base + rename.first);
 
-    if (!file::is_directory(from)) {
+    if (!file::file_io::is_directory(from)) {
         return true;
     }
 
     return rename_directory(from, data.path(base + rename.second));
 }
 
-void script_snapshot_load(const store &data, script_document &script) {
+void script_snapshot_io::script_snapshot_load(const store &data,
+                                              script_document &script) {
     script.snapshot = {};
 
     const std::string root = data.path(snapshot_root(script));
@@ -273,8 +347,8 @@ void script_snapshot_load(const store &data, script_document &script) {
     const std::string characters_dir =
         file::join({.directory = root, .name = snapshot_characters_folder});
 
-    for (const std::string &entry :
-         file::entries(characters_dir, "*", file::entry_filter::Directories)) {
+    for (const std::string &entry : file::file_io::entries(
+             characters_dir, "*", file::entry_filter::Directories)) {
         const std::optional<json> document = storage_detail::read_document(
             file::join({.directory = characters_dir, .name = entry}),
             "character.json");
@@ -295,8 +369,14 @@ namespace {
 /// Merges one captured character entry with its library copy, appending the
 /// expressions the library no longer holds so a script still offers and
 /// draws the ones it was written with; true when the entry changed.
-bool merge_character_entry(character &captured, const character &local,
-                           const std::string &prefix) {
+/// @param captured Borrowed character supplied by the caller.
+/// @param local Library entity as currently stored, before capture.
+/// @param prefix Snapshot file prefix distinguishing captured copies.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when allocating state or buffers.
+bool snapshot_io::merge_character_entry(character &captured,
+                                        const character &local,
+                                        const std::string &prefix) {
     character updated = snapshot_character_from(local, prefix);
 
     for (const expression &old : captured.expressions) {
@@ -320,21 +400,28 @@ bool merge_character_entry(character &captured, const character &local,
 /// Merges every referenced character into the snapshot; a character the
 /// library lost keeps its captured copy untouched, so the script keeps its
 /// name, colour and sprites. True when any entry changed.
-bool merge_snapshot_characters(script_snapshot &merged,
-                               const std::vector<character> &library,
-                               const script_document &script,
-                               const std::string &prefix) {
+/// @param merged Borrowed script_snapshot supplied by the caller.
+/// @param library Read-only std::vector<character> borrowed for the call.
+/// @param script Script document being edited or exported.
+/// @param prefix Snapshot file prefix distinguishing captured copies.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when allocating state or buffers.
+bool snapshot_io::merge_snapshot_characters(
+    script_snapshot &merged, const std::vector<character> &library,
+    const script_document &script, const std::string &prefix) {
     bool changed = false;
 
     for (const std::string &id : referenced_ids(script)) {
-        const character *local = find_character(library, id);
+        const character *local = snapshot_io::find_character(library, id);
 
         if (local == nullptr) {
             continue;
         }
 
         const std::string entry_prefix = prefix + id + "/";
-        character *captured = find_character(merged.characters, id);
+
+        character *captured =
+            snapshot_io::find_character(merged.characters, id);
 
         if (captured == nullptr) {
             merged.characters.push_back(
@@ -355,8 +442,16 @@ bool merge_snapshot_characters(script_snapshot &merged,
 /// indices keep naming the same pictures, and only the music list follows
 /// the library, adding new tracks without dropping ones the library
 /// deleted. True when the snapshot's map changed.
-bool merge_snapshot_map(script_snapshot &merged, const script_document &script,
-                        const map *local_map, const std::string &prefix) {
+/// @param merged Borrowed script_snapshot supplied by the caller.
+/// @param script Script document being edited or exported.
+/// @param local_map Borrowed map * pointer, or nullptr when absent.
+/// @param prefix Snapshot file prefix distinguishing captured copies.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when allocating state or buffers.
+bool snapshot_io::merge_snapshot_map(script_snapshot &merged,
+                                     const script_document &script,
+                                     const map *local_map,
+                                     const std::string &prefix) {
     if (script.map_id.empty()) {
         if (!merged.bound_map.has_value()) {
             return false;
@@ -404,7 +499,8 @@ bool merge_snapshot_map(script_snapshot &merged, const script_document &script,
 }
 } // namespace
 
-bool script_snapshot_sync(store &data, script_document &script) {
+bool script_snapshot_io::script_snapshot_sync(store &data,
+                                              script_document &script) {
     script_snapshot merged = script.snapshot;
 
     const std::string character_prefix =
@@ -419,11 +515,11 @@ bool script_snapshot_sync(store &data, script_document &script) {
 
     // Both merges run unconditionally: a short-circuit here would leave a
     // fresh map binding uncaptured just because the cast also changed.
-    const bool characters_changed = merge_snapshot_characters(
+    const bool characters_changed = snapshot_io::merge_snapshot_characters(
         merged, data.characters(), script, character_prefix);
 
     const bool map_changed =
-        merge_snapshot_map(merged, script, local_map, map_prefix);
+        snapshot_io::merge_snapshot_map(merged, script, local_map, map_prefix);
 
     const bool changed = characters_changed || map_changed;
 
@@ -434,22 +530,24 @@ bool script_snapshot_sync(store &data, script_document &script) {
     script.snapshot = std::move(merged);
 
     for (const character &captured : script.snapshot.characters) {
-        const character *local = find_character(data.characters(), captured.id);
+        const character *local =
+            snapshot_io::find_character(data.characters(), captured.id);
 
         if (local != nullptr) {
-            copy_character_files(data, *local,
-                                 character_prefix + captured.id + "/");
+            snapshot_io::copy_character_files(
+                data, *local, character_prefix + captured.id + "/");
         }
     }
 
     if (local_map != nullptr && script.snapshot.bound_map.has_value()) {
-        copy_map_files(data, *local_map, map_prefix);
+        snapshot_io::copy_map_files(data, *local_map, map_prefix);
     }
 
-    return script_snapshot_write(data, script);
+    return script_snapshot_io::script_snapshot_write(data, script);
 }
 
-bool script_snapshot_write(const store &data, const script_document &script) {
+bool script_snapshot_io::script_snapshot_write(const store &data,
+                                               const script_document &script) {
     const std::string root = snapshot_root(script);
 
     bool written = true;
@@ -459,7 +557,7 @@ bool script_snapshot_write(const store &data, const script_document &script) {
             data.path(root + "/" + std::string(snapshot_characters_folder) +
                       "/" + captured.id + "/character.json");
 
-        written = write_document_file(
+        written = snapshot_io::write_document_file(
                       path, model_json::character_to_json(captured).dump(4)) &&
                   written;
     }
@@ -467,7 +565,7 @@ bool script_snapshot_write(const store &data, const script_document &script) {
     if (script.map_id.empty()) {
         // The document no longer binds a map, so a leftover captured map.json
         // would resurrect it on the next load.
-        std::ignore = file::remove(data.path(
+        std::ignore = file::file_io::remove(data.path(
             root + "/" + std::string(snapshot_map_folder) + "/map.json"));
 
         return written;
@@ -478,19 +576,20 @@ bool script_snapshot_write(const store &data, const script_document &script) {
             root + "/" + std::string(snapshot_map_folder) + "/map.json");
 
         written =
-            write_document_file(path, storage_detail::map_document_to_json(
-                                          *script.snapshot.bound_map)
-                                          .dump(4)) &&
+            snapshot_io::write_document_file(
+                path,
+                storage_detail::map_document_to_json(*script.snapshot.bound_map)
+                    .dump(4)) &&
             written;
     }
 
     return written;
 }
 
-void script_snapshot_rename_character(script_document &script,
-                                      const id_pair &rename) {
+void script_snapshot_io::script_snapshot_rename_character(
+    script_document &script, const id_pair &rename) {
     character *captured =
-        find_character(script.snapshot.characters, rename.first);
+        snapshot_io::find_character(script.snapshot.characters, rename.first);
 
     if (captured == nullptr) {
         return;
@@ -500,33 +599,33 @@ void script_snapshot_rename_character(script_document &script,
     const std::string to = snapshot_character_prefix(script, rename.second);
     const path_prefix_pair prefixes{.from = from, .to = to};
 
-    rewrite_character_paths(*captured, prefixes);
+    entity_paths::rewrite_character_paths(*captured, prefixes);
     captured->id = rename.second;
 }
 
-void script_snapshot_rename_map(script_document &script,
-                                const id_pair &rename) {
+void script_snapshot_io::script_snapshot_rename_map(script_document &script,
+                                                    const id_pair &rename) {
     if (script.snapshot.bound_map.has_value() &&
         script.snapshot.bound_map->id == rename.first) {
         script.snapshot.bound_map->id = rename.second;
     }
 }
 
-bool script_snapshot_rewrite_character_json(json &root, std::string_view id,
-                                            const path_prefix_pair &prefixes) {
+bool script_snapshot_io::script_snapshot_rewrite_character_json(
+    json &root, std::string_view id, const path_prefix_pair &prefixes) {
     character captured;
 
     if (!storage_detail::character_from_json(root, id, captured)) {
         return false;
     }
 
-    rewrite_character_paths(captured, prefixes);
+    entity_paths::rewrite_character_paths(captured, prefixes);
     root = model_json::character_to_json(captured);
     return true;
 }
 
-bool script_snapshot_rewrite_map_json(json &root,
-                                      const path_prefix_pair &prefixes) {
+bool script_snapshot_io::script_snapshot_rewrite_map_json(
+    json &root, const path_prefix_pair &prefixes) {
     std::string stored_id;
 
     if (const auto field = root.find("id");
@@ -540,7 +639,7 @@ bool script_snapshot_rewrite_map_json(json &root,
         return false;
     }
 
-    rewrite_map_paths(captured, prefixes);
+    entity_paths::rewrite_map_paths(captured, prefixes);
     root = storage_detail::map_document_to_json(captured);
     return true;
 }

@@ -6,6 +6,7 @@
 
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/music.h"
+#include "manotete/game/play/music_arbitrator.h"
 
 namespace {
 using namespace manotete::game;
@@ -50,9 +51,11 @@ TEST_CASE("music resolves, orders and is owned", "[music]") {
     SECTION("ownership passes to the newest claimer") {
         const int backdrop = 0;
         const int preview = 0;
-        play::claim_music(&backdrop);
-        play::claim_music(&preview);
-        REQUIRE_FALSE(play::music_owned_by(&backdrop));
-        play::claim_music(nullptr);
+        play::music_arbitrator arbitrator;
+        arbitrator.claim(&backdrop);
+        arbitrator.claim(&preview);
+        REQUIRE_FALSE(arbitrator.owned_by(&backdrop));
+        REQUIRE(arbitrator.owned_by(&preview));
+        arbitrator.claim(nullptr);
     }
 }

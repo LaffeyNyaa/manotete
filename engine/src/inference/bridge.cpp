@@ -22,8 +22,6 @@
 namespace manotete::engine::inference {
 namespace {
 using detail::cancel_trampoline;
-using detail::cancel_userdata;
-using detail::copy_term_text;
 using detail::create_translation_fn;
 using detail::destroy_fn;
 using detail::free_fn;
@@ -31,24 +29,29 @@ using detail::inference_gpu_layers;
 using detail::inference_module;
 using detail::inference_translation;
 using detail::load_translation_fn;
-using detail::locate;
 using detail::log_trampoline;
+using detail::module_abi;
 using detail::set_log_fn;
 using detail::term_blob;
 using detail::translate_fn;
 using detail::unload_translation_fn;
 
-template <typename Fn>
-Fn load_function(SDL_SharedObject *module, std::string_view name) {
-    // Every caller names an export with a literal, so the view always ends at
-    // a terminator the loader can read.
-    // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
-    const SDL_FunctionPointer address = SDL_LoadFunction(module, name.data());
-    // SDL hands the symbol back as a generic function pointer, so the
-    // bitwise handle conversion is what carries it to the export's type.
-    // NOLINTNEXTLINE(bugprone-bitwise-pointer-cast)
-    return std::bit_cast<Fn>(address);
-}
+struct bridge_helpers {
+    template <typename function_type>
+    static function_type load_function(SDL_SharedObject *module,
+                                       std::string_view name) {
+        // Every caller names an export with a literal, so the view always ends
+        // at a terminator the loader can read.
+        const SDL_FunctionPointer address =
+            // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
+            SDL_LoadFunction(module, name.data());
+
+        // SDL hands the symbol back as a generic function pointer, so the
+        // bitwise handle conversion is what carries it to the export's type.
+        // NOLINTNEXTLINE(bugprone-bitwise-pointer-cast)
+        return std::bit_cast<function_type>(address);
+    }
+};
 } // namespace
 
 struct bridge::impl {
@@ -90,6 +93,7 @@ bridge::impl::~impl() {
     }
 }
 
+/// @throws std::runtime_error on failure.
 void bridge::impl::open_module() {
     module = SDL_LoadObject(module_path.c_str());
 
@@ -101,15 +105,15 @@ void bridge::impl::open_module() {
 }
 
 bool bridge::translation_available() {
-    return !locate(inference_module).empty() &&
-           !locate(inference_translation).empty();
+    return !module_abi::locate(inference_module).empty() &&
+           !module_abi::locate(inference_translation).empty();
 }
 
 std::unique_ptr<bridge>
 bridge::translation_only(const std::function<bool()> &cancelled) {
     auto state = std::make_unique<impl>();
-    state->module_path = locate(inference_module);
-    state->translation_path = locate(inference_translation);
+    state->module_path = module_abi::locate(inference_module);
+    state->translation_path = module_abi::locate(inference_translation);
 
     if (state->module_path.empty() || state->translation_path.empty()) {
         throw std::runtime_error(
@@ -118,26 +122,29 @@ bridge::translation_only(const std::function<bool()> &cancelled) {
 
     state->open_module();
 
-    state->create_translation = load_function<create_translation_fn>(
-        state->module, "manotete_inference_create_translation");
+    state->create_translation =
+        bridge_helpers::load_function<create_translation_fn>(
+            state->module, "manotete_inference_create_translation");
 
-    state->destroy =
-        load_function<destroy_fn>(state->module, "manotete_inference_destroy");
+    state->destroy = bridge_helpers::load_function<destroy_fn>(
+        state->module, "manotete_inference_destroy");
 
-    state->free_memory =
-        load_function<free_fn>(state->module, "manotete_inference_free");
+    state->free_memory = bridge_helpers::load_function<free_fn>(
+        state->module, "manotete_inference_free");
 
-    state->load_translation = load_function<load_translation_fn>(
-        state->module, "manotete_inference_load_translation");
+    state->load_translation =
+        bridge_helpers::load_function<load_translation_fn>(
+            state->module, "manotete_inference_load_translation");
 
-    state->unload_translation = load_function<unload_translation_fn>(
-        state->module, "manotete_inference_unload_translation");
+    state->unload_translation =
+        bridge_helpers::load_function<unload_translation_fn>(
+            state->module, "manotete_inference_unload_translation");
 
-    state->translate = load_function<translate_fn>(
+    state->translate = bridge_helpers::load_function<translate_fn>(
         state->module, "manotete_inference_translate");
 
-    state->set_log =
-        load_function<set_log_fn>(state->module, "manotete_inference_set_log");
+    state->set_log = bridge_helpers::load_function<set_log_fn>(
+        state->module, "manotete_inference_set_log");
 
     if (state->create_translation == nullptr || state->destroy == nullptr ||
         state->free_memory == nullptr || state->unload_translation == nullptr ||
@@ -153,7 +160,7 @@ bridge::translation_only(const std::function<bool()> &cancelled) {
 
     state->handle = state->create_translation(
         state->translation_path.c_str(), inference_gpu_layers,
-        cancel_trampoline, cancel_userdata(gate));
+        cancel_trampoline, module_abi::cancel_userdata(gate));
 
     if (state->handle == nullptr) {
         throw std::runtime_error("failed to create a translation session");
@@ -183,7 +190,7 @@ bool bridge::load_translation(const std::function<bool()> &cancelled) {
 
     api.translation_loaded = api.load_translation(
         api.handle, api.translation_path.c_str(), inference_gpu_layers,
-        cancel_trampoline, cancel_userdata(gate));
+        cancel_trampoline, module_abi::cancel_userdata(gate));
 
     return api.translation_loaded;
 }
@@ -206,15 +213,16 @@ bool bridge::translate(const std::string &text,
     if (terms != nullptr && term_count > 0) {
         abi_terms.resize(term_count);
 
-        std::ranges::transform(std::span{terms, term_count}, abi_terms.begin(),
-                               [](const term &entry) {
-                                   term_blob blob{};
+        std::ranges::transform(
+            std::span{terms, term_count}, abi_terms.begin(),
+            [](const term &entry) {
+                term_blob blob{};
 
-                                   copy_term_text(blob.source, entry.source);
-                                   copy_term_text(blob.target, entry.target);
+                module_abi::copy_term_text(blob.source, entry.source);
+                module_abi::copy_term_text(blob.target, entry.target);
 
-                                   return blob;
-                               });
+                return blob;
+            });
     }
 
     char *result = nullptr;
@@ -222,7 +230,7 @@ bool bridge::translate(const std::string &text,
 
     if (!api.translate(api.handle, text.c_str(), target_language.c_str(),
                        abi_terms.data(), abi_terms.size(), cancel_trampoline,
-                       cancel_userdata(gate), &result)) {
+                       module_abi::cancel_userdata(gate), &result)) {
         return false;
     }
 

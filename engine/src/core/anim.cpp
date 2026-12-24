@@ -42,8 +42,8 @@ float ease(float current, const ease_motion &motion) {
     return std::fabs(next - target) < 0.0001F ? target : next;
 }
 
-float spring_step(float &value, float &velocity, float target,
-                  const spring_timing &timing) {
+float anim::spring_step(float &value, float &velocity, float target,
+                        const spring_timing &timing) {
     const float delta_time = timing.delta_time;
     const float omega = timing.omega;
     const float offset = value - target;

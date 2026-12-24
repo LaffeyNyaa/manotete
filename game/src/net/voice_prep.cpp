@@ -7,46 +7,64 @@
 #include <string_view>
 
 #include "manotete/game/assets/voice.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/session.h"
+#include "manotete/game/net/session_context.h"
 
 namespace manotete::game::net {
-namespace {
-/// The host's voice worker, or null when voice synthesis is not in use.
-assets::voice *worker(session &session_data) {
-    if (!session_data.host || !session_data.voice_synthesis ||
-        !session_data.voice) {
+struct voice_prep::impl {
+    session *session_;
+
+    explicit impl(session &owner) : session_(&owner) {}
+};
+
+voice_prep::voice_prep(session &owner) : impl_(std::make_unique<impl>(owner)) {}
+
+voice_prep::~voice_prep() = default;
+
+[[nodiscard]] assets::voice *voice_prep::worker() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    if (!ctx.host || !ctx.room->voice_synthesis || !ctx.voice) {
         return nullptr;
     }
 
-    if (session_data.voice->state() != assets::voice_state::Ready) {
+    if (ctx.voice->state() != assets::voice_state::Ready) {
         return nullptr;
     }
 
-    return session_data.voice.get();
+    return ctx.voice.get();
 }
 
-void submit(session &session_data, assets::voice &model,
-            std::string_view path) {
+void voice_prep::submit(assets::voice &model, std::string_view path) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     if (path.empty() || model.prepared(std::string(path))) {
         return;
     }
 
-    if (std::ranges::find(session_data.voice_prep_paths, path) !=
-        session_data.voice_prep_paths.end()) {
+    if (std::ranges::find(ctx.voice_prep_paths, path) !=
+        ctx.voice_prep_paths.end()) {
         return;
     }
 
-    session_data.voice_prep_paths.emplace_back(path);
-    model.prepare(session_data.voice_prep_paths.back());
+    ctx.voice_prep_paths.emplace_back(path);
+    model.prepare(ctx.voice_prep_paths.back());
 }
 
 /// The local file of a character's voice sample, empty while the sample has
 /// not reached this machine.
-std::string_view sample_path(const session &session_data,
-                             const session_player &player) {
+/// @param player Player whose identity and permissions are checked.
+/// @return Borrowed UTF-8 text valid while the underlying state lives.
+[[nodiscard]] std::string_view
+voice_prep::sample_path(const session_player &player) const {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     if (!player.character.voice.empty()) {
         return player.character.voice;
     }
@@ -55,10 +73,9 @@ std::string_view sample_path(const session &session_data,
         return {};
     }
 
-    return resource_path(session_data, player.info.resource_owner,
-                         player.character.voice_rel);
+    return session_.resource_path(player.info.resource_owner,
+                                  player.character.voice_rel);
 }
-} // namespace
 
 voice_gate_block voice_gate_block_of(const voice_gate_inputs &inputs) {
     if (!inputs.synthesis_enabled || !inputs.model_ready) {
@@ -72,47 +89,55 @@ voice_gate_block voice_gate_block_of(const voice_gate_inputs &inputs) {
     return voice_gate_block::None;
 }
 
-void voice_prep_queue(session &session_data) {
-    assets::voice *model = worker(session_data);
+void voice_prep::voice_prep_queue() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    assets::voice *model = session_.worker();
 
     if (model == nullptr) {
         return;
     }
 
-    for (const session_player &player : session_data.players) {
-        submit(session_data, *model, sample_path(session_data, player));
+    for (const session_player &player : ctx.room->players) {
+        session_.submit(*model, session_.sample_path(player));
     }
 
     // The computer players speak through this same worker on the host, so
     // their samples warm the clone cache too; without this a bot's first
     // utterance waited on a clone that only started lazily mid-synthesis.
-    if (session_data.server_state != nullptr) {
-        for (const server_bot &bot : session_data.server_state->bots) {
+    if (ctx.server_state != nullptr) {
+        for (const server_bot &bot : ctx.server_state->bots()) {
             if (bot_in_room(bot.status)) {
-                submit(session_data, *model, bot.character.voice);
+                session_.submit(*model, bot.character.voice);
             }
         }
     }
 }
 
-void voice_prep_queue_roles(session &session_data) {
-    assets::voice *model = worker(session_data);
+void voice_prep::voice_prep_queue_roles() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    assets::voice *model = session_.worker();
 
     if (model == nullptr) {
         return;
     }
 
-    core::state &game = *session_data.game;
+    core::game &game = *ctx.game;
 
-    for (const core::host_role &prepared : game.lobby.prepared_roles) {
-        for (const data::character &character_data : game.data->characters()) {
+    for (const core::host_role &prepared :
+         game.lobby().state().prepared_roles) {
+        for (const data::character &character_data :
+             game.data()->characters()) {
             if (character_data.id != prepared.character_id) {
                 continue;
             }
 
             if (!character_data.voice.empty()) {
-                submit(session_data, *model,
-                       core::absolute_path(game, character_data.voice));
+                session_.submit(*model,
+                                game.absolute_path(character_data.voice));
             }
 
             break;
@@ -120,20 +145,26 @@ void voice_prep_queue_roles(session &session_data) {
     }
 }
 
-bool voice_prep_waiting(session &session_data) {
-    assets::voice *model = worker(session_data);
+[[nodiscard]] bool voice_prep::voice_prep_waiting() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    assets::voice *model = session_.worker();
 
     if (model == nullptr) {
         return false;
     }
 
-    voice_prep_queue(session_data);
+    session_.voice_prep_queue();
     return model->prepare_pending() > 0;
 }
 
-bool voice_prep_gate(session &session_data, const session_player &player,
-                     voice_gate_block *block) {
-    assets::voice *model = worker(session_data);
+[[nodiscard]] bool voice_prep::voice_prep_gate(const session_player &player,
+                                               voice_gate_block *block) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    assets::voice *model = session_.worker();
 
     const std::string character_id{wire_text(player.info.character_id)};
 
@@ -141,7 +172,7 @@ bool voice_prep_gate(session &session_data, const session_player &player,
         player.character.loaded && player.character.id == character_id;
 
     const voice_gate_inputs inputs{
-        .synthesis_enabled = session_data.voice_synthesis,
+        .synthesis_enabled = ctx.room->voice_synthesis,
         .model_ready = model != nullptr,
         .role_known = known,
     };
@@ -157,18 +188,20 @@ bool voice_prep_gate(session &session_data, const session_player &player,
     }
 
     if (model != nullptr) {
-        submit(session_data, *model, sample_path(session_data, player));
+        session_.submit(*model, session_.sample_path(player));
     }
 
     return true;
 }
 
-voice_prep_state voice_prep_progress(const session &session_data) {
-    voice_prep_state state;
-    state.total = session_data.voice_prep_paths.size();
+[[nodiscard]] voice_prep_state voice_prep::voice_prep_progress() const {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
 
-    assets::voice *model =
-        session_data.voice ? session_data.voice.get() : nullptr;
+    voice_prep_state state;
+    state.total = ctx.voice_prep_paths.size();
+
+    assets::voice *model = ctx.voice ? ctx.voice.get() : nullptr;
 
     if (model == nullptr) {
         state.done = state.total;

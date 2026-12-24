@@ -5,27 +5,32 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "manotete/engine/ui/text_edit_buffer.h"
 #include "manotete/engine/ui/widgets.h"
 
 namespace {
-using manotete::engine::ui::caret_opacity;
-using manotete::engine::ui::caret_restart;
-using manotete::engine::ui::frame_state;
+using manotete::engine::ui::frame;
+namespace ui = manotete::engine::ui;
 using manotete::engine::ui::text_charset;
-using manotete::engine::ui::text_insert;
 using manotete::engine::ui::widget_state;
 
 constexpr text_charset digits = text_charset::Digits;
 constexpr text_charset any = text_charset::Any;
 } // namespace
 
-TEST_CASE("text_insert replaces the selection and filters the incoming text",
-          "[ui]") {
+TEST_CASE(
+    "text_edit_buffer inserts the selection and filters the incoming text",
+    "[ui]") {
+    frame buffer_frame;
+
     SECTION("a replace and a filtered paste") {
         std::string text = "13131";
         std::size_t caret = text.size();
         std::size_t anchor = 0;
-        REQUIRE(text_insert(text, caret, anchor, "9", 5, digits));
+
+        REQUIRE(ui::text_edit_buffer::text_insert(text, caret, anchor, "9", 5,
+                                                  digits));
+
         REQUIRE(text == "9");
         REQUIRE(caret == 1);
         REQUIRE(anchor == 1);
@@ -34,7 +39,8 @@ TEST_CASE("text_insert replaces the selection and filters the incoming text",
         caret = 2;
         anchor = 2;
 
-        REQUIRE(text_insert(text, caret, anchor, "1:3\n7 ", 0, digits));
+        REQUIRE(ui::text_edit_buffer::text_insert(text, caret, anchor,
+                                                  "1:3\n7 ", 0, digits));
 
         REQUIRE(text == "12137");
     }
@@ -44,7 +50,8 @@ TEST_CASE("text_insert replaces the selection and filters the incoming text",
         std::size_t caret = 3;
         std::size_t anchor = 4;
 
-        REQUIRE(text_insert(text, caret, anchor, "\n", 64, any));
+        REQUIRE(ui::text_edit_buffer::text_insert(text, caret, anchor, "\n", 64,
+                                                  any));
 
         REQUIRE(text == "one\nine");
 
@@ -52,34 +59,42 @@ TEST_CASE("text_insert replaces the selection and filters the incoming text",
         caret = 3;
         anchor = 0;
 
-        REQUIRE_FALSE(text_insert(text, caret, anchor, "4567", 3, digits));
+        REQUIRE_FALSE(ui::text_edit_buffer::text_insert(text, caret, anchor,
+                                                        "4567", 3, digits));
 
         REQUIRE(text == "123");
 
-        REQUIRE(text_insert(text, caret, anchor, "45", 3, digits));
+        REQUIRE(ui::text_edit_buffer::text_insert(text, caret, anchor, "45", 3,
+                                                  digits));
+
         REQUIRE(text == "45");
         REQUIRE(caret == 2);
     }
 }
 
-TEST_CASE("frame_state consumes a key press exactly once", "[ui]") {
-    frame_state frame;
-    frame.keys.push_back({.keycode = 27, .modifiers = 0, .repeat = true});
-    frame.keys.push_back({.keycode = 27, .modifiers = 0, .repeat = false});
+TEST_CASE("frame consumes a key press exactly once", "[ui]") {
+    frame frame;
+
+    frame.keys().set_keys({
+        ui::key_event{.keycode = 27, .modifiers = 0, .repeat = true},
+        ui::key_event{.keycode = 27, .modifiers = 0, .repeat = false},
+    });
+
     REQUIRE(frame.consume_key(27));
-    REQUIRE(frame.keys.size() == 1);
+    REQUIRE(frame.keys().keys().size() == 1);
     REQUIRE_FALSE(frame.consume_key(27));
 }
 
 TEST_CASE("a focused caret breathes and restarts on selection", "[ui]") {
     SECTION("the blink follows the frame time while it stays focused") {
-        frame_state frame;
+        frame frame;
         widget_state state;
 
-        frame.dt = 0.25F;
+        frame.metrics().reset({.dt = 0.25F});
 
         const auto opacity = [&](bool selecting, bool restart) {
-            return caret_opacity(frame, state, true, selecting, restart);
+            return frame.buffer().caret_opacity(state, true, selecting,
+                                                restart);
         };
 
         REQUIRE(opacity(false, true) == 1.0F);
@@ -92,31 +107,43 @@ TEST_CASE("a focused caret breathes and restarts on selection", "[ui]") {
     }
 
     SECTION("a selection restarts the blink and a fresh key restarts it too") {
-        frame_state frame;
+        frame frame;
         widget_state state;
 
-        frame.dt = 0.25F;
-        caret_opacity(frame, state, true, false, false);
-        REQUIRE(caret_opacity(frame, state, true, true, false) == 1.0F);
+        frame.metrics().reset({.dt = 0.25F});
+        frame.buffer().caret_opacity(state, true, false, false);
+        REQUIRE(frame.buffer().caret_opacity(state, true, true, false) == 1.0F);
         REQUIRE(state.caret_phase == 0.0F);
-        REQUIRE_FALSE(caret_restart(frame));
+        REQUIRE_FALSE(frame.buffer().caret_restart());
 
-        frame.keys.push_back({
-            .keycode = SDLK_LSHIFT,
-            .modifiers = SDL_KMOD_LSHIFT,
-            .repeat = false,
+        frame.keys().set_keys({
+            ui::key_event{
+                .keycode = SDLK_LSHIFT,
+                .modifiers = SDL_KMOD_LSHIFT,
+                .repeat = false,
+            },
         });
 
-        REQUIRE_FALSE(caret_restart(frame));
+        REQUIRE_FALSE(frame.buffer().caret_restart());
 
-        frame.keys.push_back(
-            {.keycode = SDLK_A, .modifiers = SDL_KMOD_SHIFT, .repeat = true});
+        frame.keys().set_keys({
+            ui::key_event{
+                .keycode = SDLK_A,
+                .modifiers = SDL_KMOD_SHIFT,
+                .repeat = true,
+            },
+        });
 
-        REQUIRE_FALSE(caret_restart(frame));
+        REQUIRE_FALSE(frame.buffer().caret_restart());
 
-        frame.keys.push_back(
-            {.keycode = SDLK_A, .modifiers = SDL_KMOD_SHIFT, .repeat = false});
+        frame.keys().set_keys({
+            ui::key_event{
+                .keycode = SDLK_A,
+                .modifiers = SDL_KMOD_SHIFT,
+                .repeat = false,
+            },
+        });
 
-        REQUIRE(caret_restart(frame));
+        REQUIRE(frame.buffer().caret_restart());
     }
 }

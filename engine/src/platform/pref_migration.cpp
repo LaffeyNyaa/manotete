@@ -23,25 +23,6 @@ constexpr std::string_view legacy_directory = "Manotete";
 // move, which would make that move conflict with the fresh folder forever on
 // Windows. The migration therefore renames through SDL directly and defers
 // every warning to the summary, which runs once the nested folder is gone.
-bool rename_entry(const file::path_pair &paths) {
-    // SDL's C path API needs NUL-terminated text, and the pair's views only
-    // borrow, so the rename copies each side into an owning buffer.
-    const std::string source(paths.source);
-    const std::string destination(paths.destination);
-    return SDL_RenamePath(source.c_str(), destination.c_str());
-}
-
-/// The name after the last separator, for warning lines that stay short.
-std::string final_segment(const std::string &path) {
-    const std::size_t separator = path.find_last_of("/\\");
-    return separator == std::string::npos ? path : path.substr(separator + 1);
-}
-
-/// Whether `path` is occupied by a file or a directory; `file::exists` only
-/// accepts files, and the nested layout holds both.
-bool path_taken(const std::string &path) {
-    return file::exists(path) || file::is_directory(path);
-}
 
 /// What the launch's migration did; a state class because the loading screen
 /// reads the outcome long after the migration object is gone.
@@ -59,12 +40,36 @@ struct moved_aside {
     std::string name;
     std::string backup;
 };
+
+struct migration_helpers {
+    static bool rename_entry(const file::path_pair &paths) {
+        // SDL's C path API needs NUL-terminated text, and the pair's views only
+        // borrow, so the rename copies each side into an owning buffer.
+        const std::string source(paths.source);
+        const std::string destination(paths.destination);
+        return SDL_RenamePath(source.c_str(), destination.c_str());
+    }
+
+    /// The name after the last separator, for warning lines that stay short.
+    static std::string final_segment(const std::string &path) {
+        const std::size_t separator = path.find_last_of("/\\");
+
+        return separator == std::string::npos ? path
+                                              : path.substr(separator + 1);
+    }
+
+    /// Whether `path` is occupied by a file or a directory; `file::exists` only
+    /// accepts files, and the nested layout holds both.
+    static bool path_taken(const std::string &path) {
+        return file::file_io::exists(path) || file::file_io::is_directory(path);
+    }
+};
 } // namespace
 
-std::vector<migration_entry> migration_plan(std::string_view base,
-                                            std::string_view nested) {
-    const std::vector<std::string> names =
-        file::entries(std::string{nested}, "*", file::entry_filter::All);
+std::vector<migration_entry>
+pref_migration::migration_plan(std::string_view base, std::string_view nested) {
+    const std::vector<std::string> names = file::file_io::entries(
+        std::string{nested}, "*", file::entry_filter::All);
 
     std::vector<migration_entry> plan;
     plan.reserve(names.size());
@@ -84,10 +89,10 @@ std::string migration_backup_name(std::string_view destination) {
     std::string backup{destination};
     backup += ".migrated-backup";
 
-    if (path_taken(backup)) {
+    if (migration_helpers::path_taken(backup)) {
         backup = std::string{destination};
         backup += ".migrated-backup-";
-        backup += file::random_token(6);
+        backup += file::file_io::random_token(6);
     }
 
     return backup;
@@ -107,7 +112,7 @@ pref_migration::pref_migration(std::string_view base)
     : impl_(std::make_unique<impl>()) {
     impl_->base = base;
     impl_->nested = file::join({.directory = base, .name = legacy_directory});
-    impl_->entries = migration_plan(impl_->base, impl_->nested);
+    impl_->entries = pref_migration::migration_plan(impl_->base, impl_->nested);
 }
 
 pref_migration::~pref_migration() = default;
@@ -125,20 +130,22 @@ void pref_migration::advance() {
 
     ++impl_->step;
 
-    if (path_taken(entry.destination)) {
+    if (migration_helpers::path_taken(entry.destination)) {
         const std::string backup = migration_backup_name(entry.destination);
 
-        if (!rename_entry(
+        if (!migration_helpers::rename_entry(
                 {.source = entry.destination, .destination = backup})) {
             impl_->failed.push_back(entry.name);
             return;
         }
 
-        impl_->conflicts.push_back(
-            moved_aside{.name = entry.name, .backup = final_segment(backup)});
+        impl_->conflicts.push_back(moved_aside{
+            .name = entry.name,
+            .backup = migration_helpers::final_segment(backup),
+        });
     }
 
-    if (!rename_entry(
+    if (!migration_helpers::rename_entry(
             {.source = entry.source, .destination = entry.destination})) {
         impl_->failed.push_back(entry.name);
     }
@@ -147,9 +154,10 @@ void pref_migration::advance() {
         // Only an empty directory may be removed, so a half-moved nested
         // folder survives untouched for the next launch to retry.
         const bool empty =
-            file::entries(impl_->nested, "*", file::entry_filter::All).empty();
+            file::file_io::entries(impl_->nested, "*", file::entry_filter::All)
+                .empty();
 
-        impl_->leftover = !empty || !file::remove_quiet(impl_->nested);
+        impl_->leftover = !empty || !file::file_io::remove_quiet(impl_->nested);
     }
 }
 
@@ -182,8 +190,8 @@ void pref_migration::log_summary() const {
     }
 }
 
-void pref_migration_run() {
-    const std::string base = pref_directory();
+void pref_migration::pref_migration_run() {
+    const std::string base = paths::pref_directory();
 
     if (base.empty()) {
         return;
@@ -200,5 +208,7 @@ void pref_migration_run() {
     migration.log_summary();
 }
 
-bool pref_migration_was_needed() { return launch_record::instance().needed; }
+bool pref_migration::pref_migration_was_needed() {
+    return launch_record::instance().needed;
+}
 } // namespace manotete::engine::platform

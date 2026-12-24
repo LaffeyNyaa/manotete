@@ -10,7 +10,7 @@
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/recording/definition.h"
 #include "manotete/game/recording/library.h"
 #include "manotete/game/ui/recording_manager.h"
@@ -43,34 +43,20 @@ struct column_boxes {
     engine::ui::rect right_content;
 };
 
-column_boxes column_layout(const engine::ui::frame_state &frame);
-
-void clamp_selection(core::state &game, recording_manager_state &state);
-
-void reset_scroll(engine::ui::frame_state &frame,
-                  recording_manager_state &state);
-
-void reveal_selection(engine::ui::frame_state &frame,
-                      recording_manager_state &state,
-                      const engine::ui::rect &viewport, float content_height);
+column_boxes column_layout(const engine::ui::frame &frame);
 
 std::string wall_clock(std::int64_t epoch_ms);
 
 std::string thumbnail_path(const recording::recording_info &entry);
+struct recording_manager_shared_helpers {
+    static void reset_scroll(engine::ui::frame &frame,
+                             recording_manager_state &state);
 
-void draw_list_column(core::state &game, engine::ui::frame_state &frame,
-                      recording_manager_state &state,
-                      const column_boxes &boxes);
-
-void draw_details_column(core::state &game, engine::ui::frame_state &frame,
-                         recording_manager_state &state,
-                         const column_boxes &boxes);
-
-void draw_rename_dialog(core::state &game, engine::ui::frame_state &frame,
-                        recording_manager_state &state);
-
-void draw_delete_dialog(core::state &game, engine::ui::frame_state &frame,
-                        recording_manager_state &state);
+    static void reveal_selection(engine::ui::frame &frame,
+                                 recording_manager_state &state,
+                                 const engine::ui::rect &viewport,
+                                 float content_height);
+};
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_RECORDING_MANAGER_SHARED_H

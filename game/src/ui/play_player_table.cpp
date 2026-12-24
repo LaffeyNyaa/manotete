@@ -16,7 +16,7 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-using engine::ui::frame_state;
+using engine::ui::frame;
 using engine::ui::rect;
 
 std::string_view ping_text(std::uint32_t ping, std::string &buffer) {
@@ -26,8 +26,9 @@ std::string_view ping_text(std::uint32_t ping, std::string &buffer) {
     return buffer;
 }
 
-void draw_table_head(frame_state &frame, const rect &row,
-                     const table_columns &columns, float opacity) {
+void play_player_table_helpers::draw_table_head(frame &frame, const rect &row,
+                                                const table_columns &columns,
+                                                float opacity) {
     float x = row.x;
 
     for (std::size_t index = 0; index < columns.labels.size(); ++index) {
@@ -42,11 +43,12 @@ void draw_table_head(frame_state &frame, const rect &row,
 
         const bool right = std::cmp_greater_equal(index, columns.left_count);
 
-        label(frame, cell, columns.labels.subspan(index, 1).front(),
-              engine::ui::theme::small_size,
-              engine::ui::theme::secondary.scaled_alpha(opacity),
-              right ? engine::ui::text_align::Right
-                    : engine::ui::text_align::Left);
+        screen_helpers::label(
+            frame, cell, columns.labels.subspan(index, 1).front(),
+            engine::ui::theme::small_size,
+            engine::ui::theme::secondary.scaled_alpha(opacity),
+            right ? engine::ui::text_align::Right
+                  : engine::ui::text_align::Left);
 
         x += width;
     }
@@ -74,9 +76,9 @@ std::array<float, 4> player_table_columns(const player_table_width &width) {
     };
 }
 
-void draw_player_row(frame_state &frame, const rect &row,
-                     const std::array<float, 4> &widths,
-                     const player_row_text &text, float opacity) {
+void play_player_table_helpers::draw_player_row(
+    frame &frame, const rect &row, const std::array<float, 4> &widths,
+    const player_row_text &text, float opacity) {
     engine::ui::text_style style = engine::ui::make_text_style(
         engine::ui::theme::body_size,
         engine::ui::theme::body_text.scaled_alpha(opacity),
@@ -95,8 +97,9 @@ void draw_player_row(frame_state &frame, const rect &row,
     for (std::size_t index = 0; index < cells.size(); ++index) {
         const float width = widths.at(index);
 
-        frame.text->draw(*frame.draw, cells.at(index),
-                         {.x = x, .y = row.y, .w = width, .h = row.h}, style);
+        frame.surfaces().text().draw(
+            frame.surfaces().draw(), cells.at(index),
+            {.x = x, .y = row.y, .w = width, .h = row.h}, style);
 
         x += width;
     }

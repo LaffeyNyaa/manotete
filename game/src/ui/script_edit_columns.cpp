@@ -17,7 +17,7 @@
 #include "manotete/engine/ui/surfaces.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/screen.h"
@@ -28,7 +28,56 @@
 #include "manotete/game/ui/script_edit_preview.h"
 #include "manotete/game/ui/script_edit_speaker_cards.h"
 #include "manotete/game/ui/script_edit_text_area.h"
+#include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
+
+namespace manotete::game::ui::script_edit {
+namespace {
+struct script_edit_columns_local {
+    static float left_content_height(core::game &game);
+    static int music_selected(core::game &game, const data::script_line *line);
+    static int scene_selected(core::game &game);
+
+    static int speaker_selected(core::game &game,
+                                const data::script_line *line);
+
+    static void draw_music_row(core::game &game, frame &frame, const rect &view,
+                               script_state &state,
+                               const data::script_line *line,
+                               const rect &content, float y,
+                               const text_style &label_style, float alpha);
+
+    static void draw_scene_row(core::game &game, frame &frame, const rect &view,
+                               script_state &state, const rect &content,
+                               float y, const text_style &label_style,
+                               float alpha);
+
+    static void draw_speaker_row(core::game &game, frame &frame,
+                                 const rect &view, script_state &state,
+                                 const data::script_line *line,
+                                 const rect &content, float y,
+                                 const text_style &label_style, float alpha);
+
+    static void draw_dialogue_text_row(core::game &game, frame &frame,
+                                       script_state &state,
+                                       data::script_line *line, float alpha,
+                                       const rect &content, float &y);
+
+    static void draw_props(core::game &game, frame &frame, const rect &view,
+                           script_state &state, float alpha,
+                           const rect &content, float &y);
+
+    static std::shared_ptr<const std::vector<std::string>>
+    cached_music_options(script_state &view, core::game &game);
+
+    static std::shared_ptr<const std::vector<std::string>>
+    cached_scene_options(script_state &view, core::game &game);
+
+    static std::shared_ptr<const std::vector<std::string>>
+    cached_speaker_options(script_state &view, core::game &game);
+};
+} // namespace
+} // namespace manotete::game::ui::script_edit
 
 namespace manotete::game::ui::script_edit {
 namespace {
@@ -46,8 +95,8 @@ constexpr float text_label_height = 22.0F;
 constexpr float text_label_gap = 5.0F;
 constexpr float text_area_height = 96.0F;
 
-float left_content_height(core::state &game) {
-    const data::script_line *line = selected_line(game);
+float script_edit_columns_local::left_content_height(core::game &game) {
+    const data::script_line *line = game.script_ui().selected_line();
     const std::size_t actors = line == nullptr ? 0 : line->actors.size();
 
     return props_margin_top + (prop_rows * row_height) +
@@ -60,11 +109,16 @@ float left_content_height(core::state &game) {
 
 /// The music labels of the script's bound map, shared with the popup and
 /// rebuilt only when the map or the language changes.
+/// @param view View state read and updated for this frame.
+/// @param game Game services supplying state, settings and engine handles.
+/// @return UTF-8 text produced by the call.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::shared_ptr<const std::vector<std::string>>
-cached_music_options(script_state &view, core::state &game) {
-    const data::map *map = bound_map(game);
+script_edit_columns_local::cached_music_options(script_state &view,
+                                                core::game &game) {
+    const data::map *map = game.script_ui().bound_map();
 
-    std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
+    std::uint64_t key = engine::core::fnv1a(engine::i18n::locale::language());
 
     key = engine::core::fnv1a(
         engine::i18n::tr(engine::i18n::key::scriptMusicNone), key);
@@ -103,12 +157,13 @@ cached_music_options(script_state &view, core::state &game) {
     return view.music_options;
 }
 
-int music_selected(core::state &game, const data::script_line *line) {
+int script_edit_columns_local::music_selected(core::game &game,
+                                              const data::script_line *line) {
     if (line == nullptr) {
         return 0;
     }
 
-    const data::map *map = bound_map(game);
+    const data::map *map = game.script_ui().bound_map();
 
     if (map == nullptr) {
         return 0;
@@ -121,11 +176,16 @@ int music_selected(core::state &game, const data::script_line *line) {
 
 /// The scene labels of the script's bound map, shared with the popup and
 /// rebuilt only when the map or the language changes.
+/// @param view View state read and updated for this frame.
+/// @param game Game services supplying state, settings and engine handles.
+/// @return UTF-8 text produced by the call.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::shared_ptr<const std::vector<std::string>>
-cached_scene_options(script_state &view, core::state &game) {
-    const data::map *map = bound_map(game);
+script_edit_columns_local::cached_scene_options(script_state &view,
+                                                core::game &game) {
+    const data::map *map = game.script_ui().bound_map();
 
-    std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
+    std::uint64_t key = engine::core::fnv1a(engine::i18n::locale::language());
 
     key = engine::core::fnv1a(
         engine::i18n::tr(engine::i18n::key::scriptSceneEmpty), key);
@@ -163,9 +223,9 @@ cached_scene_options(script_state &view, core::state &game) {
     return view.scene_options;
 }
 
-int scene_selected(core::state &game) {
-    const data::script_scene_entry *scene = selected_scene(game);
-    const data::map *map = bound_map(game);
+int script_edit_columns_local::scene_selected(core::game &game) {
+    const data::script_scene_entry *scene = game.script_ui().selected_scene();
+    const data::map *map = game.script_ui().bound_map();
 
     if (scene == nullptr || map == nullptr || !scene->map_scene.has_value() ||
         static_cast<std::size_t>(*scene->map_scene) >= map->scenes.size()) {
@@ -177,10 +237,15 @@ int scene_selected(core::state &game) {
 
 /// The character labels of the speaker dropdown, shared with its popup and
 /// rebuilt only when the merged cast or the language changes.
+/// @param view View state read and updated for this frame.
+/// @param game Game services supplying state, settings and engine handles.
+/// @return UTF-8 text produced by the call.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::shared_ptr<const std::vector<std::string>>
-cached_speaker_options(script_state &view, core::state &game) {
+script_edit_columns_local::cached_speaker_options(script_state &view,
+                                                  core::game &game) {
     const std::vector<script_cast::character_choice> choices =
-        script_cast::character_choices(game);
+        game.script_ui().character_choices();
 
     const std::string_view first =
         engine::i18n::tr(engine::i18n::key::scriptNone);
@@ -197,13 +262,14 @@ cached_speaker_options(script_state &view, core::state &game) {
     return view.speaker_options;
 }
 
-int speaker_selected(core::state &game, const data::script_line *line) {
+int script_edit_columns_local::speaker_selected(core::game &game,
+                                                const data::script_line *line) {
     if (line == nullptr || line->speaker.empty()) {
         return 0;
     }
 
     const std::vector<script_cast::character_choice> choices =
-        script_cast::character_choices(game);
+        game.script_ui().character_choices();
 
     const auto found = std::ranges::find_if(
         choices, [line](const script_cast::character_choice &choice) {
@@ -240,28 +306,40 @@ props_row props_row_boxes(const rect &content, float y) {
 
 /// The scene music row; picking a track also plays it so the editor previews
 /// the scene the way the stage would.
-void draw_music_row(core::state &game, frame_state &frame, const rect &view,
-                    script_state &state, const data::script_line *line,
-                    const rect &content, float y, const text_style &label_style,
-                    float alpha) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param view Read-only view state consulted for this frame.
+/// @param state Mutable state updated during the call.
+/// @param line Zero-based line index.
+/// @param content Inner content rectangle, excluding panel padding.
+/// @param y Vertical cursor in logical pixels, advanced by the call.
+/// @param label_style Read-only text_style borrowed for the call.
+/// @param alpha Clamped alpha in 0 to 1.
+/// @throws std::bad_alloc when allocating state or buffers.
+void script_edit_columns_local::draw_music_row(
+    core::game &game, frame &frame, const rect &view, script_state &state,
+    const data::script_line *line, const rect &content, float y,
+    const text_style &label_style, float alpha) {
     const props_row row = props_row_boxes(content, y);
 
-    frame.text->draw(*frame.draw,
-                     engine::i18n::tr(engine::i18n::key::scriptMusicLabel),
-                     row.label, label_style);
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(),
+        engine::i18n::tr(engine::i18n::key::scriptMusicLabel), row.label,
+        label_style);
 
     close_scrolled_dropdown({.view = view, .value_box = row.box},
                             state.music_open);
 
     const bool was = state.music_open;
 
-    chrome_dropdown(
+    script_edit::script_edit_chrome_helpers::chrome_dropdown(
         frame, widget_key("script-music"), row.box,
-        cached_music_options(state, game), music_selected(game, line),
-        state.music_open, alpha,
+        script_edit_columns_local::cached_music_options(state, game),
+        script_edit_columns_local::music_selected(game, line), state.music_open,
+        alpha,
         [&game, &state](int index) {
-            data::script_line *current = selected_line(game);
-            const data::map *map = bound_map(game);
+            data::script_line *current = game.script_ui().selected_line();
+            const data::map *map = game.script_ui().bound_map();
 
             if (current == nullptr || map == nullptr) {
                 return;
@@ -273,8 +351,8 @@ void draw_music_row(core::state &game, frame_state &frame, const rect &view,
                     ? std::string()
                     : map->musics.at(static_cast<std::size_t>(index) - 1).id;
 
-            save_script(game);
-            play_line_music(game, state, map, current);
+            game.script_ui().save_script();
+            game.script_ui().play_line_music(state, map, current);
         },
         true, true,
         {
@@ -285,35 +363,47 @@ void draw_music_row(core::state &game, frame_state &frame, const rect &view,
         &state.dropdown_area);
 
     if (!was && state.music_open) {
-        close_dropdowns(state, &state.music_open);
+        script_edit::script_edit_panels_helpers::close_dropdowns(
+            state, &state.music_open);
     }
 }
 
 /// The map scene the line's scene entry points at; disabled while the bound map
 /// has no scenes.
-void draw_scene_row(core::state &game, frame_state &frame, const rect &view,
-                    script_state &state, const rect &content, float y,
-                    const text_style &label_style, float alpha) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param view Read-only view state consulted for this frame.
+/// @param state Mutable state updated during the call.
+/// @param content Inner content rectangle, excluding panel padding.
+/// @param y Vertical cursor in logical pixels, advanced by the call.
+/// @param label_style Read-only text_style borrowed for the call.
+/// @param alpha Clamped alpha in 0 to 1.
+/// @throws std::exception when a called operation fails or allocates.
+void script_edit_columns_local::draw_scene_row(
+    core::game &game, frame &frame, const rect &view, script_state &state,
+    const rect &content, float y, const text_style &label_style, float alpha) {
     const props_row row = props_row_boxes(content, y);
 
-    frame.text->draw(*frame.draw,
-                     engine::i18n::tr(engine::i18n::key::scriptSceneLabel),
-                     row.label, label_style);
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(),
+        engine::i18n::tr(engine::i18n::key::scriptSceneLabel), row.label,
+        label_style);
 
     close_scrolled_dropdown({.view = view, .value_box = row.box},
                             state.scene_open);
 
     const bool was = state.scene_open;
 
-    const data::map *map = bound_map(game);
+    const data::map *map = game.script_ui().bound_map();
     const bool scene_pickable = map != nullptr && !map->scenes.empty();
 
-    chrome_dropdown(
+    script_edit::script_edit_chrome_helpers::chrome_dropdown(
         frame, widget_key("script-scene"), row.box,
-        cached_scene_options(state, game), scene_selected(game),
-        state.scene_open, alpha,
+        script_edit_columns_local::cached_scene_options(state, game),
+        script_edit_columns_local::scene_selected(game), state.scene_open,
+        alpha,
         [&game](int index) {
-            data::script_scene_entry *entry = selected_scene(game);
+            data::script_scene_entry *entry = game.script_ui().selected_scene();
 
             if (entry == nullptr) {
                 return;
@@ -321,7 +411,7 @@ void draw_scene_row(core::state &game, frame_state &frame, const rect &view,
 
             entry->map_scene = index;
 
-            save_script(game);
+            game.script_ui().save_script();
         },
         scene_pickable, true,
         {
@@ -332,45 +422,48 @@ void draw_scene_row(core::state &game, frame_state &frame, const rect &view,
         &state.dropdown_area);
 
     if (!was && state.scene_open) {
-        close_dropdowns(state, &state.scene_open);
+        script_edit::script_edit_panels_helpers::close_dropdowns(
+            state, &state.scene_open);
     }
 }
 
-void draw_speaker_row(core::state &game, frame_state &frame, const rect &view,
-                      script_state &state, const data::script_line *line,
-                      const rect &content, float y,
-                      const text_style &label_style, float alpha) {
+void script_edit_columns_local::draw_speaker_row(
+    core::game &game, frame &frame, const rect &view, script_state &state,
+    const data::script_line *line, const rect &content, float y,
+    const text_style &label_style, float alpha) {
     const props_row row = props_row_boxes(content, y);
 
-    frame.text->draw(*frame.draw,
-                     engine::i18n::tr(engine::i18n::key::scriptSpeakerLabel),
-                     row.label, label_style);
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(),
+        engine::i18n::tr(engine::i18n::key::scriptSpeakerLabel), row.label,
+        label_style);
 
     close_scrolled_dropdown({.view = view, .value_box = row.box},
                             state.speaker_open);
 
     const bool was = state.speaker_open;
 
-    chrome_dropdown(
+    script_edit::script_edit_chrome_helpers::chrome_dropdown(
         frame, widget_key("script-speaker"), row.box,
-        cached_speaker_options(state, game), speaker_selected(game, line),
+        script_edit_columns_local::cached_speaker_options(state, game),
+        script_edit_columns_local::speaker_selected(game, line),
         state.speaker_open, alpha,
         [&game](int index) {
-            data::script_line *current = selected_line(game);
+            data::script_line *current = game.script_ui().selected_line();
 
             if (current == nullptr) {
                 return;
             }
 
             const std::vector<script_cast::character_choice> choices =
-                script_cast::character_choices(game);
+                game.script_ui().character_choices();
 
             current->speaker =
                 index <= 0 || static_cast<std::size_t>(index) > choices.size()
                     ? std::string()
                     : choices.at(static_cast<std::size_t>(index) - 1).id;
 
-            save_script(game);
+            game.script_ui().save_script();
         },
         true, true,
         {
@@ -381,17 +474,27 @@ void draw_speaker_row(core::state &game, frame_state &frame, const rect &view,
         &state.dropdown_area);
 
     if (!was && state.speaker_open) {
-        close_dropdowns(state, &state.speaker_open);
+        script_edit::script_edit_panels_helpers::close_dropdowns(
+            state, &state.speaker_open);
     }
 }
 
 /// The dialogue text caption and its editor, the last row of the props block;
 /// the editor is disabled while a preview owns the text.
-void draw_dialogue_text_row(core::state &game, frame_state &frame,
-                            script_state &state, data::script_line *line,
-                            float alpha, const rect &content, float &y) {
-    frame.text->draw(
-        *frame.draw, engine::i18n::tr(engine::i18n::key::scriptDialogueText),
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param state Mutable state updated during the call.
+/// @param line Zero-based line index.
+/// @param alpha Clamped alpha in 0 to 1.
+/// @param content Inner content rectangle, excluding panel padding.
+/// @param y Vertical cursor in logical pixels, advanced by the call.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void script_edit_columns_local::draw_dialogue_text_row(
+    core::game &game, frame &frame, script_state &state,
+    data::script_line *line, float alpha, const rect &content, float &y) {
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(),
+        engine::i18n::tr(engine::i18n::key::scriptDialogueText),
         {.x = content.x, .y = y, .w = content.w, .h = text_label_height},
         make_text_style(engine::ui::theme::small_size,
                         engine::ui::theme::secondary.scaled_alpha(alpha),
@@ -408,50 +511,58 @@ void draw_dialogue_text_row(core::state &game, frame_state &frame,
 
     const bool enabled = line != nullptr && !state.preview_active;
 
-    if (chrome_text_area(frame, widget_key("script-line-text"), area, state,
-                         enabled, alpha) &&
+    if (script_edit::script_edit_text_area_helpers::chrome_text_area(
+            frame, widget_key("script-line-text"), area, state, enabled,
+            alpha) &&
         line != nullptr) {
         line->text = state.line_text;
-        save_script(game);
+        game.script_ui().save_script();
     }
 
     y += text_area_height + props_margin_bottom;
 }
 
-void draw_props(core::state &game, frame_state &frame, const rect &view,
-                script_state &state, float alpha, const rect &content,
-                float &y) {
-    data::script_line *line = selected_line(game);
+void script_edit_columns_local::draw_props(core::game &game, frame &frame,
+                                           const rect &view,
+                                           script_state &state, float alpha,
+                                           const rect &content, float &y) {
+    data::script_line *line = game.script_ui().selected_line();
 
     const text_style label_style =
         make_text_style(engine::ui::theme::small_size,
                         engine::ui::theme::secondary.scaled_alpha(alpha),
                         text_align::Left, row_height);
 
-    draw_music_row(game, frame, view, state, line, content, y, label_style,
-                   alpha);
+    script_edit_columns_local::draw_music_row(game, frame, view, state, line,
+                                              content, y, label_style, alpha);
 
     y += row_height + prop_row_gap;
 
-    draw_scene_row(game, frame, view, state, content, y, label_style, alpha);
+    script_edit_columns_local::draw_scene_row(game, frame, view, state, content,
+                                              y, label_style, alpha);
 
     y += row_height + prop_row_gap;
 
-    draw_speaker_row(game, frame, view, state, line, content, y, label_style,
-                     alpha);
+    script_edit_columns_local::draw_speaker_row(game, frame, view, state, line,
+                                                content, y, label_style, alpha);
 
     y += row_height + props_margin_bottom;
 
-    draw_dialogue_text_row(game, frame, state, line, alpha, content, y);
+    script_edit_columns_local::draw_dialogue_text_row(game, frame, state, line,
+                                                      alpha, content, y);
 }
 } // namespace
+} // namespace manotete::game::ui::script_edit
 
-void draw_left_column(core::state &game, frame_state &frame,
-                      script_state &state, float alpha) {
+namespace manotete::game::ui {
+void script_editor_host::draw_left_column(frame &frame, script_state &state,
+                                          float alpha) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
     const rect panel = editor_left_column(frame);
 
-    engine::ui::panel_surface(
-        frame, panel,
+    frame.surfaces().panel_surface(
+        panel,
         {
             .face = engine::ui::theme::panel.with_alpha(0xF0),
             .line = engine::ui::theme::border,
@@ -469,7 +580,8 @@ void draw_left_column(core::state &game, frame_state &frame,
         .h = std::max(0.0F, view.h - reserved),
     };
 
-    const float height = panel_padding_y + left_content_height(game);
+    const float height =
+        panel_padding_y + script_edit_columns_local::left_content_height(game);
 
     const float inner_width =
         scroll_content_width(scroll_view, height) - (panel_padding_x * 2.0F);
@@ -481,19 +593,25 @@ void draw_left_column(core::state &game, frame_state &frame,
         .h = 0.0F,
     };
 
-    const float offset =
-        scroll_area(frame, widget_key(left_scroll_name), scroll_view, height);
+    const float offset = frame.scrolling().scroll_area(
+        widget_key(left_scroll_name), scroll_view, height);
 
     float y = scroll_view.y + panel_padding_y - offset + props_margin_top;
 
-    draw_props(game, frame, scroll_view, state, alpha, content, y);
-    draw_actors(game, frame, scroll_view, state, alpha, content, y);
+    script_edit_columns_local::draw_props(game, frame, scroll_view, state,
+                                          alpha, content, y);
 
-    scroll_area_end(frame, widget_key(left_scroll_name), scroll_view,
-                    {.content_height = height, .offset = offset}, alpha);
+    game.script_ui().draw_actors(frame, scroll_view, state, alpha, content, y);
 
-    draw_add_actor(
-        game, frame, state, alpha,
+    frame.scrolling().scroll_area_end(
+        widget_key(left_scroll_name), scroll_view,
+        {.content_height = height, .offset = offset}, alpha);
+
+    game.script_ui().draw_add_actor(
+        frame, state, alpha,
         {.x = content.x, .width = content.w, .bottom = view.bottom()});
 }
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui::script_edit {
 } // namespace manotete::game::ui::script_edit

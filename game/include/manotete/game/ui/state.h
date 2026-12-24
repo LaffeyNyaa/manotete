@@ -27,7 +27,7 @@
 #include "manotete/game/ui/state_settings.h"
 
 namespace manotete::game::core {
-struct state;
+class game;
 }
 
 namespace manotete::game::ui {
@@ -46,7 +46,6 @@ struct queued_error {
 /// has to read.
 inline constexpr std::size_t error_queue_capacity = 8;
 
-/// What showing one more error does to the shared dialog.
 enum class error_admission : std::uint8_t { Show, Queue, Drop };
 
 /// Decides where a new error goes: the dialog on screen keeps its text until it
@@ -84,16 +83,14 @@ struct overlay_state {
     std::vector<queued_error> error_queue;
 };
 
-/// Captures the kind the busy dialog reports on the frame it opens, storing the
-/// latched flags in `state`: the panel outlives its job while it fades out, and
-/// by then a job of the other kind may already be running behind it.
-void latch_busy_kind(overlay_state &state, bool busy, bool exporting);
-
-/// Clears the transient dialogs the screen a transition just left owned: its
-/// confirmations and finished package messages must not leak into the next
-/// screen. Running import, export and video jobs, and the shared error dialog,
-/// belong to the game rather than to a screen, so they survive.
-void clear_departed_screen_dialogs(core::state &game);
+struct state_helpers {
+    /// Captures the kind the busy dialog reports on the frame it opens, storing
+    /// the latched flags in `state`: the panel outlives its job while it fades
+    /// out, and by then a job of the other kind may already be running behind
+    /// it.
+    static void latch_busy_kind(overlay_state &state, bool busy,
+                                bool exporting);
+};
 } // namespace manotete::game::ui
 
 #include "manotete/game/ui/about.h"

@@ -33,13 +33,19 @@ struct import_result {
     std::string error;
 };
 
-/// Writes one recording directory into a single self-contained archive. The
-/// output may be a content URI.
-bool export_archive(const export_request &request, std::string &error);
+/// Self-contained recording archive export and import.
+class package_ops {
+  public:
+    /// Writes one recording directory into a single self-contained archive. The
+    /// output may be a content URI.
+    static bool export_archive(const export_request &request,
+                               std::string &error);
 
-/// Unpacks one archive into the recordings root under a fresh, unique name.
-/// The input may be a content URI.
-bool import_archive(const import_request &request, import_result &result);
+    /// Unpacks one archive into the recordings root under a fresh, unique name.
+    /// The input may be a content URI.
+    static bool import_archive(const import_request &request,
+                               import_result &result);
+};
 } // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_PACKAGE_H

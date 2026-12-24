@@ -12,7 +12,6 @@
 #include "manotete/engine/ui/widgets.h"
 
 namespace manotete::game::ui {
-/// How a card's image is fitted inside its face.
 enum class card_fit : std::uint8_t { Fill, Contain, Cover };
 
 /// The height of the shared card name bar.
@@ -66,9 +65,6 @@ struct card_face_look {
     float opacity = 1.0F;
 };
 
-void draw_card_face(engine::ui::frame_state &frame, const card_geometry &card,
-                    const card_face_look &look);
-
 /// The hover lift, the press shade and the selection brightening drawn over
 /// the card image.
 struct card_feedback {
@@ -81,10 +77,6 @@ struct card_feedback {
 
     float opacity = 1.0F;
 };
-
-void draw_card_feedback(engine::ui::frame_state &frame,
-                        const card_geometry &card,
-                        const card_feedback &feedback);
 
 /// The name bar: the translucent band across the face's bottom edge, the 1dp
 /// rule one stroke above it and the centered label.
@@ -103,24 +95,38 @@ struct card_bar_look {
     float opacity = 1.0F;
 };
 
-void draw_card_bar(engine::ui::frame_state &frame, const card_geometry &card,
-                   const card_bar_look &bar);
-
 /// The delete cross's box in the face's top-right corner; press routing and
 /// painting must test the same rect, so both read it from here.
 engine::ui::rect card_cross_slot(const card_geometry &card);
 
-/// Draws the delete cross with the shared danger ladder, faded with the card
-/// around it. `enabled` stops hover and press from building up on a card whose
-/// delete button is inert.
-void draw_card_cross(engine::ui::frame_state &frame, engine::ui::widget_id id,
-                     engine::ui::widget_state &state, const card_geometry &card,
-                     bool enabled, float opacity = 1.0F);
+struct card_surface_helpers {
+    static void draw_card_face(engine::ui::frame &frame,
+                               const card_geometry &card,
+                               const card_face_look &look);
 
-/// The large centred plus mark an add card carries in place of an image; the
-/// card's own face, feedback and label are drawn as for any other card.
-void draw_card_plus_mark(engine::ui::frame_state &frame,
-                         const card_geometry &card, float opacity = 1.0F);
+    static void draw_card_feedback(engine::ui::frame &frame,
+                                   const card_geometry &card,
+                                   const card_feedback &feedback);
+
+    static void draw_card_bar(engine::ui::frame &frame,
+                              const card_geometry &card,
+                              const card_bar_look &bar);
+
+    /// Draws the delete cross with the shared danger ladder, faded with the
+    /// card around it. `enabled` stops hover and press from building up on a
+    /// card whose delete button is inert.
+    static void draw_card_cross(engine::ui::frame &frame,
+                                engine::ui::widget_id id,
+                                engine::ui::widget_state &state,
+                                const card_geometry &card, bool enabled,
+                                float opacity = 1.0F);
+
+    /// The large centred plus mark an add card carries in place of an image;
+    /// the card's own face, feedback and label are drawn as for any other card.
+    static void draw_card_plus_mark(engine::ui::frame &frame,
+                                    const card_geometry &card,
+                                    float opacity = 1.0F);
+};
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_CARD_SURFACE_H

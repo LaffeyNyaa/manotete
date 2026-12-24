@@ -31,8 +31,8 @@ constexpr std::string_view shader_cache_format = "manoteteglsl2";
 /// Reads one whitespace-separated integer from the front of `source`, advancing
 /// it past the consumed digits; the cache metadata is machine-written, so a
 /// malformed line is simply treated as a miss.
-template <typename Number>
-bool read_number(std::string_view &source, Number &value, int base) {
+template <typename number_type>
+bool read_number(std::string_view &source, number_type &value, int base) {
     const std::size_t start = source.find_first_not_of(" \t\n\r");
 
     if (start == std::string_view::npos) {
@@ -108,7 +108,7 @@ bool gl_program_cache::impl::read_meta(std::uint64_t identity,
     std::string meta;
 
     try {
-        meta = platform::file::read_text(path);
+        meta = platform::file::file_io::read_text(path);
     } catch (const std::runtime_error &) {
         return false;
     }
@@ -136,7 +136,7 @@ std::optional<std::vector<std::uint8_t>>
 gl_program_cache::impl::read_binary(int length) {
     try {
         std::vector<std::uint8_t> binary =
-            platform::file::read(platform::file::join(
+            platform::file::file_io::read(platform::file::join(
                 {.directory = directory, .name = "program.bin"}));
 
         if (binary.size() != static_cast<std::size_t>(length)) {
@@ -216,10 +216,10 @@ void gl_program_cache::impl::store(gl::functions &api, std::uint32_t program) {
         return;
     }
 
-    if (!platform::file::write(platform::file::join({.directory = directory,
-                                                     .name = "program.bin"}),
-                               binary.data(),
-                               static_cast<std::size_t>(written))) {
+    if (!platform::file::file_io::write(
+            platform::file::join(
+                {.directory = directory, .name = "program.bin"}),
+            binary.data(), static_cast<std::size_t>(written))) {
         return;
     }
 
@@ -227,7 +227,7 @@ void gl_program_cache::impl::store(gl::functions &api, std::uint32_t program) {
         std::format("{} {:016x} {} {}\n", shader_cache_format,
                     impl::fingerprint(api), format, written);
 
-    platform::file::write_text(
+    platform::file::file_io::write_text(
         platform::file::join({.directory = directory, .name = "program.meta"}),
         meta);
 }

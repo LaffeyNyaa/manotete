@@ -25,16 +25,78 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
+#include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/scene_edit_adjacent.h"
 #include "manotete/game/ui/scene_edit_form.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_assets.h"
+#include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
+
+#include "scene_edit_layout.h"
+
+namespace manotete::game::ui {
+namespace {
+struct scene_edit_local {
+
+    static void apply_position(core::game &game, data::map &map_data,
+                               data::scene &item, std::size_t axis,
+                               std::string_view text);
+
+    static void apply_yaw(core::game &game, data::map &map_data,
+                          data::scene &item, std::string_view text);
+
+    static void draw_preview(core::game &game, frame &frame, scene_state &view,
+                             const rect &box, const data::scene &item);
+
+    static void draw_music_row(core::game &game, frame &frame,
+                               scene_state &view, data::map &map_data,
+                               data::scene &item, const rect &area, float top,
+                               panel_block &covered);
+
+    static void draw_echo_row(core::game &game, frame &frame,
+                              data::map &map_data, data::scene &item,
+                              const rect &area, float top);
+
+    static void draw_name_row(core::game &game, frame &frame, scene_state &view,
+                              data::scene &item, data::map &map_data,
+                              const rect &area, float top);
+
+    static void draw_image_section(core::game &game, frame &frame,
+                                   scene_state &view, const data::scene &item,
+                                   const rect &area,
+                                   const scene_edit_layout::panel_boxes &layout,
+                                   float origin,
+                                   const scene_edit_layout::form_rows &rows,
+                                   float content_w);
+
+    static void draw_position_rows(core::game &game, frame &frame,
+                                   scene_state &view, data::scene &item,
+                                   data::map &map_data, const rect &area,
+                                   float origin,
+                                   const scene_edit_layout::form_rows &rows);
+
+    static void sync_scene_switch(core::game &game, frame &frame,
+                                  scene_state &view,
+                                  const core::map_editor_state &editor,
+                                  data::scene &item);
+
+    static void handle_scene_escape(core::game &game, frame &frame,
+                                    core::map_editor_state &editor,
+                                    scene_state &view, bool blocking);
+
+    static void sync_fields(scene_state &view, const data::scene &item);
+
+    static std::shared_ptr<const std::vector<std::string>>
+    cached_music_labels(scene_state &view, const data::map &map_data);
+};
+} // namespace
+} // namespace manotete::game::ui
 
 namespace manotete::game::ui {
 namespace {
@@ -47,50 +109,11 @@ using engine::ui::widget_key;
 
 constexpr float pi = std::numbers::pi_v<float>;
 
-constexpr float body_top_gap = 16.0F;
-constexpr float panel_padding = 16.0F;
-
-constexpr float preview_width = 384.0F;
-constexpr float preview_height = 216.0F;
-constexpr float preview_radius = 10.0F;
-constexpr float import_height = 38.0F;
-
-constexpr float section_gap = 20.0F;
-
-struct scene_layout {
-    rect panel;
-    rect inner;
-    rect scroll;
-    float content_x = 0.0F;
-    float content_w = 0.0F;
-    float content_top = 0.0F;
-};
-
-scene_layout measure_layout(const frame_state &frame) {
-    scene_layout layout;
-    layout.panel = page_body(frame, body_top_gap);
-    layout.inner = layout.panel.inset(engine::ui::theme::stroke);
-    layout.content_x = layout.inner.x + panel_padding;
-
-    layout.content_w = layout.inner.w - (panel_padding * 2.0F);
-
-    layout.content_top = layout.inner.y + panel_padding;
-
-    layout.scroll = {
-        .x = layout.content_x,
-        .y = layout.inner.y - 2.0F,
-        .w = layout.inner.right() - layout.content_x,
-        .h = layout.inner.h + 1.0F,
-    };
-
-    return layout;
-}
-
-void sync_fields(scene_state &view, const data::scene &item) {
+void scene_edit_local::sync_fields(scene_state &view, const data::scene &item) {
     // The buffer may be shorter than a stored name, so never split a code
     // point.
-    engine::core::utf8_prefix(item.name, data::name_capacity, view.name.data(),
-                              view.name.size());
+    engine::core::utf8::utf8_prefix(item.name, data::name_capacity,
+                                    view.name.data(), view.name.size());
 
     store_text(view.x, data::fixed_text({
                            .value = static_cast<double>(item.position.at(0)),
@@ -114,8 +137,9 @@ void sync_fields(scene_state &view, const data::scene &item) {
                }));
 }
 
-void apply_position(core::state &game, data::map &map_data, data::scene &item,
-                    std::size_t axis, std::string_view text) {
+void scene_edit_local::apply_position(core::game &game, data::map &map_data,
+                                      data::scene &item, std::size_t axis,
+                                      std::string_view text) {
     const std::optional<float> value = editor::parse_finite_float(text);
 
     if (!value.has_value() ||
@@ -124,12 +148,12 @@ void apply_position(core::state &game, data::map &map_data, data::scene &item,
     }
 
     item.position.at(axis) = *value;
-    std::ignore = game.data->map_save(map_data);
-    game.map_editor.floor_y = {};
+    std::ignore = game.data()->map_save(map_data);
+    game.map_editor().floor_y = {};
 }
 
-void apply_yaw(core::state &game, data::map &map_data, data::scene &item,
-               std::string_view text) {
+void scene_edit_local::apply_yaw(core::game &game, data::map &map_data,
+                                 data::scene &item, std::string_view text) {
     const std::optional<float> degrees = editor::parse_finite_float(text);
 
     if (!degrees.has_value() ||
@@ -138,7 +162,7 @@ void apply_yaw(core::state &game, data::map &map_data, data::scene &item,
     }
 
     item.yaw = *degrees * pi / 180.0F;
-    std::ignore = game.data->map_save(map_data);
+    std::ignore = game.data()->map_save(map_data);
 }
 
 std::vector<std::string> music_labels(const data::map &map_data) {
@@ -156,9 +180,14 @@ std::vector<std::string> music_labels(const data::map &map_data) {
 /// The labels the open music panel draws; a panel can stay open for many
 /// frames, so they are shared with the popup and rebuilt only when the track
 /// list or the language behind them changes.
+/// @param view View state read and updated for this frame.
+/// @param map_data Mutable map entity whose fields and files are updated.
+/// @return UTF-8 text produced by the call.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::shared_ptr<const std::vector<std::string>>
-cached_music_labels(scene_state &view, const data::map &map_data) {
-    std::uint64_t key = engine::core::fnv1a(engine::i18n::language());
+scene_edit_local::cached_music_labels(scene_state &view,
+                                      const data::map &map_data) {
+    std::uint64_t key = engine::core::fnv1a(engine::i18n::locale::language());
 
     key = engine::core::fnv1a(map_data.id, key);
 
@@ -209,32 +238,35 @@ std::string music_id(const data::map &map_data, int picked) {
     return map_data.musics.at(static_cast<std::size_t>(picked) - 1).id;
 }
 
-void draw_preview(core::state &game, frame_state &frame, scene_state &view,
-                  const rect &box, const data::scene &item) {
-    frame.draw->fill_rounded(box, engine::ui::theme::surface,
-                             engine::ui::uniform_corners(preview_radius));
+void scene_edit_local::draw_preview(core::game &game, frame &frame,
+                                    scene_state &view, const rect &box,
+                                    const data::scene &item) {
+    frame.surfaces().draw().fill_rounded(
+        box, engine::ui::theme::surface,
+        engine::ui::uniform_corners(scene_edit_layout::preview_radius));
 
-    frame.draw->stroke(box, engine::ui::theme::border,
-                       engine::ui::uniform_corners(preview_radius),
-                       engine::ui::theme::stroke);
+    frame.surfaces().draw().stroke(
+        box, engine::ui::theme::border,
+        engine::ui::uniform_corners(scene_edit_layout::preview_radius),
+        engine::ui::theme::stroke);
 
     const rect inner = box.inset(engine::ui::theme::stroke);
 
     if (!view.preview_ready) {
-        label(frame, inner, tr(engine::i18n::key::loadingTitle), 18,
-              engine::ui::theme::secondary, text_align::Center);
+        screen_helpers::label(frame, inner, tr(engine::i18n::key::loadingTitle),
+                              18, engine::ui::theme::secondary,
+                              text_align::Center);
 
         return;
     }
 
-    const engine::gpu::texture_id texture =
-        editor::resolve_texture(game, item.image);
+    const engine::gpu::texture_id texture = game.resolve_texture(item.image);
 
     if (texture == engine::gpu::texture_none) {
         return;
     }
 
-    const auto [image_width, image_height] = game.gpu->texture_size(texture);
+    const auto [image_width, image_height] = game.gpu()->texture_size(texture);
 
     if (image_width <= 0 || image_height <= 0) {
         return;
@@ -275,16 +307,18 @@ void draw_preview(core::state &game, frame_state &frame, scene_state &view,
         .a = static_cast<std::uint8_t>(view.preview_fade.current * 255.0F),
     };
 
-    frame.draw->image(texture, target, style, aspect);
+    frame.surfaces().draw().image(texture, target, style, aspect);
 }
 
-void draw_music_row(core::state &game, frame_state &frame, scene_state &view,
-                    data::map &map_data, data::scene &item, const rect &area,
-                    float top, panel_block &covered) {
+void scene_edit_local::draw_music_row(core::game &game, frame &frame,
+                                      scene_state &view, data::map &map_data,
+                                      data::scene &item, const rect &area,
+                                      float top, panel_block &covered) {
     const row_boxes row = split_row(area, top);
 
-    field_label(frame, row.label, tr(engine::i18n::key::sceneMusic), 1.0F,
-                field_caption_shift);
+    screen_helpers::field_label(frame, row.label,
+                                tr(engine::i18n::key::sceneMusic), 1.0F,
+                                field_caption_shift);
 
     const widget_id id = widget_key("dd-music");
 
@@ -293,16 +327,18 @@ void draw_music_row(core::state &game, frame_state &frame, scene_state &view,
         .selected = music_selected(map_data, item),
     };
 
-    dropdown_field(
+    form_helpers::dropdown_field(
         frame, id, row.control,
-        [&view, &map_data] { return cached_music_labels(view, map_data); },
+        [&view, &map_data] {
+            return scene_edit_local::cached_music_labels(view, map_data);
+        },
         state,
         [&game, &map_data, &item](int picked) {
             const std::string track_id = music_id(map_data, picked);
 
             if (item.music_id != track_id) {
                 item.music_id = track_id;
-                std::ignore = game.data->map_save(map_data);
+                std::ignore = game.data()->map_save(map_data);
             }
         },
         &covered,
@@ -317,82 +353,38 @@ void draw_music_row(core::state &game, frame_state &frame, scene_state &view,
     view.music_open = state.open;
 }
 
-void draw_echo_row(core::state &game, frame_state &frame, data::map &map_data,
-                   data::scene &item, const rect &area, float top) {
-    if (!toggle_row(frame, split_row(area, top),
-                    {
-                        .row_id = widget_key("scene-indoor-echo-row"),
-                        .box_id = widget_key("scene-indoor-echo"),
-                        .label = tr(engine::i18n::key::sceneIndoorEcho),
-                        .value = item.indoor_echo,
-                        .caption_shift = field_caption_shift,
-                    })) {
+void scene_edit_local::draw_echo_row(core::game &game, frame &frame,
+                                     data::map &map_data, data::scene &item,
+                                     const rect &area, float top) {
+    if (!form_helpers::toggle_row(
+            frame, split_row(area, top),
+            {
+                .row_id = widget_key("scene-indoor-echo-row"),
+                .box_id = widget_key("scene-indoor-echo"),
+                .label = tr(engine::i18n::key::sceneIndoorEcho),
+                .value = item.indoor_echo,
+                .caption_shift = field_caption_shift,
+            })) {
         return;
     }
 
     item.indoor_echo = !item.indoor_echo;
-    std::ignore = game.data->map_save(map_data);
+    std::ignore = game.data()->map_save(map_data);
 }
 
-/// The vertical anchors of the scene form, measured once from the scroll
-/// content's top so every draw pass shares one layout.
-struct scene_form_rows {
-    float name = 0.0F;
-    float image_section = 0.0F;
-    float preview = 0.0F;
-    float import = 0.0F;
-    float position_section = 0.0F;
-    float x = 0.0F;
-    float y = 0.0F;
-    float z = 0.0F;
-    float yaw = 0.0F;
-    float music = 0.0F;
-    float reverb_section = 0.0F;
-    float echo = 0.0F;
-    float adjacent_section = 0.0F;
-};
-
-scene_form_rows measure_form_rows() {
-    scene_form_rows rows;
-    rows.name = row_gap;
-    rows.image_section = rows.name + engine::ui::row_height + section_gap;
-
-    rows.preview =
-        rows.image_section + section_height + std::max(section_after, row_gap);
-
-    const float preview_box_height =
-        preview_height + (engine::ui::theme::stroke * 2.0F);
-
-    rows.import = rows.preview + preview_box_height + row_gap;
-    rows.position_section = rows.import + import_height + section_gap;
-
-    rows.x = rows.position_section + section_height +
-             std::max(section_after, row_gap);
-
-    rows.y = rows.x + engine::ui::row_height + row_gap;
-    rows.z = rows.y + engine::ui::row_height + row_gap;
-    rows.yaw = rows.z + engine::ui::row_height + row_gap;
-    rows.music = rows.yaw + engine::ui::row_height + row_gap;
-    rows.reverb_section = rows.music + engine::ui::row_height + section_gap;
-
-    rows.echo =
-        rows.reverb_section + section_height + std::max(section_after, row_gap);
-
-    rows.adjacent_section = rows.echo + engine::ui::row_height + section_gap;
-    return rows;
-}
-
-void draw_name_row(core::state &game, frame_state &frame, scene_state &view,
-                   data::scene &item, data::map &map_data, const rect &area,
-                   float top) {
+void scene_edit_local::draw_name_row(core::game &game, frame &frame,
+                                     scene_state &view, data::scene &item,
+                                     data::map &map_data, const rect &area,
+                                     float top) {
     const row_boxes row = split_row(area, top);
 
-    field_label(frame, row.label, tr(engine::i18n::key::sceneName), 1.0F,
-                field_caption_shift);
+    screen_helpers::field_label(frame, row.label,
+                                tr(engine::i18n::key::sceneName), 1.0F,
+                                field_caption_shift);
 
     const engine::ui::text_input_result result =
-        text_field(frame, widget_key("scene-name"), row.control,
-                   game.field_texts, view.name);
+        screen_helpers::text_field(frame, widget_key("scene-name"), row.control,
+                                   game.field_texts(), view.name);
 
     if (!result.changed) {
         return;
@@ -402,21 +394,22 @@ void draw_name_row(core::state &game, frame_state &frame, scene_state &view,
 
     if (name != item.name) {
         item.name = name;
-        std::ignore = game.data->map_save(map_data);
+        std::ignore = game.data()->map_save(map_data);
     }
 }
 
-void draw_image_section(core::state &game, frame_state &frame,
-                        scene_state &view, const data::scene &item,
-                        const rect &area, const scene_layout &layout,
-                        float origin, const scene_form_rows &rows,
-                        float content_w) {
-    section_title(frame, area, origin + rows.image_section,
-                  tr(engine::i18n::key::sceneImage));
+void scene_edit_local::draw_image_section(
+    core::game &game, frame &frame, scene_state &view, const data::scene &item,
+    const rect &area, const scene_edit_layout::panel_boxes &layout,
+    float origin, const scene_edit_layout::form_rows &rows, float content_w) {
+    form_helpers::section_title(frame, area, origin + rows.image_section,
+                                tr(engine::i18n::key::sceneImage));
 
-    const float preview_w = std::min(preview_width, content_w);
+    const float preview_w =
+        std::min(scene_edit_layout::preview_width, content_w);
 
-    const float preview_h = preview_w * (preview_height / preview_width);
+    const float preview_h = preview_w * (scene_edit_layout::preview_height /
+                                         scene_edit_layout::preview_width);
 
     const rect preview_box{
         .x = layout.content_x,
@@ -425,19 +418,19 @@ void draw_image_section(core::state &game, frame_state &frame,
         .h = preview_h + (engine::ui::theme::stroke * 2.0F),
     };
 
-    draw_preview(game, frame, view, preview_box, item);
+    scene_edit_local::draw_preview(game, frame, view, preview_box, item);
 
     const rect import_box{
         .x = layout.content_x,
         .y = origin + rows.import,
         .w = preview_w,
-        .h = import_height,
+        .h = scene_edit_layout::import_height,
     };
 
-    if (engine::ui::button(frame, widget_key("scene-import"), import_box,
-                           tr(engine::i18n::key::importImage))) {
-        core::open_dialog(game, core::dialog_kind::SceneImage,
-                          engine::i18n::key::filterImages, "jpg;jpeg;png;webp");
+    if (frame.buttons().button(widget_key("scene-import"), import_box,
+                               tr(engine::i18n::key::importImage))) {
+        game.open_dialog(core::dialog_kind::SceneImage,
+                         engine::i18n::key::filterImages, "jpg;jpeg;png;webp");
     }
 }
 
@@ -449,12 +442,12 @@ struct axis_field {
     std::array<char, 32> *buffer = nullptr;
 };
 
-void draw_position_rows(core::state &game, frame_state &frame,
-                        scene_state &view, data::scene &item,
-                        data::map &map_data, const rect &area, float origin,
-                        const scene_form_rows &rows) {
-    section_title(frame, area, origin + rows.position_section,
-                  tr(engine::i18n::key::scenePosition));
+void scene_edit_local::draw_position_rows(
+    core::game &game, frame &frame, scene_state &view, data::scene &item,
+    data::map &map_data, const rect &area, float origin,
+    const scene_edit_layout::form_rows &rows) {
+    form_helpers::section_title(frame, area, origin + rows.position_section,
+                                tr(engine::i18n::key::scenePosition));
 
     const bool position_valid =
         editor::parse_finite_float(view.x.data()).has_value() &&
@@ -463,15 +456,15 @@ void draw_position_rows(core::state &game, frame_state &frame,
         editor::parse_finite_float(view.yaw.data()).has_value();
 
     if (!position_valid) {
-        label(frame,
-              {
-                  .x = area.x,
-                  .y = origin + rows.position_section,
-                  .w = area.w,
-                  .h = section_height,
-              },
-              tr(engine::i18n::key::scenePositionInvalid), 16,
-              engine::ui::theme::error, text_align::Right);
+        screen_helpers::label(frame,
+                              {
+                                  .x = area.x,
+                                  .y = origin + rows.position_section,
+                                  .w = area.w,
+                                  .h = section_height,
+                              },
+                              tr(engine::i18n::key::scenePositionInvalid), 16,
+                              engine::ui::theme::error, text_align::Right);
     }
 
     const std::array<axis_field, 3> axes{
@@ -501,27 +494,30 @@ void draw_position_rows(core::state &game, frame_state &frame,
         const axis_field &entry = axes.at(axis);
         const row_boxes row = split_row(area, entry.top);
 
-        field_label(frame, row.label, entry.label, 1.0F, field_caption_shift);
+        screen_helpers::field_label(frame, row.label, entry.label, 1.0F,
+                                    field_caption_shift);
 
-        const engine::ui::text_input_result result = text_field(
-            frame, entry.id, row.control, game.field_texts, *entry.buffer);
+        const engine::ui::text_input_result result = screen_helpers::text_field(
+            frame, entry.id, row.control, game.field_texts(), *entry.buffer);
 
         if (result.changed) {
-            apply_position(game, map_data, item, axis, entry.buffer->data());
+            scene_edit_local::apply_position(game, map_data, item, axis,
+                                             entry.buffer->data());
         }
     }
 
     const row_boxes yaw_row = split_row(area, origin + rows.yaw);
 
-    field_label(frame, yaw_row.label, tr(engine::i18n::key::sceneFacing), 1.0F,
-                field_caption_shift);
+    screen_helpers::field_label(frame, yaw_row.label,
+                                tr(engine::i18n::key::sceneFacing), 1.0F,
+                                field_caption_shift);
 
-    const engine::ui::text_input_result yaw_result =
-        text_field(frame, widget_key("scene-yaw"), yaw_row.control,
-                   game.field_texts, view.yaw);
+    const engine::ui::text_input_result yaw_result = screen_helpers::text_field(
+        frame, widget_key("scene-yaw"), yaw_row.control, game.field_texts(),
+        view.yaw);
 
     if (yaw_result.changed) {
-        apply_yaw(game, map_data, item, view.yaw.data());
+        scene_edit_local::apply_yaw(game, map_data, item, view.yaw.data());
     }
 }
 } // namespace
@@ -529,46 +525,59 @@ void draw_position_rows(core::state &game, frame_state &frame,
 /// Reset the preview state when the editor moved to another scene, returning
 /// the scroll region to its top so the next scene opens at its name field
 /// rather than wherever the previous scene left the offset.
-void sync_scene_switch(core::state &game, frame_state &frame, scene_state &view,
-                       const core::map_editor_state &editor,
-                       data::scene &item) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param view View state read and updated for this frame.
+/// @param editor Editor state owning the current selection.
+/// @param item Single element of the caller's collection, borrowed for the
+/// call.
+void scene_edit_local::sync_scene_switch(core::game &game, frame &frame,
+                                         scene_state &view,
+                                         const core::map_editor_state &editor,
+                                         data::scene &item) {
     const bool scene_changed = view.synced_scene != editor.scene_index;
 
     if (scene_changed) {
-        engine::ui::scroll_reset(frame, widget_key("scene-scroll"));
+        frame.scrolling().scroll_reset(widget_key("scene-scroll"));
 
         view.synced_scene = editor.scene_index;
         view.preview_ready = false;
         view.preview_fade.reset();
         view.adjacent = {};
         view.adjacent_open = false;
-        sync_fields(view, item);
+        scene_edit_local::sync_fields(view, item);
     }
 
     if (!scene_changed && !view.preview_ready) {
-        view.preview_ready = screen_assets_ready(game, core::screen::SceneEdit);
+        view.preview_ready =
+            game.screens_ui().screen_assets_ready(core::screen::SceneEdit);
     }
 }
 
 /// Escape closes the dialog first, then focus, then menus, then the screen.
-void handle_scene_escape(core::state &game, frame_state &frame,
-                         core::map_editor_state &editor, scene_state &view,
-                         bool blocking) {
-    if (frame.blocked || !consume_escape(frame)) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param editor Editor state owning the current selection.
+/// @param view View state read and updated for this frame.
+/// @param blocking True to enable blocking; false to leave it off.
+void scene_edit_local::handle_scene_escape(core::game &game, frame &frame,
+                                           core::map_editor_state &editor,
+                                           scene_state &view, bool blocking) {
+    if (frame.focus().blocked() || !screen_helpers::consume_escape(frame)) {
         return;
     }
 
     if (blocking) {
         // A dialog that is still fading in or out takes no input.
         if (editor.adjacent_add_open && view.adjacent_modal.current >= 1.0F) {
-            close_adjacent_dialog(game, view);
+            game.editors_ui().close_adjacent_dialog(view);
         }
 
         return;
     }
 
-    if (frame.focus_id != 0) {
-        frame.focus_id = 0;
+    if (frame.focus().focus_id() != 0) {
+        frame.focus().set_focus_id(0);
         return;
     }
 
@@ -581,98 +590,49 @@ void handle_scene_escape(core::state &game, frame_state &frame,
     view.adjacent = {};
     editor.adjacent_add_open = false;
     editor.adjacent_add_index = 0;
-    core::set_screen(game, core::screen::MapEdit);
+    game.screens().set_screen(core::screen::MapEdit);
 }
 
-void draw_scene_edit(core::state &game) {
-    frame_state &frame = game.ui->frame();
-    core::map_editor_state &editor = game.map_editor;
-    data::map *map_data = editor::current_map(game);
-    data::scene *item = editor::current_scene(game);
-
-    if (map_data == nullptr || item == nullptr) {
-        frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
-        core::set_screen(game, core::screen::MapEdit);
-        return;
-    }
-
-    if (!game.scene_view) {
-        game.scene_view = std::make_unique<scene_state>();
-    }
-
-    scene_state &view = *game.scene_view;
-    const scene_layout layout = measure_layout(frame);
-
-    frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
-
-    sync_scene_switch(game, frame, view, editor, *item);
+void ui::editor_host::prepare_scene_edit(core::game &game, frame &frame,
+                                         scene_state &view,
+                                         core::map_editor_state &editor,
+                                         bool &blocking) {
+    scene_edit_local::sync_scene_switch(game, frame, view, editor,
+                                        *game.current_scene());
 
     view.preview_fade.sync(view.preview_ready);
-    advance_fade(frame, view.preview_fade);
+    screen_helpers::advance_fade(frame, view.preview_fade);
 
     view.adjacent_modal.sync(editor.adjacent_add_open);
-    advance_fade(frame, view.adjacent_modal);
+    screen_helpers::advance_fade(frame, view.adjacent_modal);
 
-    const bool blocking =
-        editor.adjacent_add_open || view.adjacent_modal.visible();
+    blocking = editor.adjacent_add_open || view.adjacent_modal.visible();
 
-    handle_scene_escape(game, frame, editor, view, blocking);
+    scene_edit_local::handle_scene_escape(game, frame, editor, view, blocking);
 
     if (blocking) {
         view.adjacent = {};
     }
 
-    std::optional<input_block> guard;
-
-    if (blocking) {
-        guard.emplace(frame);
-    }
-
-    if (page_header(frame, tr(engine::i18n::key::sceneEdit))) {
+    if (screen_helpers::page_header(frame, tr(engine::i18n::key::sceneEdit))) {
         view.adjacent = {};
         view.music_open = false;
         editor.adjacent_add_open = false;
         editor.adjacent_add_index = 0;
-        core::set_screen(game, core::screen::MapEdit);
+        game.screens().set_screen(core::screen::MapEdit);
     }
+}
 
-    engine::ui::panel_surface(
-        frame, layout.panel,
-        {.face = engine::ui::theme::panel, .line = engine::ui::theme::border});
+void ui::editor_host::draw_scene_edit_fields(
+    core::game &game, frame &frame, scene_state &view, data::map &map_data,
+    data::scene &item, const scene_field_geometry &geometry) {
+    const float content_w = geometry.content_w;
+    const float origin = geometry.origin;
 
-    std::optional<input_block> outside;
+    const scene_edit_layout::panel_boxes layout =
+        scene_edit_layout::measure_panel(frame);
 
-    if (!layout.panel.contains(frame.mouse)) {
-        outside.emplace(frame);
-    }
-
-    const scene_form_rows rows = measure_form_rows();
-
-    const float content_full = layout.content_w;
-
-    const float initial_height =
-        rows.adjacent_section +
-        adjacent_panel_height(frame, *item, content_full) +
-        (panel_padding * 2.0F);
-
-    // The rows clear the scrollbar gutter only while the bar actually exists,
-    // so a list that fits keeps its full width instead of a dead right band.
-    const float gutter = engine::ui::widget_detail::scroll_gutter_for(
-        layout.scroll, initial_height);
-
-    const float content_w = content_full - gutter;
-
-    const float content_height =
-        rows.adjacent_section + adjacent_panel_height(frame, *item, content_w) +
-        (panel_padding * 2.0F);
-
-    if (view.adjacent.dragging && view.adjacent.touch_drag) {
-        frame.touch.panning = false;
-        frame.touch.pan_delta = {};
-    }
-
-    const float offset = engine::ui::scroll_area(
-        frame, widget_key("scene-scroll"), layout.scroll, content_height);
+    const scene_edit_layout::form_rows rows = scene_edit_layout::measure_rows();
 
     const rect area{
         .x = layout.content_x,
@@ -681,40 +641,29 @@ void draw_scene_edit(core::state &game) {
         .h = 0.0F,
     };
 
-    const float origin = layout.content_top - offset;
+    scene_edit_local::draw_name_row(game, frame, view, item, map_data, area,
+                                    origin + rows.name);
 
-    draw_name_row(game, frame, view, *item, *map_data, area,
-                  origin + rows.name);
+    scene_edit_local::draw_image_section(game, frame, view, item, area, layout,
+                                         origin, rows, content_w);
 
-    draw_image_section(game, frame, view, *item, area, layout, origin, rows,
-                       content_w);
-
-    draw_position_rows(game, frame, view, *item, *map_data, area, origin, rows);
+    scene_edit_local::draw_position_rows(game, frame, view, item, map_data,
+                                         area, origin, rows);
 
     {
         panel_block covered(frame);
 
-        draw_music_row(game, frame, view, *map_data, *item, area,
-                       origin + rows.music, covered);
+        scene_edit_local::draw_music_row(game, frame, view, map_data, item,
+                                         area, origin + rows.music, covered);
 
-        section_title(frame, area, origin + rows.reverb_section,
-                      tr(engine::i18n::key::sceneSoundReverb));
+        form_helpers::section_title(frame, area, origin + rows.reverb_section,
+                                    tr(engine::i18n::key::sceneSoundReverb));
 
-        draw_echo_row(game, frame, *map_data, *item, area, origin + rows.echo);
+        scene_edit_local::draw_echo_row(game, frame, map_data, item, area,
+                                        origin + rows.echo);
 
-        draw_adjacent_panel(game, frame, view, *map_data, *item, area,
-                            origin + rows.adjacent_section);
-    }
-
-    engine::ui::scroll_area_end(
-        frame, widget_key("scene-scroll"), layout.scroll,
-        {.content_height = content_height, .offset = offset});
-
-    outside.reset();
-    guard.reset();
-
-    if (view.adjacent_modal.visible()) {
-        draw_adjacent_modal(game, frame, view);
+        game.editors_ui().draw_adjacent_panel(frame, view, map_data, item, area,
+                                              origin + rows.adjacent_section);
     }
 }
 } // namespace manotete::game::ui

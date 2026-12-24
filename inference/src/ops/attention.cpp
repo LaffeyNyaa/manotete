@@ -185,6 +185,7 @@ struct kv_cache::impl {
 
 kv_cache::kv_cache() : impl_(std::make_unique<impl>()) {}
 
+/// @throws std::invalid_argument on failure.
 kv_cache::kv_cache(int n_kv_head, int max_seq, int head_dim)
     : impl_(std::make_unique<impl>()) {
     if (init(n_kv_head, max_seq, head_dim) != 0) {

@@ -20,10 +20,12 @@ namespace {
 constexpr std::uint64_t voice_trim_threshold_ms = 50;
 } // namespace
 
-void append_timeline_voice(engine::media::audio *audio, const play::room &room,
-                           const voice_event &voice,
-                           const engine::media::clip &clip,
-                           std::uint64_t offset_ms, const void *owner) {
+void playback_output::append_timeline_voice(engine::media::audio *audio,
+                                            const play::room &room,
+                                            const voice_event &voice,
+                                            const engine::media::clip &clip,
+                                            std::uint64_t offset_ms,
+                                            const void *owner) {
     if (audio == nullptr) {
         return;
     }
@@ -87,8 +89,9 @@ void append_timeline_voice(engine::media::audio *audio, const play::room &room,
                         owner);
 }
 
-bool append_history_voice(engine::media::audio *audio,
-                          const engine::media::clip &clip, const void *owner) {
+bool playback_output::append_history_voice(engine::media::audio *audio,
+                                           const engine::media::clip &clip,
+                                           const void *owner) {
     if (audio == nullptr || clip.samples.empty() || clip.sample_rate <= 0) {
         return false;
     }
@@ -98,7 +101,8 @@ bool append_history_voice(engine::media::audio *audio,
     return true;
 }
 
-void stop_owner_voices(engine::media::audio *audio, const void *owner) {
+void playback_output::stop_owner_voices(engine::media::audio *audio,
+                                        const void *owner) {
     if (audio != nullptr) {
         audio->stop_voices(owner);
     }

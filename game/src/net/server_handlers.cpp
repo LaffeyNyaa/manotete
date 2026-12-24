@@ -19,13 +19,9 @@ struct legacy_hello_version {
 };
 
 static_assert(sizeof(legacy_hello_version) == 4);
+} // namespace
 
-/// Answers a join screen's probe and schedules the peer's removal. A probe
-/// never enters the room, so it holds no slot: the reply is the only thing the
-/// peer is here for, and the room keeps the connection just long enough for
-/// that reply to drain.
-void handle_query(server_state &state, server_peer &peer,
-                  const message_query &query) {
+void server_state::handle_query(server_peer &peer, const message_query &query) {
     if (peer.hello || peer.disconnect_at != 0) {
         return;
     }
@@ -33,28 +29,28 @@ void handle_query(server_state &state, server_peer &peer,
     message_query_reply reply{};
     reply.token = query.token;
     reply.protocol = protocol_version;
-    reply.players = member_count(state);
+    reply.players = member_count();
 
     wire_copy(reply.game_version, MANOTETE_PROJECT_VERSION);
 
-    if (state.owner != nullptr) {
-        const int capacity = static_cast<int>(state.owner->capacity);
+    if (owner() != nullptr) {
+        const int capacity = static_cast<int>(owner()->room().capacity);
 
         reply.capacity =
             capacity > 0 ? static_cast<std::uint32_t>(capacity) : 0;
 
-        wire_copy(reply.room_name, state.owner->room_name);
+        wire_copy(reply.room_name, owner()->room().room_name);
     }
 
-    state.send(peer.id, msg::QueryReply, &reply, sizeof(reply));
+    send(peer.id, msg::QueryReply, &reply, sizeof(reply));
 
     peer.disconnect_at = SDL_GetTicks() + server_query_drop_delay_ms;
-}
 } // namespace
 
-namespace server_detail {
-void reject_peer(server_state &state, server_peer &peer,
-                 std::string_view reason, bool warning) {
+namespace server_detail {}
+
+void server_state::reject_peer(server_peer &peer, std::string_view reason,
+                               bool warning) const {
     const std::string text{engine::i18n::tr(reason)};
 
     if (warning) {
@@ -67,14 +63,13 @@ void reject_peer(server_state &state, server_peer &peer,
 
     message_reject reject{};
     wire_copy(reject.reason, reason);
-    state.send(peer.id, msg::Reject, &reject, sizeof(reject));
+    send(peer.id, msg::Reject, &reject, sizeof(reject));
     peer.disconnect_at = SDL_GetTicks() + server_kick_delay_ms;
-}
 } // namespace server_detail
 
-void receive(server_state &state, std::uint32_t peer_id, msg type,
-             const void *data, std::size_t size) {
-    server_peer *peer = peer_find(state, peer_id);
+void server_state::receive(std::uint32_t peer_id, msg type, const void *data,
+                           std::size_t size) {
+    server_peer *peer = peer_find(peer_id);
 
     if (peer == nullptr) {
         return;
@@ -88,9 +83,7 @@ void receive(server_state &state, std::uint32_t peer_id, msg type,
                 static_cast<const legacy_hello_version *>(data);
 
             if (legacy->version != protocol_version) {
-                server_detail::reject_peer(
-                    state, *peer, engine::i18n::key::netVersionMismatch, true);
-
+                reject_peer(*peer, engine::i18n::key::netVersionMismatch, true);
                 return;
             }
         }
@@ -104,133 +97,122 @@ void receive(server_state &state, std::uint32_t peer_id, msg type,
 
     switch (kind) {
     case msg::Hello:
-        server_detail::handle_hello(state, *peer,
-                                    *static_cast<const message_hello *>(data));
+        handle_hello(*peer, *static_cast<const message_hello *>(data));
 
         break;
     case msg::Query:
-        handle_query(state, *peer, *static_cast<const message_query *>(data));
+        handle_query(*peer, *static_cast<const message_query *>(data));
 
         break;
     case msg::UploadOffer:
-        server_detail::handle_offer(
-            state, *peer, *static_cast<const message_upload_offer *>(data));
+        handle_offer(*peer, *static_cast<const message_upload_offer *>(data));
 
         break;
     case msg::UploadEnd:
         peer->manifest_done = true;
-        state.service_uploads();
-        try_accept(state);
+        service_uploads();
+        try_accept();
         break;
     case msg::UploadDone:
-        state.handle_upload_done(*peer);
+        handle_upload_done(*peer);
         break;
     case msg::ResourcePart:
-        state.handle_upload_part(
+        handle_upload_part(
             *peer, *static_cast<const message_resource_part *>(data), size);
 
         break;
     case msg::ResourceNeed:
-        state.handle_resource_need(
-            *peer, *static_cast<const message_resource_need *>(data));
+        handle_resource_need(*peer,
+                             *static_cast<const message_resource_need *>(data));
 
         break;
     case msg::CatalogState:
         peer->missing =
             static_cast<const message_catalog_state *>(data)->missing;
 
-        peer->catalog_state_seq = ++state.catalog_state_seq;
+        peer->catalog_state_seq = ++catalog_state_seq();
 
-        try_accept(state);
+        try_accept();
         break;
     case msg::Enter:
-        server_detail::handle_enter(state, *peer,
-                                    *static_cast<const message_claim *>(data));
+        handle_enter(*peer, *static_cast<const message_claim *>(data));
 
         break;
     case msg::Join:
-        server_detail::handle_join(state, *peer);
+        handle_join(*peer);
         break;
     case msg::Ready:
         peer->ready = true;
-        try_accept(state);
+        try_accept();
         break;
     case msg::Chat:
-        server_detail::handle_chat(state, *peer,
-                                   *static_cast<const message_chat *>(data));
+        handle_chat(*peer, *static_cast<const message_chat *>(data));
 
         break;
     case msg::Move:
-        server_detail::handle_move(state, *peer,
-                                   *static_cast<const message_move *>(data));
+        handle_move(*peer, *static_cast<const message_move *>(data));
 
         break;
     case msg::Teleport:
-        server_detail::handle_teleport(
-            state, *peer, *static_cast<const message_teleport *>(data));
+        handle_teleport(*peer, *static_cast<const message_teleport *>(data));
 
         break;
     case msg::Stand:
-        server_detail::handle_stand(state, *peer,
-                                    *static_cast<const message_stand *>(data));
+        handle_stand(*peer, *static_cast<const message_stand *>(data));
 
         break;
     case msg::Expression:
-        server_detail::handle_expression(
-            state, *peer, *static_cast<const message_expression *>(data));
+        handle_expression(*peer,
+                          *static_cast<const message_expression *>(data));
 
         break;
     case msg::AdminLogin:
-        server_detail::handle_admin_login(
-            state, *peer, *static_cast<const message_admin_login *>(data));
+        handle_admin_login(*peer,
+                           *static_cast<const message_admin_login *>(data));
 
         break;
     case msg::Kick:
-        server_detail::handle_kick(state, *peer,
-                                   *static_cast<const message_kick *>(data));
+        handle_kick(*peer, *static_cast<const message_kick *>(data));
 
         break;
     case msg::Broadcast:
-        server_detail::handle_broadcast(
-            state, *peer, *static_cast<const message_broadcast *>(data));
+        handle_broadcast(*peer, *static_cast<const message_broadcast *>(data));
 
         break;
     case msg::BotAdd:
-        server_detail::handle_bot_add(
-            state, *peer, *static_cast<const message_claim *>(data));
+        handle_bot_add(*peer, *static_cast<const message_claim *>(data));
 
         break;
     case msg::BotListRequest:
-        server_detail::handle_bot_list(state, *peer);
+        handle_bot_list(*peer);
         break;
     case msg::BotHistoryRequest:
-        server_detail::handle_bot_history(
-            state, *peer, *static_cast<const message_bot_request *>(data));
+        handle_bot_history(*peer,
+                           *static_cast<const message_bot_request *>(data));
 
         break;
     case msg::Pong:
-        server_detail::handle_pong(state, *peer,
-                                   *static_cast<const message_ping *>(data));
+        handle_pong(*peer, *static_cast<const message_ping *>(data));
 
         break;
     case msg::ScriptAdd:
-        server_detail::handle_script_add(
-            state, *peer, *static_cast<const message_script_add *>(data));
+        handle_script_add(*peer,
+                          *static_cast<const message_script_add *>(data));
 
         break;
     case msg::ScriptRemove:
-        server_detail::handle_script_remove(
-            state, *peer, *static_cast<const message_script_remove *>(data));
+        handle_script_remove(*peer,
+                             *static_cast<const message_script_remove *>(data));
 
         break;
     case msg::ScriptPlay:
-        server_detail::handle_script_play(
-            state, *peer, *static_cast<const message_script_play *>(data));
+        handle_script_play(*peer,
+                           *static_cast<const message_script_play *>(data));
 
         break;
     case msg::ScriptStop:
-        server_detail::handle_script_stop(
-            state, *peer, *static_cast<const message_script_stop *>(data));
+        handle_script_stop(*peer,
+                           *static_cast<const message_script_stop *>(data));
 
         break;
     default:

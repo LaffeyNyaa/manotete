@@ -11,8 +11,9 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui::widget_detail {
-void draw_progress_bar(draw_list &draw, text_engine &text, const rect &box,
-                       float fraction, const progress_bar_style &style) {
+void progress_draw::draw_progress_bar(draw_list &draw, text_engine &text,
+                                      const rect &box, float fraction,
+                                      const progress_bar_style &style) {
     const float amount = std::clamp(fraction, 0.0F, 1.0F);
     const float opacity = std::clamp(style.opacity, 0.0F, 1.0F);
 

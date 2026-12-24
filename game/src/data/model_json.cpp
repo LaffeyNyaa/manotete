@@ -11,12 +11,24 @@
 #include "manotete/game/data/json_fields.h"
 #include "manotete/game/data/model.h"
 
-namespace manotete::game::data::model_json {
+namespace manotete::game::data {
+using json = model_json::json;
 namespace {
-namespace fields = json_fields;
+using fields = json_field_reader;
 
-bool read_float_array(const json &object, std::string_view key,
-                      std::array<float, 3> &out) {
+struct model_json_reader {
+    static bool read_float_array(const json &object, std::string_view key,
+                                 std::array<float, 3> &out);
+
+    static bool read_int_array(const json &object, std::string_view key,
+                               std::vector<int> &out);
+
+    static json expressions_to_json(const std::vector<expression> &items);
+};
+
+bool model_json_reader::read_float_array(const json &object,
+                                         std::string_view key,
+                                         std::array<float, 3> &out) {
     const auto value = object.find(key);
 
     if (value == object.end()) {
@@ -38,8 +50,8 @@ bool read_float_array(const json &object, std::string_view key,
     return true;
 }
 
-bool read_int_array(const json &object, std::string_view key,
-                    std::vector<int> &out) {
+bool model_json_reader::read_int_array(const json &object, std::string_view key,
+                                       std::vector<int> &out) {
     const auto value = object.find(key);
 
     if (value == object.end()) {
@@ -63,12 +75,13 @@ bool read_int_array(const json &object, std::string_view key,
     return true;
 }
 
-json expressions_to_json(const std::vector<expression> &items) {
+json model_json_reader::expressions_to_json(
+    const std::vector<expression> &items) {
     json expressions = json::array();
 
     std::ranges::transform(items, std::back_inserter(expressions),
                            [](const expression &item) {
-                               return expression_to_json({
+                               return model_json::expression_to_json({
                                    .name = item.name,
                                    .sprite = item.sprite,
                                    .non_humanoid = item.non_humanoid,
@@ -79,7 +92,7 @@ json expressions_to_json(const std::vector<expression> &items) {
 }
 } // namespace
 
-json color_to_json(const std::array<std::uint8_t, 3> &color) {
+json model_json::color_to_json(const std::array<std::uint8_t, 3> &color) {
     return json::array({
         static_cast<int>(color.at(0)),
         static_cast<int>(color.at(1)),
@@ -87,7 +100,7 @@ json color_to_json(const std::array<std::uint8_t, 3> &color) {
     });
 }
 
-json scene_to_json(const scene &value) {
+json model_json::scene_to_json(const scene &value) {
     json item;
     item.update({{"name", value.name}});
     item.update({{"image", value.image}});
@@ -106,7 +119,7 @@ json scene_to_json(const scene &value) {
     return item;
 }
 
-bool scene_from_json(const json &value, scene &out) {
+bool model_json::scene_from_json(const json &value, scene &out) {
     if (!value.is_object()) {
         return false;
     }
@@ -115,10 +128,12 @@ bool scene_from_json(const json &value, scene &out) {
 
     if (!fields::read_string(value, "name", result.name) ||
         !fields::read_string(value, "image", result.image) ||
-        !read_float_array(value, "position", result.position) ||
+        !model_json_reader::read_float_array(value, "position",
+                                             result.position) ||
         !fields::read_number(value, "yaw", result.yaw) ||
         !fields::read_boolean(value, "indoor_echo", result.indoor_echo) ||
-        !read_int_array(value, "adjacent", result.adjacent) ||
+        !model_json_reader::read_int_array(value, "adjacent",
+                                           result.adjacent) ||
         !fields::read_string(value, "music_id", result.music_id)) {
         return false;
     }
@@ -127,7 +142,7 @@ bool scene_from_json(const json &value, scene &out) {
     return true;
 }
 
-json music_to_json(const music_track &value) {
+json model_json::music_to_json(const music_track &value) {
     json item;
     item.update({{"id", value.id}});
     item.update({{"name", value.name}});
@@ -137,7 +152,7 @@ json music_to_json(const music_track &value) {
     return item;
 }
 
-bool music_from_json(const json &value, music_track &out) {
+bool model_json::music_from_json(const json &value, music_track &out) {
     if (!value.is_object()) {
         return false;
     }
@@ -156,7 +171,7 @@ bool music_from_json(const json &value, music_track &out) {
     return true;
 }
 
-json expression_to_json(const expression_entry &value) {
+json model_json::expression_to_json(const expression_entry &value) {
     json item;
     item.update({{"name", std::string(value.name)}});
     item.update({{"sprite", std::string(value.sprite)}});
@@ -164,8 +179,9 @@ json expression_to_json(const expression_entry &value) {
     return item;
 }
 
-bool expression_from_json(const json &value, bool default_non_humanoid,
-                          expression &out) {
+bool model_json::expression_from_json(const json &value,
+                                      bool default_non_humanoid,
+                                      expression &out) {
     if (!value.is_object()) {
         return false;
     }
@@ -191,17 +207,23 @@ bool expression_from_json(const json &value, bool default_non_humanoid,
     return true;
 }
 
-json character_to_json(const character &value) {
+json model_json::character_to_json(const character &value) {
     json root;
     root.update({{"id", value.id}});
     root.update({{"name", value.name}});
-    root.update({{"color", color_to_json(value.color)}});
+    root.update({{"color", model_json::color_to_json(value.color)}});
     root.update({{"gender", static_cast<int>(value.gender)}});
     root.update({{"tts_language", static_cast<int>(value.speech_language)}});
     root.update({{"voice", value.voice}});
     root.update({{"fish_audio_voice", value.fish_audio_voice}});
     root.update({{"persona", value.persona}});
-    root.update({{"expressions", expressions_to_json(value.expressions)}});
+
+    root.update({
+        {
+            "expressions",
+            model_json_reader::expressions_to_json(value.expressions),
+        },
+    });
 
     json terms = json::array();
 
@@ -233,7 +255,7 @@ json character_to_json(const character &value) {
     return root;
 }
 
-bool character_record_from_json(const json &root, character &out) {
+bool model_json::character_record_from_json(const json &root, character &out) {
     if (!root.is_object()) {
         return false;
     }
@@ -275,7 +297,8 @@ bool character_record_from_json(const json &root, character &out) {
         for (const json &item : *expressions) {
             expression parsed;
 
-            if (!expression_from_json(item, !result.humanoid, parsed)) {
+            if (!model_json::expression_from_json(item, !result.humanoid,
+                                                  parsed)) {
                 return false;
             }
 
@@ -286,4 +309,4 @@ bool character_record_from_json(const json &root, character &out) {
     out = std::move(result);
     return true;
 }
-} // namespace manotete::game::data::model_json
+} // namespace manotete::game::data

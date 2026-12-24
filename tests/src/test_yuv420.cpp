@@ -36,6 +36,7 @@ constexpr yuv::yuv420_layout padded{
 };
 
 /// RGBA8 rows, top left first, with an opaque alpha on every pixel.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<std::uint8_t>
 rgba_rows(std::initializer_list<std::array<std::uint8_t, 3>> colors) {
     std::vector<std::uint8_t> bytes;
@@ -61,6 +62,7 @@ std::vector<std::byte> buffer_of(const std::vector<std::uint8_t> &bytes) {
 
 /// Converts one RGBA picture into a buffer filled with `untouched`, so a test
 /// can see which bytes the conversion wrote.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<std::byte>
 converted(std::initializer_list<std::array<std::uint8_t, 3>> colors,
           yuv::yuv420_layout layout, bool semi_planar) {

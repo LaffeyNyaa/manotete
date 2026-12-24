@@ -5,15 +5,17 @@
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
-float advance_thumbnail_reveal(frame_state &frame, fade &value, bool ready,
-                               bool hold_black) {
+float thumbnail_reveal_helpers::advance_thumbnail_reveal(frame &frame,
+                                                         fade &value,
+                                                         bool ready,
+                                                         bool hold_black) {
     if (hold_black && !ready) {
         value.reset();
     } else {
         value.sync(ready);
     }
 
-    advance_fade(frame, value);
+    screen_helpers::advance_fade(frame, value);
 
     return value.current;
 }

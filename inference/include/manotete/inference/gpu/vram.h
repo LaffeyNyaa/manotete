@@ -14,10 +14,15 @@ struct vram {
 inline constexpr std::size_t reserve_bytes =
     static_cast<std::size_t>(256) * 1024 * 1024;
 
-/// Probes the fastest dedicated adapter; empty when unavailable.
-std::optional<vram> probe_vram();
+/// Queries video memory of the fastest dedicated adapter.
+class vram_probe {
+  public:
+    /// @return The adapter's free and total bytes, or std::nullopt when no
+    /// dedicated adapter is available.
+    [[nodiscard]] static std::optional<vram> probe();
+};
 
-/// Usable bytes after the renderer reserve.
+/// @return Usable bytes after subtracting the renderer reserve.
 std::size_t vram_usable(const vram &usage);
 } // namespace manotete::inference::gpu
 

@@ -60,7 +60,7 @@ void resource_state::drop_partial(const std::string &path) {
 
     partial_bytes -= found->second.total;
     found->second.stream->close();
-    engine::platform::file::remove_quiet(found->second.part);
+    engine::platform::file::file_io::remove_quiet(found->second.part);
     partials.erase(found);
 }
 
@@ -92,7 +92,7 @@ void resource_state::prune_partials() {
 void resource_state::drop_all_partials() {
     for (auto &partial : partials) {
         partial.second.stream.reset();
-        engine::platform::file::remove_quiet(partial.second.part);
+        engine::platform::file::file_io::remove_quiet(partial.second.part);
     }
 
     partials.clear();
@@ -310,7 +310,7 @@ bool resource_store::cache_hit(const engine::core::const_byte_span hash,
     }
 
     const std::optional<std::size_t> cached =
-        engine::platform::file::size(path);
+        engine::platform::file::file_io::size(path);
 
     if (!cached.has_value() || *cached != size) {
         return false;
@@ -346,7 +346,7 @@ bool resource_store::cache_hit(const engine::core::const_byte_span hash,
                     // nothing.
                     try {
                         const std::vector<std::uint8_t> bytes =
-                            engine::platform::file::read(*want_path);
+                            engine::platform::file::file_io::read(*want_path);
 
                         check.size = bytes.size();
 
@@ -474,7 +474,7 @@ resource_store::store_verified(const engine::core::const_byte_span hash,
 
     if (const std::size_t slash = path.find_last_of('/');
         slash != std::string::npos) {
-        engine::platform::file::make_dir(path.substr(0, slash));
+        engine::platform::file::file_io::make_dir(path.substr(0, slash));
     }
 
     // The cache is shared by every window on the machine, so a resource arrives
@@ -482,7 +482,8 @@ resource_store::store_verified(const engine::core::const_byte_span hash,
     // otherwise interleave their writes into a corrupt cache file. A failure
     // leaves whatever valid copy already sits at `path` untouched.
     try {
-        engine::platform::file::write_atomic(path, bytes.data(), bytes.size());
+        engine::platform::file::file_io::write_atomic(path, bytes.data(),
+                                                      bytes.size());
     } catch (const std::exception &) {
         return {};
     }

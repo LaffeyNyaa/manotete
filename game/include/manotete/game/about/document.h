@@ -9,6 +9,7 @@ namespace manotete::game::about {
 /// wraps are rejoined inside each paragraph, a blank line starts a new one, and
 /// symbols the interface font cannot draw are folded to ASCII while drawing, so
 /// the stored file is never changed.
+/// @throws std::bad_alloc when building the formatted text allocates.
 std::string format_license(std::string_view text);
 
 /// Renders this project's Markdown documents for the About pane: heading,

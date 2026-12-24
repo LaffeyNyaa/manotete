@@ -39,8 +39,8 @@ class sampler {
 
     void apply(const float *logits);
 
-    /// nullopt before the first apply, or when the filtering stages left the
-    /// chain with no candidate to select.
+    /// @return Sampled token, or nullopt before the first apply or when
+    /// filtering left no candidate.
     [[nodiscard]] std::optional<std::int32_t> token() const;
 
     /// Feeds a produced token back into the repetition penalty history.

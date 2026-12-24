@@ -3,25 +3,27 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <iterator>
-#include <memory>
-#include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
 
 #include <SDL3/SDL.h>
 
-#include "manotete/engine/core/utf8.h"
 #include "manotete/engine/ui/theme.h"
-#include "manotete/engine/ui/widgets.h"
 
-namespace manotete::engine::ui::widget_detail {
+namespace manotete::engine::ui {
+float modal_alpha(float opacity) { return std::clamp(opacity, 0.0F, 1.0F); }
+
+namespace widget_detail {
 namespace {
-/// How far the pointer must travel from where it went down before a press
-/// becomes a drag, so a plain click never extends a selection.
-constexpr float drag_threshold = 2.0F;
+constexpr float panel_minimum_width = 240.0F;
+constexpr float panel_minimum_height = 120.0F;
+constexpr float dropdown_item_height = 38.0F;
+
+/// Rows a panel must still show below before flipping above the button is worth
+/// the change of side, so a panel that comfortably fits downward never jumps.
+constexpr float dropdown_flip_minimum_rows = 3.0F;
 } // namespace
 
 color text_color(const text_steps &steps, const state_shares &shares) {
@@ -62,62 +64,6 @@ color with_state(const color &base, const color &hover, const color &press,
     return face_color(steps, {.hover = hover_amount, .press = press_amount});
 }
 
-float approach_select(frame_state &frame, widget_state &state, bool selected,
-                      float speed) {
-    frame.approach(state.select,
-                   {.target = selected ? 1.0F : 0.0F, .speed = speed});
-
-    return state.select;
-}
-
-void approach_hover(frame_state &frame, widget_state &state, bool hot) {
-    frame.approach(state.hover,
-                   {.target = hot ? 1.0F : 0.0F, .speed = hover_speed});
-}
-
-void approach_bar(frame_state &frame, widget_state &state, bool hot,
-                  bool dragging) {
-    frame.approach(state.bar_hover,
-                   {.target = hot ? 1.0F : 0.0F, .speed = hover_speed});
-
-    frame.approach(state.bar_drag,
-                   {.target = dragging ? 1.0F : 0.0F, .speed = hover_speed});
-}
-
-bool scrollbar_hot(const frame_state &frame, const scroll_metrics &metrics,
-                   bool enabled) {
-    return frame.interactive && !frame.blocked && enabled &&
-           scrollbar_hit_rect(metrics, frame.touch.finger_down)
-               .contains(frame.mouse);
-}
-
-void draw_scrollbar(frame_state &frame, widget_state &state,
-                    const scroll_metrics &metrics, const scrollbar_view &view,
-                    bool enabled) {
-    approach_bar(frame, state, scrollbar_hot(frame, metrics, enabled),
-                 state.dragging);
-
-    paint_scrollbar(*frame.draw, metrics,
-                    {
-                        .offset = view.offset,
-                        .alpha = view.alpha,
-                        .hover = state.bar_hover,
-                        .drag = state.bar_drag,
-                    });
-}
-
-void draw_text(frame_state &frame, const rect &box, std::string_view text,
-               const text_style &style) {
-    frame.text->draw(*frame.draw, text, box, style);
-}
-
-void label_centered(frame_state &frame, const rect &box, std::string_view text,
-                    int size, const color &tint) {
-    text_style style = make_text_style(size, tint, text_align::Center);
-    style.line_height = box.h;
-    draw_text(frame, box, text, style);
-}
-
 rect text_content_box(const rect &box) {
     return box.inset({
         .left = text_box_padding_x,
@@ -127,87 +73,8 @@ rect text_content_box(const rect &box) {
     });
 }
 
-void clamp_text_offsets(std::string_view text, widget_state &state) {
-    state.caret = std::min(state.caret, text.size());
-    state.anchor = std::min(state.anchor, text.size());
-}
-
-void drop_idle_selection(widget_state &state, bool focused) {
-    if (!focused && state.caret != state.anchor) {
-        state.anchor = state.caret;
-    }
-}
-
 text_selection selection_span(std::size_t caret, std::size_t anchor) {
     return {.begin = std::min(caret, anchor), .end = std::max(caret, anchor)};
-}
-
-bool erase_selected_text(std::string &text, std::size_t &caret,
-                         std::size_t &anchor) {
-    if (caret == anchor) {
-        return false;
-    }
-
-    const text_selection span = selection_span(caret, anchor);
-
-    text.erase(span.begin, span.end - span.begin);
-    caret = span.begin;
-    anchor = span.begin;
-
-    return true;
-}
-
-bool copy_selection(std::string_view text, std::size_t caret,
-                    std::size_t anchor) {
-    if (caret == anchor) {
-        return false;
-    }
-
-    const text_selection span = selection_span(caret, anchor);
-    const std::string copied(text.substr(span.begin, span.end - span.begin));
-
-    SDL_SetClipboardText(copied.c_str());
-
-    return true;
-}
-
-bool erase_previous_codepoint(std::string &text, widget_state &state) {
-    if (state.caret == 0) {
-        return false;
-    }
-
-    const std::size_t begin = core::utf8_previous(text, state.caret);
-
-    text.erase(begin, state.caret - begin);
-    state.caret = begin;
-    state.anchor = begin;
-
-    return true;
-}
-
-bool erase_next_codepoint(std::string &text, std::size_t &caret) {
-    if (caret >= text.size()) {
-        return false;
-    }
-
-    const std::size_t end = core::utf8_next(text, caret);
-
-    text.erase(caret, end - caret);
-
-    return true;
-}
-
-std::optional<std::string> clipboard_text() {
-    const auto release = [](char *value) { SDL_free(value); };
-
-    const std::unique_ptr<char, decltype(release)> clipboard(
-        SDL_GetClipboardText(), release);
-
-    if (clipboard == nullptr) {
-        return std::nullopt;
-    }
-
-    return std::string(clipboard.get());
 }
 
 std::string strip_carriage_returns(std::string_view text) {
@@ -218,27 +85,6 @@ std::string strip_carriage_returns(std::string_view text) {
                          [](char value) { return value != '\r'; });
 
     return stripped;
-}
-
-void select_all(std::string_view text, widget_state &state) {
-    state.anchor = 0;
-    state.caret = text.size();
-}
-
-bool erase_backward(std::string &text, widget_state &state) {
-    if (erase_selected_text(text, state.caret, state.anchor)) {
-        return true;
-    }
-
-    return erase_previous_codepoint(text, state);
-}
-
-bool erase_forward(std::string &text, widget_state &state) {
-    if (erase_selected_text(text, state.caret, state.anchor)) {
-        return true;
-    }
-
-    return erase_next_codepoint(text, state.caret);
 }
 
 edit_command edit_command_of(const key_event &key) {
@@ -264,102 +110,78 @@ edit_command edit_command_of(const key_event &key) {
     }
 }
 
-bool pointer_held(const frame_state &frame) {
-    return frame.mouse_down || frame.touch.finger_down;
+rect panel_box(const rect &viewport, const panel_request &request) {
+    const float margin = std::max(0.0F, request.margin);
+
+    const float room_w = std::max(0.0F, viewport.w - (margin * 2.0F));
+    const float room_h = std::max(0.0F, viewport.h - (margin * 2.0F));
+
+    // A panel asks for a size; zero fills the room the margin leaves. Either
+    // way it stays inside that room but keeps a floor, so an unusually narrow
+    // or short viewport can never collapse it to a sliver.
+    const float floor_w = std::min(panel_minimum_width, room_w);
+    const float floor_h = std::min(panel_minimum_height, room_h);
+
+    const float wanted_w =
+        request.width > 0.0F ? std::min(request.width, room_w) : room_w;
+
+    const float wanted_h =
+        request.height > 0.0F ? std::min(request.height, room_h) : room_h;
+
+    const float width = std::max(wanted_w, floor_w);
+    const float height = std::max(wanted_h, floor_h);
+
+    const float x = margin + ((room_w - width) * 0.5F);
+    const float y = margin + ((room_h - height) * 0.5F);
+
+    return {.x = x, .y = y, .w = width, .h = height};
 }
 
-bool finger_taken(const frame_state &frame, widget_id id) {
-    return frame.touch_capture != 0 && frame.touch_capture != id;
-}
+rect dropdown_panel_rect(const rect &viewport, float shown,
+                         const rect &value_box, std::size_t option_count) {
+    const float desired = std::min(
+        320.0F,
+        (static_cast<float>(option_count) * dropdown_item_height) + 2.0F);
 
-void begin_pointer_edit(frame_state &frame, widget_id id, widget_state &state) {
-    state.press_position = frame.mouse;
-    state.dragging = false;
-    frame.pressed_id = id;
-    frame.focus_id = id;
-    frame.focus_clicked = true;
-}
+    const float slide = (1.0F - shown) * 6.0F;
 
-void update_drag_latch(frame_state &frame, widget_id id, widget_state &state,
-                       bool active) {
-    if (!active || frame.pressed_id != id || !frame.mouse_down ||
-        state.dragging) {
-        return;
+    // The panel stays inside the frame's own height, so its last option never
+    // lands outside the window.
+    const float below_top = value_box.y + 40.0F + slide;
+
+    const float below_room = std::max(0.0F, viewport.h - below_top - 8.0F);
+
+    const float above_room = std::max(0.0F, value_box.y - 8.0F);
+
+    // A button near the bottom of a short screen has barely any room below, so
+    // the panel opens upward with its bottom resting on the button top, capped
+    // to whatever space that side really has. It only flips when below cannot
+    // show a few rows and above shows strictly more.
+    if (below_room < std::min(desired, dropdown_item_height *
+                                           dropdown_flip_minimum_rows) &&
+        above_room > below_room) {
+        const float height = std::min(desired, above_room);
+
+        return {
+            .x = value_box.x,
+            .y = value_box.y - height - 2.0F + slide,
+            .w = value_box.w,
+            .h = height,
+        };
     }
 
-    if (std::abs(frame.mouse.x - state.press_position.x) > drag_threshold ||
-        std::abs(frame.mouse.y - state.press_position.y) > drag_threshold) {
-        state.dragging = true;
-    }
+    return {
+        .x = value_box.x,
+        .y = below_top,
+        .w = value_box.w,
+        .h = std::min(desired, below_room),
+    };
 }
 
-void release_pointer_edit(frame_state &frame, widget_id id,
-                          widget_state &state) {
-    if (frame.mouse_released && frame.pressed_id == id) {
-        frame.pressed_id = 0;
-        state.dragging = false;
-    }
+rect dropdown_panel_box(const rect &viewport, const rect &value_box,
+                        std::size_t option_count, float reveal) {
+    return dropdown_panel_rect(viewport, std::clamp(reveal, 0.0F, 1.0F),
+                               value_box, option_count);
 }
-
-caret_paint caret_paint_of(frame_state &frame, widget_state &state,
-                           bool focused, bool clicked, bool typed) {
-    const bool selecting = focused && state.caret != state.anchor;
-
-    const float blink = caret_opacity(
-        frame, state, focused || clicked, selecting,
-        clicked || typed || !frame.composition.empty() || caret_restart(frame));
-
-    return {.selecting = selecting, .blink = blink};
-}
-
-void text_field_frame(frame_state &frame, const rect &box, widget_state &state,
-                      bool focused, bool enabled, float alpha) {
-    frame.approach(state.focus,
-                   {.target = focused ? 1.0F : 0.0F, .speed = hover_speed});
-
-    // The field owns its own enable glide because no pressable() drives these
-    // states: a disabled field must fade to its disabled border the way a
-    // disabled button does, not snap to it the frame the flag flips.
-    if (!state.enabled_known) {
-        state.enabled = enabled ? 1.0F : 0.0F;
-        state.enabled_known = true;
-    }
-
-    frame.approach(state.enabled,
-                   {.target = enabled ? 1.0F : 0.0F, .speed = enable_speed});
-
-    frame.draw->fill_rounded(
-        box,
-        mix(theme::input, theme::input_focus, state.focus).scaled_alpha(alpha),
-        uniform_corners(theme::input_radius));
-
-    const color stroke_color =
-        mix(theme::border, theme::border_focus, state.focus);
-
-    const float on = std::clamp(state.enabled, 0.0F, 1.0F);
-
-    frame.draw->stroke(
-        box, mix(theme::border_disabled, stroke_color, on).scaled_alpha(alpha),
-        uniform_corners(theme::input_radius), theme::stroke);
-}
-
-void publish_text_focus(frame_state &frame, widget_id id, const rect &box,
-                        const rect &caret_box) {
-    frame.text_focus_id = id;
-    frame.text_focus_box = box;
-    frame.text_focus_cursor = caret_box.x - box.x;
-    frame.text_focus_caret = caret_box;
-}
-
-void draw_caret(frame_state &frame, const rect &caret_box, float blink,
-                float alpha) {
-    if (blink <= 0.0F) {
-        return;
-    }
-
-    const auto level =
-        static_cast<std::uint8_t>(std::lround(blink * 255.0F * alpha));
-
-    frame.draw->fill(caret_box, theme::body_text.with_alpha(level));
-}
-} // namespace manotete::engine::ui::widget_detail
+} // namespace widget_detail
+} // namespace manotete::engine::ui

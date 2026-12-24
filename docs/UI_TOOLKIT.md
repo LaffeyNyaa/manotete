@@ -9,11 +9,11 @@ widgets and handles the input the widgets consume.
 
 `engine::ui::context` owns the toolkit state. One frame looks like this:
 
-1. `context::begin_frame(width, height, pixel_width, pixel_height, delta)`
-   resolves the `dp` scale, fills the frame state and consumes the input queued
-   by `context::handle_event`.
-2. The game draws the current screen with the helpers from
-   `manotete/engine/ui/widgets.h`.
+1. `context::begin_frame(logical, pixels, delta_time)`
+   resolves the `dp` scale, fills the `engine::ui::frame` and consumes the input
+   queued by `context::handle_event`.
+2. The game draws the current screen through the composed widget helpers on
+   `frame` declared in `manotete/engine/ui/widgets.h`.
 3. `context::end_frame()` runs the popups queued by the screen, hands the frame
    to the platform text input, clears the focus when the click landed elsewhere,
    fills the transition cover and then runs the readouts queued above it.
@@ -23,10 +23,12 @@ The application draws and presents every frame with vertical sync on; there is n
 idle skip, so animations, the caret and the frame-rate overlay advance without a
 screen having to report that it is animating.
 
-The frame state (`frame_state`) exposes the mouse in `dp`, the pressed and
-released edges, the right and middle buttons, the wheel, recognized touch
-gestures, the modifier keys, the key presses of this frame, the typed text and
-the input composition. Touch input tracks stable finger ids: one finger becomes
+`engine::ui::frame` composes `pointer_input`, `keyboard_input`, `frame_metrics`,
+`focus_state`, `widget_registry` and `deferred_layers`, exposing the mouse in
+`dp`, the pressed and released edges, the right and middle buttons, the wheel,
+recognized touch gestures, the modifier keys, the key presses of this frame,
+the typed text and the input composition through those sub-objects and its
+widget helpers. Touch input tracks stable finger ids: one finger becomes
 a tap or a pan after an 8 dp threshold, two fingers report a midpoint-anchored
 zoom scale, and an unmoving finger becomes a long press after 500 ms. A drag,
 pinch or long press suppresses the synthetic click, while a long press also
@@ -35,29 +37,30 @@ finger touches the screen and `finger_released` on the frame one lifts, so a
 long-press drag can keep following the pointer after the synthetic click was
 suppressed. Its input gates are:
 
-- `frame.interactive` - controls drawn while it is false still paint but take no
-  pointer input, which is how content under a modal or an open dropdown is kept
-  quiet.
-- `frame.blocked` - set by the application while a transition covers the screen,
-  so nothing reacts during a fade.
+- `frame.focus().interactive()` - controls drawn while it is false still paint
+  but take no pointer input, which is how content under a modal or an open
+  dropdown is kept quiet.
+- `frame.focus().blocked()` - set by the application while a transition covers
+  the screen, so nothing reacts during a fade.
 
-`frame.popups` collects the draw calls of everything that must paint above the
-content drawn so far, such as a dropdown panel, a context menu or a modal. A
-popup is queued with `frame.popups.push_back([&] { ... });`; `end_frame` draws
-each queued layer in order with input enabled again, so the widgets inside a
-popup stay usable while the content below them is blocked. A popup may queue
+`frame.deferred()` collects the draw calls of everything that must paint above
+the content drawn so far, such as a dropdown panel, a context menu or a modal. A
+popup is queued with `frame.deferred().queue_popup([&] { ... });`; `end_frame`
+draws each queued layer in order with input enabled again, so the widgets inside
+a popup stay usable while the content below them is blocked. A popup may queue
 further popups, which then paint as the next layer, so a panel inside a modal
 lands above the modal instead of inside it.
 
-`frame.readouts` collects draw calls for what must stay visible over the
-transition cover, such as the frame counter in the top-right corner. They run
-after the cover is filled and take no pointer input.
+`frame.deferred()` also collects readouts for what must stay visible over the
+transition cover, such as the frame counter in the top-right corner, queued with
+`queue_readout`; they run after the cover is filled and take no pointer input.
 
-`frame.popup_wheel_area` holds the box of an open dropdown panel. A scroll area
-leaves the wheel and the one-finger pan alone while the pointer is inside it, so
-a dropdown under the pointer scrolls instead of the list behind it. The same
-arbitration covers text areas: while a multi-line field holds the focus and its
-text overflows, it publishes its box in `frame.text_scroll_area`, and an enclosing
+`frame.pointer().popup_wheel_area()` holds the box of an open dropdown panel,
+published with `set_popup_wheel_area`. A scroll area leaves the wheel and the
+one-finger pan alone while the pointer is inside it, so a dropdown under the
+pointer scrolls instead of the list behind it. The same arbitration covers text
+areas: while a multi-line field holds the focus and its text overflows, it
+publishes its box in `frame.pointer().text_scroll_area()`, and an enclosing
 scroll area defers both the wheel and the pan to it, so a focused editor scrolls
 its own content instead of the page around it. Each area publishes the box twice:
 in place while it is drawn, so a region drawn after it in the same frame yields
@@ -68,7 +71,7 @@ popup pass republishes, so a closed dropdown frees the wheel and a blurred text
 area frees it too.
 
 A draggable control claims the finger for as long as its drag lives: a scrollbar
-thumb or a seek bar sets `frame.touch_capture` to its own id while the pointer is
+thumb or a seek bar sets `frame.focus().set_touch_capture` to its own id while the pointer is
 held, and a scroll region that actually moved under a one-finger pan claims it the
 same way, so `end_frame` carries that claim into the next frame only while a finger
 is still down. A surface that is not the claimant then refuses the pan the same
@@ -85,8 +88,8 @@ All sizes are `dp` against a 1280x720 reference. `rect` has `right()`,
 and `take_left(width)` advance the rect past the taken strip and return the
 strip, which keeps a vertical or horizontal layout readable.
 
-Text is drawn through `frame.text->draw()` and measured with
-`frame.text->measure()`, `measure_height()`, `elide()` and `layout()`; the last
+Text is drawn through `frame.surfaces().draw_text()` and measured with
+`frame.surfaces().text().measure()`, `measure_height()`, `elide()` and `layout()`; the last
 one returns the visual rows a wrapped run breaks into, including each row's
 source start, so a multi-line editor maps its caret onto exactly the rows the
 renderer paints. A `text_style` holds
@@ -194,8 +197,9 @@ wheel moves a target offset that the panel eases toward, so a step settles
 smoothly; the pan and the scrollbar follow the pointer 1:1. Every generic
 `scroll_area` uses the same glide, while its pan and scrollbar stay immediate.
 The panel is drawn as a popup and obeys the same input gates as the widgets under
-a fade or a modal: while `frame.interactive` is cleared or the frame reads
-`blocked`, an open panel takes no wheel, no pan and even stops swallowing the wheel
+a fade or a modal: while `frame.focus().interactive()` is false or
+`frame.focus().blocked()` is true, an open panel takes no wheel, no pan and even
+stops swallowing the wheel
 from the list behind it, so a screen never scrolls through a panel that is meant to
 be quiet.
 
@@ -385,8 +389,9 @@ size. Glyphs and distance fields are scale independent, so `set_scale` only
 records the float; the layout cache survives the resize.
 
 The `dp` size is the whole window: the pixel size divided by the scale and
-rounded, so `frame.dp_width` and `frame.dp_height` cover the entire surface and
-`frame.viewport` is the same `(0, 0, dp_width, dp_height)` rectangle. Neither a
+rounded, so `frame.metrics().dp_width()` and `frame.metrics().dp_height()` cover
+the entire surface and `frame.metrics().viewport()` is the same
+`(0, 0, dp_width, dp_height)` rectangle. Neither a
 system safe area nor an extra visual margin shrinks the layout, so a screen lays
 its controls out across the full window, including behind the status bar and the
 display cutout on Android. A mouse position in window pixels and a touch's

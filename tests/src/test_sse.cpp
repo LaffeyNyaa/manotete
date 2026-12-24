@@ -9,11 +9,10 @@
 namespace {
 using manotete::engine::online::sse_decoder;
 using manotete::engine::online::sse_event;
-using manotete::engine::online::sse_feed;
 
 std::vector<sse_event> feed(sse_decoder &decoder, std::string_view bytes) {
     std::vector<sse_event> events;
-    sse_feed(decoder, bytes, events);
+    decoder.feed(bytes, events);
     return events;
 }
 
@@ -22,7 +21,7 @@ std::vector<sse_event> feed_byte_by_byte(sse_decoder &decoder,
     std::vector<sse_event> events;
 
     while (!bytes.empty()) {
-        sse_feed(decoder, bytes.substr(0, 1), events);
+        decoder.feed(bytes.substr(0, 1), events);
         bytes.remove_prefix(1);
     }
 

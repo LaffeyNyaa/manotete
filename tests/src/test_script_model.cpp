@@ -123,8 +123,8 @@ TEST_CASE("script documents, assets and tones round trip", "[script]") {
         data::store user_store(temp.path());
         data::script_document &created = user_store.script_create("Story");
 
-        REQUIRE_FALSE(
-            file::exists(user_store.script_dir(created) + "/script.json"));
+        REQUIRE_FALSE(file::file_io::exists(user_store.script_dir(created) +
+                                            "/script.json"));
 
         created.scene_add("hall", 0);
         created.line_add(0, "hello");

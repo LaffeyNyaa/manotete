@@ -18,7 +18,6 @@ struct accept_progress {
 /// as soon as the room may.
 accept_wait accept_wait_progress_of(const accept_progress &progress);
 
-/// The wait reason pending voice work stands for.
 accept_wait accept_wait_of_voice(voice_gate_block voice);
 } // namespace manotete::game::net
 

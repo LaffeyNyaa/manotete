@@ -31,7 +31,7 @@ manotete::game::recording::manifest sample_manifest() {
 
 manotete::game::recording::event decode_event(std::string_view text) {
     manotete::game::recording::event value;
-    REQUIRE(manotete::game::recording::decode_event(text, value));
+    REQUIRE(manotete::game::recording::event::decode(text, value));
     return value;
 }
 } // namespace manotete::tests

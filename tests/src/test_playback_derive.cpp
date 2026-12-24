@@ -179,7 +179,8 @@ TEST_CASE("playback workers load a recording and derive its room",
         meta.format_version = recording::format_version;
         meta.protocol_version = net::protocol_version;
 
-        REQUIRE(recording::write_manifest(temp.path(), meta, error));
+        REQUIRE(
+            recording::manifest_io::write_manifest(temp.path(), meta, error));
 
         recording::run_load_job(sink, temp.path(), 0);
 

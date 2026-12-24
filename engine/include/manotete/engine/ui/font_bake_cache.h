@@ -63,6 +63,7 @@ std::uint64_t font_bake_fingerprint(const font_set &fonts,
 
 /// The whole cache file for one fingerprint: a header and a compressed glyph
 /// stream, byte-deterministic for the same entries.
+/// @throws std::bad_alloc when a container or string grows.
 std::vector<std::uint8_t>
 font_bake_encode(std::uint64_t fingerprint,
                  const std::unordered_map<std::uint64_t, baked_glyph> &entries);
@@ -70,6 +71,7 @@ font_bake_encode(std::uint64_t fingerprint,
 /// The entries a file holds, or nothing when the bytes are corrupt, truncated,
 /// not this fingerprint's, or claim more than a real bake could produce; a
 /// rejected file makes the caller bake normally instead of failing.
+/// @throws std::bad_alloc when a container or string grows.
 std::optional<std::unordered_map<std::uint64_t, baked_glyph>>
 font_bake_decode(std::uint64_t fingerprint, core::const_byte_span bytes);
 } // namespace manotete::engine::ui

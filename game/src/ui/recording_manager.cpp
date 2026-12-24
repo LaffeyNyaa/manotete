@@ -8,24 +8,44 @@
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/game/assets/cache.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/recording/library.h"
 #include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/recording_manager_shared.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screen_host.h"
+
+namespace manotete::game::ui {
+namespace {
+struct recording_manager_local {
+    static void report_result(core::game &game, recording_manager_state &state);
+
+    static void sync_details_thumbnail(
+        core::game &game, const std::vector<recording::recording_info> &entries,
+        recording_manager_state &state);
+
+    static void update_details(const recording::recording_info *entry,
+                               recording_manager_state &state);
+};
+} // namespace
+} // namespace manotete::game::ui
 
 namespace manotete::game::ui {
 namespace {
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
-using engine::ui::frame_state;
+using engine::ui::frame;
 
 /// Routes the details transition, swapping the painted entry only while the
 /// panel is transparent; returning to the outgoing entry reverses the fade.
-void update_details(const recording::recording_info *entry,
-                    recording_manager_state &state) {
+/// @param entry Single element of the caller's collection, read only.
+/// @param state Mutable state updated during the call.
+/// @throws std::bad_alloc when allocating state or buffers.
+void recording_manager_local::update_details(
+    const recording::recording_info *entry, recording_manager_state &state) {
     const std::string wanted =
         entry == nullptr ? std::string{} : entry->directory;
 
@@ -65,8 +85,13 @@ void update_details(const recording::recording_info *entry,
 }
 
 /// Reports a finished library operation under the dialog that asked for it.
-void report_result(core::state &game, recording_manager_state &state) {
-    const recording::library_result result = game.recordings->take_result();
+/// @param game Game services supplying state, settings and engine handles.
+/// @param state Mutable state updated during the call.
+/// @throws std::bad_alloc when allocating state or buffers.
+void recording_manager_local::report_result(core::game &game,
+                                            recording_manager_state &state) {
+    const recording::library_result result =
+        game.recordings().library()->take_result();
 
     if (!result.ready) {
         return;
@@ -92,25 +117,31 @@ void report_result(core::state &game, recording_manager_state &state) {
             break;
         }
 
-        show_error(game, std::string(engine::i18n::tr(title)), result.message);
+        game.screens_ui().show_error(std::string(engine::i18n::tr(title)),
+                                     result.message);
     }
 
     state.pending_action = recording_manager_state::action::None;
 }
 } // namespace
 
-void enter_recording_manager(core::state &game) {
-    game.recording_view = std::make_unique<recording_manager_state>();
+void ui::lobby_host::enter_recording_manager() const {
+    core::game &game = owner();
+    game.recording_view_slot() = std::make_unique<recording_manager_state>();
 
-    game.return_menu_confirm_open = false;
-    game.return_menu_confirm_alpha = 0.0F;
+    game.return_menu_confirm_open() = false;
+    game.return_menu_confirm_alpha() = 0.0F;
 
-    game.recordings->refresh();
+    game.recordings().library()->refresh();
 }
 
 /// Point the details thumbnail at the shown recording and prefetch it.
-void sync_details_thumbnail(
-    core::state &game, const std::vector<recording::recording_info> &entries,
+/// @param game Game services supplying state, settings and engine handles.
+/// @param entries Caller-owned list of entries to inspect or extend.
+/// @param state Mutable state updated during the call.
+/// @throws std::bad_alloc when allocating state or buffers.
+void recording_manager_local::sync_details_thumbnail(
+    core::game &game, const std::vector<recording::recording_info> &entries,
     recording_manager_state &state) {
     const recording::recording_info *shown = nullptr;
 
@@ -129,38 +160,40 @@ void sync_details_thumbnail(
         state.thumbnail_fade.reset();
 
         if (!shown_thumbnail.empty()) {
-            game.assets->prefetch(shown_thumbnail);
+            game.assets()->prefetch(shown_thumbnail);
         }
     }
 
-    if (shown_thumbnail.empty() || game.assets->settled(shown_thumbnail)) {
+    if (shown_thumbnail.empty() || game.assets()->settled(shown_thumbnail)) {
         state.thumbnail_fade.sync(true);
     }
 }
 
-void draw_recording_manager(core::state &game) {
-    frame_state &frame = game.ui->frame();
+void ui::lobby_host::draw_recording_manager() const {
+    core::game &game = owner();
+    frame &frame = game.ui()->frame();
 
-    if (game.recording_view == nullptr) {
-        game.recording_view = std::make_unique<recording_manager_state>();
+    if (game.recording_view() == nullptr) {
+        game.recording_view_slot() =
+            std::make_unique<recording_manager_state>();
     }
 
-    recording_manager_state &state = *game.recording_view;
+    recording_manager_state &state = *game.recording_view();
 
-    game.recordings->update();
+    game.recordings().library()->update();
 
-    report_result(game, state);
+    recording_manager_local::report_result(game, state);
 
-    if (game.recordings->consume_changed()) {
-        clamp_selection(game, state);
-        reset_scroll(frame, state);
+    if (game.recordings().library()->consume_changed()) {
+        game.lobby_ui().clamp_selection(state);
+        recording_manager_shared_helpers::reset_scroll(frame, state);
         state.reveal_selection = true;
     }
 
-    clamp_selection(game, state);
+    game.lobby_ui().clamp_selection(state);
 
     const std::vector<recording::recording_info> &entries =
-        game.recordings->entries();
+        game.recordings().library()->entries();
 
     const recording::recording_info *selected =
         state.selected < entries.size() ? &entries.at(state.selected) : nullptr;
@@ -176,29 +209,29 @@ void draw_recording_manager(core::state &game) {
             selected == nullptr ? std::string{} : thumbnail_path(*selected);
 
         if (!wanted_thumbnail.empty()) {
-            game.assets->prefetch(wanted_thumbnail);
+            game.assets()->prefetch(wanted_thumbnail);
         }
     }
 
-    sync_details_thumbnail(game, entries, state);
+    recording_manager_local::sync_details_thumbnail(game, entries, state);
 
-    advance_fade(frame, state.thumbnail_fade);
-    advance_fade(frame, state.details_fade);
-    update_details(selected, state);
+    screen_helpers::advance_fade(frame, state.thumbnail_fade);
+    screen_helpers::advance_fade(frame, state.details_fade);
+    recording_manager_local::update_details(selected, state);
 
     const bool modal_active = state.rename_open || state.delete_open ||
                               state.rename_modal.alive() ||
                               state.delete_modal.alive();
 
-    if (modal_active && consume_escape(frame)) {
+    if (modal_active && screen_helpers::consume_escape(frame)) {
         state.rename_open = false;
         state.rename_modal.sync(false);
         state.delete_open = false;
         state.delete_modal.sync(false);
-        frame.focus_id = 0;
+        frame.focus().set_focus_id(0);
     }
 
-    frame.draw->fill(frame.viewport, theme::backdrop);
+    frame.surfaces().draw().fill(frame.metrics().viewport(), theme::backdrop);
 
     std::optional<input_block> guard;
 
@@ -206,26 +239,27 @@ void draw_recording_manager(core::state &game) {
         guard.emplace(frame);
     }
 
-    if (page_header(frame, engine::i18n::tr(key::menuRecordingManager), true)) {
-        core::set_screen(game, core::screen::Menu);
+    if (screen_helpers::page_header(
+            frame, engine::i18n::tr(key::menuRecordingManager), true)) {
+        game.screens().set_screen(core::screen::Menu);
     }
 
     const column_boxes boxes = column_layout(frame);
 
-    draw_list_column(game, frame, state, boxes);
-    draw_details_column(game, frame, state, boxes);
+    game.lobby_ui().draw_list_column(frame, state, boxes);
+    game.lobby_ui().draw_details_column(frame, state, boxes);
 
     guard.reset();
 
     if (state.rename_open || state.rename_modal.alive()) {
-        draw_rename_dialog(game, frame, state);
+        game.lobby_ui().draw_rename_dialog(frame, state);
     }
 
     if (state.delete_open || state.delete_modal.alive()) {
-        draw_delete_dialog(game, frame, state);
+        game.lobby_ui().draw_delete_dialog(frame, state);
     }
 
-    advance_fade(frame, state.rename_modal);
-    advance_fade(frame, state.delete_modal);
+    screen_helpers::advance_fade(frame, state.rename_modal);
+    screen_helpers::advance_fade(frame, state.delete_modal);
 }
 } // namespace manotete::game::ui

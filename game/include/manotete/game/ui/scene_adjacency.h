@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 
 namespace manotete::game::ui {
 /// Whether a scene other than `scene_index` can still be linked to it.

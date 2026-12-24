@@ -11,9 +11,10 @@ constexpr float slot_follow_speed = 18.0F;
 constexpr float slot_snap_distance = 0.5F;
 } // namespace
 
-void drag_list_begin(reorder_list_view &view, std::size_t index,
-                     const engine::ui::point &at,
-                     const engine::ui::rect &slot) {
+void drag_list_helpers::drag_list_begin(reorder_list_view &view,
+                                        std::size_t index,
+                                        const engine::ui::point &at,
+                                        const engine::ui::rect &slot) {
     view.dragging = true;
     view.moved = false;
     view.dragged = index;
@@ -24,8 +25,9 @@ void drag_list_begin(reorder_list_view &view, std::size_t index,
     view.slots.clear();
 }
 
-void drag_list_begin_touch(reorder_list_view &view, std::size_t index,
-                           const engine::ui::rect &slot) {
+void drag_list_helpers::drag_list_begin_touch(reorder_list_view &view,
+                                              std::size_t index,
+                                              const engine::ui::rect &slot) {
     view.dragging = true;
     view.moved = false;
     view.dragged = index;
@@ -53,7 +55,8 @@ engine::ui::rect drag_list_box(const reorder_list_view &view,
     };
 }
 
-void drag_list_hover(reorder_list_view &view, std::size_t slot) {
+void drag_list_helpers::drag_list_hover(reorder_list_view &view,
+                                        std::size_t slot) {
     if (!view.dragging) {
         return;
     }
@@ -81,9 +84,9 @@ std::size_t drag_list_slot(const reorder_list_view &view, std::size_t index) {
     return index >= to && index < from ? index + 1 : index;
 }
 
-void drag_list_animate(reorder_list_view &view, float delta,
-                       const std::vector<engine::ui::rect> &cells,
-                       std::size_t count) {
+void drag_list_helpers::drag_list_animate(
+    reorder_list_view &view, float delta,
+    const std::vector<engine::ui::rect> &cells, std::size_t count) {
     if (!view.dragging || count == 0 || cells.size() < count) {
         view.slots.clear();
         return;
@@ -111,7 +114,8 @@ void drag_list_animate(reorder_list_view &view, float delta,
     }
 }
 
-std::optional<std::size_t> drag_list_end(reorder_list_view &view) {
+std::optional<std::size_t>
+drag_list_helpers::drag_list_end(reorder_list_view &view) {
     if (!view.dragging) {
         return std::nullopt;
     }

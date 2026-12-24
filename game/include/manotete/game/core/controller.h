@@ -12,6 +12,8 @@
 #include "manotete/engine/ui/context.h"
 
 namespace manotete::game::core {
+class game;
+
 /// The whole game module: menus, editors, lobby, networking and play.
 class controller {
   public:
@@ -23,7 +25,10 @@ class controller {
         std::string version;
     };
 
-    /// Throws std::runtime_error when the user data cannot be loaded.
+    /// Wires the engine services into the game and loads the saved state.
+    /// @param source External engine services owned by the app.
+    /// @throws std::runtime_error when no UI context was supplied or user data
+    ///         cannot be loaded; std::bad_alloc on allocation failure.
     explicit controller(const config &source);
 
     ~controller();
@@ -34,9 +39,12 @@ class controller {
 
     void handle_event(const SDL_Event &event);
 
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
     /// Steps one frame. `window` carries the dp and pixel sizes together, the
     /// same block `draw` receives, so a screen can never read a width where its
     /// height belongs.
+    /// @param window Current window dimensions in dp and pixels.
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
     void update(const engine::platform::frame &window);
 
     void draw(const engine::platform::frame &frame);

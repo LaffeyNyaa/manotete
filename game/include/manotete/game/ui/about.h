@@ -8,7 +8,7 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::core {
-struct state;
+class game;
 }
 
 namespace manotete::game::ui {
@@ -53,10 +53,6 @@ struct about_state {
     float list_scroll = 0.0F;
     float text_scroll = 0.0F;
 };
-
-/// Draws the embedded license list on the left and the selected component's
-/// license on the right, both scrolling on their own.
-void draw_about(core::state &game);
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_ABOUT_H

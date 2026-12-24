@@ -8,15 +8,17 @@
 #include "manotete/engine/platform/archive_format.h"
 
 namespace manotete::engine::platform::archive {
-bool read(const std::string &path, std::vector<entry> &entries) {
-    return detail::read_zip(path, entries);
+bool archive_io::archive_io::read(const std::string &path,
+                                  std::vector<entry> &entries) {
+    return detail::zip_reader::read_zip(path, entries);
 }
 
-bool write(const std::string &path, const std::vector<entry> &entries) {
-    return detail::write_zip(path, entries);
+bool archive_io::archive_io::write(const std::string &path,
+                                   const std::vector<entry> &entries) {
+    return detail::zip_writer::write_zip(path, entries);
 }
 
-bool safe_relative(const std::string &value) {
+bool archive_io::archive_io::safe_relative(const std::string &value) {
     if (value.empty() || value.front() == '/' || value.front() == '\\') {
         return false;
     }

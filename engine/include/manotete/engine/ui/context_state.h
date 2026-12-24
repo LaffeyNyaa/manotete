@@ -18,12 +18,12 @@ namespace manotete::engine::ui {
 /// Everything a context keeps between frames: the renderer and text engine it
 /// draws through, the input events queued since the last frame, the layers that
 /// paint in front of the screen, and the focus state the platform input method
-/// is fed from. The functions below turn the queued events into frame input.
+/// is fed from.
 struct context_state {
     gpu::renderer *gpu = nullptr;
     text_engine text;
     draw_list draw;
-    frame_state frame;
+    frame frame;
     gpu::texture_id white = gpu::texture_none;
 
     float scale = 1.0F;
@@ -74,26 +74,6 @@ struct context_state {
     /// surface drawn before the holder still refuses the pan it lost.
     widget_id touch_capture = 0;
 };
-
-/// Records the pointer position and the button flags one mouse event leaves
-/// behind.
-void record_context_mouse(context_state &state, const SDL_Event &event);
-
-/// Records the queued keystrokes, the committed text and the composition still
-/// in flight for an editor.
-void record_context_text(context_state &state, const SDL_Event &event);
-
-/// Folds one finger into the touch model and mirrors the primary finger as
-/// pointer state, so a single finger drives exactly one surface.
-void record_context_touch(context_state &state, const SDL_Event &event);
-
-/// Resets the frame's input fields and fills them from the events queued since
-/// the last frame; the caller still starts the draw list afterwards.
-void assemble_context_frame(context_state &state, touch_gesture &gestures);
-
-/// Starts or stops the platform text input and moves its candidate rectangle to
-/// the focused field, so the input method follows the caret.
-void sync_context_text_input(context_state &state);
 } // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_CONTEXT_STATE_H

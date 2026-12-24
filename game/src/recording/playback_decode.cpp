@@ -73,6 +73,16 @@ void push_result(const std::shared_ptr<voice_decode_sink> &sink,
 
 /// Decodes one recorded voice; a seek result keeps only the part from the
 /// target on. Runs on a worker thread.
+/// @param sink Read-only std::shared_ptr<voice_decode_sink> borrowed for the
+/// call.
+/// @param event Count or index used by event.
+/// @param path Game-form path using forward slashes.
+/// @param epoch Count or index used by epoch.
+/// @param for_seek True to enable for seek; false to leave it off.
+/// @param offset_ms Count or index used by offset ms.
+/// @param history True to enable history; false to leave it off.
+/// @param utterance Count or index used by utterance.
+/// @throws std::bad_alloc when allocating, formatting or logging.
 void run_voice_job(const std::shared_ptr<voice_decode_sink> &sink,
                    std::size_t event, const std::string &path,
                    std::uint64_t epoch, bool for_seek, std::uint64_t offset_ms,
@@ -119,12 +129,11 @@ void run_voice_job(const std::shared_ptr<voice_decode_sink> &sink,
 }
 } // namespace
 
-bool submit_voice_decode(engine::core::task_pool &workers,
-                         const std::shared_ptr<voice_decode_sink> &sink,
-                         std::size_t event, std::uint64_t epoch,
-                         std::string path, bool for_seek,
-                         std::uint64_t offset_ms, bool history,
-                         std::uint32_t utterance) {
+bool playback_decode::submit_voice_decode(
+    engine::core::task_pool &workers,
+    const std::shared_ptr<voice_decode_sink> &sink, std::size_t event,
+    std::uint64_t epoch, std::string path, bool for_seek,
+    std::uint64_t offset_ms, bool history, std::uint32_t utterance) {
     return workers.submit({
         .work =
             [sink, event, path = std::move(path), epoch, for_seek, offset_ms,

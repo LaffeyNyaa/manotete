@@ -101,8 +101,8 @@ float loudness_gain(const float *samples, std::size_t count) {
                                                static_cast<double>(count));
 }
 
-clip from_pcm16(const std::int16_t *samples, std::size_t frame_count,
-                int sample_rate) {
+clip audio::from_pcm16(const std::int16_t *samples, std::size_t frame_count,
+                       int sample_rate) {
     if (samples == nullptr || frame_count == 0 || sample_rate <= 0) {
         throw std::runtime_error("invalid pcm16 clip");
     }
@@ -121,7 +121,8 @@ clip from_pcm16(const std::int16_t *samples, std::size_t frame_count,
     return result;
 }
 
-void to_pcm16(const float *samples, std::size_t count, std::int16_t *out) {
+void audio::to_pcm16(const float *samples, std::size_t count,
+                     std::int16_t *out) {
     if (samples == nullptr || out == nullptr) {
         return;
     }
@@ -135,7 +136,7 @@ void to_pcm16(const float *samples, std::size_t count, std::int16_t *out) {
     });
 }
 
-std::vector<std::int16_t> to_pcm16(const clip &source) {
+std::vector<std::int16_t> audio::to_pcm16(const clip &source) {
     std::vector<std::int16_t> result(source.samples.size());
     to_pcm16(source.samples.data(), source.samples.size(), result.data());
     return result;

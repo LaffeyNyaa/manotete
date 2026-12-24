@@ -8,12 +8,8 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-using manotete::engine::platform::file::exists;
+using manotete::engine::platform::file::file_io;
 using manotete::engine::platform::file::join;
-using manotete::engine::platform::file::make_dir;
-using manotete::engine::platform::file::native_path;
-using manotete::engine::platform::file::remove_tree;
-using manotete::engine::platform::file::write_text;
 } // namespace
 
 TEST_CASE("file trees and native paths", "[file]") {
@@ -26,12 +22,12 @@ TEST_CASE("file trees and native paths", "[file]") {
         const auto deep_file =
             join({.directory = root, .name = "branch/leaf/deep.txt"});
 
-        REQUIRE(make_dir(join({root, "branch/leaf"})));
-        REQUIRE(write_text(join({root, "top.txt"}), "top"));
-        REQUIRE(write_text(deep_file, "deep"));
-        REQUIRE(remove_tree(root));
-        REQUIRE_FALSE(exists(deep_file));
-        REQUIRE_FALSE(exists(root));
+        REQUIRE(file_io::make_dir(join({root, "branch/leaf"})));
+        REQUIRE(file_io::write_text(join({root, "top.txt"}), "top"));
+        REQUIRE(file_io::write_text(deep_file, "deep"));
+        REQUIRE(file_io::remove_tree(root));
+        REQUIRE_FALSE(file_io::exists(deep_file));
+        REQUIRE_FALSE(file_io::exists(root));
     }
 
     SECTION("native path resolves Chinese file names") {
@@ -40,11 +36,11 @@ TEST_CASE("file trees and native paths", "[file]") {
             .name = join({.directory = "中文目录", .name = "中文文件.txt"}),
         });
 
-        REQUIRE(make_dir(join({directory, "中文目录"})));
-        REQUIRE(write_text(path, "content"));
-        const std::filesystem::path native = native_path(path);
+        REQUIRE(file_io::make_dir(join({directory, "中文目录"})));
+        REQUIRE(file_io::write_text(path, "content"));
+        const std::filesystem::path native = file_io::native_path(path);
         REQUIRE(std::filesystem::exists(native));
-        REQUIRE(native.filename() == native_path("中文文件.txt"));
+        REQUIRE(native.filename() == file_io::native_path("中文文件.txt"));
         std::ifstream stream(native);
         std::string text;
         stream >> text;

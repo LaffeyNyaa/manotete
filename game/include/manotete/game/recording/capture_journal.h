@@ -12,7 +12,6 @@
 #include "manotete/game/recording/manifest.h"
 
 namespace manotete::game::recording::recorder_detail {
-/// One finished voice clip waiting for its journal line.
 struct encoded_voice {
     /// Completion time that keeps the journal monotonic; the clip keeps its own
     /// first-chunk time in the event.
@@ -51,9 +50,11 @@ class capture_journal {
     capture_journal &operator=(capture_journal &&) = delete;
 
     /// Queues background work; false when the pool cannot queue it.
+    /// @throws std::bad_alloc when queueing the job allocates.
     bool submit(std::function<void()> work);
 
     /// Queues one character definition; the lines keep capture order.
+    /// @throws std::bad_alloc when queueing the definition allocates.
     void append_character(character_definition value);
 
     /// Buffers a captured event, timestamped monotonically by the journal.
@@ -63,7 +64,10 @@ class capture_journal {
     /// not start the playable duration of an otherwise silent session.
     void push_seed(event value);
 
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
     void push_voice(encoded_voice value);
+
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
 
     /// Collects worker results and flushes buffered events when due.
     void update(std::uint64_t now_ticks);
@@ -77,6 +81,7 @@ class capture_journal {
     [[nodiscard]] bool finished() const;
 
     /// Waits up to `timeout` for the save; false when it is still running.
+    /// @throws std::system_error when waiting on the journal mutex fails.
     [[nodiscard]] bool wait_finished(std::chrono::milliseconds timeout) const;
 
   private:

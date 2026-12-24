@@ -12,10 +12,11 @@
 namespace {
 using manotete::game::net::hash_size;
 using manotete::game::net::server_need_grace_ms;
+using manotete::game::net::server_peer;
 using manotete::game::net::server_sent_transfer;
 using manotete::game::net::server_state_change_interval_ms;
 using manotete::game::net::server_upload_budget_bytes;
-using manotete::game::net::state_change_due;
+
 using manotete::game::net::transfer_recent_match;
 using manotete::game::net::upload_budget_fits;
 
@@ -62,13 +63,13 @@ TEST_CASE("the resident server bounds uploads, needs and state changes",
     }
 
     SECTION("one peer publishes at most one room-state change per interval") {
-        std::uint64_t last = 0;
-        REQUIRE(state_change_due(last, 1000));
-        REQUIRE_FALSE(state_change_due(last, 1000));
+        server_peer peer;
+        REQUIRE(peer.state_change_due(1000));
+        REQUIRE_FALSE(peer.state_change_due(1000));
 
         REQUIRE_FALSE(
-            state_change_due(last, 1000 + server_state_change_interval_ms - 1));
+            peer.state_change_due(1000 + server_state_change_interval_ms - 1));
 
-        REQUIRE(state_change_due(last, 1000 + server_state_change_interval_ms));
+        REQUIRE(peer.state_change_due(1000 + server_state_change_interval_ms));
     }
 }

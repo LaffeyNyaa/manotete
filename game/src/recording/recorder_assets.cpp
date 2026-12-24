@@ -40,8 +40,6 @@ std::string parent_directory_of(const std::string &path) {
     return slash == std::string::npos ? std::string() : path.substr(0, slash);
 }
 
-/// A missing source only degrades the recording, so it is never reported as a
-/// file failure that would open the shared error dialog.
 void warn_missing(const std::string &rel) {
     const std::string reason = localized(keys::scriptErrorAsset);
 
@@ -49,31 +47,23 @@ void warn_missing(const std::string &rel) {
                               reason.c_str());
 }
 
-void warn_copy_failed(const std::string &rel) {
-    const std::string detail = SDL_GetError();
-
-    engine::core::log_warning(keys::logFileCopyFailed, rel.c_str(),
-                              detail.c_str());
-}
-
-/// The asset-relative path the resource store registered for each local path,
-/// built once per recording so every lookup costs a hash instead of a scan.
 struct asset_index {
     explicit asset_index(const net::session &session) {
-        if (session.resources == nullptr) {
+        if (session.context().resources == nullptr) {
             return;
         }
 
-        rel_by_path.reserve(session.resources->entries().size() +
-                            session.owned.size());
+        rel_by_path.reserve(session.context().resources->entries().size() +
+                            session.context().owned.size());
 
-        for (const net::resource_entry &entry : session.resources->entries()) {
+        for (const net::resource_entry &entry :
+             session.context().resources->entries()) {
             if (entry.available && !entry.rel.empty()) {
                 rel_by_path.emplace(entry.path, entry.rel);
             }
         }
 
-        for (const net::owned_resource &owned : session.owned) {
+        for (const net::owned_resource &owned : session.context().owned) {
             if (!owned.rel.empty()) {
                 rel_by_path.emplace(owned.path, owned.rel);
             }
@@ -88,8 +78,6 @@ struct asset_index {
     std::unordered_map<std::string, std::string> rel_by_path;
 };
 
-/// The asset-relative path the resource store registered for a local path;
-/// empty when the path never passed through the store.
 std::string stored_rel(const asset_index &index, const std::string &path) {
     if (path.empty()) {
         return {};
@@ -100,104 +88,117 @@ std::string stored_rel(const asset_index &index, const std::string &path) {
     return rel != nullptr ? *rel : std::string{};
 }
 
-void add_copy(std::vector<asset_copy> &copies,
-              std::unordered_set<std::string> &stored,
-              const std::string &source, const std::string &rel) {
-    if (source.empty() || rel.empty()) {
-        return;
+struct recorder_assets_io {
+    static void warn_copy_failed(const std::string &rel) {
+        const std::string detail = SDL_GetError();
+
+        engine::core::log_warning(keys::logFileCopyFailed, rel.c_str(),
+                                  detail.c_str());
     }
 
-    if (!stored.insert(rel).second) {
-        return;
+    static void add_copy(std::vector<asset_copy> &copies,
+                         std::unordered_set<std::string> &stored,
+                         const std::string &source, const std::string &rel) {
+        if (source.empty() || rel.empty()) {
+            return;
+        }
+
+        if (!stored.insert(rel).second) {
+            return;
+        }
+
+        copies.push_back(asset_copy{.source = source, .rel = rel});
     }
 
-    copies.push_back(asset_copy{.source = source, .rel = rel});
-}
-
-/// Stores one map asset under its store path, or under a name derived from the
-/// map id and the source file name when the store does not know it.
-std::string add_map_asset(const asset_index &index, const std::string &map_id,
-                          const std::string &source,
-                          std::vector<asset_copy> &copies,
-                          std::unordered_set<std::string> &stored) {
-    if (source.empty()) {
-        return {};
-    }
-
-    std::string rel = stored_rel(index, source);
-
-    if (rel.empty()) {
-        const std::string name = file_name_of(source);
-
-        if (name.empty() || map_id.empty()) {
+    static std::string add_map_asset(const asset_index &index,
+                                     const std::string &map_id,
+                                     const std::string &source,
+                                     std::vector<asset_copy> &copies,
+                                     std::unordered_set<std::string> &stored) {
+        if (source.empty()) {
             return {};
         }
 
-        rel = "maps/" + map_id + "/" + name;
+        std::string rel = stored_rel(index, source);
+
+        if (rel.empty()) {
+            const std::string name = file_name_of(source);
+
+            if (name.empty() || map_id.empty()) {
+                return {};
+            }
+
+            rel = "maps/" + map_id + "/" + name;
+        }
+
+        add_copy(copies, stored, source, rel);
+        return rel;
     }
 
-    add_copy(copies, stored, source, rel);
-    return rel;
-}
+    static void make_directories(const std::string &directory) {
+        if (directory.empty()) {
+            return;
+        }
 
-void make_directories(const std::string &directory) {
-    if (directory.empty()) {
-        return;
+        std::error_code code;
+
+        std::filesystem::create_directories(
+            engine::platform::file::file_io::native_path(directory), code);
     }
-
-    std::error_code code;
-
-    std::filesystem::create_directories(
-        engine::platform::file::native_path(directory), code);
-}
+};
 } // namespace
 
 net::message_room_state initial_room_state(const net::session &session) {
     net::message_room_state snapshot{};
 
-    net::wire_copy(snapshot.room_name, session.room_name);
-    net::wire_copy(snapshot.map_id, session.map_id);
-    net::wire_copy(snapshot.map_name, session.map_name);
+    net::wire_copy(snapshot.room_name, session.room().room_name);
+    net::wire_copy(snapshot.map_id, session.room().map_id);
+    net::wire_copy(snapshot.map_name, session.room().map_name);
 
-    snapshot.capacity = session.capacity;
-    snapshot.voice_synthesis = session.voice_synthesis ? 1 : 0;
-    snapshot.voice_translation = session.voice_translation ? 1 : 0;
+    snapshot.capacity = session.room().capacity;
+    snapshot.voice_synthesis = session.room().voice_synthesis ? 1 : 0;
+    snapshot.voice_translation = session.room().voice_translation ? 1 : 0;
 
-    snapshot.voice_online =
-        session.voice_synthesis && session.voice_backend.tts_online ? 1 : 0;
+    snapshot.voice_online = session.room().voice_synthesis &&
+                                    session.context().voice_backend.tts_online
+                                ? 1
+                                : 0;
 
-    snapshot.mt_online =
-        session.voice_translation && session.voice_backend.mt_online ? 1 : 0;
+    snapshot.mt_online = session.room().voice_translation &&
+                                 session.context().voice_backend.mt_online
+                             ? 1
+                             : 0;
 
-    const bool fish_online = session.voice_synthesis &&
-                             session.voice_backend.tts_online &&
-                             session.voice_backend.online.tts_provider ==
-                                 engine::online::fishaudio_provider_id;
+    const bool fish_online =
+        session.room().voice_synthesis &&
+        session.context().voice_backend.tts_online &&
+        session.context().voice_backend.online.tts_provider ==
+            engine::online::fishaudio_provider_id;
 
     const auto fish_flag = static_cast<std::uint8_t>(fish_online ? 1 : 0);
 
     // A joined client never receives the host's provider config, so only the
     // room snapshots tell it whether the room speaks through Fish.
-    snapshot.voice_fish = session.room_state_seen
-                              ? session.last_room_state.voice_fish
+    snapshot.voice_fish = session.context().room_state_seen
+                              ? session.context().last_room_state.voice_fish
                               : fish_flag;
 
     const bool tone_online =
-        session.voice_synthesis &&
+        session.room().voice_synthesis &&
         assets::tts_supports_tone({
-            .provider = session.voice_backend.online.tts_provider,
-            .model = session.voice_backend.online.tts_model,
+            .provider = session.context().voice_backend.online.tts_provider,
+            .model = session.context().voice_backend.online.tts_model,
         });
 
     const auto tone_flag = static_cast<std::uint8_t>(tone_online ? 1 : 0);
 
     // A joined client never receives the host's provider config, so only the
     // room snapshots tell it the backend's delivery capability.
-    snapshot.voice_tone = session.room_state_seen
-                              ? session.last_room_state.voice_tone
+    snapshot.voice_tone = session.context().room_state_seen
+                              ? session.context().last_room_state.voice_tone
                               : tone_flag;
 
-    for (const play::player &member : session.players) {
+    for (const play::player &member : session.room().players) {
         if (snapshot.count >= net::max_players) {
             break;
         }
@@ -210,10 +211,10 @@ net::message_room_state initial_room_state(const net::session &session) {
 
 map_assets build_map_assets(const net::session &session) {
     map_assets result;
-    const play::map &room_map = session.map;
+    const play::map &room_map = session.room().map;
 
     const std::string map_id =
-        room_map.id.empty() ? session.map_id : room_map.id;
+        room_map.id.empty() ? session.room().map_id : room_map.id;
 
     const asset_index index(session);
     std::unordered_set<std::string> stored;
@@ -221,11 +222,14 @@ map_assets build_map_assets(const net::session &session) {
     map_definition &definition = result.definition;
 
     definition.id = map_id;
-    definition.name = room_map.name.empty() ? session.map_name : room_map.name;
+
+    definition.name =
+        room_map.name.empty() ? session.room().map_name : room_map.name;
+
     definition.spawn_scene = room_map.spawn_scene;
 
-    definition.thumbnail =
-        add_map_asset(index, map_id, room_map.thumbnail, result.copies, stored);
+    definition.thumbnail = recorder_assets_io::add_map_asset(
+        index, map_id, room_map.thumbnail, result.copies, stored);
 
     definition.scenes.reserve(room_map.scenes.size());
 
@@ -233,8 +237,8 @@ map_assets build_map_assets(const net::session &session) {
         scene_definition scene;
         scene.name = source.name;
 
-        scene.image =
-            add_map_asset(index, map_id, source.image, result.copies, stored);
+        scene.image = recorder_assets_io::add_map_asset(
+            index, map_id, source.image, result.copies, stored);
 
         scene.position = source.position;
         scene.yaw = source.yaw;
@@ -251,8 +255,8 @@ map_assets build_map_assets(const net::session &session) {
         music.id = source.id;
         music.name = source.name;
 
-        music.rel =
-            add_map_asset(index, map_id, source.path, result.copies, stored);
+        music.rel = recorder_assets_io::add_map_asset(
+            index, map_id, source.path, result.copies, stored);
 
         music.gain = source.gain;
         music.global = source.global;
@@ -261,12 +265,12 @@ map_assets build_map_assets(const net::session &session) {
 
     if (!map_id.empty()) {
         const std::string rel = "maps/" + map_id + "/map.json";
-        const std::string source(net::resource_path(session, 0, rel));
+        const std::string source(session.resource_path(0, rel));
 
         if (source.empty()) {
             warn_missing(rel);
         } else {
-            add_copy(result.copies, stored, source, rel);
+            recorder_assets_io::add_copy(result.copies, stored, source, rel);
         }
     }
 
@@ -297,7 +301,8 @@ character_assets build_character_assets(const net::session &session,
                                  : "characters/" + character.id + "/" +
                                        file_name_of(source.path);
 
-            add_copy(result.copies, stored, source.path, expression.rel);
+            recorder_assets_io::add_copy(result.copies, stored, source.path,
+                                         expression.rel);
         }
 
         definition.expressions.push_back(std::move(expression));
@@ -309,16 +314,17 @@ character_assets build_character_assets(const net::session &session,
                                     : "characters/" + character.id + "/" +
                                           file_name_of(character.voice);
 
-        add_copy(result.copies, stored, character.voice, rel);
+        recorder_assets_io::add_copy(result.copies, stored, character.voice,
+                                     rel);
     }
 
     const std::string rel = "characters/" + character.id + "/character.json";
-    const std::string source(net::resource_path(session, owner, rel));
+    const std::string source(session.resource_path(owner, rel));
 
     if (source.empty()) {
         warn_missing(rel);
     } else {
-        add_copy(result.copies, stored, source, rel);
+        recorder_assets_io::add_copy(result.copies, stored, source, rel);
     }
 
     return result;
@@ -330,22 +336,24 @@ void copy_asset(const std::string &recording_directory,
         return;
     }
 
-    if (!engine::platform::archive::safe_relative(copy.rel)) {
+    if (!engine::platform::archive::archive_io::safe_relative(copy.rel)) {
         warn_missing(copy.rel);
         return;
     }
 
-    if (!file::exists(copy.source)) {
+    if (!file::file_io::exists(copy.source)) {
         warn_missing(copy.rel);
         return;
     }
 
-    const std::string target = asset_path(recording_directory, copy.rel);
+    const std::string target =
+        definition::asset_path(recording_directory, copy.rel);
 
-    make_directories(parent_directory_of(target));
+    recorder_assets_io::make_directories(parent_directory_of(target));
 
-    if (!file::copy_stream({.source = copy.source, .destination = target})) {
-        warn_copy_failed(copy.rel);
+    if (!file::file_io::copy_stream(
+            {.source = copy.source, .destination = target})) {
+        recorder_assets_io::warn_copy_failed(copy.rel);
     }
 }
 } // namespace manotete::game::recording::recorder_detail

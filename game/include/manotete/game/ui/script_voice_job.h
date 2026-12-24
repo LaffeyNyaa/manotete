@@ -88,12 +88,14 @@ enum class phase : std::uint8_t {
     Encode,
 };
 
-void set_phase(job_manager &state, phase value);
-
 std::string_view phase_key(phase value);
 
-/// Runs one synthesis entirely on a worker; never touches shared game data.
-void run_job(job_manager &state, voice_job &job);
+struct script_voice_job_helpers {
+    static void set_phase(job_manager &state, phase value);
+
+    /// Runs one synthesis entirely on a worker; never touches shared game data.
+    static void run_job(job_manager &state, voice_job &job);
+};
 } // namespace manotete::game::ui::script_voice
 
 #endif // MANOTETE_GAME_UI_SCRIPT_VOICE_JOB_H

@@ -12,10 +12,10 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
+using manotete::engine::platform::file::file_io;
 using manotete::engine::platform::file::join;
-using manotete::engine::platform::file::make_dir;
-using manotete::game::data::export_map;
-using manotete::game::data::import_map;
+using manotete::game::data::package_ops;
+
 using manotete::game::data::map;
 using manotete::game::data::store;
 using manotete::tests::temp_dir;
@@ -52,7 +52,7 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
         const std::string map_dir =
             join({.directory = temp.path(), .name = "maps/m_1"});
 
-        make_dir(map_dir);
+        file_io::make_dir(map_dir);
 
         write_file(join({.directory = map_dir, .name = "map.json"}),
                    R"({"id":"m_1","name":"旧地图","scenes":[{"name":"教室"},)"
@@ -74,12 +74,15 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
             store source(source_temp.path());
             map &level = echo_map(source);
             std::ignore = source.map_save(level);
-            REQUIRE(export_map(source, level, package_path).ok);
+            REQUIRE(package_ops::export_map(source, level, package_path).ok);
         }
 
         store target(target_temp.path());
         std::string imported_id;
-        REQUIRE(import_map(target, package_path, false, imported_id).ok);
+
+        REQUIRE(
+            package_ops::import_map(target, package_path, false, imported_id)
+                .ok);
 
         const std::size_t index =
             target.map_reload(imported_id).value_or(SIZE_MAX);

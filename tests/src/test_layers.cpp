@@ -21,7 +21,7 @@ std::size_t count_kind(play_layer_kind kind) {
         }));
 }
 
-std::size_t count_kind_open(const ui::play_state &state, play_layer_kind kind) {
+std::size_t count_kind_open(const ui::play_view &state, play_layer_kind kind) {
     return static_cast<std::size_t>(std::ranges::count_if(
         play::play_layer_rules,
         [&state, kind](const play::play_layer_rule &rule) {
@@ -29,7 +29,7 @@ std::size_t count_kind_open(const ui::play_state &state, play_layer_kind kind) {
         }));
 }
 
-std::size_t count_kind_visible(const ui::play_state &state,
+std::size_t count_kind_visible(const ui::play_view &state,
                                play_layer_kind kind) {
     return static_cast<std::size_t>(std::ranges::count_if(
         play::play_layer_rules,
@@ -39,7 +39,7 @@ std::size_t count_kind_visible(const ui::play_state &state,
 }
 
 /// The rule registered for one open flag, however the table is ordered.
-const play::play_layer_rule &find_rule(bool ui::play_state::*open) {
+const play::play_layer_rule &find_rule(bool (ui::play_view::*open)() const) {
     const auto found = std::ranges::find_if(
         play::play_layer_rules, [open](const play::play_layer_rule &rule) {
             return rule.open == open;
@@ -69,7 +69,7 @@ TEST_CASE("the play layer table drives its open, visible and kind queries",
     }
 
     SECTION("an open flag reads through the rule it belongs to") {
-        ui::play_state state;
+        ui::play_view state;
 
         REQUIRE_FALSE(play::any_play_layer_open(state));
         REQUIRE_FALSE(play::any_play_layer_visible(state));
@@ -79,13 +79,13 @@ TEST_CASE("the play layer table drives its open, visible and kind queries",
             REQUIRE_FALSE(play::play_layer_visible(state, rule));
         }
 
-        state.history_open = true;
+        state.history_open() = true;
 
         const play::play_layer_rule &history =
-            find_rule(&ui::play_state::history_open);
+            find_rule(&ui::play_view::history_open);
 
         const play::play_layer_rule &server =
-            find_rule(&ui::play_state::server_open);
+            find_rule(&ui::play_view::server_open);
 
         REQUIRE(play::play_layer_open(state, history));
         REQUIRE_FALSE(play::play_layer_open(state, server));
@@ -97,29 +97,29 @@ TEST_CASE("the play layer table drives its open, visible and kind queries",
     }
 
     SECTION("a layer fading out stays visible after its flag clears") {
-        ui::play_state state;
-        state.history_open = true;
-        state.history.current = 1.0F;
-        state.history_open = false;
-        state.history.current = 0.4F;
+        ui::play_view state;
+        state.history_open() = true;
+        state.history().current = 1.0F;
+        state.history_open() = false;
+        state.history().current = 0.4F;
 
         const play::play_layer_rule &history =
-            find_rule(&ui::play_state::history_open);
+            find_rule(&ui::play_view::history_open);
 
         REQUIRE_FALSE(play::play_layer_open(state, history));
         REQUIRE(play::play_layer_visible(state, history));
         REQUIRE_FALSE(play::any_play_layer_open(state));
         REQUIRE(play::any_play_layer_visible(state));
 
-        state.history.current = 0.0F;
+        state.history().current = 0.0F;
 
         REQUIRE_FALSE(play::play_layer_visible(state, history));
         REQUIRE_FALSE(play::any_play_layer_visible(state));
     }
 
     SECTION("one menu flag lights every menu rule because they share a fade") {
-        ui::play_state state;
-        state.move_menu_open = true;
+        ui::play_view state;
+        state.move_menu_open() = true;
 
         REQUIRE(count_kind_open(state, play_layer_kind::Menu) == 1);
         // Only the open flag shows yet: the shared fade carries the other five
@@ -129,8 +129,8 @@ TEST_CASE("the play layer table drives its open, visible and kind queries",
         REQUIRE(play::any_play_layer_open(state, play_layer_kind::Menu));
         REQUIRE_FALSE(play::any_play_layer_open(state, play_layer_kind::Panel));
 
-        state.move_menu_open = false;
-        state.menus.current = 1.0F;
+        state.move_menu_open() = false;
+        state.menus().current = 1.0F;
 
         REQUIRE(count_kind_open(state, play_layer_kind::Menu) == 0);
         REQUIRE(count_kind_visible(state, play_layer_kind::Menu) == 6);

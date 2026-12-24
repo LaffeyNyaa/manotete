@@ -7,10 +7,21 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/assets/cache.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/play/stage_motion.h"
+#include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/play_view.h"
+
+namespace manotete::game::ui {
+namespace {
+struct stage_sprite_layout_local {
+    static bool resolve_texture_image(core::game &game,
+                                      engine::gpu::texture_id texture_id,
+                                      stage_image &stage_image);
+};
+} // namespace
+} // namespace manotete::game::ui
 
 namespace manotete::game::ui {
 namespace {
@@ -26,8 +37,8 @@ bool stage_image_ready(const stage_image &image) {
            image.height > 0.0F;
 }
 
-bool resolve_texture_image(core::state &game, engine::gpu::texture_id texture,
-                           stage_image &image) {
+bool stage_sprite_layout_local::resolve_texture_image(
+    core::game &game, engine::gpu::texture_id texture, stage_image &image) {
     if (texture == engine::gpu::texture_none) {
         image = {};
         return false;
@@ -37,7 +48,7 @@ bool resolve_texture_image(core::state &game, engine::gpu::texture_id texture,
         return stage_image_ready(image);
     }
 
-    const std::pair<int, int> size = game.gpu->texture_size(texture);
+    const std::pair<int, int> size = game.gpu()->texture_size(texture);
 
     if (size.first <= 0 || size.second <= 0) {
         image = {};
@@ -55,12 +66,19 @@ bool resolve_texture_image(core::state &game, engine::gpu::texture_id texture,
 
 /// The ratio a sprite box is sized by; a side with no size yet counts as
 /// square, since nothing of it reaches the screen.
+/// @param width Width in logical pixels.
+/// @param height Height in logical pixels.
+/// @return Computed value in the units of the surrounding layout.
 float face_aspect(float width, float height) {
     return height <= 0.0F ? 1.0F : width / height;
 }
 
 /// A sprite's box is already sized by its own texture, so the blend crops
 /// nothing inside it and passes no ratio to crop by.
+/// @param viewport Read-only engine::ui::rect borrowed for the call.
+/// @param fit Read-only sprite_fit borrowed for the call.
+/// @param humanoid True to enable humanoid; false to leave it off.
+/// @param texture Borrowed engine::gpu::texture_id supplied by the caller.
 engine::ui::image_face sprite_face(const engine::ui::rect &viewport,
                                    const sprite_fit &fit, bool humanoid,
                                    engine::gpu::texture_id texture) {
@@ -107,9 +125,9 @@ engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
     };
 }
 
-void stage_sprite_change(engine::ui::draw_list *draw,
-                         const engine::ui::rect &viewport,
-                         const stage_sprite_pair &sprites) {
+void stage_sprite_layout_helpers::stage_sprite_change(
+    engine::ui::draw_list *draw, const engine::ui::rect &viewport,
+    const stage_sprite_pair &sprites) {
     const bool has_previous = sprites.previous != engine::gpu::texture_none;
     const bool has_current = sprites.current != engine::gpu::texture_none;
 
@@ -145,30 +163,35 @@ void stage_sprite_change(engine::ui::draw_list *draw,
         style, sprites.fade);
 }
 
-bool resolve_stage_image(core::state &game, std::string_view path,
-                         stage_image &image) {
-    if (path.empty() || game.assets == nullptr || game.gpu == nullptr) {
+bool ui::editor_host::resolve_stage_image(std::string_view path,
+                                          stage_image &image) const {
+    core::game &game = owner();
+
+    if (path.empty() || game.assets() == nullptr || game.gpu() == nullptr) {
         image = {};
         return false;
     }
 
-    return resolve_texture_image(game, game.assets->texture(path), image);
+    return stage_sprite_layout_local::resolve_texture_image(
+        game, game.assets()->texture(path), image);
 }
 
-bool resolve_editor_stage_image(core::state &game, std::string_view path,
-                                stage_image &image) {
-    if (path.empty() || game.assets == nullptr || game.gpu == nullptr) {
+bool ui::editor_host::resolve_editor_stage_image(std::string_view path,
+                                                 stage_image &image) const {
+    core::game &game = owner();
+
+    if (path.empty() || game.assets() == nullptr || game.gpu() == nullptr) {
         image = {};
         return false;
     }
 
-    return resolve_texture_image(game, editor::resolve_texture(game, path),
-                                 image);
+    return stage_sprite_layout_local::resolve_texture_image(
+        game, game.resolve_texture(path), image);
 }
 
-void draw_stage_background(engine::ui::draw_list *draw,
-                           const engine::ui::rect &viewport,
-                           const stage_image &background) {
+void stage_sprite_layout_helpers::draw_stage_background(
+    engine::ui::draw_list *draw, const engine::ui::rect &viewport,
+    const stage_image &background) {
     if (!stage_image_ready(background)) {
         return;
     }

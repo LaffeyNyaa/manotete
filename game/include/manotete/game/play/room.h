@@ -15,7 +15,6 @@
 #include "manotete/game/net/protocol.h"
 
 namespace manotete::game::play {
-/// One expression of a runtime character.
 struct expression {
     std::string name;
     std::string rel;
@@ -25,8 +24,6 @@ struct expression {
     bool non_humanoid = false;
 };
 
-/// One canned utterance of a runtime character: the menu label, the speech
-/// content, and the preset voice's relative and resolved paths.
 struct preset {
     std::string name;
     std::string text;
@@ -34,7 +31,6 @@ struct preset {
     std::string voice;
 };
 
-/// A character as the room runtime sees it.
 struct character {
     std::string id;
     std::string name;
@@ -56,7 +52,6 @@ struct character {
     bool loaded = false;
 };
 
-/// One music track of the runtime map.
 struct music {
     std::string id;
     std::string name;
@@ -70,7 +65,6 @@ struct music {
     bool global = false;
 };
 
-/// One scene of the runtime map.
 struct scene {
     std::string name;
     std::string image;
@@ -81,7 +75,6 @@ struct scene {
     std::string music_id;
 };
 
-/// The runtime map of a room or a recording.
 struct map {
     std::string id;
     std::string name;
@@ -94,7 +87,6 @@ struct map {
     std::vector<music> musics;
 };
 
-/// One player of the room, including its animated sprite state.
 struct player {
     net::message_player info{};
     struct character character;
@@ -162,7 +154,6 @@ struct shown {
     std::optional<std::int32_t> self_scene;
 };
 
-/// The voice work stage of one utterance.
 struct voice_status {
     std::uint32_t speaker = 0;
     std::optional<std::int32_t> scene;
@@ -262,6 +253,11 @@ standing_adopted(const net::message_player &companion, std::uint32_t adopt);
 
 /// Every piece of room state the play screen draws, independent of how the
 /// room is fed: a live network session or a recording playback.
+struct room_member_lists {
+    std::span<const player> previous;
+    std::span<const player> updated;
+};
+
 struct room {
     std::string room_name;
     std::string map_id;
@@ -269,7 +265,6 @@ struct room {
     std::uint32_t capacity = 0;
     std::uint32_t self_id = 0;
 
-    /// The local player watches without playing a character.
     bool observer = false;
 
     /// Host-authoritative global playlist ordinal, shared by live and replay
@@ -330,7 +325,6 @@ struct room {
     bool dialog_active = false;
     bool dialog_voice = false;
 
-    /// Whether the utterance in the dialog came from a computer player.
     bool dialog_bot = false;
 
     /// Whether the utterance's voice came from a character preset instead of
@@ -372,6 +366,53 @@ struct room {
 
     [[nodiscard]] std::size_t group_size(std::uint32_t key) const;
     [[nodiscard]] std::uint32_t cooldown_remaining(std::uint64_t now_ms) const;
+
+    // Room state transitions and presentation updates.
+    static void push_notice(room &target, std::string text);
+
+    static void presence_notice(room &target, const net::message_player &info,
+                                std::string_view key, bool character);
+
+    static void speech_notice(room &target, std::string_view name,
+                              std::string_view text);
+
+    static void emit_room_notices(room &target,
+                                  const room_member_lists &members,
+                                  std::optional<std::int32_t> local_scene);
+
+    static std::vector<player>
+    apply_room_state(room &target, const net::message_room_state &state,
+                     bool playing);
+
+    static void handle_chat(room &target, std::uint32_t speaker,
+                            std::string_view text, std::uint32_t utterance = 0,
+                            bool preset_voiced = false);
+
+    static void handle_broadcast(room &target, std::string_view text);
+
+    static void apply_script_state(room &target, bool active,
+                                   std::string_view name,
+                                   std::uint32_t total_lines);
+
+    static void apply_script_line(room &target, const script_line &line);
+
+    static void restore_history(room &target,
+                                const net::message_history_line *lines,
+                                std::size_t count);
+
+    static void update_sprite_targets(room &target);
+    static void update_animations(room &target, float delta);
+
+    static void append_history(room &target, const player &speaker,
+                               std::string_view text, bool distant,
+                               std::uint32_t utterance, bool preset_voiced);
+
+    static void bump_history_revision(room &target);
+    static void push_history_entry(room &target, history_line entry);
+
+    static void update_member_notice(room &target, const player &speaker,
+                                     std::span<const player> members,
+                                     std::optional<std::int32_t> local_scene);
 };
 } // namespace manotete::game::play
 

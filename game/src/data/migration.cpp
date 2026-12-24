@@ -16,6 +16,38 @@
 
 namespace manotete::game::data {
 namespace {
+struct transaction;
+struct folder_moves;
+
+struct migration_io {
+    static std::string unique_name(std::vector<std::string> &taken,
+                                   const std::string &base);
+
+    template <typename entity>
+    static bool stage_folder_moves(store &data, transaction &journal,
+                                   folder_moves &folders,
+                                   const std::vector<entity> &items,
+                                   const std::vector<std::string> &desired,
+                                   const std::string &category);
+
+    template <typename entity, typename renamer>
+    static bool apply_renames(std::vector<entity> &items,
+                              const std::vector<std::string> &desired,
+                              renamer rename);
+
+    static bool rename_character(store &data, character &item,
+                                 const std::string &desired);
+
+    static bool rename_map(store &data, map &item, const std::string &desired);
+
+    static bool rename_script(store &data, script_document &item,
+                              const std::string &desired,
+                              const std::vector<id_pair> &characters,
+                              const std::vector<id_pair> &maps);
+};
+} // namespace
+
+namespace {
 bool folded_taken(const std::vector<std::string> &taken,
                   const std::string &folded) {
     return std::ranges::find(taken, folded) != taken.end();
@@ -33,13 +65,13 @@ std::string suffixed(const std::string &base, const std::string &tail) {
     return candidate;
 }
 
-std::string unique_name(std::vector<std::string> &taken,
-                        const std::string &desired) {
-    std::string candidate = desired;
+std::string migration_io::unique_name(std::vector<std::string> &taken,
+                                      const std::string &base) {
+    std::string candidate = base;
 
     for (std::size_t suffix = 2; folded_taken(taken, name_folded(candidate));
          ++suffix) {
-        candidate = suffixed(desired, " " + std::to_string(suffix));
+        candidate = suffixed(base, " " + std::to_string(suffix));
     }
 
     taken.push_back(name_folded(candidate));
@@ -53,9 +85,9 @@ struct folder_moves {
         entry item;
         item.from = from;
         item.to = to;
-        item.temporary = engine::platform::file::temp_path(from);
+        item.temporary = engine::platform::file::file_io::temp_path(from);
 
-        if (!engine::platform::file::rename(
+        if (!engine::platform::file::file_io::rename(
                 {.source = from, .destination = item.temporary})) {
             return false;
         }
@@ -66,7 +98,7 @@ struct folder_moves {
 
     bool commit() {
         for (auto &item : items) {
-            if (!engine::platform::file::rename(
+            if (!engine::platform::file::file_io::rename(
                     {.source = item.temporary, .destination = item.to})) {
                 return false;
             }
@@ -77,15 +109,15 @@ struct folder_moves {
         return true;
     }
 
-    /// Returns every committed folder to its original place.
+    /// @throws std::exception when a file or directory operation fails.
     void rollback() {
         for (auto &item : items | std::views::reverse) {
             if (item.committed) {
-                engine::platform::file::rename(
+                engine::platform::file::file_io::rename(
                     {.source = item.to, .destination = item.temporary});
             }
 
-            engine::platform::file::rename(
+            engine::platform::file::file_io::rename(
                 {.source = item.temporary, .destination = item.from});
         }
 
@@ -109,7 +141,8 @@ struct transaction {
 
     folder_moves &folders() { return moved_folders; }
 
-    /// Restores the pre-migration memory, folders and documents.
+    /// @param data Store holding the in-memory library and its documents.
+    /// @throws std::exception when a called operation fails or allocates.
     void rollback(store &data) {
         moved_folders.rollback();
 
@@ -149,7 +182,7 @@ rename_plan plan_names(const std::vector<entity> &items,
     plan.desired.reserve(items.size());
 
     for (const entity &item : items) {
-        plan.desired.push_back(unique_name(
+        plan.desired.push_back(migration_io::unique_name(
             taken,
             name_repair(item.name.empty() ? item.id : item.name, fallback)));
     }
@@ -183,11 +216,20 @@ bool any_dirty(const std::vector<entity> &items,
 
 /// Queues the folder renames the plan implies; a failing stage rolls the
 /// whole journal back so no half-renamed library survives.
+/// @param data Store holding the in-memory library and its documents.
+/// @param journal Borrowed transaction supplied by the caller.
+/// @param folders Borrowed folder_moves supplied by the caller.
+/// @param items Read-only std::vector<entity> borrowed for the call.
+/// @param desired Read-only std::vector<std::string> borrowed for the call.
+/// @param category Read-only std::string borrowed for the call.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when allocating state or buffers.
 template <typename entity>
-bool stage_folder_moves(store &data, transaction &journal,
-                        folder_moves &folders, const std::vector<entity> &items,
-                        const std::vector<std::string> &desired,
-                        const std::string &category) {
+bool migration_io::stage_folder_moves(store &data, transaction &journal,
+                                      folder_moves &folders,
+                                      const std::vector<entity> &items,
+                                      const std::vector<std::string> &desired,
+                                      const std::string &category) {
     for (std::size_t index = 0; index < items.size(); ++index) {
         const entity &item = items.at(index);
 
@@ -207,8 +249,9 @@ bool stage_folder_moves(store &data, transaction &journal,
 }
 
 template <typename entity, typename renamer>
-bool apply_renames(std::vector<entity> &items,
-                   const std::vector<std::string> &desired, renamer rename) {
+bool migration_io::apply_renames(std::vector<entity> &items,
+                                 const std::vector<std::string> &desired,
+                                 renamer rename) {
     bool saved = true;
 
     for (std::size_t index = 0; index < items.size(); ++index) {
@@ -222,11 +265,11 @@ bool apply_renames(std::vector<entity> &items,
     return saved;
 }
 
-bool rename_character(store &data, character &item,
-                      const std::string &desired) {
+bool migration_io::rename_character(store &data, character &item,
+                                    const std::string &desired) {
     if (item.id != desired) {
         const id_pair rename{item.id, desired};
-        rewrite_character_paths(item, rename);
+        entity_paths::rewrite_character_paths(item, rename);
         item.id = desired;
     }
 
@@ -234,10 +277,11 @@ bool rename_character(store &data, character &item,
     return data.character_save(item);
 }
 
-bool rename_map(store &data, map &item, const std::string &desired) {
+bool migration_io::rename_map(store &data, map &item,
+                              const std::string &desired) {
     if (item.id != desired) {
         const id_pair rename{item.id, desired};
-        rewrite_map_paths(item, rename);
+        entity_paths::rewrite_map_paths(item, rename);
         item.id = desired;
     }
 
@@ -249,33 +293,43 @@ bool rename_map(store &data, map &item, const std::string &desired) {
 /// references did. The snapshot follows the same renames, moving its captured
 /// character folders before their documents, so a failed move keeps the entry
 /// and its files together under the old id.
-bool rename_script(store &data, script_document &item,
-                   const std::string &desired,
-                   const std::vector<id_pair> &character_changes,
-                   const std::vector<id_pair> &map_changes) {
+/// @param data Store holding the in-memory library and its documents.
+/// @param item Single element of the caller's collection, borrowed for the
+/// call.
+/// @param desired Read-only std::string borrowed for the call.
+/// @param characters Read-only std::vector<id_pair> borrowed for the call.
+/// @param maps Read-only std::vector<id_pair> borrowed for the call.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when allocating state or buffers.
+bool migration_io::rename_script(store &data, script_document &item,
+                                 const std::string &desired,
+                                 const std::vector<id_pair> &characters,
+                                 const std::vector<id_pair> &maps) {
     const bool references =
-        rewrite_script_references(item, character_changes, map_changes);
+        entity_paths::rewrite_script_references(item, characters, maps);
 
     bool snapshot_moved = false;
 
-    for (const id_pair &pair : character_changes) {
-        if (!script_snapshot_has_character(item, pair.first)) {
+    for (const id_pair &pair : characters) {
+        if (!script_snapshot_io::script_snapshot_has_character(item,
+                                                               pair.first)) {
             continue;
         }
 
-        if (!script_snapshot_rename_character_folder(data, desired, pair)) {
+        if (!script_snapshot_io::script_snapshot_rename_character_folder(
+                data, desired, pair)) {
             return false;
         }
 
-        script_snapshot_rename_character(item, pair);
+        script_snapshot_io::script_snapshot_rename_character(item, pair);
         snapshot_moved = true;
     }
 
-    for (const id_pair &pair : map_changes) {
+    for (const id_pair &pair : maps) {
         const bool held = item.snapshot.bound_map.has_value() &&
                           item.snapshot.bound_map->id == pair.first;
 
-        script_snapshot_rename_map(item, pair);
+        script_snapshot_io::script_snapshot_rename_map(item, pair);
         snapshot_moved = snapshot_moved || held;
     }
 
@@ -284,7 +338,7 @@ bool rename_script(store &data, script_document &item,
     }
 
     if (item.id != desired) {
-        rewrite_script_voice_paths(item, {item.id, desired});
+        entity_paths::rewrite_script_voice_paths(item, {item.id, desired});
         item.id = desired;
     }
 
@@ -293,14 +347,14 @@ bool rename_script(store &data, script_document &item,
     // The sidecar documents follow the rewritten paths; the const save below
     // covers only script.json, so a migration must not re-merge the library
     // into the snapshot either.
-    std::ignore = script_snapshot_write(data, item);
+    std::ignore = script_snapshot_io::script_snapshot_write(data, item);
 
     const script_document &stored = item;
     return data.script_save(stored);
 }
 } // namespace
 
-startup_renames migrate_store(store &data) {
+startup_renames store::migrate_store(store &data) {
     const rename_plan character_plan = plan_names(
         data.characters(),
         std::string(engine::i18n::tr(engine::i18n::key::characterNew)));
@@ -323,12 +377,14 @@ startup_renames migrate_store(store &data) {
     transaction journal(data);
     folder_moves &folders = journal.folders();
 
-    if (!stage_folder_moves(data, journal, folders, data.characters(),
-                            character_plan.desired, "characters") ||
-        !stage_folder_moves(data, journal, folders, data.maps(),
-                            map_plan.desired, "maps") ||
-        !stage_folder_moves(data, journal, folders, data.scripts(),
-                            script_plan.desired, "scripts")) {
+    if (!migration_io::stage_folder_moves(
+            data, journal, folders, data.characters(), character_plan.desired,
+            "characters") ||
+        !migration_io::stage_folder_moves(data, journal, folders, data.maps(),
+                                          map_plan.desired, "maps") ||
+        !migration_io::stage_folder_moves(data, journal, folders,
+                                          data.scripts(), script_plan.desired,
+                                          "scripts")) {
         return {};
     }
 
@@ -337,23 +393,26 @@ startup_renames migrate_store(store &data) {
         return {};
     }
 
-    bool saved = apply_renames(data.characters(), character_plan.desired,
-                               [&](character &item, const std::string &name) {
-                                   return rename_character(data, item, name);
-                               });
+    bool saved = migration_io::apply_renames(
+        data.characters(), character_plan.desired,
+        [&](character &item, const std::string &name) {
+            return migration_io::rename_character(data, item, name);
+        });
 
-    saved = apply_renames(data.maps(), map_plan.desired,
-                          [&](map &item, const std::string &name) {
-                              return rename_map(data, item, name);
-                          }) &&
+    saved = migration_io::apply_renames(
+                data.maps(), map_plan.desired,
+                [&](map &item, const std::string &name) {
+                    return migration_io::rename_map(data, item, name);
+                }) &&
             saved;
 
     // Reference rewrites run over every script, not only the renamed ones.
     for (std::size_t index = 0; index < data.scripts().size(); ++index) {
         script_document &item = data.scripts().at(index);
 
-        saved = rename_script(data, item, script_plan.desired.at(index),
-                              character_plan.changed, map_plan.changed) &&
+        saved = migration_io::rename_script(
+                    data, item, script_plan.desired.at(index),
+                    character_plan.changed, map_plan.changed) &&
                 saved;
     }
 

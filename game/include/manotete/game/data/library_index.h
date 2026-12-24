@@ -24,6 +24,7 @@ class library_index {
     /// Walks the two library folders on the calling thread and hashes the files
     /// on a worker; the walk only stats, so starting costs about a frame.
     /// Starting twice changes nothing.
+    /// @throws std::bad_alloc when starting the hashing worker allocates.
     void start();
 
     /// Applies the hashes the worker finished; call once per frame.

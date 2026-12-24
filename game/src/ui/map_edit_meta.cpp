@@ -21,15 +21,57 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/data/rename.h"
 #include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/map_edit_layout.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screen_host.h"
+
+namespace manotete::game::ui {
+namespace {
+struct meta_heights;
+struct map_edit_meta_local {
+
+    static void commit_map_name(core::game &game, map_state &view,
+                                data::map &map_data);
+
+    static void commit_map_background(core::game &game, map_state &view,
+                                      data::map &map_data);
+
+    static void draw_name_field(core::game &game, frame &frame, map_state &view,
+                                data::map &map_data, const rect &area,
+                                float top);
+
+    static void draw_thumb_block(core::game &game, frame &frame,
+                                 map_state &view, data::map &map_data,
+                                 const rect &area, float top,
+                                 bool assets_ready);
+
+    static void draw_spawn_block(core::game &game, frame &frame,
+                                 map_state &view, data::map &map_data,
+                                 panel_block &covered, const rect &area,
+                                 float top, float muted_height);
+
+    static void draw_background_block(core::game &game, frame &frame,
+                                      map_state &view, data::map &map_data,
+                                      const rect &area, float top,
+                                      float background_top, float box_height);
+
+    static meta_heights measure_meta(frame &frame, const data::map &map_data,
+                                     std::string_view message, const rect &area,
+                                     float muted_height);
+
+    static void draw_music_block(frame &frame, core::map_editor_state &editor,
+                                 const rect &area, float top);
+};
+} // namespace
+} // namespace manotete::game::ui
 
 namespace manotete::game::ui {
 namespace {
 using engine::i18n::tr;
 using engine::ui::corners;
-using engine::ui::frame_state;
+using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::rgb;
 using engine::ui::text_align;
@@ -65,45 +107,53 @@ constexpr float meta_empty_gap = 8.0F;
 /// Commits the name field once it loses focus or its edit is submitted; the
 /// rename moves the folder and follows into every reference, or changes
 /// nothing, puts the stored name back and reports why in the error dialog.
-void commit_map_name(core::state &game, map_state &view, data::map &map_data) {
-    commit_rename_field(
-        game,
-        {
-            .buffer = view.name,
-            .inline_message = game.map_editor.message,
-            .stored = map_data.name,
-            .stored_name = map_data.name,
-            .stored_id = map_data.id,
-            .title_key = engine::i18n::key::mapEdit,
-            .rename =
-                [&game](std::string_view value) {
-                    return data::map_rename(*game.data,
-                                            game.map_editor.map_index, value);
-                },
-            .succeeded =
-                [&game, &view, &map_data](std::string_view old_id) {
-                    if (old_id != map_data.id) {
-                        const std::string previous(old_id);
+/// @param game Game services supplying state, settings and engine handles.
+/// @param view View state read and updated for this frame.
+/// @param map_data Mutable map entity whose fields and files are updated.
+/// @throws std::bad_alloc when allocating state or buffers.
+void map_edit_meta_local::commit_map_name(core::game &game, map_state &view,
+                                          data::map &map_data) {
+    (void)game.screens_ui().commit_rename_field({
+        .buffer = view.name,
+        .inline_message = game.map_editor().message,
+        .stored = map_data.name,
+        .stored_name = map_data.name,
+        .stored_id = map_data.id,
+        .title_key = engine::i18n::key::mapEdit,
+        .rename =
+            [&game](std::string_view value) {
+                return data::store::map_rename(
+                    *game.data(), game.map_editor().map_index, value);
+            },
+        .succeeded =
+            [&game, &view, &map_data](std::string_view old_id) {
+                if (old_id != map_data.id) {
+                    const std::string previous(old_id);
 
-                        const auto remembered =
-                            game.map_editor.floor_memory.find(previous);
+                    const auto remembered =
+                        game.map_editor().floor_memory.find(previous);
 
-                        if (remembered != game.map_editor.floor_memory.end()) {
-                            const float floor = remembered->second;
-                            game.map_editor.floor_memory.erase(remembered);
-                            game.map_editor.floor_memory[map_data.id] = floor;
-                        }
+                    if (remembered != game.map_editor().floor_memory.end()) {
+                        const float floor = remembered->second;
+                        game.map_editor().floor_memory.erase(remembered);
+                        game.map_editor().floor_memory[map_data.id] = floor;
                     }
+                }
 
-                    store_text(view.name, map_data.name);
-                },
-        });
+                store_text(view.name, map_data.name);
+            },
+    });
 }
 
 /// Commits the background field once it loses focus; the text is free-form, so
 /// it stores verbatim and rewrites the map's JSON without the rename cascade.
-void commit_map_background(core::state &game, map_state &view,
-                           data::map &map_data) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param view View state read and updated for this frame.
+/// @param map_data Mutable map entity whose fields and files are updated.
+/// @throws std::bad_alloc when allocating state or buffers.
+void map_edit_meta_local::commit_map_background(core::game &game,
+                                                map_state &view,
+                                                data::map &map_data) {
     const std::string value = buffer_text(view.background);
 
     view.background_edited = false;
@@ -114,7 +164,7 @@ void commit_map_background(core::state &game, map_state &view,
 
     map_data.background = value;
     view.background_sync = value;
-    std::ignore = game.data->map_save(map_data);
+    std::ignore = game.data()->map_save(map_data);
 }
 
 /// The heights the column lays its rows out from, all measured from the fonts
@@ -127,9 +177,11 @@ struct meta_heights {
     float message_height;
 };
 
-meta_heights measure_meta(frame_state &frame, const data::map &map_data,
-                          std::string_view message, const rect &area,
-                          float muted_height) {
+meta_heights map_edit_meta_local::measure_meta(frame &frame,
+                                               const data::map &map_data,
+                                               std::string_view message,
+                                               const rect &area,
+                                               float muted_height) {
     // The box wraps `meta_background_lines` lines of the body font, so its
     // height depends on the line height the current font bakes.
     text_style background_style = engine::ui::make_text_style(
@@ -140,7 +192,7 @@ meta_heights measure_meta(frame_state &frame, const data::map &map_data,
 
     const float background_box_height =
         (static_cast<float>(meta_background_lines) *
-         frame.text->line_height(background_style)) +
+         frame.surfaces().text().line_height(background_style)) +
         (static_cast<float>(meta_background_lines - 1) *
          background_style.line_gap) +
         (2.0F * engine::ui::text_box_padding_y);
@@ -160,10 +212,10 @@ meta_heights measure_meta(frame_state &frame, const data::map &map_data,
 
     message_style.wrap = true;
 
-    const float message_height =
-        message.empty()
-            ? 0.0F
-            : frame.text->measure_height(message, message_style, area.w);
+    const float message_height = message.empty()
+                                     ? 0.0F
+                                     : frame.surfaces().text().measure_height(
+                                           message, message_style, area.w);
 
     const float message_top = content_height + row_gap;
 
@@ -182,16 +234,26 @@ meta_heights measure_meta(frame_state &frame, const data::map &map_data,
 
 /// The name field, which commits on submit or focus loss so a rejected rename
 /// snaps back to the stored name.
-void draw_name_field(core::state &game, frame_state &frame, map_state &view,
-                     data::map &map_data, const rect &area, float top) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param view View state read and updated for this frame.
+/// @param map_data Mutable map entity whose fields and files are updated.
+/// @param area Screen rectangle in logical pixels.
+/// @param top Top edge in logical pixels.
+/// @throws std::exception when a called operation fails or allocates.
+void map_edit_meta_local::draw_name_field(core::game &game, frame &frame,
+                                          map_state &view, data::map &map_data,
+                                          const rect &area, float top) {
     const row_boxes name_row = split_row(area, top + meta_name_top);
 
-    field_label(frame, name_row.label, tr(engine::i18n::key::mapName), 1.0F,
-                field_caption_shift);
+    screen_helpers::field_label(frame, name_row.label,
+                                tr(engine::i18n::key::mapName), 1.0F,
+                                field_caption_shift);
 
     const engine::ui::text_input_result name_result =
-        text_field(frame, widget_key("map-name"), name_row.control,
-                   game.field_texts, view.name);
+        screen_helpers::text_field(frame, widget_key("map-name"),
+                                   name_row.control, game.field_texts(),
+                                   view.name);
 
     if (name_result.submitted) {
         frame.consume_key(SDLK_RETURN);
@@ -199,31 +261,42 @@ void draw_name_field(core::state &game, frame_state &frame, map_state &view,
     }
 
     if (name_result.submitted || !name_result.focused) {
-        commit_map_name(game, view, map_data);
+        map_edit_meta_local::commit_map_name(game, view, map_data);
     }
 }
 
 /// The thumbnail label, its upload button and the picture box, which holds a
 /// loading label until the art is in VRAM.
-void draw_thumb_block(core::state &game, frame_state &frame, map_state &view,
-                      data::map &map_data, const rect &area, float top,
-                      bool assets_ready) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param view View state read and updated for this frame.
+/// @param map_data Mutable map entity whose fields and files are updated.
+/// @param area Screen rectangle in logical pixels.
+/// @param top Top edge in logical pixels.
+/// @param assets_ready True to enable assets ready; false to leave it off.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void map_edit_meta_local::draw_thumb_block(core::game &game, frame &frame,
+                                           map_state &view, data::map &map_data,
+                                           const rect &area, float top,
+                                           bool assets_ready) {
     const row_boxes thumb_row = split_row(area, top + meta_thumb_row_top);
-    field_label(frame, thumb_row.label, tr(engine::i18n::key::mapThumbnail));
+
+    screen_helpers::field_label(frame, thumb_row.label,
+                                tr(engine::i18n::key::mapThumbnail));
 
     const std::string_view upload = tr(engine::i18n::key::mapUploadThumbnail);
     const float upload_width = button_width(frame, upload);
 
-    if (engine::ui::button(frame, widget_key("map-thumb-upload"),
-                           {
-                               .x = thumb_row.control.x,
-                               .y = thumb_row.control.y,
-                               .w = upload_width,
-                               .h = engine::ui::row_height,
-                           },
-                           upload)) {
-        core::open_dialog(game, core::dialog_kind::MapThumbnail,
-                          engine::i18n::key::filterImages, "jpg;jpeg;png;webp");
+    if (frame.buttons().button(widget_key("map-thumb-upload"),
+                               {
+                                   .x = thumb_row.control.x,
+                                   .y = thumb_row.control.y,
+                                   .w = upload_width,
+                                   .h = engine::ui::row_height,
+                               },
+                               upload)) {
+        game.open_dialog(core::dialog_kind::MapThumbnail,
+                         engine::i18n::key::filterImages, "jpg;jpeg;png;webp");
     }
 
     const rect thumb{
@@ -233,19 +306,20 @@ void draw_thumb_block(core::state &game, frame_state &frame, map_state &view,
         .h = thumb_size + (engine::ui::theme::stroke * 2.0F),
     };
 
-    frame.draw->fill_rounded(
+    frame.surfaces().draw().fill_rounded(
         thumb, engine::ui::theme::surface,
         engine::ui::uniform_corners(engine::ui::theme::card_radius));
 
-    frame.draw->stroke(
+    frame.surfaces().draw().stroke(
         thumb, engine::ui::theme::border,
         engine::ui::uniform_corners(engine::ui::theme::card_radius),
         engine::ui::theme::stroke);
 
     if (!assets_ready) {
-        label(frame, thumb.inset(engine::ui::theme::stroke),
-              tr(engine::i18n::key::loadingTitle), engine::ui::theme::body_size,
-              engine::ui::theme::secondary, text_align::Center);
+        screen_helpers::label(frame, thumb.inset(engine::ui::theme::stroke),
+                              tr(engine::i18n::key::loadingTitle),
+                              engine::ui::theme::body_size,
+                              engine::ui::theme::secondary, text_align::Center);
 
         return;
     }
@@ -258,54 +332,73 @@ void draw_thumb_block(core::state &game, frame_state &frame, map_state &view,
 
     photo.cover = true;
 
-    draw_image(frame, load_image(game, map_data.thumbnail),
-               thumb.inset(engine::ui::theme::stroke), photo);
+    screen_helpers::draw_image(frame,
+                               game.screens_ui().load_image(map_data.thumbnail),
+                               thumb.inset(engine::ui::theme::stroke), photo);
 }
 
-void draw_music_block(frame_state &frame, core::map_editor_state &editor,
-                      const rect &area, float top) {
+void map_edit_meta_local::draw_music_block(frame &frame,
+                                           core::map_editor_state &editor,
+                                           const rect &area, float top) {
     const row_boxes music_row = split_row(area, top + meta_music_top);
-    field_label(frame, music_row.label, tr(engine::i18n::key::mapMusic));
+
+    screen_helpers::field_label(frame, music_row.label,
+                                tr(engine::i18n::key::mapMusic));
 
     const std::string_view manage = tr(engine::i18n::key::mapManageMusic);
     const float manage_width = button_width(frame, manage);
 
-    if (engine::ui::button(frame, widget_key("map-music-manage"),
-                           {
-                               .x = music_row.control.right() - manage_width,
-                               .y = music_row.control.y,
-                               .w = manage_width,
-                               .h = engine::ui::row_height,
-                           },
-                           manage)) {
+    if (frame.buttons().button(
+            widget_key("map-music-manage"),
+            {
+                .x = music_row.control.right() - manage_width,
+                .y = music_row.control.y,
+                .w = manage_width,
+                .h = engine::ui::row_height,
+            },
+            manage)) {
         editor.music_modal_open = true;
     }
 }
 
 /// The spawn point dropdown, or the hint that a map without scenes has nothing
 /// to spawn on.
-void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
-                      data::map &map_data, panel_block &covered,
-                      const rect &area, float top, float muted_height) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param view View state read and updated for this frame.
+/// @param map_data Mutable map entity whose fields and files are updated.
+/// @param covered Borrowed panel_block supplied by the caller.
+/// @param area Screen rectangle in logical pixels.
+/// @param top Top edge in logical pixels.
+/// @param muted_height Scalar value in muted height, in the units of the
+/// surrounding layout.
+/// @throws std::bad_alloc when allocating state or buffers.
+void map_edit_meta_local::draw_spawn_block(core::game &game, frame &frame,
+                                           map_state &view, data::map &map_data,
+                                           panel_block &covered,
+                                           const rect &area, float top,
+                                           float muted_height) {
     if (map_data.scenes.empty()) {
-        label(frame,
-              {
-                  .x = area.x,
-                  .y = top + meta_music_top + engine::ui::row_height +
-                       meta_empty_gap,
-                  .w = area.w,
-                  .h = muted_height,
-              },
-              tr(engine::i18n::key::mapNoScenes), engine::ui::theme::body_size,
-              engine::ui::theme::secondary, text_align::Left);
+        screen_helpers::label(frame,
+                              {
+                                  .x = area.x,
+                                  .y = top + meta_music_top +
+                                       engine::ui::row_height + meta_empty_gap,
+                                  .w = area.w,
+                                  .h = muted_height,
+                              },
+                              tr(engine::i18n::key::mapNoScenes),
+                              engine::ui::theme::body_size,
+                              engine::ui::theme::secondary, text_align::Left);
 
         return;
     }
 
     const row_boxes spawn_row = split_row(area, top + meta_spawn_top);
 
-    field_label(frame, spawn_row.label, tr(engine::i18n::key::mapSpawnPoint),
-                1.0F, field_caption_shift);
+    screen_helpers::field_label(frame, spawn_row.label,
+                                tr(engine::i18n::key::mapSpawnPoint), 1.0F,
+                                field_caption_shift);
 
     const int scene_count = static_cast<int>(map_data.scenes.size());
     int selected = map_data.spawn_scene.value_or(0);
@@ -320,7 +413,7 @@ void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
 
     dropdown_state spawn{.open = view.spawn_open, .selected = selected};
 
-    dropdown_field(
+    form_helpers::dropdown_field(
         frame, spawn_id, spawn_row.control,
         [&map_data] {
             std::vector<std::string> options;
@@ -336,7 +429,7 @@ void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
         spawn,
         [&game, &map_data](int picked) {
             map_data.spawn_scene = picked;
-            std::ignore = game.data->map_save(map_data);
+            std::ignore = game.data()->map_save(map_data);
         },
         &covered,
         {
@@ -354,10 +447,20 @@ void draw_spawn_block(core::state &game, frame_state &frame, map_state &view,
 /// The background prose. The buffer is the field's to lose: it refills only
 /// when the stored text changed underneath, and it commits on focus loss like
 /// the name field, so typing never rewrites the map's JSON every frame.
-void draw_background_block(core::state &game, frame_state &frame,
-                           map_state &view, data::map &map_data,
-                           const rect &area, float top, float background_top,
-                           float box_height) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param view View state read and updated for this frame.
+/// @param map_data Mutable map entity whose fields and files are updated.
+/// @param area Screen rectangle in logical pixels.
+/// @param top Top edge in logical pixels.
+/// @param background_top Scalar value in background top, in the units of the
+/// surrounding layout.
+/// @param box_height Scalar value in box height, in the units of the
+/// surrounding layout.
+/// @throws std::bad_alloc when allocating state or buffers.
+void map_edit_meta_local::draw_background_block(
+    core::game &game, frame &frame, map_state &view, data::map &map_data,
+    const rect &area, float top, float background_top, float box_height) {
     if (view.background_sync != map_data.background) {
         store_text(view.background, map_data.background);
 
@@ -366,14 +469,14 @@ void draw_background_block(core::state &game, frame_state &frame,
         view.background_edit_text.assign(view.background.data());
     }
 
-    field_label(frame,
-                {
-                    .x = area.x,
-                    .y = top + background_top,
-                    .w = area.w,
-                    .h = engine::ui::row_height,
-                },
-                tr(engine::i18n::key::mapBackground));
+    screen_helpers::field_label(frame,
+                                {
+                                    .x = area.x,
+                                    .y = top + background_top,
+                                    .w = area.w,
+                                    .h = engine::ui::row_height,
+                                },
+                                tr(engine::i18n::key::mapBackground));
 
     const rect background_box{
         .x = area.x,
@@ -385,9 +488,9 @@ void draw_background_block(core::state &game, frame_state &frame,
     std::string &background_value = view.background_edit_text;
 
     const engine::ui::text_input_result background_result =
-        engine::ui::text_area(frame, widget_key("map-background"),
-                              background_box, background_value,
-                              view.background.size() - 1);
+        frame.text_areas().text_area(widget_key("map-background"),
+                                     background_box, background_value,
+                                     view.background.size() - 1);
 
     if (background_result.changed) {
         store_text(view.background, background_value);
@@ -395,14 +498,16 @@ void draw_background_block(core::state &game, frame_state &frame,
     }
 
     if (view.background_edited && !background_result.focused) {
-        commit_map_background(game, view, map_data);
+        map_edit_meta_local::commit_map_background(game, view, map_data);
     }
 }
 } // namespace
 
-void draw_meta(core::state &game, frame_state &frame, map_state &view,
-               core::map_editor_state &editor, const map_layout &layout,
-               data::map &map_data, bool assets_ready) {
+void ui::editor_host::draw_meta(frame &frame, map_state &view,
+                                core::map_editor_state &editor,
+                                const map_layout &layout, data::map &map_data,
+                                bool assets_ready) const {
+    core::game &game = owner();
     const std::string_view message{editor.message.data()};
 
     const auto muted_height_for = [&](float width) {
@@ -415,8 +520,8 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
 
         style.wrap = true;
 
-        return frame.text->measure_height(tr(engine::i18n::key::mapNoScenes),
-                                          style, width);
+        return frame.surfaces().text().measure_height(
+            tr(engine::i18n::key::mapNoScenes), style, width);
     };
 
     // The column reclaims the scrollbar gutter whenever no bar stands in it,
@@ -430,38 +535,42 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
 
     float muted_height = muted_height_for(area.w);
 
-    meta_heights heights =
-        measure_meta(frame, map_data, message, area, muted_height);
+    meta_heights heights = map_edit_meta_local::measure_meta(
+        frame, map_data, message, area, muted_height);
 
     if (engine::ui::widget_detail::scrolls(layout.meta_scroll,
                                            heights.content_height)) {
         area.w = layout.meta_content.w;
         muted_height = muted_height_for(area.w);
-        heights = measure_meta(frame, map_data, message, area, muted_height);
+
+        heights = map_edit_meta_local::measure_meta(frame, map_data, message,
+                                                    area, muted_height);
     }
 
-    engine::ui::panel_surface(
-        frame, layout.meta,
-        {.face = canvas_face, .line = engine::ui::theme::border});
+    frame.surfaces().panel_surface(
+        layout.meta, {.face = canvas_face, .line = engine::ui::theme::border});
 
-    const float offset =
-        engine::ui::scroll_area(frame, widget_key("map-meta"),
-                                layout.meta_scroll, heights.content_height);
+    const float offset = frame.scrolling().scroll_area(
+        widget_key("map-meta"), layout.meta_scroll, heights.content_height);
 
     const float top = area.y - offset;
 
-    draw_name_field(game, frame, view, map_data, area, top);
-    draw_thumb_block(game, frame, view, map_data, area, top, assets_ready);
-    draw_music_block(frame, editor, area, top);
+    map_edit_meta_local::draw_name_field(game, frame, view, map_data, area,
+                                         top);
+
+    map_edit_meta_local::draw_thumb_block(game, frame, view, map_data, area,
+                                          top, assets_ready);
+
+    map_edit_meta_local::draw_music_block(frame, editor, area, top);
 
     panel_block covered(frame);
 
-    draw_spawn_block(game, frame, view, map_data, covered, area, top,
-                     muted_height);
+    map_edit_meta_local::draw_spawn_block(game, frame, view, map_data, covered,
+                                          area, top, muted_height);
 
-    draw_background_block(game, frame, view, map_data, area, top,
-                          heights.background_top,
-                          heights.background_box_height);
+    map_edit_meta_local::draw_background_block(
+        game, frame, view, map_data, area, top, heights.background_top,
+        heights.background_box_height);
 
     const std::string_view shown_message{editor.message.data()};
 
@@ -471,18 +580,18 @@ void draw_meta(core::state &game, frame_state &frame, map_state &view,
 
         message_style.wrap = true;
 
-        frame.text->draw(*frame.draw, shown_message,
-                         {
-                             .x = area.x,
-                             .y = top + heights.message_top,
-                             .w = area.w,
-                             .h = heights.message_height,
-                         },
-                         message_style);
+        frame.surfaces().text().draw(frame.surfaces().draw(), shown_message,
+                                     {
+                                         .x = area.x,
+                                         .y = top + heights.message_top,
+                                         .w = area.w,
+                                         .h = heights.message_height,
+                                     },
+                                     message_style);
     }
 
-    engine::ui::scroll_area_end(
-        frame, widget_key("map-meta"), layout.meta_scroll,
+    frame.scrolling().scroll_area_end(
+        widget_key("map-meta"), layout.meta_scroll,
         {.content_height = heights.content_height, .offset = offset});
 }
 } // namespace manotete::game::ui

@@ -30,6 +30,8 @@ struct fishaudio_speech {
 
 /// Builds the native Fish request, keeping the synthesis model header separate
 /// from the speaker's reference id.
+/// @throws std::invalid_argument, nlohmann::json::exception, or std::bad_alloc
+/// on failure.
 http_request fishaudio_tts_request(const fishaudio_speech &speech);
 
 /// The loose four-string form of `fishaudio_tts_request` kept for callers
@@ -39,7 +41,8 @@ http_request fishaudio_tts_request(const std::string &api_key,
                                    const std::string &text,
                                    const std::string &voice);
 
-/// Only a successful binary response may reach the PCM decoder.
+/// @return True only when the response is a successful binary audio payload.
+/// @throws std::bad_alloc when a container or string grows.
 bool fishaudio_audio_response(const http_response &response);
 
 /// Client for Fish speech using the shared HTTP
@@ -60,6 +63,7 @@ class fishaudio_client {
 
     /// The loose six-argument form of `tts_stream` kept for callers outside
     /// this module; prefer the bundled form.
+    /// @throws std::bad_alloc when a container or string grows.
     bool tts_stream(const std::string &api_key, const std::string &model,
                     const std::string &text, const std::string &voice,
                     const std::function<bool()> &cancelled,

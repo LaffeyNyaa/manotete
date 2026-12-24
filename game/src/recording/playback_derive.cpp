@@ -31,89 +31,89 @@ void push_result(const std::shared_ptr<replay_derive_sink> &sink,
     sink->results.push_back(std::move(result));
 }
 
-/// Whether the manifest on disk names another format version, so the load can
-/// report a version mismatch instead of plain corruption.
 bool format_version_mismatch(const std::string &directory) {
-    const std::optional<int> version = manifest_format_version(directory);
+    const std::optional<int> version =
+        manifest_io::manifest_format_version(directory);
+
     return version.has_value() && !format_version_supported(*version);
 }
 
-/// Reads the manifest and rejects one this build cannot open or that a newer
-/// build wrote, filling the result's error so the caller only has to stop.
-bool read_manifest_for_load(const std::string &directory, manifest &loaded,
-                            replay_derive_result &result) {
-    std::string error;
+struct playback_derive_io {
+    static bool read_manifest_for_load(const std::string &directory,
+                                       manifest &loaded,
+                                       replay_derive_result &result) {
+        std::string error;
 
-    const std::string manifest_file = engine::platform::file::join(
-        {.directory = directory, .name = manifest_name});
+        const std::string manifest_file = engine::platform::file::join(
+            {.directory = directory, .name = manifest_name});
 
-    if (!read_manifest(directory, loaded, error)) {
-        std::string_view key = engine::i18n::key::recordingErrorOpen;
+        if (!manifest_io::read_manifest(directory, loaded, error)) {
+            std::string_view key = engine::i18n::key::recordingErrorOpen;
 
-        if (format_version_mismatch(directory)) {
-            key = engine::i18n::key::recordingErrorVersion;
-        } else if (engine::platform::file::exists(manifest_file)) {
-            key = engine::i18n::key::recordingErrorCorrupt;
+            if (format_version_mismatch(directory)) {
+                key = engine::i18n::key::recordingErrorVersion;
+            } else if (engine::platform::file::file_io::exists(manifest_file)) {
+                key = engine::i18n::key::recordingErrorCorrupt;
+            }
+
+            result.error = std::string(engine::i18n::tr(key));
+            result.detail = std::move(error);
+            return false;
         }
 
-        result.error = std::string(engine::i18n::tr(key));
-        result.detail = std::move(error);
-        return false;
+        if (std::cmp_greater(loaded.protocol_version, net::protocol_version)) {
+            result.error = std::string(
+                engine::i18n::tr(engine::i18n::key::recordingErrorVersion));
+
+            result.detail =
+                std::format("format_version={} protocol_version={}",
+                            loaded.format_version, loaded.protocol_version);
+
+            return false;
+        }
+
+        return true;
     }
 
-    if (std::cmp_greater(loaded.protocol_version, net::protocol_version)) {
-        result.error = std::string(
-            engine::i18n::tr(engine::i18n::key::recordingErrorVersion));
+    static bool
+    read_source_for_load(const std::string &directory, const manifest &loaded,
+                         replay_derive_result &result,
+                         std::shared_ptr<const replay_source> &shared) {
+        std::string error;
+        replay_source source;
 
-        result.detail =
-            std::format("format_version={} protocol_version={}",
-                        loaded.format_version, loaded.protocol_version);
+        if (!replay_state::load_replay_source(directory, source, error)) {
+            result.error = std::string(
+                engine::i18n::tr(engine::i18n::key::recordingErrorCorrupt));
 
-        return false;
+            result.detail = std::move(error);
+            return false;
+        }
+
+        if (source.map.scenes.empty()) {
+            result.error = std::string(
+                engine::i18n::tr(engine::i18n::key::recordingErrorCorrupt));
+
+            result.detail = "map has no scene";
+            return false;
+        }
+
+        if (loaded.duration_ms > 0) {
+            source.duration_ms = loaded.duration_ms;
+        }
+
+        // Filled after allocation because a constructor run inside
+        // `make_shared` counts as part of the allocation, which a type holding
+        // strings and maps cannot promise not to throw.
+        auto owned = std::make_shared<replay_source>();
+
+        *owned = std::move(source);
+
+        shared = owned;
+
+        return true;
     }
-
-    return true;
-}
-
-/// Reads every definition of the recording and keeps it shared, so the derived
-/// rooms of later seeks all point at the same immutable source.
-bool read_source_for_load(const std::string &directory, const manifest &loaded,
-                          replay_derive_result &result,
-                          std::shared_ptr<const replay_source> &shared) {
-    std::string error;
-    replay_source source;
-
-    if (!load_replay_source(directory, source, error)) {
-        result.error = std::string(
-            engine::i18n::tr(engine::i18n::key::recordingErrorCorrupt));
-
-        result.detail = std::move(error);
-        return false;
-    }
-
-    if (source.map.scenes.empty()) {
-        result.error = std::string(
-            engine::i18n::tr(engine::i18n::key::recordingErrorCorrupt));
-
-        result.detail = "map has no scene";
-        return false;
-    }
-
-    if (loaded.duration_ms > 0) {
-        source.duration_ms = loaded.duration_ms;
-    }
-
-    // Filled after allocation because a constructor run inside `make_shared`
-    // counts as part of the allocation, which a type holding strings and maps
-    // cannot promise not to throw.
-    auto owned = std::make_shared<replay_source>();
-
-    *owned = std::move(source);
-
-    shared = owned;
-
-    return true;
-}
+};
 } // namespace
 
 void run_load_job(const std::shared_ptr<replay_derive_sink> &sink,
@@ -126,8 +126,10 @@ void run_load_job(const std::shared_ptr<replay_derive_sink> &sink,
         manifest loaded;
         std::shared_ptr<const replay_source> shared;
 
-        if (read_manifest_for_load(directory, loaded, *result) &&
-            read_source_for_load(directory, loaded, *result, shared)) {
+        if (playback_derive_io::read_manifest_for_load(directory, loaded,
+                                                       *result) &&
+            playback_derive_io::read_source_for_load(directory, loaded, *result,
+                                                     shared)) {
             const bool voice_synthesis = loaded.voice_synthesis;
 
             const int camera =
@@ -135,7 +137,7 @@ void run_load_job(const std::shared_ptr<replay_derive_sink> &sink,
 
             replay_cursor cursor;
 
-            result->room = derive_room(
+            result->room = replay_state::derive_room(
                 *shared, camera, voice_synthesis,
                 {.time_ms = 0, .history_revision_seed = history_revision_seed},
                 cursor);
@@ -177,9 +179,9 @@ void run_derive_job(const std::shared_ptr<replay_derive_sink> &sink,
     try {
         replay_cursor cursor;
 
-        result->room =
-            derive_room(*source, request.camera_scene, request.voice_synthesis,
-                        request.position, cursor);
+        result->room = replay_state::derive_room(*source, request.camera_scene,
+                                                 request.voice_synthesis,
+                                                 request.position, cursor);
 
         result->cursor = cursor;
         result->voices = voices_at(source->events, request.position.time_ms);

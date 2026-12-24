@@ -1,21 +1,17 @@
 #include "manotete/game/core/recording_flow.h"
 
-#include <algorithm>
 #include <cstddef>
+#include <exception>
 #include <memory>
-#include <random>
-#include <ranges>
 #include <string>
 #include <utility>
-#include <vector>
 
-#include <SDL3/SDL.h>
-
-#include "manotete/engine/core/anim.h"
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/i18n/locale.h"
-#include "manotete/engine/ui/theme.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/dialog_host.h"
+#include "manotete/game/core/game.h"
+#include "manotete/game/core/screen_router.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/driver.h"
 #include "manotete/game/play/net_driver.h"
@@ -25,487 +21,291 @@
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/playback.h"
 #include "manotete/game/recording/recorder.h"
-#include "manotete/game/ui/error_report.h"
-#include "manotete/game/ui/menu_background.h"
-#include "manotete/game/ui/screens.h"
+#include "manotete/game/recording/recording_text.h"
 
 namespace manotete::game::core {
 namespace {
-/// How fast the black cover of the main menu fades away once the background
-/// recording is ready.
-constexpr float menu_cover_speed = 4.0F;
-
-/// The random source behind the menu backdrop's recording rotation.
-struct rotation_random {
-    std::mt19937_64 &engine() { return random_engine; }
-
-    std::mt19937_64 random_engine{std::random_device{}()};
+/// The library pair one background prune reads, carried the same way.
+struct prune_job {
+    std::string root;
+    std::string keep_directory;
 };
+} // namespace
 
-rotation_random &rotation_random_engine() {
-    static rotation_random instance;
-    return instance;
-}
+struct recording_flow::impl {
+    game *owner;
+    std::unique_ptr<recording::library> recordings;
+    std::unique_ptr<recording::recorder> recorder;
+    std::unique_ptr<recording::playback> playback;
+    std::size_t recording_export_index = 0;
+    double play_position = 0.0;
+    double play_duration = 0.0;
+    bool play_loading = false;
+    bool play_failed = false;
+    bool play_paused = false;
+    bool play_seeking = false;
 
-bool failed_before(const state &game, const std::string &directory) {
-    return std::ranges::find(game.menu_background_failed, directory) !=
-           game.menu_background_failed.end();
-}
+    explicit impl(game &owner_ref) : owner(&owner_ref) {}
 
-/// The listed recording `directory` names, or nullptr once the library no
-/// longer offers it as playable.
-const recording::recording_info *playable_entry(const state &game,
-                                                const std::string &directory) {
-    if (!game.recordings) {
-        return nullptr;
+    void start_playback(const std::string &directory) {
+        stop_playback();
+
+        playback = std::make_unique<recording::playback>(*owner, directory);
+        play_loading = true;
+        play_failed = false;
+        play_position = 0.0;
+        play_duration = 0.0;
+
+        owner->reset_play();
+        owner->set_screen(screen::Replay);
     }
 
-    const auto found = std::ranges::find_if(
-        game.recordings->entries(),
-        [&directory](const recording::recording_info &entry) {
-            return entry.playable && entry.directory == directory;
-        });
-
-    return found != game.recordings->entries().end() ? &*found : nullptr;
-}
-
-/// Rebuilds the rotation bag from every playable recording. The one playing
-/// now stays out so it never runs twice in a row, unless it is the only one
-/// left, which is what keeps a library of a single recording alive instead of
-/// black after its first end.
-void refill_queue(state &game) {
-    game.menu_background_queue.clear();
-
-    if (!game.recordings) {
-        return;
+    void stop_playback() {
+        playback.reset();
+        play_loading = false;
+        play_failed = false;
+        play_paused = false;
+        play_seeking = false;
+        play_position = 0.0;
+        play_duration = 0.0;
+        owner->set_active_play(nullptr, nullptr);
     }
 
-    std::vector<std::string> candidates;
-
-    for (const recording::recording_info &entry : game.recordings->entries()) {
-        if (!entry.playable || failed_before(game, entry.directory)) {
-            continue;
-        }
-
-        candidates.push_back(entry.directory);
-    }
-
-    const bool another =
-        std::ranges::any_of(candidates, [&game](const std::string &directory) {
-            return directory != game.menu_background_directory;
-        });
-
-    for (std::string &directory : candidates) {
-        if (another && directory == game.menu_background_directory) {
-            continue;
-        }
-
-        game.menu_background_queue.push_back(std::move(directory));
-    }
-}
-
-/// Takes one recording out of the rotation bag and refills it when every
-/// recording already played. A directory the library stopped listing is
-/// dropped instead of being handed out again, so a deleted package can never
-/// turn into a loading loop.
-const recording::recording_info *take_queued_recording(state &game) {
-    for (;;) {
-        if (game.menu_background_queue.empty()) {
-            refill_queue(game);
-
-            if (game.menu_background_queue.empty()) {
-                return nullptr;
-            }
-        }
-
-        std::uniform_int_distribution<std::size_t> draw(
-            0, game.menu_background_queue.size() - 1);
-
-        const std::size_t index = draw(rotation_random_engine().engine());
-
-        const std::string directory =
-            std::move(game.menu_background_queue.at(index));
-
-        game.menu_background_queue.erase(game.menu_background_queue.begin() +
-                                         static_cast<std::ptrdiff_t>(index));
-
-        if (const recording::recording_info *entry =
-                playable_entry(game, directory);
-            entry != nullptr) {
-            return entry;
+    void request_seek(double seconds) const {
+        if (playback != nullptr) {
+            playback->seek(seconds);
         }
     }
-}
 
-/// Drops every directory the library stopped offering and the one playing
-/// now, which is the code that keeps the rotation from asking for a package
-/// the recording manager already deleted.
-void prune_queue(state &game) {
-    std::vector<std::string> kept;
-
-    for (const std::string &directory : game.menu_background_queue) {
-        if (directory == game.menu_background_directory ||
-            playable_entry(game, directory) == nullptr) {
-            continue;
+    void toggle_pause() const {
+        if (playback != nullptr) {
+            playback->toggle_paused();
         }
-
-        kept.push_back(directory);
     }
 
-    game.menu_background_queue = std::move(kept);
-}
+    void begin_session_recording() {
+        net::session *active = owner->session();
 
-/// Releases a backdrop whose own recording vanished from the library, without
-/// leaving the menu stuck in a loading state: the backdrop goes away, which
-/// releases the voices and the music it started, and the next frame starts the
-/// next recording or leaves the menu on plain black. Audio that another owner
-/// started in the meantime is left alone.
-void release_vanished_backdrop(state &game) {
-    game.menu_background_next.reset();
-    game.menu_background.reset();
-
-    game.menu_background_directory.clear();
-
-    if (game.current_screen == screen::Menu) {
-        game.menu_cover = 1.0F;
-    }
-}
-
-void swap_menu_background(state &game) {
-    game.menu_background = std::move(game.menu_background_next);
-    game.menu_background_directory = game.menu_background->directory();
-    game.menu_background_failed.clear();
-}
-
-/// The recordings a sweep must leave alone because the menu or a replay is
-/// playing them right now.
-std::vector<std::string> protected_recordings(const state &game) {
-    std::vector<std::string> directories;
-
-    if (!game.menu_background_directory.empty()) {
-        directories.push_back(game.menu_background_directory);
-    }
-
-    if (game.playback != nullptr) {
-        directories.push_back(game.playback->directory());
-    }
-
-    return directories;
-}
-
-/// Queues the worker sweep that removes finished recordings shorter than three
-/// minutes.
-void queue_short_sweep(state &game) {
-    if (game.recordings != nullptr) {
-        game.recordings->prune_short(protected_recordings(game));
-    }
-}
-
-/// Runs the sweep and rescan the menu deferred while its session recording was
-/// still finalizing, so the menu stops covering itself only once the too-short
-/// recording is gone and the library lists the survivors.
-void update_menu_library_cleanup(state &game) {
-    if (!game.menu_cleanup_pending || game.recorder != nullptr) {
-        return;
-    }
-
-    game.menu_cleanup_pending = false;
-
-    if (game.recordings == nullptr) {
-        return;
-    }
-
-    queue_short_sweep(game);
-    game.recordings->refresh();
-}
-
-/// Starts the rotation's next recording as the menu backdrop once none is
-/// playing and the library has settled.
-void begin_menu_background(state &game) {
-    if (!game.menu_background_started || game.menu_background != nullptr ||
-        (game.recordings != nullptr && game.recordings->busy()) ||
-        game.menu_cleanup_pending) {
-        return;
-    }
-
-    const recording::recording_info *entry = take_queued_recording(game);
-
-    if (entry != nullptr) {
-        game.menu_background =
-            std::make_unique<ui::menu_background>(game, entry->directory);
-
-        game.menu_background_directory = entry->directory;
-    } else if (game.recordings != nullptr &&
-               game.current_screen == screen::Menu) {
-        game.menu_cover = engine::core::approach(
-            game.menu_cover, {.target = 0.0F, .speed = menu_cover_speed},
-            game.ui->frame().dt);
-    }
-}
-
-/// Drops a backdrop whose recording failed to load and remembers it so the
-/// rotation skips it.
-void drop_failed_background(state &game) {
-    const std::string directory = game.menu_background->directory();
-
-    game.menu_background_failed.push_back(directory);
-
-    engine::core::log_warning(engine::i18n::key::logRecordingBackgroundFailed,
-                              directory.c_str());
-
-    game.menu_background.reset();
-    game.menu_background_directory.clear();
-
-    if (game.current_screen == screen::Menu) {
-        game.menu_cover = 1.0F;
-    }
-}
-
-/// Carries the transition between two backdrops once the current one ended:
-/// takes the next queued recording when none is waiting, then swaps it in as
-/// soon as it is ready.
-void advance_menu_background(state &game) {
-    if (game.menu_background_next == nullptr) {
-        const recording::recording_info *entry = take_queued_recording(game);
-
-        if (entry == nullptr) {
-            release_vanished_backdrop(game);
+        if (recorder != nullptr || active == nullptr ||
+            active->context().current_stage != net::stage::Playing) {
             return;
         }
 
-        game.menu_background_next =
-            std::make_unique<ui::menu_background>(game, entry->directory);
+        try {
+            auto created =
+                std::make_unique<recording::recorder>(*owner, *active);
 
-        return;
-    }
+            if (!created->failed()) {
+                engine::core::log_info(engine::i18n::key::logRecordingStarted,
+                                       created->directory().c_str());
+            }
 
-    game.menu_background_next->update();
+            recorder = std::move(created);
+        } catch (const std::exception &error) {
+            engine::core::log_error(engine::i18n::key::logRecordingFailed,
+                                    error.what());
+        } catch (...) {
+            const std::string reason = recording::localized(
+                engine::i18n::key::logUnexpectedErrorUnknown);
 
-    if (game.menu_background_next->ready()) {
-        swap_menu_background(game);
-    } else if (game.menu_background_next->failed()) {
-        game.menu_background_failed.push_back(
-            game.menu_background_next->directory());
-
-        game.menu_background_next.reset();
-    }
-}
-} // namespace
-
-play::room *active_play_room(state &game) { return game.active_room; }
-
-play::driver *active_play_driver(state &game) { return game.active_driver; }
-
-bool play_screen_active(const state &game) {
-    return game.current_screen == screen::PlayState ||
-           game.current_screen == screen::Replay;
-}
-
-void start_recording_playback(state &game, const std::string &directory) {
-    stop_recording_playback(game);
-
-    game.playback = std::make_unique<recording::playback>(game, directory);
-    game.play_loading = true;
-    game.play_failed = false;
-    game.play_position = 0.0;
-    game.play_duration = 0.0;
-
-    play::reset(game);
-    set_screen(game, screen::Replay);
-}
-
-void stop_recording_playback(state &game) {
-    game.playback.reset();
-    game.play_loading = false;
-    game.play_failed = false;
-    game.play_paused = false;
-    game.play_seeking = false;
-    game.play_position = 0.0;
-    game.play_duration = 0.0;
-    game.active_room = nullptr;
-    game.active_driver = nullptr;
-}
-
-void request_replay_seek(state &game, double seconds) {
-    if (game.playback != nullptr) {
-        game.playback->seek(seconds);
-    }
-}
-
-void request_replay_pause_toggle(state &game) {
-    if (game.playback != nullptr) {
-        game.playback->toggle_paused();
-    }
-}
-
-void begin_session_recording(state &game) { recording::start_recording(game); }
-
-void end_session_recording(state &game) { recording::finish_recording(game); }
-
-void sync_menu_background_library(state &game) {
-    if (!game.menu_background_started || game.recordings == nullptr) {
-        return;
-    }
-
-    prune_queue(game);
-
-    if (game.menu_background_next != nullptr &&
-        playable_entry(game, game.menu_background_next->directory()) ==
-            nullptr) {
-        game.menu_background_next.reset();
-    }
-
-    if (game.menu_background_directory.empty() ||
-        playable_entry(game, game.menu_background_directory) != nullptr) {
-        return;
-    }
-
-    release_vanished_backdrop(game);
-}
-
-void refresh_menu_background(state &game) {
-    const bool finalizing = game.recorder != nullptr;
-
-    if (finalizing) {
-        // The session recording still writes its manifest and done marker; a
-        // sweep now would skip it forever, and a scan would mistake it for an
-        // interrupted session and finalize it behind the recorder's back.
-        game.menu_cleanup_pending = true;
-    } else {
-        queue_short_sweep(game);
-    }
-
-    if (game.menu_background_started) {
-        return;
-    }
-
-    game.menu_background_started = true;
-    game.menu_background_failed.clear();
-    game.menu_cover = 1.0F;
-
-    if (game.recordings != nullptr && !finalizing) {
-        game.recordings->refresh();
-    }
-
-    sync_menu_background_library(game);
-}
-
-/// Drops both backdrops, which releases the voices and the music they started
-/// while leaving the audio another owner already took over untouched.
-void stop_menu_background(state &game) {
-    game.menu_background_next.reset();
-    game.menu_background.reset();
-    game.menu_background_queue.clear();
-    game.menu_background_failed.clear();
-
-    game.menu_background_started = false;
-    game.menu_background_directory.clear();
-
-    if (game.current_screen != screen::Menu) {
-        game.menu_cover = 0.0F;
-    }
-}
-
-void update_menu_background(state &game) {
-    if (game.recordings != nullptr) {
-        game.recordings->update();
-    }
-
-    sync_menu_background_library(game);
-
-    const bool menu_visible = game.current_screen == screen::Menu;
-
-    if (!menu_visible) {
-        game.menu_cover = engine::core::approach(
-            game.menu_cover, {.target = 0.0F, .speed = menu_cover_speed},
-            game.ui->frame().dt);
-    }
-
-    begin_menu_background(game);
-
-    if (game.menu_background == nullptr) {
-        return;
-    }
-
-    game.menu_background->update();
-
-    if (game.menu_background->failed()) {
-        drop_failed_background(game);
-        return;
-    }
-
-    if (game.menu_background->ready() && menu_visible) {
-        game.menu_cover = engine::core::approach(
-            game.menu_cover, {.target = 0.0F, .speed = menu_cover_speed},
-            game.ui->frame().dt);
-    }
-
-    if (game.menu_background->ended()) {
-        advance_menu_background(game);
-    }
-}
-
-void draw_menu_background(state &game) {
-    if (game.current_screen != screen::Menu) {
-        return;
-    }
-
-    engine::ui::frame_state &frame = game.ui->frame();
-
-    if (game.menu_background != nullptr && game.menu_background->ready()) {
-        game.menu_background->draw(frame);
-        return;
-    }
-
-    frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
-}
-
-void update_recording_flow(state &game) {
-    if (game.playback != nullptr) {
-        game.playback->update();
-
-        const recording::playback::status current = game.playback->state();
-
-        game.play_loading = current == recording::playback::status::Loading;
-        game.play_failed = current == recording::playback::status::Failed;
-        game.play_paused = game.playback->paused();
-        game.play_seeking = game.playback->busy();
-        game.play_position = game.playback->position();
-        game.play_duration = game.playback->duration();
-        game.active_room = &game.playback->room();
-        game.active_driver = game.playback.get();
-
-        if (current == recording::playback::status::Failed &&
-            game.current_screen == screen::Replay) {
-            const std::string error = game.playback->error();
-
-            ui::show_error(game,
-                           std::string(engine::i18n::tr(
-                               engine::i18n::key::recordingErrorOpen)),
-                           error);
-
-            stop_recording_playback(game);
-            set_screen(game, screen::RecordingManager);
+            engine::core::log_error(engine::i18n::key::logRecordingFailed,
+                                    reason.c_str());
         }
-    } else if (game.session != nullptr) {
-        if (game.session_driver == nullptr ||
-            &game.session_driver->session() != game.session.get()) {
-            game.session_driver =
-                std::make_unique<play::net_driver>(*game.session);
+    }
+
+    void end_session_recording() const {
+        if (recorder != nullptr) {
+            recorder->finish();
+        }
+    }
+
+    void update_recording() {
+        if (recorder == nullptr) {
+            return;
         }
 
-        game.active_room = game.session.get();
-        game.active_driver = game.session_driver.get();
-        game.play_loading = false;
-        game.play_failed = false;
-    } else {
-        game.session_driver.reset();
-        game.active_room = nullptr;
-        game.active_driver = nullptr;
+        recorder->update();
+
+        if (!recorder->finished()) {
+            return;
+        }
+
+        const std::string directory = recorder->directory();
+        recorder.reset();
+
+        const std::string root =
+            recording::recordings_root(owner->data()->user_dir());
+
+        if (engine::core::task_pool *pool = owner->tasks(); pool != nullptr) {
+            auto job = std::make_shared<prune_job>();
+            job->root = root;
+            job->keep_directory = directory;
+
+            pool->submit({
+                .work =
+                    [job] {
+                        try {
+                            recording::prune_recordings(job->root,
+                                                        job->keep_directory);
+                        } catch (const std::exception &error) {
+                            engine::core::log_warning(
+                                engine::i18n::key::logRecordingFailed,
+                                error.what());
+                        } catch (...) {
+                            engine::core::log_warning(
+                                engine::i18n::key::logUnexpectedErrorUnknown);
+                        }
+                    },
+                .discard = {},
+            });
+        }
     }
 
-    recording::update_recording(game);
-    update_menu_library_cleanup(game);
-    update_menu_background(game);
+    void sync_active_play() {
+        if (playback != nullptr) {
+            playback->update();
+
+            const recording::playback::status current = playback->state();
+
+            play_loading = current == recording::playback::status::Loading;
+            play_failed = current == recording::playback::status::Failed;
+            play_paused = playback->paused();
+            play_seeking = playback->busy();
+            play_position = playback->position();
+            play_duration = playback->duration();
+            owner->set_active_play(&playback->room(), playback.get());
+
+            if (current == recording::playback::status::Failed &&
+                owner->screens().current_screen() == screen::Replay) {
+                const std::string error = playback->error();
+
+                owner->show_error(std::string(engine::i18n::tr(
+                                      engine::i18n::key::recordingErrorOpen)),
+                                  error);
+
+                stop_playback();
+                owner->set_screen(screen::RecordingManager);
+            }
+        } else if (net::session *session = owner->session();
+                   session != nullptr) {
+            std::unique_ptr<play::net_driver> &driver_slot =
+                owner->session_driver_slot();
+
+            if (driver_slot == nullptr || &driver_slot->session() != session) {
+                driver_slot = std::make_unique<play::net_driver>(*session);
+            }
+
+            owner->set_active_play(&session->room(), driver_slot.get());
+            play_loading = false;
+            play_failed = false;
+        } else {
+            owner->session_driver_slot().reset();
+            owner->set_active_play(nullptr, nullptr);
+        }
+    }
+
+    void shutdown() {
+        if (recorder != nullptr) {
+            recorder->finish();
+            recorder.reset();
+        }
+
+        playback.reset();
+        recordings.reset();
+    }
+};
+
+recording_flow::recording_flow(game &owner)
+    : impl_(std::make_unique<impl>(owner)) {}
+
+recording_flow::~recording_flow() = default;
+
+void recording_flow::start_playback(const std::string &directory) {
+    impl_->start_playback(directory);
+}
+
+void recording_flow::stop_playback() { impl_->stop_playback(); }
+
+void recording_flow::request_seek(double seconds) {
+    impl_->request_seek(seconds);
+}
+
+void recording_flow::toggle_pause() { impl_->toggle_pause(); }
+
+void recording_flow::begin_session_recording() {
+    impl_->begin_session_recording();
+}
+
+void recording_flow::end_session_recording() { impl_->end_session_recording(); }
+
+void recording_flow::update() {
+    impl_->update_recording();
+    impl_->sync_active_play();
+}
+
+void recording_flow::shutdown() { impl_->shutdown(); }
+
+recording::library *recording_flow::library() {
+    return impl_->recordings.get();
+}
+
+const recording::library *recording_flow::library() const {
+    return impl_->recordings.get();
+}
+
+void recording_flow::set_library(std::unique_ptr<recording::library> value) {
+    impl_->recordings = std::move(value);
+}
+
+recording::recorder *recording_flow::recorder() {
+    return impl_->recorder.get();
+}
+
+void recording_flow::set_recorder(std::unique_ptr<recording::recorder> value) {
+    impl_->recorder = std::move(value);
+}
+
+recording::playback *recording_flow::playback() {
+    return impl_->playback.get();
+}
+
+double recording_flow::play_position() const { return impl_->play_position; }
+
+void recording_flow::set_play_position(double value) {
+    impl_->play_position = value;
+}
+
+double recording_flow::play_duration() const { return impl_->play_duration; }
+
+void recording_flow::set_play_duration(double value) {
+    impl_->play_duration = value;
+}
+
+bool recording_flow::play_loading() const { return impl_->play_loading; }
+
+void recording_flow::set_play_loading(bool value) {
+    impl_->play_loading = value;
+}
+
+bool recording_flow::play_failed() const { return impl_->play_failed; }
+
+void recording_flow::set_play_failed(bool value) { impl_->play_failed = value; }
+
+bool recording_flow::play_paused() const { return impl_->play_paused; }
+
+void recording_flow::set_play_paused(bool value) { impl_->play_paused = value; }
+
+bool recording_flow::play_seeking() const { return impl_->play_seeking; }
+
+void recording_flow::set_play_seeking(bool value) {
+    impl_->play_seeking = value;
+}
+
+std::size_t recording_flow::recording_export_index() const {
+    return impl_->recording_export_index;
+}
+
+void recording_flow::set_recording_export_index(std::size_t value) {
+    impl_->recording_export_index = value;
 }
 } // namespace manotete::game::core

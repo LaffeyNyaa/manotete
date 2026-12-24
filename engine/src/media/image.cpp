@@ -164,6 +164,7 @@ axis_sample sample_axis(const axis_probe &probe) {
 
 /// One texel of the result: every channel is the weighted sum of the four
 /// texels surrounding the sampled point.
+/// @throws std::bad_alloc when a container or string grows.
 std::array<std::uint8_t, 4>
 blend_texel(const std::vector<std::uint8_t> &source,
             const std::array<std::size_t, 4> &offsets,
@@ -260,27 +261,29 @@ std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
     return target;
 }
 
-bool resize(image &target, const image_extent &extent) {
-    const int width = extent.width;
-    const int height = extent.height;
+struct image_resize_helpers {
+    static bool resize(image &target, const image_extent &extent) {
+        const int width = extent.width;
+        const int height = extent.height;
 
-    if (target.pixels.empty() || width <= 0 || height <= 0) {
-        return false;
-    }
+        if (target.pixels.empty() || width <= 0 || height <= 0) {
+            return false;
+        }
 
-    if (width == target.width && height == target.height) {
+        if (width == target.width && height == target.height) {
+            return true;
+        }
+
+        std::vector<std::uint8_t> resized = resize_pixels(
+            target.pixels, {.width = target.width, .height = target.height},
+            extent);
+
+        target.pixels = std::move(resized);
+        target.width = width;
+        target.height = height;
         return true;
     }
-
-    std::vector<std::uint8_t> resized =
-        resize_pixels(target.pixels,
-                      {.width = target.width, .height = target.height}, extent);
-
-    target.pixels = std::move(resized);
-    target.width = width;
-    target.height = height;
-    return true;
-}
+};
 } // namespace
 
 std::optional<image> image::load(const std::string &path) {
@@ -326,7 +329,7 @@ bool image::save_webp(const std::string &path, float quality) const {
         return false;
     }
 
-    return platform::file::write(path, buffer.get(), size);
+    return platform::file::file_io::write(path, buffer.get(), size);
 }
 
 bool image::scale_to_fit(int max_long_edge) {
@@ -349,7 +352,8 @@ bool image::scale_to_fit(int max_long_edge) {
     const int scaled_height =
         SDL_max(1, static_cast<int>(std::lround(height * scale)));
 
-    return resize(*this, {.width = scaled_width, .height = scaled_height});
+    return image_resize_helpers::resize(
+        *this, {.width = scaled_width, .height = scaled_height});
 }
 
 bool image::scale_to_square(int size) {
@@ -357,7 +361,7 @@ bool image::scale_to_square(int size) {
         return false;
     }
 
-    return resize(*this, {.width = size, .height = size});
+    return image_resize_helpers::resize(*this, {.width = size, .height = size});
 }
 
 void image::premultiply_alpha() {

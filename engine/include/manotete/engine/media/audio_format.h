@@ -11,7 +11,12 @@ enum class audio_format : std::uint8_t { Unknown = 0, Wav, Mp3, Ogg };
 
 /// Sniffs the container from the first bytes, so Android content URIs that
 /// carry no file extension still decode.
-audio_format detect_audio_format(const std::string &path);
+class audio_format_probe {
+  public:
+    /// Sniffs the container from the first bytes.
+    /// @throws std::bad_alloc when a container or string grows.
+    static audio_format detect(const std::string &path);
+};
 } // namespace manotete::engine::media
 
 #endif // MANOTETE_ENGINE_MEDIA_AUDIO_FORMAT_H

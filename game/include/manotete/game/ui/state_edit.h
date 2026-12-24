@@ -90,7 +90,6 @@ struct character_state {
     /// text it opened with; see `card_list_state`.
     std::string package_message_text;
 
-    /// The preset the modal detail pane edits.
     std::size_t preset_index = 0;
 
     std::array<char, data::name_capacity> name{};
@@ -122,7 +121,6 @@ struct map_state {
     std::vector<bool> ghosts;
     std::vector<link_card> places;
 
-    /// One faded scene card and one faded link of the canvas.
     struct card_fade {
         link_card place;
         fade value{.current = 0.0F, .target = 0.0F, .speed = 5.0F};

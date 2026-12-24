@@ -31,11 +31,9 @@ std::size_t row_at_y(const text_layout &layout, const row_grid &grid, float y) {
     return row;
 }
 
-text_row_position pointer_position(text_engine &engine,
-                                   const text_layout &layout,
-                                   const text_style &style, const rect &content,
-                                   float scroll_shown, float row_step,
-                                   const point &at) {
+text_row_position text_area_mapping::pointer_position(
+    text_engine &engine, const text_layout &layout, const text_style &style,
+    const rect &content, float scroll_shown, float row_step, const point &at) {
     const std::size_t row = row_at_y(
         layout, {.first_top = content.y - scroll_shown, .row_step = row_step},
         at.y);
@@ -47,20 +45,20 @@ text_row_position pointer_position(text_engine &engine,
     };
 }
 
-std::size_t offset_at_pointer(text_engine &engine, const text_layout &layout,
-                              std::string_view run, const text_style &style,
-                              const rect &content, float scroll_shown,
-                              float row_step, const point &at) {
-    const text_row_position position = pointer_position(
+std::size_t text_area_mapping::offset_at_pointer(
+    text_engine &engine, const text_layout &layout, std::string_view run,
+    const text_style &style, const rect &content, float scroll_shown,
+    float row_step, const point &at) {
+    const text_row_position position = text_area_mapping::pointer_position(
         engine, layout, style, content, scroll_shown, row_step, at);
 
     return text_offset_at(layout, run, position);
 }
 
 namespace {
-template <class Stop>
+template <class stop_fn>
 std::pair<std::size_t, std::size_t> scan_run(std::string_view line,
-                                             std::size_t probe, Stop stop) {
+                                             std::size_t probe, stop_fn stop) {
     std::size_t begin = probe;
     std::size_t end = probe;
 
@@ -167,9 +165,10 @@ std::vector<row_byte_span> row_byte_spans(const text_layout &layout,
     return spans;
 }
 
-caret_spot caret_spot_of(text_engine &engine, const text_layout &layout,
-                         std::string_view run, const text_style &style,
-                         const row_grid &grid, std::size_t offset) {
+caret_spot
+text_area_mapping::caret_spot_of(text_engine &engine, const text_layout &layout,
+                                 std::string_view run, const text_style &style,
+                                 const row_grid &grid, std::size_t offset) {
     const text_row_position position = text_row_at(layout, run, offset);
 
     const float x = engine.caret_offset(layout.lines.at(position.row), style,

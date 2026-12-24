@@ -54,7 +54,7 @@ struct queue_probe {
 /// would otherwise cap file transfers at a few MB/s.
 class host {
   public:
-    /// Throws std::runtime_error when enet cannot be initialized.
+    /// @throws std::runtime_error when enet cannot be initialized.
     host();
 
     ~host();
@@ -64,29 +64,30 @@ class host {
     host &operator=(host &&) = delete;
 
     /// Starts a server; returns false on failure.
+    /// @return False when the server cannot bind.
     bool listen(listen_limits limits);
 
     /// Starts connecting to a server; returns false on failure.
+    /// @return False when the connection cannot be started.
     bool connect(const std::string &remote_address, std::uint16_t port);
 
-    /// Services the host and forwards events to the callback.
     void poll(const event_fn &on_event);
 
     /// Sends queued packets and keeps the connection alive.
     void flush();
 
-    /// Sends a message on a channel; false when the peer is unknown, the
-    /// payload is too large, or the channel does not exist.
+    /// @param channel ENet channel id.
+    /// @return False for an unknown peer, oversized payload, or missing
+    /// channel.
     bool send(message_target target, const void *data, std::size_t size,
               std::uint32_t channel);
 
     /// Bytes this peer still holds in its outgoing queues, including reliable
     /// data already sent but not yet acknowledged. A bulk sender uses it to
     /// stop queueing faster than the peer drains, because ENet's window only
-    /// bounds data in flight, not the queued commands behind it. The walk stops
-    /// as soon as `cap` passes: a sender deciding "over my window or not" must
-    /// not enumerate a multi-megabyte backlog every frame, and a memory report
-    /// is the only caller that wants the exact sum.
+    /// bounds data in flight, not the queued commands behind it.
+    /// @param cap Stop counting once the backlog passes this many bytes.
+    /// @return Bytes queued for `probe`, up to `cap`.
     [[nodiscard]] std::size_t queued_bytes(queue_probe probe) const;
 
     void disconnect(std::uint32_t peer);

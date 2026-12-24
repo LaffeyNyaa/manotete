@@ -9,7 +9,7 @@
 #include "manotete/engine/online/base64.h"
 
 namespace {
-using manotete::engine::online::base64_decode;
+using manotete::engine::online::base64;
 using manotete::engine::online::base64_encode;
 
 constexpr std::array rfc4648_vectors =
@@ -29,7 +29,7 @@ TEST_CASE("base64 round trips and rejects malformed input", "[base64]") {
         REQUIRE(base64_encode(plain) == encoded);
 
         std::string bytes;
-        REQUIRE(base64_decode(encoded, bytes));
+        REQUIRE(base64::decode(encoded, bytes));
         REQUIRE(bytes == plain);
     }
 
@@ -41,18 +41,18 @@ TEST_CASE("base64 round trips and rejects malformed input", "[base64]") {
         }
 
         std::string bytes;
-        REQUIRE(base64_decode(base64_encode(plain), bytes));
+        REQUIRE(base64::decode(base64_encode(plain), bytes));
         REQUIRE(bytes == plain);
     }
 
     SECTION("whitespace is tolerated and other bytes are rejected") {
         std::string bytes;
-        REQUIRE(base64_decode("Zm 9v\nYm\rFy", bytes));
+        REQUIRE(base64::decode("Zm 9v\nYm\rFy", bytes));
         REQUIRE(bytes == "foobar");
-        REQUIRE(base64_decode("Zg=\r\n=", bytes));
+        REQUIRE(base64::decode("Zg=\r\n=", bytes));
         REQUIRE(bytes == "f");
-        REQUIRE_FALSE(base64_decode("Zm9*", bytes));
-        REQUIRE_FALSE(base64_decode("Zm9@v", bytes));
-        REQUIRE_FALSE(base64_decode("Zm9v!", bytes));
+        REQUIRE_FALSE(base64::decode("Zm9*", bytes));
+        REQUIRE_FALSE(base64::decode("Zm9@v", bytes));
+        REQUIRE_FALSE(base64::decode("Zm9v!", bytes));
     }
 }

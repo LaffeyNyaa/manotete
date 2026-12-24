@@ -23,7 +23,7 @@
 namespace manotete::game::core {
 namespace {
 using json = nlohmann::ordered_json;
-namespace fields = data::json_fields;
+using fields = data::json_field_reader;
 
 using engine::online::dashscope_mt_model_id;
 using engine::online::dashscope_provider_id;
@@ -61,165 +61,183 @@ struct provider_reset {
     std::string_view fallback;
 };
 
-/// A stored provider id is only a hint: the chat endpoint throws on an unknown
-/// one, and that throw would escape from a computer player's turn, so an id
-/// nobody serves falls back to the default instead of propagating.
-void reset_unknown_provider(std::string &provider,
-                            std::span<const std::string_view> allowed,
-                            provider_reset reset) {
-    if (provider.empty() ||
-        std::ranges::find(allowed, std::string_view{provider}) !=
-            allowed.end()) {
-        return;
-    }
-
-    const std::string detail = std::string(reset.field) + ": " + provider;
-
-    engine::core::log_warning(i18n::key::logUnexpectedError, detail.c_str());
-
-    provider.assign(reset.fallback);
-}
-
-void fill_online_defaults(settings &target) {
-    if (target.online_tts_provider.empty()) {
-        target.online_tts_provider = dashscope_provider_id;
-    }
-
-    if (target.online_tts_model.empty()) {
-        target.online_tts_model =
-            target.online_tts_provider == fishaudio_provider_id
-                ? fishaudio_tts_model_id
-                : dashscope_tts_model_id;
-    }
-
-    if (target.online_mt_provider.empty()) {
-        target.online_mt_provider = dashscope_provider_id;
-    }
-
-    if (target.online_mt_model.empty()) {
-        target.online_mt_model =
-            target.online_mt_provider == tokenhub_provider_id
-                ? tokenhub_mt_model_id
-                : dashscope_mt_model_id;
-    }
-
-    if (target.bots_provider.empty()) {
-        target.bots_provider = dashscope_provider_id;
-    }
-
-    if (target.bots_model.empty()) {
-        if (target.bots_provider == tokenhub_provider_id) {
-            target.bots_model = tokenhub_bots_model_id;
-        } else if (target.bots_provider == deepseek_provider_id) {
-            target.bots_model = deepseek_bots_model_id;
-        } else {
-            target.bots_model = dashscope_bots_model_id;
-        }
-    }
-}
-
-/// Reads one optional scalar, keeping the current value when the key is
-/// missing or the stored type moved.
-void load_number(const json &root, std::string_view key, int &target) {
-    static_cast<void>(fields::read_int(root, key, target));
-}
-
-void load_number(const json &root, std::string_view key, float &target) {
-    static_cast<void>(fields::read_number(root, key, target));
-}
-
-void load_flag(const json &root, std::string_view key, bool &target) {
-    static_cast<void>(fields::read_boolean(root, key, target));
-}
-
-void load_text(const json &root, std::string_view key, std::string &target) {
-    static_cast<void>(fields::read_string(root, key, target));
-}
-
-void load_lobby_roles(const json &root, settings &target) {
-    const auto it = root.find("lobby_roles");
-
-    if (it == root.end() || !it->is_array()) {
-        return;
-    }
-
-    target.lobby_roles.clear();
-
-    for (const json &item : *it) {
-        if (!item.is_object()) {
-            continue;
+struct settings_helpers {
+    /// A stored provider id is only a hint: the chat endpoint throws on an
+    /// unknown one, and that throw would escape from a computer player's turn,
+    /// so an id nobody serves falls back to the default instead of propagating.
+    /// @param provider Borrowed std::string supplied by the caller.
+    /// @param allowed Borrowed UTF-8 text; must outlive the call.
+    /// @param reset Borrowed provider_reset supplied by the caller.
+    /// @throws std::bad_alloc when allocating, formatting or logging.
+    static void
+    reset_unknown_provider(std::string &provider,
+                           std::span<const std::string_view> allowed,
+                           provider_reset reset) {
+        if (provider.empty() ||
+            std::ranges::find(allowed, std::string_view{provider}) !=
+                allowed.end()) {
+            return;
         }
 
-        lobby_role entry;
+        const std::string detail = std::string(reset.field) + ": " + provider;
 
-        if (!fields::read_string(item, "character_id", entry.character_id) ||
-            entry.character_id.empty()) {
-            continue;
-        }
+        engine::core::log_warning(i18n::key::logUnexpectedError,
+                                  detail.c_str());
 
-        static_cast<void>(fields::read_boolean(item, "unique", entry.unique));
-
-        target.lobby_roles.push_back(std::move(entry));
-    }
-}
-
-void load_lobby_servers(const json &root, settings &target) {
-    const auto it = root.find("lobby_servers");
-
-    if (it == root.end()) {
-        return;
+        provider.assign(reset.fallback);
     }
 
-    target.lobby_servers.clear();
+    static void fill_online_defaults(settings &target) {
+        if (target.online_tts_provider.empty()) {
+            target.online_tts_provider = dashscope_provider_id;
+        }
 
-    if (!it->is_array()) {
-        return;
+        if (target.online_tts_model.empty()) {
+            target.online_tts_model =
+                target.online_tts_provider == fishaudio_provider_id
+                    ? fishaudio_tts_model_id
+                    : dashscope_tts_model_id;
+        }
+
+        if (target.online_mt_provider.empty()) {
+            target.online_mt_provider = dashscope_provider_id;
+        }
+
+        if (target.online_mt_model.empty()) {
+            target.online_mt_model =
+                target.online_mt_provider == tokenhub_provider_id
+                    ? tokenhub_mt_model_id
+                    : dashscope_mt_model_id;
+        }
+
+        if (target.bots_provider.empty()) {
+            target.bots_provider = dashscope_provider_id;
+        }
+
+        if (target.bots_model.empty()) {
+            if (target.bots_provider == tokenhub_provider_id) {
+                target.bots_model = tokenhub_bots_model_id;
+            } else if (target.bots_provider == deepseek_provider_id) {
+                target.bots_model = deepseek_bots_model_id;
+            } else {
+                target.bots_model = dashscope_bots_model_id;
+            }
+        }
     }
 
-    for (const json &item : *it) {
-        if (target.lobby_servers.size() >= lobby_server_limit) {
-            break;
-        }
-
-        if (!item.is_object()) {
-            continue;
-        }
-
-        const auto address = item.find("address");
-
-        if (address == item.end() || !address->is_string()) {
-            continue;
-        }
-
-        const std::string value = address->get<std::string>();
-
-        if (value.empty()) {
-            continue;
-        }
-
-        lobby_server entry;
-        entry.address = value;
-        static_cast<void>(fields::read_string(item, "name", entry.name));
-
-        target.lobby_servers.push_back(std::move(entry));
+    /// Reads one optional scalar, keeping the current value when the key is
+    /// missing or the stored type moved.
+    /// @param root Root JSON object or directory the walk starts from.
+    /// @param key Borrowed lookup or localization key; caller keeps ownership.
+    /// @param target Destination selected by the current layout or request.
+    /// @throws std::bad_alloc when drawing, formatting or allocating state.
+    static void load_number(const json &root, std::string_view key,
+                            int &target) {
+        static_cast<void>(fields::read_int(root, key, target));
     }
-}
+
+    static void load_number(const json &root, std::string_view key,
+                            float &target) {
+        static_cast<void>(fields::read_number(root, key, target));
+    }
+
+    static void load_flag(const json &root, std::string_view key,
+                          bool &target) {
+        static_cast<void>(fields::read_boolean(root, key, target));
+    }
+
+    static void load_text(const json &root, std::string_view key,
+                          std::string &target) {
+        static_cast<void>(fields::read_string(root, key, target));
+    }
+
+    static void load_lobby_roles(const json &root, settings &target) {
+        const auto it = root.find("lobby_roles");
+
+        if (it == root.end() || !it->is_array()) {
+            return;
+        }
+
+        target.lobby_roles.clear();
+
+        for (const json &item : *it) {
+            if (!item.is_object()) {
+                continue;
+            }
+
+            lobby_role entry;
+
+            if (!fields::read_string(item, "character_id",
+                                     entry.character_id) ||
+                entry.character_id.empty()) {
+                continue;
+            }
+
+            static_cast<void>(
+                fields::read_boolean(item, "unique", entry.unique));
+
+            target.lobby_roles.push_back(std::move(entry));
+        }
+    }
+
+    static void load_lobby_servers(const json &root, settings &target) {
+        const auto it = root.find("lobby_servers");
+
+        if (it == root.end()) {
+            return;
+        }
+
+        target.lobby_servers.clear();
+
+        if (!it->is_array()) {
+            return;
+        }
+
+        for (const json &item : *it) {
+            if (target.lobby_servers.size() >= lobby_server_limit) {
+                break;
+            }
+
+            if (!item.is_object()) {
+                continue;
+            }
+
+            const auto address = item.find("address");
+
+            if (address == item.end() || !address->is_string()) {
+                continue;
+            }
+
+            const std::string value = address->get<std::string>();
+
+            if (value.empty()) {
+                continue;
+            }
+
+            lobby_server entry;
+            entry.address = value;
+            static_cast<void>(fields::read_string(item, "name", entry.name));
+
+            target.lobby_servers.push_back(std::move(entry));
+        }
+    }
+};
 } // namespace
 
 settings defaults() {
     settings result;
-    result.language = i18n::detect();
-    i18n::set_language(result.language);
+    result.language = i18n::locale::detect();
+    i18n::locale::set_language(result.language);
     result.nickname = std::string{i18n::tr(i18n::key::defaultNickname)};
-    fill_online_defaults(result);
+    settings_helpers::fill_online_defaults(result);
     return result;
 }
 
-bool load(settings &target, const std::string &path) {
+bool settings_io::load(settings &target, const std::string &path) {
     std::string text;
 
     try {
-        text = engine::platform::file::read_text(path);
+        text = engine::platform::file::file_io::read_text(path);
     } catch (const std::runtime_error &) {
         return false;
     }
@@ -230,52 +248,78 @@ bool load(settings &target, const std::string &path) {
         return false;
     }
 
-    load_number(root, "display_mode", target.display_mode);
-    load_number(root, "music_volume", target.music_volume);
-    load_number(root, "voice_volume", target.voice_volume);
-    load_text(root, "nickname", target.nickname);
-    load_flag(root, "show_fps", target.show_fps);
-    load_text(root, "language", target.language);
-    load_flag(root, "voice_synthesis", target.voice_synthesis);
-    load_flag(root, "voice_translation", target.voice_translation);
-    load_text(root, "lobby_room_name", target.lobby_room_name);
-    load_number(root, "lobby_capacity", target.lobby_capacity);
-    load_text(root, "lobby_admin_password", target.lobby_admin_password);
-    load_number(root, "lobby_port", target.lobby_port);
-    load_text(root, "lobby_character_id", target.lobby_character_id);
-    load_flag(root, "lobby_host_roles", target.lobby_host_roles);
-    load_flag(root, "online_mt", target.online_mt);
-    load_text(root, "online_tts_provider", target.online_tts_provider);
-    load_text(root, "online_tts_model", target.online_tts_model);
-    load_text(root, "online_tts_key", target.online_tts_key);
-    load_text(root, "online_mt_provider", target.online_mt_provider);
-    load_text(root, "online_mt_model", target.online_mt_model);
-    load_text(root, "online_mt_key", target.online_mt_key);
-    load_flag(root, "bots", target.bots);
-    load_text(root, "bots_provider", target.bots_provider);
-    load_text(root, "bots_model", target.bots_model);
-    load_text(root, "bots_key", target.bots_key);
-    load_lobby_roles(root, target);
-    load_lobby_servers(root, target);
+    settings_helpers::load_number(root, "display_mode", target.display_mode);
+    settings_helpers::load_number(root, "music_volume", target.music_volume);
+    settings_helpers::load_number(root, "voice_volume", target.voice_volume);
+    settings_helpers::load_text(root, "nickname", target.nickname);
+    settings_helpers::load_flag(root, "show_fps", target.show_fps);
+    settings_helpers::load_text(root, "language", target.language);
 
-    reset_unknown_provider(
+    settings_helpers::load_flag(root, "voice_synthesis",
+                                target.voice_synthesis);
+
+    settings_helpers::load_flag(root, "voice_translation",
+                                target.voice_translation);
+
+    settings_helpers::load_text(root, "lobby_room_name",
+                                target.lobby_room_name);
+
+    settings_helpers::load_number(root, "lobby_capacity",
+                                  target.lobby_capacity);
+
+    settings_helpers::load_text(root, "lobby_admin_password",
+                                target.lobby_admin_password);
+
+    settings_helpers::load_number(root, "lobby_port", target.lobby_port);
+
+    settings_helpers::load_text(root, "lobby_character_id",
+                                target.lobby_character_id);
+
+    settings_helpers::load_flag(root, "lobby_host_roles",
+                                target.lobby_host_roles);
+
+    settings_helpers::load_flag(root, "online_mt", target.online_mt);
+
+    settings_helpers::load_text(root, "online_tts_provider",
+                                target.online_tts_provider);
+
+    settings_helpers::load_text(root, "online_tts_model",
+                                target.online_tts_model);
+
+    settings_helpers::load_text(root, "online_tts_key", target.online_tts_key);
+
+    settings_helpers::load_text(root, "online_mt_provider",
+                                target.online_mt_provider);
+
+    settings_helpers::load_text(root, "online_mt_model",
+                                target.online_mt_model);
+
+    settings_helpers::load_text(root, "online_mt_key", target.online_mt_key);
+    settings_helpers::load_flag(root, "bots", target.bots);
+    settings_helpers::load_text(root, "bots_provider", target.bots_provider);
+    settings_helpers::load_text(root, "bots_model", target.bots_model);
+    settings_helpers::load_text(root, "bots_key", target.bots_key);
+    settings_helpers::load_lobby_roles(root, target);
+    settings_helpers::load_lobby_servers(root, target);
+
+    settings_helpers::reset_unknown_provider(
         target.online_tts_provider, tts_provider_ids,
         {.field = "online_tts_provider", .fallback = dashscope_provider_id});
 
-    reset_unknown_provider(
+    settings_helpers::reset_unknown_provider(
         target.online_mt_provider, mt_provider_ids,
         {.field = "online_mt_provider", .fallback = dashscope_provider_id});
 
-    reset_unknown_provider(
+    settings_helpers::reset_unknown_provider(
         target.bots_provider, bots_provider_ids,
         {.field = "bots_provider", .fallback = dashscope_provider_id});
 
-    fill_online_defaults(target);
+    settings_helpers::fill_online_defaults(target);
 
     return true;
 }
 
-bool save(const settings &source, const std::string &path) {
+bool settings_io::save(const settings &source, const std::string &path) {
     try {
         json root;
         root.update({{"display_mode", source.display_mode}});
@@ -336,7 +380,7 @@ bool save(const settings &source, const std::string &path) {
 
         root.update({{"lobby_servers", servers}});
 
-        engine::platform::file::write_atomic_text(path, root.dump(4));
+        engine::platform::file::file_io::write_atomic_text(path, root.dump(4));
         return true;
     } catch (const nlohmann::json::exception &) {
         return false;

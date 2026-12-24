@@ -13,18 +13,19 @@ struct sse_event {
 };
 
 /// Incremental state that turns streamed bytes into complete events.
-struct sse_decoder {
+class sse_decoder {
+  public:
     std::string line;
     std::string event;
     std::string data;
     bool has_event = false;
     bool has_data = false;
     bool after_carriage_return = false;
-};
 
-/// Feeds raw bytes into the decoder and appends every completed event.
-void sse_feed(sse_decoder &decoder, std::string_view bytes,
-              std::vector<sse_event> &out_events);
+    /// Feeds raw bytes into the decoder and appends every completed event.
+    /// @throws std::bad_alloc when a container or string grows.
+    void feed(std::string_view bytes, std::vector<sse_event> &out_events);
+};
 } // namespace manotete::engine::online
 
 #endif // MANOTETE_ENGINE_ONLINE_SSE_H

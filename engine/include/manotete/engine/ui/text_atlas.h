@@ -45,7 +45,8 @@ class text_atlas {
     /// Side length in texels of every page.
     static constexpr int page_size = 2048;
 
-    /// Throws std::runtime_error when the first page cannot be created.
+    /// @throws std::runtime_error when the first page cannot be created.
+    /// @throws std::bad_alloc when a container or string grows.
     explicit text_atlas(gpu::renderer &gpu);
 
     ~text_atlas();
@@ -54,12 +55,14 @@ class text_atlas {
     text_atlas(const text_atlas &) = delete;
     text_atlas &operator=(const text_atlas &) = delete;
 
-    /// Whether a glyph of this extent has room on a page at all; one that does
-    /// not must never be retried.
+    /// @param extent Glyph extent to test.
+    /// @return False for an extent that can never fit on a page; never retry
+    /// one.
     static bool holds(const texel_extent &extent);
 
     /// Reserves room for a glyph of this extent, opening a new page when the
     /// current ones are full; false when the atlas is full.
+    /// @throws std::bad_alloc when a container or string grows.
     bool reserve(const texel_extent &extent, atlas_slot &slot);
 
     void upload(const atlas_slot &slot, const texel_extent &extent,
@@ -67,7 +70,7 @@ class text_atlas {
 
     [[nodiscard]] gpu::texture_id texture(int page) const;
 
-    /// How many pages exist; zero after a `reset` that could not reopen one.
+    /// @return Number of open pages; zero when reset could not reopen one.
     [[nodiscard]] int page_count() const;
 
     /// Drops every page and starts over on an empty one, so the atlas can be

@@ -76,8 +76,8 @@ std::string sanitize_component(const component_text &text) {
     return std::string(trimmed);
 }
 
-template <int Width> std::string pad_number(std::int64_t value) {
-    constexpr auto width = static_cast<std::size_t>(Width);
+template <int pad_width> std::string pad_number(std::int64_t value) {
+    constexpr auto width = static_cast<std::size_t>(pad_width);
 
     std::string text = std::to_string(value);
 
@@ -92,12 +92,17 @@ template <int Width> std::string pad_number(std::int64_t value) {
 /// iterator instead of the shared glob because a sweep has to see a name that
 /// starts with a dot: trusting what a glob decides about hidden entries would
 /// silently unlock every recording the glob hides.
+/// @param directory Recording directory name, relative to the library root.
+/// @return UTF-8 text produced by the call.
+/// @throws std::bad_alloc or std::exception when allocating or when file, JSON
+/// or engine operations
+///         fail.
 std::vector<std::string> lock_names(const std::string &directory) {
     std::vector<std::string> found;
     std::error_code error;
 
     fs::directory_iterator iterator(
-        file::native_path(directory),
+        file::file_io::native_path(directory),
         fs::directory_options::skip_permission_denied, error);
 
     const fs::directory_iterator finish;
@@ -120,7 +125,7 @@ std::vector<std::string> lock_names(const std::string &directory) {
 struct activity_identity {
     static std::string_view token();
 
-    std::string identity_token = file::random_token(8);
+    std::string identity_token = file::file_io::random_token(8);
 };
 
 std::string_view activity_identity::token() {
@@ -194,14 +199,14 @@ std::string numbered_recording_name(std::string_view base,
 
 std::string claim_recording_directory(const std::string &root,
                                       std::string_view base) {
-    if (!file::make_dir(root)) {
+    if (!file::file_io::make_dir(root)) {
         return {};
     }
 
     for (std::uint64_t index = 1; index <= max_name_claims; ++index) {
         const std::string candidate = numbered_recording_name(base, index);
 
-        if (file::make_dir_exclusive(
+        if (file::file_io::make_dir_exclusive(
                 file::join({.directory = root, .name = candidate}))) {
             return candidate;
         }
@@ -240,16 +245,17 @@ std::string trash_entry_name(const trash_label &label) {
 bool trash_recording(const trash_request &request) {
     const std::string trash = trash_directory(request.root);
 
-    if (!file::make_dir_exclusive(trash) && !file::is_directory(trash)) {
+    if (!file::file_io::make_dir_exclusive(trash) &&
+        !file::file_io::is_directory(trash)) {
         return false;
     }
 
     const std::string entry = trash_entry_name({
         .name = entry_name(request.directory),
-        .token = file::random_token(8),
+        .token = file::file_io::random_token(8),
     });
 
-    return file::rename({
+    return file::file_io::rename({
         .source = request.directory,
         .destination = file::join({.directory = trash, .name = entry}),
     });
@@ -259,14 +265,14 @@ void sweep_trash(const std::string &root) {
     const std::string trash = trash_directory(root);
 
     for (const std::string &name :
-         file::entries(trash, "*", file::entry_filter::All)) {
+         file::file_io::entries(trash, "*", file::entry_filter::All)) {
         const std::string entry =
             file::join({.directory = trash, .name = name});
 
-        if (file::is_directory(entry)) {
-            file::remove_tree_quiet(entry);
+        if (file::file_io::is_directory(entry)) {
+            file::file_io::remove_tree_quiet(entry);
         } else {
-            file::remove_quiet(entry);
+            file::file_io::remove_quiet(entry);
         }
     }
 }
@@ -290,7 +296,8 @@ activity_claim take_activity_claim(const std::string &directory,
     return claim;
 }
 
-bool activity_beat_due(activity_claim &claim, std::uint64_t now_ticks) {
+bool activity_ops::activity_beat_due(activity_claim &claim,
+                                     std::uint64_t now_ticks) {
     if (now_ticks < claim.next_beat) {
         return false;
     }
@@ -307,7 +314,7 @@ void write_activity_lock(const activity_claim &claim) noexcept {
         const std::string text =
             "manotete " + std::to_string(wall_clock_ms()) + "\n";
 
-        file::write_text_quiet(claim.lock_path, text);
+        file::file_io::write_text_quiet(claim.lock_path, text);
     } catch (const std::exception &error) {
         // A lock beat that never lands only costs the staleness window.
         static_cast<void>(error);
@@ -316,7 +323,7 @@ void write_activity_lock(const activity_claim &claim) noexcept {
 
 void drop_activity_lock(const activity_claim &claim) noexcept {
     try {
-        file::remove_quiet(claim.lock_path);
+        file::file_io::remove_quiet(claim.lock_path);
     } catch (const std::exception &error) {
         // A lock file left behind ages out through the staleness window.
         static_cast<void>(error);
@@ -340,7 +347,7 @@ namespace {
 constexpr std::int64_t time_ns_per_ms = 1'000'000;
 
 std::optional<std::int64_t> modified_ms(const std::string &path) {
-    const std::optional<std::int64_t> stamp = file::modified(path);
+    const std::optional<std::int64_t> stamp = file::file_io::modified(path);
 
     if (!stamp.has_value()) {
         return std::nullopt;
@@ -376,14 +383,15 @@ bool recording_locked(const std::string &directory) {
     // it touched with a file no reader believes any more. Removal waits until
     // after the sweep, so the sweep never mutates the names it is reading.
     for (const std::string &lock : expired) {
-        file::remove_quiet(lock);
+        file::file_io::remove_quiet(lock);
     }
 
     return active;
 }
 
 bool recording_being_written(const std::string &directory) {
-    if (file::exists(file::join({.directory = directory, .name = done_name}))) {
+    if (file::file_io::exists(
+            file::join({.directory = directory, .name = done_name}))) {
         return false;
     }
 

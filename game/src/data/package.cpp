@@ -25,30 +25,30 @@ namespace fs = std::filesystem;
 
 using json = nlohmann::ordered_json;
 using archive_entry = engine::platform::archive::entry;
-using engine::platform::file::native_path;
+using engine::platform::file::file_io;
 
 bool valid_id(const std::string &id) {
-    return engine::platform::archive::safe_relative(id) &&
+    return engine::platform::archive::archive_io::safe_relative(id) &&
            id.find('/') == std::string::npos &&
            id.find('\\') == std::string::npos;
 }
 } // namespace
 
-namespace package_detail {
-package_result fail(std::string_view key) {
+package_result package_detail::fail(std::string_view key) {
     package_result result;
     result.error = std::string(engine::i18n::tr(key));
     return result;
 }
 
-package_result fail_named(std::string_view key, const std::string &name) {
+package_result package_detail::fail_named(std::string_view key,
+                                          const std::string &name) {
     package_result result;
     result.error = engine::i18n::format(key, name.c_str());
     return result;
 }
 
-bool ensure_parent(const std::string &file_path) {
-    const fs::path path = native_path(file_path);
+bool package_detail::ensure_parent(const std::string &file_path) {
+    const fs::path path = file_io::native_path(file_path);
 
     const fs::path parent =
         path.has_parent_path() ? path.parent_path() : fs::current_path();
@@ -58,25 +58,26 @@ bool ensure_parent(const std::string &file_path) {
     return !error;
 }
 
-std::string temporary_path(std::string_view prefix) {
+std::string package_detail::temporary_path(std::string_view prefix) {
     return engine::platform::file::join({
-        .directory = engine::platform::pref_directory(),
-        .name = std::string(prefix) + engine::platform::file::random_token(16),
+        .directory = engine::platform::paths::pref_directory(),
+        .name = std::string(prefix) +
+                engine::platform::file::file_io::random_token(16),
     });
 }
 
-std::string load_package(const std::string &package_path,
-                         std::vector<archive_entry> &entries, json &manifest,
-                         package_info &info) {
+std::string package_detail::load_package(const std::string &package_path,
+                                         std::vector<archive_entry> &entries,
+                                         json &manifest, package_info &info) {
     std::string local = package_path;
     std::string temporary;
 
-    if (engine::platform::file::is_content_uri(package_path)) {
-        temporary = temporary_path(".manotete_uri_read_");
+    if (engine::platform::file::file_io::is_content_uri(package_path)) {
+        temporary = package_detail::temporary_path(".manotete_uri_read_");
 
-        if (!engine::platform::file::copy_stream(
+        if (!engine::platform::file::file_io::copy_stream(
                 {.source = package_path, .destination = temporary})) {
-            engine::platform::file::remove(temporary);
+            engine::platform::file::file_io::remove(temporary);
 
             return std::string(
                 engine::i18n::tr(engine::i18n::key::packageErrorOpen));
@@ -85,10 +86,11 @@ std::string load_package(const std::string &package_path,
         local = temporary;
     }
 
-    const bool opened = engine::platform::archive::read(local, entries);
+    const bool opened =
+        engine::platform::archive::archive_io::read(local, entries);
 
     if (!temporary.empty()) {
-        engine::platform::file::remove(temporary);
+        engine::platform::file::file_io::remove(temporary);
     }
 
     if (!opened) {
@@ -175,9 +177,9 @@ std::string load_package(const std::string &package_path,
     info.name = destination;
     return {};
 }
-} // namespace package_detail
 
-package_probe_result probe_package(const std::string &package_path) {
+package_probe_result
+package_ops::probe_package(const std::string &package_path) {
     std::vector<archive_entry> entries;
     json manifest;
     package_info info;

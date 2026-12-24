@@ -56,6 +56,7 @@ struct device::impl {
     std::byte *scratch_at(std::size_t bytes);
 };
 
+/// @throws std::runtime_error on failure.
 void device::impl::ensure_live() const {
     if (device_lost) {
         throw std::runtime_error("inference device lost");
@@ -329,6 +330,7 @@ void device::buffer_upload(buffer_id id, std::span<const std::byte> data,
     }
 }
 
+/// @throws std::invalid_argument or std::runtime_error on failure.
 void device::buffer_download(buffer_id id, std::span<std::byte> data,
                              std::size_t offset) {
     std::scoped_lock lock(impl_->mutex);
@@ -364,6 +366,7 @@ void device::buffer_download(buffer_id id, std::span<std::byte> data,
     std::memcpy(data.data(), staged, data.size());
 }
 
+/// @throws std::invalid_argument or std::runtime_error on failure.
 buffer_id device::arena_alloc(std::size_t bytes, buffer_owner owner) {
     if (bytes == 0) {
         throw std::invalid_argument("empty device allocation");

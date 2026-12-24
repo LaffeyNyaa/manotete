@@ -40,8 +40,10 @@ constexpr std::size_t record_size =
     magic_size + revision_size + (width_size * 2) + digest_size;
 
 std::optional<digest_memo_entry> stamp_of(const std::string &path) {
-    const std::optional<std::size_t> size = platform::file::size(path);
-    const std::optional<std::int64_t> modified = platform::file::modified(path);
+    const std::optional<std::size_t> size = platform::file::file_io::size(path);
+
+    const std::optional<std::int64_t> modified =
+        platform::file::file_io::modified(path);
 
     if (!size.has_value() || !modified.has_value()) {
         return std::nullopt;
@@ -56,7 +58,9 @@ std::optional<digest_memo_entry> stamp_of(const std::string &path) {
 
 std::optional<digest_memo_entry> read_memo(const std::string &path) {
     try {
-        const std::vector<std::uint8_t> bytes = platform::file::read(path);
+        const std::vector<std::uint8_t> bytes =
+            platform::file::file_io::read(path);
+
         return digest_memo_decode(bytes.data(), bytes.size());
     } catch (const std::exception &) {
         return std::nullopt;
@@ -76,13 +80,15 @@ std::vector<std::uint8_t> digest_memo_encode(const digest_memo_entry &entry) {
 
     std::span<std::uint8_t> cursor{std::span{bytes}.subspan(magic_size)};
 
-    put_u32_le(cursor.data(), memo_revision);
+    bytes::put_u32_le(cursor.data(), memo_revision);
     cursor = cursor.subspan(revision_size);
 
-    put_u64_le(cursor.data(), entry.size);
+    bytes::put_u64_le(cursor.data(), entry.size);
     cursor = cursor.subspan(width_size);
 
-    put_u64_le(cursor.data(), static_cast<std::uint64_t>(entry.modified));
+    bytes::put_u64_le(cursor.data(),
+                      static_cast<std::uint64_t>(entry.modified));
+
     cursor = cursor.subspan(width_size);
 
     std::ranges::copy(entry.digest, cursor.first(digest_size).begin());
@@ -137,7 +143,7 @@ std::string digest_memo::impl::path_of(const std::string &path) const {
 digest_memo::digest_memo(const std::string &directory)
     : impl_(std::make_unique<impl>()) {
     impl_->directory = directory;
-    platform::file::make_dir(directory);
+    platform::file::file_io::make_dir(directory);
 }
 
 digest_memo::~digest_memo() = default;
@@ -165,12 +171,12 @@ sha256_digest digest_memo::digest(const std::string &path) {
         }
     }
 
-    const sha256_digest result = sha256_file(path);
+    const sha256_digest result = sha256::sha256_file(path);
 
     if (stamp.has_value()) {
         stamp->digest = result;
         const std::vector<std::uint8_t> bytes = digest_memo_encode(*stamp);
-        platform::file::write(memo_path, bytes.data(), bytes.size());
+        platform::file::file_io::write(memo_path, bytes.data(), bytes.size());
     }
 
     api.session.emplace(path, result);

@@ -18,18 +18,41 @@
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/play/rules.h"
 #include "manotete/game/play/stage_motion.h"
+#include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/stage_sprite_layout.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
 namespace {
-using engine::core::spring_step;
+struct stage_target;
+struct script_edit_stage_draw_local {
+    static std::vector<stage_target>
+    collect_stage_targets(core::game &game, script_state &state,
+                          const data::script_line *line);
+
+    static void
+    reconcile_stage_actors(std::vector<script_stage_actor> &actors,
+                           const std::vector<stage_target> &targets);
+
+    static void advance_stage_actors(std::vector<script_stage_actor> &actors,
+                                     float dt);
+};
+} // namespace
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui::script_edit {
+namespace {
+using engine::core::anim;
 using engine::gpu::texture_id;
 using engine::gpu::texture_none;
 
 /// A missing expression falls back to the character's first one, so a renamed
 /// sprite never blanks the stage.
+/// @param character Read-only data::character borrowed for the call.
+/// @param actor Read-only data::script_actor borrowed for the call.
+/// @return Borrowed result, or nullptr when none is available.
 const data::expression *find_expression(const data::character &character,
                                         const data::script_actor &actor) {
     const auto found = std::ranges::find_if(
@@ -58,9 +81,13 @@ struct stage_target {
 
 /// An actor with no character, or one whose character has no expressions,
 /// contributes no target, so its sprite fades out.
-std::vector<stage_target> collect_stage_targets(core::state &game,
-                                                script_state &state,
-                                                const data::script_line *line) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param state Mutable state updated during the call.
+/// @param line Zero-based line index.
+/// @return The resulting collection, empty when there is nothing to report.
+/// @throws std::bad_alloc when allocating, formatting or logging.
+std::vector<stage_target> script_edit_stage_draw_local::collect_stage_targets(
+    core::game &game, script_state &state, const data::script_line *line) {
     std::vector<stage_target> targets;
 
     if (line == nullptr) {
@@ -75,7 +102,7 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
         const data::script_actor &actor = line->actors.at(index);
 
         const data::character *character =
-            character_by_id(game, actor.character_id);
+            game.script_ui().character_by_id(actor.character_id);
 
         if (character == nullptr) {
             continue;
@@ -101,13 +128,13 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
         const texture_id texture =
             expression->sprite.empty()
                 ? texture_none
-                : editor::resolve_texture(game, expression->sprite);
+                : game.resolve_texture(expression->sprite);
 
         if (texture != texture_none) {
             std::pair<int, int> &size = state.preview_sprite_sizes[texture];
 
             if (size.second <= 0) {
-                size = game.gpu->texture_size(texture);
+                size = game.gpu()->texture_size(texture);
             }
 
             if (size.second > 0) {
@@ -135,8 +162,12 @@ std::vector<stage_target> collect_stage_targets(core::state &game,
 
 /// A changed texture keeps the old image for the pixel cross-fade, and a
 /// newcomer starts transparent on its target.
-void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
-                            const std::vector<stage_target> &targets) {
+/// @param actors Number of speaker cards on the line.
+/// @param targets Read-only std::vector<stage_target> borrowed for the call.
+/// @throws std::bad_alloc when allocating state or buffers.
+void script_edit_stage_draw_local::reconcile_stage_actors(
+    std::vector<script_stage_actor> &actors,
+    const std::vector<stage_target> &targets) {
     for (const stage_target &target : targets) {
         auto found = std::ranges::find_if(
             actors, [&target](const script_stage_actor &item) {
@@ -206,7 +237,8 @@ void reconcile_stage_actors(std::vector<script_stage_actor> &actors,
     }
 }
 
-void advance_stage_actors(std::vector<script_stage_actor> &actors, float dt) {
+void script_edit_stage_draw_local::advance_stage_actors(
+    std::vector<script_stage_actor> &actors, float dt) {
     for (script_stage_actor &actor : actors) {
         const float alpha_step = dt * play::stage_motion::sprite_fade_rate;
 
@@ -218,12 +250,12 @@ void advance_stage_actors(std::vector<script_stage_actor> &actors, float dt) {
                 std::max(actor.target_alpha, actor.alpha - alpha_step);
         }
 
-        actor.x =
-            spring_step(actor.x, actor.x_velocity, actor.target_x,
-                        {
-                            .delta_time = dt,
-                            .omega = play::stage_motion::sprite_slide_omega,
-                        });
+        actor.x = anim::spring_step(
+            actor.x, actor.x_velocity, actor.target_x,
+            {
+                .delta_time = dt,
+                .omega = play::stage_motion::sprite_slide_omega,
+            });
 
         if (actor.previous_texture.has_value()) {
             actor.expression_fade +=
@@ -242,9 +274,15 @@ void advance_stage_actors(std::vector<script_stage_actor> &actors, float dt) {
     });
 }
 } // namespace
+} // namespace manotete::game::ui::script_edit
 
-void draw_stage_background(core::state &game, engine::ui::frame_state &frame,
-                           script_state &state, const std::string *path) {
+namespace manotete::game::ui {
+void script_editor_host::draw_stage_background(engine::ui::frame &frame,
+                                               script_state &state,
+                                               const std::string *path) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+
     if (path == nullptr || path->empty()) {
         state.background_src.clear();
         state.background_texture = texture_none;
@@ -267,7 +305,8 @@ void draw_stage_background(core::state &game, engine::ui::frame_state &frame,
         .height = static_cast<float>(state.background_height),
     };
 
-    if (!resolve_editor_stage_image(game, state.background_src, image)) {
+    if (!game.editors_ui().resolve_editor_stage_image(state.background_src,
+                                                      image)) {
         state.background_texture = texture_none;
         state.background_width = 0;
         state.background_height = 0;
@@ -279,18 +318,31 @@ void draw_stage_background(core::state &game, engine::ui::frame_state &frame,
     state.background_width = static_cast<int>(image.width);
     state.background_height = static_cast<int>(image.height);
 
-    manotete::game::ui::draw_stage_background(frame.draw, frame.viewport,
-                                              image);
+    stage_sprite_layout_helpers::draw_stage_background(
+        &frame.surfaces().draw(), frame.metrics().viewport(), image);
 }
+} // namespace manotete::game::ui
 
-void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
-                        script_state &state, const data::script_line *line,
-                        float opacity) {
+namespace manotete::game::ui::script_edit {
+
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+void script_editor_host::draw_stage_sprites(engine::ui::frame &frame,
+                                            script_state &state,
+                                            const data::script_line *line,
+                                            float opacity) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+
     const std::vector<stage_target> targets =
-        collect_stage_targets(game, state, line);
+        script_edit_stage_draw_local::collect_stage_targets(game, state, line);
 
-    reconcile_stage_actors(state.stage_actors, targets);
-    advance_stage_actors(state.stage_actors, frame.dt);
+    script_edit_stage_draw_local::reconcile_stage_actors(state.stage_actors,
+                                                         targets);
+
+    script_edit_stage_draw_local::advance_stage_actors(state.stage_actors,
+                                                       frame.metrics().dt());
 
     for (const script_stage_actor &actor : state.stage_actors) {
         const stage_image current{
@@ -312,19 +364,23 @@ void draw_stage_sprites(core::state &game, engine::ui::frame_state &frame,
         // One command blends the two images pixel by pixel, so the outgoing
         // sprite never dims the scene through the character and a swap of
         // characters dissolves instead of leaving both frames visible at once.
-        stage_sprite_change(frame.draw, frame.viewport,
-                            make_sprite_pair({
-                                .previous = has_previous ? &previous : nullptr,
-                                .current = &current,
-                                .paint =
-                                    {
-                                        .center_x = actor.x,
-                                        .opacity = actor.alpha * opacity,
-                                    },
-                                .previous_humanoid = actor.previous_humanoid,
-                                .current_humanoid = actor.humanoid,
-                                .fade = actor.expression_fade,
-                            }));
+        stage_sprite_layout_helpers::stage_sprite_change(
+            &frame.surfaces().draw(), frame.metrics().viewport(),
+            make_sprite_pair({
+                .previous = has_previous ? &previous : nullptr,
+                .current = &current,
+                .paint =
+                    {
+                        .center_x = actor.x,
+                        .opacity = actor.alpha * opacity,
+                    },
+                .previous_humanoid = actor.previous_humanoid,
+                .current_humanoid = actor.humanoid,
+                .fade = actor.expression_fade,
+            }));
     }
 }
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui::script_edit {
 } // namespace manotete::game::ui::script_edit

@@ -32,8 +32,8 @@ unsigned long long megabytes_of(std::size_t bytes) {
 }
 } // namespace
 
-bool write_resource(server_state &state, server_resource &resource) {
-    const std::string path = state.owner->resources->store_verified(
+bool server_state::write_resource(server_resource &resource) {
+    const std::string path = owner()->context().resources->store_verified(
         std::as_bytes(std::span(resource.hash)), resource.rel,
         resource.incoming);
 
@@ -54,7 +54,7 @@ bool transfer_recent_match(const server_sent_transfer &sent,
 }
 
 void server_state::drop_incoming(server_resource &resource) {
-    upload_bytes -= std::min(upload_bytes, resource.incoming_accounted);
+    upload_bytes() -= std::min(upload_bytes(), resource.incoming_accounted);
 
     resource.incoming_accounted = 0;
     resource.incoming.clear();
@@ -86,18 +86,16 @@ bool server_state::transfer_recent(const server_peer &peer,
         });
 }
 
-namespace {
-/// True when no catalog row, peer pending/uploading hash, in-flight transfer or
-/// running read still names this hash, so the resource can go.
-bool hash_unreferenced(const server_state &state,
-                       engine::core::const_byte_span hash) {
-    for (const server_catalog_entry &entry : state.catalog) {
+namespace {}
+
+bool server_state::hash_unreferenced(engine::core::const_byte_span hash) {
+    for (const server_catalog_entry &entry : catalog()) {
         if (hash_equals(std::as_bytes(std::span(entry.hash)), hash)) {
             return false;
         }
     }
 
-    for (const server_peer &peer : state.peers) {
+    for (const server_peer &peer : peers()) {
         if (hash_equals(std::as_bytes(std::span(peer.pending_hash)), hash) ||
             hash_equals(std::as_bytes(std::span(peer.uploading_hash)), hash)) {
             return false;
@@ -110,30 +108,28 @@ bool hash_unreferenced(const server_state &state,
         }
     }
 
-    return std::ranges::none_of(state.reads_running, [hash](const auto &job) {
+    return std::ranges::none_of(reads_running(), [hash](const auto &job) {
         return hash_equals(std::as_bytes(std::span(job->hash)), hash);
     });
-}
 } // namespace
 
 void server_state::reclaim_resources() {
-    const std::size_t before = resources.size();
+    const std::size_t before = resources().size();
 
-    std::erase_if(resources, [this](const server_resource &resource) {
+    std::erase_if(resources(), [this](const server_resource &resource) {
         if (resource.uploading_peer != 0 || !resource.incoming.empty()) {
             return false;
         }
 
-        return hash_unreferenced(*this,
-                                 std::as_bytes(std::span(resource.hash)));
+        return hash_unreferenced(std::as_bytes(std::span(resource.hash)));
     });
 
     // The erased entries leave their buffers behind unless the vector gives
     // the capacity back, which is the memory the prune exists to reclaim.
-    if (resources.size() != before) {
-        resources.shrink_to_fit();
+    if (resources().size() != before) {
+        resources().shrink_to_fit();
         // Rows shifted under the recordings; the catalog shares the tables.
-        rebuild_rows(*this);
+        rebuild_rows();
     }
 }
 
@@ -150,11 +146,11 @@ void server_state::log_memory() {
 
     std::size_t outbound = 0;
 
-    if (owner != nullptr && owner->server != nullptr) {
+    if (owner() != nullptr && owner()->context().server != nullptr) {
         outbound = std::accumulate(
-            peers.begin(), peers.end(), std::size_t{0},
+            peers().begin(), peers().end(), std::size_t{0},
             [this](std::size_t total, const server_peer &peer) {
-                return total + owner->server->queued_bytes(
+                return total + owner()->context().server->queued_bytes(
                                    {.peer = peer.id, .cap = whole_backlog});
             });
     }
@@ -162,10 +158,10 @@ void server_state::log_memory() {
     engine::core::log_info(
         engine::i18n::key::logServerMemory, megabytes_of(*resident),
         megabytes_of(peak.value_or(*resident)),
-        static_cast<unsigned long long>(peers.size()),
-        static_cast<unsigned long long>(resources.size()),
-        megabytes_of(upload_bytes), megabytes_of(outbound),
-        static_cast<unsigned long long>(scripts.size()),
-        static_cast<unsigned long long>(script_playback.lines.size()));
+        static_cast<unsigned long long>(peers().size()),
+        static_cast<unsigned long long>(resources().size()),
+        megabytes_of(upload_bytes()), megabytes_of(outbound),
+        static_cast<unsigned long long>(scripts().size()),
+        static_cast<unsigned long long>(script_playback().lines.size()));
 }
 } // namespace manotete::game::net

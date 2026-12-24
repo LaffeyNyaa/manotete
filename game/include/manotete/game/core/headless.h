@@ -6,26 +6,29 @@
 #include <string_view>
 
 namespace manotete::game::core {
-struct state;
+class game;
 
-/// A headless run owns its state through a unique pointer; the state's
-/// destructor is out of line, so every owner includes its definition.
-using state_handle = std::unique_ptr<state>;
+/// A headless run owns its game through a unique pointer; game's destructor is
+/// out of line, so every owner includes its definition.
+using state_handle = std::unique_ptr<game>;
 
-/// Creates the bare state a headless run owns: nothing but the user data, the
+/// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
+/// Creates the bare game a headless run owns: nothing but the user data, the
 /// saved options and the language, so no window, renderer, interface, audio
 /// device or inference module is created.
+/// @return The owned game instance.
+/// @throws std::bad_alloc when allocating the instance fails.
 state_handle open_headless_state();
 
-/// Opens the user data directory, loads the saved options and their language,
-/// and loads the character and map store. Throws std::runtime_error when the
-/// data directory cannot be opened, which both headless runs report as the
-/// reason they stopped.
-void load_user_data(state &game);
-
-/// Imports one map or character package into the user data directory; false
-/// after logging the already-localized reason when the package was refused.
-bool headless_import(const std::string &package_path);
+/// Package import entry point for the headless command-line modes.
+class headless_ops {
+  public:
+    /// Imports one map or character package into the user data directory.
+    /// @param package_path Package file to import.
+    /// @return False after logging the already-localized reason when refused.
+    /// @throws std::bad_alloc when allocating import buffers fails.
+    static bool headless_import(const std::string &package_path);
+};
 
 /// A room served from the saved new-game options without a local client, so
 /// this machine only hosts and never plays: no window, renderer, interface or
@@ -41,14 +44,19 @@ class headless_server {
     headless_server(headless_server &&) = delete;
     headless_server &operator=(headless_server &&) = delete;
 
-    /// Resolves the saved options and the requested map, then starts the room;
-    /// false after logging the localized reason when it cannot start.
+    /// Resolves the saved options and the requested map, then starts the room.
+    /// @param map_query Display name or id of the map to host.
+    /// @return False after logging the localized reason when it cannot start.
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
     bool open(std::string_view map_query);
 
-    /// Advances the room by one frame; false once it closed or a quit arrived.
+    /// Advances the room by one frame.
+    /// @return False once it closed or a quit arrived.
+    /// @throws std::bad_alloc when polling or flushing allocates.
     bool tick();
 
     /// Whether the room stopped on an error instead of a quit request.
+    /// @return True when the room ended on an error.
     [[nodiscard]] bool failed() const;
 
   private:

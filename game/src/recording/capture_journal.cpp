@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+#include <scope_guard.hpp>
+
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/i18n/locale.h"
@@ -73,31 +75,6 @@ struct capture_journal::impl {
           workers(
               std::make_unique<engine::core::task_pool>(setup.worker_count)) {}
 
-    /// Runs one job, settles its ticket once the job ends or unwinds, and runs
-    /// the save on the thread that settles the last outstanding job.
-    struct settle_guard {
-        impl *owner = nullptr;
-        std::shared_ptr<job_ticket> ticket;
-
-        settle_guard() = default;
-        settle_guard(const settle_guard &) = delete;
-        settle_guard &operator=(const settle_guard &) = delete;
-        settle_guard(settle_guard &&) = delete;
-        settle_guard &operator=(settle_guard &&) = delete;
-
-        /// Settling may write the journal tail and the manifest, and this runs
-        /// on a pool thread whose unwind has nothing to propagate into. Nothing
-        /// here may allocate: the only way settle still throws is an exhausted
-        /// heap, so the warning is recorded and the main thread writes it.
-        ~settle_guard() {
-            try {
-                owner->settle(ticket);
-            } catch (...) {
-                owner->settle_failed.store(true, std::memory_order_release);
-            }
-        }
-    };
-
     bool submit(std::function<void()> work) {
         auto ticket = std::make_shared<job_ticket>();
 
@@ -109,9 +86,18 @@ struct capture_journal::impl {
             queued = workers->submit({
                 .work =
                     [this, ticket, work = std::move(work)]() mutable {
-                        settle_guard guard;
-                        guard.owner = this;
-                        guard.ticket = ticket;
+                        // Settling may write the journal tail and the manifest
+                        // on a pool thread whose unwind has nothing to
+                        // propagate into; record a failure for the main thread.
+                        const auto guard = sg::make_scope_guard([this, ticket] {
+                            try {
+                                settle(ticket);
+                            } catch (...) {
+                                settle_failed.store(true,
+                                                    std::memory_order_release);
+                            }
+                        });
+
                         work();
                     },
                 .discard =
@@ -162,6 +148,11 @@ struct capture_journal::impl {
 
     /// Writes the batch until one definition fails, returning the count that
     /// landed and setting the error text to report.
+    /// @param batch Read-only std::vector<character_definition> borrowed for
+    /// the call.
+    /// @param failure Borrowed std::string supplied by the caller.
+    /// @return Computed count or index.
+    /// @throws std::bad_alloc when allocating state or buffers.
     std::size_t write_batch(const std::vector<character_definition> &batch,
                             std::string &failure) const {
         std::size_t written = 0;
@@ -169,8 +160,8 @@ struct capture_journal::impl {
         for (; written < batch.size(); ++written) {
             std::string error;
 
-            if (append_character_definition(directory, batch.at(written),
-                                            error)) {
+            if (definition::append_character_definition(
+                    directory, batch.at(written), error)) {
                 continue;
             }
 
@@ -185,6 +176,11 @@ struct capture_journal::impl {
 
     /// Re-queues the unwritten batch tail ahead of anything appended while it
     /// was in flight; an exhausted run drops the queue instead.
+    /// @param batch Read-only std::vector<character_definition> borrowed for
+    /// the call.
+    /// @param written Count or index used by written.
+    /// @param exhausted True to enable exhausted; false to leave it off.
+    /// @throws std::bad_alloc when allocating state or buffers.
     void requeue_characters(const std::vector<character_definition> &batch,
                             std::size_t written, bool exhausted) {
         const std::scoped_lock lock(characters_mutex);
@@ -218,6 +214,7 @@ struct capture_journal::impl {
     /// queued, so the next append retries the failed definition and everything
     /// behind it; only a bounded run of failures gives up and reports, instead
     /// of dropping the rest silently or retrying without end.
+    /// @throws std::bad_alloc when allocating state or buffers.
     void write_characters() {
         for (;;) {
             std::vector<character_definition> batch;
@@ -348,6 +345,11 @@ struct capture_journal::impl {
     }
 
     /// Encodes one event line and appends it, returning its byte size.
+    /// @param out Caller-owned result filled on success.
+    /// @param value Value read from the parsed structure without taking
+    /// ownership.
+    /// @return Computed count or index.
+    /// @throws std::bad_alloc when allocating state or buffers.
     static std::size_t push_line(std::vector<journal_line> &out,
                                  const event &value) {
         const std::uint64_t time_ms = value.time_ms;
@@ -360,6 +362,9 @@ struct capture_journal::impl {
 
     /// Moves every finished worker result into `out`, keeping the journal
     /// sorted; a flush result closes the flush window.
+    /// @param out Caller-owned result filled on success.
+    /// @param now_ticks Monotonic tick count used to stamp new lines.
+    /// @throws std::bad_alloc when allocating state or buffers.
     void collect(std::vector<journal_line> &out, std::uint64_t now_ticks) {
         std::deque<worker_result> batch;
 
@@ -412,7 +417,7 @@ struct capture_journal::impl {
                 worker_result result;
 
                 result.type = worker_result::kind::Flush;
-                result.ok = append_events(events_path, lines);
+                result.ok = journal_io::append_events(events_path, lines);
                 push_result(std::move(result));
             })) {
             return;
@@ -459,6 +464,9 @@ struct capture_journal::impl {
 
     /// Writes the journal tail, the final manifest and the done marker; runs
     /// once, on the thread that settled the last queued job.
+    /// @throws std::bad_alloc or std::exception when allocating or when file,
+    /// JSON or engine
+    ///         operations fail.
     void finalize() {
         if (finalize_started.exchange(true, std::memory_order_acq_rel)) {
             return;
@@ -475,7 +483,7 @@ struct capture_journal::impl {
                     lines.push_back(std::move(line.line));
                 }
 
-                if (!append_events(events_path, lines)) {
+                if (!journal_io::append_events(events_path, lines)) {
                     report_failure(localized(keys::errSaveFailed));
                 }
             }
@@ -488,12 +496,12 @@ struct capture_journal::impl {
 
             std::string error;
 
-            if (!write_manifest(directory, saved, error)) {
+            if (!manifest_io::write_manifest(directory, saved, error)) {
                 report_failure(error.empty() ? localized(keys::packageErrorSave)
                                              : std::move(error));
             }
 
-            if (!file::write_text(
+            if (!file::file_io::write_text(
                     file::join({.directory = directory, .name = done_name}),
                     "")) {
                 report_failure(localized(keys::errSaveFailed));

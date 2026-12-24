@@ -17,8 +17,7 @@
 
 namespace {
 namespace online = manotete::engine::online;
-
-using manotete::engine::platform::read_env;
+using manotete::engine::platform::env;
 using manotete::game::assets::encode_wav_pcm16;
 using manotete::game::assets::tts_supports_tone;
 
@@ -47,7 +46,7 @@ struct scoped_env {
     std::optional<std::string> previous;
 
     scoped_env(std::string_view key, std::optional<std::string_view> value)
-        : name(key), previous(read_env(key)) {
+        : name(key), previous(env::read_env(key)) {
         if (value) {
             put_env_value(name, *value);
         } else {

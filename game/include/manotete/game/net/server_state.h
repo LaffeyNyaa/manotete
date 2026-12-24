@@ -2,7 +2,6 @@
 #define MANOTETE_GAME_NET_SERVER_STATE_H
 
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -10,291 +9,45 @@
 #include <mutex>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <unordered_map>
 #include <vector>
 
 #include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/task_pool.h"
+#include "manotete/engine/online/chat.h"
+#include "manotete/engine/online/chat_client.h"
 #include "manotete/engine/platform/file.h"
+#include "manotete/game/data/model.h"
+#include "manotete/game/data/script.h"
 #include "manotete/game/net/boot_digests.h"
+#include "manotete/game/net/bot_brain.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/script_host.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_limits.h"
+#include "manotete/game/net/server_state_accessors.h"
+#include "manotete/game/net/server_types.h"
 #include "manotete/game/net/session.h"
+#include "manotete/game/play/room.h"
 
 namespace manotete::game::net {
-struct server_catalog_entry {
-    std::array<std::uint8_t, hash_size> hash{};
-    std::uint32_t size = 0;
-    std::uint32_t owner = 0;
-    std::uint32_t provider = 0;
-    std::uint8_t kind = 0;
-    std::string rel;
-};
+using server_detail::chat_pipeline;
+using server_detail::voice_chunk_shape;
+using server_detail::voice_stream_id;
 
-struct server_resource {
-    std::array<std::uint8_t, hash_size> hash{};
-    std::uint32_t size = 0;
-    std::string rel;
-    std::string path;
-    bool available = false;
+class server_catalog;
+class server_peers;
+class server_roles;
+class server_voice;
+class server_scripts;
+class server_bots;
+class server_packet_io;
 
-    /// Polling schedule for the file on disk that has not been found yet: a
-    /// miss doubles the wait up to the ceiling, and a bot's admission check
-    /// resets it to the base interval so an entry the room is waiting on is
-    /// never delayed by a backoff earned while nobody needed it.
-    std::uint64_t check_ticks = 0;
-
-    std::uint32_t check_delay_ms = server_resource_check_interval_ms;
-
-    /// The peer whose upload currently fills `incoming`, or zero while nothing
-    /// arrives; providers upload in parallel, so every resource names its own
-    /// sender instead of the room keeping one global transfer.
-    std::uint32_t uploading_peer = 0;
-
-    /// Whether the room already told its peers these bytes are ready, so the
-    /// notice goes out once instead of on every frame that keeps them.
-    bool announced = false;
-
-    std::vector<std::uint8_t> incoming;
-    std::uint32_t incoming_chunks = 0;
-    std::uint32_t incoming_chunk_count = 0;
-
-    /// Bytes this resource reserves from the room's upload budget; the room
-    /// reserves the whole file when it asks a provider for it, so the buffer
-    /// it later fills cannot fail to fit, and both are released together.
-    std::size_t incoming_accounted = 0;
-};
-
-/// One file the room streams to a peer. Several run at once, interleaved a
-/// chunk at a time, so a large file never blocks the rest of a catalog; every
-/// chunk is read from the catalogued cached file when it is sent, so a queued
-/// transfer holds a path instead of the file's bytes.
-struct server_transfer {
-    std::array<std::uint8_t, hash_size> hash{};
-    std::string path;
-    std::uint32_t size = 0;
-    std::uint32_t index = 0;
-    std::uint32_t chunk_count = 0;
-};
-
-/// One file the room recently queued for a peer, so a repeated need from that
-/// peer is ignored until the first transfer's chunks can reach it.
-struct server_sent_transfer {
-    std::array<std::uint8_t, hash_size> hash{};
-    std::uint64_t ticks = 0;
-};
-
-/// The length probe in flight: a worker only ever writes the atomic, and the
-/// token tells the room whether the answer still belongs to the request it
-/// waits for. A probe abandoned by a stop or a newer request writes into a slot
-/// nobody reads any more.
-struct music_length_probe {
-    std::uint64_t token = 0;
-    std::string path;
-    std::shared_ptr<std::atomic<std::uint64_t>> length_ms;
-};
-
-struct server_peer {
-    std::uint32_t id = 0;
-    bool hello = false;
-
-    /// This peer entered the room through the join screen, so it counts as a
-    /// player in every room snapshot and against the capacity.
-    bool joined = false;
-
-    bool entered = false;
-    bool ready = false;
-    bool ingame = false;
-    bool admin = false;
-    bool observer = false;
-    bool manifest_done = false;
-    bool uploads_complete = false;
-    std::uint32_t missing = 0;
-
-    /// The room's catalog sequence when this peer last reported its missing
-    /// count; an entry published at sequence S is only known to it after a
-    /// report above S.
-    std::uint32_t catalog_state_seq = 0;
-
-    std::uint64_t ping_sent = 0;
-    std::uint32_t ping_token = 0;
-    std::uint64_t disconnect_at = 0;
-
-    /// The last room-wide state change this peer published, so a flood of
-    /// expression, standing or scene commands is throttled instead of
-    /// broadcasting a snapshot per command to every peer.
-    std::uint64_t state_change_ticks = 0;
-
-    /// The wait status last sent to this client, so an unchanged one is not
-    /// repeated on every server update.
-    bool wait_sent = false;
-
-    accept_wait wait_reason = accept_wait::None;
-    std::uint32_t wait_player = 0;
-    std::uint32_t wait_missing = 0;
-
-    message_player info{};
-
-    /// The files this peer is receiving right now; several run at once so a
-    /// large file never holds back the rest of its catalog.
-    std::vector<server_transfer> transfers;
-
-    /// Files the room queued for this peer lately, so a ResourceNeed it repeats
-    /// before seeing the first chunks does not queue the same file twice.
-    std::array<server_sent_transfer, server_recent_transfer_limit>
-        recent_transfers{};
-
-    std::uint8_t recent_transfer_cursor = 0;
-
-    /// Whether the room currently asks this peer for one resource's bytes.
-    /// Several providers upload at once, but each sends one file at a time so
-    /// its disk never has to serve several reads at once.
-    bool uploading = false;
-
-    std::array<std::uint8_t, hash_size> uploading_hash{};
-
-    /// When the room last asked this peer for the file it is uploading.
-    std::uint64_t upload_ticks = 0;
-
-    /// When the last chunk of that file arrived; the watchdog drops a transfer
-    /// that made no progress for `server_upload_timeout_ms`, so a dead provider
-    /// cannot keep the file unavailable for everyone else.
-    std::uint64_t upload_progress_ticks = 0;
-
-    std::array<std::uint8_t, hash_size> pending_hash{};
-};
-
-/// A resource file whose bytes are being read and re-verified on a worker
-/// thread; only bytes that still hash to the requested digest are sent. The
-/// worker leaves the verified size only, and the sender streams the file from
-/// `path` afterwards, so no whole-file buffer crosses the thread boundary.
-struct resource_read {
-    std::uint32_t peer = 0;
-    std::array<std::uint8_t, hash_size> hash{};
-    std::array<std::uint8_t, hash_size> actual{};
-    std::string rel;
-    std::string path;
-    std::uint32_t size = 0;
-    bool matched = false;
-};
-
-/// One line of a unique role's conversation, retained on the host. `bot`
-/// travels with the line so a new player can annotate a computer player's
-/// utterance in the history panel without the retained text changing.
-struct server_history_line {
-    std::string name;
-    std::string text;
-    std::array<std::uint8_t, 3> color{};
-    bool bot = false;
-
-    /// Whether the room queued a voice for this utterance; a restored line
-    /// carries only the flag, never an utterance id.
-    bool voiced = false;
-
-    /// Whether that voice came from a character preset, which carries no
-    /// AI-generated annotation.
-    bool preset_voiced = false;
-};
-
-/// One file a host-library bot's character references, read and hashed on a
-/// worker so adding the bot never hashes on the frame loop. `ok` is false when
-/// the file was missing, too large or unreadable, which matches a synchronous
-/// publish failure.
-struct bot_publish_file {
-    resource_kind kind = resource_kind::MapJson;
-    std::string rel;
-    std::string path;
-    std::uint32_t size = 0;
-    std::array<std::uint8_t, hash_size> digest{};
-    bool ok = false;
-};
-
-/// A whole character's files hashed as one worker job, so the queue preserves
-/// the order a synchronous publish produced and the character.json gates the
-/// rest.
-struct bot_publish_batch {
-    std::vector<bot_publish_file> files;
-};
-
-/// One host file published from the machine's own data directory, hashed on a
-/// worker so the frame loop never reads the file itself; `ok` is false when
-/// the file vanished, outgrew the offer limit or could not be read.
-struct local_publish_result {
-    resource_kind kind = resource_kind::MapJson;
-    std::string rel;
-    std::string path;
-    std::uint32_t size = 0;
-    std::array<std::uint8_t, hash_size> digest{};
-    bool owned = false;
-    bool ok = false;
-};
-
-/// A playable role the room provides. A unique role keeps a room-owned
-/// presence in the map so its position and history outlive its player.
-struct server_role {
-    std::string character_id;
-    std::string name;
-    std::array<std::uint8_t, 3> color{};
-    std::array<std::uint8_t, hash_size> preview{};
-    bool has_preview = false;
-    bool unique = false;
-
-    /// The peer playing this role; zero while nobody is, and always zero for a
-    /// shared role.
-    std::uint32_t holder = 0;
-
-    /// The id this role's room-owned presence is listed under.
-    std::uint32_t virtual_id = 0;
-
-    message_player info{};
-    std::vector<server_history_line> history;
-};
-
-/// One preset voice the room streams: the file is decoded on a worker, then the
-/// main thread broadcasts its PCM chunks at the clip's own pace, so a recorded
-/// preset voice follows the ordinary voice path and its history replay.
-struct preset_voice {
-    std::uint32_t speaker = 0;
-    std::optional<std::int32_t> scene;
-    std::uint32_t utterance = 0;
-    std::uint32_t sample_rate = 0;
-    std::vector<std::int16_t> samples;
-    std::size_t next_frame = 0;
-    std::uint64_t next_ticks = 0;
-
-    /// Set when the file could not be decoded; the room publishes no audio for
-    /// the utterance, which already carries its text.
-    bool failed = false;
-
-    /// Set under `preset_mutex` when a newer utterance replaced this voice
-    /// while it decoded, so the worker that already passed its liveness check
-    /// drops the late result instead of streaming it over the replacement.
-    bool cancelled = false;
-};
-
-/// One broadcast voice stream as the bot scheduling sees it: the utterance id,
-/// its projected playback end (clients queue per speaker, so each chunk pushes
-/// the end forward by its own duration from the later of the old end and now)
-/// and the flags that let a stream resolve even when its closing chunk never
-/// arrives.
-struct server_voice_stream {
-    std::uint32_t utterance = 0;
-    std::uint32_t speaker = 0;
-    std::optional<std::int32_t> scene;
-    std::uint64_t started_ticks = 0;
-    std::uint64_t last_chunk_ticks = 0;
-    std::uint64_t projected_end_ticks = 0;
-    std::uint64_t finished_ticks = 0;
-    bool chunk_seen = false;
-    bool terminal_seen = false;
-};
-
-struct server_state {
-    server_state(session &session, const boot_digests &digests);
+/// The host-side room state and the entry points that drive it.
+class server_state : public server_state_accessors {
+  public:
+    server_state(session &session_data, const boot_digests &digests);
 
     /// Drops the extracted snapshot libraries and the folder they were
     /// extracted to; the shared library files themselves stay untouched.
@@ -371,222 +124,371 @@ struct server_state {
     /// Windows, where this returns silently.
     void log_memory();
 
-    session *owner = nullptr;
-    std::vector<server_catalog_entry> catalog;
-    std::vector<server_resource> resources;
-    std::vector<server_peer> peers;
-    std::vector<server_bot> bots;
-    std::uint32_t next_bot_id = bot_player_id_base;
+    // Admission, updates and memory
+    void client_connected(std::uint32_t peer);
+    void client_disconnected(std::uint32_t peer);
 
-    /// The next id a preset utterance takes; preset voices own the top half of
-    /// the utterance range so the synthesizer never reuses one.
-    std::uint32_t next_preset_utterance = preset_utterance_base;
+    void receive(std::uint32_t peer, msg type, const void *data,
+                 std::size_t size);
 
-    /// The broadcast voices the bots are still waiting on, so a bot speaks only
-    /// after the previous utterance's audio really drained instead of after a
-    /// text estimate of its length.
-    std::vector<server_voice_stream> voice_streams;
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
+    void update();
 
-    /// The send buffer every broadcast voice chunk is built in: the network
-    /// layer copies a packet before `send` returns, so one vector serves every
-    /// chunk of a frame and only grows when a chunk needs more than it holds.
-    std::vector<std::uint8_t> voice_buffer;
+    void refresh_room();
+    void open_room();
+    void close_room(std::string_view reason_key);
 
-    /// The scratch buffer every streamed download chunk is framed in, kept for
-    /// the room like the voice buffer instead of a fresh sixteen-kilobyte stack
-    /// array per pass.
-    std::vector<std::uint8_t> download_buffer;
+    // Message handlers
+    void handle_bot_add(server_peer &peer, const message_claim &claim);
+    void handle_bot_list(server_peer &peer);
 
-    /// The buffer every room snapshot is encoded into: the broadcast runs at
-    /// the merge cadence, so one growing vector serves the whole serving life
-    /// instead of allocating a packet per frame.
-    std::vector<std::uint8_t> room_packet;
+    void handle_bot_history(server_peer &peer,
+                            const message_bot_request &request);
 
-    /// The scratch packet every catalog batch is encoded into, reused instead
-    /// of building a fresh vector for each peer and each published row.
-    std::vector<std::uint8_t> catalog_packet;
+    void handle_hello(server_peer &peer, const message_hello &hello);
+    void handle_join(server_peer &peer);
+    void handle_enter(server_peer &peer, const message_claim &claim);
+    void handle_offer(server_peer &peer, const message_upload_offer &offer);
+    void handle_chat(server_peer &peer, const message_chat &chat);
+    void handle_move(server_peer &peer, const message_move &move);
+    void handle_teleport(server_peer &peer, const message_teleport &teleport);
+    void handle_stand(server_peer &peer, const message_stand &stand);
 
-    /// The rows one catalog batch is assembled in before encoding, kept on the
-    /// room so sending a catalog needs no per-call batch allocation.
-    std::array<message_catalog_entry, catalog_batch_limit> catalog_batch{};
+    void handle_expression(server_peer &peer,
+                           const message_expression &expression);
 
-    /// The scratch packet a role's history restore is encoded into; the send
-    /// copies the bytes before it returns, so one buffer serves every restore.
-    std::vector<std::uint8_t> history_buffer;
+    void handle_admin_login(server_peer &peer,
+                            const message_admin_login &login);
 
-    /// The standing presences rebuilt in place for the shared standing rules;
-    /// joining and leaving run on every move and command, so the room reuses
-    /// one vector instead of allocating a room list per call.
-    std::vector<message_player> standing_buffer;
+    void handle_kick(server_peer &peer, const message_kick &kick);
 
-    /// The open read handles of the files the room is streaming, keyed by path:
-    /// reopening a cached file per chunk let the open cost dominate an
-    /// eight-megabyte resource, and two peers asking for the same file share
-    /// one handle because every read seeks before it reads.
-    std::unordered_map<std::string,
-                       std::unique_ptr<engine::platform::file::stream>>
-        stream_handles;
+    void handle_broadcast(server_peer &peer, const message_broadcast &payload);
 
-    /// Bytes the room reserves across every partial upload right now; a file
-    /// is reserved before its provider is asked, so a second provider cannot
-    /// claim the budget the first one's buffer needs.
-    std::size_t upload_bytes = 0;
+    void handle_pong(server_peer &peer, const message_ping &pong);
+    void handle_script_add(server_peer &peer, const message_script_add &add);
 
-    /// The online chat model the room's brains call; empty when the room runs
-    /// without computer players.
-    std::string bots_provider;
+    void handle_script_remove(server_peer &peer,
+                              const message_script_remove &remove);
 
-    std::string bots_model;
-    std::string bots_key;
+    void handle_script_play(server_peer &peer, const message_script_play &play);
+    void handle_script_stop(server_peer &peer, const message_script_stop &stop);
 
-    /// One worker pool for the bots' model calls; the brains submit and poll
-    /// their own completion slots.
-    std::unique_ptr<engine::core::task_pool> bot_tasks;
+    // Catalog and resources
+    bool publish_local_file(session &session_data, resource_kind kind,
+                            std::string_view rel, bool owned);
 
-    std::array<std::uint64_t, max_scenes> cooldown_until{};
-    std::vector<server_role> roles;
+    bool register_local_offer(session &session_data, resource_kind kind,
+                              std::string_view rel, std::string_view path,
+                              std::uint32_t size,
+                              engine::core::const_byte_span digest, bool owned);
 
-    /// The global playlist ordinal the room is currently playing, with the
-    /// tick it started at; the host owns it because only the host's tracks
-    /// reach their end.
-    std::uint32_t music_index = no_music_index;
+    void
+    broadcast_catalog_entries(std::span<const message_catalog_entry> entries);
 
-    /// Counts the CatalogState reports the room processed; a script publish
-    /// ticket is the value at the moment its files were registered.
-    std::uint32_t catalog_state_seq = 0;
+    [[nodiscard]] const server_catalog_entry *
+    catalog_find(std::uint32_t owner, std::string_view rel) const;
 
-    std::uint64_t music_started_ticks = 0;
-    std::uint64_t music_length_ms = 0;
-    std::uint64_t music_probe_token = 0;
+    server_catalog_entry *catalog_find(std::uint32_t owner,
+                                       std::string_view rel);
 
-    /// The length probe in flight and the ticks of the last playlist retry;
-    /// both belong to the room, so a second room in the same process starts
-    /// without inheriting the first one's pending answer.
-    music_length_probe music_probe;
+    void collect_local_publishes();
+    void rebuild_rows();
+    bool write_resource(server_resource &resource);
+    void warn_read_failed(std::string_view path);
 
-    std::uint64_t music_retry_ticks = 0;
+    // Peers and room snapshots
+    void reject_peer(server_peer &peer, std::string_view reason,
+                     bool warning) const;
 
-    /// The last time the log reported an unavailable resource a peer asked for;
-    /// a client repeats its request until the transfer starts, so one line per
-    /// interval says the same thing without flooding the log.
-    std::uint64_t need_warn_ticks = 0;
+    [[nodiscard]] std::uint32_t member_count() const;
+    void try_accept();
+    [[nodiscard]] bool accept_pending() const;
+    void send_cooldown(const server_peer &peer);
+    server_peer *peer_find(std::uint32_t id);
+    [[nodiscard]] const data::map *server_map() const;
 
-    /// The last time the log reported a cached file that could not be read; a
-    /// client retries that transfer, so the warning follows the same interval
-    /// instead of repeating every retry.
-    std::uint64_t read_warn_ticks = 0;
+    [[nodiscard]] message_room_state
+    room_snapshot(const session &session_data) const;
 
-    /// The last time the log reported why a peer is still held outside.
-    std::uint64_t accept_log_ticks = 0;
+    void broadcast_room();
+    void request_room_refresh();
+    void remove_peer(std::size_t index);
 
-    /// The last time the room pruned unreferenced resources.
-    std::uint64_t reclaim_ticks = 0;
+    // Roles and standing
+    [[nodiscard]] std::int32_t spawn_scene() const;
+    void roles_build(const boot_digests &digests);
+    void roles_send(std::uint32_t peer_id);
+    void roles_broadcast();
+    server_role *role_find(std::string_view character_id);
+    server_role *role_of_peer(std::uint32_t peer_id);
+    server_role *role_of_virtual(std::uint32_t id);
+    void roles_hold(server_role &role, server_peer &peer);
+    void roles_release(server_role &role);
+    void roles_mirror(const server_peer &peer);
 
-    /// The last time the room logged its memory figures.
-    std::uint64_t memory_log_ticks = 0;
+    void roles_remember(const server_peer &peer, std::string_view text,
+                        bool voiced, bool preset_voiced = false);
 
-    std::uint64_t ping_ticks = 0;
+    void roles_fill_room(message_room_state &room) const;
+    [[nodiscard]] std::span<const message_player> standing_room();
 
-    /// Room-snapshot broadcast scheduling: every update frame numbers itself,
-    /// and a broadcast that finds the frame already flushed defers a merged
-    /// snapshot to the next interval instead of shipping another full state.
-    /// The first event of a frame still ships on the spot.
-    std::uint64_t room_frame = 0;
+    [[nodiscard]] bool standing_join(server_peer &moving,
+                                     const message_player &target);
 
-    std::uint64_t room_flushed_frame = 0;
-    std::uint64_t room_broadcast_ticks = 0;
+    void standing_leave(const message_player &departing);
 
-    /// Catalog and resource rows remembered from the last lookup, the way the
-    /// client mirrors the room's catalog: re-scanning a table the size of a
-    /// whole library once per offered file made every catalog burst quadratic.
-    /// Rows shift when a peer's rows are pruned, so a recording only counts
-    /// while its row still matches the key, and those two bulk removals
-    /// rebuild the tables outright.
-    mutable std::unordered_map<std::string, std::size_t> catalog_rows;
+    // Voice and music
+    void voice_stream_publish(const voice_stream_id &line, std::uint64_t now);
 
-    mutable std::unordered_map<std::string, std::size_t> resource_rows;
+    void voice_stream_note_chunk(const voice_stream_id &line,
+                                 const voice_chunk_shape &chunk,
+                                 std::uint64_t now);
 
-    std::array<std::uint8_t, hash_size> thumbnail_hash{};
-    std::mutex reads_mutex;
-    std::vector<std::shared_ptr<resource_read>> reads_done;
-    std::vector<std::shared_ptr<resource_read>> reads_running;
+    std::optional<std::uint64_t>
+    voice_stream_finished_at(std::uint32_t utterance);
 
-    /// Bot-published host files hashed on a worker; the server thread registers
-    /// them in batch order before the next admission pass.
-    std::mutex bot_publish_mutex;
+    void voice_stream_forget_speaker(std::uint32_t speaker);
+    void start_preset_voice(const voice_stream_id &line, std::string_view path);
+    void cancel_preset_voice(std::uint32_t speaker);
+    void update_preset_voices();
 
-    std::deque<bot_publish_batch> bot_publish_done;
+    void broadcast_voice_pcm(std::uint32_t speaker,
+                             std::optional<std::int32_t> scene,
+                             std::uint32_t sample_rate,
+                             const std::int16_t *samples,
+                             std::uint32_t frame_count, std::uint32_t utterance,
+                             bool last);
 
-    /// Guards `preset_pending` and `preset_done`; the decode workers push, the
-    /// main thread drains.
-    std::mutex preset_mutex;
+    void start_room_music();
+    void advance_room_music();
+    void stop_room_music();
+    void resume_room_music(std::uint32_t index);
+    void broadcast_global_music(std::uint32_t index);
+    void broadcast_voice_status(const assets::voice_status_event &event);
 
-    /// Preset voices decoding on a worker; a speaker keeps at most one.
-    std::vector<std::shared_ptr<preset_voice>> preset_pending;
+    // Scripts
+    bool script_add(std::string_view name);
+    void script_remove(std::string_view name);
+    void collect_script_publishes();
+    [[nodiscard]] bool script_ready(const server_script &script) const;
+    [[nodiscard]] bool scripts_ready() const;
 
-    std::deque<std::shared_ptr<preset_voice>> preset_done;
+    bool script_play(std::string_view name,
+                     std::optional<std::int32_t> teleport_scene);
 
-    /// Preset voices decoded and streaming their chunks in real time.
-    std::vector<std::shared_ptr<preset_voice>> preset_streams;
+    void script_stop(bool teleport);
+    void update_script_playback();
+    void script_send_state(std::uint32_t peer);
 
-    /// The scripts this room holds and the one playback it can run; host
-    /// library scripts read from the host's library, while uploaded snapshots
-    /// resolve their files from their own extracted store.
-    std::vector<server_script> scripts;
+    script_error script_start(std::string_view name,
+                              std::optional<std::int32_t> teleport_scene);
 
-    struct server_script_playback script_playback;
+    void collect_script_snapshots();
+    void script_send_list(std::uint32_t peer);
+    void script_refresh_list();
+    void script_uploader_left(std::uint32_t uploader);
 
-    /// The next id a script voice takes; scripts own their own range so a voice
-    /// never mixes with a preset or a synthesized utterance.
-    std::uint32_t next_script_utterance = script_utterance_base;
+    // Bots
+    void bot_add(const message_claim &claim, std::uint32_t admin_peer);
+    void bot_remove(std::uint32_t player_id);
+    void bot_fill_room(message_room_state &room) const;
+    server_bot *bot_find(std::uint32_t player_id);
+    void bot_announce(const server_bot &bot);
 
-    /// Counts the script adds the room has seen, so a publish batch can tell
-    /// whether its entry is still the one it was hashed for.
-    std::uint32_t script_generation = 0;
+    void bot_push_entry(server_bot &bot, bot_entry_kind kind,
+                        const bot_entry_speech &speech);
 
-    /// Script assets hashing on a worker; the main thread registers them in
-    /// batch order, which keeps a script's catalog entries ordered.
-    std::mutex script_publish_mutex;
+    void bot_announce_list(std::uint32_t to_peer);
 
-    std::deque<script_publish_batch> script_publish_done;
+    void bot_send_history(std::uint32_t to_peer,
+                          const message_bot_request &request);
 
-    /// Host files hashing on a worker for publish_local_file; the main thread
-    /// registers them in the room's catalog before the next update pass.
-    std::mutex local_publish_mutex;
+    void bot_update();
 
-    std::deque<local_publish_result> local_publish_done;
+    void bot_hear_chat(const chat_source &source, std::string_view speaker_name,
+                       std::string_view text, std::uint32_t utterance);
 
-    /// The per-room root uploaded snapshots extract under, removed with the
-    /// room; empty until the first snapshot is prepared.
-    std::string script_room_dir;
+    void bot_hear_broadcast(std::string_view text);
+    void bot_hear_script_line(std::string_view name, std::string_view text);
+    void bot_resume_script();
 
-    /// Extracted snapshot libraries kept alive after their entries are
-    /// removed, because a playback or a download may still read them.
-    std::vector<std::shared_ptr<data::store>> script_stores;
+    void bot_observe_move(std::uint32_t mover_id, std::string_view mover_name,
+                          std::int32_t from_scene, std::int32_t to_scene);
 
-    /// Snapshot archives extracting and hashing on a worker; the main thread
-    /// registers their catalog files in completion order.
-    std::mutex script_snapshot_mutex;
+    void bot_observe_join(std::string_view name, std::uint32_t exclude_id = 0);
+    void bot_observe_leave(std::string_view name, std::uint32_t exclude_id = 0);
+    void bot_speech_update(server_bot &bot);
+    void bot_move(server_bot &bot, std::int32_t scene);
+    void bot_set_expression(server_bot &bot, std::uint32_t index);
+    void bot_brain_update(server_bot &bot);
+    void bot_start_call(server_bot &bot, bool compression, std::uint64_t now);
+    void bot_collect_call(server_bot &bot, std::uint64_t now);
+    void bot_discard_pending_call(server_bot &bot);
+    void bot_mirror_role(const server_bot &bot);
 
-    std::deque<script_snapshot_result> script_snapshot_done;
+    [[nodiscard]] const data::character *
+    library_character_find(std::string_view character_id) const;
 
-    /// The last ScriptList broadcast, so the frame loop only sends a new list
-    /// when some row's uploaded, published or synced state changed.
-    message_script_list script_list_sent{};
+    bool bot_enter(server_bot &bot);
+    void bot_resolve_media_paths(server_bot &bot);
+    void bot_publish_character(std::string_view character_id);
+    void collect_bot_publishes();
+    void bot_take_role(server_bot &bot, server_role &role);
+    server_role *bot_held_role(const server_bot &bot);
+    [[nodiscard]] bool bot_speech_synthesized(const server_bot &bot) const;
 
-    /// This room plays with its own role list instead of each player's.
-    bool host_characters = false;
+    // Other room operations
+    chat_pipeline chat_publish(std::uint32_t speaker_id,
+                               const message_player &info, std::int32_t scene,
+                               std::string_view text, data::tts_tone tone,
+                               const session_character *character,
+                               const play::preset *preset = nullptr,
+                               std::uint8_t preset_field = 0,
+                               std::uint32_t *published_utterance = nullptr);
 
-    /// The room admits players: the host reached the role cards, or a served
-    /// room finished preparing. Before that only the local client may connect
-    /// so the host can fill the room before the first guest appears.
-    bool room_open = false;
+    void send_script_result(std::uint32_t peer, script_action action,
+                            script_error reason, std::string_view name) const;
 
-    bool music_clock_running = false;
-    bool room_dirty = false;
-    bool has_thumbnail = false;
-    bool script_list_valid = false;
-};
+  private:
+    void broadcast_voice(std::uint32_t speaker,
+                         std::optional<std::int32_t> scene,
+                         std::uint32_t sample_rate,
+                         std::span<const std::int16_t> samples,
+                         std::uint32_t frame_count, std::uint32_t utterance,
+                         bool last);
+
+    void pick_up_verified_resources(session &session_data);
+    void ping_peer(server_peer &peer, std::uint64_t now) const;
+    void pump_voice_streams(session &session_data);
+    const server_peer *loading_peer(std::uint32_t self_id);
+    accept_view view_of(server_peer &peer);
+    void send_wait_status(server_peer &peer, const accept_view &view) const;
+
+    bool accept_ready_peer(std::int32_t spawn, server_peer &peer,
+                           std::uint64_t now);
+
+    bool is_gate_reachable();
+
+    [[nodiscard]] std::vector<std::string>
+    bot_adjacent_scene_names(const server_bot &bot) const;
+
+    bool bot_note_situation(server_bot &bot);
+    std::vector<engine::online::chat_tool> bot_round_tools(server_bot &bot);
+
+    void bot_append_tool_traffic(server_bot &bot, const bot_call_result &result,
+                                 const bot_action &action,
+                                 std::string_view reply_text);
+
+    void bot_finish_normal(server_bot &bot, bot_call_result &result,
+                           std::uint64_t now);
+
+    void bot_finish_compression(server_bot &bot, bot_call_result &result);
+    void bot_refuse(std::uint32_t admin_peer, bot_add_reason reason) const;
+    void bot_resolve_voice_waits(server_bot &bot);
+
+    bot_speak_outcome bot_speak(server_bot &bot, std::string_view text,
+                                std::uint32_t *published_utterance,
+                                std::optional<std::size_t> preset_index);
+
+    void bot_send_entry(const message_bot_entry &message);
+    bool catalog_rel_available(std::uint32_t owner, std::string_view rel);
+
+    std::string_view catalog_resource_path(std::uint32_t owner,
+                                           std::string_view rel);
+
+    std::vector<bot_publish_file>
+    collect_publish_files(std::string_view character_id);
+
+    void handle_query(server_peer &peer, const message_query &query);
+    join_admission mark_joined(server_peer &peer);
+    void deny_claim(server_peer &peer, std::string_view character_id) const;
+    bool claim_room_role(server_peer &peer, std::string_view character_id);
+    bool hash_unreferenced(engine::core::const_byte_span hash);
+    void discard_probe();
+    void request_probe(std::size_t map_index);
+
+    void accept_snapshot_offer(server_peer &peer,
+                               const message_upload_offer &offer);
+
+    bool send_transfer_chunk(server_peer &peer, server_transfer &transfer,
+                             std::uint8_t *buffer);
+
+    void send_peer_transfers(server_peer &peer, std::uint64_t now,
+                             std::uint8_t *buffer);
+
+    bool submit_resource_read(server_peer &peer,
+                              const server_resource &resource,
+                              engine::core::const_byte_span hash);
+
+    server_peer *peer_by_id(std::uint32_t id);
+    void republish_resource(const resource_read &job);
+    message_roles roles_payload();
+    void history_send(std::uint32_t peer_id, const server_role &role);
+
+    void standing_retarget(std::uint32_t departing, std::uint32_t old_anchor,
+                           std::uint32_t adopt, std::int32_t scene);
+
+    const data::script_document *library_script(std::string_view name);
+    server_script *held_script(std::string_view name);
+
+    std::uint32_t script_music_slot(bool same_map,
+                                    const std::vector<std::size_t> &playlist,
+                                    std::string_view music_id);
+
+    server_script_line flatten_line(const data::store &store,
+                                    std::string_view rel_prefix, bool same_map,
+                                    const std::vector<std::size_t> &playlist,
+                                    const character_cast &cast,
+                                    std::string_view background, bool echo,
+                                    const data::script_line &line,
+                                    std::vector<play::character> &speakers);
+
+    std::vector<server_script_line>
+    flatten_script(const data::store &store, std::string_view rel_prefix,
+                   const data::script_document &script,
+                   const data::map *bound_map,
+                   std::vector<play::character> &speakers);
+
+    message_script_line line_message(std::size_t index);
+    void send_script_state(std::uint32_t peer);
+    void stage_line();
+    void finish_script(bool teleport);
+    server_script *find_script(std::string_view name);
+    server_script *find_script_generation(std::uint32_t generation);
+    bool snapshot_rel_claimed(std::string_view rel);
+    std::string snapshot_root_for(std::uint32_t generation);
+    std::string snapshot_root(std::uint32_t generation);
+    void drop_snapshot_entry(std::uint32_t generation, script_error reason);
+    void erase_snapshot_catalog(std::string_view prefix);
+    message_script_list script_list_of();
+
+    bool register_snapshot_files(server_script &entry,
+                                 const script_snapshot_result &result);
+
+    void finish_snapshot_job(script_snapshot_result &result);
+
+    bool snapshot_transfer_in_flight(const server_script &entry,
+                                     const server_catalog_entry *offer);
+
+    bool wait_snapshot_resource(server_script &entry,
+                                const server_catalog_entry *offer,
+                                std::uint32_t generation);
+
+    bool submit_snapshot_job(server_script &entry,
+                             const server_resource &resource,
+                             const std::string &root, std::uint64_t now);
+
+    bool advance_snapshot_entry(std::uint32_t generation);
+    bool upload_still_running(server_peer &peer, std::uint64_t now);
+
+    bool request_peer_upload(server_peer &peer, std::uint64_t now,
+                             bool *waiting_on_other);
+
+    void stop_preset_stream(const preset_voice &voice);
+    server_voice_stream *voice_stream_find(std::uint32_t utterance);
+    void voice_stream_store(const server_voice_stream &record);
+
+}; // class server_state
 } // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_SERVER_STATE_H

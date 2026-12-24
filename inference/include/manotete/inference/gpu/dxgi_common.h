@@ -22,13 +22,18 @@ enum class dxgi_interface : std::uint8_t {
     Adapter3,
 };
 
-/// Returns the IID of one of the interfaces above.
-const IID &dxgi_iid(dxgi_interface which);
+/// Resolves DXGI interfaces and locates the best dedicated adapter.
+class dxgi_adapter {
+  public:
+    /// @param which Interface to resolve.
+    /// @return The IID of one of the interfaces above.
+    static const IID &iid(dxgi_interface which);
 
-/// Creates a DXGI factory and returns the non-software adapter with the most
-/// dedicated video memory, or nullptr when none exists. The caller releases
-/// the adapter.
-IDXGIAdapter1 *dxgi_best_adapter();
+    /// @return The non-software adapter with the most dedicated video memory,
+    /// or nullptr when none exists; the caller releases it.
+    static IDXGIAdapter1 *best();
+};
+
 #endif
 } // namespace manotete::inference::gpu
 

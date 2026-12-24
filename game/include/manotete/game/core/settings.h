@@ -6,7 +6,6 @@
 #include <vector>
 
 namespace manotete::game::core {
-/// One character the host offers from its own room.
 struct lobby_role {
     std::string character_id;
     bool unique = false;
@@ -23,7 +22,6 @@ struct lobby_server {
 /// hand-edited settings file cannot grow the join list without limit.
 inline constexpr std::size_t lobby_server_limit = 64;
 
-/// Persisted game options.
 struct settings {
     std::vector<lobby_role> lobby_roles;
 
@@ -64,13 +62,17 @@ struct settings {
 /// Locale-aware default settings.
 settings defaults();
 
-/// Loads settings from the JSON file at `path`; false when the file is
-/// missing or unparsable. Unlisted fields keep their current values, while
-/// empty online providers and models fall back to their defaults.
-bool load(settings &target, const std::string &path);
+/// Reads and writes the saved options file; callers own the path.
+class settings_io {
+  public:
+    /// Loads settings from the JSON file at `path`; false when the file is
+    /// missing or unparsable. Unlisted fields keep their current values, while
+    /// empty online providers and models fall back to their defaults.
+    static bool load(settings &target, const std::string &path);
 
-/// Serializes settings as JSON into the file at `path`; false on failure.
-bool save(const settings &source, const std::string &path);
+    /// Serializes settings as JSON into the file at `path`; false on failure.
+    static bool save(const settings &source, const std::string &path);
+};
 } // namespace manotete::game::core
 
 #endif // MANOTETE_GAME_CORE_SETTINGS_H

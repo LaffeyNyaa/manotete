@@ -15,11 +15,6 @@ struct migration_entry {
     std::string destination;
 };
 
-/// The entries of `nested` and the moves that flatten them into `base`, in the
-/// one sorted order every launch uses. It reads the filesystem only.
-std::vector<migration_entry> migration_plan(std::string_view base,
-                                            std::string_view nested);
-
 /// The sibling `destination` moves aside to when it is already occupied, so
 /// the nested entry with the same name can never overwrite anything.
 std::string migration_backup_name(std::string_view destination);
@@ -37,6 +32,7 @@ class pref_migration {
     };
 
     /// Plans the moves for the user directory `base` without touching it.
+    /// @throws std::bad_alloc when a container or string grows.
     explicit pref_migration(std::string_view base);
 
     ~pref_migration();
@@ -45,7 +41,6 @@ class pref_migration {
     pref_migration(pref_migration &&) = delete;
     pref_migration &operator=(pref_migration &&) = delete;
 
-    /// Whether entries still wait to be moved.
     [[nodiscard]] bool pending() const;
 
     /// Moves the next planned entry. An entry whose destination is occupied
@@ -55,25 +50,37 @@ class pref_migration {
 
     [[nodiscard]] progress status() const;
 
-    /// Whether this launch had any data to migrate at all.
+    /// @return True when this launch had old data to migrate at all.
     [[nodiscard]] bool needed() const;
 
     /// Emits the localized summary: one INFO line for the moved count and one
     /// WARN per conflict or entry that could not be moved.
     void log_summary() const;
 
+    /// The entries of `nested` and the moves that flatten them into `base`, in
+    /// the one sorted order every launch uses. It reads the filesystem only.
+    /// @throws std::bad_alloc or std::runtime_error on filesystem or allocation
+    /// failure.
+    static std::vector<migration_entry> migration_plan(std::string_view base,
+                                                       std::string_view nested);
+
+    /// Runs the launch migration over the process user data directory to
+    /// completion, silently, before the log file or any data subdirectory
+    /// exists.
+    /// @throws std::bad_alloc or std::runtime_error on filesystem or allocation
+    /// failure.
+    static void pref_migration_run();
+
+    /// @return True when this launch had old data to migrate.
+    [[nodiscard]] static bool pref_migration_was_needed();
+
   private:
     struct impl;
     std::unique_ptr<impl> impl_;
 };
 
-/// Runs the launch migration over the process user data directory to
-/// completion, silently, before the log file or any data subdirectory exists.
-void pref_migration_run();
-
-/// Whether this launch had old data to migrate; the loading screen queries it
-/// after the migration itself has already finished.
-[[nodiscard]] bool pref_migration_was_needed();
+inline constexpr auto pref_migration_was_needed =
+    &pref_migration::pref_migration_was_needed;
 } // namespace manotete::engine::platform
 
 #endif // MANOTETE_ENGINE_PLATFORM_PREF_MIGRATION_H

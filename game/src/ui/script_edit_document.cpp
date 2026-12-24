@@ -10,22 +10,37 @@
 #include <vector>
 
 #include "manotete/engine/i18n/locale.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/error_report.h"
+#include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/script_cast.h"
 #include "manotete/game/ui/script_edit_panels.h"
+#include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-data::script_document *current_script(core::state &game) {
-    const std::size_t index = game.script_editor.script_index;
-    auto &scripts = game.data->scripts();
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+data::script_document *script_editor_host::current_script() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+    const std::size_t index = game.script_editor().script_index;
+    auto &scripts = game.data()->scripts();
     return index < scripts.size() ? &scripts.at(index) : nullptr;
 }
+} // namespace manotete::game::ui
 
-const data::map *bound_map(core::state &game) {
-    data::script_document *script = current_script(game);
+namespace manotete::game::ui::script_edit {
+
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+const data::map *script_editor_host::bound_map() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+    data::script_document *script = game.script_ui().current_script();
 
     if (script == nullptr) {
         return nullptr;
@@ -42,11 +57,11 @@ const data::map *bound_map(core::state &game) {
         }
 
         const auto found = std::ranges::find_if(
-            game.data->maps(), [script](const data::map &entry) {
+            game.data()->maps(), [script](const data::map &entry) {
                 return entry.id == script->map_id;
             });
 
-        if (found != std::ranges::end(game.data->maps())) {
+        if (found != std::ranges::end(game.data()->maps())) {
             return &*found;
         }
 
@@ -54,16 +69,24 @@ const data::map *bound_map(core::state &game) {
     }
 
     const auto found = std::ranges::find_if(
-        game.data->maps(), [script](const data::map &entry) {
+        game.data()->maps(), [script](const data::map &entry) {
             return entry.id == script->map_id;
         });
 
-    return found != std::ranges::end(game.data->maps()) ? &*found : nullptr;
+    return found != std::ranges::end(game.data()->maps()) ? &*found : nullptr;
 }
+} // namespace manotete::game::ui
 
-data::script_scene_entry *selected_scene(core::state &game) {
-    script_state *state = game.script_view.get();
-    data::script_document *script = current_script(game);
+namespace manotete::game::ui::script_edit {
+
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+data::script_scene_entry *script_editor_host::selected_scene() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+    script_state *state = game.script_view();
+    data::script_document *script = game.script_ui().current_script();
 
     if (state == nullptr || script == nullptr ||
         state->scene_index >= script->scenes.size()) {
@@ -72,26 +95,43 @@ data::script_scene_entry *selected_scene(core::state &game) {
 
     return &script->scenes.at(state->scene_index);
 }
+} // namespace manotete::game::ui
 
-data::script_line *selected_line(core::state &game) {
-    data::script_scene_entry *scene = selected_scene(game);
+namespace manotete::game::ui::script_edit {
 
-    if (scene == nullptr || game.script_view == nullptr ||
-        game.script_view->line_index >= scene->lines.size()) {
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+data::script_line *script_editor_host::selected_line() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+    data::script_scene_entry *scene = game.script_ui().selected_scene();
+
+    if (scene == nullptr || game.script_view() == nullptr ||
+        game.script_view()->line_index >= scene->lines.size()) {
         return nullptr;
     }
 
-    return &scene->lines.at(game.script_view->line_index);
+    return &scene->lines.at(game.script_view()->line_index);
 }
+} // namespace manotete::game::ui
 
+namespace manotete::game::ui::script_edit {
 /// The pointer may reach into the current script's snapshot, which stays put
 /// while its document does; callers read it within one frame, never across a
 /// scripts-vector edit.
-const data::character *character_by_id(core::state &game, std::string_view id) {
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+const data::character *
+script_editor_host::character_by_id(std::string_view id) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+
     // The snapshot entry wins: a device without the character still speaks
     // with the captured name, colour and sprites, and a library edit does not
     // rewrite what the script saved.
-    if (const data::script_document *script = current_script(game);
+    if (const data::script_document *script = game.script_ui().current_script();
         script != nullptr) {
         const auto captured = std::ranges::find_if(
             script->snapshot.characters,
@@ -103,23 +143,31 @@ const data::character *character_by_id(core::state &game, std::string_view id) {
     }
 
     const auto found = std::ranges::find_if(
-        game.data->characters(),
+        game.data()->characters(),
         [&id](const data::character &entry) { return entry.id == id; });
 
-    return found != std::ranges::end(game.data->characters()) ? &*found
-                                                              : nullptr;
+    return found != std::ranges::end(game.data()->characters()) ? &*found
+                                                                : nullptr;
 }
+} // namespace manotete::game::ui
 
-void save_script(core::state &game) {
-    data::script_document *script = current_script(game);
+namespace manotete::game::ui::script_edit {
+
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+void script_editor_host::save_script() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+    data::script_document *script = game.script_ui().current_script();
 
     if (script == nullptr) {
         return;
     }
 
-    if (!game.data->script_save(*script)) {
-        if (game.script_view != nullptr) {
-            game.script_view->saved_hold = 0.0F;
+    if (!game.data()->script_save(*script)) {
+        if (game.script_view() != nullptr) {
+            game.script_view()->saved_hold = 0.0F;
         }
 
         const std::string title(
@@ -128,28 +176,45 @@ void save_script(core::state &game) {
         const std::string message(
             engine::i18n::tr(engine::i18n::key::errSaveFailed));
 
-        show_error(game, title, message);
+        game.screens_ui().show_error(title, message);
 
         return;
     }
 
-    mark_script_saved(game);
+    game.script_ui().mark_script_saved();
 }
+} // namespace manotete::game::ui
 
-void mark_script_saved(core::state &game) {
-    if (game.script_view == nullptr) {
+namespace manotete::game::ui::script_edit {
+
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+void script_editor_host::mark_script_saved() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+
+    if (game.script_view() == nullptr) {
         return;
     }
 
-    game.script_view->saved_hold = 1.2F;
+    game.script_view()->saved_hold = 1.2F;
 }
+} // namespace manotete::game::ui
 
-void apply_actor_change(core::state &game, const speaker_field &target,
-                        int index) {
+namespace manotete::game::ui::script_edit {
+
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+void script_editor_host::apply_actor_change(
+    const script_edit::speaker_field &target, int index) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
     const std::size_t row = target.row;
     const std::size_t field = target.field;
 
-    data::script_line *line = selected_line(game);
+    data::script_line *line = game.script_ui().selected_line();
 
     if (line == nullptr || row >= line->actors.size()) {
         return;
@@ -159,7 +224,7 @@ void apply_actor_change(core::state &game, const speaker_field &target,
 
     if (field == 0) {
         const std::vector<script_cast::character_choice> choices =
-            script_cast::character_choices(game);
+            game.script_ui().character_choices();
 
         if (index <= 0 || static_cast<std::size_t>(index) > choices.size()) {
             actor.character_id.clear();
@@ -171,14 +236,14 @@ void apply_actor_change(core::state &game, const speaker_field &target,
             actor.character_id = choice.id;
 
             const std::vector<std::string> expressions =
-                script_cast::expression_choices(game, choice.id);
+                game.script_ui().expression_choices(choice.id);
 
             actor.expression =
                 expressions.empty() ? std::string() : expressions.front();
         }
     } else if (field == 1) {
         const std::vector<std::string> expressions =
-            script_cast::expression_choices(game, actor.character_id);
+            game.script_ui().expression_choices(actor.character_id);
 
         if (index >= 0 &&
             static_cast<std::size_t>(index) < expressions.size()) {
@@ -194,17 +259,25 @@ void apply_actor_change(core::state &game, const speaker_field &target,
         }
     }
 
-    save_script(game);
+    game.script_ui().save_script();
 }
+} // namespace manotete::game::ui
 
-void run_scene_op(core::state &game, edit_op op) {
-    data::script_document *script = current_script(game);
+namespace manotete::game::ui::script_edit {
 
-    if (script == nullptr || game.script_view == nullptr) {
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+void script_editor_host::run_scene_op(script_edit::edit_op op) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+    data::script_document *script = game.script_ui().current_script();
+
+    if (script == nullptr || game.script_view() == nullptr) {
         return;
     }
 
-    script_state &state = *game.script_view;
+    script_state &state = *game.script_view();
     const std::size_t count = script->scenes.size();
     const std::size_t at = std::min(state.scene_index, count);
 
@@ -213,7 +286,7 @@ void run_scene_op(core::state &game, edit_op op) {
             return;
         }
 
-        open_script_delete(game, 0);
+        game.script_ui().open_script_delete(0);
         return;
     }
 
@@ -260,19 +333,28 @@ void run_scene_op(core::state &game, edit_op op) {
     state.line_index = 0;
     state.text_scene = std::nullopt;
     state.text_line = std::nullopt;
-    reset_column_scroll(game);
-    save_script(game);
+    game.script_ui().reset_column_scroll();
+    game.script_ui().save_script();
 }
+} // namespace manotete::game::ui
 
-void run_line_op(core::state &game, edit_op op) {
-    data::script_document *script = current_script(game);
-    data::script_scene_entry *scene = selected_scene(game);
+namespace manotete::game::ui::script_edit {
 
-    if (script == nullptr || scene == nullptr || game.script_view == nullptr) {
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+void script_editor_host::run_line_op(script_edit::edit_op op) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+    data::script_document *script = game.script_ui().current_script();
+    data::script_scene_entry *scene = game.script_ui().selected_scene();
+
+    if (script == nullptr || scene == nullptr ||
+        game.script_view() == nullptr) {
         return;
     }
 
-    script_state &state = *game.script_view;
+    script_state &state = *game.script_view();
     const std::size_t count = scene->lines.size();
     const std::size_t at = std::min(state.line_index, count);
 
@@ -281,7 +363,7 @@ void run_line_op(core::state &game, edit_op op) {
             return;
         }
 
-        open_script_delete(game, 1);
+        game.script_ui().open_script_delete(1);
         return;
     }
 
@@ -329,18 +411,30 @@ void run_line_op(core::state &game, edit_op op) {
 
     if (op == edit_op::Add || op == edit_op::Insert ||
         op == edit_op::Duplicate) {
-        reset_column_scroll(game);
+        game.script_ui().reset_column_scroll();
     }
 
-    save_script(game);
+    game.script_ui().save_script();
 }
+} // namespace manotete::game::ui
 
-void open_script_delete(core::state &game, int target) {
-    if (game.script_view == nullptr) {
+namespace manotete::game::ui::script_edit {
+
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+void script_editor_host::open_script_delete(int target) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+
+    if (game.script_view() == nullptr) {
         return;
     }
 
-    game.script_view->delete_target = target;
-    game.script_view->delete_modal.sync(true);
+    game.script_view()->delete_target = target;
+    game.script_view()->delete_modal.sync(true);
 }
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui::script_edit {
 } // namespace manotete::game::ui::script_edit

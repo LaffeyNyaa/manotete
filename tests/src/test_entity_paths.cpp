@@ -74,7 +74,8 @@ TEST_CASE("renaming an entity repoints the paths that live under it",
     SECTION("a character keeps its own assets under the new folder") {
         character target = target_character();
 
-        data::rewrite_character_paths(target, id_pair{"Yuki", "Yuki-neo"});
+        data::entity_paths::rewrite_character_paths(
+            target, id_pair{"Yuki", "Yuki-neo"});
 
         REQUIRE(target.voice == "characters/Yuki-neo/voice.ogg");
         REQUIRE(target.id == "Yuki-neo");
@@ -109,7 +110,8 @@ TEST_CASE("renaming an entity repoints the paths that live under it",
         track.rel = "maps/Campus/bgm.ogg";
         target.musics = {track};
 
-        data::rewrite_map_paths(target, id_pair{"Campus", "Campus-neo"});
+        data::entity_paths::rewrite_map_paths(target,
+                                              id_pair{"Campus", "Campus-neo"});
 
         REQUIRE(target.thumbnail == "maps/Campus-neo/card.webp");
         REQUIRE(target.scenes.at(0).image == "maps/Campus-neo/hall.webp");
@@ -130,8 +132,8 @@ TEST_CASE("renaming an entity repoints the paths that live under it",
         script_document document;
         document.scenes = {entry};
 
-        data::rewrite_script_voice_paths(document,
-                                         id_pair{"Prologue", "Opening"});
+        data::entity_paths::rewrite_script_voice_paths(
+            document, id_pair{"Prologue", "Opening"});
 
         REQUIRE(document.scenes.at(0).lines.at(0).voice ==
                 "scripts/Opening/0.ogg");
@@ -143,7 +145,7 @@ TEST_CASE("renaming an entity repoints the paths that live under it",
     SECTION("a script points at the ids its entities took") {
         script_document document = target_document();
 
-        REQUIRE(data::rewrite_script_references(
+        REQUIRE(data::entity_paths::rewrite_script_references(
             document, {id_pair{"Yuki", "Yuki-neo"}},
             {id_pair{"Campus", "Campus-neo"}}));
 
@@ -165,7 +167,7 @@ TEST_CASE("renaming an entity repoints the paths that live under it",
         script_document document;
         document.scenes = {entry};
 
-        REQUIRE_FALSE(data::rewrite_script_references(
+        REQUIRE_FALSE(data::entity_paths::rewrite_script_references(
             document, {id_pair{"", "Yuki"}}, {}));
 
         REQUIRE(document.scenes.at(0).lines.at(0).speaker.empty());

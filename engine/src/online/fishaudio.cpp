@@ -102,8 +102,7 @@ bool fishaudio_client::tts_stream(
                     return;
                 }
 
-                const std::vector<std::int16_t> samples =
-                    pcm16_feed(decoder, bytes);
+                const std::vector<std::int16_t> samples = decoder.feed(bytes);
 
                 if (!samples.empty()) {
                     on_chunk(samples.data(), samples.size(),

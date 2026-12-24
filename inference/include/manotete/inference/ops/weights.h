@@ -7,10 +7,38 @@
 #include "manotete/inference/ops/tensor.h"
 
 namespace manotete::inference::ops {
-/// A packed weight tensor in its stored form.
-struct packed_weight {
-    void *data = nullptr;
-    weight_type type = weight_type::F32;
+/// A packed weight tensor in its stored form; owns its byte buffer.
+class packed_weight {
+  public:
+    packed_weight() = default;
+    ~packed_weight();
+
+    packed_weight(packed_weight &&other) noexcept;
+    packed_weight &operator=(packed_weight &&other) noexcept;
+
+    packed_weight(const packed_weight &) = delete;
+    packed_weight &operator=(const packed_weight &) = delete;
+
+    /// Takes ownership of a raw weight buffer, releasing any previous one.
+    /// @param data Owning buffer allocated with new unsigned char[].
+    /// @param type Storage format of the buffer.
+    void reset(void *data, weight_type type);
+
+    /// Releases the owned buffer and resets the storage type to F32.
+    void destroy();
+
+    [[nodiscard]] void *data() const;
+    [[nodiscard]] weight_type type() const;
+
+    /// @return Device bytes one row span of this weight occupies.
+    [[nodiscard]] std::size_t bytes(std::uint64_t row_elems,
+                                    std::uint64_t rows) const;
+
+    void row(std::uint64_t row_elems, std::uint64_t row, float *dst) const;
+
+  private:
+    void *data_ = nullptr;
+    weight_type type_ = weight_type::F32;
 };
 
 std::size_t weight_row_bytes(weight_type type, std::uint64_t row_elems);
@@ -22,13 +50,6 @@ struct weight_row_span {
 };
 
 std::size_t weight_row_offset(weight_type type, const weight_row_span &span);
-
-std::size_t weight_bytes(const packed_weight &weight, std::uint64_t row_elems,
-                         std::uint64_t rows);
-
-/// Dequantizes one flat row of a weight into dst.
-void weight_row(const packed_weight &weight, std::uint64_t row_elems,
-                std::uint64_t row, float *dst);
 } // namespace manotete::inference::ops
 
 #endif // MANOTETE_INFERENCE_OPS_WEIGHTS_H

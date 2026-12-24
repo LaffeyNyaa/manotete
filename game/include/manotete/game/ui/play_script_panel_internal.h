@@ -19,15 +19,6 @@ inline constexpr int script_status_size = 14;
 /// The status one script row shows: whether every player already holds it.
 std::string_view script_status(const play::script_entry &entry,
                                std::string_view playing);
-
-/// The right pane: the selected script's details, its teleport target and the
-/// play control.
-void draw_script_details_pane(engine::ui::frame_state &frame, play_state &state,
-                              play::driver *driver,
-                              const engine::ui::rect &pane,
-                              const play::script_entry *selected,
-                              std::string_view playing, bool ready,
-                              float opacity);
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_PLAY_SCRIPT_PANEL_INTERNAL_H

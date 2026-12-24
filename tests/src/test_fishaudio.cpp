@@ -21,7 +21,7 @@ namespace assets = manotete::game::assets;
 namespace i18n = manotete::engine::i18n;
 namespace on = manotete::engine::online;
 
-using assets::ensure_online_voice;
+using assets::online_voice_io;
 using assets::voice_online_config;
 using assets::voice_source_available;
 using manotete::tests::has_header;
@@ -69,17 +69,17 @@ TEST_CASE("Fish requests, PCM framing and the voice gate", "[fishaudio]") {
 
         for (std::size_t split = 0; split <= bytes.size(); ++split) {
             on::pcm16_state state;
-            auto samples = on::pcm16_feed(state, bytes.substr(0, split));
-            const auto rest = on::pcm16_feed(state, bytes.substr(split));
+            auto samples = state.feed(bytes.substr(0, split));
+            const auto rest = state.feed(bytes.substr(split));
             samples.insert(samples.end(), rest.begin(), rest.end());
             REQUIRE(samples == expected);
             REQUIRE_FALSE(state.has_pending);
         }
 
         on::pcm16_state state;
-        REQUIRE(on::pcm16_feed(state, bytes.substr(0, 9)).size() == 4);
+        REQUIRE(state.feed(bytes.substr(0, 9)).size() == 4);
         REQUIRE(state.has_pending);
-        REQUIRE(on::pcm16_feed(state, bytes.substr(9, 1)).size() == 1);
+        REQUIRE(state.feed(bytes.substr(9, 1)).size() == 1);
         REQUIRE_FALSE(state.has_pending);
     }
 
@@ -94,23 +94,24 @@ TEST_CASE("Fish requests, PCM framing and the voice gate", "[fishaudio]") {
         std::map<std::string, std::string> voices;
         std::string error;
 
-        REQUIRE(ensure_online_voice(client, config, "missing.wav", voices, deny,
-                                    &error, "external-id") == "external-id");
+        REQUIRE(online_voice_io::ensure_online_voice(
+                    client, config, "missing.wav", voices, deny, &error,
+                    "external-id") == "external-id");
 
         REQUIRE(error.empty());
         REQUIRE(voices.empty());
 
         config.tts_provider = beijing;
 
-        REQUIRE(ensure_online_voice(client, config, "", voices, deny, &error,
-                                    "voice-id")
+        REQUIRE(online_voice_io::ensure_online_voice(client, config, "", voices,
+                                                     deny, &error, "voice-id")
                     .empty());
 
         config.tts_provider = "fish-audio";
         voices["previous-clone"] = "cached-id";
 
-        REQUIRE(ensure_online_voice(client, config, "missing.wav", voices, deny,
-                                    &error)
+        REQUIRE(online_voice_io::ensure_online_voice(
+                    client, config, "missing.wav", voices, deny, &error)
                     .empty());
 
         REQUIRE(error == i18n::tr(i18n::key::fishAudioVoiceMissing));

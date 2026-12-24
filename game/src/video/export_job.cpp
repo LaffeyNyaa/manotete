@@ -9,13 +9,11 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/video/encoder.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/ui/script_edit_preview.h"
+#include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
-#include "manotete/game/video/export_advance.h"
 #include "manotete/game/video/export_job_state.h"
-#include "manotete/game/video/export_snapshot.h"
-#include "manotete/game/video/export_teardown.h"
 #include "manotete/game/video/timeline.h"
 #include "manotete/game/video/view_swap.h"
 
@@ -38,7 +36,7 @@ struct export_job::impl {
     void start_audio();
 };
 
-export_job::impl::~impl() { export_detail::abandon_job(state); }
+export_job::impl::~impl() { export_job::abandon_job(state); }
 
 void export_job::impl::start_audio() {
     state.audio_thread = std::thread([this] {
@@ -69,7 +67,7 @@ export_job::~export_job() = default;
 
 bool export_job::supported() { return engine::video::encoder_available(); }
 
-void export_job::start(core::state &game, const settings &chosen) {
+void export_job::start(core::game &game, const settings &chosen) {
     export_detail::export_job_state &job = impl_->state;
 
     if (job.phase != export_phase::Idle) {
@@ -80,7 +78,7 @@ void export_job::start(core::state &game, const settings &chosen) {
     job.chosen = chosen;
     job.failure_path = chosen.path;
 
-    if (game.script_view == nullptr) {
+    if (game.script_view() == nullptr) {
         job.failure = export_error::Empty;
         job.phase = export_phase::Failed;
         return;
@@ -94,7 +92,7 @@ void export_job::start(core::state &game, const settings &chosen) {
     }
 
     try {
-        export_detail::snapshot_plan(job, game);
+        export_job::snapshot_plan(job, game);
     } catch (const std::exception &error) {
         job.failure = export_error::Empty;
         job.failure_detail = error.what();
@@ -115,7 +113,7 @@ void export_job::start(core::state &game, const settings &chosen) {
 
     {
         export_detail::view_swap swap(game, job.preview);
-        ui::script_edit::begin_script_preview(game, false);
+        game.script_ui().begin_script_preview(false);
     }
 
     if (!job.preview->preview_active) {
@@ -127,12 +125,12 @@ void export_job::start(core::state &game, const settings &chosen) {
     try {
         impl_->start_audio();
     } catch (const std::exception &error) {
-        export_detail::fail_job(job, game, export_error::AudioFailed,
-                                error.what());
+        export_job::fail_job(job, game, export_error::AudioFailed,
+                             error.what());
     }
 }
 
-export_phase export_job::update(core::state &game) {
+export_phase export_job::update(core::game &game) {
     export_detail::export_job_state &job = impl_->state;
 
     if (job.phase == export_phase::Idle || job.phase == export_phase::Done ||
@@ -141,7 +139,7 @@ export_phase export_job::update(core::state &game) {
         return job.phase;
     }
 
-    return export_detail::advance(job, game);
+    return export_job::advance(job, game);
 }
 
 void export_job::cancel() { impl_->state.cancel_requested.store(true); }

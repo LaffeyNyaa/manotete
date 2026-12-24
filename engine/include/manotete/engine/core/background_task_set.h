@@ -32,6 +32,7 @@ class background_task_set {
 
     /// Starts `work` on its own thread; returns false when the thread cannot be
     /// created, in which case `work` never runs.
+    /// @throws std::system_error or std::bad_alloc on failure.
     bool start(job work);
 
     /// Joins and frees every worker that already finished without waiting for
@@ -43,7 +44,6 @@ class background_task_set {
     /// after this point.
     void join_all();
 
-    /// The number of workers neither reaped nor joined yet.
     [[nodiscard]] std::size_t size() const;
 
   private:

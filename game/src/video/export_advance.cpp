@@ -7,24 +7,24 @@
 #include <utility>
 
 #include "manotete/engine/gpu/renderer.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/ui/script_assets.h"
+#include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/video/encoder_worker.h"
-#include "manotete/game/video/export_capture.h"
 #include "manotete/game/video/export_job.h"
 #include "manotete/game/video/export_job_state.h"
-#include "manotete/game/video/export_teardown.h"
 #include "manotete/game/video/timeline.h"
 
-namespace manotete::game::video::export_detail {
+namespace manotete::game::video {
 namespace {
 constexpr auto update_budget = std::chrono::milliseconds(8);
 constexpr int min_capture_height = 720;
 constexpr int capture_width_at_min = 1280;
 constexpr int capture_height_at_min = 720;
+} // namespace
 
-void start_finishing(export_job_state &state) {
+void export_job::start_finishing(export_detail::export_job_state &state) {
     if (std::cmp_greater_equal(state.pushed, state.frame_count)) {
         state.progress = 0.99F;
     } else {
@@ -39,7 +39,9 @@ void start_finishing(export_job_state &state) {
 
 /// An unavailable encoder is a different user error than a mid-job encode
 /// failure, but both end the job the same way.
-export_error encoder_failure(const export_job_state &state) {
+/// @param state Read-only state consulted for this frame.
+export_error
+export_job::encoder_failure(const export_detail::export_job_state &state) {
     return state.encoder->unsupported() ? export_error::EncoderUnavailable
                                         : export_error::EncodeFailed;
 }
@@ -47,9 +49,14 @@ export_error encoder_failure(const export_job_state &state) {
 /// Configures the preview, capture size and encoder for a job whose audio and
 /// assets are ready; false when the audio is empty or capture/encoder cannot
 /// start, after failing the job.
-bool start_rendering(export_job_state &state, core::state &game) {
+/// @param state Mutable state updated during the call.
+/// @param game Game services supplying state, settings and engine handles.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when allocating state or buffers.
+bool export_job::start_rendering(export_detail::export_job_state &state,
+                                 core::game &game) {
     if (state.audio.timeline.frame_count <= 0) {
-        fail_job(state, game, export_error::Empty);
+        export_job::fail_job(state, game, export_error::Empty);
         return false;
     }
 
@@ -85,18 +92,18 @@ bool start_rendering(export_job_state &state, core::state &game) {
         .frame_rate = state.frame_rate,
     };
 
-    state.gpu = game.gpu;
+    state.gpu = game.gpu();
 
     if (!state.gpu->capture_begin(
             {.width = state.capture_width, .height = state.capture_height})) {
-        fail_job(state, game, export_error::EncodeFailed);
+        export_job::fail_job(state, game, export_error::EncodeFailed);
         return false;
     }
 
     state.capture_active = true;
 
     if (!state.encoder->start(settings)) {
-        fail_job(state, game, export_error::EncodeFailed);
+        export_job::fail_job(state, game, export_error::EncodeFailed);
         return false;
     }
 
@@ -107,7 +114,12 @@ bool start_rendering(export_job_state &state, core::state &game) {
 
 /// Moves the job from waiting on audio to a started encoder, or out of the
 /// phase with the failure that stopped it.
-export_phase advance_preparing(export_job_state &state, core::state &game) {
+/// @param state Mutable state updated during the call.
+/// @param game Game services supplying state, settings and engine handles.
+/// @throws std::exception when a called operation fails or allocates.
+export_phase
+export_job::advance_preparing(export_detail::export_job_state &state,
+                              core::game &game) {
     if (!state.audio_finished.load()) {
         return state.phase;
     }
@@ -125,7 +137,7 @@ export_phase advance_preparing(export_job_state &state, core::state &game) {
             cause = export_error::EncodeFailed;
         }
 
-        fail_job(state, game, cause);
+        export_job::fail_job(state, game, cause);
 
         state.phase = state.audio.cancelled ? export_phase::Cancelled
                                             : export_phase::Failed;
@@ -135,22 +147,27 @@ export_phase advance_preparing(export_job_state &state, core::state &game) {
 
     if (!state.assets_ready) {
         state.assets_ready =
-            ui::script_assets::ready(game, state.preview->preview_assets);
+            game.script_ui().ready(state.preview->preview_assets);
 
         if (!state.assets_ready) {
             return state.phase;
         }
     }
 
-    static_cast<void>(start_rendering(state, game));
+    static_cast<void>(export_job::start_rendering(state, game));
     return state.phase;
 }
 
 /// Captures at most one frame per update; capturing two overflowed the budget
 /// and hitched the editor for the whole job.
-bool capture_push_frame(export_job_state &state, core::state &game) {
-    if (!render_frame(state, game)) {
-        fail_job(state, game, export_error::EncodeFailed);
+/// @param state Mutable state updated during the call.
+/// @param game Game services supplying state, settings and engine handles.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+bool export_job::capture_push_frame(export_detail::export_job_state &state,
+                                    core::game &game) {
+    if (!export_job::render_frame(state, game)) {
+        export_job::fail_job(state, game, export_error::EncodeFailed);
         return false;
     }
 
@@ -160,7 +177,8 @@ bool capture_push_frame(export_job_state &state, core::state &game) {
         state.captured.clear();
 
         if (state.encoder->failed()) {
-            fail_job(state, game, encoder_failure(state));
+            export_job::fail_job(state, game,
+                                 export_job::encoder_failure(state));
         }
 
         return false;
@@ -176,18 +194,18 @@ bool capture_push_frame(export_job_state &state, core::state &game) {
     return true;
 }
 
-export_phase
-advance_rendering(export_job_state &state, core::state &game,
-                  const std::chrono::steady_clock::time_point &started) {
+export_phase export_job::advance_rendering(
+    export_detail::export_job_state &state, core::game &game,
+    const std::chrono::steady_clock::time_point &started) {
     if (state.encoder->failed()) {
-        fail_job(state, game, encoder_failure(state));
+        export_job::fail_job(state, game, export_job::encoder_failure(state));
         return state.phase;
     }
 
     if (std::cmp_less(state.pushed, state.frame_count) &&
         !state.preview_ended && state.encoder->can_push() &&
         std::chrono::steady_clock::now() - started < update_budget &&
-        !capture_push_frame(state, game)) {
+        !export_job::capture_push_frame(state, game)) {
         return state.phase;
     }
 
@@ -199,7 +217,9 @@ advance_rendering(export_job_state &state, core::state &game,
     return state.phase;
 }
 
-export_phase advance_finishing(export_job_state &state, core::state &game) {
+export_phase
+export_job::advance_finishing(export_detail::export_job_state &state,
+                              core::game &game) {
     if (!state.encoder->finished()) {
         const float drained =
             static_cast<float>(state.encoder->encoded()) /
@@ -210,24 +230,24 @@ export_phase advance_finishing(export_job_state &state, core::state &game) {
     }
 
     if (state.encoder->failed()) {
-        fail_job(state, game, encoder_failure(state));
+        export_job::fail_job(state, game, export_job::encoder_failure(state));
         return state.phase;
     }
 
-    release_job(state, game);
+    export_job::release_job(state, game);
     state.encoder.reset();
     state.progress = 1.0F;
     state.phase = export_phase::Done;
     return state.phase;
 }
-} // namespace
 
-export_phase advance(export_job_state &state, core::state &game) {
+export_phase export_job::advance(export_detail::export_job_state &state,
+                                 core::game &game) {
     if (state.cancel_requested.load() && state.phase != export_phase::Idle &&
         state.phase != export_phase::Cancelled &&
         state.phase != export_phase::Failed &&
         state.phase != export_phase::Done) {
-        cancel_job(state, game);
+        export_job::cancel_job(state, game);
         return state.phase;
     }
 
@@ -237,16 +257,16 @@ export_phase advance(export_job_state &state, core::state &game) {
 
     switch (state.phase) {
     case export_phase::Preparing:
-        return advance_preparing(state, game);
+        return export_job::advance_preparing(state, game);
 
     case export_phase::Rendering:
-        return advance_rendering(state, game, started);
+        return export_job::advance_rendering(state, game, started);
 
     case export_phase::Finishing:
-        return advance_finishing(state, game);
+        return export_job::advance_finishing(state, game);
 
     default:
         return state.phase;
     }
 }
-} // namespace manotete::game::video::export_detail
+} // namespace manotete::game::video

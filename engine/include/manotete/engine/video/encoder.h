@@ -7,8 +7,7 @@
 #include <string>
 
 namespace manotete::engine::video {
-/// Whether the platform provides its built-in MP4 encoder; Linux does not
-/// without an external codec library.
+/// @return True when the platform provides its built-in MP4 encoder.
 bool encoder_available();
 
 /// Why the last call failed; the game maps this to localized text.
@@ -45,11 +44,11 @@ class encoder {
 
     bool open(const config &settings);
 
-    /// Writes the next frame as tightly packed top-left RGBA8 rows.
+    /// @param rgba Tightly packed top-left RGBA8 rows.
     bool write_video(const std::uint8_t *rgba);
 
-    /// Writes interleaved 48 kHz stereo 16-bit audio before the next video
-    /// frame; call it in presentation order.
+    /// @param pcm Interleaved 48 kHz stereo 16-bit samples.
+    /// @param frames Number of stereo frames in `pcm`.
     bool write_audio(const std::int16_t *pcm, std::size_t frames);
 
     bool finish();

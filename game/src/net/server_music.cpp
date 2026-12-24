@@ -32,27 +32,21 @@ constexpr std::uint64_t probe_open = std::numeric_limits<std::uint64_t>::max();
 /// carries tracks should start within a few frames of arriving.
 constexpr std::uint64_t playlist_retry_interval_ms = 250;
 
-/// Abandons the probe in flight, so its late answer is never taken for the next
-/// request's.
-void discard_probe(server_state &state) {
-    state.music_probe_token += 1;
-
-    music_length_probe &probe = state.music_probe;
-    probe.token = state.music_probe_token;
-    probe.path.clear();
-    probe.length_ms.reset();
-}
-
 void report_probe_failure(std::string_view path) {
     engine::core::log_warning(engine::i18n::key::logUnexpectedError, path);
 }
 
 /// Whether the track at `index` can actually be played: a playlist entry whose
 /// file never arrived would otherwise be selected and heard as silence.
+/// @param map_data Mutable map entity whose fields and files are updated.
+/// @param index Zero-based index into the surrounding list.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::exception when a file or directory operation fails.
 bool track_available(const play::map &map_data, std::size_t index) {
     return index < map_data.musics.size() &&
            !map_data.musics.at(index).path.empty() &&
-           engine::platform::file::exists(map_data.musics.at(index).path);
+           engine::platform::file::file_io::exists(
+               map_data.musics.at(index).path);
 }
 
 std::optional<std::size_t>
@@ -70,6 +64,11 @@ first_available(const std::vector<std::size_t> &playlist,
 /// The next playable track after `after`, wrapping to the start of the playlist
 /// once; clients resolve the same ordinals out of their own copy of the map, so
 /// nothing but the ordinal travels.
+/// @param playlist Ordered tracks or recordings to apply.
+/// @param map_data Mutable map entity whose fields and files are updated.
+/// @param after Count or index used by after.
+/// @return The requested value, or nullopt when none is available.
+/// @throws std::exception when a called operation fails or allocates.
 std::optional<std::size_t>
 next_available(const std::vector<std::size_t> &playlist,
                const play::map &map_data, std::size_t after) {
@@ -83,24 +82,29 @@ next_available(const std::vector<std::size_t> &playlist,
 
     return {};
 }
+} // namespace
 
-/// Measures the track at `map_index` on the hashing pool. The clock stays
-/// stopped until the answer arrives, so a track is never given time its file
-/// did not define and the switch to the next one waits until this one really
-/// ended. The wire ordinal is the playlist position, which is not the map index
-/// once the playlist skips non-global tracks.
-void request_probe(server_state &state, std::size_t map_index) {
-    session &session_data = *state.owner;
+void server_state::discard_probe() {
+    music_probe_token() += 1;
 
-    state.music_length_ms = 0;
-    state.music_started_ticks = 0;
-    state.music_clock_running = false;
-    state.music_probe_token += 1;
+    music_length_probe &probe = music_probe();
+    probe.token = music_probe_token();
+    probe.path.clear();
+    probe.length_ms.reset();
+}
 
-    const std::string path = session_data.map.musics.at(map_index).path;
+void server_state::request_probe(std::size_t map_index) {
+    session &session_data = *owner();
 
-    music_length_probe &probe = state.music_probe;
-    probe.token = state.music_probe_token;
+    music_length_ms() = 0;
+    music_started_ticks() = 0;
+    music_clock_running() = false;
+    music_probe_token() += 1;
+
+    const std::string path = session_data.room().map.musics.at(map_index).path;
+
+    music_length_probe &probe = music_probe();
+    probe.token = music_probe_token();
     probe.path = path;
 
     auto slot = std::make_shared<std::atomic<std::uint64_t>>(probe_open);
@@ -113,8 +117,8 @@ void request_probe(server_state &state, std::size_t map_index) {
 
     bool submitted = false;
 
-    if (session_data.hashes != nullptr) {
-        submitted = session_data.hashes->submit({
+    if (session_data.context().hashes != nullptr) {
+        submitted = session_data.context().hashes->submit({
             .work =
                 [slot, want_path] {
                     // The worker thread has no caller to unwind into, so
@@ -125,7 +129,8 @@ void request_probe(server_state &state, std::size_t map_index) {
 
                     try {
                         const double seconds =
-                            engine::media::music_length_seconds(*want_path);
+                            engine::media::audio::music_length_seconds(
+                                *want_path);
 
                         if (seconds > 0.0) {
                             milliseconds = static_cast<std::uint64_t>(
@@ -145,58 +150,57 @@ void request_probe(server_state &state, std::size_t map_index) {
         probe.length_ms.reset();
         report_probe_failure(probe.path);
     }
-}
 } // namespace
 
-void start_room_music(server_state &state) {
-    if (state.owner == nullptr) {
+void server_state::start_room_music() {
+    if (owner() == nullptr) {
         return;
     }
 
-    session &session_data = *state.owner;
+    session &session_data = *owner();
 
     const std::vector<std::size_t> playlist =
-        play::global_playlist(session_data.map);
+        play::global_playlist(session_data.room().map);
 
     const std::optional<std::size_t> ordinal =
-        first_available(playlist, session_data.map);
+        first_available(playlist, session_data.room().map);
 
-    state.music_length_ms = 0;
-    state.music_started_ticks = 0;
-    state.music_clock_running = false;
+    music_length_ms() = 0;
+    music_started_ticks() = 0;
+    music_clock_running() = false;
 
-    discard_probe(state);
+    discard_probe();
 
     if (!ordinal.has_value()) {
-        state.music_index = no_music_index;
+        music_index() = no_music_index;
         return;
     }
 
-    state.music_index = static_cast<std::uint32_t>(*ordinal);
-    broadcast_global_music(session_data, state.music_index);
-    request_probe(state, playlist.at(*ordinal));
+    music_index() = static_cast<std::uint32_t>(*ordinal);
+    broadcast_global_music(music_index());
+    request_probe(playlist.at(*ordinal));
 }
 
-void advance_room_music(server_state &state) {
-    if (state.owner == nullptr) {
+void server_state::advance_room_music() {
+    if (owner() == nullptr) {
         return;
     }
 
-    session &session_data = *state.owner;
+    session &session_data = *owner();
     const auto now = static_cast<std::uint64_t>(SDL_GetTicks());
 
-    if (state.music_index == no_music_index) {
-        if (now - state.music_retry_ticks >= playlist_retry_interval_ms) {
-            state.music_retry_ticks = now;
-            start_room_music(state);
+    if (music_index() == no_music_index) {
+        if (now - music_retry_ticks() >= playlist_retry_interval_ms) {
+            music_retry_ticks() = now;
+            start_room_music();
         }
 
         return;
     }
 
-    music_length_probe &probe = state.music_probe;
+    music_length_probe &probe = music_probe();
 
-    if (probe.length_ms != nullptr && probe.token == state.music_probe_token) {
+    if (probe.length_ms != nullptr && probe.token == music_probe_token()) {
         const std::uint64_t length_ms =
             probe.length_ms->load(std::memory_order_acquire);
 
@@ -211,94 +215,93 @@ void advance_room_music(server_state &state) {
             return;
         }
 
-        state.music_length_ms = length_ms;
-        state.music_started_ticks = now;
-        state.music_clock_running = true;
+        music_length_ms() = length_ms;
+        music_started_ticks() = now;
+        music_clock_running() = true;
         return;
     }
 
-    if (!state.music_clock_running || state.music_length_ms == 0) {
+    if (!music_clock_running() || music_length_ms() == 0) {
         return;
     }
 
-    if (now - state.music_started_ticks < state.music_length_ms) {
+    if (now - music_started_ticks() < music_length_ms()) {
         return;
     }
 
     const std::vector<std::size_t> playlist =
-        play::global_playlist(session_data.map);
+        play::global_playlist(session_data.room().map);
 
-    if (static_cast<std::size_t>(state.music_index) >= playlist.size()) {
-        state.music_length_ms = 0;
-        state.music_clock_running = false;
+    if (static_cast<std::size_t>(music_index()) >= playlist.size()) {
+        music_length_ms() = 0;
+        music_clock_running() = false;
         return;
     }
 
     const std::optional<std::size_t> ordinal =
-        next_available(playlist, session_data.map, state.music_index);
+        next_available(playlist, session_data.room().map, music_index());
 
     if (!ordinal.has_value()) {
-        state.music_length_ms = 0;
-        state.music_clock_running = false;
+        music_length_ms() = 0;
+        music_clock_running() = false;
         return;
     }
 
-    state.music_index = static_cast<std::uint32_t>(*ordinal);
-    broadcast_global_music(session_data, state.music_index);
+    music_index() = static_cast<std::uint32_t>(*ordinal);
+    broadcast_global_music(music_index());
 
     engine::core::log_info(engine::i18n::key::logGlobalMusicAdvanced,
-                           static_cast<unsigned long long>(state.music_index));
+                           static_cast<unsigned long long>(music_index()));
 
-    request_probe(state, playlist.at(*ordinal));
+    request_probe(playlist.at(*ordinal));
 }
 
-void stop_room_music(server_state &state) {
-    state.music_index = no_music_index;
-    state.music_length_ms = 0;
-    state.music_started_ticks = 0;
-    state.music_clock_running = false;
+void server_state::stop_room_music() {
+    music_index() = no_music_index;
+    music_length_ms() = 0;
+    music_started_ticks() = 0;
+    music_clock_running() = false;
 
-    discard_probe(state);
+    discard_probe();
 }
 
-void resume_room_music(server_state &state, std::uint32_t index) {
-    if (state.owner == nullptr) {
+void server_state::resume_room_music(std::uint32_t index) {
+    if (owner() == nullptr) {
         return;
     }
 
-    session &session_data = *state.owner;
+    session &session_data = *owner();
 
     const std::vector<std::size_t> playlist =
-        play::global_playlist(session_data.map);
+        play::global_playlist(session_data.room().map);
 
-    state.music_length_ms = 0;
-    state.music_started_ticks = 0;
-    state.music_clock_running = false;
+    music_length_ms() = 0;
+    music_started_ticks() = 0;
+    music_clock_running() = false;
 
-    discard_probe(state);
+    discard_probe();
 
     if (index >= playlist.size() ||
-        !track_available(session_data.map, playlist.at(index))) {
-        state.music_index = no_music_index;
+        !track_available(session_data.room().map, playlist.at(index))) {
+        music_index() = no_music_index;
         return;
     }
 
-    state.music_index = index;
-    broadcast_global_music(session_data, index);
-    request_probe(state, playlist.at(index));
+    music_index() = index;
+    broadcast_global_music(index);
+    request_probe(playlist.at(index));
 }
 
-void broadcast_global_music(session &session_data, std::uint32_t index) {
-    apply_global_music(session_data, index);
-
-    if (session_data.server_state == nullptr) {
+void server_state::broadcast_global_music(std::uint32_t index) {
+    if (owner() == nullptr) {
         return;
     }
+
+    owner()->apply_global_music(index);
 
     message_global_music message{};
     message.index = index;
 
-    session_data.server_state->broadcast(msg::GlobalMusic, &message,
-                                         sizeof(message), false);
+    broadcast(msg::GlobalMusic, &message, sizeof(message), false);
 }
 } // namespace manotete::game::net

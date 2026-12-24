@@ -24,6 +24,8 @@ class kv_cache {
     void destroy();
 
     /// Appends [n_kv_head, seq, head_dim] rows and advances the cache position.
+    /// @param seq Current sequence position.
+    /// @return Cache position after appending.
     int append(const float *k, const float *v, int seq);
 
     void reset();
@@ -43,7 +45,6 @@ class kv_cache {
     std::unique_ptr<impl> impl_;
 };
 
-/// Causal grouped query attention over the cache.
 int attention_kv(const kv_cache &cache, const float *q, int n_q_head, int seq_q,
                  float *out, arena &arena);
 

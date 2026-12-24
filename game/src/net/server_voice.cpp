@@ -29,7 +29,10 @@
 
 namespace manotete::game::net {
 namespace {
-/// Collects the glossary terms that appear in `text`.
+/// @param text Borrowed UTF-8 text; must outlive the call.
+/// @param terms Read-only std::vector<data::term> borrowed for the call.
+/// @return The resulting collection, empty when there is nothing to report.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<data::term> match_terms(std::string_view text,
                                     const std::vector<data::term> &terms) {
     std::vector<data::term> matched;
@@ -46,6 +49,8 @@ std::vector<data::term> match_terms(std::string_view text,
 
 /// The samples one paced chunk carries: enough audio for one pacing interval,
 /// and at least one so a very low sample rate still makes progress.
+/// @param voice Read-only preset_voice borrowed for the call.
+/// @return Computed count or index.
 std::uint32_t chunk_frames(const preset_voice &voice) {
     if (voice.sample_rate == 0) {
         return 1;
@@ -56,19 +61,15 @@ std::uint32_t chunk_frames(const preset_voice &voice) {
 
     return std::max<std::uint32_t>(frames, 1);
 }
+} // namespace
 
-/// Closes a stream that a newer utterance or a departed speaker cut short, so
-/// the client ends the partial utterance rather than wait for a last chunk.
-void stop_preset_stream(server_state &state, const preset_voice &voice) {
-    server_detail::broadcast_voice_pcm(state, voice.speaker, voice.scene,
-                                       voice.sample_rate, nullptr, 0,
-                                       voice.utterance, true);
+void server_state::stop_preset_stream(const preset_voice &voice) {
+    broadcast_voice_pcm(voice.speaker, voice.scene, voice.sample_rate, nullptr,
+                        0, voice.utterance, true);
 }
 
-/// The tracked stream for one utterance, or null once it left the table.
-server_voice_stream *voice_stream_find(server_state &state,
-                                       std::uint32_t utterance) {
-    for (server_voice_stream &stream : state.voice_streams) {
+server_voice_stream *server_state::voice_stream_find(std::uint32_t utterance) {
+    for (server_voice_stream &stream : voice_streams()) {
         if (stream.utterance == utterance) {
             return &stream;
         }
@@ -77,28 +78,24 @@ server_voice_stream *voice_stream_find(server_state &state,
     return nullptr;
 }
 
-/// Adds one record, dropping the oldest when the table is full, so a room that
-/// keeps speaking never grows its wait bookkeeping without bound.
-void voice_stream_store(server_state &state,
-                        const server_voice_stream &record) {
-    if (state.voice_streams.size() >= server_voice_stream_limit) {
-        state.voice_streams.erase(state.voice_streams.begin());
+void server_state::voice_stream_store(const server_voice_stream &record) {
+    if (voice_streams().size() >= server_voice_stream_limit) {
+        voice_streams().erase(voice_streams().begin());
     }
 
-    state.voice_streams.push_back(record);
-}
+    voice_streams().push_back(record);
 } // namespace
 
-namespace server_detail {
-std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
-                         std::int32_t scene, std::string_view text,
-                         const session_character &character_data,
-                         data::tts_tone tone, std::uint32_t utterance) {
+std::uint32_t session::synthesize(std::uint32_t speaker, std::int32_t scene,
+                                  std::string_view text,
+                                  const session_character &character_data,
+                                  data::tts_tone tone,
+                                  std::uint32_t utterance) {
     std::string_view language = text::guess_language(text);
     std::string_view target_language;
     std::vector<data::term> terms;
 
-    if (session_data.voice_translation &&
+    if (context().room->voice_translation &&
         character_data.speech_language > data::tts_language::Original &&
         character_data.speech_language < data::tts_language::Count) {
         const std::string_view code =
@@ -114,7 +111,7 @@ std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
         }
     }
 
-    return session_data.voice->enqueue({
+    return context().voice->enqueue({
         .speaker = speaker,
         .scene = scene,
         .text = std::string(text),
@@ -130,8 +127,8 @@ std::uint32_t synthesize(session &session_data, std::uint32_t speaker,
     });
 }
 
-void start_preset_voice(server_state &state, const voice_stream_id &line,
-                        std::string_view path) {
+void server_state::start_preset_voice(const voice_stream_id &line,
+                                      std::string_view path) {
     auto voice = std::make_shared<preset_voice>();
     voice->speaker = line.speaker;
     voice->scene = line.scene;
@@ -140,33 +137,32 @@ void start_preset_voice(server_state &state, const voice_stream_id &line,
     const std::uint32_t speaker = line.speaker;
 
     {
-        const std::scoped_lock lock(state.preset_mutex);
+        const std::scoped_lock lock(preset_mutex());
 
         // A newer utterance owns the speaker now; its predecessor neither
         // starts another stream nor keeps decoding, and a worker already
         // running must not publish the result either.
-        for (const std::shared_ptr<preset_voice> &pending :
-             state.preset_pending) {
+        for (const std::shared_ptr<preset_voice> &pending : preset_pending()) {
             if (pending->speaker == speaker) {
                 pending->cancelled = true;
             }
         }
 
-        std::erase_if(state.preset_pending,
+        std::erase_if(preset_pending(),
                       [speaker](const std::shared_ptr<preset_voice> &pending) {
                           return pending->speaker == speaker;
                       });
 
-        state.preset_pending.push_back(voice);
+        preset_pending().push_back(voice);
     }
 
-    server_state *room = &state;
+    server_state *room = &*this;
 
     // The task pool copies and destroys a submitted closure on a worker where
     // nothing may throw, so the path travels as shared storage.
     auto want_path = std::make_shared<std::string>(path);
 
-    const bool submitted = state.owner->hashes->submit({
+    const bool submitted = owner()->context().hashes->submit({
         .work =
             [room, voice, want_path] {
                 // The worker thread has no caller to unwind into, so nothing
@@ -174,12 +170,12 @@ void start_preset_voice(server_state &state, const voice_stream_id &line,
                 // unpublished, the way a decode failure already does.
                 try {
                     {
-                        const std::scoped_lock lock(room->preset_mutex);
+                        const std::scoped_lock lock(room->preset_mutex());
 
                         const auto live =
-                            std::ranges::find(room->preset_pending, voice);
+                            std::ranges::find(room->preset_pending(), voice);
 
-                        if (live == room->preset_pending.end()) {
+                        if (live == room->preset_pending().end()) {
                             return;
                         }
                     }
@@ -204,7 +200,7 @@ void start_preset_voice(server_state &state, const voice_stream_id &line,
                         // export inherit the broadcast bytes unchanged.
                         engine::media::voice_loudness_lock loudness;
 
-                        engine::media::normalize_voice_chunk(
+                        engine::media::voice_normalizer::normalize_chunk(
                             loudness, samples, voice->sample_rate, true);
 
                         voice->samples = std::move(samples);
@@ -216,22 +212,22 @@ void start_preset_voice(server_state &state, const voice_stream_id &line,
                         voice->failed = true;
                     }
 
-                    const std::scoped_lock lock(room->preset_mutex);
+                    const std::scoped_lock lock(room->preset_mutex());
 
-                    const std::size_t pending = room->preset_pending.size();
+                    const std::size_t pending = room->preset_pending().size();
 
                     std::erase_if(
-                        room->preset_pending,
+                        room->preset_pending(),
                         [&voice](const std::shared_ptr<preset_voice> &entry) {
                             return entry.get() == voice.get();
                         });
 
-                    if (room->preset_pending.size() == pending ||
+                    if (room->preset_pending().size() == pending ||
                         voice->failed || voice->cancelled) {
                         return;
                     }
 
-                    room->preset_done.push_back(voice);
+                    room->preset_done().push_back(voice);
                 } catch (...) {
                     // A log call could itself throw on this worker, so the
                     // voice records the drop instead.
@@ -242,32 +238,31 @@ void start_preset_voice(server_state &state, const voice_stream_id &line,
     });
 
     if (!submitted) {
-        const std::scoped_lock lock(state.preset_mutex);
+        const std::scoped_lock lock(preset_mutex());
 
-        std::erase_if(state.preset_pending,
+        std::erase_if(preset_pending(),
                       [&voice](const std::shared_ptr<preset_voice> &entry) {
                           return entry.get() == voice.get();
                       });
     }
 }
 
-void cancel_preset_voice(server_state &state, std::uint32_t speaker) {
+void server_state::cancel_preset_voice(std::uint32_t speaker) {
     {
-        const std::scoped_lock lock(state.preset_mutex);
+        const std::scoped_lock lock(preset_mutex());
 
-        for (const std::shared_ptr<preset_voice> &pending :
-             state.preset_pending) {
+        for (const std::shared_ptr<preset_voice> &pending : preset_pending()) {
             if (pending->speaker == speaker) {
                 pending->cancelled = true;
             }
         }
 
-        std::erase_if(state.preset_pending,
+        std::erase_if(preset_pending(),
                       [speaker](const std::shared_ptr<preset_voice> &pending) {
                           return pending->speaker == speaker;
                       });
 
-        std::erase_if(state.preset_done,
+        std::erase_if(preset_done(),
                       [speaker](const std::shared_ptr<preset_voice> &done) {
                           return done->speaker == speaker;
                       });
@@ -276,33 +271,33 @@ void cancel_preset_voice(server_state &state, std::uint32_t speaker) {
     std::vector<std::shared_ptr<preset_voice>> stopped;
 
     std::ranges::copy_if(
-        state.preset_streams, std::back_inserter(stopped),
+        preset_streams(), std::back_inserter(stopped),
         [speaker](const std::shared_ptr<preset_voice> &stream) {
             return stream->speaker == speaker;
         });
 
-    std::erase_if(state.preset_streams,
+    std::erase_if(preset_streams(),
                   [speaker](const std::shared_ptr<preset_voice> &stream) {
                       return stream->speaker == speaker;
                   });
 
     for (const std::shared_ptr<preset_voice> &stream : stopped) {
-        stop_preset_stream(state, *stream);
+        stop_preset_stream(*stream);
     }
 }
 
-void update_preset_voices(server_state &state) {
-    while (state.owner->hashes->poll()) {
+void server_state::update_preset_voices() {
+    while (owner()->context().hashes->poll()) {
     }
 
     std::vector<std::shared_ptr<preset_voice>> decoded;
 
     {
-        const std::scoped_lock lock(state.preset_mutex);
+        const std::scoped_lock lock(preset_mutex());
 
-        while (!state.preset_done.empty()) {
-            decoded.push_back(std::move(state.preset_done.front()));
-            state.preset_done.pop_front();
+        while (!preset_done().empty()) {
+            decoded.push_back(std::move(preset_done().front()));
+            preset_done().pop_front();
         }
     }
 
@@ -310,12 +305,11 @@ void update_preset_voices(server_state &state) {
 
     for (std::shared_ptr<preset_voice> &voice : decoded) {
         voice->next_ticks = now;
-        state.preset_streams.push_back(std::move(voice));
+        preset_streams().push_back(std::move(voice));
     }
 
-    for (std::size_t index = 0; index < state.preset_streams.size();) {
-        const std::shared_ptr<preset_voice> &voice =
-            state.preset_streams.at(index);
+    for (std::size_t index = 0; index < preset_streams().size();) {
+        const std::shared_ptr<preset_voice> &voice = preset_streams().at(index);
 
         // A computer player is not a peer, so its own membership keeps the
         // stream alive: checking only peers cut every bot's preset recording
@@ -324,12 +318,12 @@ void update_preset_voices(server_state &state) {
         // player at all, so cutting it on its speaker id would silence every
         // recorded script voice there.
         if (voice->utterance < script_utterance_base &&
-            peer_find(state, voice->speaker) == nullptr &&
-            bot_find(state, voice->speaker) == nullptr) {
-            stop_preset_stream(state, *voice);
+            peer_find(voice->speaker) == nullptr &&
+            bot_find(voice->speaker) == nullptr) {
+            stop_preset_stream(*voice);
 
-            state.preset_streams.erase(state.preset_streams.begin() +
-                                       static_cast<std::ptrdiff_t>(index));
+            preset_streams().erase(preset_streams().begin() +
+                                   static_cast<std::ptrdiff_t>(index));
 
             continue;
         }
@@ -351,7 +345,7 @@ void update_preset_voices(server_state &state) {
             const std::span<const std::int16_t> chunk =
                 samples.subspan(offset, count);
 
-            broadcast_voice_pcm(state, voice->speaker, voice->scene,
+            broadcast_voice_pcm(voice->speaker, voice->scene,
                                 voice->sample_rate, chunk.data(), count,
                                 voice->utterance, last);
 
@@ -369,8 +363,8 @@ void update_preset_voices(server_state &state) {
         }
 
         if (closed) {
-            state.preset_streams.erase(state.preset_streams.begin() +
-                                       static_cast<std::ptrdiff_t>(index));
+            preset_streams().erase(preset_streams().begin() +
+                                   static_cast<std::ptrdiff_t>(index));
 
             continue;
         }
@@ -379,15 +373,15 @@ void update_preset_voices(server_state &state) {
     }
 }
 
-void voice_stream_publish(server_state &state, const voice_stream_id &line,
-                          std::uint64_t now) {
+void server_state::voice_stream_publish(const voice_stream_id &line,
+                                        std::uint64_t now) {
     if (line.utterance == 0) {
         return;
     }
 
     // The room stops a speaker's previous utterance the way the dialog does,
     // so a wait on that one must resolve the moment this one publishes.
-    std::erase_if(state.voice_streams,
+    std::erase_if(voice_streams(),
                   [speaker = line.speaker](const server_voice_stream &stream) {
                       return stream.speaker == speaker;
                   });
@@ -401,17 +395,17 @@ void voice_stream_publish(server_state &state, const voice_stream_id &line,
     record.last_chunk_ticks = now;
     record.projected_end_ticks = now;
 
-    voice_stream_store(state, record);
+    voice_stream_store(record);
 }
 
-void voice_stream_note_chunk(server_state &state, const voice_stream_id &line,
-                             const voice_chunk_shape &chunk,
-                             std::uint64_t now) {
+void server_state::voice_stream_note_chunk(const voice_stream_id &line,
+                                           const voice_chunk_shape &chunk,
+                                           std::uint64_t now) {
     if (line.utterance == 0) {
         return;
     }
 
-    server_voice_stream *stream = voice_stream_find(state, line.utterance);
+    server_voice_stream *stream = voice_stream_find(line.utterance);
 
     // A chunk that arrives without a publish still starts a record: a stream
     // the bot knows about must resolve even if the publish raced it away.
@@ -425,9 +419,9 @@ void voice_stream_note_chunk(server_state &state, const voice_stream_id &line,
         record.last_chunk_ticks = now;
         record.projected_end_ticks = now;
 
-        voice_stream_store(state, record);
+        voice_stream_store(record);
 
-        stream = voice_stream_find(state, line.utterance);
+        stream = voice_stream_find(line.utterance);
     }
 
     // Rounded up, because a fraction of a millisecond lost per chunk would
@@ -451,11 +445,11 @@ void voice_stream_note_chunk(server_state &state, const voice_stream_id &line,
     stream->terminal_seen = stream->terminal_seen || chunk.last;
 }
 
-std::optional<std::uint64_t> voice_stream_finished_at(server_state &state,
-                                                      std::uint32_t utterance) {
+std::optional<std::uint64_t>
+server_state::voice_stream_finished_at(std::uint32_t utterance) {
     const auto now = static_cast<std::uint64_t>(SDL_GetTicks());
 
-    server_voice_stream *stream = voice_stream_find(state, utterance);
+    server_voice_stream *stream = voice_stream_find(utterance);
 
     // A stream the table no longer holds has no audio left to play, so the
     // bot may speak immediately.
@@ -506,11 +500,10 @@ std::optional<std::uint64_t> voice_stream_finished_at(server_state &state,
     return stream->finished_ticks + server_voice_tail_margin_ms;
 }
 
-void voice_stream_forget_speaker(server_state &state, std::uint32_t speaker) {
-    std::erase_if(state.voice_streams,
+void server_state::voice_stream_forget_speaker(std::uint32_t speaker) {
+    std::erase_if(voice_streams(),
                   [speaker](const server_voice_stream &stream) {
                       return stream.speaker == speaker;
                   });
-}
 } // namespace server_detail
 } // namespace manotete::game::net

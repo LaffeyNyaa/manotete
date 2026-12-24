@@ -27,13 +27,11 @@ namespace manotete::game::net {
 /// can pull the next call earlier through `next_call_ticks`.
 constexpr std::uint64_t bot_call_interval_ms = 10000;
 
-namespace {
-/// The scenes adjacent to where the bot stands, in map order; an unloaded map
-/// or a bot standing nowhere has none. The move tool's presence and the
-/// situational line alike read this one source.
-std::vector<std::string> bot_adjacent_scene_names(const server_state &state,
-                                                  const server_bot &bot) {
-    const data::map *map_data = server_map(state);
+namespace {}
+
+std::vector<std::string>
+server_state::bot_adjacent_scene_names(const server_bot &bot) const {
+    const data::map *map_data = server_map();
 
     if (map_data == nullptr || bot.info.scene < 0 ||
         static_cast<std::size_t>(bot.info.scene) >= map_data->scenes.size()) {
@@ -55,19 +53,16 @@ std::vector<std::string> bot_adjacent_scene_names(const server_state &state,
     return names;
 }
 
-/// Bundles everything the bot sees and is into one situational prompt and
-/// folds it into the transcript, so the call starts from the room's present
-/// state; a bot standing nowhere with no loaded map stays out of this round.
-bool bot_note_situation(server_state &state, server_bot &bot) {
-    const data::map *map_data = server_map(state);
+bool server_state::bot_note_situation(server_bot &bot) {
+    const data::map *map_data = server_map();
 
     if (map_data == nullptr || bot.info.scene < 0 ||
         static_cast<std::size_t>(bot.info.scene) >= map_data->scenes.size()) {
         return false;
     }
 
-    const std::vector<bot_presence> presences = bot_presences(
-        state.peers, state.bots, state.roles, &state, bot.player_id);
+    const std::vector<bot_presence> presences =
+        bot_presences(peers(), bots(), roles(), &*this, bot.player_id);
 
     std::vector<std::string> present_names;
     std::vector<std::int32_t> nearby_scenes;
@@ -91,7 +86,7 @@ bool bot_note_situation(server_state &state, server_bot &bot) {
         });
 
     const bool nearby_listeners =
-        present_names.empty() && bot_speech_synthesized(state, bot) &&
+        present_names.empty() && bot_speech_synthesized(bot) &&
         std::ranges::any_of(
             nearby_scenes, [map_data, &bot](std::int32_t scene) {
                 return bot_scenes_audible(*map_data, bot.info.scene, scene);
@@ -101,7 +96,7 @@ bool bot_note_situation(server_state &state, server_bot &bot) {
         .scene_name =
             map_data->scenes.at(static_cast<std::size_t>(bot.info.scene)).name,
         .present_names = std::move(present_names),
-        .adjacent_names = bot_adjacent_scene_names(state, bot),
+        .adjacent_names = bot_adjacent_scene_names(bot),
         .nearby_listeners = nearby_listeners,
         .expression = {},
         .tone = {},
@@ -118,33 +113,30 @@ bool bot_note_situation(server_state &state, server_bot &bot) {
 
     const std::string situational = bot_situational_prompt(situation);
 
-    bot_push_entry(state, bot, bot_entry_kind::Situational,
+    bot_push_entry(bot, bot_entry_kind::Situational,
                    {.speaker = std::string_view{}, .text = situational});
 
-    bot_fold_entries(bot);
+    server_bot_ops::bot_fold_entries(bot);
 
     return true;
 }
 
-/// The tools one round may call: the move tool only while the room holds a
-/// scene the bot can walk to, plus the tone tool when the room's speech model
-/// accepts a delivery tone.
-std::vector<engine::online::chat_tool> bot_round_tools(server_state &state,
-                                                       server_bot &bot) {
+std::vector<engine::online::chat_tool>
+server_state::bot_round_tools(server_bot &bot) {
     bool tone_available = false;
 
-    if (state.owner != nullptr) {
+    if (owner() != nullptr) {
         tone_available =
-            state.owner->voice_synthesis &&
+            owner()->room().voice_synthesis &&
             assets::tts_supports_tone({
-                .provider = state.owner->voice_backend.online.tts_provider,
-                .model = state.owner->voice_backend.online.tts_model,
+                .provider =
+                    owner()->context().voice_backend.online.tts_provider,
+                .model = owner()->context().voice_backend.online.tts_model,
             });
     }
 
-    return bot_tools(!bot_adjacent_scene_names(state, bot).empty(),
-                     bot.expressions, tone_available, bot_preset_names(bot));
-}
+    return bot_tools(!bot_adjacent_scene_names(bot).empty(), bot.expressions,
+                     tone_available, bot_preset_names(bot));
 } // namespace
 
 std::vector<std::string> bot_preset_names(const server_bot &bot) {
@@ -164,9 +156,13 @@ std::vector<std::string> bot_preset_names(const server_bot &bot) {
 /// state, a torn-down room cannot strand the write, and no copy of the
 /// transcript outlives the call. A compression call carries no tools: a
 /// summarizer that answered with a tool call would drop its summary.
-void bot_start_call(server_state &state, server_bot &bot, bool compression,
-                    std::uint64_t now) {
-    if (state.bot_tasks == nullptr || bot.chat == nullptr) {
+/// @param bot Bot player state and its configured behaviour.
+/// @param compression True to enable compression; false to leave it off.
+/// @param now Current timestamp or tick used as the baseline.
+/// @throws std::bad_alloc when allocating state or buffers.
+void server_state::bot_start_call(server_bot &bot, bool compression,
+                                  std::uint64_t now) {
+    if (bot_tasks() == nullptr || bot.chat == nullptr) {
         return;
     }
 
@@ -175,7 +171,7 @@ void bot_start_call(server_state &state, server_bot &bot, bool compression,
     if (compression) {
         messages = bot_compression_messages(bot.messages);
     } else {
-        if (!bot_note_situation(state, bot)) {
+        if (!bot_note_situation(bot)) {
             return;
         }
 
@@ -185,15 +181,15 @@ void bot_start_call(server_state &state, server_bot &bot, bool compression,
     std::vector<engine::online::chat_tool> tools;
 
     if (!compression) {
-        tools = bot_round_tools(state, bot);
+        tools = bot_round_tools(bot);
     }
 
     engine::online::chat_options options;
-    options.provider = state.bots_provider;
-    options.model = state.bots_model;
-    options.api_key = state.bots_key;
+    options.provider = bots_provider();
+    options.model = bots_model();
+    options.api_key = bots_key();
     options.thinking = true;
-    options.thinking_budget = bot_thinking_budget(state.bots_model);
+    options.thinking_budget = bot_thinking_budget(bots_model());
 
     bot.pending = std::make_shared<bot_call_result>();
     bot.pending->compression = compression;
@@ -221,7 +217,7 @@ void bot_start_call(server_state &state, server_bot &bot, bool compression,
             pending->done.store(true);
         };
 
-    if (!state.bot_tasks->submit({.work = std::move(job), .discard = {}})) {
+    if (!bot_tasks()->submit({.work = std::move(job), .discard = {}})) {
         bot.pending.reset();
         return;
     }
@@ -229,6 +225,6 @@ void bot_start_call(server_state &state, server_bot &bot, bool compression,
     bot.call_running = true;
     bot.call_started_ticks = now;
     bot.status = bot_status::Thinking;
-    bot_announce(state, bot);
+    bot_announce(bot);
 }
 } // namespace manotete::game::net

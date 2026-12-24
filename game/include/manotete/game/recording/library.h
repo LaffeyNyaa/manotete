@@ -10,7 +10,6 @@
 #include "manotete/game/recording/manifest.h"
 
 namespace manotete::game::recording {
-/// One recording the library lists.
 struct recording_info {
     /// Absolute directory of the recording.
     std::string directory;
@@ -26,7 +25,6 @@ struct recording_info {
     std::string error;
 };
 
-/// The outcome of one user-visible library operation.
 struct library_result {
     bool ready = false;
     bool ok = false;
@@ -67,6 +65,7 @@ class library {
     /// menu is playing.
     void prune_short(std::vector<std::string> protected_directories);
 
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
     /// Collects a finished worker operation and updates the entry list.
     void update();
 

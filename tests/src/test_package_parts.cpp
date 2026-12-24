@@ -46,7 +46,7 @@ TEST_CASE("script package pieces export, import and fail",
         const std::vector<std::uint8_t> payload{1, 2, 3};
 
         REQUIRE(pkg::write_bytes(nested, payload));
-        REQUIRE(file::read(nested) == payload);
+        REQUIRE(file::file_io::read(nested) == payload);
 
         write_file(temp.path() + "/file", "not a directory");
 

@@ -35,14 +35,13 @@ std::string_view moderation_category_name(moderation_category category) {
 }
 } // namespace
 
-namespace server_detail {
-chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
-                           const message_player &info, std::int32_t scene,
-                           std::string_view text, data::tts_tone tone,
-                           const session_character *character,
-                           const play::preset *preset,
-                           std::uint8_t preset_field,
-                           std::uint32_t *published_utterance) {
+namespace server_detail {}
+
+chat_pipeline server_state::chat_publish(
+    std::uint32_t speaker_id, const message_player &info, std::int32_t scene,
+    std::string_view text, data::tts_tone tone,
+    const session_character *character, const play::preset *preset,
+    std::uint8_t preset_field, std::uint32_t *published_utterance) {
     if (scene < 0 || std::cmp_greater_equal(scene, max_scenes)) {
         return chat_pipeline::Blocked;
     }
@@ -50,20 +49,17 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
     const std::uint64_t now = SDL_GetTicks();
     const auto slot = static_cast<std::size_t>(scene);
 
-    if (state.cooldown_until.at(slot) > now) {
+    if (cooldown_until().at(slot) > now) {
         return chat_pipeline::Cooldown;
     }
 
     const moderation_result review = review_chat(text);
 
     if (review.blocked) {
-        if (server_peer *speaker = peer_find(state, speaker_id);
-            speaker != nullptr) {
+        if (server_peer *speaker = peer_find(speaker_id); speaker != nullptr) {
             message_chat_rejected rejected{};
             rejected.reason = static_cast<std::uint32_t>(review.category);
-
-            state.send(speaker->id, msg::ChatRejected, &rejected,
-                       sizeof(rejected));
+            send(speaker->id, msg::ChatRejected, &rejected, sizeof(rejected));
         }
 
         const std::string_view name = wire_text(info.nickname);
@@ -79,40 +75,41 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
         return chat_pipeline::Blocked;
     }
 
-    state.cooldown_until.at(slot) = now + server_chat_cooldown_ms;
+    cooldown_until().at(slot) = now + server_chat_cooldown_ms;
 
-    cancel_preset_voice(state, speaker_id);
+    cancel_preset_voice(speaker_id);
 
     const bool preset_voiced = preset != nullptr && !preset->voice.empty();
 
     std::uint32_t utterance = 0;
 
     if (preset_voiced) {
-        utterance = state.next_preset_utterance++;
+        utterance = next_preset_utterance()++;
 
-        if (state.next_preset_utterance == 0) {
-            state.next_preset_utterance = preset_utterance_base;
+        if (next_preset_utterance() == 0) {
+            next_preset_utterance() = preset_utterance_base;
         }
     } else {
         const session_character *voice_character = character;
 
         if (voice_character == nullptr) {
             if (const session_player *speaker =
-                    state.owner->player_by_id(speaker_id);
+                    owner()->room().player_by_id(speaker_id);
                 speaker != nullptr) {
                 voice_character = &speaker->character;
             }
         }
 
-        if (state.owner->voice_synthesis && state.owner->voice &&
+        if (owner()->room().voice_synthesis && owner()->context().voice &&
             voice_character != nullptr &&
             assets::voice_source_available({
-                .provider = state.owner->voice_backend.online.tts_provider,
+                .provider =
+                    owner()->context().voice_backend.online.tts_provider,
                 .sample = voice_character->voice,
                 .reference_id = voice_character->fish_audio_voice,
             })) {
-            utterance = synthesize(*state.owner, speaker_id, scene, text,
-                                   *voice_character, tone, 0);
+            utterance = owner()->synthesize(speaker_id, scene, text,
+                                            *voice_character, tone, 0);
         }
     }
 
@@ -123,17 +120,17 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
     message.preset = preset_field;
     message.preset_voiced = preset_voiced ? 1 : 0;
     wire_copy(message.text, text);
-    state.broadcast(msg::Chat, &message, sizeof(message), true);
+    broadcast(msg::Chat, &message, sizeof(message), true);
 
     message_cooldown cooldown{};
     cooldown.scene = scene;
     cooldown.remaining_ms = server_chat_cooldown_ms;
 
     std::vector<std::uint8_t> cooldown_packet;
-    encode_cooldown_batch({&cooldown, 1}, cooldown_packet);
+    protocol_wire::encode_cooldown_batch({&cooldown, 1}, cooldown_packet);
 
-    state.broadcast(msg::Cooldown, cooldown_packet.data(),
-                    cooldown_packet.size(), true);
+    broadcast(msg::Cooldown, cooldown_packet.data(), cooldown_packet.size(),
+              true);
 
     // A bot holds its role under its player id the way a peer does, so the
     // same retention path serves both; a temporary peer view carries the
@@ -142,18 +139,16 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
 
     holder.id = speaker_id;
     holder.info = info;
-    roles_remember(state, holder, text, utterance != 0, preset_voiced);
+    roles_remember(holder, text, utterance != 0, preset_voiced);
 
     if (preset_voiced) {
         start_preset_voice(
-            state,
             {.utterance = utterance, .speaker = speaker_id, .scene = scene},
             preset->voice);
     }
 
     if (utterance != 0) {
         voice_stream_publish(
-            state,
             {.utterance = utterance, .speaker = speaker_id, .scene = scene},
             now);
     }
@@ -165,8 +160,7 @@ chat_pipeline chat_publish(server_state &state, std::uint32_t speaker_id,
     return chat_pipeline::Published;
 }
 
-void handle_chat(server_state &state, server_peer &peer,
-                 const message_chat &chat) {
+void server_state::handle_chat(server_peer &peer, const message_chat &chat) {
     if (!peer.ingame || peer.observer || peer.info.scene < 0 ||
         std::cmp_greater_equal(peer.info.scene, max_scenes)) {
         return;
@@ -192,7 +186,7 @@ void handle_chat(server_state &state, server_peer &peer,
     std::string spoken_text = text;
 
     if (chat.preset != 0) {
-        const session_player *speaker = state.owner->player_by_id(peer.id);
+        const session_player *speaker = owner()->room().player_by_id(peer.id);
         const std::size_t index = chat.preset - 1;
 
         if (speaker == nullptr || index >= speaker->character.presets.size()) {
@@ -211,12 +205,12 @@ void handle_chat(server_state &state, server_peer &peer,
     std::uint32_t utterance = 0;
 
     const chat_pipeline outcome =
-        chat_publish(state, peer.id, peer.info, scene, spoken_text, tone,
-                     nullptr, preset, preset_field, &utterance);
+        chat_publish(peer.id, peer.info, scene, spoken_text, tone, nullptr,
+                     preset, preset_field, &utterance);
 
     switch (outcome) {
     case chat_pipeline::Cooldown:
-        send_cooldown(state, peer);
+        send_cooldown(peer);
         return;
     case chat_pipeline::Blocked:
         return;
@@ -224,17 +218,16 @@ void handle_chat(server_state &state, server_peer &peer,
         break;
     }
 
-    bot_hear_chat(state, {.speaker_id = peer.id, .scene = scene},
+    bot_hear_chat({.speaker_id = peer.id, .scene = scene},
                   presence_name(peer.info), spoken_text, utterance);
 }
 
-void handle_move(server_state &state, server_peer &peer,
-                 const message_move &move) {
+void server_state::handle_move(server_peer &peer, const message_move &move) {
     if (!peer.ingame) {
         return;
     }
 
-    const data::map *map_data = server_map(state);
+    const data::map *map_data = server_map();
 
     if (map_data == nullptr || move.scene < 0 ||
         static_cast<std::size_t>(move.scene) >= map_data->scenes.size()) {
@@ -247,52 +240,49 @@ void handle_move(server_state &state, server_peer &peer,
         return;
     }
 
-    if (!state_change_due(peer.state_change_ticks, SDL_GetTicks())) {
+    if (!peer.state_change_due(SDL_GetTicks())) {
         return;
     }
 
     // A move takes only the mover out of its group: where a character stands
     // on the map is not why its companions chose to group with it, so the
     // members it anchored keep standing together under one of themselves.
-    standing_leave(state, peer.info);
+    standing_leave(peer.info);
 
     const std::int32_t from_scene = peer.info.scene;
 
     peer.info.scene = move.scene;
     peer.info.stand = 0;
-    roles_mirror(state, peer);
-    send_cooldown(state, peer);
-    request_room_refresh(state);
+    roles_mirror(peer);
+    send_cooldown(peer);
+    request_room_refresh();
 
     // An observer is no room presence the bots can perceive, so its
     // listener's relocation is not an event they would see.
     if (from_scene != move.scene && !peer.observer) {
-        bot_observe_move(state, peer.id, presence_name(peer.info), from_scene,
+        bot_observe_move(peer.id, presence_name(peer.info), from_scene,
                          move.scene);
     }
 }
 
-/// Moves an observer's listener to the scene of one room presence, without
-/// requiring an adjacent scene: an observer walks nowhere and only watches.
-void handle_teleport(server_state &state, server_peer &peer,
-                     const message_teleport &teleport) {
+void server_state::handle_teleport(server_peer &peer,
+                                   const message_teleport &teleport) {
     if (!peer.ingame || !peer.observer) {
         return;
     }
 
     std::int32_t scene = no_scene_wire;
 
-    if (server_peer *target = peer_find(state, teleport.target)) {
+    if (server_peer *target = peer_find(teleport.target)) {
         if (target->ingame && !target->observer) {
             scene = target->info.scene;
         }
-    } else if (const server_role *role =
-                   role_of_virtual(state, teleport.target);
+    } else if (const server_role *role = role_of_virtual(teleport.target);
                role != nullptr && role->unique && role->holder == 0) {
         scene = role->info.scene;
     }
 
-    const data::map *map_data = server_map(state);
+    const data::map *map_data = server_map();
 
     if (scene < 0 || map_data == nullptr ||
         static_cast<std::size_t>(scene) >= map_data->scenes.size() ||
@@ -300,41 +290,40 @@ void handle_teleport(server_state &state, server_peer &peer,
         return;
     }
 
-    if (!state_change_due(peer.state_change_ticks, SDL_GetTicks())) {
+    if (!peer.state_change_due(SDL_GetTicks())) {
         return;
     }
 
     // An observer holds no group: nobody may group with it, so this normally
     // changes nothing, but a pointer left over from before it started watching
     // would otherwise strand the members hanging off it.
-    standing_leave(state, peer.info);
+    standing_leave(peer.info);
 
     peer.info.scene = scene;
     peer.info.stand = 0;
-    request_room_refresh(state);
+    request_room_refresh();
 }
 
-void handle_stand(server_state &state, server_peer &peer,
-                  const message_stand &stand) {
+void server_state::handle_stand(server_peer &peer, const message_stand &stand) {
     if (!peer.ingame || peer.observer) {
         return;
     }
 
-    if (!state_change_due(peer.state_change_ticks, SDL_GetTicks())) {
+    if (!peer.state_change_due(SDL_GetTicks())) {
         return;
     }
 
     if (stand.target == 0 || stand.target == peer.id) {
-        standing_leave(state, peer.info);
+        standing_leave(peer.info);
         peer.info.stand = 0;
 
-        request_room_refresh(state);
+        request_room_refresh();
         return;
     }
 
     message_player target{};
 
-    if (server_peer *peer_target = peer_find(state, stand.target)) {
+    if (server_peer *peer_target = peer_find(stand.target)) {
         // An observer is invisible to everybody and stands nowhere, so no
         // group may form around it: a client naming one is refused as the menu
         // that hides it is already written.
@@ -343,15 +332,14 @@ void handle_stand(server_state &state, server_peer &peer,
         }
 
         target = peer_target->info;
-    } else if (const server_role *role = role_of_virtual(state, stand.target);
+    } else if (const server_role *role = role_of_virtual(stand.target);
                role != nullptr) {
         if (!role->unique || role->holder != 0) {
             return;
         }
 
         target = role->info;
-    } else if (const server_bot *bot = bot_find(state, stand.target);
-               bot != nullptr) {
+    } else if (const server_bot *bot = bot_find(stand.target); bot != nullptr) {
         // A computer player stands like any other presence: it anchors its
         // group alone, so naming it moves the requester onto the bot's own
         // id, and only a bot that has entered the room holds a place to join.
@@ -364,30 +352,29 @@ void handle_stand(server_state &state, server_peer &peer,
         return;
     }
 
-    if (!standing_join(state, peer, target)) {
+    if (!standing_join(peer, target)) {
         return;
     }
 
-    request_room_refresh(state);
+    request_room_refresh();
 }
 
-void handle_expression(server_state &state, server_peer &peer,
-                       const message_expression &expression) {
+void server_state::handle_expression(server_peer &peer,
+                                     const message_expression &expression) {
     if (!peer.ingame || peer.observer) {
         return;
     }
 
-    if (!state_change_due(peer.state_change_ticks, SDL_GetTicks())) {
+    if (!peer.state_change_due(SDL_GetTicks())) {
         return;
     }
 
     peer.info.expression = expression.index;
-    roles_mirror(state, peer);
-    request_room_refresh(state);
+    roles_mirror(peer);
+    request_room_refresh();
 }
 
-void handle_pong(server_state &state, server_peer &peer,
-                 const message_ping &pong) {
+void server_state::handle_pong(server_peer &peer, const message_ping &pong) {
     if (peer.ping_sent == 0 || pong.token != peer.ping_token) {
         return;
     }
@@ -398,7 +385,6 @@ void handle_pong(server_state &state, server_peer &peer,
         std::min<std::uint64_t>(now - peer.ping_sent, UINT16_MAX));
 
     peer.ping_sent = 0;
-    request_room_refresh(state);
-}
+    request_room_refresh();
 } // namespace server_detail
 } // namespace manotete::game::net

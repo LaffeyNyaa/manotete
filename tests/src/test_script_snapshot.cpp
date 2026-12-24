@@ -21,9 +21,10 @@ using manotete::tests::write_file;
 
 /// Builds one script bound to a map with one speaking character and captures
 /// it, so every section starts from the same snapshot on disk.
+/// @throws std::bad_alloc when allocating state or buffers.
 data::script_document &make_captured(data::store &store) {
     data::character &actor = store.character_create();
-    REQUIRE(data::character_rename(store, 0, "Yuki").empty());
+    REQUIRE(data::store::character_rename(store, 0, "Yuki").empty());
     actor.expression_add("smile", "characters/Yuki/smile.webp");
     actor.expression_add("laugh", "characters/Yuki/laugh.webp");
     std::ignore = store.character_save(actor);
@@ -31,7 +32,7 @@ data::script_document &make_captured(data::store &store) {
     write_file(store.path("characters/Yuki/laugh.webp"), "laugh");
 
     data::map &bound_map = store.map_create();
-    REQUIRE(data::map_rename(store, 0, "Campus").empty());
+    REQUIRE(data::store::map_rename(store, 0, "Campus").empty());
 
     bound_map.scene_add("hall", {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
 
@@ -73,18 +74,20 @@ TEST_CASE("a script snapshot merges the library without losing entries",
         REQUIRE(script.snapshot.characters.size() == 1);
         REQUIRE(script.snapshot.bound_map.has_value());
 
-        REQUIRE(file::exists(
+        REQUIRE(file::file_io::exists(
             store.path("scripts/Story/snapshot/characters/Yuki/smile.webp")));
 
-        REQUIRE(
-            file::exists(store.path("scripts/Story/snapshot/map/hall.webp")));
+        REQUIRE(file::file_io::exists(
+            store.path("scripts/Story/snapshot/map/hall.webp")));
     }
 
     SECTION("a locally deleted expression stays selectable and drawn") {
         data::character &actor = store.characters().at(0);
         actor.expression_remove(0);
         std::ignore = store.character_save(actor);
-        std::ignore = file::remove(store.path("characters/Yuki/smile.webp"));
+
+        std::ignore =
+            file::file_io::remove(store.path("characters/Yuki/smile.webp"));
 
         REQUIRE(store.script_save(script));
 
@@ -93,7 +96,7 @@ TEST_CASE("a script snapshot merges the library without losing entries",
         REQUIRE(find_expression(script.snapshot.characters.at(0), "smile") !=
                 nullptr);
 
-        REQUIRE(file::exists(
+        REQUIRE(file::file_io::exists(
             store.path("scripts/Story/snapshot/characters/Yuki/smile.webp")));
     }
 
@@ -110,7 +113,7 @@ TEST_CASE("a script snapshot merges the library without losing entries",
         REQUIRE(find_expression(script.snapshot.characters.at(0), "angry") !=
                 nullptr);
 
-        REQUIRE(file::exists(
+        REQUIRE(file::file_io::exists(
             store.path("scripts/Story/snapshot/characters/Yuki/angry.webp")));
     }
 
@@ -120,22 +123,22 @@ TEST_CASE("a script snapshot merges the library without losing entries",
         REQUIRE(script.snapshot.characters.size() == 1);
         REQUIRE(script.snapshot.characters.at(0).id == "Yuki");
 
-        REQUIRE(file::exists(
+        REQUIRE(file::file_io::exists(
             store.path("scripts/Story/snapshot/characters/Yuki/smile.webp")));
     }
 
     SECTION("a character rename follows the snapshot") {
-        REQUIRE(data::character_rename(store, 0, "Yumi").empty());
+        REQUIRE(data::store::character_rename(store, 0, "Yumi").empty());
 
         REQUIRE(script.snapshot.characters.at(0).id == "Yumi");
 
         REQUIRE(script.snapshot.characters.at(0).expressions.at(0).sprite ==
                 "scripts/Story/snapshot/characters/Yumi/smile.webp");
 
-        REQUIRE(file::exists(
+        REQUIRE(file::file_io::exists(
             store.path("scripts/Story/snapshot/characters/Yumi/smile.webp")));
 
-        REQUIRE_FALSE(file::exists(
+        REQUIRE_FALSE(file::file_io::exists(
             store.path("scripts/Story/snapshot/characters/Yuki/smile.webp")));
     }
 }

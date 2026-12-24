@@ -39,7 +39,8 @@ struct baked_glyph {
 /// copy of each face instead of one per instance.
 class text_rasterizer {
   public:
-    /// Throws std::runtime_error when `fonts` has no usable body face.
+    /// @throws std::runtime_error when `fonts` has no usable body face.
+    /// @throws std::bad_alloc on failure.
     explicit text_rasterizer(std::shared_ptr<const font_set> fonts);
 
     ~text_rasterizer();
@@ -48,18 +49,18 @@ class text_rasterizer {
     text_rasterizer(const text_rasterizer &) = delete;
     text_rasterizer &operator=(const text_rasterizer &) = delete;
 
-    /// Height of the ascent above the baseline, in em.
+    /// @return Ascent above the baseline, in em.
     [[nodiscard]] float ascent_em(font_face face) const;
 
-    /// Depth of the descent below the baseline, in em.
+    /// @return Descent below the baseline, in em.
     [[nodiscard]] float descent_em(font_face face) const;
 
     /// Rasterizes one glyph, falling back to the fallback face and then to a
     /// question mark the requested face cannot show.
+    /// @throws std::bad_alloc when a container or string grows.
     bool bake(font_face face, std::uint32_t codepoint, baked_glyph &out);
 
-    /// Advance of one glyph in em, measured without rasterizing it, so a layout
-    /// never has to wait for a bake.
+    /// @return Glyph advance in em, measured without rasterizing.
     float advance_em(font_face face, std::uint32_t codepoint);
 
     /// The face whose glyphs a role actually draws: when the device has no

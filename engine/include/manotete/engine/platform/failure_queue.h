@@ -22,13 +22,25 @@ class failure_queue {
 
     ~failure_queue();
 
+    /// Records a failure found by a writer that cannot use this module's file
+    /// helpers, such as the ZIP archive writer.
+    /// @throws std::bad_alloc or std::runtime_error when logging or queueing
+    /// throws.
+    static void record_failure(file_operation operation,
+                               const std::string &path,
+                               const std::string &detail);
+
+    /// Pops the oldest recorded failure after it has been logged.
+    static std::optional<file_failure> take_failure();
+
     /// Queues one failure and logs it; doing both here keeps the reason the
     /// game shows identical to the one it records. Only the newest few are
     /// kept.
+    /// @throws std::bad_alloc when a container or string grows.
     void report(file_operation operation, const std::string &path,
                 const std::string &detail);
 
-    /// The oldest queued failure, or nothing when none waits.
+    /// @return Oldest queued failure, or nullopt when none waits.
     std::optional<file_failure> take();
 
   private:
@@ -37,12 +49,6 @@ class failure_queue {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
-/// Records a failure found by a writer that cannot use this module's file
-/// helpers, such as the ZIP archive writer: logs the localized error and
-/// queues it for the game's error dialog.
-void record_failure(file_operation operation, const std::string &path,
-                    const std::string &detail);
 } // namespace manotete::engine::platform::file
 
 #endif // MANOTETE_ENGINE_PLATFORM_FAILURE_QUEUE_H

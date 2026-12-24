@@ -68,7 +68,6 @@ struct voice_event {
     std::string file;
 };
 
-/// The voice work stage of one utterance.
 struct voice_status_event {
     std::uint32_t speaker = 0;
     std::optional<std::int32_t> scene;
@@ -116,7 +115,6 @@ struct script_line_event {
     std::vector<script_actor_event> actors;
 };
 
-/// One timestamped journal entry.
 struct event {
     std::uint64_t time_ms = 0;
     event_kind kind = event_kind::Room;
@@ -128,13 +126,17 @@ struct event {
     music_event music;
     script_state_event script_state;
     script_line_event script_line;
+
+    /// Decodes one journal line; false when the line is malformed.
+    /// @param line One line of a recording journal.
+    /// @param out Receives the decoded event on success.
+    /// @return Whether the line was a well-formed event.
+    /// @throws std::exception When JSON parsing or allocation fails.
+    static bool decode(std::string_view line, event &out);
 };
 
 /// Encodes one event as a single JSON line ending with a newline.
 std::string encode_event(const event &value);
-
-/// Decodes one journal line; false when the line is malformed.
-bool decode_event(std::string_view line, event &out);
 } // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_EVENT_H

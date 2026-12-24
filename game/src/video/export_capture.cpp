@@ -11,13 +11,15 @@
 #include "manotete/engine/ui/context.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/theme.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/ui/script_edit_preview.h"
 #include "manotete/game/ui/script_edit_stage.h"
+#include "manotete/game/ui/script_editor_host.h"
+#include "manotete/game/video/export_job.h"
 #include "manotete/game/video/export_job_state.h"
 #include "manotete/game/video/view_swap.h"
 
-namespace manotete::game::video::export_detail {
+namespace manotete::game::video {
 namespace {
 /// The two source pixels and blend weight one output axis samples, clamped at
 /// the edges so no out-of-range tap is ever read.
@@ -160,8 +162,9 @@ std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
 }
 } // namespace
 
-bool render_frame(export_job_state &state, core::state &game) {
-    if (!game.gpu->capture_frame_begin()) {
+bool export_job::render_frame(export_detail::export_job_state &state,
+                              core::game &game) {
+    if (!game.gpu()->capture_frame_begin()) {
         return false;
     }
 
@@ -169,9 +172,9 @@ bool render_frame(export_job_state &state, core::state &game) {
 
     try {
         {
-            view_swap swap(game, state.preview);
+            export_detail::view_swap swap(game, state.preview);
 
-            engine::ui::context &ui = *game.ui;
+            engine::ui::context &ui = *game.ui();
             const float delta = 1.0F / static_cast<float>(state.frame_rate);
 
             ui.begin_frame(
@@ -179,13 +182,15 @@ bool render_frame(export_job_state &state, core::state &game) {
                 {.width = state.capture_width, .height = state.capture_height},
                 delta);
 
-            engine::ui::frame_state &frame = ui.frame();
-            frame.interactive = false;
-            frame.blocked = true;
-            frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
+            engine::ui::frame &frame = ui.frame();
+            frame.focus().set_interactive(false);
+            frame.focus().set_blocked(true);
 
-            ui::script_edit::draw_script_edit_stage(game);
-            ui::script_edit::draw_script_preview_black(game);
+            frame.surfaces().draw().fill(frame.metrics().viewport(),
+                                         engine::ui::theme::backdrop);
+
+            game.script_ui().draw_script_edit_stage();
+            game.script_ui().draw_script_preview_black();
 
             ui.end_frame();
             ui.render();
@@ -197,7 +202,7 @@ bool render_frame(export_job_state &state, core::state &game) {
             static_cast<std::size_t>(state.capture_width) *
             static_cast<std::size_t>(state.capture_height) * 4U;
 
-        ok = game.gpu->capture_read(state.captured, surface) &&
+        ok = game.gpu()->capture_read(state.captured, surface) &&
              surface.width == state.capture_width &&
              surface.height == state.capture_height &&
              state.captured.size() == expected;
@@ -217,7 +222,7 @@ bool render_frame(export_job_state &state, core::state &game) {
 
     // A bound capture frame left open would draw the next on-screen frame into
     // the offscreen target, so the bracket closes on every exit path.
-    game.gpu->capture_frame_end();
+    game.gpu()->capture_frame_end();
     return ok;
 }
-} // namespace manotete::game::video::export_detail
+} // namespace manotete::game::video

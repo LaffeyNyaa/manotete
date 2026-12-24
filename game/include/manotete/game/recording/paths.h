@@ -106,6 +106,7 @@ std::string recording_name(const recording_labels &labels,
 
 /// The `index`th candidate name for `base`; index one is the untouched base, so
 /// a first recording keeps the readable name the session deserves.
+/// @throws std::bad_alloc when building the candidate name allocates.
 std::string numbered_recording_name(std::string_view base, std::uint64_t index);
 
 /// Creates a directory for a new recording under `root` and returns its name,
@@ -116,7 +117,6 @@ std::string numbered_recording_name(std::string_view base, std::uint64_t index);
 std::string claim_recording_directory(const std::string &root,
                                       std::string_view base);
 
-/// The trash directory of a recordings root.
 std::string trash_directory(std::string_view root);
 
 /// The last component of a path, for the name a recording carries into the
@@ -131,7 +131,6 @@ struct trash_label {
     std::string_view token;
 };
 
-/// The name a deleted entry takes in the trash.
 std::string trash_entry_name(const trash_label &label);
 
 /// The recordings root whose trash receives the entry, and the recording
@@ -143,6 +142,8 @@ struct trash_request {
 
 /// Moves the request's recording into its root's trash; false when it stayed
 /// put, which the caller logs and skips rather than reports.
+/// @throws std::bad_alloc or std::runtime_error on allocation or filesystem
+/// access.
 bool trash_recording(const trash_request &request);
 
 /// Empties the root's trash. An entry another process still holds is left for a
@@ -171,9 +172,14 @@ std::string_view activity_owner_token();
 activity_claim take_activity_claim(const std::string &directory,
                                    std::uint64_t now_ticks);
 
-/// Advances the holder's schedule and reports whether a rewrite is due now, so
-/// one frame can never queue the same write twice.
-bool activity_beat_due(activity_claim &claim, std::uint64_t now_ticks);
+/// Wall-clock activity beat used by recording locks.
+class activity_ops {
+  public:
+    /// Advances the holder's schedule and reports whether a rewrite is due now,
+    /// so one frame can never queue the same write twice.
+    static bool activity_beat_due(activity_claim &claim,
+                                  std::uint64_t now_ticks);
+};
 
 /// Writes the lock file, whose only purpose is the timestamp it carries: the
 /// freshness rule never reads its contents, so a write interrupted halfway

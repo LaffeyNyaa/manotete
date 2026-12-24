@@ -34,22 +34,35 @@ bool upload_budget_fits(std::size_t used, std::size_t bytes) {
            used <= server_upload_budget_bytes - bytes;
 }
 
-bool state_change_due(std::uint64_t &last_ticks, std::uint64_t now) {
-    if (last_ticks != 0 && now - last_ticks < server_state_change_interval_ms) {
+bool server_peer::state_change_due(std::uint64_t now) {
+    if (state_change_ticks != 0 &&
+        now - state_change_ticks < server_state_change_interval_ms) {
         return false;
     }
 
-    last_ticks = now;
+    state_change_ticks = now;
     return true;
 }
 
 namespace {
-void broadcast_voice(server_state &state, std::uint32_t speaker,
-                     std::optional<std::int32_t> scene,
-                     std::uint32_t sample_rate,
-                     std::span<const std::int16_t> samples,
-                     std::uint32_t frame_count, std::uint32_t utterance,
-                     bool last) {
+voice_status_phase wire_status_phase(assets::voice_status status) {
+    switch (status) {
+    case assets::voice_status::Translating:
+        return voice_status_phase::Translating;
+    case assets::voice_status::Synthesizing:
+        return voice_status_phase::Synthesizing;
+    default:
+        return voice_status_phase::Clear;
+    }
+}
+} // namespace
+
+void server_state::broadcast_voice(std::uint32_t speaker,
+                                   std::optional<std::int32_t> scene,
+                                   std::uint32_t sample_rate,
+                                   std::span<const std::int16_t> samples,
+                                   std::uint32_t frame_count,
+                                   std::uint32_t utterance, bool last) {
     if (frame_count > 0 && (sample_rate == 0 || samples.size() < frame_count)) {
         return;
     }
@@ -58,8 +71,8 @@ void broadcast_voice(server_state &state, std::uint32_t speaker,
         return;
     }
 
-    server_detail::voice_stream_note_chunk(
-        state, {.utterance = utterance, .speaker = speaker, .scene = scene},
+    voice_stream_note_chunk(
+        {.utterance = utterance, .speaker = speaker, .scene = scene},
         {.sample_rate = sample_rate, .frame_count = frame_count, .last = last},
         SDL_GetTicks());
 
@@ -69,7 +82,7 @@ void broadcast_voice(server_state &state, std::uint32_t speaker,
     // The buffer lives on the room and is reused across a frame's chunks: the
     // network layer copies a packet before it returns, so the same storage can
     // serve the next chunk.
-    std::vector<std::uint8_t> &buffer = state.voice_buffer;
+    std::vector<std::uint8_t> &buffer = voice_buffer();
 
     buffer.resize(sizeof(message_voice) + payload);
 
@@ -91,93 +104,54 @@ void broadcast_voice(server_state &state, std::uint32_t speaker,
                     samples.data(), payload);
     }
 
-    state.broadcast(msg::Voice, buffer.data(), buffer.size(), true);
-}
-
-voice_status_phase wire_status_phase(assets::voice_status status) {
-    switch (status) {
-    case assets::voice_status::Translating:
-        return voice_status_phase::Translating;
-    case assets::voice_status::Synthesizing:
-        return voice_status_phase::Synthesizing;
-    default:
-        return voice_status_phase::Clear;
-    }
-}
+    broadcast(msg::Voice, buffer.data(), buffer.size(), true);
 } // namespace
 
-namespace server_detail {
-void broadcast_voice_pcm(server_state &state, std::uint32_t speaker,
-                         std::optional<std::int32_t> scene,
-                         std::uint32_t sample_rate, const std::int16_t *samples,
-                         std::uint32_t frame_count, std::uint32_t utterance,
-                         bool last) {
+namespace server_detail {}
+
+void server_state::broadcast_voice_pcm(std::uint32_t speaker,
+                                       std::optional<std::int32_t> scene,
+                                       std::uint32_t sample_rate,
+                                       const std::int16_t *samples,
+                                       std::uint32_t frame_count,
+                                       std::uint32_t utterance, bool last) {
     std::span<const std::int16_t> pcm;
 
     if (frame_count > 0 && samples != nullptr) {
         pcm = std::span<const std::int16_t>(samples, frame_count);
     }
 
-    broadcast_voice(state, speaker, scene, sample_rate, pcm, frame_count,
-                    utterance, last);
-}
+    broadcast_voice(speaker, scene, sample_rate, pcm, frame_count, utterance,
+                    last);
 } // namespace server_detail
 
-void broadcast_voice_status(server_state &state,
-                            const assets::voice_status_event &event) {
+void server_state::broadcast_voice_status(
+    const assets::voice_status_event &event) {
     message_voice_status message{};
     message.speaker = event.speaker;
     message.scene = event.scene;
     message.phase = static_cast<std::uint32_t>(wire_status_phase(event.status));
 
-    state.broadcast(msg::VoiceStatus, &message, sizeof(message), true);
-}
-
-server_state::server_state(manotete::game::net::session &session_in,
-                           const boot_digests &digests)
-    : owner(&session_in) {
-    const data::map *map_data = server_map(*this);
-
-    if (map_data != nullptr && !map_data->thumbnail.empty()) {
-        const std::string path = owner->game->data->path(map_data->thumbnail);
-
-        if (const engine::core::sha256_digest *digest = digests.find(path)) {
-            thumbnail_hash = *digest;
-            has_thumbnail = true;
-        }
-    }
-
-    bots_provider = owner->bots_provider;
-    bots_model = owner->bots_model;
-    bots_key = owner->bots_key;
-
-    // The brains call the online chat model on workers, so a room with
-    // computer players needs its own small pool; a room without runs without
-    // one.
-    if (owner->bots_allowed) {
-        bot_tasks = std::make_unique<engine::core::task_pool>(2);
-    }
-
-    roles_build(*this, digests);
+    broadcast(msg::VoiceStatus, &message, sizeof(message), true);
 }
 
 void server_state::send(std::uint32_t peer, msg type, const void *data,
                         std::size_t size) const {
-    owner->server->send(
+    owner()->context().server->send(
         {.peer = peer, .type = static_cast<std::uint32_t>(type)}, data, size,
         0);
 }
 
 void server_state::send_bulk(std::uint32_t peer, msg type, const void *data,
                              std::size_t size) const {
-    owner->server->send(
+    owner()->context().server->send(
         {.peer = peer, .type = static_cast<std::uint32_t>(type)}, data, size,
         1);
 }
 
 void server_state::broadcast(msg type, const void *data, std::size_t size,
                              bool ingame_only) {
-    for (const server_peer &peer : peers) {
+    for (const server_peer &peer : peers()) {
         if (!holds_slot(peer) || (ingame_only && !peer.ingame)) {
             continue;
         }
@@ -186,66 +160,61 @@ void server_state::broadcast(msg type, const void *data, std::size_t size,
     }
 }
 
-std::unique_ptr<server_state> create(session &session_data,
-                                     const boot_digests &digests) {
+std::unique_ptr<server_state> server_ops::create(session &session_data,
+                                                 const boot_digests &digests) {
     return std::make_unique<server_state>(session_data, digests);
 }
 
-void client_connected(server_state &state, std::uint32_t peer_id) {
-    if (peer_id == 0 || peer_find(state, peer_id) != nullptr) {
+void server_state::client_connected(std::uint32_t peer_id) {
+    if (peer_id == 0 || peer_find(peer_id) != nullptr) {
         return;
     }
 
     server_peer peer{};
     peer.id = peer_id;
-    state.peers.push_back(std::move(peer));
+    peers().push_back(std::move(peer));
 }
 
-void client_disconnected(server_state &state, std::uint32_t peer_id) {
-    for (std::size_t index = 0; index < state.peers.size(); ++index) {
-        if (state.peers.at(index).id == peer_id) {
-            remove_peer(state, index);
+void server_state::client_disconnected(std::uint32_t peer_id) {
+    for (std::size_t index = 0; index < peers().size(); ++index) {
+        if (peers().at(index).id == peer_id) {
+            remove_peer(index);
             return;
         }
     }
 }
 
-namespace {
-void pump_voice_streams(server_state &state, session &session_data) {
-    if (!session_data.voice) {
+namespace {}
+
+void server_state::pump_voice_streams(session &session_data) {
+    if (!session_data.context().voice) {
         return;
     }
 
     assets::voice_chunk chunk;
 
-    while (session_data.voice->poll(chunk)) {
+    while (session_data.context().voice->poll(chunk)) {
         const std::span<const std::int16_t> pcm(chunk.samples);
 
-        broadcast_voice(state, chunk.speaker, chunk.scene, chunk.sample_rate,
-                        pcm, chunk.frame_count, chunk.utterance, chunk.last);
+        broadcast_voice(chunk.speaker, chunk.scene, chunk.sample_rate, pcm,
+                        chunk.frame_count, chunk.utterance, chunk.last);
     }
 
     assets::voice_status_event status;
 
-    while (session_data.voice->poll_status(status)) {
-        broadcast_voice_status(state, status);
+    while (session_data.context().voice->poll_status(status)) {
+        broadcast_voice_status(status);
     }
 }
 
-/// A cached file only serves the room once the store verified its bytes on
-/// a worker, so a verified blob is picked up here — but on a schedule, not
-/// every frame: a missing file doubles its wait up to the ceiling, while the
-/// bots' admission check keeps a row they actually wait on at the base
-/// interval, so polling hundreds of not-yet-arrived files never taxes the room
-/// each frame and a waiting bot still admits the frame its file lands.
-void pick_up_verified_resources(server_state &state, session &session_data) {
-    if (session_data.resources == nullptr) {
+void server_state::pick_up_verified_resources(session &session_data) {
+    if (session_data.context().resources == nullptr) {
         return;
     }
 
     const std::uint64_t now = SDL_GetTicks();
 
-    for (server_resource &resource : state.resources) {
+    for (server_resource &resource : resources()) {
         if (resource.available) {
             continue;
         }
@@ -256,7 +225,7 @@ void pick_up_verified_resources(server_state &state, session &session_data) {
 
         resource.check_ticks = now;
 
-        if (!session_data.resources->cache_hit(
+        if (!session_data.context().resources->cache_hit(
                 std::as_bytes(std::span(resource.hash)), resource.rel,
                 resource.size)) {
             resource.check_delay_ms = std::min<std::uint32_t>(
@@ -268,14 +237,14 @@ void pick_up_verified_resources(server_state &state, session &session_data) {
         resource.check_delay_ms = server_resource_check_interval_ms;
         resource.available = true;
 
-        resource.path = session_data.resources->cache_file(
+        resource.path = session_data.context().resources->cache_file(
             std::as_bytes(std::span(resource.hash)), resource.rel);
 
-        state.announce_available(resource);
+        announce_available(resource);
     }
 }
 
-void ping_peer(server_state &state, server_peer &peer, std::uint64_t now) {
+void server_state::ping_peer(server_peer &peer, std::uint64_t now) const {
     if (peer.ping_sent != 0) {
         // A connection that never answers its heartbeat is a zombie:
         // it would keep its slot and its transfers forever, so the
@@ -294,120 +263,119 @@ void ping_peer(server_state &state, server_peer &peer, std::uint64_t now) {
     ping.token = static_cast<std::uint32_t>(now);
     peer.ping_token = ping.token;
     peer.ping_sent = now;
-    state.send(peer.id, msg::Ping, &ping, sizeof(ping));
-}
+    send(peer.id, msg::Ping, &ping, sizeof(ping));
 } // namespace
 
-void update(server_state &state) {
-    session &session_data = *state.owner;
+void server_state::update() {
+    session &session_data = *owner();
     const std::uint64_t now = SDL_GetTicks();
 
     // Opening the frame with a new number gives the first room broadcast of
     // the frame its immediate slot; everything merged after it waits for the
     // frame-end flush.
-    ++state.room_frame;
+    ++room_frame();
 
-    pump_voice_streams(state, session_data);
+    pump_voice_streams(session_data);
 
-    server_detail::update_preset_voices(state);
+    update_preset_voices();
 
-    for (server_peer &peer : state.peers) {
+    for (server_peer &peer : peers()) {
         if (peer.disconnect_at != 0 && now >= peer.disconnect_at) {
-            session_data.server->disconnect(peer.id);
+            session_data.context().server->disconnect(peer.id);
         }
     }
 
     // A running playback owns the room's music, so the playlist neither
     // advances nor starts a track under it.
-    if (state.room_open && !state.script_playback.active) {
-        advance_room_music(state);
+    if (room_open() && !script_playback().active) {
+        advance_room_music();
     }
 
-    pick_up_verified_resources(state, session_data);
+    pick_up_verified_resources(session_data);
 
-    state.service_uploads();
-    state.collect_reads();
-    state.update_downloads();
-    collect_local_publishes(state);
+    service_uploads();
+    collect_reads();
+    update_downloads();
+    collect_local_publishes();
 
-    server_detail::collect_script_publishes(state);
-    server_detail::update_script_playback(state);
-    server_detail::script_refresh_list(state);
+    collect_script_publishes();
+    update_script_playback();
+    script_refresh_list();
 
     // A finished brain call's pool node is freed here; the result itself was
     // already published, and a room queues one call after another.
-    while (state.bot_tasks != nullptr && state.bot_tasks->poll()) {
+    while (bot_tasks() != nullptr && bot_tasks()->poll()) {
     }
 
     // The passes above are where resources get or lose their last reference:
     // the prune runs only after all of them, so no pointer taken this frame
     // survives across it.
-    if (now - state.reclaim_ticks >= server_reclaim_interval_ms) {
-        state.reclaim_ticks = now;
-        state.reclaim_resources();
+    if (now - reclaim_ticks() >= server_reclaim_interval_ms) {
+        reclaim_ticks() = now;
+        reclaim_resources();
     }
 
-    if (now - state.memory_log_ticks >= server_memory_log_interval_ms) {
-        state.memory_log_ticks = now;
-        state.log_memory();
+    if (now - memory_log_ticks() >= server_memory_log_interval_ms) {
+        memory_log_ticks() = now;
+        log_memory();
     }
 
     // A resource can become available anywhere in the passes above, so the
     // bots' admission check runs after all of them; the brains drive on the
     // server thread right after.
-    bot_update(state);
+    bot_update();
 
     // The snapshot the room deferred this frame — a merged event or a command
     // flood — ships once its last full broadcast is old enough.
-    if (state.room_dirty &&
-        now - state.room_broadcast_ticks >= server_room_broadcast_interval_ms) {
-        broadcast_room(state);
+    if (room_dirty() &&
+        now - room_broadcast_ticks() >= server_room_broadcast_interval_ms) {
+        broadcast_room();
     }
 
-    if (accept_pending(state)) {
-        try_accept(state);
+    if (accept_pending()) {
+        try_accept();
     }
 
-    if (now - state.ping_ticks >= server_ping_interval_ms) {
-        state.ping_ticks = now;
+    if (now - ping_ticks() >= server_ping_interval_ms) {
+        ping_ticks() = now;
 
-        for (server_peer &peer : state.peers) {
+        for (server_peer &peer : peers()) {
             if (holds_slot(peer)) {
-                ping_peer(state, peer, now);
+                ping_peer(peer, now);
             }
         }
     }
 }
 
-void refresh_room(server_state &state) { broadcast_room(state); }
+void server_state::refresh_room() { broadcast_room(); }
 
-void open_room(server_state &state) {
-    if (state.room_open) {
+void server_state::open_room() {
+    if (room_open()) {
         return;
     }
 
-    state.room_open = true;
+    room_open() = true;
     engine::core::log_info(engine::i18n::key::logRoomOpened);
-    start_room_music(state);
+    start_room_music();
 }
 
-void close_room(server_state &state, std::string_view reason_key) {
-    if (!state.room_open) {
+void server_state::close_room(std::string_view reason_key) {
+    if (!room_open()) {
         return;
     }
 
-    state.room_open = false;
+    room_open() = false;
 
     // The room's brains must stop before the room tears down under them,
     // since every bot leaves with it.
-    for (server_bot &bot : state.bots) {
-        bot_brain_detach(bot);
+    for (server_bot &bot : bots()) {
+        server_bot_ops::bot_brain_detach(bot);
     }
 
     // A running playback must not outlive its room; stopping it here needs no
     // ScriptState broadcast, because the RoomClosed below sends everybody
     // home, and no music resume, because the room ends either way.
-    state.script_playback = {};
+    script_playback() = {};
 
     // The key travels rather than the host's text, so every client shows the
     // reason in its own language.
@@ -415,13 +383,13 @@ void close_room(server_state &state, std::string_view reason_key) {
 
     wire_copy(closed.reason, reason_key);
 
-    state.broadcast(msg::RoomClosed, &closed, sizeof(closed), false);
+    broadcast(msg::RoomClosed, &closed, sizeof(closed), false);
 
-    if (state.owner != nullptr) {
-        state.owner->flush();
+    if (owner() != nullptr) {
+        owner()->flush();
     }
 
-    stop_room_music(state);
+    stop_room_music();
 }
 
 namespace server_detail {
@@ -440,8 +408,8 @@ std::uint8_t online_flag(bool enabled, bool online) {
 }
 } // namespace server_detail
 
-server_peer *peer_find(server_state &state, std::uint32_t id) {
-    for (server_peer &peer : state.peers) {
+server_peer *server_state::peer_find(std::uint32_t id) {
+    for (server_peer &peer : peers()) {
         if (peer.id == id) {
             return &peer;
         }
@@ -454,49 +422,55 @@ bool holds_slot(const server_peer &peer) {
     return peer.hello && peer.disconnect_at == 0;
 }
 
-const data::map *server_map(const server_state &state) {
-    const session &session_data = *state.owner;
+const data::map *server_state::server_map() const {
+    const session &session_data = *owner();
 
-    if (session_data.map_index >= session_data.game->data->maps().size()) {
+    if (session_data.context().map_index >=
+        session_data.context().game->data()->maps().size()) {
         return nullptr;
     }
 
-    return &session_data.game->data->maps().at(session_data.map_index);
+    return &session_data.context().game->data()->maps().at(
+        session_data.context().map_index);
 }
 
-message_room_state room_snapshot(const session &session_data,
-                                 const server_state &state) {
+message_room_state
+server_state::room_snapshot(const session &session_data) const {
     message_room_state room{};
-    wire_copy(room.room_name, session_data.room_name);
-    wire_copy(room.map_id, session_data.map_id);
-    wire_copy(room.map_name, session_data.map_name);
-    room.capacity = session_data.capacity;
-    room.global_music_index = session_data.global_music_index;
-    room.voice_synthesis = session_data.voice_synthesis ? 1 : 0;
-    room.voice_translation = session_data.voice_translation ? 1 : 0;
+    wire_copy(room.room_name, session_data.room().room_name);
+    wire_copy(room.map_id, session_data.room().map_id);
+    wire_copy(room.map_name, session_data.room().map_name);
+    room.capacity = session_data.room().capacity;
+    room.global_music_index = session_data.room().global_music_index;
+    room.voice_synthesis = session_data.room().voice_synthesis ? 1 : 0;
+    room.voice_translation = session_data.room().voice_translation ? 1 : 0;
 
     room.voice_online = server_detail::online_flag(
-        session_data.voice_synthesis, session_data.voice_backend.tts_online);
+        session_data.room().voice_synthesis,
+        session_data.context().voice_backend.tts_online);
 
     room.mt_online = server_detail::online_flag(
-        session_data.voice_translation, session_data.voice_backend.mt_online);
+        session_data.room().voice_translation,
+        session_data.context().voice_backend.mt_online);
 
-    const bool fish_online = session_data.voice_backend.tts_online &&
-                             session_data.voice_backend.online.tts_provider ==
-                                 engine::online::fishaudio_provider_id;
+    const bool fish_online =
+        session_data.context().voice_backend.tts_online &&
+        session_data.context().voice_backend.online.tts_provider ==
+            engine::online::fishaudio_provider_id;
 
     room.voice_fish = fish_online ? 1 : 0;
 
     const bool tone_online =
-        session_data.voice_synthesis &&
+        session_data.room().voice_synthesis &&
         assets::tts_supports_tone({
-            .provider = session_data.voice_backend.online.tts_provider,
-            .model = session_data.voice_backend.online.tts_model,
+            .provider =
+                session_data.context().voice_backend.online.tts_provider,
+            .model = session_data.context().voice_backend.online.tts_model,
         });
 
     room.voice_tone = tone_online ? 1 : 0;
 
-    for (const server_peer &peer : state.peers) {
+    for (const server_peer &peer : peers()) {
         if (!holds_slot(peer) || !peer.joined || room.count >= max_players) {
             continue;
         }
@@ -504,55 +478,55 @@ message_room_state room_snapshot(const session &session_data,
         room.players.at(room.count++) = peer.info;
     }
 
-    roles_fill_room(state, room);
-    bot_fill_room(state, room);
+    roles_fill_room(room);
+    bot_fill_room(room);
 
     return room;
 }
 
-void broadcast_room(server_state &state) {
+void server_state::broadcast_room() {
     // The frame already shipped a snapshot: the change rides the next merged
     // one instead of broadcasting the same players twice.
-    if (state.room_frame == state.room_flushed_frame) {
-        state.room_dirty = true;
+    if (room_frame() == room_flushed_frame()) {
+        room_dirty() = true;
         return;
     }
 
-    const message_room_state room = room_snapshot(*state.owner, state);
+    const message_room_state room = room_snapshot(*owner());
 
-    state.room_packet.clear();
-    encode_room_state(room, state.room_packet);
+    room_packet().clear();
+    protocol_wire::encode_room_state(room, room_packet());
 
-    state.broadcast(msg::RoomState, state.room_packet.data(),
-                    state.room_packet.size(), false);
+    broadcast(msg::RoomState, room_packet().data(), room_packet().size(),
+              false);
 
-    state.room_flushed_frame = state.room_frame;
-    state.room_broadcast_ticks = SDL_GetTicks();
-    state.room_dirty = false;
+    room_flushed_frame() = room_frame();
+    room_broadcast_ticks() = SDL_GetTicks();
+    room_dirty() = false;
 }
 
-void request_room_refresh(server_state &state) {
+void server_state::request_room_refresh() {
     // A peer command never claims the frame's immediate slot: the flood of
     // them is exactly what the merge exists to absorb, so the refresh only
     // marks the snapshot pending.
-    state.room_dirty = true;
-    state.room_flushed_frame = state.room_frame;
+    room_dirty() = true;
+    room_flushed_frame() = room_frame();
 }
 
-void remove_peer(server_state &state, std::size_t index) {
-    server_peer &peer = state.peers.at(index);
+void server_state::remove_peer(std::size_t index) {
+    server_peer &peer = peers().at(index);
     const std::uint32_t id = peer.id;
     const message_player departed = peer.info;
 
     // Only a peer standing in the map was one the bots could perceive, so a
     // member lost on the join screen or while loading was never there.
     if (peer.ingame && !peer.observer) {
-        bot_observe_leave(state, server_detail::presence_name(peer.info), id);
+        bot_observe_leave(server_detail::presence_name(peer.info), id);
     }
 
     // The voice this peer still had playing ends with it, so a bot waiting on
     // that audio must stop waiting.
-    server_detail::voice_stream_forget_speaker(state, id);
+    voice_stream_forget_speaker(id);
 
     const std::uint32_t owner =
         peer.info.resource_owner != 0 ? peer.info.resource_owner : id;
@@ -560,71 +534,72 @@ void remove_peer(server_state &state, std::size_t index) {
     const bool was_member = peer.hello || peer.joined;
 
     if (peer.uploading) {
-        if (server_resource *resource = state.resource_find(
-                std::as_bytes(std::span(peer.uploading_hash)));
+        if (server_resource *resource =
+                resource_find(std::as_bytes(std::span(peer.uploading_hash)));
             resource != nullptr) {
-            state.drop_incoming(*resource);
+            drop_incoming(*resource);
         }
 
         peer.uploading = false;
         peer.uploading_hash.fill(0);
     }
 
-    server_detail::script_uploader_left(state, id);
+    script_uploader_left(id);
 
-    std::erase_if(state.catalog, [owner](const server_catalog_entry &entry) {
+    std::erase_if(catalog(), [owner](const server_catalog_entry &entry) {
         return entry.owner == owner;
     });
 
     // Rows shifted under the recordings, so both tables are re-recorded.
-    rebuild_rows(state);
+    rebuild_rows();
 
     // A serving-only host has no local client to receive the CatalogRemove
     // below, so the mirror store it keeps for its own room is reclaimed here
     // instead of waiting for a message it never gets.
-    if (state.owner != nullptr && state.owner->resources != nullptr) {
-        state.owner->resources->remove_owner(owner);
+    if (this->owner() != nullptr &&
+        this->owner()->context().resources != nullptr) {
+        this->owner()->context().resources->remove_owner(owner);
     }
 
-    server_role *role = role_of_peer(state, id);
+    server_role *role = role_of_peer(id);
 
     if (role != nullptr) {
-        roles_release(state, *role);
+        roles_release(*role);
     }
 
-    state.peers.erase(state.peers.begin() + static_cast<std::ptrdiff_t>(index));
+    peers().erase(peers().begin() + static_cast<std::ptrdiff_t>(index));
 
     // Whoever stood with the departing player keeps standing with the rest of
     // its group: a member lost to a disconnect or a kick hands the group to
     // one of the members that remain instead of dissolving it. A player that
     // held a unique role already handed its group to the character's presence
     // above.
-    standing_leave(state, departed);
+    standing_leave(departed);
 
     // A computer player still waiting for this peer's character can never
     // finish syncing, so it leaves through the ordinary removal path and its
     // slot returns to the room instead of being retried forever.
-    for (const std::uint32_t bot_id : orphaned_bot_ids(state.bots, id)) {
-        bot_remove(state, bot_id);
+    for (const std::uint32_t bot_id : orphaned_bot_ids(bots(), id)) {
+        bot_remove(bot_id);
     }
 
     // Only this peer's catalog rows and transfers could still reference the
     // resources it provided, so they are dropped before the room announces
     // the removal.
-    state.reclaim_resources();
+    reclaim_resources();
 
     if (was_member) {
         message_catalog_remove remove{};
         remove.owner = owner;
-        state.broadcast(msg::CatalogRemove, &remove, sizeof(remove), false);
-        broadcast_room(state);
+        broadcast(msg::CatalogRemove, &remove, sizeof(remove), false);
+        broadcast_room();
 
         if (role != nullptr) {
-            roles_broadcast(state);
+            roles_broadcast();
         }
     }
 
-    state.service_uploads();
-    try_accept(state);
+    service_uploads();
+    try_accept();
 }
 } // namespace manotete::game::net

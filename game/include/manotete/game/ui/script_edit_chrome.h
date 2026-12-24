@@ -12,7 +12,7 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::game::ui::script_edit {
-using engine::ui::frame_state;
+using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::text_align;
 using engine::ui::text_style;
@@ -32,9 +32,6 @@ struct chrome_look {
     int size = engine::ui::theme::body_size;
 };
 
-bool chrome_button(frame_state &frame, widget_id id, const rect &box,
-                   std::string_view label, float alpha, chrome_look look = {});
-
 /// The insets a dropdown keeps for its label text and arrow; bundled because
 /// three adjacent floats swap silently at a call site.
 struct dropdown_insets {
@@ -45,29 +42,6 @@ struct dropdown_insets {
 
 /// The insets a dropdown takes when its label needs no custom clearance.
 inline constexpr dropdown_insets default_dropdown_insets{};
-
-/// Draws one themed dropdown that fades with the chrome; the picked index is
-/// applied by `on_pick` while the queued option panel draws. `panel_area`
-/// receives the animated panel box so the caller can keep controls behind it
-/// from reacting.
-void chrome_dropdown(frame_state &frame, widget_id id, const rect &box,
-                     const std::vector<std::string> &options, int selected,
-                     bool &open, float alpha,
-                     const std::function<void(int)> &on_pick,
-                     bool enabled = true, bool centered = true,
-                     const dropdown_insets &insets = default_dropdown_insets,
-                     rect *panel_area = nullptr);
-
-/// The same dropdown from labels the caller keeps across frames, so a panel
-/// that stays open does not copy its whole option list every frame.
-void chrome_dropdown(
-    frame_state &frame, widget_id id, const rect &box,
-    const std::shared_ptr<const std::vector<std::string>> &options,
-    int selected, bool &open, float alpha,
-    const std::function<void(int)> &on_pick, bool enabled = true,
-    bool centered = true,
-    const dropdown_insets &insets = default_dropdown_insets,
-    rect *panel_area = nullptr);
 
 /// The scroll region a dropdown lives in and the control that region clips.
 /// Bundled because two adjacent rects trade places silently at a call site, and
@@ -85,8 +59,38 @@ struct dropdown_clip {
 /// other dropdown does.
 void close_scrolled_dropdown(const dropdown_clip &clip, bool &open);
 
-float chrome_section_title(frame_state &frame, const rect &box,
-                           std::string_view title, float alpha);
+struct script_edit_chrome_helpers {
+    static bool chrome_button(frame &frame, widget_id id, const rect &box,
+                              std::string_view label, float alpha,
+                              chrome_look look = {});
+
+    /// Draws one themed dropdown that fades with the chrome; the picked index
+    /// is applied by `on_pick` while the queued option panel draws.
+    /// `panel_area` receives the animated panel box so the caller can keep
+    /// controls behind it from reacting.
+    static void
+    chrome_dropdown(frame &frame, widget_id id, const rect &box,
+                    const std::vector<std::string> &options, int selected,
+                    bool &open, float alpha,
+                    const std::function<void(int)> &on_pick,
+                    bool enabled = true, bool centered = true,
+                    const dropdown_insets &insets = default_dropdown_insets,
+                    rect *panel_area = nullptr);
+
+    /// The same dropdown from labels the caller keeps across frames, so a panel
+    /// that stays open does not copy its whole option list every frame.
+    static void chrome_dropdown(
+        frame &frame, widget_id id, const rect &box,
+        const std::shared_ptr<const std::vector<std::string>> &options,
+        int selected, bool &open, float alpha,
+        const std::function<void(int)> &on_pick, bool enabled = true,
+        bool centered = true,
+        const dropdown_insets &insets = default_dropdown_insets,
+        rect *panel_area = nullptr);
+
+    static float chrome_section_title(frame &frame, const rect &box,
+                                      std::string_view title, float alpha);
+};
 } // namespace manotete::game::ui::script_edit
 
 #endif // MANOTETE_GAME_UI_SCRIPT_EDIT_CHROME_H

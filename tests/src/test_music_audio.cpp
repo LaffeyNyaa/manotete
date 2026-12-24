@@ -119,10 +119,10 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
         const std::string ogg =
             file::join({.directory = directory, .name = "roundtrip.ogg"});
 
-        encode_ogg(ogg, stereo_clip{.samples = source, .sample_rate = rate},
-                   serial);
+        audio::encode_ogg(
+            ogg, stereo_clip{.samples = source, .sample_rate = rate}, serial);
 
-        const stereo_clip decoded = decode_ogg_stereo(ogg, 0);
+        const stereo_clip decoded = audio::decode_ogg_stereo(ogg, 0);
         REQUIRE(decoded.sample_rate == rate);
         REQUIRE(decoded.frame_count() >= frames - 4U);
 
@@ -142,16 +142,20 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
         const double plain =
             loudness_gain(decoded.samples.data(), decoded.samples.size());
 
-        REQUIRE(ogg_loudness_gain(ogg) == Approx(plain).margin(1e-5F));
+        REQUIRE(audio::ogg_loudness_gain(ogg) == Approx(plain).margin(1e-5F));
     }
 
     SECTION("damaged ogg streams are refused") {
         const std::string not_ogg =
             file::join({.directory = directory, .name = "not_ogg.ogg"});
 
-        REQUIRE(file::write_text(not_ogg, "not an ogg stream"));
-        REQUIRE_THROWS_AS(decode_ogg_stereo(not_ogg, 0), std::runtime_error);
-        REQUIRE_THROWS_AS(ogg_loudness_gain(not_ogg), std::runtime_error);
+        REQUIRE(file::file_io::write_text(not_ogg, "not an ogg stream"));
+
+        REQUIRE_THROWS_AS(audio::decode_ogg_stereo(not_ogg, 0),
+                          std::runtime_error);
+
+        REQUIRE_THROWS_AS(audio::ogg_loudness_gain(not_ogg),
+                          std::runtime_error);
     }
 
     SECTION("mono samples become an ogg both decoders can read") {
@@ -167,8 +171,8 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
             mono.at(frame) = stereo.at(frame * 2U);
         }
 
-        encode_ogg_mono(mono_ogg, {.samples = mono, .sample_rate = rate},
-                        serial);
+        audio::encode_ogg_mono(mono_ogg, {.samples = mono, .sample_rate = rate},
+                               serial);
 
         const clip decoded_mono = decode(mono_ogg);
         REQUIRE(decoded_mono.sample_rate == rate);
@@ -177,7 +181,9 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
         REQUIRE(correlation({.samples = decoded_mono.samples},
                             {.samples = mono}) > 0.9);
 
-        const stereo_clip decoded_stereo = decode_ogg_stereo(mono_ogg, 0);
+        const stereo_clip decoded_stereo =
+            audio::decode_ogg_stereo(mono_ogg, 0);
+
         REQUIRE(decoded_stereo.sample_rate == rate);
         REQUIRE(decoded_stereo.frame_count() >= frames - 4U);
 
@@ -194,8 +200,8 @@ TEST_CASE("an encoded round trip keeps the source and its loudness",
 
         const std::vector<float> quiet(frames, 0.0F);
 
-        encode_ogg_mono(silent, {.samples = quiet, .sample_rate = rate},
-                        serial + 1U);
+        audio::encode_ogg_mono(silent, {.samples = quiet, .sample_rate = rate},
+                               serial + 1U);
 
         const clip decoded_silence = decode(silent);
         REQUIRE(decoded_silence.sample_rate == rate);

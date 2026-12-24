@@ -23,7 +23,7 @@ struct env_state {
 };
 } // namespace
 
-std::optional<std::string> read_env(std::string_view name) {
+std::optional<std::string> env::read_env(std::string_view name) {
     const std::scoped_lock lock(env_state::instance().gate());
 
     const std::string key(name);

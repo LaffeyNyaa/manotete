@@ -17,14 +17,15 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/online_config_voices.h"
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui::online_config_fields {
 namespace {
-using engine::ui::frame_state;
+using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::text_align;
 using engine::ui::widget_key;
@@ -68,6 +69,8 @@ rect model_box(const rect &content, float top, trailing_space model_trailing) {
 
 /// The label ids of the provider, model and key rows of one stage; the chat
 /// stage labels them with its own chat keys.
+/// @param which Discriminator selecting the measured variant.
+/// @return Borrowed UTF-8 text valid while the underlying state lives.
 std::string_view provider_label_key(stage which) {
     if (which == stage::Tts) {
         return i18n::key::roomOnlineTtsProvider;
@@ -131,7 +134,7 @@ engine::ui::widget_id key_id(stage which) {
 }
 
 void sync_labels(labels value) {
-    const std::string_view language = i18n::language();
+    const std::string_view language = i18n::locale::language();
 
     if ((*value.language) == language) {
         return;
@@ -156,9 +159,10 @@ void sync_labels(labels value) {
     };
 }
 
-form_draw draw_form(frame_state &frame, const labels &options, stage which,
-                    form value, const rect &content, float top,
-                    trailing_space model_trailing, float opacity) {
+form_draw online_config_fields_helpers::draw_form(
+    frame &frame, const labels &options, stage which, form value,
+    const rect &content, float top, trailing_space model_trailing,
+    float opacity) {
     const std::vector<std::string> &providers = providers_of(options, which);
 
     if (!providers.empty()) {
@@ -197,52 +201,52 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
 
     covered.cover((*value.model_open), model_control, models.size());
 
-    field_label(frame,
-                {
-                    .x = provider_row.label.x,
-                    .y = top,
-                    .w = provider_row.label.w,
-                    .h = engine::ui::row_height,
-                },
-                i18n::tr(provider_label_key(which)), opacity);
+    screen_helpers::field_label(frame,
+                                {
+                                    .x = provider_row.label.x,
+                                    .y = top,
+                                    .w = provider_row.label.w,
+                                    .h = engine::ui::row_height,
+                                },
+                                i18n::tr(provider_label_key(which)), opacity);
 
     if (!providers.empty() &&
-        engine::ui::dropdown_button(
-            frame, provider_id(which), provider_row.control,
+        frame.dropdowns().dropdown_button(
+            provider_id(which), provider_row.control,
             providers.at(static_cast<std::size_t>((*value.provider_index))),
             (*value.provider_open), true, opacity)) {
         *value.model_open = false;
         drawn.result.provider_pressed = true;
     }
 
-    field_label(frame,
-                {
-                    .x = model_row.label.x,
-                    .y = model_top,
-                    .w = model_row.label.w,
-                    .h = engine::ui::row_height,
-                },
-                i18n::tr(model_label_key(which)), opacity);
+    screen_helpers::field_label(frame,
+                                {
+                                    .x = model_row.label.x,
+                                    .y = model_top,
+                                    .w = model_row.label.w,
+                                    .h = engine::ui::row_height,
+                                },
+                                i18n::tr(model_label_key(which)), opacity);
 
     if (!models.empty() &&
-        engine::ui::dropdown_button(
-            frame, model_id(which), model_control,
+        frame.dropdowns().dropdown_button(
+            model_id(which), model_control,
             models.at(static_cast<std::size_t>((*value.model_index))),
             (*value.model_open), true, opacity)) {
         *value.provider_open = false;
         drawn.result.model_pressed = true;
     }
 
-    field_label(frame,
-                {
-                    .x = key_row.label.x,
-                    .y = key_top,
-                    .w = key_row.label.w,
-                    .h = engine::ui::row_height,
-                },
-                i18n::tr(key_label_key(which)), opacity);
+    screen_helpers::field_label(frame,
+                                {
+                                    .x = key_row.label.x,
+                                    .y = key_top,
+                                    .w = key_row.label.w,
+                                    .h = engine::ui::row_height,
+                                },
+                                i18n::tr(key_label_key(which)), opacity);
 
-    const engine::ui::text_input_result typed = password_field(
+    const engine::ui::text_input_result typed = form_helpers::password_field(
         frame, key_id(which), key_row.control, (*value.key), 0, opacity);
 
     drawn.result.key_changed = typed.changed;
@@ -257,9 +261,19 @@ form_draw draw_form(frame_state &frame, const labels &options, stage which,
 /// before either panel animates. `dropdown_field` composites one button with
 /// its own panel in a single call, so this pair keeps the raw
 /// `dropdown_animated` split across `draw_form` and `draw_panels`.
-form_result draw_panels(frame_state &frame, const labels &options, stage which,
-                        form value, const rect &content, float top,
-                        trailing_space model_trailing, float opacity) {
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param options Read-only labels borrowed for the call.
+/// @param which Discriminator selecting the measured variant.
+/// @param value Value read from the parsed structure without taking ownership.
+/// @param content Inner content rectangle, excluding panel padding.
+/// @param top Top edge in logical pixels.
+/// @param model_trailing Borrowed trailing_space supplied by the caller.
+/// @param opacity Clamped fade opacity in 0 to 1.
+/// @throws std::bad_alloc when allocating state or buffers.
+form_result online_config_fields_helpers::draw_panels(
+    frame &frame, const labels &options, stage which, form value,
+    const rect &content, float top, trailing_space model_trailing,
+    float opacity) {
     const std::vector<std::string> &providers = providers_of(options, which);
 
     const std::vector<std::string> models =
@@ -277,8 +291,9 @@ form_result draw_panels(frame_state &frame, const labels &options, stage which,
     };
 
     result.provider_picked =
-        dropdown_animated(frame, provider_id(which), provider_row.control,
-                          providers, provider, opacity)
+        form_helpers::dropdown_animated(frame, provider_id(which),
+                                        provider_row.control, providers,
+                                        provider, opacity)
             .has_value();
 
     *value.provider_open = provider.open;
@@ -300,8 +315,8 @@ form_result draw_panels(frame_state &frame, const labels &options, stage which,
     };
 
     result.model_picked =
-        dropdown_animated(frame, model_id(which), model_control, models, model,
-                          opacity)
+        form_helpers::dropdown_animated(frame, model_id(which), model_control,
+                                        models, model, opacity)
             .has_value();
 
     *value.model_open = model.open;
@@ -321,8 +336,14 @@ float list_height(std::size_t count) {
     return count == 0 ? voice_empty_height
                       : static_cast<float>(count) * voice_row_pitch;
 }
+} // namespace manotete::game::ui::online_config_fields
 
-void reload(core::state &game, voices value, const std::string &key) {
+namespace manotete::game::ui {
+void ui::lobby_host::reload(online_config_fields::voices value,
+                            const std::string &key) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::online_config_fields;
+
     const std::string resolved = engine::online::resolve_api_key({
         .provider = engine::online::dashscope_provider_id,
         .key = key,
@@ -338,33 +359,59 @@ void reload(core::state &game, voices value, const std::string &key) {
         return;
     }
 
-    voices_detail::queue_list(game, value);
+    game.lobby_ui().queue_list(value);
 }
+} // namespace manotete::game::ui
 
-void remove(core::state &game, voices value, std::size_t index) {
+namespace manotete::game::ui::online_config_fields {
+
+} // namespace manotete::game::ui::online_config_fields
+
+namespace manotete::game::ui {
+void ui::lobby_host::remove(online_config_fields::voices value,
+                            std::size_t index) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::online_config_fields;
+
     if (!value.jobs->empty() || index >= value.ids->size()) {
         return;
     }
 
-    voices_detail::queue_delete(game, value, value.ids->at(index));
+    game.lobby_ui().queue_delete(value, value.ids->at(index));
 }
+} // namespace manotete::game::ui
 
-void remove_all(core::state &game, voices value) {
+namespace manotete::game::ui::online_config_fields {
+
+} // namespace manotete::game::ui::online_config_fields
+
+namespace manotete::game::ui {
+void ui::lobby_host::remove_all(online_config_fields::voices value) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::online_config_fields;
+
     if (!value.jobs->empty() || value.ids->empty()) {
         return;
     }
 
-    voices_detail::queue_delete_all(game, value);
+    game.lobby_ui().queue_delete_all(value);
 }
+} // namespace manotete::game::ui
 
+namespace manotete::game::ui::online_config_fields {
 void cancel(voices value) {
     for (std::unique_ptr<online_voice_job> &job : (*value.jobs)) {
         job->wanted = false;
     }
 }
+} // namespace manotete::game::ui::online_config_fields
 
-void poll(core::state &game, voices value, bool active) {
-    engine::core::task_pool *pool = game.online_tasks.get();
+namespace manotete::game::ui {
+void ui::lobby_host::poll(online_config_fields::voices value,
+                          bool active) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::online_config_fields;
+    engine::core::task_pool *pool = game.online_tasks();
 
     while (pool != nullptr && pool->poll()) {
     }
@@ -391,10 +438,10 @@ void poll(core::state &game, voices value, bool active) {
 
         if (completion.delete_operation) {
             if (completion.ok) {
-                voices_detail::queue_list(game, value);
+                game.lobby_ui().queue_list(value);
             } else {
-                voices_detail::show_error(
-                    game, i18n::key::roomClonedVoiceDeleteFailed);
+                game.lobby_ui().show_error(
+                    i18n::key::roomClonedVoiceDeleteFailed);
             }
 
             continue;
@@ -403,52 +450,40 @@ void poll(core::state &game, voices value, bool active) {
         if (completion.ok) {
             *value.ids = completion.voice_ids;
         } else {
-            voices_detail::show_error(game,
-                                      i18n::key::roomClonedVoiceListFailed);
+            game.lobby_ui().show_error(i18n::key::roomClonedVoiceListFailed);
         }
     }
 }
+} // namespace manotete::game::ui
 
-void draw_voice_list(frame_state &frame, core::state &game, voices value,
-                     voice_list_names names, const rect &box, float opacity) {
-    const float alpha = std::clamp(opacity, 0.0F, 1.0F);
+namespace manotete::game::ui::online_config_fields {
+/// The scroll offset and fade of the voice rows, bundled so the two adjacent
+/// floats cannot trade places at a call site.
+struct voice_row_layout {
+    float offset;
+    float alpha;
+};
+
+void draw_voice_rows(frame &frame, core::game &game, voices value,
+                     voice_list_names names, const rect &box,
+                     const voice_row_layout &layout) {
+    const float offset = layout.offset;
+    const float alpha = layout.alpha;
     const float rows_height = list_height(value.ids->size());
-
-    const engine::ui::widget_id scroll_id = widget_key(names.scroll);
-
-    const float offset =
-        engine::ui::scroll_area(frame, scroll_id, box, rows_height);
-
-    if (value.ids->empty()) {
-        field_label(
-            frame,
-            {.x = box.x, .y = box.y, .w = box.w, .h = voice_empty_height},
-            i18n::tr(fetching(value) ? i18n::key::roomClonedVoicesFetching
-                                     : i18n::key::roomClonedVoicesEmpty),
-            alpha);
-
-        engine::ui::scroll_area_end(
-            frame, scroll_id, box,
-            {.content_height = rows_height, .offset = offset}, alpha);
-
-        return;
-    }
-
     const std::string_view delete_text = i18n::tr(i18n::key::commonDelete);
 
     const engine::ui::text_style delete_style =
         engine::ui::make_text_style(theme::small_size, theme::body_text,
                                     text_align::Center, engine::ui::row_height);
 
-    const float delete_width = frame.text->measure(delete_text, delete_style) +
-                               ((voice_delete_padding + theme::stroke) * 2.0F);
+    const float delete_width =
+        frame.surfaces().text().measure(delete_text, delete_style) +
+        ((voice_delete_padding + theme::stroke) * 2.0F);
 
     const engine::ui::text_style voice_style = engine::ui::make_text_style(
         theme::small_size, theme::secondary.scaled_alpha(alpha),
         text_align::Left, voice_row_height);
 
-    // A visible bar owns the strip at the view's right edge, so rows stop
-    // short of it: a clipped Delete would sit under the thumb and press it.
     const float row_width =
         engine::ui::widget_detail::scroll_content_width(box, rows_height);
 
@@ -456,7 +491,6 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
     style.disabled = busy(value);
     style.font_size = theme::small_size;
     style.alpha = alpha;
-
     std::optional<std::size_t> removed;
 
     for (std::size_t index = 0; index < value.ids->size(); ++index) {
@@ -471,8 +505,6 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
             continue;
         }
 
-        // The voice row lights as a band though no widget owns the whole row,
-        // so the share eases on its own state slot like every other band.
         engine::ui::widget_state &band =
             frame.state(widget_key("voice-row", index));
 
@@ -483,12 +515,12 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
                        });
 
         if (band.hover > 0.004F) {
-            frame.draw->fill(
+            frame.surfaces().draw().fill(
                 row, theme::control_hover.scaled_alpha(alpha * band.hover));
         }
 
-        frame.text->draw(
-            *frame.draw, value.ids->at(index),
+        frame.surfaces().text().draw(
+            frame.surfaces().draw(), value.ids->at(index),
             {.x = row.x, .y = row.y, .w = row.w, .h = voice_row_height},
             voice_style);
 
@@ -499,18 +531,47 @@ void draw_voice_list(frame_state &frame, core::state &game, voices value,
             .h = 26.0F,
         };
 
-        if (engine::ui::button(frame, widget_key(names.remove, index),
-                               delete_box, delete_text, style)) {
+        if (frame.buttons().button(widget_key(names.remove, index), delete_box,
+                                   delete_text, style)) {
             removed = index;
         }
     }
 
-    engine::ui::scroll_area_end(
-        frame, scroll_id, box,
-        {.content_height = rows_height, .offset = offset}, alpha);
-
     if (removed.has_value()) {
-        remove(game, value, *removed);
+        game.lobby_ui().remove(value, *removed);
     }
+}
+
+void online_config_fields_helpers::draw_voice_list(
+    frame &frame, core::game &game, voices value, voice_list_names names,
+    const rect &box, float opacity) {
+    const float alpha = std::clamp(opacity, 0.0F, 1.0F);
+    const float rows_height = list_height(value.ids->size());
+    const engine::ui::widget_id scroll_id = widget_key(names.scroll);
+
+    const float offset =
+        frame.scrolling().scroll_area(scroll_id, box, rows_height);
+
+    if (value.ids->empty()) {
+        screen_helpers::field_label(
+            frame,
+            {.x = box.x, .y = box.y, .w = box.w, .h = voice_empty_height},
+            i18n::tr(fetching(value) ? i18n::key::roomClonedVoicesFetching
+                                     : i18n::key::roomClonedVoicesEmpty),
+            alpha);
+
+        frame.scrolling().scroll_area_end(
+            scroll_id, box, {.content_height = rows_height, .offset = offset},
+            alpha);
+
+        return;
+    }
+
+    draw_voice_rows(frame, game, value, names, box,
+                    {.offset = offset, .alpha = alpha});
+
+    frame.scrolling().scroll_area_end(
+        scroll_id, box, {.content_height = rows_height, .offset = offset},
+        alpha);
 }
 } // namespace manotete::game::ui::online_config_fields

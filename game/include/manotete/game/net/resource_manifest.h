@@ -19,13 +19,10 @@ struct manifest_file {
     std::string rel;
 };
 
-/// The relative path of one character's document.
 std::string character_json_rel(std::string_view id);
 
-/// The relative path of one map's document.
 std::string map_json_rel(std::string_view id);
 
-/// The relative path of one script's document.
 std::string script_json_rel(std::string_view id);
 
 /// Every file one character's package carries: its document first, then the

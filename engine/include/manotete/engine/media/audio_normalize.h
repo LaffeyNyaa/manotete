@@ -40,29 +40,15 @@ inline constexpr float voice_lock_max_gain = 4.0F;
 /// loud onset cannot drive later samples into hard clipping.
 inline constexpr float voice_lock_peak_ceiling = 0.99F;
 
-/// The gain that pulls a whole block whose RMS is `rms` toward
-/// voice_target_rms, limited to [voice_min_gain, voice_max_gain]; 1.0 for a
-/// silent block so it is left untouched. Whole-clip paths only; the live
-/// utterance lock uses its own tighter bounds.
+/// Whole-clip paths only; the live utterance lock uses its own tighter bounds.
+/// @param rms RMS of a whole block on the 0..1 sample scale.
+/// @return Gain toward voice_target_rms clamped to [voice_min_gain,
+/// voice_max_gain], or 1.0 for silence.
 float voice_loudness_gain(float rms);
 
-/// RMS of 16-bit mono PCM in the 0..1 sample range; 0 for empty input.
+/// @return RMS of 16-bit mono PCM on the 0..1 sample scale, or 0 for empty
+/// input.
 float pcm16_rms(const std::int16_t *samples, std::size_t count);
-
-/// Scales `samples` by `gain` in place and soft-clips the part above
-/// voice_clip_knee, so normalization cannot push a peak past full scale.
-void apply_loudness_gain(std::span<std::int16_t> samples, float gain);
-
-/// Normalizes a whole voice file to the live target with
-/// `voice_loudness_gain`, so a voice file saved to disk reaches the loudness
-/// players hear from live playback. Clips at or below the gate stay untouched;
-/// returns the applied gain.
-float normalize_voice_clip(std::int16_t *samples, std::size_t count);
-
-/// The float form imported dialogue voices arrive in, normalized at import time
-/// so the Voice volume setting scales them exactly like synthesized ones.
-/// Clips at or below the gate stay untouched.
-void normalize_voice_clip(float *samples, std::size_t count);
 
 /// Loudness-lock state of one utterance: the gain is measured from its first
 /// enough audio and reused for every later chunk, because a tracking gain
@@ -77,15 +63,42 @@ struct voice_loudness_lock {
     bool locked = false;
 };
 
-/// Scales `pcm` in place by the utterance's gain and returns it. The first
-/// non-silent chunks accumulate until `voice_lock_measure_ms` of speech is
-/// measured (a `closing` block locks with whatever it holds, so a whole local
-/// file needs no extra pass); chunks before the gain exists return unity
-/// untouched, which keeps streaming latency at zero. Only the gain changes: no
-/// sample is added, dropped or resampled.
-float normalize_voice_chunk(voice_loudness_lock &lock,
-                            std::span<std::int16_t> pcm,
-                            std::uint32_t sample_rate, bool closing);
+/// Scales and soft-clips voice samples under a per-utterance loudness lock.
+class voice_normalizer {
+  public:
+    /// Scales `samples` by `gain` in place and soft-clips above
+    /// voice_clip_knee.
+    static void apply_gain(std::span<std::int16_t> samples, float gain);
+
+    /// Normalizes a whole 16-bit voice clip and returns the applied gain.
+    /// @return Applied gain.
+    static float normalize_clip(std::int16_t *samples, std::size_t count);
+
+    /// Normalizes a whole float voice clip in place.
+    /// @return Applied gain.
+    static void normalize_clip(float *samples, std::size_t count);
+
+    /// Scales `pcm` in place by the utterance's gain and returns it.
+    /// @return Applied gain; `lock` keeps it fixed for the whole utterance.
+    static float normalize_chunk(voice_loudness_lock &lock,
+                                 std::span<std::int16_t> pcm,
+                                 std::uint32_t sample_rate, bool closing);
+
+    struct clip_fn {
+        float operator()(std::int16_t *samples, std::size_t count) const {
+            return normalize_clip(samples, count);
+        }
+
+        void operator()(float *samples, std::size_t count) const {
+            normalize_clip(samples, count);
+        }
+    };
+};
+
+inline constexpr voice_normalizer::clip_fn normalize_voice_clip{};
+
+inline constexpr auto normalize_voice_chunk =
+    &voice_normalizer::normalize_chunk;
 } // namespace manotete::engine::media
 
 #endif // MANOTETE_ENGINE_MEDIA_AUDIO_NORMALIZE_H

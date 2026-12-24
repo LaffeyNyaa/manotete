@@ -75,15 +75,15 @@ struct guard_pool {
 } // namespace
 
 struct input_block::impl {
-    engine::ui::frame_state *frame;
+    engine::ui::frame *frame;
     bool saved;
 
-    explicit impl(engine::ui::frame_state &target)
-        : frame(&target), saved(target.interactive) {
-        frame->interactive = false;
+    explicit impl(engine::ui::frame &target)
+        : frame(&target), saved(target.focus().interactive()) {
+        frame->focus().set_interactive(false);
     }
 
-    ~impl() { frame->interactive = saved; }
+    ~impl() { frame->focus().set_interactive(saved); }
 
     impl(const impl &) = delete;
     impl &operator=(const impl &) = delete;
@@ -114,7 +114,7 @@ struct input_block::impl {
     }
 };
 
-input_block::input_block(engine::ui::frame_state &frame)
+input_block::input_block(engine::ui::frame &frame)
     : impl_(std::make_unique<impl>(frame)) {
     static_assert(sizeof(impl) <= slot_bytes,
                   "the guard pool slot must hold input_block::impl");

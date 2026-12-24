@@ -27,18 +27,16 @@ namespace {
 namespace file = engine::platform::file;
 namespace fs = std::filesystem;
 namespace keys = engine::i18n::key;
-
 constexpr std::uint64_t short_recording_ms = 180000;
-
-using file::native_path;
+using file::file_io;
 
 std::uint64_t directory_size(const std::string &directory) {
     std::uint64_t total = 0;
     std::error_code error;
 
     fs::recursive_directory_iterator iterator(
-        native_path(directory), fs::directory_options::skip_permission_denied,
-        error);
+        file_io::native_path(directory),
+        fs::directory_options::skip_permission_denied, error);
 
     const fs::recursive_directory_iterator finish;
 
@@ -59,73 +57,16 @@ std::uint64_t directory_size(const std::string &directory) {
     return total;
 }
 
-/// One recording the retention limits weigh, carrying the directory size
-/// measured here so the ordinary list scan never has to walk a recording.
 struct prune_candidate {
     recording_info info;
     std::uint64_t size = 0;
 };
 
-/// read_manifest reports a manifest of another format version as unreadable,
-/// but such a recording must not be repaired as if it were interrupted.
 bool manifest_has_incompatible_version(const std::string &directory) {
-    const std::optional<int> version = manifest_format_version(directory);
+    const std::optional<int> version =
+        manifest_io::manifest_format_version(directory);
+
     return version.has_value() && !format_version_supported(*version);
-}
-
-bool fail_text(std::string &error, const std::string &detail,
-               std::string_view fallback_key) {
-    error = detail.empty() ? localized(fallback_key) : detail;
-    return false;
-}
-
-/// Turns an interrupted recording directory into a finalized one. The journal
-/// holds every event and the partial manifest keeps whatever the session that
-/// crashed already wrote, including the versions the legacy voice pairing
-/// needs, so only a missing or zero version takes this build's value.
-bool finalize_recording(const std::string &directory, std::string_view name,
-                        const manifest *partial, manifest &out,
-                        std::string &error) {
-    std::vector<event> events;
-    std::string journal_error;
-
-    if (!read_events(file::join({.directory = directory, .name = events_name}),
-                     events, journal_error)) {
-        return fail_text(error, journal_error, keys::recordingErrorCorrupt);
-    }
-
-    manifest repaired = partial != nullptr ? *partial : manifest{};
-
-    if (repaired.format_version == 0) {
-        repaired.format_version = format_version;
-    }
-
-    if (repaired.protocol_version == 0) {
-        repaired.protocol_version = static_cast<int>(net::protocol_version);
-    }
-
-    repaired.name = std::string(name);
-    repaired.recovered = true;
-
-    const std::uint64_t duration = events.empty() ? 0 : events.back().time_ms;
-
-    repaired.duration_ms = duration;
-    repaired.end_ms = repaired.start_ms + static_cast<std::int64_t>(duration);
-
-    std::string write_error;
-
-    if (!write_manifest(directory, repaired, write_error)) {
-        return fail_text(error, write_error, keys::packageErrorSave);
-    }
-
-    if (!file::write_text(
-            file::join({.directory = directory, .name = done_name}),
-            std::string_view{})) {
-        return fail_text(error, {}, keys::packageErrorSave);
-    }
-
-    out = std::move(repaired);
-    return true;
 }
 
 std::vector<recording_info>
@@ -134,7 +75,7 @@ short_recordings(const std::string &root,
     std::vector<recording_info> victims;
 
     for (const std::string &name :
-         file::entries(root, "*", file::entry_filter::Directories)) {
+         file::file_io::entries(root, "*", file::entry_filter::Directories)) {
         if (hidden_entry(name)) {
             continue;
         }
@@ -142,7 +83,7 @@ short_recordings(const std::string &root,
         const std::string directory =
             file::join({.directory = root, .name = name});
 
-        if (!file::exists(
+        if (!file::file_io::exists(
                 file::join({.directory = directory, .name = done_name}))) {
             continue;
         }
@@ -161,7 +102,7 @@ short_recordings(const std::string &root,
         manifest meta;
         std::string error;
 
-        if (!read_manifest(directory, meta, error) ||
+        if (!manifest_io::read_manifest(directory, meta, error) ||
             meta.duration_ms >= short_recording_ms) {
             continue;
         }
@@ -175,13 +116,71 @@ short_recordings(const std::string &root,
 
     return victims;
 }
+
+struct library_scan_io {
+    static bool fail_text(std::string &error, const std::string &detail,
+                          std::string_view fallback_key) {
+        error = detail.empty() ? localized(fallback_key) : detail;
+        return false;
+    }
+
+    static bool finalize_recording(const std::string &directory,
+                                   std::string_view name,
+                                   const manifest *partial, manifest &out,
+                                   std::string &error) {
+        std::vector<event> events;
+        std::string journal_error;
+
+        if (!journal_io::read_events(
+                file::join({.directory = directory, .name = events_name}),
+                events, journal_error)) {
+            return fail_text(error, journal_error, keys::recordingErrorCorrupt);
+        }
+
+        manifest repaired = partial != nullptr ? *partial : manifest{};
+
+        if (repaired.format_version == 0) {
+            repaired.format_version = format_version;
+        }
+
+        if (repaired.protocol_version == 0) {
+            repaired.protocol_version = static_cast<int>(net::protocol_version);
+        }
+
+        repaired.name = std::string(name);
+        repaired.recovered = true;
+
+        const std::uint64_t duration =
+            events.empty() ? 0 : events.back().time_ms;
+
+        repaired.duration_ms = duration;
+
+        repaired.end_ms =
+            repaired.start_ms + static_cast<std::int64_t>(duration);
+
+        std::string write_error;
+
+        if (!manifest_io::write_manifest(directory, repaired, write_error)) {
+            return fail_text(error, write_error, keys::packageErrorSave);
+        }
+
+        if (!file::file_io::write_text(
+                file::join({.directory = directory, .name = done_name}),
+                std::string_view{})) {
+            return fail_text(error, {}, keys::packageErrorSave);
+        }
+
+        out = std::move(repaired);
+        return true;
+    }
+};
 } // namespace
 
-std::vector<recording_info> scan_root(const std::string &root) {
+std::vector<recording_info> library_ops::scan_root(const std::string &root) {
     std::vector<recording_info> entries;
 
     for (const std::string &name :
-         file::entries(root, "*", file::entry_filter::Directories)) {
+         file::file_io::entries(root, "*", file::entry_filter::Directories)) {
         if (hidden_entry(name)) {
             continue;
         }
@@ -192,16 +191,17 @@ std::vector<recording_info> scan_root(const std::string &root) {
         manifest meta;
         std::string error;
 
-        const bool manifest_ok = read_manifest(directory, meta, error);
+        const bool manifest_ok =
+            manifest_io::read_manifest(directory, meta, error);
 
-        if (!manifest_ok && !file::exists(file::join({
+        if (!manifest_ok && !file::file_io::exists(file::join({
                                 .directory = directory,
                                 .name = events_name,
                             }))) {
             continue;
         }
 
-        const bool finalized = file::exists(
+        const bool finalized = file::file_io::exists(
             file::join({.directory = directory, .name = done_name}));
 
         const bool busy = recording_locked(directory);
@@ -222,9 +222,9 @@ std::vector<recording_info> scan_root(const std::string &root) {
             manifest repaired;
             std::string recover_error;
 
-            if (finalize_recording(directory, name,
-                                   manifest_ok ? &meta : nullptr, repaired,
-                                   recover_error)) {
+            if (library_scan_io::finalize_recording(
+                    directory, name, manifest_ok ? &meta : nullptr, repaired,
+                    recover_error)) {
                 entry.meta = std::move(repaired);
 
                 engine::core::log_info(keys::logRecordingRecovered,
@@ -271,7 +271,7 @@ void prune_short_recordings(
 
 void prune_recordings(const std::string &root,
                       std::string_view keep_directory) {
-    std::vector<recording_info> entries = scan_root(root);
+    std::vector<recording_info> entries = library_ops::scan_root(root);
     std::vector<prune_candidate> candidates;
 
     for (recording_info &entry : entries) {
@@ -332,9 +332,9 @@ void prune_recordings(const std::string &root,
     sweep_trash(root);
 }
 
-void recover_recordings(const std::string &root) {
+void recorder_ops::recover_recordings(const std::string &root) {
     for (const std::string &name :
-         file::entries(root, "*", file::entry_filter::Directories)) {
+         file::file_io::entries(root, "*", file::entry_filter::Directories)) {
         if (hidden_entry(name)) {
             continue;
         }
@@ -346,7 +346,7 @@ void recover_recordings(const std::string &root) {
             continue;
         }
 
-        if (!file::exists(
+        if (!file::file_io::exists(
                 file::join({.directory = directory, .name = events_name}))) {
             continue;
         }
@@ -354,13 +354,14 @@ void recover_recordings(const std::string &root) {
         manifest meta;
         std::string error;
 
-        const bool manifest_ok = read_manifest(directory, meta, error);
+        const bool manifest_ok =
+            manifest_io::read_manifest(directory, meta, error);
 
         if (!manifest_ok && manifest_has_incompatible_version(directory)) {
             continue;
         }
 
-        if (manifest_ok && file::exists(file::join(
+        if (manifest_ok && file::file_io::exists(file::join(
                                {.directory = directory, .name = done_name}))) {
             continue;
         }
@@ -368,8 +369,9 @@ void recover_recordings(const std::string &root) {
         manifest repaired;
         std::string recover_error;
 
-        if (finalize_recording(directory, name, manifest_ok ? &meta : nullptr,
-                               repaired, recover_error)) {
+        if (library_scan_io::finalize_recording(directory, name,
+                                                manifest_ok ? &meta : nullptr,
+                                                repaired, recover_error)) {
             engine::core::log_info(keys::logRecordingRecovered, name.c_str());
         } else {
             engine::core::log_warning(keys::logRecordingFailed,

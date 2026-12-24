@@ -11,7 +11,7 @@
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui::text_detail {
-struct text_engine_state;
+class text_engine_state;
 
 inline constexpr int maximum_cache_entries = 1024;
 
@@ -50,6 +50,7 @@ struct row_byte_span {
 /// from its first byte makes painting a selection cost rows times the run
 /// length. A row never starts before the previous one ends, so the walk never
 /// has to go back.
+/// @throws std::bad_alloc when a container or string grows.
 std::vector<row_byte_span> row_byte_spans(const text_layout &layout,
                                           std::string_view text);
 
@@ -72,13 +73,6 @@ text_row_position text_row_at(const text_layout &layout, std::string_view text,
 /// end.
 std::size_t text_offset_at(const text_layout &layout, std::string_view text,
                            const text_row_position &position);
-
-/// The layout of one text run under one style and box width, built on first use
-/// and cached for later frames. The shared owner keeps the layout alive even
-/// after a later lookup evicts its cache entry.
-std::shared_ptr<const text_layout>
-get_layout(text_engine_state &state, std::string_view text,
-           const text_style &style, float width, bool wrap, bool ellipsis);
 } // namespace manotete::engine::ui::text_detail
 
 #endif // MANOTETE_ENGINE_UI_TEXT_LAYOUT_H

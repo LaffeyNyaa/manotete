@@ -10,38 +10,27 @@
 
 #include <curl/curl.h>
 
+#include "manotete/engine/online/curl_runtime.h"
+
 namespace manotete::engine::online {
 namespace {
 constexpr long low_speed_limit_bytes_per_second = 1;
 
 /// The single libcurl seam: the options and info APIs are variadic by design,
 /// so every call funnels through these typed wrappers.
-template <typename T>
-void set_option(CURL *curl, CURLoption option, const T &value) {
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) -- libcurl variadic
-    curl_easy_setopt(curl, option, value);
-}
-
-template <typename T> void query_info(CURL *curl, CURLINFO info, T *value) {
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) -- libcurl variadic
-    curl_easy_getinfo(curl, info, value);
-}
-
-/// Process-wide curl runtime: one global init whose outcome every client
-/// records, so a failed init never reaches an uninitialized transfer.
-struct curl_runtime {
-    static const curl_runtime &instance() {
-        static const curl_runtime runtime;
-        return runtime;
+struct curl_helpers {
+    template <typename value_type>
+    static void set_option(CURL *curl, CURLoption option,
+                           const value_type &value) {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) -- libcurl variadic
+        curl_easy_setopt(curl, option, value);
     }
 
-    // initialized freezes the one global-init outcome: only the constructor
-    // writes it; every later user only reads it and no second instance is ever
-    // built.
-    bool initialized;
-
-    curl_runtime()
-        : initialized(curl_global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK) {}
+    template <typename value_type>
+    static void query_info(CURL *curl, CURLINFO info, value_type *value) {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) -- libcurl variadic
+        curl_easy_getinfo(curl, info, value);
+    }
 };
 
 struct transfer_context {
@@ -61,10 +50,14 @@ std::size_t read_header(char *bytes, std::size_t size, std::size_t count,
         if (std::string_view(bytes, total) == "\r\n" &&
             context->on_response != nullptr && *context->on_response) {
             http_response response;
-            query_info(context->curl, CURLINFO_RESPONSE_CODE, &response.status);
+
+            curl_helpers::query_info(context->curl, CURLINFO_RESPONSE_CODE,
+                                     &response.status);
 
             char *content_type = nullptr;
-            query_info(context->curl, CURLINFO_CONTENT_TYPE, &content_type);
+
+            curl_helpers::query_info(context->curl, CURLINFO_CONTENT_TYPE,
+                                     &content_type);
 
             if (content_type != nullptr) {
                 response.content_type = content_type;
@@ -134,7 +127,7 @@ struct header_list_deleter {
 struct http_client::impl {
     /// The client carries the outcome of the process-wide init, so a client
     /// built while curl failed to start never runs an uninitialized transfer.
-    bool curl_ready = curl_runtime::instance().initialized;
+    bool curl_ready = curl_runtime::instance().initialized();
 };
 
 http_client::http_client() : impl_(std::make_unique<impl>()) {}
@@ -172,35 +165,38 @@ http_result http_client::send(
     context.on_response = &on_response;
     context.curl = curl.get();
 
-    set_option(curl.get(), CURLOPT_URL, req.url.c_str());
-    set_option(curl.get(), CURLOPT_POST, 1L);
-    set_option(curl.get(), CURLOPT_POSTFIELDS, req.body.data());
+    curl_helpers::set_option(curl.get(), CURLOPT_URL, req.url.c_str());
+    curl_helpers::set_option(curl.get(), CURLOPT_POST, 1L);
+    curl_helpers::set_option(curl.get(), CURLOPT_POSTFIELDS, req.body.data());
 
-    set_option(curl.get(), CURLOPT_POSTFIELDSIZE_LARGE,
-               static_cast<curl_off_t>(req.body.size()));
+    curl_helpers::set_option(curl.get(), CURLOPT_POSTFIELDSIZE_LARGE,
+                             static_cast<curl_off_t>(req.body.size()));
 
-    set_option(curl.get(), CURLOPT_CONNECTTIMEOUT_MS,
-               static_cast<long>(req.connect_timeout_ms));
+    curl_helpers::set_option(curl.get(), CURLOPT_CONNECTTIMEOUT_MS,
+                             static_cast<long>(req.connect_timeout_ms));
 
-    set_option(curl.get(), CURLOPT_LOW_SPEED_LIMIT,
-               low_speed_limit_bytes_per_second);
+    curl_helpers::set_option(curl.get(), CURLOPT_LOW_SPEED_LIMIT,
+                             low_speed_limit_bytes_per_second);
 
-    set_option(curl.get(), CURLOPT_LOW_SPEED_TIME,
-               static_cast<long>(req.stall_timeout_seconds));
+    curl_helpers::set_option(curl.get(), CURLOPT_LOW_SPEED_TIME,
+                             static_cast<long>(req.stall_timeout_seconds));
 
     if (req.timeout_ms > 0) {
-        set_option(curl.get(), CURLOPT_TIMEOUT_MS,
-                   static_cast<long>(req.timeout_ms));
+        curl_helpers::set_option(curl.get(), CURLOPT_TIMEOUT_MS,
+                                 static_cast<long>(req.timeout_ms));
     }
 
-    set_option(curl.get(), CURLOPT_WRITEFUNCTION, write_body);
-    set_option(curl.get(), CURLOPT_WRITEDATA, &context);
-    set_option(curl.get(), CURLOPT_HEADERFUNCTION, read_header);
-    set_option(curl.get(), CURLOPT_HEADERDATA, &context);
-    set_option(curl.get(), CURLOPT_XFERINFOFUNCTION, check_progress);
-    set_option(curl.get(), CURLOPT_XFERINFODATA, &context);
-    set_option(curl.get(), CURLOPT_NOPROGRESS, 0L);
-    set_option(curl.get(), CURLOPT_NOSIGNAL, 1L);
+    curl_helpers::set_option(curl.get(), CURLOPT_WRITEFUNCTION, write_body);
+    curl_helpers::set_option(curl.get(), CURLOPT_WRITEDATA, &context);
+    curl_helpers::set_option(curl.get(), CURLOPT_HEADERFUNCTION, read_header);
+    curl_helpers::set_option(curl.get(), CURLOPT_HEADERDATA, &context);
+
+    curl_helpers::set_option(curl.get(), CURLOPT_XFERINFOFUNCTION,
+                             check_progress);
+
+    curl_helpers::set_option(curl.get(), CURLOPT_XFERINFODATA, &context);
+    curl_helpers::set_option(curl.get(), CURLOPT_NOPROGRESS, 0L);
+    curl_helpers::set_option(curl.get(), CURLOPT_NOSIGNAL, 1L);
 
 #ifdef __ANDROID__
     // A cross-built curl detects no CA store: "auto" skips detection when
@@ -209,7 +205,8 @@ http_result http_client::send(
     // unless the system trust directory is named explicitly. The Android
     // system store is a per-file PEM directory, which the mbedtls backend
     // reads through its path parser.
-    set_option(curl.get(), CURLOPT_CAPATH, "/system/etc/security/cacerts");
+    curl_helpers::set_option(curl.get(), CURLOPT_CAPATH,
+                             "/system/etc/security/cacerts");
 #endif
 
     std::unique_ptr<curl_slist, header_list_deleter> headers;
@@ -233,7 +230,7 @@ http_result http_client::send(
     }
 
     if (headers) {
-        set_option(curl.get(), CURLOPT_HTTPHEADER, headers.get());
+        curl_helpers::set_option(curl.get(), CURLOPT_HTTPHEADER, headers.get());
     }
 
     const CURLcode code = curl_easy_perform(curl.get());
@@ -242,7 +239,7 @@ http_result http_client::send(
         result.completed = true;
 
         long status = 0;
-        query_info(curl.get(), CURLINFO_RESPONSE_CODE, &status);
+        curl_helpers::query_info(curl.get(), CURLINFO_RESPONSE_CODE, &status);
         result.status = status;
     } else if (context.handler_failed) {
         result.error = "response handler failed";

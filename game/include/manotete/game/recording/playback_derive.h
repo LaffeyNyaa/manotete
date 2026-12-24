@@ -20,7 +20,6 @@
 /// derivation of the room at a point in time, and the queue the main thread
 /// drains every frame while it also reaps the workers.
 namespace manotete::game::recording {
-/// One finished derivation of a room as it looked at a point in time.
 struct replay_derive_result {
     bool initial = false;
     bool ok = false;

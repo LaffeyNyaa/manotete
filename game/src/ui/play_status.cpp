@@ -9,7 +9,7 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/ui/dialogue.h"
@@ -22,7 +22,6 @@ namespace manotete::game::ui {
 namespace {
 using engine::ui::text_align;
 using engine::ui::text_style;
-
 constexpr std::uint64_t moderation_notice_hold_ms = 3200;
 constexpr float moderation_notice_top_share = 0.38F;
 constexpr float moderation_notice_height = 72.0F;
@@ -39,10 +38,11 @@ std::string_view voice_status_label(net::voice_status_phase phase) {
         return {};
     }
 }
+} // namespace
 
-void draw_voice_status(core::state &game, frame_state &frame,
-                       play_state &state) {
-    const play::room &room = *core::active_play_room(game);
+void play_view::draw_voice_status(core::game &game, frame &frame) {
+    play_view &state = *this;
+    const play::room &room = *game.active_play_room();
     const std::optional<std::int32_t> listener_scene = room.current_scene();
 
     const net::voice_status_phase phase =
@@ -52,51 +52,56 @@ void draw_voice_status(core::state &game, frame_state &frame,
 
     const std::string_view desired = voice_status_label(phase);
 
-    if (state.voice_status_swapping) {
-        if (desired == state.voice_status_text) {
-            state.voice_status_swapping = false;
+    if (state.voice_status_swapping()) {
+        if (desired == state.voice_status_text()) {
+            state.voice_status_swapping() = false;
         } else {
-            state.voice_status_next = desired;
-            state.voice_status.sync(false);
-            advance_fade(frame, state.voice_status);
+            state.voice_status_next() = desired;
+            state.voice_status().sync(false);
+            screen_helpers::advance_fade(frame, state.voice_status());
 
-            if (!state.voice_status.visible()) {
-                state.voice_status_text = state.voice_status_next;
-                state.voice_status_swapping = false;
+            if (!state.voice_status().visible()) {
+                state.voice_status_text() = state.voice_status_next();
+                state.voice_status_swapping() = false;
 
-                state.voice_status.sync(!state.voice_status_text.empty());
+                state.voice_status().sync(!state.voice_status_text().empty());
 
-                advance_fade(frame, state.voice_status);
+                screen_helpers::advance_fade(frame, state.voice_status());
             }
 
             return;
         }
-    } else if (desired != state.voice_status_text) {
-        if (state.voice_status.visible()) {
-            state.voice_status_swapping = true;
-            state.voice_status_next = desired;
-            state.voice_status.sync(false);
-            advance_fade(frame, state.voice_status);
+    } else if (desired != state.voice_status_text()) {
+        if (state.voice_status().visible()) {
+            state.voice_status_swapping() = true;
+            state.voice_status_next() = desired;
+            state.voice_status().sync(false);
+            screen_helpers::advance_fade(frame, state.voice_status());
 
             return;
         }
 
-        state.voice_status_text = desired;
+        state.voice_status_text() = desired;
     }
 
-    state.voice_status.sync(!state.voice_status_text.empty());
-    advance_fade(frame, state.voice_status);
+    state.voice_status().sync(!state.voice_status_text().empty());
+    screen_helpers::advance_fade(frame, state.voice_status());
 }
 
-void draw_voice_label(frame_state &frame, const play_state &state) {
-    if (state.voice_status_text.empty() || !state.voice_status.visible()) {
+/// Frame-drawing and state-mutating helpers for the play status module.
+struct play_status_local {
+    static void draw_voice_label(frame &frame, const play_view &state);
+};
+
+void play_status_local::draw_voice_label(frame &frame, const play_view &state) {
+    if (state.voice_status_text().empty() || !state.voice_status().visible()) {
         return;
     }
 
     text_style style;
     style.size = voice_label_size;
 
-    const float height = frame.text->line_height(style);
+    const float height = frame.surfaces().text().line_height(style);
 
     const rect dialog_box = play_dialogue_box(frame);
 
@@ -107,36 +112,38 @@ void draw_voice_label(frame_state &frame, const play_state &state) {
         .h = height,
     };
 
-    label(
-        frame, box, state.voice_status_text, voice_label_size,
-        engine::ui::theme::secondary.scaled_alpha(state.voice_status.current));
+    screen_helpers::label(frame, box, state.voice_status_text(),
+                          voice_label_size,
+                          engine::ui::theme::secondary.scaled_alpha(
+                              state.voice_status().current));
 }
 
-void draw_moderation_notice(core::state &game, frame_state &frame,
-                            play_state &state) {
-    const play::room &room = *core::active_play_room(game);
+void play_view::draw_moderation_notice(core::game &game, frame &frame) {
+    play_view &state = *this;
+    const play::room &room = *game.active_play_room();
 
     const bool active = !room.moderation_notice.empty() &&
                         static_cast<std::uint64_t>(SDL_GetTicks()) -
                                 room.moderation_notice_ticks <
                             moderation_notice_hold_ms;
 
-    if (active && state.moderation_notice_text != room.moderation_notice) {
-        state.moderation_notice_text = room.moderation_notice;
+    if (active && state.moderation_notice_text() != room.moderation_notice) {
+        state.moderation_notice_text() = room.moderation_notice;
     }
 
-    state.moderation_notice.sync(active);
-    advance_fade(frame, state.moderation_notice);
+    state.moderation_notice().sync(active);
+    screen_helpers::advance_fade(frame, state.moderation_notice());
 
-    if (!state.moderation_notice.visible() ||
-        state.moderation_notice_text.empty()) {
+    if (!state.moderation_notice().visible() ||
+        state.moderation_notice_text().empty()) {
         return;
     }
 
     const rect box{
         .x = 0.0F,
-        .y = static_cast<float>(frame.dp_height) * moderation_notice_top_share,
-        .w = static_cast<float>(frame.dp_width),
+        .y = static_cast<float>(frame.metrics().dp_height()) *
+             moderation_notice_top_share,
+        .w = static_cast<float>(frame.metrics().dp_width()),
         .h = moderation_notice_height,
     };
 
@@ -147,17 +154,17 @@ void draw_moderation_notice(core::state &game, frame_state &frame,
     style.line_height = moderation_notice_height;
     style.wrap = true;
 
-    style.tint =
-        engine::ui::theme::error.scaled_alpha(state.moderation_notice.current);
+    style.tint = engine::ui::theme::error.scaled_alpha(
+        state.moderation_notice().current);
 
-    frame.text->draw(*frame.draw, state.moderation_notice_text, box, style);
+    frame.surfaces().text().draw(frame.surfaces().draw(),
+                                 state.moderation_notice_text(), box, style);
 }
-} // namespace
 
-void draw_play_status(core::state &game, frame_state &frame,
-                      play_state &state) {
-    draw_voice_status(game, frame, state);
-    draw_voice_label(frame, state);
-    draw_moderation_notice(game, frame, state);
+void play_view::draw_play_status(core::game &game, frame &frame) {
+    play_view &state = *this;
+    state.draw_voice_status(game, frame);
+    play_status_local::draw_voice_label(frame, state);
+    state.draw_moderation_notice(game, frame);
 }
 } // namespace manotete::game::ui

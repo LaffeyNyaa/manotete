@@ -20,11 +20,13 @@ class chat_client {
     chat_client(chat_client &&) = delete;
     chat_client &operator=(chat_client &&) = delete;
 
-    /// Runs one non-streaming chat completion to the end and returns the
-    /// parsed result. Throws std::runtime_error when the provider refuses the
-    /// request or the transport fails; the message holds the technical detail
-    /// (status and a short body excerpt). `cancelled` is polled during the
-    /// call and aborts it with a std::runtime_error.
+    /// Runs one non-streaming chat completion to the end and returns the parsed
+    /// result. `cancelled` is polled during the call and aborts it with a
+    /// std::runtime_error.
+    /// @throws std::runtime_error when the provider refuses the request or the
+    /// transport fails; the message holds the technical detail (status and a
+    /// short body excerpt).
+    /// @throws std::bad_alloc on failure.
     chat_result complete(const chat_options &options,
                          const std::vector<chat_message> &messages,
                          const std::vector<chat_tool> &tools,

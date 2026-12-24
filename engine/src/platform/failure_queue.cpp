@@ -78,12 +78,13 @@ std::optional<file_failure> failure_queue::take() {
     return failure;
 }
 
-void record_failure(file_operation operation, const std::string &path,
-                    const std::string &detail) {
+void failure_queue::record_failure(file_operation operation,
+                                   const std::string &path,
+                                   const std::string &detail) {
     failure_queue::instance().report(operation, path, detail);
 }
 
-std::optional<file_failure> take_failure() {
+std::optional<file_failure> failure_queue::take_failure() {
     return failure_queue::instance().take();
 }
 } // namespace manotete::engine::platform::file

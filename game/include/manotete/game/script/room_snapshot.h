@@ -84,6 +84,7 @@ room_snapshot_files(const data::script_document &script,
 /// Packs the named library script and everything it references into one ZIP at
 /// `output_path`; a failed write can leave a partial file there, so the caller
 /// removes it. The output's parent directory must already exist.
+/// @throws std::bad_alloc or std::runtime_error on allocation or snapshot I/O.
 room_snapshot_result build_room_snapshot(const room_snapshot_source &source,
                                          std::string_view script_name,
                                          const std::string &output_path);

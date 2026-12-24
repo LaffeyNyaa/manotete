@@ -28,7 +28,8 @@ bool jni_failed(JNIEnv *env) {
 
 /// A null JNI handle or a pending exception both mean the lookup failed; the
 /// exception is cleared first so the chain can return safely.
-template <typename Handle> bool jni_missing(JNIEnv *env, Handle handle) {
+template <typename handle_type>
+bool jni_missing(JNIEnv *env, handle_type handle) {
     const bool failed = jni_failed(env);
     return failed || handle == nullptr;
 }
@@ -226,7 +227,7 @@ struct keyboard_probe {
 #endif
 } // namespace
 
-int on_screen_keyboard_height() {
+int keyboard::on_screen_keyboard_height() {
 #ifdef SDL_PLATFORM_ANDROID
     return keyboard_probe::instance().height();
 #else

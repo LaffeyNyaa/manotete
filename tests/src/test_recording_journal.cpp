@@ -8,6 +8,7 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
+#include "manotete/game/data/package_shared.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/recording/definition.h"
 #include "manotete/game/recording/event.h"
@@ -26,9 +27,9 @@ namespace recording = manotete::game::recording;
 namespace tests = manotete::tests;
 
 void append_text(const std::string &path, std::string_view text) {
-    tests::ensure_parent(path);
+    manotete::game::data::package_detail::ensure_parent(path);
 
-    std::ofstream stream(file::native_path(path),
+    std::ofstream stream(file::file_io::native_path(path),
                          static_cast<std::ios::openmode>(
                              static_cast<unsigned>(std::ios::binary) |
                              static_cast<unsigned>(std::ios::app)));
@@ -60,25 +61,25 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
             R"({"t":1500,"k":"futureKind"})",
         };
 
-        REQUIRE(recording::append_events(path, lines));
+        REQUIRE(recording::journal_io::append_events(path, lines));
         std::vector<recording::event> events;
-        REQUIRE(recording::read_events(path, events, error));
+        REQUIRE(recording::journal_io::read_events(path, events, error));
         REQUIRE(events.size() == 3);
         REQUIRE(events.at(2).kind == recording::event_kind::Unknown);
         append_text(path, "\n{\"t\":1700,\"k\":\"chat\",\"text\":\"torn");
         events.clear();
-        REQUIRE(recording::read_events(path, events, error));
+        REQUIRE(recording::journal_io::read_events(path, events, error));
         REQUIRE(events.size() == 3);
         append_text(path, "\nnot an event\n");
-        REQUIRE_FALSE(recording::read_events(path, events, error));
+        REQUIRE_FALSE(recording::journal_io::read_events(path, events, error));
         REQUIRE(error == tests::localized(keys::packageErrorFormat));
         chat.chat.utterance = 33;
 
         for (const recording::event &value : {chat, voice}) {
             recording::event decoded;
 
-            REQUIRE(recording::decode_event(recording::encode_event(value),
-                                            decoded));
+            REQUIRE(recording::event::decode(recording::encode_event(value),
+                                             decoded));
 
             REQUIRE(decoded.kind == value.kind);
         }
@@ -123,13 +124,13 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
 
         REQUIRE(lock.rfind(std::string(recording::lock_file_prefix), 0) == 0);
 
-        REQUIRE_FALSE(recording::activity_beat_due(
+        REQUIRE_FALSE(recording::activity_ops::activity_beat_due(
             claim, 1000 + recording::lock_beat_ms - 1));
 
-        REQUIRE(recording::activity_beat_due(claim,
-                                             1000 + recording::lock_beat_ms));
+        REQUIRE(recording::activity_ops::activity_beat_due(
+            claim, 1000 + recording::lock_beat_ms));
 
-        REQUIRE_FALSE(recording::activity_beat_due(
+        REQUIRE_FALSE(recording::activity_ops::activity_beat_due(
             claim, 1000 + recording::lock_beat_ms));
 
         recording::write_activity_lock(claim);
@@ -145,11 +146,13 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
         recording::character_definition alice;
         alice.expressions = {smile};
 
-        REQUIRE(recording::append_character_definition(root, alice, error));
+        REQUIRE(recording::definition::append_character_definition(root, alice,
+                                                                   error));
 
         std::vector<recording::character_definition> characters;
 
-        REQUIRE(recording::read_character_definitions(root, characters, error));
+        REQUIRE(recording::definition::read_character_definitions(
+            root, characters, error));
 
         REQUIRE(characters.at(0).expressions.at(0).rel == smile.rel);
 
@@ -158,7 +161,8 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
 
         characters.clear();
 
-        REQUIRE(recording::read_character_definitions(root, characters, error));
+        REQUIRE(recording::definition::read_character_definitions(
+            root, characters, error));
 
         REQUIRE(characters.size() == 1);
     }

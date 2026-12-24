@@ -22,6 +22,8 @@ namespace manotete::game::ui::script_voice {
 namespace {
 /// Whether `value` is ASCII whitespace; a line made only of it has nothing to
 /// synthesize.
+/// @param value Value read from the parsed structure without taking ownership.
+/// @return True when the operation succeeded; false on refusal or failure.
 bool blank(char value) {
     return value == ' ' || value == '\t' || value == '\n' || value == '\r' ||
            value == '\f' || value == '\v';
@@ -45,32 +47,32 @@ std::string speaker_of(const data::script_line &line) {
 }
 } // namespace
 
-std::size_t current_script(const core::state &game) {
-    if (game.script_view != nullptr &&
-        game.script_view->synced_script.has_value()) {
-        return *game.script_view->synced_script;
+std::size_t current_script(const core::game &game) {
+    if (game.script_view() != nullptr &&
+        game.script_view()->synced_script.has_value()) {
+        return *game.script_view()->synced_script;
     }
 
-    return game.script_editor.script_index;
+    return game.script_editor().script_index;
 }
 
-const data::script_document *active_script(const core::state &game) {
-    if (game.data == nullptr) {
+const data::script_document *active_script(const core::game &game) {
+    if (game.data() == nullptr) {
         return nullptr;
     }
 
     const std::size_t index = current_script(game);
 
-    if (index >= game.data->scripts().size()) {
+    if (index >= game.data()->scripts().size()) {
         return nullptr;
     }
 
-    return &game.data->scripts().at(index);
+    return &game.data()->scripts().at(index);
 }
 
-const data::character *speaker_character(const core::state &game,
+const data::character *speaker_character(const core::game &game,
                                          const data::script_line &line) {
-    if (game.data == nullptr) {
+    if (game.data() == nullptr) {
         return nullptr;
     }
 
@@ -91,15 +93,15 @@ const data::character *speaker_character(const core::state &game,
         }
     }
 
-    return find_character(*game.data, speaker);
+    return find_character(*game.data(), speaker);
 }
 
-bool line_can_generate(const core::state &game, const data::script_line &line) {
+bool line_can_generate(const core::game &game, const data::script_line &line) {
     const data::character *character = speaker_character(game, line);
 
     const bool speakable = character != nullptr &&
                            assets::voice_source_available({
-                               .provider = game.settings.online_tts_provider,
+                               .provider = game.settings().online_tts_provider,
                                .sample = character->voice,
                                .reference_id = character->fish_audio_voice,
                            });
@@ -159,7 +161,7 @@ bool line_generatable(voice_rule_flags flags, std::string_view spoken_text) {
                                [](char value) { return !blank(value); });
 }
 
-bool generatable(const core::state &game, const script_line_target &target) {
+bool generatable(const core::game &game, const script_line_target &target) {
     const std::size_t scene_index = target.scene_index;
     const std::size_t line_index = target.line_index;
 
@@ -179,7 +181,7 @@ bool generatable(const core::state &game, const script_line_target &target) {
     return line_can_generate(game, lines.at(line_index));
 }
 
-bool any_generatable(const core::state &game) {
+bool any_generatable(const core::game &game) {
     const data::script_document *script = active_script(game);
 
     if (script == nullptr) {

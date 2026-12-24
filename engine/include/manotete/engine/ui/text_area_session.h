@@ -2,10 +2,7 @@
 #define MANOTETE_ENGINE_UI_TEXT_AREA_SESSION_H
 
 #include <cstddef>
-#include <memory>
 #include <string>
-#include <string_view>
-#include <vector>
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/text_layout.h"
@@ -18,7 +15,7 @@ namespace manotete::engine::ui {
 /// in the frame's own state, so the session holds pointers: reference members
 /// would make this aggregate non-assignable and lifetime-hostile.
 struct text_area_session {
-    frame_state *frame = nullptr;
+    frame *frame = nullptr;
     widget_id id = 0;
     std::string *text = nullptr;
     widget_state *state = nullptr;
@@ -41,24 +38,6 @@ struct text_area_session {
     bool typed = false;
     bool recorded = false;
 };
-
-std::shared_ptr<const text_detail::text_layout>
-text_area_layout(const text_area_session &session);
-
-void text_area_record(text_area_session &session);
-
-bool text_area_insert(text_area_session &session, std::string_view incoming);
-
-bool text_area_erase_selection(text_area_session &session);
-
-void text_area_replay(text_area_session &session, bool forward);
-
-bool text_area_history_synced(text_area_session &session);
-
-void text_area_move_to(text_area_session &session, std::size_t offset,
-                       bool extend);
-
-void handle_text_area_keys(text_area_session &session);
 } // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_TEXT_AREA_SESSION_H

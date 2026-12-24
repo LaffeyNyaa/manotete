@@ -49,6 +49,7 @@ class playback_timeline {
     /// start times the recording stored, never a later journal stamp.
     void attach(std::shared_ptr<const replay_source> source);
 
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
     /// Preloads and starts the voices the playhead reached.
     void update(const play::room &room, std::uint64_t time_ms);
 

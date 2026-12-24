@@ -9,7 +9,7 @@
 #include <string_view>
 
 namespace manotete::engine::core {
-void put_u16_le(std::uint8_t *out, std::uint16_t value) {
+void bytes::put_u16_le(std::uint8_t *out, std::uint16_t value) {
     const std::uint32_t word = value;
 
     const std::array<std::uint8_t, 2> bytes = {
@@ -21,7 +21,7 @@ void put_u16_le(std::uint8_t *out, std::uint16_t value) {
                       std::ranges::begin(std::span<std::uint8_t, 2>(out, 2)));
 }
 
-void put_u32_le(std::uint8_t *out, std::uint32_t value) {
+void bytes::put_u32_le(std::uint8_t *out, std::uint32_t value) {
     const std::array<std::uint8_t, 4> bytes = {
         static_cast<std::uint8_t>(value & 0xFFU),
         static_cast<std::uint8_t>((value >> 8U) & 0xFFU),
@@ -33,7 +33,7 @@ void put_u32_le(std::uint8_t *out, std::uint32_t value) {
                       std::ranges::begin(std::span<std::uint8_t, 4>(out, 4)));
 }
 
-void put_u64_le(std::uint8_t *out, std::uint64_t value) {
+void bytes::put_u64_le(std::uint8_t *out, std::uint64_t value) {
     std::size_t index = 0;
 
     for (std::uint8_t &byte : std::span<std::uint8_t, 8>(out, 8)) {

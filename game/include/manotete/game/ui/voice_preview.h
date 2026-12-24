@@ -31,6 +31,7 @@ class voice_preview {
     void play(engine::media::audio *audio, std::string source,
               std::string path);
 
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
     /// Applies a finished decode and advances the remaining play time.
     void update(float delta);
 

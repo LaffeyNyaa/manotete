@@ -4,12 +4,12 @@
 #include "manotete/game/ui/state.h"
 
 TEST_CASE("close_layers consumes one navigation action", "[play]") {
-    manotete::game::ui::play_state state;
+    manotete::game::ui::play_view state;
 
-    REQUIRE_FALSE(manotete::game::play::close_layers(state));
+    REQUIRE_FALSE(state.close_layers());
 
-    state.history_open = true;
+    state.history_open() = true;
 
-    REQUIRE(manotete::game::play::close_layers(state));
-    REQUIRE_FALSE(manotete::game::play::close_layers(state));
+    REQUIRE(state.close_layers());
+    REQUIRE_FALSE(state.close_layers());
 }

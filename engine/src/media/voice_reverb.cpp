@@ -58,10 +58,6 @@ constexpr std::array<std::size_t, indoor_allpass_count> indoor_allpass_delays{
     179,
 };
 
-float flush_denormal(float value) {
-    return std::fabs(value) < 1.0e-15F ? 0.0F : value;
-}
-
 struct comb_filter {
     std::vector<float> buffer;
     std::size_t cursor = 0;
@@ -90,32 +86,41 @@ constexpr comb_tuning indoor_tuning{
     .damping = indoor_comb_damping,
 };
 
-float process_comb(comb_filter &comb, float input, const comb_tuning &tuning) {
-    const float delayed = comb.buffer.at(comb.cursor);
+struct reverb_helpers {
+    static float flush_denormal(float value) {
+        return std::fabs(value) < 1.0e-15F ? 0.0F : value;
+    }
 
-    comb.damped = flush_denormal((comb.damped * tuning.damping) +
-                                 (delayed * (1.0F - tuning.damping)));
+    static float process_comb(comb_filter &comb, float input,
+                              const comb_tuning &tuning) {
+        const float delayed = comb.buffer.at(comb.cursor);
 
-    comb.buffer.at(comb.cursor) =
-        flush_denormal(input + (comb.damped * tuning.feedback));
+        comb.damped = flush_denormal((comb.damped * tuning.damping) +
+                                     (delayed * (1.0F - tuning.damping)));
 
-    comb.cursor =
-        comb.cursor + 1U == comb.buffer.size() ? 0U : comb.cursor + 1U;
+        comb.buffer.at(comb.cursor) =
+            flush_denormal(input + (comb.damped * tuning.feedback));
 
-    return delayed;
-}
+        comb.cursor =
+            comb.cursor + 1U == comb.buffer.size() ? 0U : comb.cursor + 1U;
 
-float process_allpass(allpass_filter &allpass, float input, float feedback) {
-    const float delayed = allpass.buffer.at(allpass.cursor);
+        return delayed;
+    }
 
-    allpass.buffer.at(allpass.cursor) =
-        flush_denormal(input + (delayed * feedback));
+    static float process_allpass(allpass_filter &allpass, float input,
+                                 float feedback) {
+        const float delayed = allpass.buffer.at(allpass.cursor);
 
-    allpass.cursor =
-        allpass.cursor + 1U == allpass.buffer.size() ? 0U : allpass.cursor + 1U;
+        allpass.buffer.at(allpass.cursor) =
+            flush_denormal(input + (delayed * feedback));
 
-    return delayed - input;
-}
+        allpass.cursor = allpass.cursor + 1U == allpass.buffer.size()
+                             ? 0U
+                             : allpass.cursor + 1U;
+
+        return delayed - input;
+    }
+};
 } // namespace
 
 struct voice_reverb::impl {
@@ -179,17 +184,18 @@ struct voice_reverb::impl {
         float wet = 0.0F;
 
         for (comb_filter &comb : wall_combs) {
-            wet += process_comb(comb, input, wall_tuning);
+            wet += reverb_helpers::process_comb(comb, input, wall_tuning);
         }
 
         wet /= static_cast<float>(wall_comb_count);
 
         for (allpass_filter &allpass : wall_allpasses) {
-            wet = process_allpass(allpass, wet, wall_allpass_feedback);
+            wet = reverb_helpers::process_allpass(allpass, wet,
+                                                  wall_allpass_feedback);
         }
 
-        wall_tail = flush_denormal((wall_tail * (1.0F - wall_tail_alpha)) +
-                                   (wet * wall_tail_alpha));
+        wall_tail = reverb_helpers::flush_denormal(
+            (wall_tail * (1.0F - wall_tail_alpha)) + (wet * wall_tail_alpha));
 
         return wall_tail * wall_wet_gain;
     }
@@ -198,7 +204,8 @@ struct voice_reverb::impl {
         const float delayed = indoor_echo_line.at(indoor_echo_cursor);
 
         indoor_echo_line.at(indoor_echo_cursor) =
-            flush_denormal(input + (delayed * indoor_echo_feedback));
+            reverb_helpers::flush_denormal(input +
+                                           (delayed * indoor_echo_feedback));
 
         indoor_echo_cursor = indoor_echo_cursor + 1U == indoor_echo_line.size()
                                  ? 0U
@@ -216,17 +223,18 @@ struct voice_reverb::impl {
         float wet = 0.0F;
 
         for (comb_filter &comb : indoor_combs) {
-            wet += process_comb(comb, input, indoor_tuning);
+            wet += reverb_helpers::process_comb(comb, input, indoor_tuning);
         }
 
         wet /= static_cast<float>(indoor_comb_count);
 
         for (allpass_filter &allpass : indoor_allpasses) {
-            wet = process_allpass(allpass, wet, indoor_allpass_feedback);
+            wet = reverb_helpers::process_allpass(allpass, wet,
+                                                  indoor_allpass_feedback);
         }
 
-        return flush_denormal((echo * indoor_echo_wet_gain) +
-                              (wet * indoor_wet_gain));
+        return reverb_helpers::flush_denormal((echo * indoor_echo_wet_gain) +
+                                              (wet * indoor_wet_gain));
     }
 
     static void clear_comb(comb_filter &comb) {
@@ -251,7 +259,7 @@ float voice_reverb::send(float sample, reverb_send mode, wall_filter &filter,
                          float wet_gain) {
     if (mode == reverb_send::Wall || mode == reverb_send::WallIndoor) {
         filter.state += wall_muffle_alpha * (sample - filter.state);
-        filter.state = flush_denormal(filter.state);
+        filter.state = reverb_helpers::flush_denormal(filter.state);
 
         impl_->wall_input += filter.state * wet_gain;
 

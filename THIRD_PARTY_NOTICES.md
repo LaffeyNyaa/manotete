@@ -62,11 +62,11 @@ Two display notes, neither of which changes a stored byte:
   `x64-windows-static-md`), on Linux they are static too (`x64-linux-static`), and on Android
   they are dynamic, from a custom triplet. The set is SDL 3,
   FreeType, zlib, libWebP, dr_mp3 (vendored header), libvorbis, libogg, ENet, libcurl,
-  nlohmann-json, stb, plus the platform's TLS library — Mbed TLS on Android, OpenSSL outside
-  Windows and Android.
+  nlohmann-json, stb, PicoSHA2, cpp-base64, scope-guard (header-only), plus the platform's TLS
+  library — Mbed TLS on Android, OpenSSL outside Windows and Android.
 - Every one of them has its own text in `licenses/`, and each binary compiles the texts of the components that actually ship inside it on its
   platform — never a build-time tool's, the test framework's, a TLS library another platform links, or a component whose license needs no
-  notice in a binary distribution — stored deflate-compressed and shown
+  notice in a binary distribution (dr_mp3, scope-guard) — stored deflate-compressed and shown
   byte for byte; no package — desktop or Android — carries separate license files, and each release publishes the complete source of the same
   tag alongside the packages.
 - The complete corresponding source of the game is offered in
@@ -90,7 +90,7 @@ Two display notes, neither of which changes a stored byte:
   The image carries the same game binary as the desktop archives, whose About screen holds the texts of the components that
   binary ships with, and each Ubuntu package's own license text travels inside the image under `/usr/share/doc`.
 - The About screen lists exactly the components whose texts ship inside the binary: everything
-  above under "linked into the shipped binaries" except the public-domain decoder, the Octicon
+  above under "linked into the shipped binaries" except the public-domain decoder and scope-guard, the Octicon
   image asset and, in builds that include inference, the translation model; its `Source Offer` row
   additionally carries the written offer of `SOURCE_OFFER.md` instead of a component's text.
 - Downloaded on demand by `--inference` from <https://huggingface.co/LaffeyNyaa/manotete>, which
@@ -325,6 +325,54 @@ Two display notes, neither of which changes a stored byte:
   reproduced above rather than reconciled.
 - Used for: image decoding and writing for imported art, thumbnails and atlases
   (`stb_image`, `stb_image_write`).
+
+## PicoSHA2 1.0.1 — direct dependency
+
+- Upstream: <https://github.com/okdshin/PicoSHA2>
+- SPDX: `MIT`
+- License file: [licenses/picosha2.txt](licenses/picosha2.txt) — 1064 bytes, SHA-256
+  `6c30eb1f37554ec4199cb82a8c86d9e7a852da78a757832bebb03ac9ddc44ff1`, from
+  the `LICENSE` of tag `v1.0.1` resolved by vcpkg; identical to the port's
+  `share/picosha2/copyright`.
+- Copyright line, as it appears in `LICENSE`:
+
+  > `Copyright (c) 2017 okdshin`
+
+- Used for: SHA-256 hashing of challenge data and cached model files
+  (`engine/src/core/sha256.cpp`, header-only `picosha2.h`).
+
+## cpp-base64 V2.rc.08 — direct dependency
+
+- Upstream: <https://github.com/ReneNyffenegger/cpp-base64/>
+- SPDX: none — the upstream `LICENSE` is a bespoke three-clause permissive text,
+  not mapped to an SPDX identifier.
+- License file: [licenses/cpp-base64.txt](licenses/cpp-base64.txt) — 1191 bytes,
+  SHA-256 `aa85a4b425bd0ffe295c08efddc253296c50afdabb39b8fe3f1ece0325266b2a`,
+  from the `LICENSE` of tag `V2.rc.08` resolved by vcpkg; identical to the
+  port's `share/cpp-base64/copyright`.
+- Copyright line, as it appears in `LICENSE`:
+
+  > `Copyright © 2004-2017 by René Nyffenegger`
+
+- Used for: base64 encoding and decoding of online API payloads
+  (`engine/src/online/base64.cpp`, compiling the port's `base64.cpp`).
+
+## scope-guard 1.1.0 — direct dependency
+
+- Upstream: <https://github.com/ricab/scope_guard>
+- SPDX: `Unlicense` (public-domain dedication)
+- License file: [licenses/scope-guard.txt](licenses/scope-guard.txt) — 1210 bytes,
+  SHA-256 `88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd`,
+  from the `LICENSE` of tag `v1.1.0` resolved by vcpkg; identical to the port's
+  `share/scope-guard/copyright`.
+- Notice line, as it appears in `LICENSE`:
+
+  > `This is free and unencumbered software released into the public domain.`
+
+- Used for: scope-exit cleanup in the OGG encoder, snapshot extraction and
+  recording job settlement (`scope_guard.hpp`). Like dr_mp3, the upstream
+  dedicates the software to the public domain, so no notice has to travel with
+  the binary and its text is excluded from the About screen.
 
 ## Mbed TLS 3.6.5 — Android only, transitive (via `curl[mbedtls]`)
 

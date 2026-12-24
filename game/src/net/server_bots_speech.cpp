@@ -27,18 +27,15 @@
 
 namespace manotete::game::net {
 namespace {
-/// The jitter a speech trigger adds on top of the speaking time, so bots
-/// hearing one utterance answer at different moments.
 constexpr std::uint64_t bot_trigger_jitter_min_ms = 1000;
-
 constexpr std::uint64_t bot_trigger_jitter_max_ms = 3000;
-
-/// How much of a refused line the log repeats, just long enough to identify the
-/// body that arrived broken without copying a whole thought dump into the file.
 constexpr std::size_t bot_log_preview_bytes = 120;
-
-/// The scheduling jitter of one speech trigger.
 struct trigger_jitter_source {
+    static trigger_jitter_source &instance() {
+        static trigger_jitter_source instance;
+        return instance;
+    }
+
     std::uint64_t draw() {
         return std::uniform_int_distribution<std::uint64_t>(
             bot_trigger_jitter_min_ms, bot_trigger_jitter_max_ms)(generator);
@@ -46,61 +43,50 @@ struct trigger_jitter_source {
 
     std::mt19937_64 generator{std::random_device{}()};
 };
+struct server_bots_speech_io1 {
+    static void bot_schedule_call(server_bot &bot, std::uint64_t trigger_at) {
+        if (bot.next_call_ticks == 0) {
+            bot.next_call_ticks = trigger_at;
+            return;
+        }
 
-trigger_jitter_source &trigger_jitter() {
-    static trigger_jitter_source instance;
-    return instance;
-}
-
-/// Pulls one bot's next call to `trigger_at` unless the heartbeat already sits
-/// earlier, which keeps a scheduled answer from delaying the heartbeat.
-void bot_schedule_call(server_bot &bot, std::uint64_t trigger_at) {
-    if (bot.next_call_ticks == 0) {
-        bot.next_call_ticks = trigger_at;
-        return;
+        bot.next_call_ticks = std::min(bot.next_call_ticks, trigger_at);
     }
 
-    bot.next_call_ticks = std::min(bot.next_call_ticks, trigger_at);
-}
-
-/// The slot of the `ordinal`-th wait in the bot's ring, oldest first.
-bot_voice_wait &voice_wait_slot(server_bot &bot, std::size_t ordinal) {
-    return bot.voice_waits.at((bot.voice_wait_head + ordinal) %
-                              bot_voice_wait_limit);
-}
-
-/// Keeps one utterance's audio as a wait of the bot that has to answer after
-/// it, or schedules the old immediate answer when the pipeline published no
-/// voice for it. The oldest wait makes room when the table is full, because a
-/// bot speaking faster than four overlapping voices is already out of the
-/// room's pacing.
-void bot_voice_wait_push(server_bot &bot, const bot_voice_wait &wait,
-                         std::uint64_t cooldown_end) {
-    if (wait.utterance == 0) {
-        const std::uint64_t now = SDL_GetTicks();
-
-        const std::uint64_t remaining =
-            cooldown_end > now ? cooldown_end - now : 0;
-
-        bot_schedule_call(bot, now + remaining + trigger_jitter().draw());
-
-        return;
+    static bot_voice_wait &voice_wait_slot(server_bot &bot,
+                                           std::size_t ordinal) {
+        return bot.voice_waits.at((bot.voice_wait_head + ordinal) %
+                                  bot_voice_wait_limit);
     }
 
-    if (bot.voice_wait_count >= bot_voice_wait_limit) {
-        bot.voice_wait_head = (bot.voice_wait_head + 1U) % bot_voice_wait_limit;
-        --bot.voice_wait_count;
+    static void bot_voice_wait_push(server_bot &bot, const bot_voice_wait &wait,
+                                    std::uint64_t cooldown_end) {
+        if (wait.utterance == 0) {
+            const std::uint64_t now = SDL_GetTicks();
+
+            const std::uint64_t remaining =
+                cooldown_end > now ? cooldown_end - now : 0;
+
+            bot_schedule_call(bot,
+                              now + remaining +
+                                  trigger_jitter_source::instance().draw());
+
+            return;
+        }
+
+        if (bot.voice_wait_count >= bot_voice_wait_limit) {
+            bot.voice_wait_head =
+                (bot.voice_wait_head + 1U) % bot_voice_wait_limit;
+
+            --bot.voice_wait_count;
+        }
+
+        voice_wait_slot(bot, bot.voice_wait_count++) = wait;
     }
+};
+} // namespace
 
-    voice_wait_slot(bot, bot.voice_wait_count++) = wait;
-}
-
-/// Resolves the audio waits one bot still holds: every stream that drained
-/// leaves the table, and once none stays the next call schedules from the
-/// latest real audio end plus the answer jitter. A stream the tracker can no
-/// longer resolve at all counts as drained, so a lost stream never leaves a
-/// bot mute.
-void bot_resolve_voice_waits(server_state &state, server_bot &bot) {
+void server_state::bot_resolve_voice_waits(server_bot &bot) {
     if (bot.voice_wait_count == 0) {
         return;
     }
@@ -109,20 +95,21 @@ void bot_resolve_voice_waits(server_state &state, server_bot &bot) {
     std::size_t kept = 0;
 
     for (std::size_t index = 0; index < bot.voice_wait_count; ++index) {
-        const bot_voice_wait wait = voice_wait_slot(bot, index);
+        const bot_voice_wait wait =
+            server_bots_speech_io1::voice_wait_slot(bot, index);
 
         const std::optional<std::uint64_t> finished_at =
-            server_detail::voice_stream_finished_at(state, wait.utterance);
+            voice_stream_finished_at(wait.utterance);
 
         if (!finished_at.has_value()) {
-            voice_wait_slot(bot, kept++) = wait;
+            server_bots_speech_io1::voice_wait_slot(bot, kept++) = wait;
             continue;
         }
 
         if (wait.scene.has_value()) {
             latest = std::max(
                 latest,
-                state.cooldown_until.at(static_cast<std::size_t>(*wait.scene)));
+                cooldown_until().at(static_cast<std::size_t>(*wait.scene)));
         }
 
         latest = std::max(latest, *finished_at);
@@ -136,14 +123,15 @@ void bot_resolve_voice_waits(server_state &state, server_bot &bot) {
     }
 
     if (latest != 0) {
-        bot_schedule_call(bot, latest + trigger_jitter().draw());
+        server_bots_speech_io1::bot_schedule_call(
+            bot, latest + trigger_jitter_source::instance().draw());
+
         // A heartbeat that was already due may only move back up to the real
         // audio end, never in front of it.
         bot.next_call_ticks = std::max(bot.next_call_ticks, latest);
     }
 
     bot.voice_wait_after_ticks = 0;
-}
 } // namespace
 
 bool bot_in_room(bot_status status) {
@@ -198,13 +186,15 @@ bool bot_utterance_perceived(
 namespace {
 /// The gender of a peer's loaded character; a remote player whose card has
 /// not landed yet is kept as Other, the same default the drawer uses.
+/// @param state Read-only state consulted for this frame.
+/// @param peer_id Count or index used by peer id.
 data::gender_kind peer_gender(const server_state *state,
                               std::uint32_t peer_id) {
-    if (state == nullptr || state->owner == nullptr) {
+    if (state == nullptr || state->owner() == nullptr) {
         return data::gender_kind::Other;
     }
 
-    const play::player *player = state->owner->player_by_id(peer_id);
+    const play::player *player = state->owner()->room().player_by_id(peer_id);
 
     if (player == nullptr || !player->character.loaded) {
         return data::gender_kind::Other;
@@ -214,6 +204,8 @@ data::gender_kind peer_gender(const server_state *state,
 }
 
 /// The gender the library copy of a reserved unique role carries.
+/// @param state Read-only state consulted for this frame.
+/// @param character_id Borrowed UTF-8 text; must outlive the call.
 data::gender_kind role_gender(const server_state *state,
                               std::string_view character_id) {
     if (state == nullptr) {
@@ -221,7 +213,7 @@ data::gender_kind role_gender(const server_state *state,
     }
 
     const data::character *character =
-        library_character_find(*state, character_id);
+        state->library_character_find(character_id);
 
     return character != nullptr ? character->gender : data::gender_kind::Other;
 }
@@ -278,20 +270,21 @@ std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
     return presences;
 }
 
-bool bot_speech_synthesized(const server_state &state, const server_bot &bot) {
-    return state.owner != nullptr && state.owner->voice_synthesis &&
-           state.owner->voice != nullptr &&
+bool server_state::bot_speech_synthesized(const server_bot &bot) const {
+    return owner() != nullptr && owner()->room().voice_synthesis &&
+           owner()->context().voice != nullptr &&
            assets::voice_source_available({
-               .provider = state.owner->voice_backend.online.tts_provider,
+               .provider = owner()->context().voice_backend.online.tts_provider,
                .sample = bot.character.voice,
                .reference_id = bot.character.fish_audio_voice,
            });
 }
 
-void bot_hear_chat(server_state &state, const chat_source &source,
-                   std::string_view speaker_name, std::string_view text,
-                   std::uint32_t utterance) {
-    const data::map *map_data = server_map(state);
+void server_state::bot_hear_chat(const chat_source &source,
+                                 std::string_view speaker_name,
+                                 std::string_view text,
+                                 std::uint32_t utterance) {
+    const data::map *map_data = server_map();
 
     if (map_data == nullptr || !source.scene.has_value() ||
         std::cmp_greater_equal(*source.scene, max_scenes)) {
@@ -299,12 +292,12 @@ void bot_hear_chat(server_state &state, const chat_source &source,
     }
 
     const std::uint64_t cooldown_end =
-        state.cooldown_until.at(static_cast<std::size_t>(*source.scene));
+        cooldown_until().at(static_cast<std::size_t>(*source.scene));
 
     server_bot *speaker = nullptr;
     server_bot *first_in_scene = nullptr;
 
-    for (server_bot &bot : state.bots) {
+    for (server_bot &bot : bots()) {
         if (bot.player_id == source.speaker_id) {
             speaker = &bot;
             continue;
@@ -318,7 +311,7 @@ void bot_hear_chat(server_state &state, const chat_source &source,
             continue;
         }
 
-        bot_push_entry(state, bot, bot_entry_kind::Heard,
+        bot_push_entry(bot, bot_entry_kind::Heard,
                        {.speaker = speaker_name, .text = text});
 
         if (bot.call_running) {
@@ -334,23 +327,23 @@ void bot_hear_chat(server_state &state, const chat_source &source,
             continue;
         }
 
-        bot_voice_wait_push(
+        server_bots_speech_io1::bot_voice_wait_push(
             bot, {.utterance = utterance, .scene = source.scene}, cooldown_end);
     }
 
     if (first_in_scene != nullptr) {
-        bot_voice_wait_push(*first_in_scene,
-                            {.utterance = utterance, .scene = source.scene},
-                            cooldown_end);
+        server_bots_speech_io1::bot_voice_wait_push(
+            *first_in_scene, {.utterance = utterance, .scene = source.scene},
+            cooldown_end);
     }
 
     // The speaker's own delivered utterance pulls in its next round the way
     // a heard one does; the heartbeat reset in bot_brain_update deliberately
     // runs before the finish that reaches here, so this shortening survives.
     if (speaker != nullptr && !speaker->call_running) {
-        bot_voice_wait_push(*speaker,
-                            {.utterance = utterance, .scene = source.scene},
-                            cooldown_end);
+        server_bots_speech_io1::bot_voice_wait_push(
+            *speaker, {.utterance = utterance, .scene = source.scene},
+            cooldown_end);
     }
 }
 
@@ -358,6 +351,9 @@ void bot_hear_chat(server_state &state, const chat_source &source,
 /// nothing the character owns. The reply's rendering and the utterance both
 /// resolve here, so the line the admin reads and the line the room hears are
 /// one text.
+/// @param bot Bot player state and its configured behaviour.
+/// @param index Zero-based index into the surrounding list.
+/// @return Borrowed result, or nullptr when none is available.
 const play::preset *bot_preset(const server_bot &bot,
                                std::optional<std::size_t> index) {
     if (!index.has_value() || *index >= bot.character.presets.size()) {
@@ -374,6 +370,10 @@ namespace {
 /// garbage, and cut at a code-point boundary when it runs past the field. A
 /// body a thinking model leaked as its own answer is what arrives broken here
 /// most often.
+/// @param wanted Borrowed UTF-8 text; must outlive the call.
+/// @param bot Bot player state and its configured behaviour.
+/// @return UTF-8 text produced by the call.
+/// @throws std::bad_alloc when allocating, formatting or logging.
 std::string speakable_text(std::string_view wanted, const server_bot &bot) {
     if (!bot_text_valid_utf8(wanted)) {
         engine::core::log_warning(
@@ -416,10 +416,10 @@ bot_reply_speech bot_reply_speech_resolve(const server_bot &bot,
     return speech;
 }
 
-bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
-                            std::string_view text,
-                            std::uint32_t *published_utterance,
-                            std::optional<std::size_t> preset_index) {
+bot_speak_outcome
+server_state::bot_speak(server_bot &bot, std::string_view text,
+                        std::uint32_t *published_utterance,
+                        std::optional<std::size_t> preset_index) {
     if (!bot_in_room(bot.status) || text.empty()) {
         return bot_speak_outcome::Blocked;
     }
@@ -438,10 +438,10 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
         return bot_speak_outcome::Blocked;
     }
 
-    const data::map *map_data = server_map(state);
+    const data::map *map_data = server_map();
 
-    const std::vector<bot_presence> presences = bot_presences(
-        state.peers, state.bots, state.roles, &state, bot.player_id);
+    const std::vector<bot_presence> presences =
+        bot_presences(peers(), bots(), roles(), &*this, bot.player_id);
 
     std::vector<std::optional<std::int32_t>> listener_scenes;
     listener_scenes.reserve(presences.size());
@@ -453,9 +453,9 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
     }
 
     if (!bot_utterance_perceived(map_data, bot.info.scene, listener_scenes,
-                                 bot_speech_synthesized(state, bot))) {
+                                 bot_speech_synthesized(bot))) {
         bot_push_entry(
-            state, bot, bot_entry_kind::Notice,
+            bot, bot_entry_kind::Notice,
             {.speaker = std::string_view{}, .text = bots_notice_nobody});
 
         return bot_speak_outcome::NotPerceived;
@@ -463,13 +463,13 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
 
     std::uint32_t utterance = 0;
 
-    const server_detail::chat_pipeline outcome = server_detail::chat_publish(
-        state, bot.player_id, bot.info, bot.info.scene, spoken, bot.tone,
-        &bot.character, preset,
-        preset != nullptr && preset_index.has_value()
-            ? static_cast<std::uint8_t>(*preset_index + 1)
-            : std::uint8_t{0},
-        &utterance);
+    const server_detail::chat_pipeline outcome =
+        chat_publish(bot.player_id, bot.info, bot.info.scene, spoken, bot.tone,
+                     &bot.character, preset,
+                     preset != nullptr && preset_index.has_value()
+                         ? static_cast<std::uint8_t>(*preset_index + 1)
+                         : std::uint8_t{0},
+                     &utterance);
 
     if (outcome == server_detail::chat_pipeline::Cooldown) {
         return bot_speak_outcome::Cooldown;
@@ -479,7 +479,7 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
         return bot_speak_outcome::Blocked;
     }
 
-    bot_hear_chat(state, {.speaker_id = bot.player_id, .scene = bot.info.scene},
+    bot_hear_chat({.speaker_id = bot.player_id, .scene = bot.info.scene},
                   bot.character_name, spoken, utterance);
 
     if (published_utterance != nullptr) {
@@ -489,8 +489,8 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
     return bot_speak_outcome::Delivered;
 }
 
-void bot_speech_update(server_state &state, server_bot &bot) {
-    bot_resolve_voice_waits(state, bot);
+void server_state::bot_speech_update(server_bot &bot) {
+    bot_resolve_voice_waits(bot);
 
     if (!bot.pending_move) {
         return;
@@ -498,8 +498,7 @@ void bot_speech_update(server_state &state, server_bot &bot) {
 
     if (bot.pending_move_utterance != 0) {
         const std::optional<std::uint64_t> finished_at =
-            server_detail::voice_stream_finished_at(state,
-                                                    bot.pending_move_utterance);
+            voice_stream_finished_at(bot.pending_move_utterance);
 
         if (!finished_at.has_value()) {
             return;
@@ -508,10 +507,10 @@ void bot_speech_update(server_state &state, server_bot &bot) {
 
     bot.pending_move = false;
     bot.pending_move_utterance = 0;
-    bot_move(state, bot, bot.pending_move_scene);
+    bot_move(bot, bot.pending_move_scene);
 }
 
-void bot_reset_voice_wait(server_bot &bot) {
+void server_bot_ops::bot_reset_voice_wait(server_bot &bot) {
     bot.voice_wait_count = 0;
     bot.voice_wait_head = 0;
     bot.voice_wait_after_ticks = 0;
@@ -519,12 +518,12 @@ void bot_reset_voice_wait(server_bot &bot) {
     bot.pending_move_utterance = 0;
 }
 
-void bot_move(server_state &state, server_bot &bot, std::int32_t scene) {
+void server_state::bot_move(server_bot &bot, std::int32_t scene) {
     if (!bot_in_room(bot.status)) {
         return;
     }
 
-    const data::map *map_data = server_map(state);
+    const data::map *map_data = server_map();
 
     if (map_data == nullptr || scene < 0 ||
         static_cast<std::size_t>(scene) >= map_data->scenes.size() ||
@@ -540,47 +539,45 @@ void bot_move(server_state &state, server_bot &bot, std::int32_t scene) {
     // A move takes only the bot out of its group, exactly as a player's does:
     // the people who stood with it keep standing together re-anchored onto
     // one of themselves instead of being scattered to singletons.
-    standing_leave(state, bot.info);
+    standing_leave(bot.info);
 
     const std::int32_t from_scene = bot.info.scene;
 
     bot.info.scene = scene;
     bot.info.stand = 0;
-    bot_mirror_role(state, bot);
-    broadcast_room(state);
+    bot_mirror_role(bot);
+    broadcast_room();
 
-    bot_observe_move(state, bot.player_id, bot.character_name, from_scene,
-                     scene);
+    bot_observe_move(bot.player_id, bot.character_name, from_scene, scene);
 }
 
-void bot_set_expression(server_state &state, server_bot &bot,
-                        std::uint32_t index) {
+void server_state::bot_set_expression(server_bot &bot, std::uint32_t index) {
     if (!bot_in_room(bot.status) || index >= bot.expressions.size()) {
         return;
     }
 
     bot.info.expression = index;
-    bot_mirror_role(state, bot);
-    broadcast_room(state);
+    bot_mirror_role(bot);
+    broadcast_room();
 }
 
-void bot_hear_broadcast(server_state &state, std::string_view text) {
+void server_state::bot_hear_broadcast(std::string_view text) {
     const std::string heard = std::format("Administration broadcast: {}", text);
 
     // A broadcast opens the same cooldown in every scene as soon as it is
     // handled, so an answer scheduled inside that window would be dropped as
     // still cooling down; the reply has to wait the whole cooldown out.
-    const std::uint64_t trigger_at =
-        SDL_GetTicks() + server_chat_cooldown_ms + trigger_jitter().draw();
+    const std::uint64_t trigger_at = SDL_GetTicks() + server_chat_cooldown_ms +
+                                     trigger_jitter_source::instance().draw();
 
     std::array<server_bot *, max_scenes> first_in_scene{};
 
-    for (server_bot &bot : state.bots) {
+    for (server_bot &bot : bots()) {
         if (!bot_in_room(bot.status)) {
             continue;
         }
 
-        bot_push_entry(state, bot, bot_entry_kind::Observed,
+        bot_push_entry(bot, bot_entry_kind::Observed,
                        {.speaker = std::string_view{}, .text = heard});
 
         if (bot.call_running || bot.info.scene < 0 ||
@@ -604,26 +601,27 @@ void bot_hear_broadcast(server_state &state, std::string_view text) {
     }
 }
 
-void bot_hear_script_line(server_state &state, std::string_view name,
-                          std::string_view text) {
+void server_state::bot_hear_script_line(std::string_view name,
+                                        std::string_view text) {
     if (text.empty()) {
         return;
     }
 
-    for (server_bot &bot : state.bots) {
+    for (server_bot &bot : bots()) {
         if (!bot_in_room(bot.status)) {
             continue;
         }
 
-        bot_push_entry(state, bot, bot_entry_kind::Heard,
+        bot_push_entry(bot, bot_entry_kind::Heard,
                        {.speaker = name, .text = text});
     }
 }
 
-void bot_observe_move(server_state &state, std::uint32_t mover_id,
-                      std::string_view mover_name, std::int32_t from_scene,
-                      std::int32_t to_scene) {
-    const data::map *map_data = server_map(state);
+void server_state::bot_observe_move(std::uint32_t mover_id,
+                                    std::string_view mover_name,
+                                    std::int32_t from_scene,
+                                    std::int32_t to_scene) {
+    const data::map *map_data = server_map();
 
     if (map_data == nullptr || to_scene < 0 ||
         static_cast<std::size_t>(to_scene) >= map_data->scenes.size()) {
@@ -636,7 +634,7 @@ void bot_observe_move(server_state &state, std::uint32_t mover_id,
     const std::string observed =
         std::format("{} moved to {}.", mover_name, destination);
 
-    for (server_bot &bot : state.bots) {
+    for (server_bot &bot : bots()) {
         if (!bot_in_room(bot.status) || bot.player_id == mover_id) {
             continue;
         }
@@ -645,30 +643,30 @@ void bot_observe_move(server_state &state, std::uint32_t mover_id,
             continue;
         }
 
-        bot_push_entry(state, bot, bot_entry_kind::Observed,
+        bot_push_entry(bot, bot_entry_kind::Observed,
                        {.speaker = mover_name, .text = observed});
     }
 }
 
-void bot_observe_join(server_state &state, std::string_view name,
-                      std::uint32_t exclude_id) {
+void server_state::bot_observe_join(std::string_view name,
+                                    std::uint32_t exclude_id) {
     const std::string observed = std::format("{} joined the room.", name);
 
-    for (server_bot &bot : state.bots) {
+    for (server_bot &bot : bots()) {
         if (bot_in_room(bot.status) && bot.player_id != exclude_id) {
-            bot_push_entry(state, bot, bot_entry_kind::Observed,
+            bot_push_entry(bot, bot_entry_kind::Observed,
                            {.speaker = std::string_view{}, .text = observed});
         }
     }
 }
 
-void bot_observe_leave(server_state &state, std::string_view name,
-                       std::uint32_t exclude_id) {
+void server_state::bot_observe_leave(std::string_view name,
+                                     std::uint32_t exclude_id) {
     const std::string observed = std::format("{} left the room.", name);
 
-    for (server_bot &bot : state.bots) {
+    for (server_bot &bot : bots()) {
         if (bot_in_room(bot.status) && bot.player_id != exclude_id) {
-            bot_push_entry(state, bot, bot_entry_kind::Observed,
+            bot_push_entry(bot, bot_entry_kind::Observed,
                            {.speaker = std::string_view{}, .text = observed});
         }
     }

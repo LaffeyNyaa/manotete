@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -37,7 +38,8 @@ struct layout_cache_entry {
 
 /// The live state of one text engine: the glyph cache and atlas, the queued
 /// background bakes and the layout cache.
-struct text_engine_state {
+class text_engine_state {
+  public:
     text_rasterizer rasterizer;
     text_atlas atlas;
     text_prebaker prebaker;
@@ -57,36 +59,40 @@ struct text_engine_state {
     std::size_t prebake_done = 0;
     std::uint64_t layout_clock = 0;
     bool atlas_full = false;
+
+    /// Builds the state a text engine owns: it reads the shared font set once
+    /// and starts the background glyph bakers.
+    /// @throws std::bad_alloc or std::runtime_error when the font set or atlas
+    /// cannot be created.
+    static text_engine_state make_text_engine_state(gpu::renderer &target);
+
+    /// Adds one baked glyph to the cache and the atlas: a glyph already held as
+    /// an invisible placeholder is replaced only by a visible bake, never the
+    /// other way round.
+    text_glyph &store_glyph(const baked_glyph &baked);
+
+    /// The same store for a glyph the caller is done with: the startup save
+    /// takes its texels by move instead of copying the whole bake into the
+    /// cache.
+    text_glyph &store_glyph(baked_glyph &&baked);
+
+    text_glyph &bake_glyph(font_face face, std::uint32_t codepoint);
+    text_glyph &bake_glyph_now(font_face face, std::uint32_t codepoint);
+    float advance_of(font_face face, std::uint32_t codepoint, float size);
+    [[nodiscard]] float natural_line_height(font_face face, float size) const;
+    void drain_glyphs(std::uint64_t budget_microseconds);
+    void queue_prebake();
+    void rebuild_atlas();
+
+    /// The layout of one text run under one style and box width, built on first
+    /// use and cached for later frames. The shared owner keeps the layout alive
+    /// even after a later lookup evicts its cache entry.
+    /// @throws std::bad_alloc when a container or string grows.
+    std::shared_ptr<const text_layout> get_layout(std::string_view text,
+                                                  const text_style &style,
+                                                  float width, bool wrap,
+                                                  bool ellipsis);
 };
-
-/// Builds the state a text engine owns: it reads the shared font set once and
-/// starts the background glyph bakers.
-text_engine_state make_text_engine_state(gpu::renderer &target);
-
-/// Adds one baked glyph to the cache and the atlas: a glyph already held as an
-/// invisible placeholder is replaced only by a visible bake, never the other
-/// way round.
-text_glyph &store_glyph(text_engine_state &state, const baked_glyph &baked);
-
-/// The same store for a glyph the caller is done with: the startup save takes
-/// its texels by move instead of copying the whole bake into the cache.
-text_glyph &store_glyph(text_engine_state &state, baked_glyph &&baked);
-
-text_glyph &bake_glyph(text_engine_state &state, font_face face,
-                       std::uint32_t codepoint);
-
-text_glyph &bake_glyph_now(text_engine_state &state, font_face face,
-                           std::uint32_t codepoint);
-
-float advance_of(text_engine_state &state, font_face face,
-                 std::uint32_t codepoint, float size);
-
-float natural_line_height(const text_engine_state &state, font_face face,
-                          float size);
-
-void drain_glyphs(text_engine_state &state, std::uint64_t budget_microseconds);
-void queue_prebake(text_engine_state &state);
-void rebuild_atlas(text_engine_state &state);
 } // namespace manotete::engine::ui::text_detail
 
 #endif // MANOTETE_ENGINE_UI_TEXT_ENGINE_STATE_H

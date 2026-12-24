@@ -22,45 +22,47 @@
 namespace manotete::game::script {
 namespace {
 namespace fs = std::filesystem;
-
-using engine::platform::file::native_path;
+using engine::platform::file::file_io;
 
 bool ensure_parent(const std::string &file_path) {
     std::error_code error;
-    fs::create_directories(native_path(file_path).parent_path(), error);
+
+    fs::create_directories(file_io::native_path(file_path).parent_path(),
+                           error);
+
     return !error;
 }
 
-/// Where a tree walk stands: the directory it scans and the relative prefix
-/// its entries carry. Bundled so the two paths cannot trade places.
 struct tree_walk {
     std::string directory;
     std::string base;
 };
+struct package_io {
+    static void collect_tree(const tree_walk &walk,
+                             std::vector<std::string> &out) {
+        for (const std::string &entry :
+             engine::platform::file::file_io::entries(
+                 walk.directory, "*",
+                 engine::platform::file::entry_filter::All)) {
+            const std::string child = engine::platform::file::join(
+                {.directory = walk.directory, .name = entry});
 
-/// Lists every file under the script's folder, depth first over the sorted
-/// entries, so the package layout is one deterministic tree.
-void collect_tree(const tree_walk &walk, std::vector<std::string> &out) {
-    for (const std::string &entry :
-         engine::platform::file::entries(walk.directory)) {
-        const std::string child = engine::platform::file::join(
-            {.directory = walk.directory, .name = entry});
+            std::string relative = walk.base;
 
-        std::string relative = walk.base;
+            if (!relative.empty()) {
+                relative += '/';
+            }
 
-        if (!relative.empty()) {
-            relative += '/';
-        }
+            relative += entry;
 
-        relative += entry;
-
-        if (engine::platform::file::is_directory(child)) {
-            collect_tree({.directory = child, .base = relative}, out);
-        } else {
-            out.push_back(std::move(relative));
+            if (engine::platform::file::file_io::is_directory(child)) {
+                collect_tree({.directory = child, .base = relative}, out);
+            } else {
+                out.push_back(std::move(relative));
+            }
         }
     }
-}
+};
 } // namespace
 
 package_result fail(std::string_view key) {
@@ -70,6 +72,9 @@ package_result fail(std::string_view key) {
 }
 
 /// Fills the single `{}` of a localized message with an entity name.
+/// @param key Borrowed lookup or localization key; caller keeps ownership.
+/// @param name Borrowed display or entity name; caller keeps ownership.
+/// @throws std::bad_alloc when allocating state or buffers.
 package_result fail_named(std::string_view key, const std::string &name) {
     package_result result;
     result.error = engine::i18n::format(key, name.c_str());
@@ -83,7 +88,8 @@ bool write_bytes(const std::string &path,
     }
 
     try {
-        engine::platform::file::write_atomic(path, bytes.data(), bytes.size());
+        engine::platform::file::file_io::write_atomic(path, bytes.data(),
+                                                      bytes.size());
     } catch (const std::exception &) {
         return false;
     }
@@ -91,16 +97,17 @@ bool write_bytes(const std::string &path,
     return true;
 }
 
-package_result export_script(const data::store &data,
-                             const data::script_document &script,
-                             const std::string &output_path) {
+package_result
+script_package_io::export_script(const data::store &data,
+                                 const data::script_document &script,
+                                 const std::string &output_path) {
     // The package is the script's own folder tree, snapshot sidecars included;
     // a receiving device then plays the script from its embedded snapshot
     // without importing anything into its own library.
     const std::string script_root = data.path("scripts/" + script.id);
 
     std::vector<std::string> relatives;
-    collect_tree({.directory = script_root, .base = ""}, relatives);
+    package_io::collect_tree({.directory = script_root, .base = ""}, relatives);
 
     bool has_document = false;
     std::vector<engine::platform::archive::entry> entries;
@@ -109,8 +116,9 @@ package_result export_script(const data::store &data,
         std::vector<std::uint8_t> bytes;
 
         try {
-            bytes = engine::platform::file::read(engine::platform::file::join(
-                {.directory = script_root, .name = relative}));
+            bytes = engine::platform::file::file_io::read(
+                engine::platform::file::join(
+                    {.directory = script_root, .name = relative}));
         } catch (const std::exception &) {
             return fail(engine::i18n::key::scriptErrorAsset);
         }
@@ -156,19 +164,20 @@ package_result export_script(const data::store &data,
         package_entries.push_back(std::move(entry));
     }
 
-    if (engine::platform::file::is_content_uri(output_path)) {
+    if (engine::platform::file::file_io::is_content_uri(output_path)) {
         const std::string temporary = engine::platform::file::join({
             .directory = data.user_dir(),
             .name = ".manotete_uri_write_" +
-                    engine::platform::file::random_token(16),
+                    engine::platform::file::file_io::random_token(16),
         });
 
         const bool written =
-            engine::platform::archive::write(temporary, package_entries) &&
-            engine::platform::file::copy_stream(
+            engine::platform::archive::archive_io::write(temporary,
+                                                         package_entries) &&
+            engine::platform::file::file_io::copy_stream(
                 {.source = temporary, .destination = output_path});
 
-        engine::platform::file::remove(temporary);
+        engine::platform::file::file_io::remove(temporary);
 
         if (!written) {
             return fail(engine::i18n::key::scriptErrorSave);
@@ -179,23 +188,24 @@ package_result export_script(const data::store &data,
         return result;
     }
 
-    const fs::path output = native_path(output_path);
+    const fs::path output = file_io::native_path(output_path);
     std::error_code error;
     fs::create_directories(output.parent_path(), error);
 
     // Staged next to the target and renamed over it, so an interrupted write
     // keeps the previous package instead of truncating it.
     const std::string temporary =
-        engine::platform::file::temp_path(output_path);
+        engine::platform::file::file_io::temp_path(output_path);
 
-    if (!engine::platform::archive::write(temporary, package_entries)) {
-        engine::platform::file::remove(temporary);
+    if (!engine::platform::archive::archive_io::write(temporary,
+                                                      package_entries)) {
+        engine::platform::file::file_io::remove(temporary);
         return fail(engine::i18n::key::scriptErrorSave);
     }
 
-    if (!engine::platform::file::rename(
+    if (!engine::platform::file::file_io::rename(
             {.source = temporary, .destination = output_path})) {
-        engine::platform::file::remove(temporary);
+        engine::platform::file::file_io::remove(temporary);
         return fail(engine::i18n::key::scriptErrorSave);
     }
 

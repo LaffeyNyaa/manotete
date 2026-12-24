@@ -6,21 +6,32 @@
 #include <cstdint>
 #include <deque>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
-#include <string_view>
+#include <unordered_map>
 #include <vector>
 
+#include "manotete/engine/core/bytes.h"
+#include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/online/chat.h"
 #include "manotete/engine/online/chat_client.h"
+#include "manotete/engine/platform/file.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
+#include "manotete/game/net/boot_digests.h"
 #include "manotete/game/net/bot_brain.h"
 #include "manotete/game/net/protocol.h"
+#include "manotete/game/net/protocol_wire.h"
+#include "manotete/game/net/script_host.h"
+#include "manotete/game/net/server_bots.h"
+#include "manotete/game/net/server_limits.h"
+#include "manotete/game/net/server_types.h"
+#include "manotete/game/net/session.h"
 #include "manotete/game/play/room.h"
 
 namespace manotete::game::net {
-struct server_state;
+class server_state;
 
 /// Computer players live in the id range between the ids the network hands to
 /// real peers and the room-owned presences, so one list never mixes them.
@@ -222,101 +233,22 @@ struct server_bot {
     std::array<std::uint8_t, hash_size> parsed_hash{};
 };
 
-// ---- Membership, owned by the bot membership sources. ----
-
-/// Adds one computer player from an admin's request and refuses with the
-/// given reason when the room cannot host it; the character claim mirrors a
-/// joining player's claim, and `resource_peer` is the admin that asked.
-void bot_add(server_state &state, const message_claim &claim,
-             std::uint32_t admin_peer);
-
-/// Removes one computer player, the way a kick does, and releases a unique
-/// role it was holding.
-void bot_remove(server_state &state, std::uint32_t player_id);
+/// What one attempt to deliver a bot's utterance ended as, so the caller can
+/// roll back a reply the pipeline refused instead of guessing from a bool.
+enum class bot_speak_outcome : std::uint8_t {
+    Delivered = 0,
+    NotPerceived,
+    Cooldown,
+    Blocked,
+};
 
 /// The ids of the computer players that can never finish syncing because the
 /// peer providing their character left. Only a bot still in `WaitingSync`
 /// depends on that provider; one that already joined holds everything it
 /// needs.
+/// @throws std::bad_alloc when collecting the ids allocates.
 std::vector<std::uint32_t> orphaned_bot_ids(const std::vector<server_bot> &bots,
                                             std::uint32_t provider_peer);
-
-/// Merges every bot into the room's player array of one room state.
-void bot_fill_room(const server_state &state, message_room_state &room);
-
-server_bot *bot_find(server_state &state, std::uint32_t player_id);
-
-void bot_announce(server_state &state, const server_bot &bot);
-
-/// Appends one entry to a bot's context and forwards it to the admin
-/// windows; notice texts carry a localization key.
-void bot_push_entry(server_state &state, server_bot &bot, bot_entry_kind kind,
-                    const bot_entry_speech &speech);
-
-/// Sends the whole bot list to one admin window that just asked for it.
-void bot_announce_list(server_state &state, std::uint32_t to_peer);
-
-/// Sends `count` conversation entries older than `before_ordinal` of one
-/// bot, oldest first, to one admin window. The room may have trimmed the
-/// oldest folded entries, so a range below the retained window yields an
-/// empty page instead of replaying lines the window already has.
-void bot_send_history(server_state &state, std::uint32_t to_peer,
-                      const message_bot_request &request);
-
-/// Advances the bots: admits them once their resources arrive, drives the
-/// brains and keeps the rooms they hold in step.
-void bot_update(server_state &state);
-
-/// Lets every bot that can hear an accepted utterance keep it in context and,
-/// where the room's rules allow it, schedules an earlier call; bots standing
-/// in the speaker's scene answer one utterance one at a time, and the speaker
-/// itself schedules its own next round from its own utterance, so a longer
-/// thought continues over consecutive one-sentence replies. A scheduled
-/// answer waits for the utterance's real audio to drain, tracked through its
-/// `utterance`; zero means the pipeline published no voice and the answer
-/// follows the old immediate path. The heartbeat reset in the brain update
-/// deliberately runs before the finish that reaches here, so that
-/// self-scheduling can only shorten the fresh heartbeat.
-void bot_hear_chat(server_state &state, const chat_source &source,
-                   std::string_view speaker_name, std::string_view text,
-                   std::uint32_t utterance);
-
-/// Feeds one host-wide broadcast to every bot in the room the way a heard
-/// utterance is kept, and lets one bot per scene answer it; a broadcast has
-/// no speaker and no scene, so every standing bot hears it no matter where
-/// it stands, and the answering bot's call is scheduled only after the
-/// cooldown the broadcast opened.
-void bot_hear_broadcast(server_state &state, std::string_view text);
-
-/// Keeps one script line in every standing bot's context as a heard line,
-/// because a playback hides the room's own dialogue but the story is still what
-/// happens; the bots stay silent while it runs.
-void bot_hear_script_line(server_state &state, std::string_view name,
-                          std::string_view text);
-
-/// Lets every bot's heartbeat continue after a playback, so the room does not
-/// get a burst of calls the moment the script ends.
-void bot_resume_script(server_state &state);
-
-/// Keeps one room event the bot did not hear but would see: a player or bot
-/// moving between scenes, entering the room or leaving it. Bots standing in
-/// the scene the mover left or entered keep the move; a join or a leave is
-/// room-wide knowledge, so every standing bot keeps it.
-void bot_observe_move(server_state &state, std::uint32_t mover_id,
-                      std::string_view mover_name, std::int32_t from_scene,
-                      std::int32_t to_scene);
-
-/// Keeps one player joining the room in every standing bot's context; the
-/// joining bot stays out through `exclude_id`, which names nobody when a
-/// peer enters.
-void bot_observe_join(server_state &state, std::string_view name,
-                      std::uint32_t exclude_id = 0);
-
-/// Keeps one player leaving the room in every standing bot's context; the
-/// leaving bot stays out through `exclude_id`, which names nobody when a
-/// peer leaves.
-void bot_observe_leave(server_state &state, std::string_view name,
-                       std::uint32_t exclude_id = 0);
 
 /// Whether a voice from `from` reaches `to`, the same positional rule the room
 /// applies when it shows an utterance: the same scene always hears one, a
@@ -330,15 +262,6 @@ bool bot_scenes_audible(const data::map &map, std::int32_t from,
 /// status still reads `Thinking`; `WaitingSync` has not entered yet and
 /// `Removed` has left.
 bool bot_in_room(bot_status status);
-
-/// What one attempt to deliver a bot's utterance ended as, so the caller can
-/// roll back a reply the pipeline refused instead of guessing from a bool.
-enum class bot_speak_outcome : std::uint8_t {
-    Delivered = 0,
-    NotPerceived,
-    Cooldown,
-    Blocked,
-};
 
 /// The character preset at `index`, or null when the bot's character holds no
 /// such preset. The reply's own rendering and the utterance resolve through
@@ -368,20 +291,6 @@ bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
                             std::uint32_t *published_utterance = nullptr,
                             std::optional<std::size_t> preset_index = {});
 
-/// Applies one bot's deferred room actions on the server tick: the waits on
-/// the audio the bot owes silence to resolve once their streams drained and
-/// reschedule the next call from there, and the move a reply asked for
-/// applies once its utterance's audio has really finished playing.
-void bot_speech_update(server_state &state, server_bot &bot);
-
-/// Moves a bot to one scene after validating adjacency the way a peer's move
-/// is validated.
-void bot_move(server_state &state, server_bot &bot, std::int32_t scene);
-
-/// Switches a bot's expression after validating the index.
-void bot_set_expression(server_state &state, server_bot &bot,
-                        std::uint32_t index);
-
 /// Whether at least one listener standing in one of `listener_scenes` can
 /// perceive an utterance from `scene`: listeners in the speaker's own scene
 /// always read it, while never-synthesized speech reaches nobody elsewhere and
@@ -397,15 +306,66 @@ bool bot_utterance_perceived(
 /// Rebuilds one bot's brain after its character data arrived, so the persona,
 /// the expression list and a held role's history are known before the first
 /// call.
-void bot_brain_prepare(server_bot &bot);
 
-/// Drives one bot's brain on the server thread: starts a model call when its
-/// schedule is due, collects a finished call, keeps the statistics current
-/// and applies the actions the tools asked for.
-void bot_brain_update(server_state &state, server_bot &bot);
+/// Lifecycle and identity operations owned by the computer-player state.
+class server_bot_ops {
+  public:
+    static void bot_brain_prepare(server_bot &bot);
+    static void bot_brain_detach(server_bot &bot);
+    static void bot_fold_entries(server_bot &bot);
+    static void bot_cap_unfolded(server_bot &bot);
+    static void bot_reset_voice_wait(server_bot &bot);
+    static void bot_refresh_identity(server_bot &bot);
+};
 
-/// Shuts one bot's brain down before the bot leaves the room.
-void bot_brain_detach(server_bot &bot);
+/// The computer players and their model calls of a serving room.
+class server_bots {
+  public:
+    server_bots();
+    ~server_bots();
+    server_bots(const server_bots &) = delete;
+    server_bots &operator=(const server_bots &) = delete;
+    server_bots(server_bots &&) = delete;
+    server_bots &operator=(server_bots &&) = delete;
+
+    std::vector<server_bot> &bots();
+    [[nodiscard]] const std::vector<server_bot> &bots() const;
+
+    std::uint32_t &next_bot_id();
+    [[nodiscard]] const std::uint32_t &next_bot_id() const;
+
+    /// The online chat model the room's brains call; empty when the room runs
+    /// without computer players.
+    std::string &bots_provider();
+
+    [[nodiscard]] const std::string &bots_provider() const;
+
+    std::string &bots_model();
+    [[nodiscard]] const std::string &bots_model() const;
+
+    std::string &bots_key();
+    [[nodiscard]] const std::string &bots_key() const;
+
+    /// One worker pool for the bots' model calls; the brains submit and poll
+    /// their own completion slots.
+    std::unique_ptr<engine::core::task_pool> &bot_tasks();
+
+    [[nodiscard]] const std::unique_ptr<engine::core::task_pool> &
+    bot_tasks() const;
+
+    /// Bot-published host files hashed on a worker; the server thread registers
+    /// them in batch order before the next admission pass.
+    std::mutex &bot_publish_mutex();
+
+    [[nodiscard]] const std::mutex &bot_publish_mutex() const;
+
+    std::deque<bot_publish_batch> &bot_publish_done();
+    [[nodiscard]] const std::deque<bot_publish_batch> &bot_publish_done() const;
+
+  private:
+    struct impl;
+    std::unique_ptr<impl> impl_;
+};
 } // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_SERVER_BOTS_H

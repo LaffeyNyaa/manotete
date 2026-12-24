@@ -19,7 +19,6 @@
 
 namespace {
 using manotete::engine::core::sha256;
-using manotete::engine::core::sha256_file;
 using manotete::engine::core::sha256_from_hex;
 using manotete::engine::core::sha256_hex;
 
@@ -89,7 +88,7 @@ TEST_CASE("sha256 matches FIPS 180-2 and keeps its hex format", "[sha256]") {
             stream << "abc";
         }
 
-        REQUIRE(sha256_file(path) == sha256("abc", 3));
+        REQUIRE(sha256::sha256_file(path) == sha256("abc", 3));
 
         const std::string text(200000, 'x');
 
@@ -102,10 +101,11 @@ TEST_CASE("sha256 matches FIPS 180-2 and keeps its hex format", "[sha256]") {
             stream << text;
         }
 
-        REQUIRE(sha256_file(path) == sha256(text.data(), text.size()));
+        REQUIRE(sha256::sha256_file(path) == sha256(text.data(), text.size()));
 
         REQUIRE_THROWS_MATCHES(
-            sha256_file(temp.path() + "/missing.bin"), std::runtime_error,
+            sha256::sha256_file(temp.path() + "/missing.bin"),
+            std::runtime_error,
             Catch::Matchers::MessageMatches(
                 Catch::Matchers::StartsWith("failed to open")));
     }

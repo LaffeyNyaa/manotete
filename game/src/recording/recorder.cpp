@@ -23,7 +23,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/platform/file.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/net/session.h"
@@ -93,7 +93,7 @@ struct prune_job {
 } // namespace
 
 struct recorder::impl {
-    impl(core::state &game, net::session &session_data)
+    impl(core::game &game, net::session &session_data)
         : session(&session_data), start_ticks(SDL_GetTicks()) {
         const std::int64_t wall_ms = wall_clock_ms();
 
@@ -112,14 +112,19 @@ struct recorder::impl {
     /// before any asset is copied. Claiming the directory is the atomic step:
     /// a second window that started this same millisecond takes the next
     /// counter instead of writing into the recording made here.
-    void claim_directory(core::state &game, const net::session &session_data,
+    /// @param game Running game supplying the user data directory.
+    /// @param session_data Session whose room and map name the manifest
+    /// records.
+    /// @param wall_ms Wall-clock timestamp of the recording start.
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
+    void claim_directory(core::game &game, const net::session &session_data,
                          std::int64_t wall_ms) {
-        const std::string root = recordings_root(game.data->user_dir());
+        const std::string root = recordings_root(game.data()->user_dir());
 
         const std::string base = recording_name(
             {
-                .room = session_data.room_name,
-                .map = session_data.map_name,
+                .room = session_data.room().room_name,
+                .map = session_data.room().map_name,
             },
             wall_ms);
 
@@ -129,7 +134,7 @@ struct recorder::impl {
             // A disk that will not make a directory must still not let this
             // session write into a recording another window just claimed, so
             // the fallback carries a token rather than the next counter.
-            name = base + "." + std::string(file::random_token(8));
+            name = base + "." + std::string(file::file_io::random_token(8));
             report_failure(localized(keys::errFileOperation));
         }
 
@@ -138,23 +143,25 @@ struct recorder::impl {
         events_path =
             file::join({.directory = recording_directory, .name = events_name});
 
-        file::make_dir_exclusive(file::join(
+        file::file_io::make_dir_exclusive(file::join(
             {.directory = recording_directory, .name = assets_name}));
 
-        file::make_dir_exclusive(file::join(
+        file::file_io::make_dir_exclusive(file::join(
             {.directory = recording_directory, .name = voices_name}));
 
         meta = manifest{};
         meta.format_version = format_version;
         meta.protocol_version = static_cast<int>(net::protocol_version);
         meta.name = name;
-        meta.room_name = session_data.room_name;
+        meta.room_name = session_data.room().room_name;
         meta.start_ms = wall_ms;
-        meta.voice_synthesis = session_data.voice_synthesis;
+        meta.voice_synthesis = session_data.room().voice_synthesis;
     }
 
     /// Writes the map definition, the empty event journal and the manifest;
     /// the returned assets wait for the journal before their copies start.
+    /// @param session_data Session state being initialized or restored.
+    /// @throws std::bad_alloc when allocating state or buffers.
     map_assets record_map(const net::session &session_data) {
         std::string error;
 
@@ -164,17 +171,17 @@ struct recorder::impl {
         meta.map_name = recorded_map.definition.name;
         meta.thumbnail = recorded_map.definition.thumbnail;
 
-        if (!write_map_definition(recording_directory, recorded_map.definition,
-                                  error)) {
+        if (!definition::write_map_definition(recording_directory,
+                                              recorded_map.definition, error)) {
             report_failure(error.empty() ? localized(keys::packageErrorSave)
                                          : error);
         }
 
-        if (!append_events(events_path, {})) {
+        if (!journal_io::append_events(events_path, {})) {
             report_failure(localized(keys::errSaveFailed));
         }
 
-        if (!write_manifest(recording_directory, meta, error)) {
+        if (!manifest_io::write_manifest(recording_directory, meta, error)) {
             report_failure(error.empty() ? localized(keys::packageErrorSave)
                                          : error);
         }
@@ -186,6 +193,7 @@ struct recorder::impl {
     /// tells another window's sweeps that this directory is being written
     /// right now; its first beat goes out with the other startup writes, and
     /// until it lands the fresh journal timestamp is what keeps a sweep away.
+    /// @throws std::bad_alloc when allocating state or buffers.
     void start_journal() {
         journal_setup setup;
         setup.directory = recording_directory;
@@ -213,14 +221,15 @@ struct recorder::impl {
             [opening]() noexcept { write_activity_lock(*opening); });
     }
 
-    /// Hands the map's copied assets to the workers.
+    /// @param recorded_map Read-only map_assets borrowed for the call.
     void prime_assets(const map_assets &recorded_map) const {
         queue_assets(recorded_map.copies);
     }
 
     /// Records every character already in the room when capture starts.
+    /// @param session_data Session state being initialized or restored.
     void seed_character(const net::session &session_data) {
-        for (const play::player &member : session_data.players) {
+        for (const play::player &member : session_data.room().players) {
             record_character(member);
         }
     }
@@ -245,13 +254,13 @@ struct recorder::impl {
     /// use before the first broadcast change arrives.
     void seed_music() {
         if (session == nullptr ||
-            session->global_music_index == net::no_music_index) {
+            session->room().global_music_index == net::no_music_index) {
             return;
         }
 
         event value;
         value.kind = event_kind::Music;
-        value.music.index = session->global_music_index;
+        value.music.index = session->room().global_music_index;
 
         const std::uint32_t index = value.music.index;
         journal->push_seed(std::move(value));
@@ -275,7 +284,7 @@ struct recorder::impl {
             return;
         }
 
-        for (const play::player &member : session->players) {
+        for (const play::player &member : session->room().players) {
             record_character(member);
         }
     }
@@ -306,6 +315,8 @@ struct recorder::impl {
     /// A broadcast has no speaker and no scene of its own, so the event keeps
     /// the chat defaults `speaker = 0` and an absent scene, which the journal
     /// writes as its contract -1, and only fills the text.
+    /// @param broadcast Read-only net::message_broadcast borrowed for the call.
+    /// @throws std::bad_alloc when allocating, formatting or logging.
     void capture_broadcast(const net::message_broadcast &broadcast) {
         if (finishing_flag.load(std::memory_order_acquire)) {
             return;
@@ -493,6 +504,9 @@ struct recorder::impl {
     /// Queues one script asset under its room-relative name, once per
     /// recording: consecutive lines often restage the same background or cast,
     /// and the package needs one copy of each file.
+    /// @param rel Relative path inside the package tree.
+    /// @param source Read-only std::string borrowed for the call.
+    /// @throws std::bad_alloc when allocating state or buffers.
     void queue_script_asset(const std::string &rel, const std::string &source) {
         if (rel.empty() || source.empty() ||
             !recorded_script_assets.insert(rel).second) {
@@ -511,7 +525,7 @@ struct recorder::impl {
 
         const std::uint64_t now = SDL_GetTicks();
 
-        if (activity_beat_due(lock, now)) {
+        if (activity_ops::activity_beat_due(lock, now)) {
             auto beat = std::make_shared<activity_claim>(lock);
             journal->submit([beat]() noexcept { write_activity_lock(*beat); });
         }
@@ -601,14 +615,16 @@ struct recorder::impl {
     }
 
     void run_voice(const voice_job &job) const {
-        const std::string path = voice_path(recording_directory, job.file);
+        const std::string path =
+            definition::voice_path(recording_directory, job.file);
 
         try {
-            const engine::media::clip decoded = engine::media::from_pcm16(
-                job.samples.data(), job.samples.size(),
-                static_cast<int>(job.sample_rate));
+            const engine::media::clip decoded =
+                engine::media::audio::from_pcm16(
+                    job.samples.data(), job.samples.size(),
+                    static_cast<int>(job.sample_rate));
 
-            engine::media::encode_ogg_mono(
+            engine::media::audio::encode_ogg_mono(
                 path,
                 {
                     .samples = decoded.samples,
@@ -656,7 +672,7 @@ struct recorder::impl {
     std::unique_ptr<recorder_detail::capture_journal> journal;
 };
 
-recorder::recorder(core::state &game, net::session &session)
+recorder::recorder(core::game &game, net::session &session)
     : impl_(std::make_unique<impl>(game, session)) {}
 
 recorder::~recorder() {
@@ -710,75 +726,4 @@ void recorder::finish() { impl_->finish(); }
 bool recorder::finished() const { return impl_->finished(); }
 bool recorder::failed() const { return impl_->failed(); }
 const std::string &recorder::directory() const { return impl_->directory(); }
-
-void start_recording(core::state &game) {
-    if (game.recorder != nullptr || game.session == nullptr) {
-        return;
-    }
-
-    if (game.session->current_stage != net::stage::Playing) {
-        return;
-    }
-
-    try {
-        auto created = std::make_unique<recorder>(game, *game.session);
-
-        if (!created->failed()) {
-            engine::core::log_info(keys::logRecordingStarted,
-                                   created->directory().c_str());
-        }
-
-        game.recorder = std::move(created);
-    } catch (const std::exception &error) {
-        engine::core::log_error(keys::logRecordingFailed, error.what());
-    } catch (...) {
-        const std::string reason = localized(keys::logUnexpectedErrorUnknown);
-        engine::core::log_error(keys::logRecordingFailed, reason.c_str());
-    }
-}
-
-void finish_recording(core::state &game) {
-    if (game.recorder != nullptr) {
-        game.recorder->finish();
-    }
-}
-
-void update_recording(core::state &game) {
-    if (game.recorder == nullptr) {
-        return;
-    }
-
-    game.recorder->update();
-
-    if (!game.recorder->finished()) {
-        return;
-    }
-
-    const std::string directory = game.recorder->directory();
-    game.recorder.reset();
-
-    const std::string root = recordings_root(game.data->user_dir());
-
-    if (game.tasks != nullptr) {
-        auto job = std::make_shared<prune_job>();
-        job->root = root;
-        job->keep_directory = directory;
-
-        game.tasks->submit({
-            .work =
-                [job] {
-                    try {
-                        prune_recordings(job->root, job->keep_directory);
-                    } catch (const std::exception &error) {
-                        engine::core::log_warning(keys::logRecordingFailed,
-                                                  error.what());
-                    } catch (...) {
-                        engine::core::log_warning(
-                            keys::logUnexpectedErrorUnknown);
-                    }
-                },
-            .discard = {},
-        });
-    }
-}
 } // namespace manotete::game::recording

@@ -24,50 +24,9 @@
 
 namespace manotete::game::net {
 namespace {
-/// The heartbeat a round that only steps aside waits for, so it does not
-/// immediately spend another call; a delivered utterance can still pull it
-/// earlier through `next_call_ticks`.
 constexpr std::uint64_t bot_noop_interval_ms = 30000;
-
-/// Provider error texts can carry a whole response body; the log line keeps a
-/// bounded excerpt.
 constexpr std::size_t bot_error_log_limit = 200;
 
-/// Records one finished call's token accounting; the occupancy is the prompt
-/// size the provider will charge for again on the next call, falling back to
-/// the total when the provider reports no prompt field, and the cache share
-/// stays zero when the provider never reports cached tokens.
-void bot_record_usage(server_bot &bot,
-                      const engine::online::chat_usage &usage) {
-    bot.context_tokens =
-        usage.prompt_tokens != 0 ? usage.prompt_tokens : usage.total_tokens;
-
-    bot.cache_permille =
-        usage.has_cached_tokens
-            ? static_cast<std::uint32_t>(
-                  static_cast<std::uint64_t>(usage.cached_tokens) * 1000U /
-                  std::max<std::uint32_t>(usage.prompt_tokens, 1U))
-            : 0U;
-}
-
-/// Releases the parts of a consumed call the game never reads again: the
-/// provider's thinking alone can fill the whole thinking budget, and the
-/// answer, the tool calls and the failure text would otherwise stay alive in
-/// the shared slot until the worker pool's drain collects the finished job.
-void bot_release_call_result(bot_call_result &result) {
-    std::string{}.swap(result.result.content);
-    std::string{}.swap(result.result.reasoning);
-    std::string{}.swap(result.result.finish_reason);
-
-    std::vector<engine::online::chat_tool_call>{}.swap(
-        result.result.tool_calls);
-
-    std::string{}.swap(result.error);
-}
-
-/// The localized display text of one tool call in the admin window; the
-/// model-facing tool messages keep their English results, so the window's
-/// language never leaks into the model's transcript.
 std::string bot_call_display_text(const engine::online::chat_tool_call &call) {
     namespace key = engine::i18n::key;
     using engine::i18n::tr;
@@ -116,9 +75,6 @@ std::string bot_call_display_text(const engine::online::chat_tool_call &call) {
     return engine::i18n::format(key::botsToolCallUnknown, call.name.c_str());
 }
 
-/// The localized display text of one tool result in the admin window;
-/// `index` runs parallel to the call's `results`, and a mismatch yields an
-/// empty line instead of a read past the parallel vectors.
 std::string bot_result_display_text(const bot_action &action,
                                     std::size_t index) {
     namespace key = engine::i18n::key;
@@ -202,36 +158,107 @@ std::string bot_result_display_text(const bot_action &action,
     return action.results.at(index);
 }
 
-/// Folds the context the previous call may have left unfolded and appends the
-/// answer as the assistant message it already was, so the provider transcript
-/// keeps the same order the provider produced. `reply_text` is the line the
-/// room actually spoke rather than whatever the model first wrote, because a
-/// transcript that remembered an utterance nobody heard would have the bot
-/// answer itself.
-std::size_t bot_open_reply(server_bot &bot, const bot_call_result &result,
-                           std::string_view reply_text) {
-    bot_fold_entries(bot);
+void bot_log_call_failure(const server_bot &bot, std::string_view error) {
+    const std::string detail(bot_utf8_prefix(error, bot_error_log_limit));
 
-    const std::size_t assistant_index = bot.messages.size();
-
-    engine::online::chat_message assistant;
-    assistant.role = "assistant";
-    assistant.content = reply_text;
-    assistant.tool_calls = result.result.tool_calls;
-
-    bot.messages.push_back(std::move(assistant));
-
-    return assistant_index;
+    engine::core::log::write(
+        engine::core::log_level::Warning,
+        engine::i18n::format(engine::i18n::key::logBotsCallFailed,
+                             bot.character_name.c_str(), detail.c_str()));
 }
 
-/// Appends the provider messages and the admin-window entries one reply
-/// produced: the tool traffic in call order, then one line per outcome, then
-/// the line the room spoke when there was one. The entries folded away below
-/// are already in `messages`, so the next fold must not add them twice.
-void bot_append_tool_traffic(server_state &state, server_bot &bot,
-                             const bot_call_result &result,
-                             const bot_action &action,
-                             std::string_view reply_text) {
+struct server_bot_brain_reply_io {
+    static void bot_record_usage(server_bot &bot,
+                                 const engine::online::chat_usage &usage) {
+        bot.context_tokens =
+            usage.prompt_tokens != 0 ? usage.prompt_tokens : usage.total_tokens;
+
+        bot.cache_permille =
+            usage.has_cached_tokens
+                ? static_cast<std::uint32_t>(
+                      static_cast<std::uint64_t>(usage.cached_tokens) * 1000U /
+                      std::max<std::uint32_t>(usage.prompt_tokens, 1U))
+                : 0U;
+    }
+
+    static void bot_release_call_result(bot_call_result &result) {
+        std::string{}.swap(result.result.content);
+        std::string{}.swap(result.result.reasoning);
+        std::string{}.swap(result.result.finish_reason);
+
+        std::vector<engine::online::chat_tool_call>{}.swap(
+            result.result.tool_calls);
+
+        std::string{}.swap(result.error);
+    }
+
+    static std::size_t bot_open_reply(server_bot &bot,
+                                      const bot_call_result &result,
+                                      std::string_view reply_text) {
+        server_bot_ops::bot_fold_entries(bot);
+
+        const std::size_t assistant_index = bot.messages.size();
+
+        engine::online::chat_message assistant;
+        assistant.role = "assistant";
+        assistant.content = reply_text;
+        assistant.tool_calls = result.result.tool_calls;
+
+        bot.messages.push_back(std::move(assistant));
+
+        return assistant_index;
+    }
+
+    static void bot_drop_refused_reply(server_bot &bot,
+                                       std::size_t assistant_index) {
+        if (bot.messages.at(assistant_index).tool_calls.empty()) {
+            bot.messages.erase(bot.messages.begin() +
+                               static_cast<long>(assistant_index));
+        } else {
+            bot.messages.at(assistant_index).content.clear();
+        }
+
+        if (!bot.context.empty() &&
+            bot.context.back().kind == bot_entry_kind::Reply) {
+            bot.context.pop_back();
+        }
+    }
+
+    static void bot_note_compression_failure(server_bot &bot) {
+        ++bot.compression_failures;
+
+        if (bot.compression_failures < 2) {
+            return;
+        }
+
+        engine::online::chat_message system;
+        system.role = "system";
+
+        system.content =
+            bot_system_prompt(bot.character_name, bot.persona,
+                              bot.character.gender, bot.background);
+
+        bot.messages.clear();
+        bot.messages.push_back(std::move(system));
+
+        // The watermark stays where the last fold left it: the lines the bot
+        // experienced while the compression call ran are still unfolded, and
+        // the next fold must hand them to the rebuilt transcript instead of
+        // skipping them.
+        bot.context_tokens = 0;
+
+        bot.compression_failures = 0;
+
+        engine::core::log_warning(engine::i18n::key::logBotsContextDiscarded,
+                                  bot.character_name);
+    }
+};
+} // namespace
+
+void server_state::bot_append_tool_traffic(server_bot &bot,
+                                           const bot_call_result &result,
+                                           const bot_action &action,
+                                           std::string_view reply_text) {
     for (std::size_t index = 0; index < result.result.tool_calls.size() &&
                                 index < action.results.size();
          ++index) {
@@ -245,7 +272,7 @@ void bot_append_tool_traffic(server_state &state, server_bot &bot,
 
         bot.messages.push_back(std::move(tool_message));
 
-        bot_push_entry(state, bot, bot_entry_kind::ToolCall,
+        bot_push_entry(bot, bot_entry_kind::ToolCall,
                        {
                            .speaker = std::string_view{},
                            .text = bot_call_display_text(call),
@@ -257,53 +284,19 @@ void bot_append_tool_traffic(server_state &state, server_bot &bot,
                                      ? bot_result_display_text(action, index)
                                      : action.results.at(index);
 
-        bot_push_entry(state, bot, bot_entry_kind::ToolResult,
+        bot_push_entry(bot, bot_entry_kind::ToolResult,
                        {.speaker = std::string_view{}, .text = text});
     }
 
     if (!reply_text.empty()) {
-        bot_push_entry(state, bot, bot_entry_kind::Reply,
+        bot_push_entry(bot, bot_entry_kind::Reply,
                        {.speaker = bot.character_name, .text = reply_text});
     }
 }
 
-/// Drops the utterance a reply carried when the room refused to speak it: the
-/// provider transcript must not keep a line nobody heard, but the tool calls of
-/// the same round did apply, so a reply with calls keeps them and loses only
-/// the rejected content while a bare utterance disappears whole.
-void bot_drop_refused_reply(server_bot &bot, std::size_t assistant_index) {
-    if (bot.messages.at(assistant_index).tool_calls.empty()) {
-        bot.messages.erase(bot.messages.begin() +
-                           static_cast<long>(assistant_index));
-    } else {
-        bot.messages.at(assistant_index).content.clear();
-    }
-
-    if (!bot.context.empty() &&
-        bot.context.back().kind == bot_entry_kind::Reply) {
-        bot.context.pop_back();
-    }
-}
-
-/// Appends the provider messages one normal call produced, reports the same
-/// traffic to the admin windows, and applies the room actions: the tone and
-/// the expression switch land at once, the utterance publishes before
-/// anything else moves, and a move the reply asked for defers until the
-/// utterance's audio has really finished playing, so a walk never cuts the
-/// speech off. A reply the scene's cooldown refuses leaves neither its content
-/// nor its Reply entry behind, while the round's tools still apply. A reply the
-/// room's moderation refuses undoes the same way and additionally leaves a
-/// notice the fold turns into a user line, because nothing reached the room
-/// and the transcript must not make the model believe it spoke.
-///
-/// The reply's text is settled before a single message or entry is written,
-/// because what the transcript keeps must be what the room broadcast: a model
-/// that published its own reasoning loses that dump first, a preset the reply
-/// chose replaces the text beside it, and a body the fixed-length chat field
-/// cannot carry whole is refused instead of reaching the clients split.
-void bot_finish_normal(server_state &state, server_bot &bot,
-                       bot_call_result &result, std::uint64_t now) {
-    const data::map *map_ptr = server_map(state);
+void server_state::bot_finish_normal(server_bot &bot, bot_call_result &result,
+                                     std::uint64_t now) {
+    const data::map *map_ptr = server_map();
     const data::map no_map;
     const data::map &map_data = map_ptr != nullptr ? *map_ptr : no_map;
 
@@ -346,9 +339,9 @@ void bot_finish_normal(server_state &state, server_bot &bot,
     }
 
     const std::size_t assistant_index =
-        bot_open_reply(bot, result, action.speech);
+        server_bot_brain_reply_io::bot_open_reply(bot, result, action.speech);
 
-    bot_append_tool_traffic(state, bot, result, action, action.speech);
+    bot_append_tool_traffic(bot, result, action, action.speech);
 
     bot.folded_ordinal = bot.next_ordinal - 1;
 
@@ -357,20 +350,20 @@ void bot_finish_normal(server_state &state, server_bot &bot,
     }
 
     if (action.expression) {
-        bot_set_expression(state, bot, action.expression_index);
+        bot_set_expression(bot, action.expression_index);
     }
 
     bot_speak_outcome outcome = bot_speak_outcome::Delivered;
     std::uint32_t published_utterance = 0;
 
     if (action.speak) {
-        outcome = bot_speak(state, bot, action.speech, &published_utterance,
+        outcome = bot_speak(bot, action.speech, &published_utterance,
                             speech.preset_index);
     }
 
     if (outcome == bot_speak_outcome::Cooldown ||
         outcome == bot_speak_outcome::Blocked) {
-        bot_drop_refused_reply(bot, assistant_index);
+        server_bot_brain_reply_io::bot_drop_refused_reply(bot, assistant_index);
     }
 
     // Only the moderation refusal is reported: the cooldown says nothing to
@@ -378,7 +371,7 @@ void bot_finish_normal(server_state &state, server_bot &bot,
     // so the model can say something else instead of repeating it.
     if (outcome == bot_speak_outcome::Blocked) {
         bot_push_entry(
-            state, bot, bot_entry_kind::Notice,
+            bot, bot_entry_kind::Notice,
             {.speaker = std::string_view{}, .text = bots_notice_refused});
     }
 
@@ -393,59 +386,13 @@ void bot_finish_normal(server_state &state, server_bot &bot,
             outcome == bot_speak_outcome::Delivered ? published_utterance : 0;
     }
 
-    bot_record_usage(bot, result.result.usage);
+    server_bot_brain_reply_io::bot_record_usage(bot, result.result.usage);
 
-    bot_release_call_result(result);
+    server_bot_brain_reply_io::bot_release_call_result(result);
 }
 
-/// Counts one compression that produced nothing usable. Two in a row mean the
-/// conversation can no longer be summarized, so it is dropped instead of
-/// paying for another full-size prompt every heartbeat: the transcript returns
-/// to the bare system prompt and the stale occupancy is cleared too, while the
-/// entries the bot experienced meanwhile stay unfolded for the next fold.
-void bot_note_compression_failure(server_bot &bot) {
-    ++bot.compression_failures;
-
-    if (bot.compression_failures < 2) {
-        return;
-    }
-
-    engine::online::chat_message system;
-    system.role = "system";
-
-    system.content = bot_system_prompt(bot.character_name, bot.persona,
-                                       bot.character.gender, bot.background);
-
-    bot.messages.clear();
-    bot.messages.push_back(std::move(system));
-
-    // The watermark stays where the last fold left it: the lines the bot
-    // experienced while the compression call ran are still unfolded, and the
-    // next fold must hand them to the rebuilt transcript instead of skipping
-    // them.
-    bot.context_tokens = 0;
-
-    bot.compression_failures = 0;
-
-    engine::core::log_warning(engine::i18n::key::logBotsContextDiscarded,
-                              bot.character_name);
-}
-
-/// Replaces the transcript with the fresh system prompt, the summary and the
-/// last whole turn, so the provider prefix starts small again; the summary
-/// request went out before the replacement, so it saw the whole conversation.
-///
-/// The summary is scrubbed of thinking markers and must stay non-empty and
-/// valid UTF-8, because the provider's encoder throws on a broken body and a
-/// summary of nothing would silently erase the conversation; a compression
-/// yielding nothing usable keeps the transcript and counts as a failure.
-///
-/// The cut keeps the transcript from its last `user` message on, because an
-/// assistant message carrying tool calls and its tool results must travel
-/// together and a fixed trailing count can start inside that group; without
-/// any user message only the system prompt and the summary survive.
-void bot_finish_compression(server_state &state, server_bot &bot,
-                            bot_call_result &result) {
+void server_state::bot_finish_compression(server_bot &bot,
+                                          bot_call_result &result) {
     const bot_content_cleaning cleaning =
         bot_sanitize_content(result.result.content);
 
@@ -453,8 +400,8 @@ void bot_finish_compression(server_state &state, server_bot &bot,
         engine::core::log_warning(engine::i18n::key::logBotsCompressionEmpty,
                                   bot.character_name);
 
-        bot_note_compression_failure(bot);
-        bot_release_call_result(result);
+        server_bot_brain_reply_io::bot_note_compression_failure(bot);
+        server_bot_brain_reply_io::bot_release_call_result(result);
         return;
     }
 
@@ -489,7 +436,7 @@ void bot_finish_compression(server_state &state, server_bot &bot,
                       old.end(), std::back_inserter(bot.messages));
 
     bot_push_entry(
-        state, bot, bot_entry_kind::Notice,
+        bot, bot_entry_kind::Notice,
         {.speaker = std::string_view{}, .text = bots_notice_compressed});
 
     // The compression notice stays admin-window-only: the fold skips notices
@@ -509,22 +456,10 @@ void bot_finish_compression(server_state &state, server_bot &bot,
 
     bot.cache_permille = 0;
 
-    bot_release_call_result(result);
-}
-
-/// Reports one failed call once; the next attempt waits for the heartbeat,
-/// so a provider outage cannot storm it with retries.
-void bot_log_call_failure(const server_bot &bot, std::string_view error) {
-    const std::string detail(bot_utf8_prefix(error, bot_error_log_limit));
-
-    engine::core::log_write(
-        engine::core::log_level::Warning,
-        engine::i18n::format(engine::i18n::key::logBotsCallFailed,
-                             bot.character_name.c_str(), detail.c_str()));
-}
+    server_bot_brain_reply_io::bot_release_call_result(result);
 } // namespace
 
-void bot_collect_call(server_state &state, server_bot &bot, std::uint64_t now) {
+void server_state::bot_collect_call(server_bot &bot, std::uint64_t now) {
     if (bot.pending == nullptr || !bot.pending->done.load()) {
         return;
     }
@@ -536,7 +471,7 @@ void bot_collect_call(server_state &state, server_bot &bot, std::uint64_t now) {
 
     // Every wait and deferred move belonged to the reply this finished call
     // answers; the finish itself schedules the next round again.
-    bot_reset_voice_wait(bot);
+    server_bot_ops::bot_reset_voice_wait(bot);
 
     const bool failed = finished->failed;
     const bool compression = finished->compression;
@@ -555,36 +490,36 @@ void bot_collect_call(server_state &state, server_bot &bot, std::uint64_t now) {
         if (compression) {
             // A transport failure counts like an empty summary: one retry is
             // worth a heartbeat, but twice in a row means it never will.
-            bot_note_compression_failure(bot);
+            server_bot_brain_reply_io::bot_note_compression_failure(bot);
         }
 
-        bot_release_call_result(*finished);
+        server_bot_brain_reply_io::bot_release_call_result(*finished);
     } else if (compression) {
-        bot_finish_compression(state, bot, *finished);
+        bot_finish_compression(bot, *finished);
     } else {
-        bot_finish_normal(state, bot, *finished, now);
+        bot_finish_normal(bot, *finished, now);
     }
 
     bot.status = bot_status::Joined;
-    bot_announce(state, bot);
+    bot_announce(bot);
 
     if (!failed && !compression &&
         bot_context_needs_compression(usage.prompt_tokens)) {
-        bot_start_call(state, bot, true, now);
+        bot_start_call(bot, true, now);
     }
 }
 
-void bot_discard_pending_call(server_state &state, server_bot &bot) {
+void server_state::bot_discard_pending_call(server_bot &bot) {
     if (bot.pending == nullptr || !bot.pending->done.load()) {
         return;
     }
 
-    bot_release_call_result(*bot.pending);
+    server_bot_brain_reply_io::bot_release_call_result(*bot.pending);
 
     bot.pending.reset();
     bot.call_running = false;
-    bot_reset_voice_wait(bot);
+    server_bot_ops::bot_reset_voice_wait(bot);
     bot.status = bot_status::Joined;
-    bot_announce(state, bot);
+    bot_announce(bot);
 }
 } // namespace manotete::game::net

@@ -9,12 +9,12 @@
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/ui/script_cast.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-using engine::ui::frame_state;
+using engine::ui::frame;
 using engine::ui::rect;
 
 /// Width the props rows and the speaker cards give their field label.
@@ -43,13 +43,6 @@ float actor_card_band_height();
 /// speaker button, so the button never scrolls.
 float add_actor_band_height();
 
-/// Draws the speaking-character cards below the props block; `y` is the column
-/// cursor, which the cards advance. `view` is the scroll region clipping them,
-/// so a card's dropdown closes once its control scrolls out of sight.
-void draw_actors(core::state &game, frame_state &frame, const rect &view,
-                 script_state &state, float alpha, const rect &content,
-                 float &y);
-
 /// Where the add-speaker button sits in the column footer: the band's left
 /// edge, its width and the column bottom it rests on. A struct so the three
 /// distances cannot trade places at the call site.
@@ -58,9 +51,6 @@ struct add_actor_place {
     float width = 0.0F;
     float bottom = 0.0F;
 };
-
-void draw_add_actor(core::state &game, frame_state &frame, script_state &state,
-                    float alpha, const add_actor_place &place);
 } // namespace manotete::game::ui::script_edit
 
 #endif // MANOTETE_GAME_UI_SCRIPT_EDIT_SPEAKER_CARDS_H

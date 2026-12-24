@@ -25,6 +25,16 @@
 
 namespace manotete::game::play {
 namespace {
+struct room_runtime_io {
+    static void copy_runtime(player &target,
+                             const std::vector<player> &old_players);
+};
+
+struct room_player_lookup {
+    template <typename players_type>
+    static auto find_player(players_type &players, std::uint32_t id);
+};
+
 bool member_of_shown(const room &target, const player &member) {
     const shown &group = target.shown;
 
@@ -39,26 +49,29 @@ bool member_of_shown(const room &target, const player &member) {
 /// Carries the animation and character state of an already-known member over
 /// to its updated entry, and starts an expression cross-fade when the room
 /// switched the expression of a member whose sprite can show it.
-void copy_player_runtime(player &member,
-                         const std::vector<player> &old_players) {
+/// @param target Destination selected by the current layout or request.
+/// @param old_players Read-only std::vector<player> borrowed for the call.
+/// @throws std::bad_alloc when allocating state or buffers.
+void room_runtime_io::copy_runtime(player &target,
+                                   const std::vector<player> &old_players) {
     for (const player &old : old_players) {
-        if (old.info.id != member.info.id) {
+        if (old.info.id != target.info.id) {
             continue;
         }
 
-        member.character = old.character;
-        member.alpha = old.alpha;
-        member.target_alpha = old.target_alpha;
-        member.x = old.x;
-        member.target_x = old.target_x;
-        member.x_velocity = old.x_velocity;
-        member.expression_fade = old.expression_fade;
-        member.previous_expression = old.previous_expression;
+        target.character = old.character;
+        target.alpha = old.alpha;
+        target.target_alpha = old.target_alpha;
+        target.x = old.x;
+        target.target_x = old.target_x;
+        target.x_velocity = old.x_velocity;
+        target.expression_fade = old.expression_fade;
+        target.previous_expression = old.previous_expression;
 
-        if (old.info.expression != member.info.expression &&
-            member.character.loaded && !member.character.expressions.empty()) {
-            member.previous_expression = old.info.expression;
-            member.expression_fade = 0.0F;
+        if (old.info.expression != target.info.expression &&
+            target.character.loaded && !target.character.expressions.empty()) {
+            target.previous_expression = old.info.expression;
+            target.expression_fade = 0.0F;
         }
 
         return;
@@ -80,6 +93,10 @@ std::optional<std::int32_t> local_scene_of(const std::vector<player> &members,
 
 /// The scene one optional index addresses, null when the index is absent,
 /// negative or past the map's scenes, so callers share one bounds check.
+/// @param target Destination selected by the current layout or request.
+/// @param scene_index Borrowed std::optional<std::int32_t> supplied by the
+/// caller.
+/// @return Borrowed result, or nullptr when none is available.
 const scene *scene_at(const room &target,
                       std::optional<std::int32_t> scene_index) {
     if (!scene_index.has_value() || *scene_index < 0 ||
@@ -92,6 +109,10 @@ const scene *scene_at(const room &target,
 
 /// The members the room no longer lists, moved out so the caller can fade them
 /// without copying their sprite state.
+/// @param target Destination selected by the current layout or request.
+/// @param updated Read-only std::vector<player> borrowed for the call.
+/// @return The resulting collection, empty when there is nothing to report.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<player> removed_players(const room &target,
                                     const std::vector<player> &updated) {
     std::vector<player> removed;
@@ -188,19 +209,19 @@ std::uint32_t standing_adopted(const net::message_player &companion,
     return companion.id == adopt ? 0 : adopt;
 }
 
-template <typename Players>
-auto find_player(Players &players, std::uint32_t id) {
+template <typename players_type>
+auto room_player_lookup::find_player(players_type &players, std::uint32_t id) {
     return std::ranges::find(
         players, id, [](const player &member) { return member.info.id; });
 }
 
 player *room::player_by_id(std::uint32_t id) {
-    const auto found = find_player(players, id);
+    const auto found = room_player_lookup::find_player(players, id);
     return found == players.end() ? nullptr : &*found;
 }
 
 const player *room::player_by_id(std::uint32_t id) const {
-    const auto found = find_player(players, id);
+    const auto found = room_player_lookup::find_player(players, id);
     return found == players.end() ? nullptr : &*found;
 }
 
@@ -307,6 +328,12 @@ bool audible(const room &target, std::optional<std::int32_t> source_scene,
 /// Whether a ceiling separates the two scenes, which makes an utterance
 /// between them imperceptible: no audio, no dialog text, no history entry and
 /// no notice, because a voice never carries between floors.
+/// @param target Destination selected by the current layout or request.
+/// @param source_scene Borrowed std::optional<std::int32_t> supplied by the
+/// caller.
+/// @param listener_scene Borrowed std::optional<std::int32_t> supplied by the
+/// caller.
+/// @return True when the operation succeeded; false on refusal or failure.
 bool floor_separated(const room &target,
                      std::optional<std::int32_t> source_scene,
                      std::optional<std::int32_t> listener_scene) {
@@ -325,9 +352,9 @@ bool floor_separated(const room &target,
     return voice_floor_blocked(source->position, listener->position);
 }
 
-std::vector<player> apply_room_state(room &target,
-                                     const net::message_room_state &state,
-                                     bool playing) {
+std::vector<player> room::apply_room_state(room &target,
+                                           const net::message_room_state &state,
+                                           bool playing) {
     target.room_name = std::string(net::wire_text(state.room_name));
 
     target.map_id = std::string(net::wire_text(state.map_id));
@@ -351,16 +378,16 @@ std::vector<player> apply_room_state(room &target,
     }
 
     for (player &member : updated) {
-        copy_player_runtime(member, target.players);
+        room_runtime_io::copy_runtime(member, target.players);
     }
 
     if (playing && !updated.empty()) {
         const std::optional<std::int32_t> local_scene =
             local_scene_of(updated, target.self_id);
 
-        emit_room_notices(target,
-                          {.previous = target.players, .updated = updated},
-                          local_scene);
+        room::emit_room_notices(
+            target, {.previous = target.players, .updated = updated},
+            local_scene);
     }
 
     std::vector<player> removed = removed_players(target, updated);
@@ -369,8 +396,9 @@ std::vector<player> apply_room_state(room &target,
     return removed;
 }
 
-void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
-                 std::uint32_t utterance, bool preset_voiced) {
+void room::handle_chat(room &target, std::uint32_t speaker,
+                       std::string_view text, std::uint32_t utterance,
+                       bool preset_voiced) {
     // Every incoming utterance is settled to the shape the room may hold
     // before it reaches the dialog, the history, a notice or a recording, so no
     // draw site has to defend against a split sequence or a control character.
@@ -422,10 +450,11 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
         target.dialog_preset_voiced = preset_voiced;
     }
 
-    append_history(target, *source, clean, distant, utterance, preset_voiced);
+    room::append_history(target, *source, clean, distant, utterance,
+                         preset_voiced);
 
     if (distant) {
-        speech_notice(target, speaker_name, clean);
+        room::speech_notice(target, speaker_name, clean);
     }
 
     if (!distant && listener_scene.has_value()) {
@@ -438,8 +467,8 @@ void handle_chat(room &target, std::uint32_t speaker, std::string_view text,
     }
 }
 
-void apply_script_state(room &target, bool active, std::string_view name,
-                        std::uint32_t total_lines) {
+void room::apply_script_state(room &target, bool active, std::string_view name,
+                              std::uint32_t total_lines) {
     target.script.active = active;
     target.script.name = sanitize_room_text(name);
     target.script.total_lines = total_lines;
@@ -454,7 +483,7 @@ void apply_script_state(room &target, bool active, std::string_view name,
     }
 }
 
-void update_sprite_targets(room &target) {
+void room::update_sprite_targets(room &target) {
     const std::optional<std::int32_t> listener_scene = target.current_scene();
 
     if (target.shown.active && listener_scene.has_value() &&
@@ -497,7 +526,7 @@ void update_sprite_targets(room &target) {
     }
 }
 
-void update_animations(room &target, float delta) {
+void room::update_animations(room &target, float delta) {
     for (player &member : target.players) {
         const float alpha_step = delta * stage_motion::sprite_fade_rate;
 
@@ -509,7 +538,7 @@ void update_animations(room &target, float delta) {
                 SDL_max(member.target_alpha, member.alpha - alpha_step);
         }
 
-        member.x = engine::core::spring_step(
+        member.x = engine::core::anim::spring_step(
             member.x, member.x_velocity, member.target_x,
             {.delta_time = delta, .omega = stage_motion::sprite_slide_omega});
 

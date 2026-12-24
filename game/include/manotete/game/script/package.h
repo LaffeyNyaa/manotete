@@ -16,21 +16,25 @@ struct package_result {
     std::string error;
 };
 
-/// Writes one script and every asset it refers to into a single package.
-package_result export_script(const data::store &data,
-                             const data::script_document &script,
-                             const std::string &output_path);
+class script_package_io {
+  public:
+    /// Writes one script and every asset it refers to into a single package.
+    static package_result export_script(const data::store &data,
+                                        const data::script_document &script,
+                                        const std::string &output_path);
 
-/// Writes a package under the user directory and hands back the document to
-/// add to the store, so a worker can run it while the main thread draws.
-package_result stage_script_import(const data::store &data,
-                                   const std::string &package_path,
-                                   data::script_document &document,
-                                   std::string &imported_id);
+    /// Writes a package under the user directory and hands back the document to
+    /// add to the store, so a worker can run it while the main thread draws.
+    static package_result stage_script_import(const data::store &data,
+                                              const std::string &package_path,
+                                              data::script_document &document,
+                                              std::string &imported_id);
 
-/// Imports a package into the user directory and reports the new script id.
-package_result import_script(data::store &data, const std::string &package_path,
-                             std::string &imported_id);
+    /// Imports a package into the user directory and reports the new script id.
+    static package_result import_script(data::store &data,
+                                        const std::string &package_path,
+                                        std::string &imported_id);
+};
 } // namespace manotete::game::script
 
 #endif // MANOTETE_GAME_SCRIPT_PACKAGE_H

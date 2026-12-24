@@ -5,6 +5,7 @@
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
+#include <scope_guard.hpp>
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/net/protocol.h"
@@ -14,8 +15,8 @@
 
 namespace keys = manotete::engine::i18n::key;
 using manotete::game::net::wire_copy;
-using manotete::game::play::emit_room_notices;
-using manotete::game::play::handle_chat;
+using manotete::game::play::room;
+
 using manotete::game::play::player;
 using manotete::game::play::room;
 using manotete::tests::message_named;
@@ -43,27 +44,6 @@ player make_player(std::uint32_t id, const member_names &names,
     return member;
 }
 
-/// Restores the interface language when the case ends, so a later case never
-/// inherits the Chinese table the notice fixtures select.
-struct language_guard {
-    std::string previous{std::string(manotete::engine::i18n::language())};
-
-    ~language_guard() {
-        try {
-            manotete::engine::i18n::set_language(previous);
-        } catch (...) {
-            [[maybe_unused]] const std::exception_ptr ignored =
-                std::current_exception();
-        }
-    }
-
-    language_guard() = default;
-    language_guard(const language_guard &) = delete;
-    language_guard &operator=(const language_guard &) = delete;
-    language_guard(language_guard &&) = delete;
-    language_guard &operator=(language_guard &&) = delete;
-};
-
 room notice_board() {
     room board;
     board.self_id = 1;
@@ -72,7 +52,9 @@ room notice_board() {
 
 std::string only_notice(room &board, const std::vector<player> &previous,
                         const std::vector<player> &updated) {
-    emit_room_notices(board, {.previous = previous, .updated = updated}, 0);
+    room::emit_room_notices(board, {.previous = previous, .updated = updated},
+                            0);
+
     REQUIRE(board.notices.size() == 1);
     return board.notices.front().text;
 }
@@ -80,8 +62,21 @@ std::string only_notice(room &board, const std::vector<player> &previous,
 
 TEST_CASE("room notices name the right entity and voices follow the floors",
           "[play]") {
-    const language_guard language;
-    manotete::engine::i18n::set_language("zh");
+    // Restores the interface language when the case ends, so a later case never
+    // inherits the Chinese table the notice fixtures select.
+    const std::string previous_language(
+        manotete::engine::i18n::locale::language());
+
+    const auto language = sg::make_scope_guard([&previous_language]() noexcept {
+        try {
+            manotete::engine::i18n::locale::set_language(previous_language);
+        } catch (...) {
+            [[maybe_unused]] const std::exception_ptr ignored =
+                std::current_exception();
+        }
+    });
+
+    manotete::engine::i18n::locale::set_language("zh");
 
     const std::vector<player> self{
         make_player(1, {.nickname = "me", .character = "self"}, 0),
@@ -126,9 +121,12 @@ TEST_CASE("room notices name the right entity and voices follow the floors",
     }
 
     SECTION("nothing is announced for a first snapshot or another scene") {
-        emit_room_notices(board, {.previous = {}, .updated = arrived}, 0);
+        room::emit_room_notices(board, {.previous = {}, .updated = arrived}, 0);
         REQUIRE(board.notices.empty());
-        emit_room_notices(board, {.previous = joined, .updated = elsewhere}, 0);
+
+        room::emit_room_notices(board,
+                                {.previous = joined, .updated = elsewhere}, 0);
+
         REQUIRE(board.notices.empty());
     }
 
@@ -136,7 +134,7 @@ TEST_CASE("room notices name the right entity and voices follow the floors",
         board.map.scenes.resize(2);
         board.map.scenes.at(1).position = {0.0F, 3.0F, 0.0F};
         board.players = upstairs;
-        handle_chat(board, 2, "hello");
+        room::handle_chat(board, 2, "hello");
         REQUIRE_FALSE(board.dialog_active);
         REQUIRE(board.history.empty());
         REQUIRE(board.notices.empty());
@@ -146,7 +144,7 @@ TEST_CASE("room notices name the right entity and voices follow the floors",
         board.map.scenes.resize(2);
         board.map.scenes.at(1).position = {2.0F, 0.0F, 0.0F};
         board.players = upstairs;
-        handle_chat(board, 2, "hello");
+        room::handle_chat(board, 2, "hello");
         REQUIRE(board.history.size() == 1);
         REQUIRE(board.history.front().distant);
         REQUIRE(board.notices.size() == 1);

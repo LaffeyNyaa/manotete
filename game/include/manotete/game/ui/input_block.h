@@ -4,7 +4,7 @@
 #include <memory>
 
 namespace manotete::engine::ui {
-struct frame_state;
+class frame;
 }
 
 namespace manotete::game::ui {
@@ -12,7 +12,7 @@ namespace manotete::game::ui {
 /// or a full-screen panel.
 class input_block {
   public:
-    explicit input_block(engine::ui::frame_state &frame);
+    explicit input_block(engine::ui::frame &frame);
     ~input_block();
 
     input_block(const input_block &) = delete;

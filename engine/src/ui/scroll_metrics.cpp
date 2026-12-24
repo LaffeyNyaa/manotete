@@ -27,6 +27,18 @@ float scroll_content_width(const rect &view, float content_height) {
     return std::max(0.0F, view.w - scroll_gutter_for(view, content_height));
 }
 
+float scroll_metrics_drag_target(const scroll_metrics &metrics, float bar_top) {
+    const float local = bar_top - metrics.track.y;
+    return std::clamp(local / metrics.range, 0.0F, 1.0F) * metrics.maximum;
+}
+
+float scroll_metrics_bar_y(const scroll_metrics &metrics, float offset) {
+    const float position =
+        metrics.maximum > 0.0F ? offset / metrics.maximum : 0.0F;
+
+    return metrics.track.y + (position * metrics.range);
+}
+
 scroll_metrics scroll_metrics_for(const rect &view, float content_height) {
     scroll_metrics metrics;
 
@@ -68,20 +80,9 @@ rect scrollbar_hit_rect(const scroll_metrics &metrics, bool touch) {
     };
 }
 
-float scroll_metrics_drag_target(const scroll_metrics &metrics, float bar_top) {
-    const float local = bar_top - metrics.track.y;
-    return std::clamp(local / metrics.range, 0.0F, 1.0F) * metrics.maximum;
-}
-
-float scroll_metrics_bar_y(const scroll_metrics &metrics, float offset) {
-    const float position =
-        metrics.maximum > 0.0F ? offset / metrics.maximum : 0.0F;
-
-    return metrics.track.y + (position * metrics.range);
-}
-
-void paint_scrollbar(draw_list &draw, const scroll_metrics &metrics,
-                     const scrollbar_paint &paint) {
+void scrollbar_painter::paint_scrollbar(draw_list &draw,
+                                        const scroll_metrics &metrics,
+                                        const scrollbar_paint &paint) {
     const rect track = metrics.track;
 
     const rect bar{

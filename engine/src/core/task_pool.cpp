@@ -30,23 +30,37 @@ struct guard_keys {
     std::string_view failed;
     std::string_view unknown;
 };
-
-void run_guarded(guard_keys keys, const task_pool::job &job) {
-    if (!job) {
-        return;
-    }
-
-    try {
-        job();
-    } catch (const std::exception &error) {
-        log_error(keys.failed, error.what());
-    } catch (...) {
-        log_error(keys.unknown);
-    }
-}
 } // namespace
 
 struct task_pool::impl {
+    static void run_guarded(guard_keys keys, const task_pool::job &job) {
+        if (!job) {
+            return;
+        }
+
+        try {
+            job();
+        } catch (const std::exception &error) {
+            log_error(keys.failed, error.what());
+        } catch (...) {
+            log_error(keys.unknown);
+        }
+    }
+
+    static void drain(std::deque<task_node> &nodes, std::size_t *count) {
+        for (task_node &node : nodes) {
+            impl::run_guarded(
+                {
+                    .failed = i18n::key::logDiscardedTaskFailed,
+                    .unknown = i18n::key::logDiscardedTaskFailedUnknown,
+                },
+                node.discard);
+        }
+
+        nodes.clear();
+        *count = 0;
+    }
+
     std::vector<SDL_Thread *> threads;
     SDL_Mutex *mutex = nullptr;
     SDL_Condition *condition = nullptr;
@@ -105,7 +119,7 @@ struct task_pool::impl {
 
             SDL_UnlockMutex(state->mutex);
 
-            run_guarded(
+            impl::run_guarded(
                 {
                     .failed = i18n::key::logQueuedTaskFailed,
                     .unknown = i18n::key::logQueuedTaskFailedUnknown,
@@ -123,22 +137,6 @@ struct task_pool::impl {
         return 0;
     }
 };
-
-namespace {
-void drain(std::deque<task_node> &nodes, std::size_t *count) {
-    for (task_node &node : nodes) {
-        run_guarded(
-            {
-                .failed = i18n::key::logDiscardedTaskFailed,
-                .unknown = i18n::key::logDiscardedTaskFailedUnknown,
-            },
-            node.discard);
-    }
-
-    nodes.clear();
-    *count = 0;
-}
-} // namespace
 
 task_pool::task_pool(int worker_count) : impl_(std::make_unique<impl>()) {
     worker_count = std::max(worker_count, 1);
@@ -194,8 +192,8 @@ task_pool::~task_pool() {
         impl_->stop_workers();
 
         SDL_LockMutex(impl_->mutex);
-        drain(impl_->queue, &impl_->queued);
-        drain(impl_->done_queue, &impl_->done);
+        impl::drain(impl_->queue, &impl_->queued);
+        impl::drain(impl_->done_queue, &impl_->done);
         SDL_UnlockMutex(impl_->mutex);
         // The discard guards already logged what failed, and teardown is best
         // effort only; a destructor never propagates.

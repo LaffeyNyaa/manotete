@@ -16,10 +16,9 @@ struct shader {
 
 std::size_t shader_count();
 
-/// Embedded shader at index, or nullptr past the end.
+/// @return Embedded shader at `index`, or nullptr past the end.
 const shader *shader_at(std::size_t index);
 
-/// Returns the embedded shader registered under name, or nullptr.
 const shader *find_shader(std::string_view name);
 } // namespace manotete::inference::gpu
 

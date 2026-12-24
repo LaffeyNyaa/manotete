@@ -18,6 +18,7 @@ struct distance_field {
 
 /// Builds an 8-bit field from an 8-bit coverage bitmap, one byte per texel;
 /// `spread` is how many texels of space on each side the field describes.
+/// @throws std::bad_alloc when a container or string grows.
 distance_field build_distance_field(std::span<const std::uint8_t> coverage,
                                     const pixel_extent &texels, int spread);
 } // namespace manotete::engine::ui

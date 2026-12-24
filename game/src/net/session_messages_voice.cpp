@@ -1,3 +1,5 @@
+#include "manotete/game/net/session_messages_voice.h"
+
 #include <algorithm>
 #include <bit>
 #include <cstddef>
@@ -11,12 +13,23 @@
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/script_host.h"
 #include "manotete/game/net/session.h"
-#include "manotete/game/net/session_messages_internal.h"
+#include "manotete/game/net/session_context.h"
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/play/voice_rules.h"
 #include "manotete/game/recording/recorder.h"
 
 namespace manotete::game::net {
+struct session_messages_voice::impl {
+    session *session_;
+
+    explicit impl(session &owner) : session_(&owner) {}
+};
+
+session_messages_voice::session_messages_voice(session &owner)
+    : impl_(std::make_unique<impl>(owner)) {}
+
+session_messages_voice::~session_messages_voice() = default;
+
 namespace {
 /// The rates a speech service really delivers. A chunk declaring anything else
 /// would resample into a stream the listener cannot drain, or into a burst that
@@ -32,9 +45,20 @@ const std::int16_t *voice_samples(const void *data) {
 
 /// A chunk is playable only when it carries the frames it declares, names a
 /// real speaker and stands on a scene the map actually has.
-bool voice_chunk_sound(const session &session_data,
-                       const message_voice &message, std::size_t frame_count,
-                       bool last, std::size_t size) {
+/// @param message Borrowed message text forwarded to the log or peer.
+/// @param frame_count Count or index used by frame count.
+/// @param last True to enable last; false to leave it off.
+/// @param size Count or index used by size.
+/// @return True when the operation succeeded; false on refusal or failure.
+} // namespace
+
+[[nodiscard]] bool
+session_messages_voice::voice_chunk_sound(const message_voice &message,
+                                          std::size_t frame_count, bool last,
+                                          std::size_t size) const {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     if (frame_count == 0 && !last) {
         return false;
     }
@@ -53,41 +77,51 @@ bool voice_chunk_sound(const session &session_data,
     if ((message.speaker == 0 && message.utterance < script_utterance_base) ||
         message.scene < 0 ||
         static_cast<std::size_t>(message.scene) >=
-            session_data.map.scenes.size()) {
+            ctx.room->map.scenes.size()) {
         return false;
     }
 
     return frame_count <= (size - sizeof(message)) / sizeof(std::int16_t);
 }
 
-void handle_chat_line(session &session_data, const message_chat &chat) {
-    handle_chat(session_data, chat);
+void session_messages_voice::handle_chat_line(const message_chat &chat) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
 
-    const session_player *speaker = session_data.player_by_id(chat.speaker);
+    session_.handle_chat(chat);
 
-    if (session_data.game->recorder != nullptr && speaker != nullptr) {
-        session_data.game->recorder->capture_chat(chat, speaker->info.scene);
+    const session_player *speaker = ctx.room->player_by_id(chat.speaker);
+
+    if (ctx.game->recordings().recorder() != nullptr && speaker != nullptr) {
+        ctx.game->recordings().recorder()->capture_chat(chat,
+                                                        speaker->info.scene);
     }
 }
 
-void handle_broadcast_line(session &session_data,
-                           const message_broadcast &broadcast) {
+void session_messages_voice::handle_broadcast_line(
+    const message_broadcast &broadcast) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     const std::string text =
-        repair_inbound_text(session_data, 0, wire_text(broadcast.text));
+        session_.repair_inbound_text(0, wire_text(broadcast.text));
 
     if (text.empty()) {
         return;
     }
 
-    play::handle_broadcast(session_data, text);
+    play::room::handle_broadcast(session_.room(), text);
 
-    if (session_data.game->recorder != nullptr) {
-        session_data.game->recorder->capture_broadcast(broadcast);
+    if (ctx.game->recordings().recorder() != nullptr) {
+        ctx.game->recordings().recorder()->capture_broadcast(broadcast);
     }
 }
 
-void handle_voice_chunk(session &session_data, const void *data,
-                        std::size_t size) {
+void session_messages_voice::handle_voice_chunk(const void *data,
+                                                std::size_t size) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     const auto *message = static_cast<const message_voice *>(data);
     const std::size_t frame_count = message->frame_count;
     const bool last = (message->flags & voice_flag_last) != 0;
@@ -97,21 +131,21 @@ void handle_voice_chunk(session &session_data, const void *data,
     // scene.
     const bool script_voice = message->utterance >= script_utterance_base;
 
-    if (!voice_chunk_sound(session_data, *message, frame_count, last, size)) {
+    if (!session_.voice_chunk_sound(*message, frame_count, last, size)) {
         return;
     }
 
     engine::media::clip clip;
 
-    if (session_data.game->recorder != nullptr) {
-        session_data.game->recorder->capture_voice(
+    if (ctx.game->recordings().recorder() != nullptr) {
+        ctx.game->recordings().recorder()->capture_voice(
             *message, frame_count > 0 ? voice_samples(data) : nullptr,
             frame_count);
     }
 
     if (frame_count > 0) {
         try {
-            clip = engine::media::from_pcm16(
+            clip = engine::media::audio::from_pcm16(
                 voice_samples(data), frame_count,
                 static_cast<int>(message->sample_rate));
         } catch (const std::exception &) {
@@ -119,8 +153,8 @@ void handle_voice_chunk(session &session_data, const void *data,
         }
     }
 
-    const bool within_budget = retain_voice_chunk(
-        session_data, message->utterance, std::span<const float>(clip.samples),
+    const bool within_budget = session_.retain_voice_chunk(
+        message->utterance, std::span<const float>(clip.samples),
         static_cast<int>(message->sample_rate), last);
 
     // A stream the client already stopped keeping is not sounded either: one
@@ -131,7 +165,7 @@ void handle_voice_chunk(session &session_data, const void *data,
     }
 
     if (!script_voice && frame_count > 0 &&
-        session_data.player_by_id(message->speaker) == nullptr) {
+        ctx.room->player_by_id(message->speaker) == nullptr) {
         return;
     }
 
@@ -143,25 +177,25 @@ void handle_voice_chunk(session &session_data, const void *data,
     }
 
     if (script_voice) {
-        scene = session_data.current_scene().value_or(0);
+        scene = ctx.room->current_scene().value_or(0);
     }
 
     if (!scene.has_value() ||
-        static_cast<std::size_t>(*scene) >= session_data.map.scenes.size()) {
+        static_cast<std::size_t>(*scene) >= ctx.room->map.scenes.size()) {
         return;
     }
 
     const session_scene &source =
-        session_data.map.scenes.at(static_cast<std::size_t>(*scene));
+        ctx.room->map.scenes.at(static_cast<std::size_t>(*scene));
 
     // A script voice echoes with the map scene its script entry binds, which
     // only the staged line carries; the listener's own scene says nothing
     // about the story's room, and a chunk whose line has already moved on
     // echoes nowhere.
     const bool script_echo =
-        session_data.script.active &&
-        message->utterance == session_data.script.line.utterance &&
-        session_data.script.line.echo;
+        ctx.room->script.active &&
+        message->utterance == ctx.room->script.line.utterance &&
+        ctx.room->script.line.echo;
 
     const bool indoor_echo = script_voice ? script_echo : source.indoor_echo;
 
@@ -171,23 +205,23 @@ void handle_voice_chunk(session &session_data, const void *data,
             {.scene = scene, .indoor_echo = indoor_echo}),
     };
 
-    session_data.game->audio->append_voice(message->speaker, message->utterance,
-                                           clip, source_pose, last,
-                                           session_data.game->session.get());
+    ctx.game->audio()->append_voice(message->speaker, message->utterance, clip,
+                                    source_pose, last, ctx.game->session());
 }
 
-void handle_voice_status_note(session &session_data, const void *data) {
+void session_messages_voice::handle_voice_status_note(const void *data) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     const auto *message = static_cast<const message_voice_status *>(data);
 
     // A headless room has no local player, so a script utterance it
     // synthesizes is announced with speaker 0; while a playback runs the room
     // itself is the speaker, and its status must still reach the dialog.
-    const bool script_note =
-        session_data.script.active && message->speaker == 0;
+    const bool script_note = ctx.room->script.active && message->speaker == 0;
 
-    if (!script_note &&
-        (message->speaker == 0 ||
-         session_data.player_by_id(message->speaker) == nullptr)) {
+    if (!script_note && (message->speaker == 0 ||
+                         ctx.room->player_by_id(message->speaker) == nullptr)) {
         return;
     }
 
@@ -195,44 +229,46 @@ void handle_voice_status_note(session &session_data, const void *data) {
             static_cast<std::uint32_t>(voice_status_phase::Synthesizing) ||
         message->scene < 0 ||
         static_cast<std::size_t>(message->scene) >=
-            session_data.map.scenes.size()) {
+            ctx.room->map.scenes.size()) {
         return;
     }
 
-    if (session_data.game->recorder != nullptr) {
-        session_data.game->recorder->capture_voice_status(*message);
+    if (ctx.game->recordings().recorder() != nullptr) {
+        ctx.game->recordings().recorder()->capture_voice_status(*message);
     }
 
-    session_data.voice_status.speaker = message->speaker;
-    session_data.voice_status.scene = message->scene;
+    ctx.room->voice_status.speaker = message->speaker;
+    ctx.room->voice_status.scene = message->scene;
 
-    session_data.voice_status.phase =
+    ctx.room->voice_status.phase =
         static_cast<voice_status_phase>(message->phase);
 }
-} // namespace
 
-void handle_chat_message(session &session_data, std::uint32_t type,
-                         const void *data, std::size_t size) {
+void session_messages_voice::handle_chat_message(std::uint32_t type,
+                                                 const void *data,
+                                                 std::size_t size) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     switch (type) {
     case static_cast<std::uint32_t>(msg::Chat):
-        handle_chat_line(session_data,
-                         *static_cast<const message_chat *>(data));
+        session_.handle_chat_line(*static_cast<const message_chat *>(data));
 
         break;
 
     case static_cast<std::uint32_t>(msg::Broadcast):
-        handle_broadcast_line(session_data,
-                              *static_cast<const message_broadcast *>(data));
+        session_.handle_broadcast_line(
+            *static_cast<const message_broadcast *>(data));
 
         break;
 
     case static_cast<std::uint32_t>(msg::Voice):
-        handle_voice_chunk(session_data, data, size);
+        session_.handle_voice_chunk(data, size);
 
         break;
 
     case static_cast<std::uint32_t>(msg::VoiceStatus):
-        handle_voice_status_note(session_data, data);
+        session_.handle_voice_status_note(data);
 
         break;
 

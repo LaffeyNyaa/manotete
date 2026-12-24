@@ -2,18 +2,20 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/engine/ui/draw_list.h"
+#include "manotete/engine/ui/focus_state.h"
 #include "manotete/engine/ui/frame.h"
+#include "manotete/engine/ui/pointer_input.h"
 #include "manotete/engine/ui/scroll_metrics.h"
+#include "manotete/engine/ui/scroll_widget.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
 
 namespace {
 using manotete::engine::gpu::texture_none;
 using manotete::engine::ui::draw_list;
-using manotete::engine::ui::frame_state;
+using manotete::engine::ui::frame;
 using manotete::engine::ui::point;
 using manotete::engine::ui::rect;
-using manotete::engine::ui::scroll_area;
 using manotete::engine::ui::widget_id;
 using manotete::engine::ui::widget_key;
 using manotete::engine::ui::widget_state;
@@ -45,9 +47,9 @@ constexpr point thumb_grip{.x = 195.0F, .y = 120.0F};
 
 /// Gives the frame the recorder every scrolling surface clips its rows into, so
 /// a test drives a widget without a window behind it.
-void attach_recorder(frame_state &frame, draw_list &draw) {
+void attach_recorder(frame &frame, draw_list &draw) {
     draw.begin(texture_none);
-    frame.draw = &draw;
+    frame.attach({.draw = &draw});
 }
 
 /// The scrollbar and the position it is parked at; bundled because a widened
@@ -58,23 +60,23 @@ struct scroll_placement {
 };
 
 /// Puts the scrollbar at `offset` with its painted thumb already in step.
-void place_scroll(frame_state &frame, const scroll_placement &placement) {
+void place_scroll(frame &frame, const scroll_placement &placement) {
     widget_state &state = frame.state(placement.id);
     state.scroll = placement.offset;
     state.scroll_shown = placement.offset;
 }
 
 /// Starts a frame with the pointer and a finger both pressing down.
-void press_thumb(frame_state &frame) {
-    frame.mouse_pressed = true;
-    frame.touch.finger_down = true;
+void press_thumb(frame &frame) {
+    frame.pointer().set_buttons({.pressed = true});
+    frame.pointer().set_touch({.finger_down = true});
 }
 
 /// Advances one frame of the surface and returns the offset it paints, with the
 /// pointer resting at `where`.
-float scroll_once(frame_state &frame, widget_id id, point where) {
-    frame.mouse = where;
-    return scroll_area(frame, id, view_box, rows_height);
+float scroll_once(frame &frame, widget_id id, point where) {
+    frame.pointer().set_mouse(where);
+    return frame.scrolling().scroll_area(id, view_box, rows_height);
 }
 } // namespace
 
@@ -120,7 +122,7 @@ TEST_CASE("scrollbar geometry aligns its hit band with the view it guards",
 
 TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
     draw_list draw;
-    frame_state frame;
+    frame frame;
     const widget_id id = widget_key("test-scroll");
 
     SECTION("a press on the track below the thumb pages down") {
@@ -146,7 +148,7 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
     SECTION("a press on the track above the thumb pages up") {
         attach_recorder(frame, draw);
         place_scroll(frame, {.id = id, .offset = 600.0F});
-        frame.mouse_pressed = true;
+        frame.pointer().set_buttons({.pressed = true});
 
         scroll_once(frame, id, point{.x = 195.0F, .y = 80.0F});
 
@@ -156,7 +158,7 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
 
     SECTION("the same spot stays out of reach for a mouse") {
         attach_recorder(frame, draw);
-        frame.mouse_pressed = true;
+        frame.pointer().set_buttons({.pressed = true});
 
         const float missed = scroll_once(frame, id, past_edge);
 
@@ -171,15 +173,19 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
 
         const float grabbed = scroll_once(frame, id, over_thumb);
 
-        frame.mouse_pressed = false;
-        frame.touch.panning = true;
-        frame.touch.pan_delta = {.x = 0.0F, .y = -80.0F};
+        frame.pointer().set_buttons({});
+
+        frame.pointer().set_touch({
+            .pan_delta = {.x = 0.0F, .y = -80.0F},
+            .panning = true,
+            .finger_down = true,
+        });
 
         const float dragged = scroll_once(frame, id, over_thumb);
 
         REQUIRE(dragged == grabbed);
         REQUIRE(frame.state(id).dragging);
-        REQUIRE(frame.touch_capture == id);
+        REQUIRE(frame.focus().touch_capture() == id);
     }
 
     SECTION("a long press does not cut a drag the finger still holds") {
@@ -189,15 +195,19 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
 
         scroll_once(frame, id, over_thumb);
 
-        frame.mouse_pressed = false;
-        frame.pressed_id = 0;
-        frame.touch.long_pressed = true;
-        frame.touch.suppress_click = true;
+        frame.pointer().set_buttons({});
+        frame.focus().set_pressed_id(0);
+
+        frame.pointer().set_touch({
+            .long_pressed = true,
+            .suppress_click = true,
+            .finger_down = true,
+        });
 
         const float held = scroll_once(frame, id, lower_thumb);
 
         REQUIRE(frame.state(id).dragging);
-        REQUIRE(frame.touch_capture == id);
+        REQUIRE(frame.focus().touch_capture() == id);
         REQUIRE(held > 300.0F);
     }
 
@@ -208,31 +218,37 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
 
         scroll_once(frame, id, over_thumb);
 
-        frame.mouse_pressed = false;
-        frame.touch.finger_down = false;
-        frame.touch.finger_released = true;
-        frame.touch.long_pressed = true;
-        frame.pressed_id = 0;
-        frame.touch_capture = 0;
+        frame.pointer().set_buttons({});
+
+        frame.pointer().set_touch(
+            {.long_pressed = true, .finger_released = true});
+
+        frame.focus().set_pressed_id(0);
+        frame.focus().set_touch_capture(0);
 
         scroll_once(frame, id, lower_thumb);
 
         REQUIRE_FALSE(frame.state(id).dragging);
-        REQUIRE(frame.touch_capture == 0);
+        REQUIRE(frame.focus().touch_capture() == 0);
     }
 
     SECTION("a surface whose finger was taken leaves the pan to its holder") {
         attach_recorder(frame, draw);
-        frame.touch.finger_down = true;
-        frame.touch.panning = true;
-        frame.touch.pan_delta = {.x = 0.0F, .y = -40.0F};
-        frame.touch_capture = widget_key("test-holder");
+        frame.pointer().set_touch({.finger_down = true});
+
+        frame.pointer().set_touch({
+            .pan_delta = {.x = 0.0F, .y = -40.0F},
+            .panning = true,
+            .finger_down = true,
+        });
+
+        frame.focus().set_touch_capture(widget_key("test-holder"));
 
         const float refused = scroll_once(frame, id, over_rows);
 
         REQUIRE(refused == 0.0F);
 
-        frame.touch_capture = 0;
+        frame.focus().set_touch_capture(0);
 
         const float scrolled = scroll_once(frame, id, over_rows);
 

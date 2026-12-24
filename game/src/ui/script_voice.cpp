@@ -24,56 +24,101 @@
 #include "manotete/game/ui/script_voice_eligibility.h"
 #include "manotete/game/ui/script_voice_job.h"
 #include "manotete/game/ui/script_voice_plan.h"
+#include "manotete/game/ui/script_work_host.h"
 
 namespace manotete::game::ui::script_voice {
 namespace {
-job_manager *find_jobs(core::state &game) {
-    return game.script_voice_jobs.get();
+struct script_voice_local {
+    static job_manager *find_jobs(core::game &game);
+    static job_manager &jobs(core::game &game);
+
+    static std::shared_ptr<voice_job>
+    make_job(core::game &game, const data::script_document &script,
+             std::size_t scene_index, std::size_t line_index,
+             const std::shared_ptr<std::atomic<bool>> &cancelled);
+
+    static void
+
+    submit_job(core::game &game, script_voice::job_manager &state,
+               const std::shared_ptr<script_voice::voice_job> &job);
+
+    static void poll_finished_pool(core::game &game);
+
+    static void collect_finished(
+        core::game &game, script_voice::job_manager &state,
+        ui::script_state &view,
+        const std::deque<std::shared_ptr<script_voice::voice_job>> &finished,
+        bool running);
+
+    static void finish_job(job_manager &state,
+                           const std::shared_ptr<voice_job> &job);
+
+    static void begin_batch(job_manager &state, ui::script_state &view,
+                            std::size_t total);
+
+    static void set_stage_status(job_manager &state, ui::script_state &view,
+                                 phase value, std::size_t line,
+                                 std::size_t total);
+
+    static bool store_finished_line(data::script_document *script,
+                                    const voice_job &job);
+
+    static void count_failure(job_manager &state, const voice_job &job);
+};
+} // namespace
+} // namespace manotete::game::ui::script_voice
+
+namespace manotete::game::ui::script_voice {
+namespace {
+job_manager *script_voice_local::find_jobs(core::game &game) {
+    return game.script_voice_jobs().get();
 }
 
-job_manager &jobs(core::state &game) {
-    if (game.script_voice_jobs == nullptr) {
-        game.script_voice_jobs = std::make_shared<job_manager>();
+job_manager &script_voice_local::jobs(core::game &game) {
+    if (game.script_voice_jobs() == nullptr) {
+        game.set_script_voice_jobs(std::make_shared<job_manager>());
     }
 
-    return *game.script_voice_jobs;
+    return *game.script_voice_jobs();
 }
 
 /// The pool that runs voice work: every job calls the online speech API, so it
 /// belongs with the other network work instead of blocking the import pool on a
 /// socket.
-engine::core::task_pool *job_pool(const core::state &game) {
-    return game.online_tasks.get();
+/// @param game Game services supplying state, settings and engine handles.
+/// @return Borrowed result, or nullptr when none is available.
+engine::core::task_pool *job_pool(const core::game &game) {
+    return game.online_tasks();
 }
 
-assets::voice_online_config online_config_of(const core::state &game) {
+assets::voice_online_config online_config_of(const core::game &game) {
     assets::voice_online_config config;
 
-    config.tts_provider = game.settings.online_tts_provider;
+    config.tts_provider = game.settings().online_tts_provider;
 
     config.tts_key = engine::online::resolve_api_key({
-        .provider = game.settings.online_tts_provider,
-        .key = game.settings.online_tts_key,
+        .provider = game.settings().online_tts_provider,
+        .key = game.settings().online_tts_key,
     });
 
-    config.tts_model = game.settings.online_tts_model;
+    config.tts_model = game.settings().online_tts_model;
 
-    config.mt_provider = game.settings.online_mt_provider;
+    config.mt_provider = game.settings().online_mt_provider;
 
     config.mt_key = engine::online::resolve_api_key({
-        .provider = game.settings.online_mt_provider,
-        .key = game.settings.online_mt_key,
+        .provider = game.settings().online_mt_provider,
+        .key = game.settings().online_mt_key,
     });
 
-    config.mt_model = game.settings.online_mt_model;
+    config.mt_model = game.settings().online_mt_model;
 
     return config;
 }
 
-std::shared_ptr<voice_job>
-make_job(core::state &game, const data::script_document &script,
-         std::size_t scene_index, std::size_t line_index,
-         const std::shared_ptr<std::atomic<bool>> &cancelled) {
+std::shared_ptr<voice_job> script_voice_local::make_job(
+    core::game &game, const data::script_document &script,
+    std::size_t scene_index, std::size_t line_index,
+    const std::shared_ptr<std::atomic<bool>> &cancelled) {
     const data::script_line &line =
         script.scenes.at(scene_index).lines.at(line_index);
 
@@ -96,12 +141,12 @@ make_job(core::state &game, const data::script_document &script,
     });
 
     job->voice_dir_abs = engine::platform::file::join(
-        {.directory = game.data->script_dir(script), .name = "voices"});
+        {.directory = game.data()->script_dir(script), .name = "voices"});
 
     job->voice_abs = engine::platform::file::join(
         {.directory = job->voice_dir_abs, .name = voice_name});
 
-    job->mt_online = game.settings.online_mt;
+    job->mt_online = game.settings().online_mt;
     job->cancelled = cancelled;
     job->online_config = online_config_of(game);
 
@@ -120,7 +165,7 @@ make_job(core::state &game, const data::script_document &script,
     }
 
     if (!character->voice.empty()) {
-        job->voice_sample = game.data->path(character->voice);
+        job->voice_sample = game.data()->path(character->voice);
     }
 
     job->reference_id = character->fish_audio_voice;
@@ -134,7 +179,8 @@ make_job(core::state &game, const data::script_document &script,
     return job;
 }
 
-void finish_job(job_manager &state, const std::shared_ptr<voice_job> &job) {
+void script_voice_local::finish_job(job_manager &state,
+                                    const std::shared_ptr<voice_job> &job) {
     {
         const std::scoped_lock lock(state.mutex);
         std::erase(state.running, job);
@@ -144,8 +190,8 @@ void finish_job(job_manager &state, const std::shared_ptr<voice_job> &job) {
     state.finished.notify_all();
 }
 
-void submit_job(core::state &game, job_manager &state,
-                const std::shared_ptr<voice_job> &job) {
+void script_voice_local::submit_job(core::game &game, job_manager &state,
+                                    const std::shared_ptr<voice_job> &job) {
     {
         const std::scoped_lock lock(state.mutex);
         state.running.push_back(job);
@@ -153,26 +199,29 @@ void submit_job(core::state &game, job_manager &state,
 
     engine::core::task_pool *pool = job_pool(game);
 
-    if (pool == nullptr || !pool->submit({
-                               .work =
-                                   [&state, job] {
-                                       run_job(state, *job);
-                                       finish_job(state, job);
-                                   },
-                               .discard = {},
-                           })) {
+    if (pool == nullptr ||
+        !pool->submit({
+            .work =
+                [&state, job] {
+                    script_voice::script_voice_job_helpers::run_job(state,
+                                                                    *job);
+
+                    script_voice_local::finish_job(state, job);
+                },
+            .discard = {},
+        })) {
         job->error = failure::Backend;
-        finish_job(state, job);
+        script_voice_local::finish_job(state, job);
     }
 }
 
-void begin_batch(job_manager &state, ui::script_state &view,
-                 std::size_t total) {
+void script_voice_local::begin_batch(job_manager &state, ui::script_state &view,
+                                     std::size_t total) {
     state.cancelled = std::make_shared<std::atomic<bool>>(false);
     state.failed = 0;
     state.asset_failed = 0;
     state.status_phase = std::nullopt;
-    set_phase(state, phase::Idle);
+    script_voice::script_voice_job_helpers::set_phase(state, phase::Idle);
     view.voice_busy = true;
     view.voice_total = total;
     view.voice_done = 0;
@@ -183,8 +232,15 @@ void begin_batch(job_manager &state, ui::script_state &view,
 
 /// Rebuilds the stage line only when its step or count changed, since the
 /// editor redraws every frame while the batch runs.
-void set_stage_status(job_manager &state, ui::script_state &view, phase value,
-                      std::size_t line, std::size_t total) {
+/// @param state Mutable state updated during the call.
+/// @param view View state read and updated for this frame.
+/// @param value Value read from the parsed structure without taking ownership.
+/// @param line Zero-based line index.
+/// @param total Count or index used by total.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void script_voice_local::set_stage_status(job_manager &state,
+                                          ui::script_state &view, phase value,
+                                          std::size_t line, std::size_t total) {
     const int step = static_cast<int>(value);
 
     if (state.status_phase == step && state.status_line == line &&
@@ -206,7 +262,8 @@ void set_stage_status(job_manager &state, ui::script_state &view, phase value,
 
 /// Polls the voice pool before finished results are read, because the pool is
 /// what finalises a submitted worker.
-void poll_finished_pool(core::state &game) {
+/// @param game Game services supplying state, settings and engine handles.
+void script_voice_local::poll_finished_pool(core::game &game) {
     engine::core::task_pool *pool = job_pool(game);
 
     if (pool != nullptr) {
@@ -216,7 +273,12 @@ void poll_finished_pool(core::state &game) {
 
 /// Stores a finished job's voice into its line; false when the editor moved to
 /// another script, the line is gone, or the job failed.
-bool store_finished_line(data::script_document *script, const voice_job &job) {
+/// @param script Script document being edited or exported.
+/// @param job In-flight job whose stage and error state are advanced.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when allocating state or buffers.
+bool script_voice_local::store_finished_line(data::script_document *script,
+                                             const voice_job &job) {
     if (script == nullptr || script->id != job.script_id ||
         job.scene_index >= script->scenes.size()) {
         return false;
@@ -238,7 +300,8 @@ bool store_finished_line(data::script_document *script, const voice_job &job) {
     return true;
 }
 
-void count_failure(job_manager &state, const voice_job &job) {
+void script_voice_local::count_failure(job_manager &state,
+                                       const voice_job &job) {
     if (job.error == failure::Asset) {
         ++state.asset_failed;
     } else if (job.error != failure::None) {
@@ -248,6 +311,8 @@ void count_failure(job_manager &state, const voice_job &job) {
 
 /// The line shown once the batch finished: a backend failure wins over a
 /// missing asset, and a clean batch reports success.
+/// @param state Read-only state consulted for this frame.
+/// @return Borrowed UTF-8 text valid while the underlying state lives.
 std::string_view result_status_key(const job_manager &state) {
     if (state.failed > 0) {
         return engine::i18n::key::scriptVoiceFailed;
@@ -262,30 +327,36 @@ std::string_view result_status_key(const job_manager &state) {
 
 /// Collects every finished job into its line and, once the last one is in,
 /// replaces the per-step status with the batch's outcome.
-void collect_finished(core::state &game, job_manager &state,
-                      ui::script_state &view,
-                      const std::deque<std::shared_ptr<voice_job>> &finished,
-                      bool running) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param state Mutable state updated during the call.
+/// @param view View state read and updated for this frame.
+/// @param finished Read-only std::deque<std::shared_ptr<voice_job>> borrowed
+/// for the call.
+/// @param running True to enable running; false to leave it off.
+/// @throws std::bad_alloc when allocating state or buffers.
+void script_voice_local::collect_finished(
+    core::game &game, job_manager &state, ui::script_state &view,
+    const std::deque<std::shared_ptr<voice_job>> &finished, bool running) {
     const std::size_t index = current_script(game);
 
-    data::script_document *script = index < game.data->scripts().size()
-                                        ? &game.data->scripts().at(index)
+    data::script_document *script = index < game.data()->scripts().size()
+                                        ? &game.data()->scripts().at(index)
                                         : nullptr;
 
     bool changed = false;
 
     for (const std::shared_ptr<voice_job> &job : finished) {
-        if (store_finished_line(script, *job)) {
+        if (script_voice_local::store_finished_line(script, *job)) {
             changed = true;
         }
 
         ++view.voice_done;
 
-        count_failure(state, *job);
+        script_voice_local::count_failure(state, *job);
     }
 
     if (changed) {
-        std::ignore = game.data->script_save(*script);
+        std::ignore = game.data()->script_save(*script);
     }
 
     if (running) {
@@ -295,43 +366,57 @@ void collect_finished(core::state &game, job_manager &state,
     view.voice_status = std::string(engine::i18n::tr(result_status_key(state)));
 }
 } // namespace
+} // namespace manotete::game::ui::script_voice
 
-void generate(core::state &game, const script_line_target &target) {
+namespace manotete::game::ui {
+void ui::script_work_host::generate(
+    const script_voice::script_line_target &target) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_voice;
     const std::size_t scene_index = target.scene_index;
     const std::size_t line_index = target.line_index;
 
-    job_manager &state = jobs(game);
+    job_manager &state = script_voice_local::jobs(game);
     const std::size_t index = current_script(game);
 
-    if (game.script_view == nullptr || game.script_view->voice_busy ||
-        index >= game.data->scripts().size()) {
+    if (game.script_view() == nullptr || game.script_view()->voice_busy ||
+        index >= game.data()->scripts().size()) {
         return;
     }
 
-    const data::script_document &script = game.data->scripts().at(index);
+    const data::script_document &script = game.data()->scripts().at(index);
 
     if (scene_index >= script.scenes.size() ||
         line_index >= script.scenes.at(scene_index).lines.size()) {
         return;
     }
 
-    begin_batch(state, *game.script_view, 1);
+    script_voice_local::begin_batch(state, *game.script_view(), 1);
 
-    submit_job(
+    script_voice_local::submit_job(
         game, state,
-        make_job(game, script, scene_index, line_index, state.cancelled));
+        script_voice_local::make_job(game, script, scene_index, line_index,
+                                     state.cancelled));
 }
+} // namespace manotete::game::ui
 
-void generate_all(core::state &game) {
-    job_manager &state = jobs(game);
+namespace manotete::game::ui::script_voice {
+
+} // namespace manotete::game::ui::script_voice
+
+namespace manotete::game::ui {
+void ui::script_work_host::generate_all() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_voice;
+    job_manager &state = script_voice_local::jobs(game);
     const std::size_t index = current_script(game);
 
-    if (game.script_view == nullptr || game.script_view->voice_busy ||
-        index >= game.data->scripts().size()) {
+    if (game.script_view() == nullptr || game.script_view()->voice_busy ||
+        index >= game.data()->scripts().size()) {
         return;
     }
 
-    const data::script_document &script = game.data->scripts().at(index);
+    const data::script_document &script = game.data()->scripts().at(index);
     std::vector<std::pair<std::size_t, std::size_t>> pending;
 
     for (std::size_t scene_index = 0; scene_index < script.scenes.size();
@@ -351,26 +436,36 @@ void generate_all(core::state &game) {
         return;
     }
 
-    begin_batch(state, *game.script_view, pending.size());
+    script_voice_local::begin_batch(state, *game.script_view(), pending.size());
 
     for (const auto &[scene_index, line_index] : pending) {
-        submit_job(
+        script_voice_local::submit_job(
             game, state,
-            make_job(game, script, scene_index, line_index, state.cancelled));
+            script_voice_local::make_job(game, script, scene_index, line_index,
+                                         state.cancelled));
     }
 }
+} // namespace manotete::game::ui
 
-void remove(core::state &game, const script_line_target &target) {
+namespace manotete::game::ui::script_voice {
+
+} // namespace manotete::game::ui::script_voice
+
+namespace manotete::game::ui {
+void ui::script_work_host::remove(
+    const script_voice::script_line_target &target) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_voice;
     const std::size_t scene_index = target.scene_index;
     const std::size_t line_index = target.line_index;
 
     const std::size_t index = current_script(game);
 
-    if (index >= game.data->scripts().size()) {
+    if (index >= game.data()->scripts().size()) {
         return;
     }
 
-    data::script_document &script = game.data->scripts().at(index);
+    data::script_document &script = game.data()->scripts().at(index);
 
     if (scene_index >= script.scenes.size() ||
         line_index >= script.scenes.at(scene_index).lines.size()) {
@@ -385,17 +480,25 @@ void remove(core::state &game, const script_line_target &target) {
     line.voice.clear();
     line.voice_ready = false;
     line.spoken_text.clear();
-    std::ignore = game.data->script_save(script);
+    std::ignore = game.data()->script_save(script);
 
     if (!voice.empty()) {
         // Quiet: a second window auditioning this very voice has the file open
         // on purpose, and the script already dropped its reference.
-        engine::platform::file::remove_quiet(game.data->path(voice));
+        engine::platform::file::file_io::remove_quiet(game.data()->path(voice));
     }
 }
+} // namespace manotete::game::ui
 
-void update(core::state &game) {
-    job_manager *state_ptr = find_jobs(game);
+namespace manotete::game::ui::script_voice {
+
+} // namespace manotete::game::ui::script_voice
+
+namespace manotete::game::ui {
+void ui::script_work_host::script_voice_update() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_voice;
+    job_manager *state_ptr = script_voice_local::find_jobs(game);
 
     if (state_ptr == nullptr) {
         return;
@@ -411,30 +514,39 @@ void update(core::state &game) {
         running = !state.running.empty();
     }
 
-    poll_finished_pool(game);
+    script_voice_local::poll_finished_pool(game);
 
-    if (game.script_view == nullptr) {
+    if (game.script_view() == nullptr) {
         return;
     }
 
-    ui::script_state &view = *game.script_view;
+    ui::script_state &view = *game.script_view();
 
     if (!finished.empty()) {
-        collect_finished(game, state, view, finished, running);
+        script_voice_local::collect_finished(game, state, view, finished,
+                                             running);
     }
 
     view.voice_busy = running;
 
     if (running) {
-        set_stage_status(
+        script_voice_local::set_stage_status(
             state, view,
             static_cast<phase>(state.phase.load(std::memory_order_relaxed)),
             std::min(view.voice_done + 1, view.voice_total), view.voice_total);
     }
 }
+} // namespace manotete::game::ui
 
-void cancel(core::state &game) {
-    job_manager *state_ptr = find_jobs(game);
+namespace manotete::game::ui::script_voice {
+
+} // namespace manotete::game::ui::script_voice
+
+namespace manotete::game::ui {
+void ui::script_work_host::cancel() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_voice;
+    job_manager *state_ptr = script_voice_local::find_jobs(game);
 
     if (state_ptr == nullptr) {
         return;
@@ -469,12 +581,15 @@ void cancel(core::state &game) {
         state.local_bridge.reset();
     }
 
-    if (game.script_view != nullptr) {
-        ui::script_state &view = *game.script_view;
+    if (game.script_view() != nullptr) {
+        ui::script_state &view = *game.script_view();
         view.voice_busy = false;
         view.voice_total = 0;
         view.voice_done = 0;
         view.voice_status.clear();
     }
 }
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui::script_voice {
 } // namespace manotete::game::ui::script_voice

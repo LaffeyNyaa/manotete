@@ -10,7 +10,6 @@
 #include <vector>
 
 namespace manotete::inference::model {
-/// GGUF metadata value types.
 enum class gguf_type : std::uint8_t {
     Uint8 = 0,
     Int8 = 1,
@@ -87,7 +86,6 @@ struct gguf_value {
     std::vector<std::uint8_t> packed;
 };
 
-/// Tensor directory entry.
 struct gguf_tensor {
     std::string name;
     std::uint32_t dim_count = 0;
@@ -103,14 +101,33 @@ struct ggml_type_info {
     std::uint64_t block_bytes;
 };
 
+/// @param a First addend.
+/// @param b Second addend.
+/// @return The sum.
+/// @throws std::runtime_error on unsigned overflow.
+std::uint64_t gguf_add_u64(std::uint64_t a, std::uint64_t b);
+
+/// @param a First factor.
+/// @param b Second factor.
+/// @return The product.
+/// @throws std::runtime_error on unsigned overflow.
+std::uint64_t gguf_mul_u64(std::uint64_t a, std::uint64_t b);
+
+/// @param value Byte offset to round up.
+/// @param alignment Power-of-two alignment.
+/// @return The rounded-up offset.
+/// @throws std::runtime_error on unsigned overflow.
+std::uint64_t gguf_pad_u64(std::uint64_t value, std::uint64_t alignment);
+
 /// Read only view of one GGUF container (versions 2 and 3). Metadata and the
 /// tensor directory are parsed on construction; tensor payloads are read on
 /// demand. IO and format errors throw std::runtime_error.
 class gguf {
   public:
     /// The path goes straight into the platform's open call, so the view must
-    /// be NUL-terminated: only views of whole strings or literals are
-    /// usable, never slices.
+    /// be NUL-terminated: only views of whole strings or literals are usable,
+    /// never slices.
+    /// @throws std::bad_alloc when a container or string grows.
     explicit gguf(std::string_view path);
 
     ~gguf();
@@ -157,11 +174,11 @@ class gguf {
     [[nodiscard]] std::optional<std::uint64_t>
     find_tensor(std::string_view name) const;
 
-    /// Reads the raw bytes of a tensor into buffer, which must hold
-    /// byte_size bytes.
+    /// @param buffer Destination holding at least `tensor.byte_size` bytes.
     void read_tensor(const gguf_tensor &tensor, void *buffer) const;
 
     /// Dequantizes a tensor into a new float array.
+    /// @throws std::bad_alloc when a container or string grows.
     [[nodiscard]] std::vector<float>
     read_tensor_float(const gguf_tensor &tensor) const;
 

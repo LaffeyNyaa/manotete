@@ -18,18 +18,9 @@ using core::utf8_codepoint;
 using core::utf8_decode;
 using core::utf8_previous;
 
-using text_detail::advance_of;
-using text_detail::bake_glyph;
-using text_detail::bake_glyph_now;
 using text_detail::baked_faces;
-using text_detail::drain_glyphs;
 using text_detail::ellipsis_codepoint;
 using text_detail::ellipsis_text;
-using text_detail::get_layout;
-using text_detail::make_text_engine_state;
-using text_detail::natural_line_height;
-using text_detail::queue_prebake;
-using text_detail::rebuild_atlas;
 using text_detail::text_engine_state;
 using text_detail::text_layout;
 
@@ -37,54 +28,77 @@ using text_detail::text_layout;
 /// a glyph bitmap can stick out of its line box.
 constexpr float line_band_slack = 2.0F;
 
-void paint_line(draw_list &out, text_engine_state &state, font_face face,
-                float size, const rect &box, const text_style &style,
-                bool revealing, const rect &clip_area, const std::string &line,
-                float line_width, std::size_t &revealed, float baseline) {
-    float pen_x = box.x;
+/// TU-local drawing helpers for one baked text line.
+struct paint_line_helpers {
+    /// Paints one line of glyphs into a draw list, baking missing glyphs on
+    /// demand.
+    /// @param out Draw list receiving glyph quads.
+    /// @param state Text engine state owning the glyph atlas and bake cache.
+    /// @param face Font face used for this line.
+    /// @param size Scaled font size in pixels.
+    /// @param box Line box in logical coordinates.
+    /// @param style Style controlling alignment, reveal and tint.
+    /// @param revealing Whether the line is subject to reveal progression.
+    /// @param clip_area Clip rectangle in logical coordinates.
+    /// @param line UTF-8 text of the line.
+    /// @param line_width Measured width of the line.
+    /// @param revealed Running count of revealed glyphs, advanced in place.
+    /// @param baseline Baseline Y coordinate in logical coordinates.
+    /// @throws std::bad_alloc When atlas growth or glyph baking cannot
+    /// allocate.
+    static void paint_line(draw_list &out, text_engine_state &state,
+                           font_face face, float size, const rect &box,
+                           const text_style &style, bool revealing,
+                           const rect &clip_area, const std::string &line,
+                           float line_width, std::size_t &revealed,
+                           float baseline) {
+        float pen_x = box.x;
 
-    if (style.align == text_align::Center) {
-        pen_x = box.x + ((box.w - line_width) * 0.5F);
-    } else if (style.align == text_align::Right) {
-        pen_x = box.right() - line_width;
-    }
-
-    std::size_t cursor = 0;
-
-    while (cursor < line.size()) {
-        const utf8_codepoint decoded = utf8_decode(line, cursor);
-        const text_glyph &glyph = bake_glyph(state, face, decoded.code);
-
-        const float reveal_alpha =
-            revealing ? std::clamp(style.reveal - static_cast<float>(revealed),
-                                   0.0F, 1.0F)
-                      : 1.0F;
-
-        if (decoded.code != 0x20U && reveal_alpha > 0.0F && glyph.visible) {
-            const rect target{
-                .x = pen_x + (glyph.bearing_x * size),
-                .y = baseline - (glyph.bearing_y * size),
-                .w = glyph.width * size,
-                .h = glyph.height * size,
-            };
-
-            if (!target.intersect(clip_area).empty()) {
-                out.glyph(state.atlas.texture(glyph.page), target, glyph.u0,
-                          glyph.v0, glyph.u1, glyph.v1,
-                          style.tint.scaled_alpha(reveal_alpha));
-            }
+        if (style.align == text_align::Center) {
+            pen_x = box.x + ((box.w - line_width) * 0.5F);
+        } else if (style.align == text_align::Right) {
+            pen_x = box.right() - line_width;
         }
 
-        ++revealed;
-        pen_x += glyph.advance * size;
-        cursor += decoded.length;
+        std::size_t cursor = 0;
+
+        while (cursor < line.size()) {
+            const utf8_codepoint decoded = utf8_decode(line, cursor);
+            const text_glyph &glyph = state.bake_glyph(face, decoded.code);
+
+            const float reveal_alpha =
+                revealing
+                    ? std::clamp(style.reveal - static_cast<float>(revealed),
+                                 0.0F, 1.0F)
+                    : 1.0F;
+
+            if (decoded.code != 0x20U && reveal_alpha > 0.0F && glyph.visible) {
+                const rect target{
+                    .x = pen_x + (glyph.bearing_x * size),
+                    .y = baseline - (glyph.bearing_y * size),
+                    .w = glyph.width * size,
+                    .h = glyph.height * size,
+                };
+
+                if (!target.intersect(clip_area).empty()) {
+                    out.glyph(state.atlas.texture(glyph.page), target, glyph.u0,
+                              glyph.v0, glyph.u1, glyph.v1,
+                              style.tint.scaled_alpha(reveal_alpha));
+                }
+            }
+
+            ++revealed;
+            pen_x += glyph.advance * size;
+            cursor += decoded.length;
+        }
     }
-}
+};
 } // namespace
 
 struct text_engine::impl {
     explicit impl(gpu::renderer &target)
-        : state(make_text_engine_state(target)) {}
+        : state(
+              text_detail::text_engine_state::make_text_engine_state(target)) {}
 
     text_detail::text_engine_state state;
 };
@@ -111,14 +125,14 @@ float text_engine::line_height(const text_style &style) const {
         return style.line_height;
     }
 
-    return natural_line_height(impl_->state, style.face,
-                               static_cast<float>(style.size));
+    return impl_->state.natural_line_height(style.face,
+                                            static_cast<float>(style.size));
 }
 
 float text_engine::measure(std::string_view text,
                            const text_style &style) const {
     const std::shared_ptr<const text_layout> built =
-        get_layout(impl_->state, text, style, 0.0F, false, false);
+        impl_->state.get_layout(text, style, 0.0F, false, false);
 
     return built->width;
 }
@@ -126,7 +140,7 @@ float text_engine::measure(std::string_view text,
 float text_engine::measure_height(std::string_view text,
                                   const text_style &style, float width) const {
     const std::shared_ptr<const text_layout> built =
-        get_layout(impl_->state, text, style, width, style.wrap, false);
+        impl_->state.get_layout(text, style, width, style.wrap, false);
 
     return built->height;
 }
@@ -134,7 +148,7 @@ float text_engine::measure_height(std::string_view text,
 std::shared_ptr<const text_detail::text_layout>
 text_engine::layout(std::string_view text, const text_style &style,
                     float width) const {
-    return text_detail::get_layout(impl_->state, text, style, width, style.wrap,
+    return impl_->state.get_layout(text, style, width, style.wrap,
                                    style.ellipsis);
 }
 
@@ -143,14 +157,14 @@ float text_engine::draw(draw_list &out, std::string_view text, const rect &box,
     text_engine_state &state = impl_->state;
 
     const std::shared_ptr<const text_layout> built =
-        get_layout(state, text, style, box.w, style.wrap, style.ellipsis);
+        state.get_layout(text, style, box.w, style.wrap, style.ellipsis);
 
     const font_face face = state.rasterizer.canonical_face(style.face);
     const auto size = static_cast<float>(style.size);
 
     const float line_height = style.line_height > 0.0F
                                   ? style.line_height
-                                  : natural_line_height(state, face, size);
+                                  : state.natural_line_height(face, size);
 
     const float block_height = built->height;
 
@@ -196,8 +210,9 @@ float text_engine::draw(draw_list &out, std::string_view text, const rect &box,
 
         const float baseline = pen_y + line_ascent;
 
-        paint_line(out, state, face, size, box, style, revealing, clip_area,
-                   line, built->line_widths.at(index), revealed, baseline);
+        paint_line_helpers::paint_line(
+            out, state, face, size, box, style, revealing, clip_area, line,
+            built->line_widths.at(index), revealed, baseline);
 
         pen_y += line_step;
     }
@@ -224,7 +239,7 @@ void text_engine::elide(std::string_view text, const text_style &style,
         const auto size = static_cast<float>(adjusted.size);
 
         const float ellipsis_width =
-            advance_of(state, face, ellipsis_codepoint, size);
+            state.advance_of(face, ellipsis_codepoint, size);
 
         float visible = 0.0F;
         std::size_t begin = text.size();
@@ -233,7 +248,7 @@ void text_engine::elide(std::string_view text, const text_style &style,
             const std::size_t previous = utf8_previous(text, begin);
             const utf8_codepoint decoded = utf8_decode(text, previous);
 
-            const float advance = advance_of(state, face, decoded.code, size);
+            const float advance = state.advance_of(face, decoded.code, size);
 
             if (visible + advance + ellipsis_width > width) {
                 break;
@@ -255,7 +270,7 @@ void text_engine::elide(std::string_view text, const text_style &style,
     adjusted.ellipsis = true;
 
     const std::shared_ptr<const text_layout> built =
-        get_layout(state, text, adjusted, width, false, true);
+        state.get_layout(text, adjusted, width, false, true);
 
     out.clear();
 
@@ -279,7 +294,7 @@ float text_engine::caret_offset(std::string_view text, const text_style &style,
 
     while (cursor < text.size() && cursor < byte_offset) {
         const utf8_codepoint decoded = utf8_decode(text, cursor);
-        position += advance_of(state, face, decoded.code, size);
+        position += state.advance_of(face, decoded.code, size);
         cursor += decoded.length;
     }
 
@@ -298,7 +313,7 @@ std::size_t text_engine::caret_index(std::string_view text,
     while (cursor < text.size()) {
         const utf8_codepoint decoded = utf8_decode(text, cursor);
 
-        const float advance = advance_of(state, face, decoded.code, size);
+        const float advance = state.advance_of(face, decoded.code, size);
 
         if (offset < position + (advance * 0.5F)) {
             return cursor;
@@ -328,7 +343,7 @@ void text_engine::prebake_now(std::span<const std::uint32_t> codepoints) {
                 continue;
             }
 
-            bake_glyph_now(state, face, codepoint);
+            state.bake_glyph_now(face, codepoint);
         }
     }
 }
@@ -336,7 +351,7 @@ void text_engine::prebake_now(std::span<const std::uint32_t> codepoints) {
 void text_engine::begin_prebake(std::span<const std::uint32_t> codepoints) {
     text_engine_state &state = impl_->state;
     state.prebake_codepoints.assign(codepoints.begin(), codepoints.end());
-    queue_prebake(state);
+    state.queue_prebake();
 }
 
 float text_engine::prebake_progress() const {
@@ -360,12 +375,12 @@ bool text_engine::prebake_cached() const {
 }
 
 void text_engine::advance_prebake(std::uint64_t budget_microseconds) {
-    drain_glyphs(impl_->state, budget_microseconds);
+    impl_->state.drain_glyphs(budget_microseconds);
 }
 
 void text_engine::begin_frame() {
     text_engine_state &state = impl_->state;
-    rebuild_atlas(state);
-    drain_glyphs(state, text_detail::glyph_pack_budget_microseconds);
+    state.rebuild_atlas();
+    state.drain_glyphs(text_detail::glyph_pack_budget_microseconds);
 }
 } // namespace manotete::engine::ui

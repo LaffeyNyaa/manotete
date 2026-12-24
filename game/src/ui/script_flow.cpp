@@ -3,77 +3,105 @@
 #include <cstddef>
 #include <memory>
 
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/ui/script_assets.h"
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_edit_preview.h"
+#include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_modal.h"
 #include "manotete/game/ui/script_voice.h"
+#include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_flow {
-void enter_list(core::state &game) {
-    if (game.script_view == nullptr) {
-        game.script_view = std::make_unique<script_state>();
+} // namespace manotete::game::ui::script_flow
+
+namespace manotete::game::ui {
+void ui::script_editor_host::enter_list() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_flow;
+
+    if (game.script_view() == nullptr) {
+        game.script_view_slot() = std::make_unique<script_state>();
     }
 
-    core::set_screen(game, core::screen::ScriptList);
+    game.screens().set_screen(core::screen::ScriptList);
 }
+} // namespace manotete::game::ui
 
-void enter_edit(core::state &game, std::size_t index) {
-    game.script_editor.script_index = index;
+namespace manotete::game::ui::script_flow {
 
-    if (game.script_view == nullptr) {
-        game.script_view = std::make_unique<script_state>();
+} // namespace manotete::game::ui::script_flow
+
+namespace manotete::game::ui {
+void ui::script_editor_host::enter_edit(std::size_t index) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_flow;
+    game.script_editor().script_index = index;
+
+    if (game.script_view() == nullptr) {
+        game.script_view_slot() = std::make_unique<script_state>();
     } else {
-        *game.script_view = script_state{};
+        *game.script_view() = script_state{};
     }
 
-    core::set_screen(game, core::screen::ScriptEdit);
+    game.screens().set_screen(core::screen::ScriptEdit);
 
     // The editor stays black until its first scene is in VRAM; the cache
     // decodes the images on its own threads while the screen fades out.
-    game.transition_assets = script_assets::scene_paths(game, 0);
+    game.screens().transition_assets() = game.script_ui().scene_paths(0);
 
-    script_assets::prefetch(game, game.transition_assets);
+    game.script_ui().prefetch(game.screens().transition_assets());
 }
+} // namespace manotete::game::ui
 
-bool escape(core::state &game) {
-    if (game.current_screen == core::screen::ScriptEdit) {
-        if (game.script_view == nullptr) {
-            core::set_screen(game, core::screen::ScriptList);
+namespace manotete::game::ui::script_flow {
+
+} // namespace manotete::game::ui::script_flow
+
+namespace manotete::game::ui {
+bool ui::script_editor_host::escape() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_flow;
+
+    if (game.screens().current_screen() == core::screen::ScriptEdit) {
+        if (game.script_view() == nullptr) {
+            game.screens().set_screen(core::screen::ScriptList);
             return true;
         }
 
-        script_state &state = *game.script_view;
+        script_state &state = *game.script_view();
 
         if (state.preview_active) {
-            script_edit::end_script_preview(game);
+            game.script_ui().end_script_preview();
             return true;
         }
 
-        if (close_script_dialogs(state)) {
+        if (script_modal_helpers::close_script_dialogs(state)) {
             return true;
         }
 
-        script_edit::save_script(game);
-        script_voice::cancel(game);
-        core::set_screen(game, core::screen::ScriptList);
+        game.script_ui().save_script();
+        game.script_work_ui().cancel();
+        game.screens().set_screen(core::screen::ScriptList);
 
         return true;
     }
 
-    if (game.current_screen == core::screen::ScriptList) {
-        if (game.script_view != nullptr &&
-            close_script_dialogs(*game.script_view)) {
+    if (game.screens().current_screen() == core::screen::ScriptList) {
+        if (game.script_view() != nullptr &&
+            script_modal_helpers::close_script_dialogs(*game.script_view())) {
             return true;
         }
 
-        core::set_screen(game, core::screen::Menu);
+        game.screens().set_screen(core::screen::Menu);
 
         return true;
     }
 
     return false;
 }
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui::script_flow {
 } // namespace manotete::game::ui::script_flow

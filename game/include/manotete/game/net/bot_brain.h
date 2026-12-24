@@ -46,6 +46,7 @@ std::string bot_present_label(std::string_view name, data::gender_kind gender);
 /// The standing instruction of one computer player, embedding the persona and
 /// the map's background text so every later call shares the same prefix and
 /// the provider can cache it; an empty background omits that section.
+/// @throws std::bad_alloc when building the prompt allocates.
 std::string bot_system_prompt(std::string_view character_name,
                               std::string_view persona,
                               data::gender_kind gender,
@@ -88,11 +89,13 @@ struct bot_situation {
 /// description because the tool list has to stay byte-identical across a move
 /// for the provider to keep the prompt prefix it cached; the same holds for
 /// the memo, whose note would otherwise rewrite the system prompt.
+/// @throws std::bad_alloc when building the prompt allocates.
 std::string bot_situational_prompt(const bot_situation &situation);
 
 /// One heard utterance as the model reads it: the speaker prefixed to the
 /// text, so a bot can tell who said what when several people share the
 /// scene; an unknown speaker leaves the text bare.
+/// @throws std::bad_alloc when building the line allocates.
 std::string bot_heard_text(std::string_view speaker, std::string_view text);
 
 /// The tools one bot may call this round. `can_move` offers the move tool and
@@ -106,6 +109,7 @@ std::string bot_heard_text(std::string_view speaker, std::string_view text);
 /// character's preset lines and the preset tool disappears with them, since a
 /// preset is a recorded line the character owns rather than something the
 /// model writes.
+/// @throws std::bad_alloc when building the tool list allocates.
 std::vector<engine::online::chat_tool>
 bot_tools(bool can_move, const std::vector<std::string> &expressions,
           bool tone_available, const std::vector<std::string> &presets = {});
@@ -209,6 +213,7 @@ struct bot_repertoire {
 /// the preset
 /// names a call may name, in the order the server's character holds them, so an
 /// accepted index addresses that very list.
+/// @throws std::bad_alloc when recording the tool results allocates.
 bot_action
 bot_apply_tool_calls(const std::vector<engine::online::chat_tool_call> &calls,
                      const data::map &map, std::int32_t scene,
@@ -238,6 +243,7 @@ struct bot_content_cleaning {
 /// tolerates a longer tag name and an identifier on the closer, which is how a
 /// leaked block really arrives. What survives is trimmed of surrounding
 /// whitespace, so a reply that was nothing but reasoning comes back empty.
+/// @throws std::bad_alloc when cleaning the reply allocates.
 bot_content_cleaning bot_sanitize_content(std::string_view content);
 
 /// Whether `text` is well-formed UTF-8 throughout. A fixed-length wire field
@@ -259,6 +265,8 @@ std::string_view bot_spoken_text(std::string_view text);
 /// The shortest scene path from `from` to `to`, `from` excluded and `to`
 /// included; empty when the two are the same scene or no route connects
 /// them.
+/// @throws std::out_of_range on a malformed scene index; std::bad_alloc when
+/// the search allocates.
 std::vector<std::int32_t> bot_path_to_scene(const data::map &map,
                                             std::int32_t from, std::int32_t to);
 
@@ -279,6 +287,7 @@ bool bot_context_needs_compression(std::uint32_t prompt_tokens);
 
 /// Serializes a transcript into the plain lines the summarizer reads, in
 /// provider order; heard lines already carry their speaker prefix.
+/// @throws std::bad_alloc when building the transcript allocates.
 std::string bot_transcript_text(
     const std::vector<engine::online::chat_message> &transcript);
 

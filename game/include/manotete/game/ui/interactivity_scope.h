@@ -9,15 +9,15 @@ namespace manotete::game::ui {
 /// beneath it through the same guard, and a call that throws before restoring
 /// cannot leave every later frame non-interactive.
 struct interactivity_scope {
-    engine::ui::frame_state &frame;
+    engine::ui::frame &frame;
     bool restore;
 
-    interactivity_scope(engine::ui::frame_state &target, bool value)
-        : frame(target), restore(target.interactive) {
-        frame.interactive = value;
+    interactivity_scope(engine::ui::frame &target, bool value)
+        : frame(target), restore(target.focus().interactive()) {
+        frame.focus().set_interactive(value);
     }
 
-    ~interactivity_scope() { frame.interactive = restore; }
+    ~interactivity_scope() { frame.focus().set_interactive(restore); }
 
     interactivity_scope(const interactivity_scope &) = delete;
     interactivity_scope &operator=(const interactivity_scope &) = delete;

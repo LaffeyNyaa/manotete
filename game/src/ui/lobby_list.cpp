@@ -17,18 +17,39 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/net/lobby.h"
 #include "manotete/game/net/server_browser.h"
 #include "manotete/game/ui/action_group.h"
 #include "manotete/game/ui/list_row.h"
+#include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/room_count.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
 namespace {
-using engine::ui::frame_state;
+struct server_row_labels;
+struct lobby_list_local {
+    static void open_delete_dialog(core::game &game, join_state &view);
+    static void join_selected(core::game &game, join_state &view);
+
+    static void draw_toolbar(core::game &game, const rect &area,
+                             const action_group &group, float opacity,
+                             bool interactive);
+
+    static bool row_pressed(frame &frame, widget_id id, const rect &box,
+                            const server_row_labels &labels, bool selected,
+                            bool incompatible, float opacity);
+
+    static void open_add_dialog(join_state &view);
+};
+} // namespace
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui {
+namespace {
+using engine::ui::frame;
 using engine::ui::point;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -36,12 +57,12 @@ using engine::ui::widget_id;
 namespace theme = engine::ui::theme;
 
 constexpr float panel_gap = 12.0F;
-constexpr float panel_padding = 16.0F;
+constexpr float local_panel_padding = 16.0F;
 constexpr float toolbar_height = 40.0F;
 constexpr float toolbar_gap = 12.0F;
-constexpr float action_gap = 8.0F;
+constexpr float local_action_gap = 8.0F;
 constexpr float row_height = 56.0F;
-constexpr float row_gap = 6.0F;
+constexpr float local_row_gap = 6.0F;
 constexpr float row_padding = 13.0F;
 constexpr float row_padding_y = 8.0F;
 constexpr float name_height = 22.0F;
@@ -59,7 +80,7 @@ std::string unknown_value() {
     return std::string(engine::i18n::tr(engine::i18n::key::serverValueUnknown));
 }
 
-std::string entry_label(const core::state &game, std::size_t index,
+std::string entry_label(const core::game &game, std::size_t index,
                         const net::server_probe_status &status) {
     if (!status.name.empty()) {
         return status.name;
@@ -104,6 +125,9 @@ struct server_row_labels {
 
 /// The probe status is a plain aggregate without an equality of its own, so
 /// the cache compares the fields it reads.
+/// @param left Left edge in logical pixels.
+/// @param right Right edge in logical pixels.
+/// @return True when same probe holds; false otherwise.
 bool same_probe(const net::server_probe_status &left,
                 const net::server_probe_status &right) {
     return left.reach == right.reach && left.name == right.name &&
@@ -121,7 +145,7 @@ struct server_rows {
         return rows;
     }
 
-    server_row_labels labels(core::state &game, std::size_t index,
+    server_row_labels labels(core::game &game, std::size_t index,
                              const core::lobby_server &entry) {
         row &slot = slot_for(game, index, entry);
 
@@ -135,9 +159,12 @@ struct server_rows {
 
     /// The order only follows reach and latency, so a name-only probe answer
     /// rewrites no text row and triggers no resort.
-    const std::vector<std::size_t> &order(core::state &game) {
+    /// @param game Game services supplying state, settings and engine handles.
+    /// @return The resulting collection, empty when there is nothing to report.
+    /// @throws std::bad_alloc when allocating state or buffers.
+    const std::vector<std::size_t> &order(core::game &game) {
         const std::vector<core::lobby_server> &servers =
-            game.settings.lobby_servers;
+            game.settings().lobby_servers;
 
         rows.resize(servers.size());
 
@@ -166,6 +193,8 @@ struct server_rows {
     }
 
     /// Reach of the last cached probe; `labels` refreshes it for the row.
+    /// @param index Zero-based index into the surrounding list.
+    /// @return True when the operation succeeded; false on refusal or failure.
     [[nodiscard]] bool incompatible(std::size_t index) const {
         return rows.at(index).probe.reach == net::server_reach::Incompatible;
     }
@@ -190,23 +219,25 @@ struct server_rows {
 
     /// The browser answers with a reference; the by-value net wrapper would
     /// copy the probe's name on every visible row of every frame.
-    static const net::server_probe_status &probe(const core::state &game,
+    /// @param game Game services supplying state, settings and engine handles.
+    /// @param address Borrowed UTF-8 text; must outlive the call.
+    static const net::server_probe_status &probe(const core::game &game,
                                                  std::string_view address) {
-        if (game.server_browser == nullptr) {
+        if (game.server_browser() == nullptr) {
             static const net::server_probe_status unknown;
             return unknown;
         }
 
-        return game.server_browser->status(address);
+        return game.server_browser()->status(address);
     }
 
-    row &slot_for(core::state &game, std::size_t index,
+    row &slot_for(core::game &game, std::size_t index,
                   const core::lobby_server &entry) {
-        rows.resize(game.settings.lobby_servers.size());
+        rows.resize(game.settings().lobby_servers.size());
 
         row &slot = rows.at(index);
         const net::server_probe_status &status = probe(game, entry.address);
-        const std::string_view code = engine::i18n::language();
+        const std::string_view code = engine::i18n::locale::language();
 
         if (!same_probe(slot.probe, status) || slot.entry_name != entry.name ||
             slot.entry_address != entry.address || slot.language != code) {
@@ -226,16 +257,17 @@ struct server_rows {
     std::vector<std::size_t> sort_order;
 };
 
-bool row_pressed(frame_state &frame, widget_id id, const rect &box,
-                 const server_row_labels &labels, bool selected,
-                 bool incompatible, float opacity) {
+bool lobby_list_local::row_pressed(frame &frame, widget_id id, const rect &box,
+                                   const server_row_labels &labels,
+                                   bool selected, bool incompatible,
+                                   float opacity) {
     const std::string_view name = labels.name;
     const std::string_view address = labels.address;
     const std::string_view players = labels.players;
     const std::string_view latency = labels.latency;
 
-    const row_paint paint =
-        list_row(frame, id, box, {.selected = selected}, opacity);
+    const row_paint paint = list_row_helpers::list_row(
+        frame, id, box, {.selected = selected}, opacity);
 
     const float blend = paint.blend;
 
@@ -300,31 +332,41 @@ bool row_pressed(frame_state &frame, widget_id id, const rect &box,
 
     std::string elided;
 
-    frame.text->elide(name, name_style, name_box.w, elided);
-    frame.text->draw(*frame.draw, elided, name_box, name_style);
+    frame.surfaces().text().elide(name, name_style, name_box.w, elided);
 
-    frame.text->elide(address, detail_style, detail_box.w, elided);
-    frame.text->draw(*frame.draw, elided, detail_box, detail_style);
+    frame.surfaces().text().draw(frame.surfaces().draw(), elided, name_box,
+                                 name_style);
 
-    frame.text->elide(latency, latency_style, latency_box.w, elided);
-    frame.text->draw(*frame.draw, elided, latency_box, latency_style);
+    frame.surfaces().text().elide(address, detail_style, detail_box.w, elided);
 
-    frame.text->elide(players, players_style, players_box.w, elided);
-    frame.text->draw(*frame.draw, elided, players_box, players_style);
+    frame.surfaces().text().draw(frame.surfaces().draw(), elided, detail_box,
+                                 detail_style);
+
+    frame.surfaces().text().elide(latency, latency_style, latency_box.w,
+                                  elided);
+
+    frame.surfaces().text().draw(frame.surfaces().draw(), elided, latency_box,
+                                 latency_style);
+
+    frame.surfaces().text().elide(players, players_style, players_box.w,
+                                  elided);
+
+    frame.surfaces().text().draw(frame.surfaces().draw(), elided, players_box,
+                                 players_style);
 
     return paint.pressed;
 }
 
-void open_add_dialog(join_state &view) {
+void lobby_list_local::open_add_dialog(join_state &view) {
     view.add_address.clear();
     view.add_error.clear();
     view.add_focus = true;
     view.add_modal.sync(true);
 }
 
-void open_delete_dialog(core::state &game, join_state &view) {
+void lobby_list_local::open_delete_dialog(core::game &game, join_state &view) {
     const std::vector<core::lobby_server> &servers =
-        game.settings.lobby_servers;
+        game.settings().lobby_servers;
 
     if (view.selected >= servers.size()) {
         return;
@@ -343,9 +385,9 @@ void open_delete_dialog(core::state &game, join_state &view) {
     view.delete_modal.sync(true);
 }
 
-void join_selected(core::state &game, join_state &view) {
+void lobby_list_local::join_selected(core::game &game, join_state &view) {
     const std::vector<core::lobby_server> &servers =
-        game.settings.lobby_servers;
+        game.settings().lobby_servers;
 
     if (view.selected >= servers.size()) {
         return;
@@ -358,10 +400,10 @@ void join_selected(core::state &game, join_state &view) {
         return;
     }
 
-    store_text(game.lobby.join_address, entry.address);
+    store_text(game.lobby().state().join_address, entry.address);
 
-    if (!net::start_join(game)) {
-        net::refresh_saved_servers(game);
+    if (!game.start_join()) {
+        game.refresh_saved_servers();
     }
 }
 
@@ -379,10 +421,17 @@ std::array<std::string_view, 4> toolbar_labels() {
 /// spills past the edge. Here the delete action is a plain neutral button (only
 /// the confirmation stays red); Join keeps its primary emphasis. `group`
 /// carries the shared width the caller measured for the same band it reserved.
-void draw_toolbar(core::state &game, const rect &area,
-                  const action_group &group, float opacity, bool interactive) {
-    frame_state &frame = game.ui->frame();
-    join_state &view = *game.join_view;
+/// @param game Game services supplying state, settings and engine handles.
+/// @param area Screen rectangle in logical pixels.
+/// @param group Read-only action_group borrowed for the call.
+/// @param opacity Clamped fade opacity in 0 to 1.
+/// @param interactive True to enable interactive; false to leave it off.
+/// @throws std::exception when a called operation fails or allocates.
+void lobby_list_local::draw_toolbar(core::game &game, const rect &area,
+                                    const action_group &group, float opacity,
+                                    bool interactive) {
+    frame &frame = game.ui()->frame();
+    join_state &view = *game.join_view();
 
     const std::array<std::string_view, 4> labels = toolbar_labels();
 
@@ -393,12 +442,12 @@ void draw_toolbar(core::state &game, const rect &area,
         widget_key("join-connect"),
     };
 
-    const bool empty = game.settings.lobby_servers.empty();
+    const bool empty = game.settings().lobby_servers.empty();
 
     const bool incompatible =
         !empty &&
-        net::probe_status(game,
-                          game.settings.lobby_servers.at(view.selected).address)
+        net::probe_status(
+            game, game.settings().lobby_servers.at(view.selected).address)
                 .reach == net::server_reach::Incompatible;
 
     const std::array<bool, 4> disabled{
@@ -419,27 +468,27 @@ void draw_toolbar(core::state &game, const rect &area,
         style.disabled = disabled.at(index) || !interactive;
         style.alpha = opacity;
 
-        if (!engine::ui::button(frame, ids.at(index), box, labels.at(index),
-                                style) ||
+        if (!frame.buttons().button(ids.at(index), box, labels.at(index),
+                                    style) ||
             disabled.at(index) || !interactive) {
             continue;
         }
 
         switch (index) {
         case 0:
-            game.lobby.message.at(0) = '\0';
-            open_add_dialog(view);
+            game.lobby().state().message.at(0) = '\0';
+            lobby_list_local::open_add_dialog(view);
             break;
         case 1:
-            game.lobby.message.at(0) = '\0';
-            net::refresh_saved_servers(game);
+            game.lobby().state().message.at(0) = '\0';
+            game.refresh_saved_servers();
             break;
         case 2:
-            game.lobby.message.at(0) = '\0';
-            open_delete_dialog(game, view);
+            game.lobby().state().message.at(0) = '\0';
+            lobby_list_local::open_delete_dialog(game, view);
             break;
         case 3:
-            join_selected(game, view);
+            lobby_list_local::join_selected(game, view);
             break;
         default:
             break;
@@ -448,17 +497,86 @@ void draw_toolbar(core::state &game, const rect &area,
 }
 } // namespace
 
-void draw_server_list(core::state &game, float opacity, bool interactive) {
-    frame_state &frame = game.ui->frame();
-    join_state &view = *game.join_view;
+void ui::lobby_host::draw_server_rows(core::game &game, frame &frame,
+                                      const rect &list_area, float opacity,
+                                      bool interactive) {
+    join_state &view = *game.join_view();
+
+    const std::vector<core::lobby_server> &servers =
+        game.settings().lobby_servers;
+
+    const std::vector<std::size_t> &order = server_rows::instance().order(game);
+
+    const float step = row_height + local_row_gap;
+
+    const float list_height =
+        (static_cast<float>(order.size()) * step) - local_row_gap;
+
+    const float offset = frame.scrolling().scroll_area(
+        widget_key("join-server-scroll"), list_area, list_height);
+
+    const rect viewport = list_area;
+
+    // A visible bar owns the strip at the view's right edge, so rows stop
+    // short of it instead of painting under the thumb.
+    const float row_width =
+        engine::ui::widget_detail::scroll_content_width(list_area, list_height);
+
+    for (std::size_t position = 0; position < order.size(); ++position) {
+        const std::size_t index = order.at(position);
+
+        const rect row{
+            .x = list_area.x,
+            .y = list_area.y + 1.0F - offset +
+                 (static_cast<float>(position) * step),
+            .w = row_width,
+            .h = row_height,
+        };
+
+        if (row.bottom() < viewport.y || row.y > viewport.bottom()) {
+            continue;
+        }
+
+        const core::lobby_server &entry = servers.at(index);
+
+        const server_row_labels row_labels =
+            server_rows::instance().labels(game, index, entry);
+
+        const bool pressed = lobby_list_local::row_pressed(
+            frame, widget_key("join-server", index), row, row_labels,
+            view.selected == index, server_rows::instance().incompatible(index),
+            opacity);
+
+        if (!pressed || !interactive) {
+            continue;
+        }
+
+        if (view.click_timer > 0.0F && view.click_index == index) {
+            view.click_timer = 0.0F;
+            lobby_list_local::join_selected(game, view);
+        } else {
+            view.selected = index;
+            view.click_index = index;
+            view.click_timer = double_click_window;
+        }
+    }
+
+    frame.scrolling().scroll_area_end(
+        widget_key("join-server-scroll"), list_area,
+        {.content_height = list_height, .offset = offset}, opacity);
+}
+
+void ui::lobby_host::draw_server_list(float opacity, bool interactive) const {
+    core::game &game = owner();
+    frame &frame = game.ui()->frame();
+    join_state &view = *game.join_view();
 
     const rect area = page_area(frame);
-
     const std::array<std::string_view, 4> labels = toolbar_labels();
 
     const action_group group = measure_action_group(
         frame, area, labels, button_metrics{.size = theme::body_size},
-        action_gap, toolbar_height);
+        local_action_gap, toolbar_height);
 
     const float toolbar_space =
         action_group_band(group, labels.size()) + toolbar_gap;
@@ -466,21 +584,21 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
     rect panel = page_body(frame, panel_gap);
     panel.h -= toolbar_space;
 
-    engine::ui::panel_surface(
-        frame, panel, {.face = theme::panel, .line = theme::border}, opacity);
+    frame.surfaces().panel_surface(
+        panel, {.face = theme::panel, .line = theme::border}, opacity);
 
-    const rect content = panel.inset(panel_padding);
+    const rect content = panel.inset(local_panel_padding);
 
     const std::vector<core::lobby_server> &servers =
-        game.settings.lobby_servers;
+        game.settings().lobby_servers;
 
     rect list_area = content;
 
-    if (game.lobby.message.at(0) != '\0') {
-        label_elided(
+    if (game.lobby().state().message.at(0) != '\0') {
+        screen_helpers::label_elided(
             frame,
             {.x = content.x, .y = content.y, .w = content.w, .h = message_line},
-            game.lobby.message.data(), theme::body_size,
+            game.lobby().state().message.data(), theme::body_size,
             theme::error.scaled_alpha(opacity));
 
         list_area.y += message_line + message_gap;
@@ -488,85 +606,27 @@ void draw_server_list(core::state &game, float opacity, bool interactive) {
     }
 
     if (servers.empty()) {
-        label(frame,
-              {
-                  .x = list_area.x,
-                  .y = list_area.y,
-                  .w = list_area.w,
-                  .h = empty_line,
-              },
-              engine::i18n::tr(engine::i18n::key::serverListEmpty),
-              theme::body_size, theme::secondary.scaled_alpha(opacity));
+        screen_helpers::label(
+            frame,
+            {
+                .x = list_area.x,
+                .y = list_area.y,
+                .w = list_area.w,
+                .h = empty_line,
+            },
+            engine::i18n::tr(engine::i18n::key::serverListEmpty),
+            theme::body_size, theme::secondary.scaled_alpha(opacity));
     } else {
         if (view.selected >= servers.size()) {
             view.selected = servers.size() - 1;
         }
 
-        const std::vector<std::size_t> &order =
-            server_rows::instance().order(game);
-
-        const float step = row_height + row_gap;
-
-        const float list_height =
-            (static_cast<float>(order.size()) * step) - row_gap;
-
-        const float offset = engine::ui::scroll_area(
-            frame, widget_key("join-server-scroll"), list_area, list_height);
-
-        const rect viewport = list_area;
-
-        // A visible bar owns the strip at the view's right edge, so rows stop
-        // short of it instead of painting under the thumb.
-        const float row_width = engine::ui::widget_detail::scroll_content_width(
-            list_area, list_height);
-
-        for (std::size_t position = 0; position < order.size(); ++position) {
-            const std::size_t index = order.at(position);
-
-            const rect row{
-                .x = list_area.x,
-                .y = list_area.y + 1.0F - offset +
-                     (static_cast<float>(position) * step),
-                .w = row_width,
-                .h = row_height,
-            };
-
-            if (row.bottom() < viewport.y || row.y > viewport.bottom()) {
-                continue;
-            }
-
-            const core::lobby_server &entry = servers.at(index);
-
-            const server_row_labels row_labels =
-                server_rows::instance().labels(game, index, entry);
-
-            const bool pressed = row_pressed(
-                frame, widget_key("join-server", index), row, row_labels,
-                view.selected == index,
-                server_rows::instance().incompatible(index), opacity);
-
-            if (!pressed || !interactive) {
-                continue;
-            }
-
-            if (view.click_timer > 0.0F && view.click_index == index) {
-                view.click_timer = 0.0F;
-                join_selected(game, view);
-            } else {
-                view.selected = index;
-                view.click_index = index;
-                view.click_timer = double_click_window;
-            }
-        }
-
-        engine::ui::scroll_area_end(
-            frame, widget_key("join-server-scroll"), list_area,
-            {.content_height = list_height, .offset = offset}, opacity);
+        draw_server_rows(game, frame, list_area, opacity, interactive);
     }
 
-    draw_toolbar(game, area, group, opacity, interactive);
+    lobby_list_local::draw_toolbar(game, area, group, opacity, interactive);
 
-    view.click_timer = std::max(0.0F, view.click_timer - frame.dt);
+    view.click_timer = std::max(0.0F, view.click_timer - frame.metrics().dt());
 }
 
 bool server_dialogs_open(const join_state &view) {

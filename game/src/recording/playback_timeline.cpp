@@ -26,6 +26,9 @@ constexpr std::uint64_t voice_preload_ms = 2000;
 
 /// How far the playhead already is inside a voice's recorded window; the clip
 /// is trimmed by this much so its end stays on the recorded timeline.
+/// @param voice Read-only voice_event borrowed for the call.
+/// @param time_ms Count or index used by time ms.
+/// @return Computed count or index.
 std::uint64_t voice_offset_ms(const voice_event &voice, std::uint64_t time_ms) {
     if (time_ms <= voice.start_ms) {
         return 0;
@@ -182,7 +185,7 @@ void playback_timeline::impl::preload(const play::room &room,
         return;
     }
 
-    const std::string path = voice_path(directory, voice.file);
+    const std::string path = definition::voice_path(directory, voice.file);
 
     if (sink->cache->find(path) != nullptr) {
         return;
@@ -221,7 +224,7 @@ void playback_timeline::impl::start_voice(const play::room &room,
         return;
     }
 
-    const std::string path = voice_path(directory, voice.file);
+    const std::string path = definition::voice_path(directory, voice.file);
 
     if (const std::shared_ptr<const engine::media::clip> cached =
             sink->cache->find(path);
@@ -248,14 +251,15 @@ void playback_timeline::impl::start_clip(const play::room &room,
         return;
     }
 
-    append_timeline_voice(audio, room, value.voice, clip, offset_ms, owner);
+    playback_output::append_timeline_voice(audio, room, value.voice, clip,
+                                           offset_ms, owner);
 }
 
 bool playback_timeline::impl::submit(std::size_t event, const std::string &path,
                                      bool for_seek, std::uint64_t offset_ms) {
     const std::uint64_t current_epoch = epoch;
 
-    const bool queued = submit_voice_decode(
+    const bool queued = playback_decode::submit_voice_decode(
         *workers, sink, event, current_epoch, path, for_seek, offset_ms);
 
     if (!queued) {
@@ -362,7 +366,8 @@ void playback_timeline::resume(const play::room &room, std::uint64_t time_ms,
         impl_->voice_ends.push_back(value.voice.start_ms +
                                     value.voice.duration_ms);
 
-        const std::string path = voice_path(impl_->directory, value.voice.file);
+        const std::string path =
+            definition::voice_path(impl_->directory, value.voice.file);
 
         if (const std::shared_ptr<const engine::media::clip> cached =
                 impl_->sink->cache->find(path);

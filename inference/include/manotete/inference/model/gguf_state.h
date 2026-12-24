@@ -3,15 +3,21 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 
 #include "manotete/inference/model/gguf.h"
-#include "manotete/inference/model/gguf_reader.h"
+
+#ifdef _WIN32
+#define gguf_fseek _fseeki64
+#define gguf_ftell _ftelli64
+#else
+#define gguf_fseek fseeko
+#define gguf_ftell ftello
+#endif
 
 namespace manotete::inference::model {
 struct kv_entry {
@@ -19,63 +25,54 @@ struct kv_entry {
     gguf_value value;
 };
 
-/// The parsed container behind one gguf handle.
-struct gguf_state {
-    /// The handle is always opened read-only, so a failed close loses no data
-    /// and the stream is already released; the state also dies while an
-    /// exception unwinds, where nothing can act on a diagnostic.
-    struct file_closer {
-        void operator()(std::FILE *handle) const noexcept {
-            if (handle != nullptr) {
-                // This deleter is the owner that releases the handle.
-                // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
-                (void)fclose(handle);
-            }
-        }
-    };
+/// The parsed container behind one gguf handle. The state owns one open
+/// handle and never leaves its own storage, so relocating it cannot run the
+/// index maps' potentially-throwing move on an unrecoverable path.
+class gguf_state {
+  public:
+    gguf_state();
+    ~gguf_state();
 
-    gguf_state() = default;
-    ~gguf_state() = default;
-
-    /// The state owns one open handle and the indices built for it, and the
-    /// loader fills it where it lives: relocating it would run the index maps'
-    /// potentially-throwing move on a path that cannot recover, so a state
-    /// never leaves its own storage.
     gguf_state(const gguf_state &) = delete;
-
     gguf_state(gguf_state &&) = delete;
     gguf_state &operator=(const gguf_state &) = delete;
     gguf_state &operator=(gguf_state &&) = delete;
 
-    std::unique_ptr<std::FILE, file_closer> file;
-    std::uint64_t file_size = 0;
-    std::uint32_t version = 0;
-    std::uint64_t alignment = 0;
-    std::uint64_t data_offset = 0;
-    std::vector<kv_entry> kvs;
-    std::vector<gguf_tensor> tensors;
-    std::unordered_map<std::string, std::size_t> kv_index;
-    std::unordered_map<std::string, std::size_t> tensor_index;
+    /// @param path NUL-terminated path handed byte for byte to the C open
+    /// call: whole strings or literals only, never slices.
+    /// @throws std::runtime_error on IO or format errors.
+    void open(std::string_view path);
+
+    /// @param key Metadata key to look up.
+    /// @return The parsed value, or nullptr when absent.
+    /// @throws std::bad_alloc when a container or string grows.
+    [[nodiscard]] const gguf_value *find_value(std::string_view key) const;
+
+    /// @return The parsed tensor directory.
+    [[nodiscard]] const std::vector<gguf_tensor> &tensors() const;
+
+    /// @param name Tensor name to look up.
+    /// @return The directory index, or std::nullopt when absent.
+    /// @throws std::bad_alloc when a container or string grows.
+    [[nodiscard]] std::optional<std::uint64_t>
+    find_tensor(std::string_view name) const;
+
+    /// Reads the raw bytes of one tensor into buffer, which must hold
+    /// byte_size bytes.
+    /// @throws std::invalid_argument on a null buffer, std::runtime_error on
+    /// IO or range errors, or manotete::inference::cancelled_error.
+    void read_tensor(const gguf_tensor &tensor, void *buffer) const;
+
+    /// @return The dequantized tensor values.
+    /// @throws std::runtime_error on IO, range or dequantization errors, or
+    /// manotete::inference::cancelled_error.
+    [[nodiscard]] std::vector<float>
+    read_tensor_float(const gguf_tensor &tensor) const;
+
+  private:
+    struct impl;
+    std::unique_ptr<impl> impl_;
 };
-
-/// Parses the whole container into `state`, which only the thrower's own
-/// destructor may touch again when this reports failure. `path` reaches the
-/// C open call byte for byte, so it must be NUL-terminated: whole strings or
-/// literals, never slices.
-void gguf_open(gguf_state &state, std::string_view path);
-
-const gguf_value *gguf_find_value(const gguf_state &state,
-                                  std::string_view key);
-
-void gguf_kv_read(gguf_state &state, reader &rd, std::uint64_t count);
-
-void gguf_tensors_read(gguf_state &state, reader &rd, std::uint64_t count);
-
-void gguf_read_tensor(const gguf_state &state, const gguf_tensor &tensor,
-                      void *buffer);
-
-std::vector<float> gguf_read_tensor_float(const gguf_state &state,
-                                          const gguf_tensor &tensor);
 } // namespace manotete::inference::model
 
 #endif // MANOTETE_INFERENCE_MODEL_GGUF_STATE_H

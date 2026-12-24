@@ -1,73 +1,95 @@
+#include "manotete/game/net/session_net.h"
+
 #include <string>
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/session.h"
+#include "manotete/game/net/session_context.h"
 
 namespace manotete::game::net {
-bool session::request_role(const playable_role &role) {
-    if (claim_requested || role.id.empty()) {
+struct session_net::impl {
+    session *session_;
+
+    explicit impl(session &owner) : session_(&owner) {}
+};
+
+session_net::session_net(session &owner)
+    : impl_(std::make_unique<impl>(owner)) {}
+
+session_net::~session_net() = default;
+
+[[nodiscard]] bool session_net::request_role(const playable_role &role) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    if (ctx.claim_requested || role.id.empty()) {
         return false;
     }
 
-    if (claim_sent) {
-        character_offered = false;
-        manifest_started = false;
-        manifest_sent = false;
-        offers_sent = 0;
+    if (ctx.claim_sent) {
+        ctx.character_offered = false;
+        ctx.manifest_started = false;
+        ctx.manifest_sent = false;
+        ctx.offers_sent = 0;
     }
 
-    claim = role;
-    claim_requested = true;
-    try_send_claim(*this);
+    ctx.claim = role;
+    ctx.claim_requested = true;
+    session_.try_send_claim();
 
     return true;
 }
 
-bool session::request_observer() {
-    if (claim_requested || observer_requested || claim_sent) {
+[[nodiscard]] bool session_net::request_observer() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    if (ctx.claim_requested || ctx.observer_requested || ctx.claim_sent) {
         return false;
     }
 
-    observer_requested = true;
-    observer = true;
-    try_send_claim(*this);
+    ctx.observer_requested = true;
+    ctx.room->observer = true;
+    session_.try_send_claim();
 
     return true;
 }
 
-void try_send_claim(session &session_data) {
-    if (session_data.claim_sent || session_data.self_id == 0) {
+void session_net::try_send_claim() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    if (ctx.claim_sent || ctx.room->self_id == 0) {
         return;
     }
 
-    if (!session_data.claim_requested && !session_data.observer_requested) {
+    if (!ctx.claim_requested && !ctx.observer_requested) {
         return;
     }
 
-    if (session_data.claim.resource_owner == 0) {
-        session_data.claim.resource_owner = session_data.self_id;
+    if (ctx.claim.resource_owner == 0) {
+        ctx.claim.resource_owner = ctx.room->self_id;
     }
 
-    session_data.claim_sent = true;
-    session_data.current_stage = stage::Loading;
-    session_data.loading_step = loading_phase::Sync;
+    ctx.claim_sent = true;
+    ctx.current_stage = stage::Loading;
+    ctx.loading_step = loading_phase::Sync;
 
     message_claim claim{};
 
-    if (!session_data.observer_requested) {
-        claim = claim_of(session_data.claim);
+    if (!ctx.observer_requested) {
+        claim = claim_of(ctx.claim);
     }
 
-    client_send(session_data, msg::Enter, &claim, sizeof(claim));
+    session_.client_send(msg::Enter, &claim, sizeof(claim));
 
-    engine::core::log_info(
-        engine::i18n::key::logRoleClaimed,
-        static_cast<unsigned long long>(session_data.self_id),
-        session_data.observer_requested ? "observer"
-                                        : session_data.claim.id.c_str());
+    engine::core::log_info(engine::i18n::key::logRoleClaimed,
+                           static_cast<unsigned long long>(ctx.room->self_id),
+                           ctx.observer_requested ? "observer"
+                                                  : ctx.claim.id.c_str());
 
-    queue_manifest(session_data);
+    session_.queue_manifest();
 }
 } // namespace manotete::game::net

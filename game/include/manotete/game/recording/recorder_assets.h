@@ -11,7 +11,7 @@
 #include "manotete/game/recording/recording_io.h"
 
 namespace manotete::game::net {
-struct session;
+class session;
 }
 
 namespace manotete::game::recording::recorder_detail {
@@ -37,6 +37,8 @@ struct character_assets {
 
 /// The room state the session currently shows; the broadcast that produced it
 /// arrived before the recorder existed, so it seeds the journal.
+/// @throws std::out_of_range on a malformed snapshot; std::bad_alloc on
+/// allocation.
 net::message_room_state initial_room_state(const net::session &session);
 
 /// Resolves the recorded view of the session's runtime map, every local asset
@@ -45,12 +47,14 @@ map_assets build_map_assets(const net::session &session);
 
 /// Resolves the recorded view of one loaded character; `owner` is the peer the
 /// room reports for the character's resources.
+/// @throws std::bad_alloc when resolving the character assets allocates.
 character_assets build_character_assets(const net::session &session,
                                         const play::character &character,
                                         std::uint32_t owner);
 
 /// Copies one asset into `recording_directory`; runs on a worker and only
 /// degrades a recording when the source is missing or unreadable.
+/// @throws std::bad_alloc or std::runtime_error on allocation or file I/O.
 void copy_asset(const std::string &recording_directory, const asset_copy &copy);
 } // namespace manotete::game::recording::recorder_detail
 

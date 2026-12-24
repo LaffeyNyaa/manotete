@@ -64,6 +64,7 @@ std::string target_code(std::string_view language) {
     return std::string(entry->code);
 }
 
+/// @throws nlohmann::json::exception on failure.
 bool service_error(const nlohmann::json &body) {
     return body.contains("error") && !body.at("error").is_null();
 }

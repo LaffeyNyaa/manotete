@@ -24,56 +24,13 @@
 #include "manotete/game/assets/cache.h"
 
 namespace manotete::game::editor {
-data::character *current_character(core::state &game) {
-    const std::size_t index = game.character_editor.character_index;
-
-    if (index >= game.data->characters().size()) {
-        return nullptr;
-    }
-
-    return &game.data->characters().at(index);
-}
-
-data::map *current_map(core::state &game) {
-    const std::size_t index = game.map_editor.map_index;
-
-    if (index >= game.data->maps().size()) {
-        return nullptr;
-    }
-
-    return &game.data->maps().at(index);
-}
-
-data::scene *current_scene(core::state &game) {
-    data::map *map_data = current_map(game);
-
-    if (map_data == nullptr ||
-        game.map_editor.scene_index >= map_data->scenes.size()) {
-        return nullptr;
-    }
-
-    return &map_data->scenes.at(game.map_editor.scene_index);
-}
-
-engine::gpu::texture_id resolve_texture(core::state &game,
-                                        std::string_view relative) {
-    if (relative.empty()) {
-        return engine::gpu::texture_none;
-    }
-
-    const std::string absolute =
-        core::absolute_path(game, std::string(relative));
-
-    return game.assets->texture(absolute);
-}
-
 void set_message(char *message, std::string_view text) {
     if (message == nullptr) {
         return;
     }
 
-    engine::core::utf8_prefix(text, core::message_capacity - 1U, message,
-                              core::message_capacity);
+    engine::core::utf8::utf8_prefix(text, core::message_capacity - 1U, message,
+                                    core::message_capacity);
 }
 
 std::optional<float> parse_finite_float(std::string_view text) {
@@ -148,74 +105,76 @@ std::string_view base_name(std::string_view path) {
 
     return path.substr(base);
 }
-} // namespace
 
-void execute_delete(core::state &game) {
-    switch (game.delete_type) {
-    case core::delete_kind::Character: {
-        const std::size_t index = game.delete_index;
+struct deletion_context {
+    core::game *owner;
 
-        if (index >= game.data->characters().size()) {
-            break;
+    void drop(const std::string &relative) const {
+        owner->forget_texture(relative);
+    }
+
+    void character() const {
+        const std::size_t index = owner->delete_index();
+
+        if (index >= owner->data()->characters().size()) {
+            return;
         }
 
-        data::character &character_data = game.data->characters().at(index);
+        data::character &character_data = owner->data()->characters().at(index);
 
         for (const data::expression &expression_data :
              character_data.expressions) {
-            forget_texture(game, expression_data.sprite);
+            drop(expression_data.sprite);
         }
 
-        game.data->character_delete(index);
-        game.character_editor.character_index = 0;
-        break;
+        owner->data()->character_delete(index);
+        owner->character_editor().character_index = 0;
     }
 
-    case core::delete_kind::Map: {
-        const std::size_t index = game.delete_index;
+    void map() const {
+        const std::size_t index = owner->delete_index();
 
-        if (index >= game.data->maps().size()) {
-            break;
+        if (index >= owner->data()->maps().size()) {
+            return;
         }
 
-        data::map &map_data = game.data->maps().at(index);
-        forget_texture(game, map_data.thumbnail);
+        data::map &map_data = owner->data()->maps().at(index);
+        drop(map_data.thumbnail);
 
         for (const data::scene &scene_data : map_data.scenes) {
-            forget_texture(game, scene_data.image);
+            drop(scene_data.image);
         }
 
-        game.map_editor.floor_memory.erase(map_data.id);
-        game.data->map_delete(index);
-        game.map_editor.map_index = 0;
-        break;
+        owner->map_editor().floor_memory.erase(map_data.id);
+        owner->data()->map_delete(index);
+        owner->map_editor().map_index = 0;
     }
 
-    case core::delete_kind::Expression: {
-        data::character *character_data = current_character(game);
+    void expression() const {
+        data::character *character_data = owner->current_character();
 
         if (character_data == nullptr ||
-            game.delete_index >= character_data->expressions.size()) {
-            break;
+            owner->delete_index() >= character_data->expressions.size()) {
+            return;
         }
 
-        forget_texture(
-            game, character_data->expressions.at(game.delete_index).sprite);
+        drop(character_data->expressions.at(owner->delete_index()).sprite);
 
-        data::expression_delete(*game.data, *character_data, game.delete_index);
-        std::ignore = game.data->character_save(*character_data);
-        break;
+        data::store::expression_delete(*owner->data(), *character_data,
+                                       owner->delete_index());
+
+        std::ignore = owner->data()->character_save(*character_data);
     }
 
-    case core::delete_kind::Scene: {
-        data::map *map_data = current_map(game);
+    void scene() const {
+        data::map *map_data = owner->current_map();
 
         if (map_data == nullptr ||
-            game.delete_index >= map_data->scenes.size()) {
-            break;
+            owner->delete_index() >= map_data->scenes.size()) {
+            return;
         }
 
-        const std::size_t index = game.delete_index;
+        const std::size_t index = owner->delete_index();
         const std::string image = map_data->scenes.at(index).image;
 
         const auto same_image = std::ranges::count_if(
@@ -225,34 +184,50 @@ void execute_delete(core::state &game) {
 
         const bool referenced = same_image > 1;
 
-        const bool removed = game.data->map_scene_remove(
-            {.map = game.map_editor.map_index, .scene = index});
+        const bool removed = owner->data()->map_scene_remove(
+            {.map = owner->map_editor().map_index, .scene = index});
 
         if (!removed) {
-            break;
+            return;
         }
 
-        forget_texture(game, image);
+        drop(image);
 
         if (!image.empty() && !referenced) {
-            engine::platform::file::remove(game.data->path(image));
+            engine::platform::file::file_io::remove(owner->data()->path(image));
         }
 
-        if (index < game.map_editor.scene_index) {
-            --game.map_editor.scene_index;
+        if (index < owner->map_editor().scene_index) {
+            --owner->map_editor().scene_index;
         }
 
-        if (game.map_editor.scene_index >= map_data->scenes.size()) {
-            game.map_editor.scene_index = 0;
+        if (owner->map_editor().scene_index >= map_data->scenes.size()) {
+            owner->map_editor().scene_index = 0;
         }
 
-        game.map_editor.context_scene_index = {};
-        break;
+        owner->map_editor().context_scene_index = {};
     }
-    case core::delete_kind::None:
-        break;
+
+    void run() const {
+        switch (owner->delete_type()) {
+        case core::delete_kind::Character:
+            character();
+            break;
+        case core::delete_kind::Map:
+            map();
+            break;
+        case core::delete_kind::Expression:
+            expression();
+            break;
+        case core::delete_kind::Scene:
+            scene();
+            break;
+        case core::delete_kind::None:
+            break;
+        }
     }
-}
+};
+} // namespace
 
 std::string unique_file(const std::string &directory,
                         const file_name_parts &parts) {
@@ -267,7 +242,7 @@ std::string unique_file(const std::string &directory,
         const std::string path = engine::platform::file::join(
             {.directory = directory, .name = name});
 
-        if (!engine::platform::file::exists(path)) {
+        if (!engine::platform::file::file_io::exists(path)) {
             return path;
         }
     }
@@ -279,27 +254,70 @@ std::string relative_path(std::string_view category, std::string_view id,
                           std::string_view absolute) {
     return std::format("{}/{}/{}", category, id, base_name(absolute));
 }
+} // namespace manotete::game::editor
 
-void enter_character_list(core::state &game) {
-    game.character_editor = core::character_editor_state{};
-    core::set_screen(game, core::screen::CharacterList);
+namespace manotete::game::core {
+data::character *game::current_character() {
+    const std::size_t index = character_editor().character_index;
+
+    if (index >= data()->characters().size()) {
+        return nullptr;
+    }
+
+    return &data()->characters().at(index);
 }
 
-void enter_map_list(core::state &game) {
-    std::unordered_map<std::string, float> browsed =
-        std::move(game.map_editor.floor_memory);
+data::map *game::current_map() {
+    const std::size_t index = map_editor().map_index;
 
-    game.map_editor = core::map_editor_state{};
-    game.map_editor.floor_memory = std::move(browsed);
-    core::set_screen(game, core::screen::MapList);
+    if (index >= data()->maps().size()) {
+        return nullptr;
+    }
+
+    return &data()->maps().at(index);
 }
 
-void forget_texture(core::state &game, const std::string &relative) {
+data::scene *game::current_scene() {
+    data::map *map_data = current_map();
+
+    if (map_data == nullptr ||
+        map_editor().scene_index >= map_data->scenes.size()) {
+        return nullptr;
+    }
+
+    return &map_data->scenes.at(map_editor().scene_index);
+}
+
+engine::gpu::texture_id game::resolve_texture(std::string_view relative) const {
+    if (relative.empty()) {
+        return engine::gpu::texture_none;
+    }
+
+    const std::string absolute = absolute_path(std::string(relative));
+    return assets()->texture(absolute);
+}
+
+void game::forget_texture(const std::string &relative) const {
     if (relative.empty()) {
         return;
     }
 
-    const std::string absolute = core::absolute_path(game, relative);
-    game.assets->drop(absolute);
+    assets()->drop(absolute_path(relative));
 }
-} // namespace manotete::game::editor
+
+void game::execute_delete() { editor::deletion_context{this}.run(); }
+
+void game::enter_character_list() {
+    character_editor() = character_editor_state{};
+    set_screen(screen::CharacterList);
+}
+
+void game::enter_map_list() {
+    std::unordered_map<std::string, float> browsed =
+        std::move(map_editor().floor_memory);
+
+    map_editor() = map_editor_state{};
+    map_editor().floor_memory = std::move(browsed);
+    set_screen(screen::MapList);
+}
+} // namespace manotete::game::core

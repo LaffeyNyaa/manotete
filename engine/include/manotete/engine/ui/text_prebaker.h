@@ -17,6 +17,7 @@ class text_prebaker {
   public:
     /// `fonts` is shared with every worker, which each opens its own faces on
     /// the same bytes.
+    /// @throws std::bad_alloc when a container or string grows.
     text_prebaker(int worker_count, std::shared_ptr<const font_set> fonts);
 
     ~text_prebaker();
@@ -27,9 +28,10 @@ class text_prebaker {
 
     /// Queues one glyph; a glyph already queued or being baked is dropped, so
     /// asking twice never costs a second bake.
+    /// @throws std::bad_alloc when a container or string grows.
     void request(font_face face, std::uint32_t codepoint);
 
-    /// Collects one finished glyph; empty when nothing has finished yet.
+    /// @return One finished glyph, or nullopt when none has finished.
     std::optional<baked_glyph> take();
 
   private:

@@ -30,7 +30,8 @@ struct pending_tracks {
     ssize_t audio = -1;
 };
 
-/// Appends a copy of the packet; false once the buffer would pass the limit.
+/// @return False once appending would pass the buffer limit.
+/// @throws std::bad_alloc when a container or string grows.
 bool append_pending_sample(pending_samples &pending, bool video,
                            const AMediaCodecBufferInfo &info,
                            const std::uint8_t *data);

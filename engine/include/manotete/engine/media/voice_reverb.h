@@ -47,10 +47,12 @@ class voice_reverb {
 
     void reset();
 
-    /// Feeds one sample of one voice into the selected unit and returns the
-    /// dry sample to mix; `Wall` and `WallIndoor` return the muted, muffled
-    /// sample instead. `filter` belongs to that voice. `wet_gain` scales only
-    /// the reverb send, leaving the returned dry sample unchanged.
+    /// `filter` belongs to that voice.
+    /// @param mode Reverb unit to feed; `Wall` and `WallIndoor` return the
+    /// muffled dry sample.
+    /// @param filter Per-utterance wall filter state.
+    /// @param wet_gain Scales only the reverb send.
+    /// @return Dry sample to mix.
     float send(float sample, reverb_send mode, wall_filter &filter,
                float wet_gain = 1.0F);
 

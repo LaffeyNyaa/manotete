@@ -12,13 +12,11 @@
 #include "manotete/game/net/server.h"
 
 namespace manotete::game::net {
-namespace {
-/// Decides what an in-flight upload still needs: true when it is healthy and
-/// the peer must be left alone this frame, false once the claim is cleared.
-bool upload_still_running(server_state &state, server_peer &peer,
-                          std::uint64_t now) {
+namespace {}
+
+bool server_state::upload_still_running(server_peer &peer, std::uint64_t now) {
     server_resource *resource =
-        state.resource_find(std::as_bytes(std::span(peer.uploading_hash)));
+        resource_find(std::as_bytes(std::span(peer.uploading_hash)));
 
     // A provider that re-offered its file after the contents changed
     // no longer has a catalog entry under the old digest, so the ask
@@ -26,7 +24,7 @@ bool upload_still_running(server_state &state, server_peer &peer,
     // client already sent the new offer and its bytes can be requested
     // again under the new digest.
     const bool referenced = std::ranges::any_of(
-        state.catalog, [&peer](const server_catalog_entry &entry) {
+        catalog(), [&peer](const server_catalog_entry &entry) {
             return hash_equals(std::as_bytes(std::span(entry.hash)),
                                std::as_bytes(std::span(peer.uploading_hash)));
         });
@@ -36,7 +34,7 @@ bool upload_still_running(server_state &state, server_peer &peer,
         peer.uploading_hash.fill(0);
 
         if (resource != nullptr) {
-            state.drop_incoming(*resource);
+            drop_incoming(*resource);
         }
 
         return false;
@@ -48,7 +46,7 @@ bool upload_still_running(server_state &state, server_peer &peer,
 
     // The provider went silent with a partial file; dropping it
     // lets the retry below, or another provider, ask again.
-    state.drop_incoming(*resource);
+    drop_incoming(*resource);
 
     peer.uploading = false;
     peer.uploading_hash.fill(0);
@@ -56,17 +54,15 @@ bool upload_still_running(server_state &state, server_peer &peer,
     return false;
 }
 
-/// Asks the peer for the first file it owns that the shared budget can still
-/// carry; reports whether a wait on another provider was seen.
-bool request_peer_upload(server_state &state, server_peer &peer,
-                         std::uint64_t now, bool *waiting_on_other) {
-    for (const server_catalog_entry &entry : state.catalog) {
+bool server_state::request_peer_upload(server_peer &peer, std::uint64_t now,
+                                       bool *waiting_on_other) {
+    for (const server_catalog_entry &entry : catalog()) {
         if (entry.owner != peer.id && entry.provider != peer.id) {
             continue;
         }
 
         server_resource *resource =
-            state.resource_find(std::as_bytes(std::span(entry.hash)));
+            resource_find(std::as_bytes(std::span(entry.hash)));
 
         if (resource == nullptr || resource->available) {
             continue;
@@ -81,21 +77,21 @@ bool request_peer_upload(server_state &state, server_peer &peer,
         // One provider's partial file takes its whole part of the shared
         // budget up front, so an upload never starts that cannot fit.
         if (resource->uploading_peer == 0 &&
-            !upload_budget_fits(state.upload_bytes, entry.size)) {
+            !upload_budget_fits(upload_bytes(), entry.size)) {
             *waiting_on_other = true;
             continue;
         }
 
         message_upload_request request{};
         std::memcpy(request.hash.data(), entry.hash.data(), hash_size);
-        state.send(peer.id, msg::UploadRequest, &request, sizeof(request));
+        send(peer.id, msg::UploadRequest, &request, sizeof(request));
 
         // Asking for the file reserves its whole buffer now, so a second
         // provider asked in the same frame cannot take the budget these
         // bytes need before the first chunk arrives.
         resource->incoming_accounted = entry.size;
 
-        state.upload_bytes += entry.size;
+        upload_bytes() += entry.size;
         peer.uploading = true;
         peer.uploading_hash = entry.hash;
         peer.upload_ticks = now;
@@ -106,14 +102,13 @@ bool request_peer_upload(server_state &state, server_peer &peer,
     }
 
     return false;
-}
 } // namespace
 
 void server_state::service_uploads() {
     const std::uint64_t now = SDL_GetTicks();
 
-    for (server_peer &peer : peers) {
-        if (peer.uploading && upload_still_running(*this, peer, now)) {
+    for (server_peer &peer : peers()) {
+        if (peer.uploading && upload_still_running(peer, now)) {
             continue;
         }
 
@@ -124,7 +119,7 @@ void server_state::service_uploads() {
 
         bool waiting_on_other = false;
 
-        if (request_peer_upload(*this, peer, now, &waiting_on_other)) {
+        if (request_peer_upload(peer, now, &waiting_on_other)) {
             continue;
         }
 
@@ -172,7 +167,7 @@ void server_state::handle_upload_part(server_peer &peer,
     // charge an arbitrary buffer to the room's upload budget.
     const server_catalog_entry *entry = nullptr;
 
-    for (const server_catalog_entry &candidate : catalog) {
+    for (const server_catalog_entry &candidate : catalog()) {
         if (hash_equals(std::as_bytes(std::span(candidate.hash)),
                         std::as_bytes(std::span(part.hash)))) {
             entry = &candidate;
@@ -223,7 +218,7 @@ void server_state::handle_upload_part(server_peer &peer,
         return;
     }
 
-    const bool written = write_resource(*this, *resource);
+    const bool written = write_resource(*resource);
 
     drop_incoming(*resource);
 
@@ -257,7 +252,7 @@ void server_state::handle_upload_done(server_peer &peer) {
 
             if (resource != nullptr && !resource->available &&
                 !resource->incoming.empty()) {
-                written = write_resource(*this, *resource);
+                written = write_resource(*resource);
             }
 
             if (resource != nullptr) {
@@ -274,6 +269,6 @@ void server_state::handle_upload_done(server_peer &peer) {
     }
 
     service_uploads();
-    try_accept(*this);
+    try_accept();
 }
 } // namespace manotete::game::net

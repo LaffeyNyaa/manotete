@@ -10,11 +10,11 @@
 #include "manotete/game/net/protocol.h"
 
 namespace manotete::game::core {
-struct state;
+class game;
 }
 
 namespace manotete::game::net {
-struct session;
+class session;
 }
 
 namespace manotete::game::play {
@@ -30,7 +30,10 @@ class recorder {
   public:
     /// Creates the recording directory and writes the map, the character
     /// definitions known at entry and the initial manifest.
-    recorder(core::state &game, net::session &session);
+    /// @param game Running game supplying the user data directory.
+    /// @param session Live session whose room is recorded.
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
+    recorder(core::game &game, net::session &session);
 
     ~recorder();
 
@@ -42,6 +45,7 @@ class recorder {
     void capture_room(const net::message_room_state &state);
 
     /// Captures an utterance; `scene` is the speaker's scene.
+    /// @throws std::bad_alloc when queueing the captured event allocates.
     void capture_chat(const net::message_chat &chat, std::int32_t scene);
 
     /// Captures a map-wide broadcast as a speakerless chat event that reaches
@@ -65,14 +69,22 @@ class recorder {
     /// room-relative asset names; `staged` carries the local files this client
     /// resolved for them, and each one is copied into the package under its
     /// relative name so a replay resolves the same names against the recording.
-    void capture_script_line(const net::message_script_line &line,
-                             const play::script_line &staged);
+    /// @throws std::bad_alloc when queueing the copied assets allocates.
+    void capture_script_line(
+        const net::message_script_line &line,
+        /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
+        const play::script_line &staged);
+
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
 
     /// Advances background copies, encodes and journal flushes.
     void update();
 
-    /// Explicitly saves everything and closes the recording. All remaining
+    /// @throws std::bad_alloc or std::runtime_error on allocation or teardown
+    /// I/O. Explicitly saves everything and closes the recording. All remaining
     /// work keeps running on the worker; nothing may be captured afterwards.
+    /// @throws std::bad_alloc or std::runtime_error on allocation or teardown
+    /// I/O.
     void finish();
 
     /// True once the directory is complete and has its done marker.
@@ -87,24 +99,17 @@ class recorder {
     std::unique_ptr<impl> impl_;
 };
 
-/// Starts recording the session the game just entered, when one is running
-/// and none is being finalized.
-void start_recording(core::state &game);
-
-/// Runs the explicit save triggered by leaving the game, keeping the recorder
-/// alive in the background until it is complete.
-void finish_recording(core::state &game);
-
-/// Advances the recorder of the game; call once per frame.
-void update_recording(core::state &game);
-
 /// Prunes the recordings root to the count and size limits, always keeping the
 /// newest recording and never removing `keep_directory`. Runs on a worker.
 void prune_recordings(const std::string &root, std::string_view keep_directory);
 
-/// Finalizes recordings left behind by a crashed session, before the library
-/// is first shown. Runs on a worker.
-void recover_recordings(const std::string &root);
+/// Recovers unfinished recordings left by a previous run.
+class recorder_ops {
+  public:
+    /// Finalizes recordings left behind by a crashed session, before the
+    /// library is first shown. Runs on a worker.
+    static void recover_recordings(const std::string &root);
+};
 } // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_RECORDER_H

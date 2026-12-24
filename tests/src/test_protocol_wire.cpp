@@ -15,8 +15,8 @@
 namespace {
 using namespace manotete::game::net;
 
-template <typename Buffer>
-manotete::engine::core::const_byte_span view(const Buffer &bytes) {
+template <typename buffer_type>
+manotete::engine::core::const_byte_span view(const buffer_type &bytes) {
     return std::as_bytes(std::span(bytes));
 }
 
@@ -54,6 +54,7 @@ message_catalog_entry sample_entry(std::uint8_t kind, std::string_view rel) {
 }
 
 /// Appends a field the decoder must skip: an unknown tag with a small body.
+/// @throws std::bad_alloc when allocating state or buffers.
 void append_unknown(std::vector<std::uint8_t> &packet) {
     packet.insert(packet.end(), {99U, 3U, 0U, 'x', 'y', 'z'});
 }
@@ -80,7 +81,7 @@ TEST_CASE("bulk packets round-trip through the variable encoding",
         room.players.at(2) = sample_player(3U, "Bot Three");
 
         std::vector<std::uint8_t> packet;
-        encode_room_state(room, packet);
+        protocol_wire::encode_room_state(room, packet);
 
         INFO("three-player room snapshot: " << packet.size()
                                             << " bytes vs the fixed "
@@ -90,7 +91,7 @@ TEST_CASE("bulk packets round-trip through the variable encoding",
 
         message_room_state back{};
 
-        REQUIRE(decode_room_state(view(packet), back));
+        REQUIRE(protocol_wire::decode_room_state(view(packet), back));
         REQUIRE(wire_text(back.room_name) == "Test Room");
         REQUIRE(wire_text(back.map_id) == "map-7");
         REQUIRE(back.capacity == 8U);
@@ -119,7 +120,7 @@ TEST_CASE("bulk packets round-trip through the variable encoding",
 
         message_room_state later{};
 
-        REQUIRE(decode_room_state(view(packet), later));
+        REQUIRE(protocol_wire::decode_room_state(view(packet), later));
         REQUIRE(later.count == 3U);
     }
 
@@ -128,13 +129,13 @@ TEST_CASE("bulk packets round-trip through the variable encoding",
         room.capacity = 8U;
 
         std::vector<std::uint8_t> packet;
-        encode_room_state(room, packet);
+        protocol_wire::encode_room_state(room, packet);
 
         REQUIRE(packet.size() < 64U);
 
         message_room_state back{};
 
-        REQUIRE(decode_room_state(view(packet), back));
+        REQUIRE(protocol_wire::decode_room_state(view(packet), back));
         REQUIRE(back.count == 0U);
         REQUIRE(wire_text(back.room_name).empty());
 
@@ -151,15 +152,15 @@ TEST_CASE("bulk packets round-trip through the variable encoding",
         room.players.at(1) = sample_player(2U, "Bee");
 
         std::vector<std::uint8_t> packet;
-        encode_room_state(room, packet);
+        protocol_wire::encode_room_state(room, packet);
 
         message_room_state back{};
 
-        REQUIRE_FALSE(decode_room_state(
+        REQUIRE_FALSE(protocol_wire::decode_room_state(
             view(std::span<std::uint8_t>(packet).first(packet.size() - 1U)),
             back));
 
-        REQUIRE_FALSE(decode_room_state(
+        REQUIRE_FALSE(protocol_wire::decode_room_state(
             view(std::span<std::uint8_t>(packet).first(packet.size() / 2U)),
             back));
 
@@ -167,7 +168,7 @@ TEST_CASE("bulk packets round-trip through the variable encoding",
 
         const std::vector<std::uint8_t> too_many{7U, 2U, 0U, 33U, 0U};
 
-        REQUIRE_FALSE(decode_room_state(view(too_many), back));
+        REQUIRE_FALSE(protocol_wire::decode_room_state(view(too_many), back));
     }
 
     SECTION("catalog rows survive a batch unchanged") {
@@ -179,11 +180,11 @@ TEST_CASE("bulk packets round-trip through the variable encoding",
         };
 
         std::vector<std::uint8_t> packet;
-        encode_catalog_batch(entries, packet);
+        protocol_wire::encode_catalog_batch(entries, packet);
 
         std::vector<message_catalog_entry> back;
 
-        REQUIRE(decode_catalog_batch(view(packet), back));
+        REQUIRE(protocol_wire::decode_catalog_batch(view(packet), back));
         REQUIRE(back.size() == 2U);
         REQUIRE(back.at(0).hash == entries.at(0).hash);
         REQUIRE(back.at(0).size == entries.at(0).size);
@@ -195,14 +196,16 @@ TEST_CASE("bulk packets round-trip through the variable encoding",
 
         append_unknown(packet);
 
-        REQUIRE(decode_catalog_batch(view(packet), back));
+        REQUIRE(protocol_wire::decode_catalog_batch(view(packet), back));
         REQUIRE(back.size() == 2U);
 
         std::vector<message_catalog_entry> untouched;
 
         const std::vector<std::uint8_t> too_many{1U, 2U, 0U, 65U, 0U};
 
-        REQUIRE_FALSE(decode_catalog_batch(view(too_many), untouched));
+        REQUIRE_FALSE(
+            protocol_wire::decode_catalog_batch(view(too_many), untouched));
+
         REQUIRE(untouched.empty());
     }
 
@@ -214,11 +217,11 @@ TEST_CASE("bulk packets round-trip through the variable encoding",
         };
 
         std::vector<std::uint8_t> packet;
-        encode_cooldown_batch(cooldowns, packet);
+        protocol_wire::encode_cooldown_batch(cooldowns, packet);
 
         std::vector<message_cooldown> back;
 
-        REQUIRE(decode_cooldown_batch(view(packet), back));
+        REQUIRE(protocol_wire::decode_cooldown_batch(view(packet), back));
         REQUIRE(back.size() == cooldowns.size());
         REQUIRE(back.at(0).scene == -1);
         REQUIRE(back.at(0).remaining_ms == 5000U);
@@ -231,7 +234,9 @@ TEST_CASE("bulk packets round-trip through the variable encoding",
 
         const std::vector<std::uint8_t> too_many{1U, 2U, 0U, 129U, 0U};
 
-        REQUIRE_FALSE(decode_cooldown_batch(view(too_many), untouched));
+        REQUIRE_FALSE(
+            protocol_wire::decode_cooldown_batch(view(too_many), untouched));
+
         REQUIRE(untouched.empty());
     }
 }

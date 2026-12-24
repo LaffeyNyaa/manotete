@@ -36,7 +36,8 @@ std::string mapped_id(std::string_view current,
 }
 } // namespace
 
-void rewrite_character_paths(character &target, const id_pair &rename) {
+void entity_paths::rewrite_character_paths(character &target,
+                                           const id_pair &rename) {
     const std::string from =
         folder_prefix({.category = "characters", .id = rename.first});
 
@@ -45,11 +46,11 @@ void rewrite_character_paths(character &target, const id_pair &rename) {
 
     const path_prefix_pair prefixes{.from = from, .to = to};
 
-    rewrite_character_paths(target, prefixes);
+    entity_paths::rewrite_character_paths(target, prefixes);
 }
 
-void rewrite_character_paths(character &target,
-                             const path_prefix_pair &prefixes) {
+void entity_paths::rewrite_character_paths(character &target,
+                                           const path_prefix_pair &prefixes) {
     target.voice = rewrite_path_prefix(target.voice, prefixes);
 
     std::ranges::for_each(target.expressions, [&prefixes](expression &item) {
@@ -61,7 +62,7 @@ void rewrite_character_paths(character &target,
     });
 }
 
-void rewrite_map_paths(map &target, const id_pair &rename) {
+void entity_paths::rewrite_map_paths(map &target, const id_pair &rename) {
     const std::string from =
         folder_prefix({.category = "maps", .id = rename.first});
 
@@ -70,10 +71,11 @@ void rewrite_map_paths(map &target, const id_pair &rename) {
 
     const path_prefix_pair prefixes{.from = from, .to = to};
 
-    rewrite_map_paths(target, prefixes);
+    entity_paths::rewrite_map_paths(target, prefixes);
 }
 
-void rewrite_map_paths(map &target, const path_prefix_pair &prefixes) {
+void entity_paths::rewrite_map_paths(map &target,
+                                     const path_prefix_pair &prefixes) {
     target.thumbnail = rewrite_path_prefix(target.thumbnail, prefixes);
 
     std::ranges::for_each(target.scenes, [&prefixes](scene &item) {
@@ -85,8 +87,8 @@ void rewrite_map_paths(map &target, const path_prefix_pair &prefixes) {
     });
 }
 
-void rewrite_script_voice_paths(script_document &target,
-                                const id_pair &rename) {
+void entity_paths::rewrite_script_voice_paths(script_document &target,
+                                              const id_pair &rename) {
     const std::string from =
         folder_prefix({.category = "scripts", .id = rename.first});
 
@@ -106,19 +108,19 @@ void rewrite_script_voice_paths(script_document &target,
     // The snapshot documents copy the script's own folder prefix, so a renamed
     // or self-healed script id must repath them too or the next load loses the
     // sprites and music the snapshot captured.
-    std::ranges::for_each(target.snapshot.characters,
-                          [&prefixes](character &item) {
-                              rewrite_character_paths(item, prefixes);
-                          });
+    std::ranges::for_each(
+        target.snapshot.characters, [&prefixes](character &item) {
+            entity_paths::rewrite_character_paths(item, prefixes);
+        });
 
     if (target.snapshot.bound_map.has_value()) {
-        rewrite_map_paths(*target.snapshot.bound_map, prefixes);
+        entity_paths::rewrite_map_paths(*target.snapshot.bound_map, prefixes);
     }
 }
 
-bool rewrite_script_references(script_document &target,
-                               const std::vector<id_pair> &characters,
-                               const std::vector<id_pair> &maps) {
+bool entity_paths::rewrite_script_references(
+    script_document &target, const std::vector<id_pair> &characters,
+    const std::vector<id_pair> &maps) {
     bool changed = false;
 
     const std::string bound = mapped_id(target.map_id, maps);

@@ -10,7 +10,6 @@
 namespace manotete::game::net {
 /// Copies every context entry the transcript does not hold yet into it, in
 /// ordinal order, then caps the retained host-side window.
-void bot_fold_entries(server_bot &bot);
 } // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_SERVER_BOTS_CONTEXT_H

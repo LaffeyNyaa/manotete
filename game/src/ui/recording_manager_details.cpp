@@ -16,16 +16,31 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/assets/cache.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/recording/library.h"
 #include "manotete/game/ui/card_surface.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/recording_manager_shared.h"
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
 namespace {
-using engine::ui::frame_state;
+struct recording_manager_details_local {
+
+    static void draw_thumbnail(core::game &game, frame &frame, const rect &box,
+                               const std::string &path, float opacity);
+
+    static void draw_details(frame &frame, const rect &area,
+                             const recording::recording_info &entry,
+                             float opacity);
+};
+} // namespace
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui {
+namespace {
+using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::text_align;
 using engine::ui::widget_key;
@@ -33,17 +48,20 @@ using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
-void draw_thumbnail(core::state &game, frame_state &frame, const rect &box,
-                    const std::string &path, float opacity) {
+void recording_manager_details_local::draw_thumbnail(core::game &game,
+                                                     frame &frame,
+                                                     const rect &box,
+                                                     const std::string &path,
+                                                     float opacity) {
     const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
     const engine::gpu::texture_id texture =
-        path.empty() ? engine::gpu::texture_none : game.assets->texture(path);
+        path.empty() ? engine::gpu::texture_none : game.assets()->texture(path);
 
     float aspect = 1.0F;
 
     if (texture != engine::gpu::texture_none) {
-        const std::pair<int, int> size = game.gpu->texture_size(texture);
+        const std::pair<int, int> size = game.gpu()->texture_size(texture);
 
         if (size.first > 0 && size.second > 0) {
             aspect = static_cast<float>(size.first) /
@@ -51,24 +69,26 @@ void draw_thumbnail(core::state &game, frame_state &frame, const rect &box,
         }
     }
 
-    draw_card_face(frame, card_geometry_for(box),
-                   {
-                       .tint = theme::control,
-                       .border = theme::border,
-                       .image = texture,
-                       .image_aspect = aspect,
-                       .fit = card_fit::Cover,
-                       .opacity = alpha,
-                   });
+    card_surface_helpers::draw_card_face(frame, card_geometry_for(box),
+                                         {
+                                             .tint = theme::control,
+                                             .border = theme::border,
+                                             .image = texture,
+                                             .image_aspect = aspect,
+                                             .fit = card_fit::Cover,
+                                             .opacity = alpha,
+                                         });
 
     if (texture == engine::gpu::texture_none) {
-        label(frame, box, engine::i18n::tr(key::loadingTitle), 18,
-              theme::secondary.scaled_alpha(alpha), text_align::Center);
+        screen_helpers::label(frame, box, engine::i18n::tr(key::loadingTitle),
+                              18, theme::secondary.scaled_alpha(alpha),
+                              text_align::Center);
     }
 }
 
-void draw_details(frame_state &frame, const rect &area,
-                  const recording::recording_info &entry, float opacity) {
+void recording_manager_details_local::draw_details(
+    frame &frame, const rect &area, const recording::recording_info &entry,
+    float opacity) {
     const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
     const std::array<std::string_view, 5> labels{
@@ -104,7 +124,7 @@ void draw_details(frame_state &frame, const rect &area,
     // thumbnail, so the row band scrolls inside the panel instead of losing
     // its last lines below the play button.
     const float offset =
-        engine::ui::scroll_area(frame, scroll_id, area, content_height);
+        frame.scrolling().scroll_area(scroll_id, area, content_height);
 
     const float width =
         engine::ui::widget_detail::scroll_content_width(area, content_height);
@@ -125,7 +145,7 @@ void draw_details(frame_state &frame, const rect &area,
 
         const row_boxes row = split_row(band, top);
 
-        field_label(frame, row.label, labels.at(index), alpha);
+        screen_helpers::field_label(frame, row.label, labels.at(index), alpha);
 
         engine::ui::text_style style = engine::ui::make_text_style(
             18, theme::body_text.scaled_alpha(alpha), text_align::Left,
@@ -133,7 +153,8 @@ void draw_details(frame_state &frame, const rect &area,
 
         style.ellipsis = true;
 
-        frame.text->draw(*frame.draw, values.at(index), row.control, style);
+        frame.surfaces().text().draw(frame.surfaces().draw(), values.at(index),
+                                     row.control, style);
     }
 
     if (entry.meta.recovered) {
@@ -141,31 +162,35 @@ void draw_details(frame_state &frame, const rect &area,
             area.y - offset + (static_cast<float>(labels.size()) * step);
 
         if (top + recovered_height >= area.y && top <= area.bottom()) {
-            label(frame,
-                  {.x = area.x, .y = top, .w = width, .h = recovered_height},
-                  engine::i18n::tr(key::recordingRecovered), 16,
-                  theme::secondary.scaled_alpha(alpha));
+            screen_helpers::label(
+                frame,
+                {.x = area.x, .y = top, .w = width, .h = recovered_height},
+                engine::i18n::tr(key::recordingRecovered), 16,
+                theme::secondary.scaled_alpha(alpha));
         }
     }
 
-    engine::ui::scroll_area_end(
-        frame, scroll_id, area,
-        {.content_height = content_height, .offset = offset}, alpha);
+    frame.scrolling().scroll_area_end(
+        scroll_id, area, {.content_height = content_height, .offset = offset},
+        alpha);
 }
 } // namespace
 
-void draw_details_column(core::state &game, frame_state &frame,
-                         recording_manager_state &state,
-                         const column_boxes &boxes) {
-    engine::ui::panel_surface(frame, boxes.right_panel,
-                              {.face = theme::panel, .line = theme::border});
+void ui::lobby_host::draw_details_column(frame &frame,
+                                         recording_manager_state &state,
+                                         const column_boxes &boxes) const {
+    core::game &game = owner();
+
+    frame.surfaces().panel_surface(
+        boxes.right_panel, {.face = theme::panel, .line = theme::border});
 
     const std::vector<recording::recording_info> &entries =
-        game.recordings->entries();
+        game.recordings().library()->entries();
 
     const bool selected = state.selected < entries.size();
 
-    const bool busy = game.recordings->scanning() || game.recordings->busy();
+    const bool busy = game.recordings().library()->scanning() ||
+                      game.recordings().library()->busy();
 
     const std::string_view play_label = engine::i18n::tr(key::recordingPlay);
 
@@ -199,8 +224,9 @@ void draw_details_column(core::state &game, frame_state &frame,
             .h = size,
         };
 
-        draw_thumbnail(game, frame, thumbnail, thumbnail_path(entry),
-                       alpha * state.thumbnail_fade.current);
+        recording_manager_details_local::draw_thumbnail(
+            game, frame, thumbnail, thumbnail_path(entry),
+            alpha * state.thumbnail_fade.current);
 
         const rect details{
             .x = boxes.right_content.x,
@@ -210,7 +236,8 @@ void draw_details_column(core::state &game, frame_state &frame,
                 std::max(0.0F, play_box.y - thumbnail_gap - thumbnail.bottom()),
         };
 
-        draw_details(frame, details, entry, alpha);
+        recording_manager_details_local::draw_details(frame, details, entry,
+                                                      alpha);
 
         break;
     }
@@ -220,11 +247,10 @@ void draw_details_column(core::state &game, frame_state &frame,
     style.alpha = alpha;
     style.disabled = !selected || busy || !entries.at(state.selected).playable;
 
-    if (engine::ui::button(frame, widget_key("recording-play"), play_box,
-                           play_label, style) &&
+    if (frame.buttons().button(widget_key("recording-play"), play_box,
+                               play_label, style) &&
         selected && !busy && entries.at(state.selected).playable) {
-        core::start_recording_playback(game,
-                                       entries.at(state.selected).directory);
+        game.start_recording_playback(entries.at(state.selected).directory);
     }
 }
 } // namespace manotete::game::ui

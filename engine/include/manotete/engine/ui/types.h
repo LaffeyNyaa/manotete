@@ -6,98 +6,10 @@
 #include <string>
 #include <string_view>
 
+#include "manotete/engine/ui/color.h"
+#include "manotete/engine/ui/rect.h"
+
 namespace manotete::engine::ui {
-struct point {
-    float x = 0.0F;
-    float y = 0.0F;
-};
-
-/// The four edges a box is narrowed by, bundled so a call cannot swap the
-/// horizontal and vertical amounts by argument order.
-struct edge_insets {
-    float left = 0.0F;
-    float top = 0.0F;
-    float right = 0.0F;
-    float bottom = 0.0F;
-};
-
-struct rect {
-    float x = 0.0F;
-    float y = 0.0F;
-    float w = 0.0F;
-    float h = 0.0F;
-
-    [[nodiscard]] float right() const { return x + w; }
-
-    [[nodiscard]] float bottom() const { return y + h; }
-
-    [[nodiscard]] float center_x() const { return x + (w * 0.5F); }
-
-    [[nodiscard]] float center_y() const { return y + (h * 0.5F); }
-
-    [[nodiscard]] bool contains(float px, float py) const {
-        return px >= x && px < x + w && py >= y && py < y + h;
-    }
-
-    [[nodiscard]] bool contains(const point &at) const {
-        return contains(at.x, at.y);
-    }
-
-    [[nodiscard]] bool empty() const { return w <= 0.0F || h <= 0.0F; }
-
-    [[nodiscard]] rect inset(float amount) const {
-        return {
-            .x = x + amount,
-            .y = y + amount,
-            .w = w - (amount * 2.0F),
-            .h = h - (amount * 2.0F),
-        };
-    }
-
-    [[nodiscard]] rect inset(const edge_insets &amounts) const {
-        return {
-            .x = x + amounts.left,
-            .y = y + amounts.top,
-            .w = w - amounts.left - amounts.right,
-            .h = h - amounts.top - amounts.bottom,
-        };
-    }
-
-    /// Compatibility overload for callers that still spell the four edges out;
-    /// forwards to the bundled form.
-    [[nodiscard]] rect inset(float left, float top, float right_amount,
-                             float bottom_amount) const {
-        return inset(edge_insets{
-            .left = left,
-            .top = top,
-            .right = right_amount,
-            .bottom = bottom_amount,
-        });
-    }
-
-    [[nodiscard]] rect offset(float dx, float dy) const {
-        return {.x = x + dx, .y = y + dy, .w = w, .h = h};
-    }
-
-    [[nodiscard]] rect intersect(const rect &other) const {
-        const float left = x > other.x ? x : other.x;
-        const float top = y > other.y ? y : other.y;
-
-        const float right_value =
-            right() < other.right() ? right() : other.right();
-
-        const float bottom_value =
-            bottom() < other.bottom() ? bottom() : other.bottom();
-
-        return {
-            .x = left,
-            .y = top,
-            .w = right_value - left,
-            .h = bottom_value - top,
-        };
-    }
-};
-
 /// A frame's logical extent in dp, the unit the toolkit lays out in; a pair of
 /// bare ints would let width and height reach a resize in the wrong order.
 struct dp_extent {
@@ -111,43 +23,6 @@ struct pixel_extent {
     int width = 0;
     int height = 0;
 };
-
-/// A straight alpha color; only straight colors are stored, uploads
-/// premultiply.
-struct color {
-    std::uint8_t r = 0;
-    std::uint8_t g = 0;
-    std::uint8_t b = 0;
-    std::uint8_t a = 255;
-
-    /// The arithmetic below cannot throw, which lets the theme's namespace
-    /// scope colour constants initialise without a throwing path.
-    [[nodiscard]] color with_alpha(std::uint8_t alpha) const noexcept {
-        return {.r = r, .g = g, .b = b, .a = alpha};
-    }
-
-    [[nodiscard]] color scaled_alpha(float factor) const noexcept {
-        float value = static_cast<float>(a) * factor;
-
-        if (value < 0.0F) {
-            value = 0.0F;
-        } else if (value > 255.0F) {
-            value = 255.0F;
-        }
-
-        return {
-            .r = r,
-            .g = g,
-            .b = b,
-            .a = static_cast<std::uint8_t>(value),
-        };
-    }
-};
-
-color rgb(std::uint32_t value, std::uint8_t alpha = 255) noexcept;
-
-/// Interpolates two colors in straight alpha space.
-color mix(const color &from, const color &to, float t) noexcept;
 
 enum class text_align : std::uint8_t { Left, Center, Right };
 

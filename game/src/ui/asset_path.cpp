@@ -7,7 +7,8 @@
 #include <unordered_map>
 #include <utility>
 
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
+#include "manotete/game/ui/screen_host.h"
 
 namespace manotete::game::ui {
 std::size_t path_hash::operator()(std::string_view path) const {
@@ -23,8 +24,8 @@ struct asset_path_resolver {
         return resolver;
     }
 
-    const std::string &resolve(core::state &game, std::string_view relative) {
-        const std::string &directory = game.data->user_dir();
+    const std::string &resolve(core::game &game, std::string_view relative) {
+        const std::string &directory = game.data()->user_dir();
 
         if (directory != root) {
             entries.clear();
@@ -41,8 +42,7 @@ struct asset_path_resolver {
             entries.clear();
         }
 
-        const std::string joined =
-            core::absolute_path(game, std::string(relative));
+        const std::string joined = game.absolute_path(std::string(relative));
 
         return entries.emplace(std::string(relative), joined).first->second;
     }
@@ -56,8 +56,9 @@ struct asset_path_resolver {
 };
 } // namespace
 
-const std::string &resolve_asset_path(core::state &game,
-                                      std::string_view relative) {
+const std::string &
+ui::screen_host::resolve_asset_path(std::string_view relative) const {
+    core::game &game = owner();
     return asset_path_resolver::instance().resolve(game, relative);
 }
 
@@ -74,11 +75,14 @@ bool is_absolute_asset_path(std::string_view path) {
            (path.at(2) == '/' || path.at(2) == '\\');
 }
 
-std::string_view screen_asset_path(core::state &game, const std::string &path) {
+std::string_view
+ui::screen_host::screen_asset_path(const std::string &path) const {
+    core::game &game = owner();
+
     if (is_absolute_asset_path(path)) {
         return path;
     }
 
-    return resolve_asset_path(game, path);
+    return game.screens_ui().resolve_asset_path(path);
 }
 } // namespace manotete::game::ui

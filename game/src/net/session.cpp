@@ -1,27 +1,89 @@
 #include "manotete/game/net/session.h"
 
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
-#include <SDL3/SDL.h>
-
-#include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/assets/cache.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/library_index.h"
-#include "manotete/game/net/resource_store.h"
-#include "manotete/game/net/server.h"
+#include "manotete/game/net/protocol.h"
+#include "manotete/game/net/roles.h"
 #include "manotete/game/net/server_ops.h"
+#include "manotete/game/net/session_boot.h"
+#include "manotete/game/net/session_bots.h"
+#include "manotete/game/net/session_commands.h"
+#include "manotete/game/net/session_context.h"
+#include "manotete/game/net/session_downloads.h"
+#include "manotete/game/net/session_load.h"
+#include "manotete/game/net/session_loading.h"
+#include "manotete/game/net/session_messages.h"
+#include "manotete/game/net/session_messages_catalog.h"
+#include "manotete/game/net/session_messages_room.h"
+#include "manotete/game/net/session_messages_voice.h"
+#include "manotete/game/net/session_net.h"
+#include "manotete/game/net/session_resources.h"
+#include "manotete/game/net/session_room.h"
+#include "manotete/game/net/session_scripts.h"
+#include "manotete/game/net/session_voice.h"
 #include "manotete/game/net/voice_prep.h"
 #include "manotete/game/play/presentation.h"
 
 namespace manotete::game::net {
+using json = nlohmann::ordered_json;
+struct session::impl {
+    session_context context;
+    play::room_view room_view;
+    session_boot boot;
+    session_resources resources;
+    session_voice voice;
+    session_bots bots;
+    session_scripts scripts;
+    session_loading loading;
+    session_messages messages;
+    session_commands commands;
+    session_room room_ops;
+    session_net net_ops;
+    session_downloads downloads;
+    session_load load;
+    class voice_prep voice_prep;
+    session_messages_room message_room;
+    session_messages_catalog message_catalog;
+    session_messages_voice message_voice;
+
+    explicit impl(session &owner);
+};
+
+session::impl::impl(session &owner)
+    : boot{owner}, resources{owner}, voice{owner}, bots{owner}, scripts{owner},
+      loading{owner}, messages{owner}, commands{owner}, room_ops{owner},
+      net_ops{owner}, downloads{owner}, load{owner}, voice_prep{owner},
+      message_room{owner}, message_catalog{owner}, message_voice{owner} {
+    (void)owner;
+    context.room = &room_view.data();
+}
+
+[[nodiscard]] std::optional<int> session::active_download_index() const {
+    return downloads().active_download_index();
+}
+
+[[nodiscard]] bool session::admin_available() const {
+    return commands().admin_available();
+}
+
 namespace {
 constexpr std::uint64_t chat_timeout_ms = 3000;
 constexpr std::uint64_t connect_timeout_ms = 8000;
@@ -29,37 +91,27 @@ constexpr std::uint64_t connect_timeout_ms = 8000;
 /// How long to wait after entering the room before reporting a thumbnail the
 /// catalog never carried.
 constexpr std::uint64_t thumbnail_grace_ms = 10000;
+} // namespace
 
-void send_ready(session &session_data) {
-    session_data.ready_sent = true;
-    session_data.loading_step = loading_phase::Wait;
-
-    session_data.wait_reason = accept_wait::None;
-    session_data.wait_player = 0;
-    session_data.wait_missing = 0;
-    session_data.wait_status_received = false;
-
-    const std::uint32_t empty = 0;
-    client_send(session_data, msg::Ready, &empty, sizeof(empty));
+void session::send_ready() {
+    impl_->context.ready_sent = true;
+    impl_->context.loading_step = loading_phase::Wait;
 }
 
-/// Tells the server this client counts as a member. The message waits for the
-/// Welcome that carries the player id, so it can be queued every frame until
-/// that arrives and is sent exactly once afterwards.
-void try_send_join(session &session_data) {
-    if (!session_data.joined || session_data.join_sent ||
-        session_data.self_id == 0) {
+void session::try_send_join() {
+    if (!impl_->context.joined || impl_->context.join_sent ||
+        impl_->context.room->self_id == 0) {
         return;
     }
 
-    session_data.join_sent = true;
+    impl_->context.join_sent = true;
 
     const std::uint32_t empty = 0;
-    client_send(session_data, msg::Join, &empty, sizeof(empty));
+    client_send(msg::Join, &empty, sizeof(empty));
 }
 
-void advance_history_voice(session &session_data) {
-    play::history_voice_playback &voice = session_data.history_voice;
+void session::advance_history_voice() {
+    play::history_voice_playback &voice = impl_->context.history_voice;
 
     if (!voice.playing || voice.loading || voice.end_ms == 0) {
         return;
@@ -69,322 +121,389 @@ void advance_history_voice(session &session_data) {
         return;
     }
 
-    session_data.stop_history_voice();
+    stop_history_voice();
 }
 
 /// Drains both network directions into the shared event handler.
-void poll_events(session &session_data) {
-    if (session_data.server) {
-        session_data.server->poll([&session_data](
-                                      engine::network::event_kind kind,
-                                      std::uint32_t peer, std::uint32_t type,
-                                      const void *data, std::size_t size) {
-            handle_net_event(session_data, true, kind, peer, type, data, size);
-        });
+void session::poll_events() {
+    if (impl_->context.server) {
+        impl_->context.server->poll(
+            [this](engine::network::event_kind kind, std::uint32_t peer,
+                   std::uint32_t type, const void *data, std::size_t size) {
+                handle_net_event(true, kind, peer, type, data, size);
+            });
     }
 
-    if (session_data.client) {
-        session_data.client->poll([&session_data](
-                                      engine::network::event_kind kind,
-                                      std::uint32_t peer, std::uint32_t type,
-                                      const void *data, std::size_t size) {
-            handle_net_event(session_data, false, kind, peer, type, data, size);
-        });
+    if (impl_->context.client) {
+        impl_->context.client->poll(
+            [this](engine::network::event_kind kind, std::uint32_t peer,
+                   std::uint32_t type, const void *data, std::size_t size) {
+                handle_net_event(false, kind, peer, type, data, size);
+            });
     }
 }
 
 /// Pumps the library scan and the resource cache, re-resolving entries when
 /// either just changed what the machine holds.
-void pump_library(session &session_data) {
-    if (session_data.library) {
-        session_data.library->pump();
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void session::pump_library() {
+    if (impl_->context.library) {
+        impl_->context.library->pump();
 
-        if (!session_data.library_resolved && session_data.library->ready()) {
-            session_data.library_resolved = true;
+        if (!impl_->context.library_resolved &&
+            impl_->context.library->ready()) {
+            impl_->context.library_resolved = true;
 
-            session_data.resolved_entries =
-                session_data.resources->entries().size();
+            impl_->context.resolved_entries =
+                impl_->context.resources->entries().size();
 
-            resolve_library_entries(session_data);
+            resolve_library_entries();
         }
     }
 
-    session_data.resources->pump();
+    impl_->context.resources->pump();
 
-    if (session_data.library_resolved &&
-        session_data.resolved_entries !=
-            session_data.resources->entries().size()) {
-        session_data.resolved_entries =
-            session_data.resources->entries().size();
+    if (impl_->context.library_resolved &&
+        impl_->context.resolved_entries !=
+            impl_->context.resources->entries().size()) {
+        impl_->context.resolved_entries =
+            impl_->context.resources->entries().size();
 
-        resolve_library_entries(session_data);
+        resolve_library_entries();
     }
 }
 
 /// A voice service that died at runtime leaves synthesis on forever otherwise,
 /// so one failure switch turns the whole pipeline off and re-announces the
 /// room's capability.
-void watch_voice_failure(session &session_data) {
-    if (!session_data.host || !session_data.voice_synthesis ||
-        !session_data.voice ||
-        session_data.voice->state() != assets::voice_state::Failed) {
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void session::watch_voice_failure() {
+    if (!impl_->context.host || !impl_->context.room->voice_synthesis ||
+        !impl_->context.voice ||
+        impl_->context.voice->state() != assets::voice_state::Failed) {
         return;
     }
 
-    session_data.voice_synthesis = false;
-    session_data.voice_translation = false;
+    impl_->context.room->voice_synthesis = false;
+    impl_->context.room->voice_translation = false;
 
-    if (session_data.server_state) {
-        refresh_room(*session_data.server_state);
+    if (impl_->context.server_state) {
+        impl_->context.server_state->refresh_room();
     }
 }
 
 /// Advances the per-player load tasks and hands over to the voice clone queue
 /// once every texture and asset the room needs is resident.
-void finish_loading(session &session_data) {
-    if (session_data.load_task < session_data.load_tasks) {
-        run_load_task(session_data);
+void session::finish_loading() {
+    if (impl_->context.load_task < impl_->context.load_tasks) {
+        run_load_task();
         return;
     }
 
-    if (session_data.ready_sent ||
-        (session_data.game->assets != nullptr &&
-         session_data.game->assets->pending() != 0)) {
+    if (impl_->context.ready_sent ||
+        (impl_->context.game->assets() != nullptr &&
+         impl_->context.game->assets()->pending() != 0)) {
         return;
     }
 
-    voice_prep_queue(session_data);
+    voice_prep_queue();
 
-    if (voice_prep_waiting(session_data)) {
-        session_data.loading_step = loading_phase::VoiceClone;
+    if (voice_prep_waiting()) {
+        impl_->context.loading_step = loading_phase::VoiceClone;
     } else {
-        send_ready(session_data);
+        send_ready();
     }
 }
 
 /// Runs one slice of the loading pipeline: uploads and downloads first, then
 /// the phase machine of the frame's own step budget.
-void advance_loading(session &session_data, std::uint64_t now) {
-    pump_offers(session_data);
-    send_upload_chunks(session_data);
-    request_downloads(session_data, false);
-    report_catalog_state(session_data);
+/// @param now Current timestamp or tick used as the baseline.
+/// @throws std::bad_alloc when logging allocates.
+void session::advance_loading(std::uint64_t now) {
+    pump_offers();
+    send_upload_chunks();
+    request_downloads(false);
+    report_catalog_state();
 
     const engine::core::const_byte_span thumbnail =
-        std::as_bytes(std::span(session_data.thumbnail_hash));
+        std::as_bytes(std::span(impl_->context.thumbnail_hash));
 
-    if (session_data.has_thumbnail_hash && !session_data.thumbnail_warned &&
-        session_data.catalog_complete &&
-        now - session_data.connect_started > thumbnail_grace_ms &&
-        !session_data.resources->find_hash(thumbnail).has_value()) {
-        session_data.thumbnail_warned = true;
+    if (impl_->context.has_thumbnail_hash && !impl_->context.thumbnail_warned &&
+        impl_->context.catalog_complete &&
+        now - impl_->context.connect_started > thumbnail_grace_ms &&
+        !impl_->context.resources->find_hash(thumbnail).has_value()) {
+        impl_->context.thumbnail_warned = true;
         engine::core::log_warning(engine::i18n::key::logThumbnailMissing);
     }
 
-    if (session_data.loading_step == loading_phase::Sync) {
-        if (session_data.catalog_complete && session_data.uploads_done &&
-            session_data.resources->missing_count() == 0) {
-            session_data.loading_step = loading_phase::Load;
-            session_data.load_task = 0;
+    if (impl_->context.loading_step == loading_phase::Sync) {
+        if (impl_->context.catalog_complete && impl_->context.uploads_done &&
+            impl_->context.resources->missing_count() == 0) {
+            impl_->context.loading_step = loading_phase::Load;
+            impl_->context.load_task = 0;
 
-            session_data.load_tasks =
-                static_cast<std::uint32_t>(session_data.players.size()) + 1U;
+            impl_->context.load_tasks =
+                static_cast<std::uint32_t>(
+                    impl_->context.room->players.size()) +
+                1U;
         }
 
         return;
     }
 
-    if (session_data.loading_step == loading_phase::Load) {
-        finish_loading(session_data);
+    if (impl_->context.loading_step == loading_phase::Load) {
+        finish_loading();
         return;
     }
 
-    if (session_data.loading_step == loading_phase::VoiceClone &&
-        !voice_prep_waiting(session_data)) {
-        send_ready(session_data);
+    if (impl_->context.loading_step == loading_phase::VoiceClone &&
+        !voice_prep_waiting()) {
+        send_ready();
     }
 }
-} // namespace
 
 void session::update() {
     const auto now = static_cast<std::uint64_t>(SDL_GetTicks());
 
-    if (last_ticks == 0) {
-        last_ticks = now;
+    if (impl_->context.last_ticks == 0) {
+        impl_->context.last_ticks = now;
     }
 
-    delta_time = static_cast<float>(now - last_ticks) / 1000.0F;
+    impl_->context.delta_time =
+        static_cast<float>(now - impl_->context.last_ticks) / 1000.0F;
 
-    delta_time = std::min(delta_time, 0.25F);
+    impl_->context.delta_time = std::min(impl_->context.delta_time, 0.25F);
+    impl_->context.last_ticks = now;
 
-    last_ticks = now;
+    poll_events();
+    pump_library();
+    pump_upload_request();
 
-    poll_events(*this);
-    pump_library(*this);
-
-    pump_upload_request(*this);
-
-    if (host && server_state) {
-        net::update(*server_state);
+    if (impl_->context.host && impl_->context.server_state) {
+        impl_->context.server_state->update();
     }
 
-    if (current_stage == stage::Closed) {
+    if (impl_->context.current_stage == stage::Closed) {
         return;
     }
 
-    if (loading_step == loading_phase::StartServer) {
-        advance_boot(*this);
+    if (impl_->context.loading_step == loading_phase::StartServer) {
+        advance_boot();
 
-        if (current_stage == stage::Closed) {
+        if (impl_->context.current_stage == stage::Closed) {
             return;
         }
     }
 
-    if (!serve_only && current_stage == stage::Connecting &&
-        !welcome_received && now - connect_started > connect_timeout_ms) {
-        set_error(*this, engine::i18n::key::netConnectServerFailed);
+    if (!impl_->context.serve_only &&
+        impl_->context.current_stage == stage::Connecting &&
+        !impl_->context.welcome_received &&
+        now - impl_->context.connect_started > connect_timeout_ms) {
+        set_error(engine::i18n::key::netConnectServerFailed);
         return;
     }
 
-    watch_voice_failure(*this);
+    watch_voice_failure();
 
-    if (current_stage == stage::Loading) {
-        advance_loading(*this, now);
-    } else if (current_stage == stage::Playing) {
-        // A bot added from this machine's library queues its files while the
-        // room already plays, so the offer pump must keep running here too;
-        // without it the queue would never drain and the bot would wait for
-        // its resources forever.
-        pump_script_uploads(*this);
-        pump_offers(*this);
-
-        request_downloads(*this, false);
-        report_catalog_state(*this);
-        refresh_runtime(*this);
-        voice_prep_queue(*this);
-        send_upload_chunks(*this);
-    } else if (current_stage == stage::Preview) {
-        try_send_join(*this);
-        try_send_claim(*this);
-        pump_offers(*this);
-        send_upload_chunks(*this);
-
-        refresh_role_previews(*this);
-        request_downloads(*this, true);
-    } else if (current_stage == stage::Serving) {
-        serve_room(*this);
-        refresh_runtime(*this);
-        voice_prep_queue(*this);
-        send_upload_chunks(*this);
+    if (impl_->context.current_stage == stage::Loading) {
+        advance_loading(now);
+    } else if (impl_->context.current_stage == stage::Playing) {
+        pump_script_uploads();
+        pump_offers();
+        request_downloads(false);
+        report_catalog_state();
+        refresh_runtime();
+        voice_prep_queue();
+        send_upload_chunks();
+    } else if (impl_->context.current_stage == stage::Preview) {
+        try_send_join();
+        try_send_claim();
+        pump_offers();
+        send_upload_chunks();
+        refresh_role_previews();
+        request_downloads(true);
+    } else if (impl_->context.current_stage == stage::Serving) {
+        serve_room();
+        refresh_runtime();
+        voice_prep_queue();
+        send_upload_chunks();
     }
 
-    if (chat_pending && now - chat_sent_ticks > chat_timeout_ms) {
-        chat_pending = false;
+    if (impl_->context.chat_pending &&
+        now - impl_->context.chat_sent_ticks > chat_timeout_ms) {
+        impl_->context.chat_pending = false;
     }
 
-    update_speed(*this, now);
-    play::update_sprite_targets(*this);
-    play::update_animations(*this, delta_time);
-    advance_history_voice(*this);
-    update_progress(*this);
+    update_speed(now);
+    play::room::update_sprite_targets(room());
+    play::room::update_animations(room(), impl_->context.delta_time);
+    advance_history_voice();
+    update_progress();
 }
 
 void session::flush() const {
-    if (server) {
-        server->flush();
+    if (impl_->context.server) {
+        impl_->context.server->flush();
     }
 
-    if (client) {
-        client->flush();
+    if (impl_->context.client) {
+        impl_->context.client->flush();
     }
 }
 
-session::session(core::state &game_state, const session_config &config)
-    : game(&game_state), host(config.host),
-      serve_only(host && config.serve_only), map_index(config.map_index),
-      connect_started(static_cast<std::uint64_t>(SDL_GetTicks())),
-      listen_port(config.port), join_host(config.join_host),
-      join_port(config.join_port), voice_backend(config.voice_backend),
-      host_roles(config.host_roles), bots_allowed(config.bots),
-      bots_provider(config.bots_provider), bots_model(config.bots_model),
-      bots_key(config.bots_key), admin_password(config.admin_password),
-      last_reported_missing(0xFFFFFFFFU), current_stage(stage::Connecting),
-      last_ticks(connect_started), speed_ticks(connect_started) {
-    capacity = static_cast<std::uint32_t>(
+session::session(core::game &game_state, const session_config &config)
+    : impl_(std::make_unique<impl>(*this)) {
+    impl_->context.game = &game_state;
+    impl_->context.host = config.host;
+    impl_->context.serve_only = config.host && config.serve_only;
+    impl_->context.map_index = config.map_index;
+    impl_->context.connect_started = static_cast<std::uint64_t>(SDL_GetTicks());
+    impl_->context.listen_port = config.port;
+    impl_->context.join_host = config.join_host;
+    impl_->context.join_port = config.join_port;
+    impl_->context.voice_backend = config.voice_backend;
+    impl_->context.host_roles = config.host_roles;
+    impl_->context.bots_allowed = config.bots;
+    impl_->context.bots_provider = config.bots_provider;
+    impl_->context.bots_model = config.bots_model;
+    impl_->context.bots_key = config.bots_key;
+    impl_->context.admin_password = config.admin_password;
+    impl_->context.last_reported_missing = 0xFFFFFFFFU;
+    impl_->context.current_stage = stage::Connecting;
+    impl_->context.last_ticks = impl_->context.connect_started;
+    impl_->context.speed_ticks = impl_->context.connect_started;
+
+    impl_->context.room->capacity = static_cast<std::uint32_t>(
         SDL_clamp(config.capacity, 1, static_cast<int>(max_players)));
 
-    voice_synthesis = config.voice_synthesis;
-    voice_translation = config.voice_synthesis && config.voice_translation;
-    room_name = config.room_name;
+    impl_->context.room->voice_synthesis = config.voice_synthesis;
 
-    if (host && map_index < game_state.data->maps().size()) {
-        const auto &source_map = game_state.data->maps().at(map_index);
-        map_id = source_map.id;
-        map_name = source_map.name;
+    impl_->context.room->voice_translation =
+        config.voice_synthesis && config.voice_translation;
+
+    impl_->context.room->room_name = config.room_name;
+
+    if (config.host && config.map_index < game_state.data()->maps().size()) {
+        const auto &source_map = game_state.data()->maps().at(config.map_index);
+        impl_->context.room->map_id = source_map.id;
+        impl_->context.room->map_name = source_map.name;
     }
 
-    hashes = std::make_unique<engine::core::task_pool>(2);
+    impl_->context.hashes = std::make_unique<engine::core::task_pool>(2);
 
-    resources = std::make_unique<resource_store>(game_state.data->user_dir(),
-                                                 hashes.get());
+    impl_->context.resources = std::make_unique<resource_store>(
+        game_state.data()->user_dir(), impl_->context.hashes.get());
 
-    // A room only matches its catalog against this machine's library, so a
-    // headless server skips the scan and its worker.
-    if (!serve_only) {
-        library =
-            std::make_unique<data::library_index>(game_state.data->user_dir());
+    if (!impl_->context.serve_only) {
+        impl_->context.library = std::make_unique<data::library_index>(
+            game_state.data()->user_dir());
 
-        library->start();
+        impl_->context.library->start();
+        impl_->context.client = std::make_unique<engine::network::host>();
     }
 
-    if (!serve_only) {
-        client = std::make_unique<engine::network::host>();
-    }
-
-    if (host) {
-        server = std::make_unique<engine::network::host>();
+    if (config.host) {
+        impl_->context.server = std::make_unique<engine::network::host>();
     }
 }
 
 session::~session() {
-    session::stop_history_voice();
+    stop_history_voice();
 
-    if (server) {
-        server->disconnect_all();
+    if (impl_->context.server) {
+        impl_->context.server->disconnect_all();
     }
 
-    if (client) {
-        client->disconnect_all();
+    if (impl_->context.client) {
+        impl_->context.client->disconnect_all();
     }
 
-    if (voice) {
-        voice->stop();
+    if (impl_->context.voice) {
+        impl_->context.voice->stop();
     }
 
-    library.reset();
-    hashes.reset();
-    clear_script_uploads(*this);
+    impl_->context.library.reset();
+    impl_->context.hashes.reset();
+    clear_script_uploads();
 
     {
-        const std::scoped_lock lock(offer_mutex);
-        offer_done.clear();
+        const std::scoped_lock lock(impl_->context.offer_mutex);
+        impl_->context.offer_done.clear();
     }
 
     {
-        const std::scoped_lock lock(boot_mutex);
-        boot_done.clear();
+        const std::scoped_lock lock(impl_->context.boot_mutex);
+        impl_->context.boot_done.clear();
     }
 
-    offer_queue.clear();
-    offer_running.clear();
-    boot_hash_paths.clear();
+    impl_->context.offer_queue.clear();
+    impl_->context.offer_running.clear();
+    impl_->context.boot_hash_paths.clear();
+    impl_->context.server_state.reset();
 
-    server_state.reset();
-
-    for (session_player &player : players) {
-        release_character(*this, player);
+    for (session_player &player : impl_->context.room->players) {
+        release_character(player);
     }
 
-    map_clear(map);
+    impl_->context.room->map = play::map{};
+}
+
+session_context &session::context() { return impl_->context; }
+const session_context &session::context() const { return impl_->context; }
+play::room_view &session::room_view() { return impl_->room_view; }
+const play::room_view &session::room_view() const { return impl_->room_view; }
+play::room &session::room() { return impl_->room_view.data(); }
+const play::room &session::room() const { return impl_->room_view.data(); }
+
+session_boot &session::boot() { return impl_->boot; }
+const session_boot &session::boot() const { return impl_->boot; }
+session_resources &session::resources() { return impl_->resources; }
+const session_resources &session::resources() const { return impl_->resources; }
+session_voice &session::voice() { return impl_->voice; }
+const session_voice &session::voice() const { return impl_->voice; }
+session_bots &session::bots() { return impl_->bots; }
+const session_bots &session::bots() const { return impl_->bots; }
+session_scripts &session::scripts() { return impl_->scripts; }
+const session_scripts &session::scripts() const { return impl_->scripts; }
+session_loading &session::loading() { return impl_->loading; }
+const session_loading &session::loading() const { return impl_->loading; }
+session_messages &session::messages() { return impl_->messages; }
+const session_messages &session::messages() const { return impl_->messages; }
+session_commands &session::commands() { return impl_->commands; }
+const session_commands &session::commands() const { return impl_->commands; }
+session_room &session::room_ops() { return impl_->room_ops; }
+const session_room &session::room_ops() const { return impl_->room_ops; }
+session_net &session::net_ops() { return impl_->net_ops; }
+const session_net &session::net_ops() const { return impl_->net_ops; }
+session_downloads &session::downloads() { return impl_->downloads; }
+const session_downloads &session::downloads() const { return impl_->downloads; }
+session_load &session::load() { return impl_->load; }
+const session_load &session::load() const { return impl_->load; }
+class voice_prep &session::voice_prep() { return impl_->voice_prep; }
+
+const class voice_prep &session::voice_prep() const {
+    return impl_->voice_prep;
+}
+
+session_messages_room &session::message_room() { return impl_->message_room; }
+
+const session_messages_room &session::message_room() const {
+    return impl_->message_room;
+}
+
+session_messages_catalog &session::message_catalog() {
+    return impl_->message_catalog;
+}
+
+const session_messages_catalog &session::message_catalog() const {
+    return impl_->message_catalog;
+}
+
+session_messages_voice &session::message_voice() {
+    return impl_->message_voice;
+}
+
+const session_messages_voice &session::message_voice() const {
+    return impl_->message_voice;
 }
 } // namespace manotete::game::net

@@ -72,7 +72,6 @@ struct stage_fade {
     std::string background;
 };
 
-/// What requested the current asynchronous voice decode.
 enum class voice_preview_mode : std::uint8_t { None, Line, Audition };
 
 /// One sprite of the script editor's stage; it mirrors the played stage's
@@ -277,7 +276,6 @@ struct script_state {
 
     video_export_session video_export;
 
-    /// The online API dialogs opened from the voice panel.
     online_api_state online_api;
 
     int create_map_index = 0;

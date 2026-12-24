@@ -56,8 +56,10 @@ TEST_CASE("names fold and packages resolve names", "[data][names][package]") {
         store data(user_dir);
         REQUIRE(data.character_create().name == base);
         REQUIRE(data.character_create().name == base + " 2");
-        REQUIRE(character_rename(data, 1, "Hina").empty());
-        REQUIRE_FALSE(file::exists(data.path("characters/" + base + " 2")));
+        REQUIRE(store::character_rename(data, 1, "Hina").empty());
+
+        REQUIRE_FALSE(
+            file::file_io::exists(data.path("characters/" + base + " 2")));
     }
 
     SECTION("a rename validates, cascades and rejects a duplicate") {
@@ -66,10 +68,13 @@ TEST_CASE("names fold and packages resolve names", "[data][names][package]") {
         data.character_create();
         data.map_create();
         data.map_create();
-        REQUIRE(character_rename(data, 0, "a/b") == i18n_keys::errNameInvalid);
-        REQUIRE(character_rename(data, 0, " Yuki ").empty());
 
-        REQUIRE(character_rename(data, 1, " yuki ") ==
+        REQUIRE(store::character_rename(data, 0, "a/b") ==
+                i18n_keys::errNameInvalid);
+
+        REQUIRE(store::character_rename(data, 0, " Yuki ").empty());
+
+        REQUIRE(store::character_rename(data, 1, " yuki ") ==
                 i18n_keys::errNameDuplicateCharacter);
 
         auto *greeting = data.characters().at(0).preset_add();
@@ -77,16 +82,18 @@ TEST_CASE("names fold and packages resolve names", "[data][names][package]") {
         greeting->voice = "characters/Yuki/presets/hello.ogg";
         REQUIRE(data.character_save(data.characters().at(0)));
         write_file(data.path("characters/Yuki/presets/hello.ogg"), "voice");
-        REQUIRE(character_rename(data, 0, "Hina").empty());
+        REQUIRE(store::character_rename(data, 0, "Hina").empty());
 
         REQUIRE(data.characters().at(0).presets.at(0).voice ==
                 "characters/Hina/presets/hello.ogg");
 
-        REQUIRE_FALSE(
-            file::exists(data.path("characters/Yuki/presets/hello.ogg")));
+        REQUIRE_FALSE(file::file_io::exists(
+            data.path("characters/Yuki/presets/hello.ogg")));
 
-        REQUIRE(map_rename(data, 0, "Sala").empty());
-        REQUIRE(map_rename(data, 1, "SALA") == i18n_keys::errNameDuplicateMap);
+        REQUIRE(store::map_rename(data, 0, "Sala").empty());
+
+        REQUIRE(store::map_rename(data, 1, "SALA") ==
+                i18n_keys::errNameDuplicateMap);
 
         REQUIRE_FALSE(
             data.character_name_taken("hina", data.characters().at(0).id));
@@ -103,19 +110,21 @@ TEST_CASE("names fold and packages resolve names", "[data][names][package]") {
         store source(source_temp.path());
         character &actor = source.character_create();
         actor.name = "alice";
-        REQUIRE(export_character(source, actor, folded).ok);
+        REQUIRE(package_ops::export_character(source, actor, folded).ok);
         actor.name = "CON";
-        REQUIRE(export_character(source, actor, reserved).ok);
+        REQUIRE(package_ops::export_character(source, actor, reserved).ok);
 
         store target(target_temp.path());
         target.character_create();
-        REQUIRE(character_rename(target, 0, "Alice").empty());
+        REQUIRE(store::character_rename(target, 0, "Alice").empty());
         std::string imported;
 
-        REQUIRE(import_character(target, folded, false, imported).error ==
+        REQUIRE(package_ops::import_character(target, folded, false, imported)
+                    .error ==
                 message_named(i18n_keys::errNameDuplicateCharacter, "alice"));
 
-        REQUIRE(import_character(target, reserved, false, imported).error ==
+        REQUIRE(package_ops::import_character(target, reserved, false, imported)
+                    .error ==
                 message_named(i18n_keys::packageErrorName, "CON"));
     }
 }

@@ -11,7 +11,7 @@
 #include "manotete/game/core/settings.h"
 
 namespace manotete::game::core {
-struct state;
+class game;
 } // namespace manotete::game::core
 
 namespace manotete::game::net {
@@ -19,10 +19,8 @@ namespace manotete::game::net {
 /// share the bound so a hand-edited file cannot grow it without limit.
 inline constexpr std::size_t max_saved_servers = core::lobby_server_limit;
 
-/// The outcome of editing the saved-server list.
 enum class server_edit : std::uint8_t { Ok = 0, Invalid, Duplicate, Full };
 
-/// How far one saved server's probe has got.
 enum class server_reach : std::uint8_t {
     Unknown = 0,
     Online,
@@ -66,6 +64,7 @@ class server_browser {
     /// new answers arrive.
     void refresh(const std::vector<std::string> &addresses);
 
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
     void update();
 
     /// Stops every outstanding probe, keeping the answers already learned.
@@ -87,29 +86,32 @@ class server_browser {
 /// Orders the saved-server rows by latency ascending while online, then the
 /// incompatible rows, then the unreachable and pending rows, each group keeping
 /// the order the servers were added.
+/// @param rows Saved-server rows with their latest probe outcome.
+/// @return Indices into `rows` in display order.
+/// @throws std::bad_alloc when building the order allocates.
 std::vector<std::size_t> rank_server_rows(const std::vector<server_rank> &rows);
 
-void refresh_saved_servers(core::state &game);
-
-void stop_server_browser(core::state &game);
-
-/// Advances the probes and saves a room name a probe learned; called every
-/// frame, but only touches saved entries whose name actually changed.
-void poll_server_browser(core::state &game);
-
-server_probe_status probe_status(const core::state &game,
+/// The last probe answer for one saved address, or a default status when that
+/// address is not probed in the current set.
+/// @param game Game instance holding the browser.
+/// @param address Saved server address to look up.
+/// @return The latest probe status for `address`.
+server_probe_status probe_status(const core::game &game,
                                  std::string_view address);
 
 /// The display indices of the saved servers in join-list order.
-std::vector<std::size_t> server_display_order(const core::state &game);
+/// @param game Game instance holding the saved server list and browser.
+/// @return Indices into the saved server list in display order.
+/// @throws std::bad_alloc when building the order allocates.
+std::vector<std::size_t> server_display_order(const core::game &game);
 
 /// The label a row falls back on when its probe has no live name: the last name
 /// the server reported, or its canonical address when none was ever learned.
-std::string server_default_name(const core::state &game, std::size_t index);
-
-server_edit add_saved_server(core::state &game, std::string_view address);
-
-bool remove_saved_server(core::state &game, std::size_t index);
+/// @param game Game instance holding the saved server list.
+/// @param index Index into the saved server list.
+/// @return The fallback label, empty when `index` is out of range.
+/// @throws std::bad_alloc when canonicalizing the address allocates.
+std::string server_default_name(const core::game &game, std::size_t index);
 } // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_SERVER_BROWSER_H

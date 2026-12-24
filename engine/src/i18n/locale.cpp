@@ -68,16 +68,6 @@ std::size_t locate_language(std::string_view code) {
     return table.size();
 }
 
-void append_codepoints(std::string_view text, std::vector<std::uint32_t> &out) {
-    std::size_t offset = 0;
-
-    while (offset < text.size()) {
-        const core::utf8_codepoint decoded = core::utf8_decode(text, offset);
-        out.push_back(decoded.code);
-        offset += decoded.length;
-    }
-}
-
 std::vector<std::uint32_t> normalize(std::vector<std::uint32_t> values) {
     std::ranges::sort(values);
     values.erase(std::ranges::unique(values).begin(), values.end());
@@ -85,6 +75,24 @@ std::vector<std::uint32_t> normalize(std::vector<std::uint32_t> values) {
 }
 
 struct locale_state {
+    static void append_codepoints(std::string_view text,
+                                  std::vector<std::uint32_t> &out) {
+        std::size_t offset = 0;
+
+        while (offset < text.size()) {
+            const core::utf8_codepoint decoded =
+                core::utf8_decode(text, offset);
+
+            out.push_back(decoded.code);
+            offset += decoded.length;
+        }
+    }
+
+    static locale_state &instance() {
+        static locale_state instance;
+        return instance;
+    }
+
     locale_state() {
         std::vector<std::uint8_t> raw;
 
@@ -95,8 +103,8 @@ struct locale_state {
 
         const core::const_byte_span blob{std::as_bytes(packed)};
 
-        if (platform::archive::raw_inflate(blob, embedded::blob_raw_size,
-                                           raw)) {
+        if (platform::archive::archive_io::raw_inflate(
+                blob, embedded::blob_raw_size, raw)) {
             arena = std::move(raw);
             build_texts();
         }
@@ -158,6 +166,7 @@ struct locale_state {
 
     /// The selectable languages in the embedded order, relabelled in the active
     /// language; the cache refreshes only when that language changes.
+    /// @throws std::bad_alloc when a container or string grows.
     const std::vector<language_option> &available_languages() {
         if (!options.empty() && cached_language == language()) {
             return options;
@@ -185,14 +194,16 @@ struct locale_state {
 
     /// Every language's texts, indexed like `embedded::languages`; empty when
     /// the embedded blob did not inflate.
+    /// @throws std::bad_alloc when a container or string grows.
     const std::vector<std::vector<std::string_view>> &texts() const {
         return language_texts;
     }
 
-    /// Splits the inflated arena into one text table per language; a block
-    /// that does not hold exactly `key_count` NUL-terminated values discards
-    /// the whole table, so a corrupt blob degrades to identifiers everywhere
+    /// Splits the inflated arena into one text table per language; a block that
+    /// does not hold exactly `key_count` NUL-terminated values discards the
+    /// whole table, so a corrupt blob degrades to identifiers everywhere
     /// instead of showing shifted texts.
+    /// @throws std::bad_alloc when a container or string grows.
     void build_texts() {
         const std::span data{arena};
         std::vector<std::vector<std::string_view>> tables;
@@ -251,6 +262,7 @@ struct locale_state {
 
     /// The active language's text for a `locate` index, bounded. The key
     /// identifier stands in when the blob never inflated.
+    /// @throws std::bad_alloc when a container or string grows.
     std::string_view current_text(std::size_t index) const {
         const std::size_t language = active_language.load();
 
@@ -271,14 +283,9 @@ struct locale_state {
     std::vector<language_option> options;
     std::string cached_language;
 };
-
-locale_state &state() {
-    static locale_state instance;
-    return instance;
-}
 } // namespace
 
-std::string detect() {
+std::string locale::detect() {
     std::string result{embedded::default_language};
     int count = 0;
     SDL_Locale **const locales = SDL_GetPreferredLocales(&count);
@@ -325,33 +332,41 @@ std::string detect() {
     return result;
 }
 
-const std::vector<language_option> &available_languages() {
-    return state().available_languages();
+const std::vector<language_option> &locale::available_languages() {
+    return locale_state::instance().available_languages();
 }
 
-void set_language(std::string_view code) { state().set_language(code); }
+void locale::set_language(std::string_view code) {
+    locale_state::instance().set_language(code);
+}
 
-std::string_view language() { return state().language(); }
+std::string_view locale::language() {
+    return locale_state::instance().language();
+}
 
-std::string_view tr(std::string_view key) { return state().tr(key); }
+std::string_view locale::tr(std::string_view key) {
+    return locale_state::instance().tr(key);
+}
 
-std::string localize(std::string_view text) { return state().localize(text); }
+std::string locale::localize(std::string_view text) {
+    return locale_state::instance().localize(text);
+}
 
-std::vector<std::uint32_t> codepoints() {
+std::vector<std::uint32_t> locale::codepoints() {
     std::vector<std::uint32_t> result;
 
-    auto texts = state().texts() | std::views::join;
+    auto texts = locale_state::instance().texts() | std::views::join;
 
     std::ranges::for_each(texts, [&result](std::string_view text) {
-        append_codepoints(text, result);
+        locale_state::append_codepoints(text, result);
     });
 
     return normalize(std::move(result));
 }
 
-std::vector<std::uint32_t> codepoints_of(std::string_view text) {
+std::vector<std::uint32_t> locale::codepoints_of(std::string_view text) {
     std::vector<std::uint32_t> result;
-    append_codepoints(text, result);
+    locale_state::append_codepoints(text, result);
     return normalize(std::move(result));
 }
 } // namespace manotete::engine::i18n

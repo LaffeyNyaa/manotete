@@ -12,17 +12,9 @@
 #include <ranges>
 #include <span>
 
-#include "manotete/inference/log.h"
+#include "manotete/inference/log_sink.h"
 
 namespace manotete::inference::ops {
-namespace {
-void report_overflow(std::size_t size, std::size_t used, std::size_t capacity) {
-    log_record(manotete_log_level::Error, manotete_log_stage::ArenaOverflow,
-               static_cast<std::int64_t>(size), static_cast<std::int64_t>(used),
-               static_cast<std::int64_t>(capacity));
-}
-} // namespace
-
 struct arena::impl {
     std::byte *data = nullptr;
     std::size_t capacity = 0;
@@ -41,11 +33,17 @@ arena::~arena() = default;
 arena::arena(arena &&other) noexcept = default;
 arena &arena::operator=(arena &&other) noexcept = default;
 
+/// @throws std::bad_alloc on failure.
 void *arena::alloc(std::size_t size) {
     impl &memory = *impl_;
 
     if (memory.data == nullptr) {
-        report_overflow(size, memory.used, memory.capacity);
+        log_sink::record(manotete_log_level::Error,
+                         manotete_log_stage::ArenaOverflow,
+                         static_cast<std::int64_t>(size),
+                         static_cast<std::int64_t>(memory.used),
+                         static_cast<std::int64_t>(memory.capacity));
+
         throw std::bad_alloc();
     }
 
@@ -53,7 +51,11 @@ void *arena::alloc(std::size_t size) {
                              ~static_cast<std::size_t>(15);
 
     if (used > memory.capacity || size > memory.capacity - used) {
-        report_overflow(size, used, memory.capacity);
+        log_sink::record(
+            manotete_log_level::Error, manotete_log_stage::ArenaOverflow,
+            static_cast<std::int64_t>(size), static_cast<std::int64_t>(used),
+            static_cast<std::int64_t>(memory.capacity));
+
         throw std::bad_alloc();
     }
 

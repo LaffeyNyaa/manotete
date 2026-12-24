@@ -13,6 +13,7 @@ using manotete::game::data::fixed_text;
 
 /// Doubles written out exactly are the same values std::format receives, so a
 /// tie here proves the rounding rule rather than a formatter coincidence.
+/// @throws std::bad_alloc when allocating state or buffers.
 void require_matches(double value, std::size_t digits) {
     const std::string expected = std::vformat(
         "{:." + std::to_string(digits) + "f}", std::make_format_args(value));

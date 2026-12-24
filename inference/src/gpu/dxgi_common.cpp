@@ -3,7 +3,7 @@
 #ifdef _WIN32
 
 namespace manotete::inference::gpu {
-const IID &dxgi_iid(dxgi_interface which) {
+const IID &dxgi_adapter::iid(dxgi_interface which) {
 #ifdef __clang__
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wlanguage-extension-token"
@@ -27,11 +27,11 @@ const IID &dxgi_iid(dxgi_interface which) {
 #endif
 }
 
-IDXGIAdapter1 *dxgi_best_adapter() {
+IDXGIAdapter1 *dxgi_adapter::best() {
     IDXGIFactory1 *factory = nullptr;
 
     if (CreateDXGIFactory1(
-            dxgi_iid(dxgi_interface::Factory1),
+            dxgi_adapter::iid(dxgi_interface::Factory1),
             // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
             reinterpret_cast<void **>(&factory)) != S_OK) {
         return nullptr;

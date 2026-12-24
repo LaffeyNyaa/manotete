@@ -24,6 +24,7 @@ struct speech_plan {
 
 /// Decides the speech plan of `text` spoken by `speaker`; pure so a worker job
 /// carries its whole plan and never reads the store again.
+/// @throws std::bad_alloc when building the speech plan allocates.
 speech_plan plan_speech(const data::character &speaker, std::string_view text);
 } // namespace manotete::game::ui::script_voice
 

@@ -31,7 +31,6 @@ class label_cache {
     /// Whether the stored text was built for `key`.
     [[nodiscard]] bool matches(std::uint64_t key) const;
 
-    /// The stored text.
     [[nodiscard]] const std::string &text() const;
 
     /// Replaces the stored text and records the key it was built for.

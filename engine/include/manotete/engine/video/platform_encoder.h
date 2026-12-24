@@ -27,7 +27,7 @@ struct platform_encoder {
     [[nodiscard]] virtual encoder_error error() const = 0;
 };
 
-/// Returns nullptr when the platform has no built-in encoder, as on Linux.
+/// @return Nullptr on platforms without a built-in encoder, such as Linux.
 std::unique_ptr<platform_encoder> create_platform_encoder();
 
 /// Whether the platform has a built-in encoder without an external codec

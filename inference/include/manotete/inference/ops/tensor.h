@@ -27,7 +27,7 @@ class arena {
 
     void reset();
 
-    /// Restores a previously observed usage mark, freeing scratch blocks.
+    /// @param used Previously observed usage mark to restore.
     void rewind(std::size_t used);
 
     [[nodiscard]] std::size_t capacity() const;
@@ -38,7 +38,7 @@ class arena {
     std::unique_ptr<impl> impl_;
 };
 
-/// dst must not overlap src.
+/// @param src Source buffer; `dst` must not overlap it.
 void copy(const float *src, int count, float *dst);
 
 /// Packed so a fill's value and count can never be swapped at a call.
@@ -72,7 +72,7 @@ struct swiglu_inputs {
 /// out = silu(gate) * up.
 void swiglu(const swiglu_inputs &inputs, int count, float *out);
 
-/// Numerically stable in place softmax over the first count elements of x.
+/// @param x In-place buffer whose first `count` elements are normalized.
 void softmax(float *x, int count);
 
 /// Bundled so a norm cannot mix extents with epsilon; both norms share it.
@@ -88,7 +88,7 @@ struct rms_norm_inputs {
     const float *weight;
 };
 
-/// out must not alias inputs.x; inputs.weight holds shape.dim elements.
+/// @param out Destination; must not alias `inputs.x`.
 void rms_norm(const rms_norm_inputs &inputs, const norm_shape &shape,
               float *out);
 
@@ -99,7 +99,7 @@ struct layer_norm_inputs {
     const float *bias;
 };
 
-/// Null weight or bias skips that term; out must not alias inputs.x.
+/// @param out Destination; must not alias `inputs.x`.
 void layer_norm(const layer_norm_inputs &inputs, const norm_shape &shape,
                 float *out);
 

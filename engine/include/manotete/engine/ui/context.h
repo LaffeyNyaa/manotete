@@ -24,7 +24,8 @@ enum class splash_phase : std::uint8_t { Migrate, Shaders, Fonts };
 /// that is currently shown.
 class context {
   public:
-    /// Throws std::runtime_error when the fonts cannot be loaded.
+    /// @throws std::runtime_error when the fonts cannot be loaded.
+    /// @throws std::bad_alloc when a container or string grows.
     explicit context(gpu::renderer &target);
 
     ~context();
@@ -33,24 +34,21 @@ class context {
     context(context &&) = delete;
     context &operator=(context &&) = delete;
 
-    /// Queues one platform event for the next frame.
     void handle_event(const SDL_Event &event);
 
     /// Starts a frame: converts the pointer to dp, resets the per-frame input
     /// and prepares the draw list.
+    /// @throws std::bad_alloc when a container or string grows.
     void begin_frame(const dp_extent &logical, const pixel_extent &pixels,
                      float delta_time);
 
-    /// Runs the queued popups and closes the frame.
     void end_frame();
 
-    /// Uploads and draws the frame the screen produced.
     void render();
 
     /// The state every widget and screen draws into.
-    frame_state &frame();
+    frame &frame();
 
-    /// Discards the widget state of the previous screen.
     void clear_widgets();
 
     [[nodiscard]] float scale() const;
@@ -92,15 +90,13 @@ class context {
     /// caller that is still on the loading screen.
     void advance_font_prebake(std::uint64_t budget_microseconds);
 
-    /// Fraction of the queued glyphs already packed into the atlas, 0 to 1.
+    /// @return Fraction of queued glyphs already packed, in [0, 1].
     [[nodiscard]] float font_prebake_progress() const;
 
-    /// Whether queued glyphs are still being baked or packed.
     [[nodiscard]] bool font_prebake_pending() const;
 
-    /// Whether the glyph queue just started was served entirely from the disk
-    /// cache, so a caller whose shaders are cached too can skip the loading
-    /// screen. Only meaningful right after begin_font_prebake.
+    /// @return True when the queue was served entirely from the disk cache;
+    /// meaningful only right after begin_font_prebake.
     [[nodiscard]] bool font_prebake_cached() const;
 
     /// Leaves the cover opaque for the first game screen to fade in from.

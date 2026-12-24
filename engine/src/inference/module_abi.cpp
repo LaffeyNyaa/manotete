@@ -15,7 +15,8 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::engine::inference::detail {
-void copy_term_text(std::span<char> destination, const std::string &text) {
+void module_abi::copy_term_text(std::span<char> destination,
+                                const std::string &text) {
     const std::size_t length = std::min(text.size(), destination.size() - 1);
     std::memcpy(destination.data(), text.data(), length);
     destination.subspan(length, 1).front() = '\0';
@@ -45,9 +46,11 @@ bool cancel_trampoline(void *userdata) {
     }
 }
 
-void *cancel_userdata(std::function<bool()> &cancelled) { return &cancelled; }
+void *module_abi::cancel_userdata(std::function<bool()> &cancelled) {
+    return &cancelled;
+}
 
-std::string locate(std::string_view relative) {
+std::string module_abi::locate(std::string_view relative) {
     const char *base = SDL_GetBasePath();
 
     if (base == nullptr) {
@@ -57,7 +60,7 @@ std::string locate(std::string_view relative) {
     std::string candidate =
         platform::file::join({.directory = base, .name = relative});
 
-    if (!platform::file::exists(candidate)) {
+    if (!platform::file::file_io::exists(candidate)) {
         return {};
     }
 

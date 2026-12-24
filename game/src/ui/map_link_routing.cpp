@@ -18,12 +18,18 @@ float centre_x(const link_card &card) { return card.x + (card.width * 0.5F); }
 float bottom(const link_card &card) { return card.y + card.height; }
 
 /// Negative when the two cards overlap vertically, i.e. share a row.
+/// @param a Read-only link_card borrowed for the call.
+/// @param b Read-only link_card borrowed for the call.
+/// @return Computed value in the units of the surrounding layout.
 float vertical_gap(const link_card &a, const link_card &b) {
     return std::abs(centre_y(a) - centre_y(b)) - ((a.height + b.height) * 0.5F);
 }
 
 /// A same-row link passes under the cards drawn over it, so it stays straight
 /// instead of bending around a card that will hide that part of the line.
+/// @param from Starting position or state of the transition.
+/// @param to Ending position or state of the transition.
+/// @return True when same row link holds; false otherwise.
 bool same_row_link(const link_card &from, const link_card &to) {
     return vertical_gap(from, to) < 0.0F;
 }
@@ -39,7 +45,24 @@ struct row_state {
     float centre = 0.0F;
 };
 
-int find_row(std::vector<row_state> &rows, int index) {
+/// Frame-drawing and state-mutating helpers for the map link routing module.
+struct row_layout;
+struct pair_stats;
+
+struct map_link_routing_local {
+    static link_route cross_row_route(const std::vector<link_card> &cards,
+                                      const link_request &request,
+                                      const row_layout &layout,
+                                      pair_stats &stats);
+
+    static void collect_pair_stats(const std::vector<link_card> &cards,
+                                   const std::vector<link_request> &requests,
+                                   const row_layout &layout, pair_stats &stats);
+
+    static int find_row(std::vector<row_state> &rows, int index);
+};
+
+int map_link_routing_local::find_row(std::vector<row_state> &rows, int index) {
     int root = index;
 
     while (rows.at(root).parent != root) {
@@ -61,6 +84,9 @@ struct row_layout {
 };
 
 /// Only requested, drawable cards may join or bridge a visual row.
+/// @param cards Laid-out link cards whose boxes are considered.
+/// @param participating Read-only std::vector<bool> borrowed for the call.
+/// @throws std::bad_alloc when allocating state or buffers.
 row_layout build_rows(const std::vector<link_card> &cards,
                       const std::vector<bool> &participating) {
     std::vector<int> indices;
@@ -88,8 +114,10 @@ row_layout build_rows(const std::vector<link_card> &cards,
         for (std::size_t j = i + 1; j < indices.size(); ++j) {
             if (vertical_gap(cards.at(indices.at(i)), cards.at(indices.at(j))) <
                 0.0F) {
-                rows.at(find_row(rows, static_cast<int>(j))).parent =
-                    find_row(rows, static_cast<int>(i));
+                rows.at(map_link_routing_local::find_row(rows,
+                                                         static_cast<int>(j)))
+                    .parent =
+                    map_link_routing_local::find_row(rows, static_cast<int>(i));
             }
         }
     }
@@ -101,7 +129,10 @@ row_layout build_rows(const std::vector<link_card> &cards,
 
     for (std::size_t i = 0; i < indices.size(); ++i) {
         const link_card &card = cards.at(indices.at(i));
-        const int root = find_row(rows, static_cast<int>(i));
+
+        const int root =
+            map_link_routing_local::find_row(rows, static_cast<int>(i));
+
         layout.card_rows.at(indices.at(i)) = root;
 
         if (counts.at(root) == 0) {
@@ -262,9 +293,10 @@ struct pair_stats {
     std::map<row_pair, float> trunks;
 };
 
-void collect_pair_stats(const std::vector<link_card> &cards,
-                        const std::vector<link_request> &requests,
-                        const row_layout &layout, pair_stats &stats) {
+void map_link_routing_local::collect_pair_stats(
+    const std::vector<link_card> &cards,
+    const std::vector<link_request> &requests, const row_layout &layout,
+    pair_stats &stats) {
     const std::vector<row_state> &rows = layout.rows;
 
     for (const link_request &request : requests) {
@@ -306,9 +338,14 @@ void collect_pair_stats(const std::vector<link_card> &cards,
 }
 
 /// Routes a request whose cards live on different rows.
-link_route cross_row_route(const std::vector<link_card> &cards,
-                           const link_request &request,
-                           const row_layout &layout, pair_stats &stats) {
+/// @param cards Laid-out link cards whose boxes are considered.
+/// @param request Read-only link_request borrowed for the call.
+/// @param layout Precomputed boxes and metrics for this frame.
+/// @param stats Borrowed pair_stats supplied by the caller.
+/// @throws std::bad_alloc when allocating state or buffers.
+link_route map_link_routing_local::cross_row_route(
+    const std::vector<link_card> &cards, const link_request &request,
+    const row_layout &layout, pair_stats &stats) {
     const std::vector<row_state> &rows = layout.rows;
     const link_card &from = cards.at(request.from);
     const link_card &to = cards.at(request.to);
@@ -374,7 +411,7 @@ std::vector<link_route> route_links(const std::vector<link_card> &cards,
 
     const row_layout layout = build_rows(cards, participating);
     pair_stats stats;
-    collect_pair_stats(cards, requests, layout, stats);
+    map_link_routing_local::collect_pair_stats(cards, requests, layout, stats);
 
     std::vector<link_route> routes;
     routes.reserve(requests.size());
@@ -393,10 +430,12 @@ std::vector<link_route> route_links(const std::vector<link_card> &cards,
 
         link_route route = from_row == to_row
                                ? direct_route(from, to, request.faint)
-                               : cross_row_route(cards, request, layout, stats);
+                               : map_link_routing_local::cross_row_route(
+                                     cards, request, layout, stats);
 
         if (from_row != to_row || !same_row_link(from, to)) {
-            avoid_link_cards(route, cards, request.from, request.to);
+            map_link_detour_helpers::avoid_link_cards(route, cards,
+                                                      request.from, request.to);
         }
 
         routes.push_back(std::move(route));

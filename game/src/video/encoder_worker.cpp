@@ -1,6 +1,5 @@
 #include "manotete/game/video/encoder_worker.h"
 
-#include <algorithm>
 #include <atomic>
 #include <condition_variable>
 #include <cstddef>
@@ -15,7 +14,7 @@
 #include <vector>
 
 #include "manotete/engine/platform/file.h"
-#include "manotete/game/core/byte_cast.h"
+#include "manotete/game/video/pcm_block_reader.h"
 
 namespace manotete::game::video {
 namespace {
@@ -23,6 +22,7 @@ constexpr int export_sample_rate = 48000;
 constexpr std::size_t queue_limit = 4;
 
 /// A failed write that recorded no cause still failed on video.
+/// @param encoder Encoder worker receiving the encoded frames.
 engine::video::encoder_error write_cause(engine::video::encoder &encoder) {
     const engine::video::encoder_error cause = encoder.error();
 
@@ -56,10 +56,16 @@ struct encoder_worker::impl {
 
     /// Waits for the next queued frame; true when the queue ran dry instead,
     /// meaning the finish request arrived and the audio tail should drain.
+    /// @param frame Current UI frame whose surface draws the widgets.
+    /// @return True when the operation succeeded; false on refusal or failure.
     bool await_frame(std::vector<std::uint8_t> &frame);
 
     /// Pumps queued frames until a finish request drains the queue; every exit
     /// stops the encoder or cancels the job.
+    /// @param encoder Encoder worker receiving the encoded frames.
+    /// @param pcm Caller-owned PCM buffer filled by the call.
+    /// @param audio Borrowed audio state or captured voice data for this frame.
+    /// @param frames Count or index used by frames.
     void encode_frames(engine::video::encoder &encoder, std::ifstream &pcm,
                        std::vector<std::int16_t> &audio, std::size_t frames);
 
@@ -69,6 +75,11 @@ struct encoder_worker::impl {
 
     /// Writes the remaining audio after the last frame, then closes the
     /// stream; false when any write stopped the encoder.
+    /// @param encoder Encoder worker receiving the encoded frames.
+    /// @param pcm Caller-owned PCM buffer filled by the call.
+    /// @param audio Borrowed audio state or captured voice data for this frame.
+    /// @param frames Count or index used by frames.
+    /// @return True when the operation succeeded; false on refusal or failure.
     bool drain_tail(engine::video::encoder &encoder, std::ifstream &pcm,
                     std::vector<std::int16_t> &audio, std::size_t frames);
 };
@@ -118,18 +129,8 @@ bool encoder_worker::impl::write_frame(engine::video::encoder &encoder,
                                        std::vector<std::int16_t> &audio,
                                        std::size_t frames,
                                        const std::vector<std::uint8_t> &frame) {
-    const std::size_t wanted = frames * 2U;
-    std::size_t read = 0;
-
-    if (pcm) {
-        pcm.read(core::as_chars(audio.data()),
-                 static_cast<std::streamsize>(wanted * sizeof(std::int16_t)));
-
-        read = static_cast<std::size_t>(pcm.gcount()) / sizeof(std::int16_t);
-    }
-
-    std::fill(audio.begin() + static_cast<std::ptrdiff_t>(read), audio.end(),
-              std::int16_t{0});
+    pcm_block_reader reader(pcm);
+    std::ignore = reader.read(audio, frames);
 
     if (!encoder.write_audio(audio.data(), frames) ||
         !encoder.write_video(frame.data())) {
@@ -145,21 +146,15 @@ bool encoder_worker::impl::drain_tail(engine::video::encoder &encoder,
                                       std::ifstream &pcm,
                                       std::vector<std::int16_t> &audio,
                                       std::size_t frames) {
+    pcm_block_reader reader(pcm);
     const std::size_t wanted = frames * 2U;
 
     while (pcm) {
-        pcm.read(core::as_chars(audio.data()),
-                 static_cast<std::streamsize>(wanted * sizeof(std::int16_t)));
-
-        const std::size_t read =
-            static_cast<std::size_t>(pcm.gcount()) / sizeof(std::int16_t);
+        const std::size_t read = reader.read(audio, frames);
 
         if (read == 0) {
             break;
         }
-
-        std::fill(audio.begin() + static_cast<std::ptrdiff_t>(read),
-                  audio.end(), std::int16_t{0});
 
         if (!encoder.write_audio(audio.data(), frames)) {
             stop(encoder, true, encoder.error());
@@ -242,7 +237,7 @@ void encoder_worker::impl::run() {
         }
 
         std::ifstream pcm(
-            engine::platform::file::native_path(settings.pcm_path),
+            engine::platform::file::file_io::native_path(settings.pcm_path),
             std::ios::binary);
 
         if (!pcm) {

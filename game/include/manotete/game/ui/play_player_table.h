@@ -26,12 +26,6 @@ struct table_columns {
     int left_count = 0;
 };
 
-/// Draws a table's head row over the same column widths its body rows use, so a
-/// label never sits apart from the values under it.
-void draw_table_head(engine::ui::frame_state &frame,
-                     const engine::ui::rect &row, const table_columns &columns,
-                     float opacity = 1.0F);
-
 /// A player's ping as localized text, written into the caller's buffer so a
 /// table builds every row without allocating a string per line.
 std::string_view ping_text(std::uint32_t ping, std::string &buffer);
@@ -58,12 +52,21 @@ struct player_row_text {
     std::string_view ping;
 };
 
-/// Draws the player, character and ping cells of one row in the first three
-/// columns; the action column is left to the caller.
-void draw_player_row(engine::ui::frame_state &frame,
-                     const engine::ui::rect &row,
-                     const std::array<float, 4> &widths,
-                     const player_row_text &text, float opacity);
+struct play_player_table_helpers {
+    /// Draws a table's head row over the same column widths its body rows use,
+    /// so a label never sits apart from the values under it.
+    static void draw_table_head(engine::ui::frame &frame,
+                                const engine::ui::rect &row,
+                                const table_columns &columns,
+                                float opacity = 1.0F);
+
+    /// Draws the player, character and ping cells of one row in the first three
+    /// columns; the action column is left to the caller.
+    static void draw_player_row(engine::ui::frame &frame,
+                                const engine::ui::rect &row,
+                                const std::array<float, 4> &widths,
+                                const player_row_text &text, float opacity);
+};
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_PLAY_PLAYER_TABLE_H

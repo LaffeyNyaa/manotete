@@ -14,7 +14,7 @@ namespace {
 using engine::gpu::texture_id;
 using engine::ui::color;
 using engine::ui::corners;
-using engine::ui::frame_state;
+using engine::ui::frame;
 using engine::ui::image_style;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -45,6 +45,8 @@ const color cross_active = theme::danger_deep;
 
 /// The face's corner is always one stroke tighter than the box's, floored so a
 /// deeply zoomed card still rounds.
+/// @param radius Scalar value in radius, in the units of the surrounding
+/// layout.
 corners face_corners(float radius) {
     return engine::ui::uniform_corners(std::max(1.0F, radius - theme::stroke));
 }
@@ -66,13 +68,14 @@ card_geometry card_geometry_flush(const rect &box, float radius) {
     };
 }
 
-void draw_card_face(frame_state &frame, const card_geometry &card,
-                    const card_face_look &look) {
+void card_surface_helpers::draw_card_face(frame &frame,
+                                          const card_geometry &card,
+                                          const card_face_look &look) {
     const corners outer = engine::ui::uniform_corners(card.radius);
     const corners inner = face_corners(card.radius);
 
-    frame.draw->fill_rounded(card.box, look.tint.scaled_alpha(look.opacity),
-                             outer);
+    frame.surfaces().draw().fill_rounded(
+        card.box, look.tint.scaled_alpha(look.opacity), outer);
 
     if (look.image != engine::gpu::texture_none) {
         image_style style;
@@ -89,7 +92,9 @@ void draw_card_face(frame_state &frame, const card_geometry &card,
 
         if (look.fit == card_fit::Cover) {
             style.cover = true;
-            frame.draw->image(look.image, card.face, style, look.image_aspect);
+
+            frame.surfaces().draw().image(look.image, card.face, style,
+                                          look.image_aspect);
         } else {
             style.cover = false;
 
@@ -99,22 +104,25 @@ void draw_card_face(frame_state &frame, const card_geometry &card,
                                                look.image_aspect)
                     : card.face;
 
-            frame.draw->image(look.image, target, style, look.image_aspect);
+            frame.surfaces().draw().image(look.image, target, style,
+                                          look.image_aspect);
         }
     }
 
     if (look.border.has_value()) {
-        frame.draw->stroke(card.box, look.border->scaled_alpha(look.opacity),
-                           outer, theme::stroke);
+        frame.surfaces().draw().stroke(card.box,
+                                       look.border->scaled_alpha(look.opacity),
+                                       outer, theme::stroke);
     }
 }
 
-void draw_card_feedback(frame_state &frame, const card_geometry &card,
-                        const card_feedback &feedback) {
+void card_surface_helpers::draw_card_feedback(frame &frame,
+                                              const card_geometry &card,
+                                              const card_feedback &feedback) {
     const corners inner = face_corners(card.radius);
 
     if (feedback.hover > 0.0F) {
-        frame.draw->fill_rounded(
+        frame.surfaces().draw().fill_rounded(
             card.face,
             color{
                 .r = 255,
@@ -127,7 +135,7 @@ void draw_card_feedback(frame_state &frame, const card_geometry &card,
     }
 
     if (feedback.press > 0.0F) {
-        frame.draw->fill_rounded(
+        frame.surfaces().draw().fill_rounded(
             card.face,
             color{
                 .r = 0,
@@ -141,7 +149,7 @@ void draw_card_feedback(frame_state &frame, const card_geometry &card,
 
     // Cards have no outline; a selected one lifts in brightness instead.
     if (feedback.selected > 0.0F) {
-        frame.draw->fill_rounded(
+        frame.surfaces().draw().fill_rounded(
             card.face,
             color{
                 .r = 255,
@@ -154,8 +162,9 @@ void draw_card_feedback(frame_state &frame, const card_geometry &card,
     }
 }
 
-void draw_card_bar(frame_state &frame, const card_geometry &card,
-                   const card_bar_look &bar) {
+void card_surface_helpers::draw_card_bar(frame &frame,
+                                         const card_geometry &card,
+                                         const card_bar_look &bar) {
     if (bar.name.empty()) {
         return;
     }
@@ -177,11 +186,11 @@ void draw_card_bar(frame_state &frame, const card_geometry &card,
         .bottom_left = inner.bottom_left,
     };
 
-    frame.draw->fill_rounded(box, theme::card_bar.scaled_alpha(bar.opacity),
-                             radius);
+    frame.surfaces().draw().fill_rounded(
+        box, theme::card_bar.scaled_alpha(bar.opacity), radius);
 
-    engine::ui::divider_h(frame, {.x = box.x, .y = line_y}, box.w,
-                          theme::card_bar_line, bar.opacity);
+    frame.surfaces().divider_h({.x = box.x, .y = line_y}, box.w,
+                               theme::card_bar_line, bar.opacity);
 
     text_style style = engine::ui::make_text_style(
         bar.font, bar.tint.scaled_alpha(bar.opacity), text_align::Center,
@@ -190,14 +199,15 @@ void draw_card_bar(frame_state &frame, const card_geometry &card,
     style.ellipsis = bar.ellipsis;
 
     if (bar.clip) {
-        frame.draw->push_clip(box);
+        frame.surfaces().draw().push_clip(box);
     }
 
-    frame.text->draw(*frame.draw, bar.name,
-                     box.inset(bar_inset, 0.0F, bar_inset, 0.0F), style);
+    frame.surfaces().text().draw(frame.surfaces().draw(), bar.name,
+                                 box.inset(bar_inset, 0.0F, bar_inset, 0.0F),
+                                 style);
 
     if (bar.clip) {
-        frame.draw->pop_clip();
+        frame.surfaces().draw().pop_clip();
     }
 }
 
@@ -210,8 +220,10 @@ rect card_cross_slot(const card_geometry &card) {
     };
 }
 
-void draw_card_cross(frame_state &frame, widget_id id, widget_state &state,
-                     const card_geometry &card, bool enabled, float opacity) {
+void card_surface_helpers::draw_card_cross(frame &frame, widget_id id,
+                                           widget_state &state,
+                                           const card_geometry &card,
+                                           bool enabled, float opacity) {
     const rect box = card_cross_slot(card);
 
     const bool hot = enabled && frame.hot(box);
@@ -221,7 +233,8 @@ void draw_card_cross(frame_state &frame, widget_id id, widget_state &state,
                                     .speed = hover_speed,
                                 });
 
-    const bool held = frame.mouse_down && frame.pressed_id == id;
+    const bool held =
+        frame.pointer().buttons().down && frame.focus().pressed_id() == id;
 
     frame.approach(state.press, engine::ui::glide{
                                     .target = held && enabled ? 1.0F : 0.0F,
@@ -233,22 +246,23 @@ void draw_card_cross(frame_state &frame, widget_id id, widget_state &state,
 
     const corners radius = engine::ui::uniform_corners(theme::control_radius);
 
-    frame.draw->fill_rounded(box, face.scaled_alpha(opacity), radius);
+    frame.surfaces().draw().fill_rounded(box, face.scaled_alpha(opacity),
+                                         radius);
 
-    frame.draw->stroke(box, cross_active.scaled_alpha(opacity), radius,
-                       theme::stroke);
+    frame.surfaces().draw().stroke(box, cross_active.scaled_alpha(opacity),
+                                   radius, theme::stroke);
 
-    engine::ui::widget_detail::label_centered(
-        frame, box, "\xC3\x97", cross_font,
-        theme::on_danger.scaled_alpha(opacity));
+    frame.surfaces().label_centered(box, "\xC3\x97", cross_font,
+                                    theme::on_danger.scaled_alpha(opacity));
 }
 
-void draw_card_plus_mark(frame_state &frame, const card_geometry &card,
-                         float opacity) {
+void card_surface_helpers::draw_card_plus_mark(frame &frame,
+                                               const card_geometry &card,
+                                               float opacity) {
     const text_style style = engine::ui::make_text_style(
         plus_mark_size, plus_mark_color.scaled_alpha(opacity),
         text_align::Center, card.box.h);
 
-    frame.text->draw(*frame.draw, "+", card.box, style);
+    frame.surfaces().text().draw(frame.surfaces().draw(), "+", card.box, style);
 }
 } // namespace manotete::game::ui

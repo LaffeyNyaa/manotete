@@ -2,7 +2,6 @@
 #define MANOTETE_ENGINE_MEDIA_AUDIO_VOICE_H
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <vector>
@@ -11,8 +10,6 @@
 #include "manotete/engine/media/voice_reverb.h"
 
 namespace manotete::engine::media::audio_detail {
-struct audio_state;
-
 inline constexpr float voice_gain_smoothing = 0.25F;
 
 /// One utterance of one speaker, filled chunk by chunk while it streams. The
@@ -51,48 +48,12 @@ struct voice_channel {
     std::deque<voice_utterance> utterances;
 };
 
-/// Mixes the queued voices into an interleaved stereo buffer; the caller holds
-/// the lock.
-void mix_voices(audio_state &state, float *buffer, std::size_t frames);
-
 /// Names one utterance of one speaker. The two ids share a type and always
 /// arrive together, so one swapped pair would silently re-route a voice.
 struct voice_identity {
     std::uint32_t speaker = 0;
     std::uint32_t utterance = 0;
 };
-
-/// Appends one chunk to the newest utterance that `identity` names under
-/// `owner`, or queues a new one; the caller must not hold the lock. The first
-/// chunk of an utterance pins `source`, whose context is opaque here and only
-/// reaches the rule. A channel belongs to one speaker and one owner, so
-/// stopping one owner never silences another owner's voice.
-void append_voice(audio_state &state, const voice_identity &identity,
-                  const clip &chunk, const voice_pose &source, bool last,
-                  const void *owner);
-
-/// Queues one complete already-decoded clip centered from the listener under
-/// `owner`; the caller must not hold the lock. It bypasses the voice rule, so
-/// history playback sounds the same wherever the listener stands, and one owner
-/// can stop it without touching a room voice.
-void append_dry_voice(audio_state &state, const clip &chunk, const void *owner);
-
-/// Erases the channels queued under `owner`, or every channel for a null
-/// owner; the reverb resets only once no voice remains. A teardown must never
-/// silence another owner's voice, and a null owner is reserved for tearing the
-/// audio device down.
-void stop_voices(audio_state &state, const void *owner);
-
-/// Takes the mixer lock, because the callback reads the volume while mixing.
-void set_voice_volume(audio_state &state, float volume);
-
-/// Takes the mixer lock for the same reason: a rule swapped mid-mix must never
-/// be read half-written by the callback.
-void set_rule(audio_state &state, voice_rule rule);
-
-/// Stores the listener pose, including its opaque context, used by every
-/// following mix frame.
-void set_listener(audio_state &state, const voice_listener &listener);
 } // namespace manotete::engine::media::audio_detail
 
 #endif // MANOTETE_ENGINE_MEDIA_AUDIO_VOICE_H

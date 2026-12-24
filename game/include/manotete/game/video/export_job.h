@@ -1,12 +1,17 @@
 #ifndef MANOTETE_GAME_VIDEO_EXPORT_JOB_H
 #define MANOTETE_GAME_VIDEO_EXPORT_JOB_H
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
 
 namespace manotete::game::core {
-struct state;
+class game;
+}
+
+namespace manotete::game::video::export_detail {
+struct export_job_state;
 }
 
 namespace manotete::game::video {
@@ -19,7 +24,6 @@ enum class export_error : std::uint8_t {
     EncodeFailed,
 };
 
-/// How far the background export has progressed.
 enum class export_phase : std::uint8_t {
     Idle,
     Preparing,
@@ -57,11 +61,19 @@ class export_job {
 
     /// Snapshot the script data and start the audio worker and the offscreen
     /// preview; call once when the user confirms the settings.
-    void start(core::state &game, const settings &chosen);
+    /// @param game Game instance whose preview and data are used.
+    /// @param chosen Output path, dimensions and frame rate.
+    /// @throws std::bad_alloc or std::runtime_error when starting the job
+    ///         allocates or the platform encoder is unavailable.
+    void start(core::game &game, const settings &chosen);
 
     /// Advances preparation, renders a bounded number of offscreen frames and
     /// polls the encoder; call every frame while the job is alive.
-    export_phase update(core::state &game);
+    /// @param game Game instance whose preview is swapped in for rendering.
+    /// @return The phase after this update.
+    /// @throws std::bad_alloc or std::runtime_error when teardown or capture
+    ///         fails.
+    export_phase update(core::game &game);
 
     /// Requests cancellation; updates stop the capture at once and join the
     /// workers once their current block lets go, so a decode never stalls the
@@ -90,6 +102,72 @@ class export_job {
   private:
     struct impl;
     std::unique_ptr<impl> impl_;
+
+    /// A unique hidden staging path for the interleaved PCM, so two running
+    /// exports never overwrite each other's soundtrack.
+    /// @return The staging path.
+    /// @throws std::bad_alloc or std::runtime_error when building the path
+    ///         fails.
+    static std::string make_pcm_path();
+
+    struct teardown_steps {
+        bool end_preview = false;
+        bool wait_audio = false;
+        bool cancel_encoder = false;
+        bool reset_encoder = false;
+    };
+
+    static void snapshot_plan(export_detail::export_job_state &state,
+                              core::game &game);
+
+    static bool render_frame(export_detail::export_job_state &state,
+                             core::game &game);
+
+    static void release_capture(export_detail::export_job_state &state);
+
+    static void end_preview(export_detail::export_job_state &state,
+                            core::game &game);
+
+    static void remove_pcm(export_detail::export_job_state &state);
+
+    static bool teardown(export_detail::export_job_state &state,
+                         core::game *game, const teardown_steps &steps);
+
+    static void release_job(export_detail::export_job_state &state,
+                            core::game &game);
+
+    static void fail_job(export_detail::export_job_state &state,
+                         core::game &game, export_error cause,
+                         std::string detail = {});
+
+    static bool cancel_job(export_detail::export_job_state &state,
+                           core::game &game);
+
+    static void abandon_job(export_detail::export_job_state &state);
+
+    static export_phase advance(export_detail::export_job_state &state,
+                                core::game &game);
+
+    static void start_finishing(export_detail::export_job_state &state);
+
+    [[nodiscard]] static export_error
+    encoder_failure(const export_detail::export_job_state &state);
+
+    static bool start_rendering(export_detail::export_job_state &state,
+                                core::game &game);
+
+    static export_phase
+    advance_preparing(export_detail::export_job_state &state, core::game &game);
+
+    static bool capture_push_frame(export_detail::export_job_state &state,
+                                   core::game &game);
+
+    static export_phase
+    advance_rendering(export_detail::export_job_state &state, core::game &game,
+                      const std::chrono::steady_clock::time_point &started);
+
+    static export_phase
+    advance_finishing(export_detail::export_job_state &state, core::game &game);
 };
 } // namespace manotete::game::video
 

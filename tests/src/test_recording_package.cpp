@@ -33,10 +33,10 @@ using manotete::tests::temp_dir;
 using manotete::tests::to_bytes;
 using manotete::tests::write_binary;
 using manotete::tests::write_file;
-using recording::export_archive;
-using recording::import_archive;
+using recording::package_ops;
+
 using recording::import_result;
-using recording::write_manifest;
+using recording::manifest_io;
 
 std::vector<std::uint8_t> manifest_entry(const std::string &name) {
     nlohmann::json meta;
@@ -47,7 +47,7 @@ std::vector<std::uint8_t> manifest_entry(const std::string &name) {
 
 std::vector<std::string> tree_of(const std::string &root) {
     std::vector<std::string> names;
-    const fs::path base = file::native_path(root);
+    const fs::path base = file::file_io::native_path(root);
 
     for (const fs::directory_entry &entry :
          fs::recursive_directory_iterator(base)) {
@@ -76,7 +76,8 @@ TEST_CASE("recording package round trips and rejects damage", "[recording]") {
         const std::string package =
             join({.directory = base, .name = "session.manoteterecord"});
 
-        REQUIRE(write_manifest(directory, sample_manifest(), error));
+        REQUIRE(
+            manifest_io::write_manifest(directory, sample_manifest(), error));
 
         write_file(join({.directory = directory, .name = "map.json"}),
                    R"({"id":"map_001"})");
@@ -90,19 +91,19 @@ TEST_CASE("recording package round trips and rejects damage", "[recording]") {
 
         const std::vector<std::string> expected = tree_of(directory);
 
-        REQUIRE(
-            export_archive({.directory = directory, .output = package}, error));
+        REQUIRE(package_ops::export_archive(
+            {.directory = directory, .output = package}, error));
 
-        REQUIRE(file::size(package).value_or(0) > 0);
+        REQUIRE(file::file_io::size(package).value_or(0) > 0);
 
-        REQUIRE(import_archive({.source = package, .root = target.path()},
-                               outcome));
+        REQUIRE(package_ops::import_archive(
+            {.source = package, .root = target.path()}, outcome));
 
         REQUIRE(tree_of(outcome.imported_directory) == expected);
         import_result second;
 
-        REQUIRE(
-            import_archive({.source = package, .root = target.path()}, second));
+        REQUIRE(package_ops::import_archive(
+            {.source = package, .root = target.path()}, second));
 
         REQUIRE(second.imported_directory ==
                 join({target.path(), "session (2)"}));
@@ -153,10 +154,10 @@ TEST_CASE("recording package round trips and rejects damage", "[recording]") {
             const std::string path = join(
                 {.directory = base, .name = item.name + ".manoteterecord"});
 
-            REQUIRE(archive::write(path, item.entries));
+            REQUIRE(archive::archive_io::write(path, item.entries));
 
-            REQUIRE_FALSE(
-                import_archive({.source = path, .root = root}, outcome));
+            REQUIRE_FALSE(package_ops::import_archive(
+                {.source = path, .root = root}, outcome));
 
             REQUIRE(outcome.error == localized(keys::packageErrorFormat));
         }
@@ -166,13 +167,13 @@ TEST_CASE("recording package round trips and rejects damage", "[recording]") {
 
         write_file(broken, "not a zip");
 
-        REQUIRE_FALSE(
-            import_archive({.source = broken, .root = root}, outcome));
+        REQUIRE_FALSE(package_ops::import_archive(
+            {.source = broken, .root = root}, outcome));
 
         REQUIRE(outcome.error == localized(keys::packageErrorOpen));
         REQUIRE(outcome.imported_directory.empty());
 
-        REQUIRE_FALSE(export_archive(
+        REQUIRE_FALSE(package_ops::export_archive(
             {.directory = join({base, "nowhere"}), .output = broken}, error));
 
         REQUIRE(error == localized(keys::packageErrorOpen));

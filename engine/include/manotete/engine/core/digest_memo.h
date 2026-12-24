@@ -11,7 +11,6 @@
 #include "manotete/engine/core/sha256.h"
 
 namespace manotete::engine::core {
-/// What one memo file remembers about a model file.
 struct digest_memo_entry {
     std::uint64_t size = 0;
     std::int64_t modified = 0;
@@ -22,7 +21,7 @@ std::string digest_memo_file_name(const std::string &path);
 
 std::vector<std::uint8_t> digest_memo_encode(const digest_memo_entry &entry);
 
-/// Parses a memo file; nullopt when it is not a well formed entry.
+/// @return Parsed entry, or nullopt when the bytes are not a well-formed entry.
 std::optional<digest_memo_entry> digest_memo_decode(const std::uint8_t *data,
                                                     std::size_t size);
 
@@ -31,6 +30,7 @@ std::optional<digest_memo_entry> digest_memo_decode(const std::uint8_t *data,
 class digest_memo {
   public:
     /// Uses the memo files in `directory`, creating it when needed.
+    /// @throws std::bad_alloc when a container or string grows.
     explicit digest_memo(const std::string &directory);
 
     ~digest_memo();
@@ -40,8 +40,9 @@ class digest_memo {
     digest_memo &operator=(digest_memo &&) = delete;
 
     /// The digest of `path`; the memo is trusted only while the file keeps the
-    /// size and modification time it was memoized with. Throws
-    /// std::runtime_error when the file cannot be hashed.
+    /// size and modification time it was memoized with.
+    /// @throws std::runtime_error when the file cannot be hashed.
+    /// @throws std::bad_alloc when a container or string grows.
     sha256_digest digest(const std::string &path);
 
   private:

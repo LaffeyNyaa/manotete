@@ -13,17 +13,35 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/recording/library.h"
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/ui/action_group.h"
 #include "manotete/game/ui/list_row.h"
+#include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/recording_manager_shared.h"
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
 namespace {
-using engine::ui::frame_state;
+struct recording_manager_list_local {
+
+    static void draw_actions(core::game &game, frame &frame,
+                             recording_manager_state &state,
+                             const action_group &group,
+                             const engine::ui::point &origin, float opacity);
+
+    static bool draw_list_row(frame &frame, const widget_id &id,
+                              const rect &box,
+                              const recording::recording_info &entry,
+                              bool selected);
+};
+} // namespace
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui {
+namespace {
+using engine::ui::frame;
 using engine::ui::point;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -33,9 +51,12 @@ using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
-bool draw_list_row(frame_state &frame, const widget_id &id, const rect &box,
-                   const recording::recording_info &entry, bool selected) {
-    const row_paint paint = list_row(frame, id, box, {.selected = selected});
+bool recording_manager_list_local::draw_list_row(
+    frame &frame, const widget_id &id, const rect &box,
+    const recording::recording_info &entry, bool selected) {
+    const row_paint paint =
+        list_row_helpers::list_row(frame, id, box, {.selected = selected});
+
     const bool pressed = paint.pressed;
     const float blend = paint.blend;
 
@@ -57,22 +78,22 @@ bool draw_list_row(frame_state &frame, const widget_id &id, const rect &box,
 
     room_style.ellipsis = true;
 
-    frame.text->draw(*frame.draw, room,
-                     {
-                         .x = box.x + row_text_padding,
-                         .y = line_top,
-                         .w = room_width,
-                         .h = row_first_line,
-                     },
-                     room_style);
+    frame.surfaces().text().draw(frame.surfaces().draw(), room,
+                                 {
+                                     .x = box.x + row_text_padding,
+                                     .y = line_top,
+                                     .w = room_width,
+                                     .h = row_first_line,
+                                 },
+                                 room_style);
 
     engine::ui::text_style map_style = engine::ui::make_text_style(
         theme::small_size, theme::secondary, text_align::Right, row_first_line);
 
     map_style.ellipsis = true;
 
-    frame.text->draw(
-        *frame.draw, entry.meta.map_name,
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(), entry.meta.map_name,
         {
             .x = box.x + row_text_padding + room_width + action_gap,
             .y = line_top,
@@ -81,8 +102,8 @@ bool draw_list_row(frame_state &frame, const widget_id &id, const rect &box,
         },
         map_style);
 
-    frame.text->draw(
-        *frame.draw, wall_clock(entry.meta.start_ms),
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(), wall_clock(entry.meta.start_ms),
         {
             .x = box.x + row_text_padding,
             .y = line_top + row_first_line,
@@ -107,9 +128,18 @@ std::array<std::string_view, 4> action_labels() {
 /// Draws the library actions with one shared width per fold row; `origin`
 /// anchors the band and `opacity` gates the group so a future column fade takes
 /// the buttons along.
-void draw_actions(core::state &game, frame_state &frame,
-                  recording_manager_state &state, const action_group &group,
-                  const point &origin, float opacity) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param state Mutable state updated during the call.
+/// @param group Read-only action_group borrowed for the call.
+/// @param origin Read-only point borrowed for the call.
+/// @param opacity Clamped fade opacity in 0 to 1.
+/// @throws std::bad_alloc when allocating state or buffers.
+void recording_manager_list_local::draw_actions(core::game &game, frame &frame,
+                                                recording_manager_state &state,
+                                                const action_group &group,
+                                                const point &origin,
+                                                float opacity) {
     const std::array<std::string_view, 4> labels = action_labels();
 
     const std::array<widget_id, 4> ids{
@@ -119,8 +149,11 @@ void draw_actions(core::state &game, frame_state &frame,
         widget_key("recording-export"),
     };
 
-    const std::size_t count = game.recordings->entries().size();
-    const bool busy = game.recordings->scanning() || game.recordings->busy();
+    const std::size_t count = game.recordings().library()->entries().size();
+
+    const bool busy = game.recordings().library()->scanning() ||
+                      game.recordings().library()->busy();
+
     const bool selected = count > 0 && state.selected < count;
 
     const std::array<bool, 4> enabled{
@@ -137,8 +170,8 @@ void draw_actions(core::state &game, frame_state &frame,
 
         const rect box = action_group_cell(group, origin, index);
 
-        const bool pressed = engine::ui::button(frame, ids.at(index), box,
-                                                labels.at(index), style);
+        const bool pressed =
+            frame.buttons().button(ids.at(index), box, labels.at(index), style);
 
         if (!pressed || !enabled.at(index)) {
             continue;
@@ -146,8 +179,9 @@ void draw_actions(core::state &game, frame_state &frame,
 
         switch (index) {
         case 0:
-            store_text(state.name,
-                       game.recordings->entries().at(state.selected).name);
+            store_text(
+                state.name,
+                game.recordings().library()->entries().at(state.selected).name);
 
             state.name_focus = true;
             state.rename_open = true;
@@ -161,23 +195,23 @@ void draw_actions(core::state &game, frame_state &frame,
         case 2:
             state.pending_action = recording_manager_state::action::Import;
 
-            core::open_dialog(game, core::dialog_kind::RecordingImport,
-                              key::recordingFilter, "manoteterecord");
+            game.open_dialog(core::dialog_kind::RecordingImport,
+                             key::recordingFilter, "manoteterecord");
 
             break;
 
         case 3: {
             state.pending_action = recording_manager_state::action::Export;
-            game.recording_export_index = state.selected;
+            game.recordings().set_recording_export_index(state.selected);
 
             std::string suggested =
-                game.recordings->entries().at(state.selected).name;
+                game.recordings().library()->entries().at(state.selected).name;
 
             suggested += recording::package_extension;
 
-            core::open_save_dialog(game, core::dialog_kind::RecordingExport,
-                                   key::recordingFilter, "manoteterecord",
-                                   suggested);
+            game.open_save_dialog(core::dialog_kind::RecordingExport,
+                                  key::recordingFilter, "manoteterecord",
+                                  suggested);
 
             break;
         }
@@ -188,17 +222,19 @@ void draw_actions(core::state &game, frame_state &frame,
 }
 } // namespace
 
-void draw_list_column(core::state &game, frame_state &frame,
-                      recording_manager_state &state,
-                      const column_boxes &boxes) {
-    engine::ui::panel_surface(frame, boxes.left_panel,
-                              {.face = theme::panel, .line = theme::border});
+void ui::lobby_host::draw_list_column(frame &frame,
+                                      recording_manager_state &state,
+                                      const column_boxes &boxes) const {
+    core::game &game = owner();
+
+    frame.surfaces().panel_surface(
+        boxes.left_panel, {.face = theme::panel, .line = theme::border});
 
     const std::vector<recording::recording_info> &entries =
-        game.recordings->entries();
+        game.recordings().library()->entries();
 
     const std::size_t count = entries.size();
-    const bool scanning = game.recordings->scanning();
+    const bool scanning = game.recordings().library()->scanning();
 
     const std::array<std::string_view, 4> labels = action_labels();
 
@@ -227,8 +263,8 @@ void draw_list_column(core::state &game, frame_state &frame,
         const std::string_view text = engine::i18n::tr(
             scanning ? key::recordingListLoading : key::recordingListEmpty);
 
-        label(frame, list_box, text, theme::body_size, theme::secondary,
-              text_align::Center);
+        screen_helpers::label(frame, list_box, text, theme::body_size,
+                              theme::secondary, text_align::Center);
     } else {
         const float step = list_row_height + list_row_gap;
 
@@ -236,12 +272,14 @@ void draw_list_column(core::state &game, frame_state &frame,
             (static_cast<float>(count) * step) - list_row_gap;
 
         if (state.reveal_selection) {
-            reveal_selection(frame, state, list_box, content_height);
+            recording_manager_shared_helpers::reveal_selection(
+                frame, state, list_box, content_height);
+
             state.reveal_selection = false;
         }
 
-        const float offset = engine::ui::scroll_area(
-            frame, widget_key("recording-list"), list_box, content_height);
+        const float offset = frame.scrolling().scroll_area(
+            widget_key("recording-list"), list_box, content_height);
 
         state.list_scroll = offset;
 
@@ -260,17 +298,19 @@ void draw_list_column(core::state &game, frame_state &frame,
                 continue;
             }
 
-            if (draw_list_row(frame, widget_key("recording-row", index), row,
-                              entries.at(index), index == state.selected)) {
+            if (recording_manager_list_local::draw_list_row(
+                    frame, widget_key("recording-row", index), row,
+                    entries.at(index), index == state.selected)) {
                 state.selected = index;
             }
         }
 
-        engine::ui::scroll_area_end(
-            frame, widget_key("recording-list"), list_box,
+        frame.scrolling().scroll_area_end(
+            widget_key("recording-list"), list_box,
             {.content_height = content_height, .offset = offset}, 1.0F);
     }
 
-    draw_actions(game, frame, state, group, actions_origin, 1.0F);
+    recording_manager_list_local::draw_actions(game, frame, state, group,
+                                               actions_origin, 1.0F);
 }
 } // namespace manotete::game::ui

@@ -10,7 +10,7 @@
 #include <string_view>
 
 #include "manotete/engine/gpu/renderer.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 
 namespace manotete::game::editor {
 inline constexpr float map_scale = 80.0F;
@@ -34,20 +34,6 @@ inline constexpr float card_yaw_right = 6.0F;
 
 inline constexpr float link_gap = 14.0F;
 inline constexpr std::uint64_t max_voice_bytes = 10ULL * 1024ULL * 1024ULL;
-
-void enter_character_list(core::state &game);
-
-void enter_map_list(core::state &game);
-
-data::character *current_character(core::state &game);
-
-data::map *current_map(core::state &game);
-
-data::scene *current_scene(core::state &game);
-
-/// Resolves a relative asset path to a loaded texture.
-engine::gpu::texture_id resolve_texture(core::state &game,
-                                        std::string_view relative);
 
 /// Stores an editor status message into a fixed buffer.
 void set_message(char *message, std::string_view text);
@@ -76,16 +62,13 @@ struct file_name_parts {
 
 /// Finds an unused file path in `directory` with the given prefix and
 /// extension; empty when the directory is empty or no name came free.
+/// @throws std::bad_alloc when formatting the candidate name allocates.
 std::string unique_file(const std::string &directory,
                         const file_name_parts &parts);
 
 /// Builds the relative asset path for an imported file.
 std::string relative_path(std::string_view category, std::string_view id,
                           std::string_view absolute);
-
-void forget_texture(core::state &game, const std::string &relative);
-
-void execute_delete(core::state &game);
 
 /// A file conversion carried out off the main thread.
 struct import_job {
@@ -124,14 +107,13 @@ struct import_job {
     /// Stored by the worker last, so the main thread can tell this job apart
     /// from any other task that the shared pool finished.
     std::atomic<bool> finished{false};
+
+    /// Carries out the conversion this job asked for on a worker thread and
+    /// records its outcome in `ok` and `failure`; `finished` is set by the
+    /// caller once this returns.
+    /// @throws std::bad_alloc or std::runtime_error when conversion fails.
+    void run_import_job();
 };
-
-/// Queues a picked file for conversion on a worker thread.
-void start_import(core::state &game, core::dialog_kind kind,
-                  std::string_view path);
-
-/// Collects a finished conversion and applies it to the edited data.
-void poll_import(core::state &game);
 } // namespace manotete::game::editor
 
 #endif // MANOTETE_GAME_EDITOR_EDITOR_H

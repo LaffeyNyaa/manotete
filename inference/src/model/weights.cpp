@@ -12,7 +12,7 @@
 #include "manotete/inference/ops/weights.h"
 
 namespace manotete::inference::model {
-void weight_load(gguf &ctx, std::string_view name, ops::packed_weight &out) {
+ops::packed_weight weight_loader::load(const gguf &ctx, std::string_view name) {
     const std::optional<std::uint64_t> index = ctx.find_tensor(name);
 
     if (!index) {
@@ -21,26 +21,25 @@ void weight_load(gguf &ctx, std::string_view name, ops::packed_weight &out) {
     }
 
     const gguf_tensor &tensor = ctx.tensor(*index);
+    ops::weight_type type = ops::weight_type::F32;
 
     switch (tensor.type) {
     case static_cast<std::uint32_t>(ggml_type::F32):
-        out.type = ops::weight_type::F32;
+        type = ops::weight_type::F32;
         break;
     case static_cast<std::uint32_t>(ggml_type::F16):
-        out.type = ops::weight_type::F16;
+        type = ops::weight_type::F16;
         break;
     case static_cast<std::uint32_t>(ggml_type::Q4_K):
-        out.type = ops::weight_type::Q4K;
+        type = ops::weight_type::Q4K;
         break;
     case static_cast<std::uint32_t>(ggml_type::Q6_K):
-        out.type = ops::weight_type::Q6K;
+        type = ops::weight_type::Q6K;
         break;
     default:
         throw std::runtime_error(std::string("unsupported tensor type in ") +
                                  std::string(name));
     }
-
-    out.data = nullptr;
 
     const auto bytes = static_cast<std::size_t>(tensor.byte_size);
 
@@ -48,26 +47,15 @@ void weight_load(gguf &ctx, std::string_view name, ops::packed_weight &out) {
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
     auto raw = std::make_unique<unsigned char[]>(bytes);
 
-    try {
-        ctx.read_tensor(tensor, raw.get());
-    } catch (...) {
-        out.data = nullptr;
-        throw;
-    }
+    ctx.read_tensor(tensor, raw.get());
 
-    out.data = raw.release();
+    ops::packed_weight weight;
+    weight.reset(raw.release(), type);
+    return weight;
 }
 
-void weight_destroy(ops::packed_weight &weight) {
-    // std::unique_ptr<unsigned char[]> is the owning array form here.
-    // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
-    const auto owned = std::unique_ptr<unsigned char[]>{
-        static_cast<unsigned char *>(weight.data)};
-
-    weight.data = nullptr;
-}
-
-std::vector<float> float_load(gguf &ctx, std::string_view name) {
+std::vector<float> weight_loader::load_float(const gguf &ctx,
+                                             std::string_view name) {
     const std::optional<std::uint64_t> index = ctx.find_tensor(name);
 
     if (!index) {

@@ -36,12 +36,14 @@ TEST_CASE("platform archive raw deflate round trip", "[platform]") {
         }
 
         std::vector<std::uint8_t> compressed;
-        REQUIRE(archive::raw_deflate(bytes_of(payload), compressed));
+
+        REQUIRE(
+            archive::archive_io::raw_deflate(bytes_of(payload), compressed));
 
         std::vector<std::uint8_t> restored;
 
-        REQUIRE(archive::raw_inflate(bytes_of(compressed), payload.size(),
-                                     restored));
+        REQUIRE(archive::archive_io::raw_inflate(bytes_of(compressed),
+                                                 payload.size(), restored));
 
         REQUIRE(text_of(restored) == payload);
     }
@@ -50,31 +52,38 @@ TEST_CASE("platform archive raw deflate round trip", "[platform]") {
         const std::string empty;
 
         std::vector<std::uint8_t> compressed;
-        REQUIRE(archive::raw_deflate(bytes_of(empty), compressed));
+        REQUIRE(archive::archive_io::raw_deflate(bytes_of(empty), compressed));
 
         std::vector<std::uint8_t> restored{1U, 2U, 3U};
-        REQUIRE(archive::raw_inflate(bytes_of(compressed), 0, restored));
+
+        REQUIRE(archive::archive_io::raw_inflate(bytes_of(compressed), 0,
+                                                 restored));
+
         REQUIRE(restored.empty());
 
         std::vector<std::uint8_t> bare;
-        REQUIRE(archive::raw_inflate(const_byte_span{}, 0, bare));
+        REQUIRE(archive::archive_io::raw_inflate(const_byte_span{}, 0, bare));
         REQUIRE(bare.empty());
-        REQUIRE_FALSE(archive::raw_inflate(const_byte_span{}, 1, bare));
+
+        REQUIRE_FALSE(
+            archive::archive_io::raw_inflate(const_byte_span{}, 1, bare));
     }
 
     SECTION("an inflate that cannot answer the promised size is refused") {
         const std::string payload = "measure twice, cut once";
 
         std::vector<std::uint8_t> compressed;
-        REQUIRE(archive::raw_deflate(bytes_of(payload), compressed));
+
+        REQUIRE(
+            archive::archive_io::raw_deflate(bytes_of(payload), compressed));
 
         std::vector<std::uint8_t> restored;
 
-        REQUIRE_FALSE(archive::raw_inflate(bytes_of(compressed),
-                                           payload.size() + 1, restored));
+        REQUIRE_FALSE(archive::archive_io::raw_inflate(
+            bytes_of(compressed), payload.size() + 1, restored));
 
-        REQUIRE_FALSE(archive::raw_inflate(bytes_of(compressed),
-                                           payload.size() - 1, restored));
+        REQUIRE_FALSE(archive::archive_io::raw_inflate(
+            bytes_of(compressed), payload.size() - 1, restored));
     }
 
     SECTION("a truncated stream is refused before it is trusted") {
@@ -85,12 +94,15 @@ TEST_CASE("platform archive raw deflate round trip", "[platform]") {
         }
 
         std::vector<std::uint8_t> compressed;
-        REQUIRE(archive::raw_deflate(bytes_of(payload), compressed));
+
+        REQUIRE(
+            archive::archive_io::raw_deflate(bytes_of(payload), compressed));
+
         compressed.resize(compressed.size() / 2);
 
         std::vector<std::uint8_t> restored;
 
-        REQUIRE_FALSE(archive::raw_inflate(bytes_of(compressed), payload.size(),
-                                           restored));
+        REQUIRE_FALSE(archive::archive_io::raw_inflate(
+            bytes_of(compressed), payload.size(), restored));
     }
 }

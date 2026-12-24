@@ -9,25 +9,26 @@
 
 namespace manotete::game::ui {
 struct panel_block::impl {
-    engine::ui::frame_state &frame;
+    engine::ui::frame &frame;
     std::optional<input_block> block;
 
-    explicit impl(engine::ui::frame_state &target) : frame(target) {}
+    explicit impl(engine::ui::frame &target) : frame(target) {}
 };
 
-panel_block::panel_block(engine::ui::frame_state &frame)
+panel_block::panel_block(engine::ui::frame &frame)
     : impl_(std::make_unique<impl>(frame)) {}
 
 panel_block::~panel_block() = default;
 
 void panel_block::cover(bool open, const engine::ui::rect &value_box,
                         std::size_t option_count) {
-    if (impl_->block || !open || !impl_->frame.interactive) {
+    if (impl_->block || !open || !impl_->frame.focus().interactive()) {
         return;
     }
 
-    if (engine::ui::dropdown_panel_box(impl_->frame, value_box, option_count)
-            .contains(impl_->frame.mouse)) {
+    if (impl_->frame.dropdowns()
+            .dropdown_panel_box(value_box, option_count)
+            .contains(impl_->frame.pointer().mouse())) {
         impl_->block.emplace(impl_->frame);
     }
 }

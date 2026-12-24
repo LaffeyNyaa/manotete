@@ -21,28 +21,6 @@ struct row_grid {
 /// painted with the eased scroll, so a click aims at the pixels on screen.
 std::size_t row_at_y(const text_layout &layout, const row_grid &grid, float y);
 
-/// The visual row and the byte column inside its own line text that a pointer
-/// lands on; the row keeps the click on painted text instead of blank space.
-text_row_position pointer_position(text_engine &engine,
-                                   const text_layout &layout,
-                                   const text_style &style, const rect &content,
-                                   float scroll_shown, float row_step,
-                                   const point &at);
-
-/// The source byte offset a pointer lands on, so a click leaves the caret on a
-/// code point the wrapped row can paint.
-std::size_t offset_at_pointer(text_engine &engine, const text_layout &layout,
-                              std::string_view run, const text_style &style,
-                              const rect &content, float scroll_shown,
-                              float row_step, const point &at);
-
-/// The source byte range of the word under a click on one visual row: a run of
-/// code points that are neither wide nor a space, a single wide code point, or
-/// a run of spaces, so a double click selects what the row paints.
-std::pair<std::size_t, std::size_t> word_at(const text_layout &layout,
-                                            std::string_view run,
-                                            const text_row_position &position);
-
 /// The caret's visual spot: its row, the byte column inside that row's line
 /// text, and the offset the paint uses for both.
 struct caret_spot {
@@ -52,9 +30,33 @@ struct caret_spot {
     float top = 0.0F;
 };
 
-caret_spot caret_spot_of(text_engine &engine, const text_layout &layout,
-                         std::string_view run, const text_style &style,
-                         const row_grid &grid, std::size_t offset);
+/// Maps pointer positions and caret offsets through the painted text rows.
+class text_area_mapping {
+  public:
+    static text_row_position
+    pointer_position(text_engine &engine, const text_layout &layout,
+                     const text_style &style, const rect &content,
+                     float scroll_shown, float row_step, const point &at);
+
+    static std::size_t
+    offset_at_pointer(text_engine &engine, const text_layout &layout,
+                      std::string_view run, const text_style &style,
+                      const rect &content, float scroll_shown, float row_step,
+                      const point &at);
+
+    static caret_spot caret_spot_of(text_engine &engine,
+                                    const text_layout &layout,
+                                    std::string_view run,
+                                    const text_style &style,
+                                    const row_grid &grid, std::size_t offset);
+};
+
+/// The source byte range of the word under a click on one visual row: a run of
+/// code points that are neither wide nor a space, a single wide code point, or
+/// a run of spaces, so a double click selects what the row paints.
+std::pair<std::size_t, std::size_t> word_at(const text_layout &layout,
+                                            std::string_view run,
+                                            const text_row_position &position);
 } // namespace manotete::engine::ui::text_detail
 
 #endif // MANOTETE_ENGINE_UI_TEXT_AREA_MAPPING_H

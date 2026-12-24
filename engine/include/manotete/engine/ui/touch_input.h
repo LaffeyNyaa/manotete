@@ -19,7 +19,9 @@ struct finger {
     std::uint64_t started_ms = 0;
 };
 
-struct state {
+/// Per-frame touch gesture state of one frame window.
+class state {
+  public:
     std::array<finger, maximum_fingers> fingers{};
     std::size_t count = 0;
     point pan_delta{};
@@ -32,17 +34,13 @@ struct state {
     bool suppress_click = false;
     bool tap_pending = false;
     bool released = false;
+
+    void begin_frame(std::uint64_t now_ms, touch_gesture &output);
+    void down(std::uint64_t id, point position, std::uint64_t now_ms);
+    void move(std::uint64_t id, point position);
+    void up(std::uint64_t id);
+    void cancel();
 };
-
-void begin_frame(state &value, std::uint64_t now_ms, touch_gesture &output);
-
-void down(state &value, std::uint64_t id, point position, std::uint64_t now_ms);
-
-void move(state &value, std::uint64_t id, point position);
-
-void up(state &value, std::uint64_t id);
-
-void cancel(state &value);
 } // namespace manotete::engine::ui::touch_detail
 
 #endif // MANOTETE_ENGINE_UI_TOUCH_INPUT_H

@@ -2,8 +2,6 @@
 #define MANOTETE_APPS_COMMAND_LINE_H
 
 #include <cstdint>
-#include <optional>
-#include <span>
 #include <string>
 
 namespace manotete::apps {
@@ -17,10 +15,6 @@ struct command_line {
     std::string argument;
     bool clear_shader_cache = false;
 };
-
-/// Reports why a command line was refused and returns nothing, so a mistyped
-/// launch exits instead of opening a window.
-std::optional<command_line> parse_command_line(std::span<char *> argv);
 } // namespace manotete::apps
 
 #endif // MANOTETE_APPS_COMMAND_LINE_H

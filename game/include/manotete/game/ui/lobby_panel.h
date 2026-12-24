@@ -13,7 +13,7 @@ namespace manotete::game::ui {
 inline constexpr float lobby_panel_width = 640.0F;
 
 /// The area the centered panel sits in, below the page header.
-rect lobby_center_area(const frame_state &frame);
+rect lobby_center_area(const frame &frame);
 
 /// The area inside a lobby panel border and its padding.
 rect lobby_panel_content(const rect &panel, float padding);
@@ -27,9 +27,12 @@ struct panel_measure {
 
 /// Centers a lobby panel whose content takes `measure.content_height` and whose
 /// padding is `measure.padding` in the page.
-rect lobby_panel_box(const frame_state &frame, const panel_measure &measure);
+rect lobby_panel_box(const frame &frame, const panel_measure &measure);
 
-void draw_lobby_panel(frame_state &frame, const rect &panel, float opacity);
+struct lobby_panel_helpers {
+    static void draw_lobby_panel(frame &frame, const rect &panel,
+                                 float opacity);
+};
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_LOBBY_PANEL_H

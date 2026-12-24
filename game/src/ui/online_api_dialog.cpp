@@ -6,13 +6,14 @@
 #include <string_view>
 
 #include "manotete/engine/ui/frame.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
+#include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/online_config_fields.h"
 #include "manotete/game/ui/online_dialog_shared.h"
 
 namespace manotete::game::ui {
 namespace {
-using engine::ui::frame_state;
+using engine::ui::frame;
 
 namespace fields = online_config_fields;
 
@@ -20,7 +21,16 @@ constexpr float fade_speed = 8.0F;
 
 /// Advances the fade of one modal towards what its open and closing flags ask
 /// for.
-void advance(frame_state &frame, online_config_modal &modal) {
+struct online_api_dialog_local {
+    static void advance(frame &frame, online_config_modal &modal);
+    static void advance(frame &frame, online_voices_modal &modal);
+    static void release(online_config_modal &modal);
+    static void cancel_jobs(online_voices_modal &modal);
+    static void release(online_voices_modal &modal);
+};
+
+void online_api_dialog_local::advance(frame &frame,
+                                      online_config_modal &modal) {
     frame.approach(modal.fade,
                    engine::ui::glide{
                        .target = modal.closing || !modal.open ? 0.0F : 1.0F,
@@ -28,7 +38,8 @@ void advance(frame_state &frame, online_config_modal &modal) {
                    });
 }
 
-void advance(frame_state &frame, online_voices_modal &modal) {
+void online_api_dialog_local::advance(frame &frame,
+                                      online_voices_modal &modal) {
     frame.approach(modal.fade,
                    engine::ui::glide{
                        .target = modal.closing || !modal.open ? 0.0F : 1.0F,
@@ -45,7 +56,8 @@ void advance(frame_state &frame, online_voices_modal &modal) {
 /// Releases the state a configuration modal held once its fade out ended;
 /// since only this function clears `open`, a finished fade out is detected by
 /// `closing` alone.
-void release(online_config_modal &modal) {
+/// @param modal Modal state whose fade and result are advanced.
+void online_api_dialog_local::release(online_config_modal &modal) {
     modal.open = false;
     modal.closing = false;
     modal.fade = 0.0F;
@@ -56,7 +68,8 @@ void release(online_config_modal &modal) {
 
 /// Marks every queued operation unwanted, so a result that outlives its list
 /// never applies to a later opening.
-void cancel_jobs(online_voices_modal &modal) {
+/// @param modal Modal state whose fade and result are advanced.
+void online_api_dialog_local::cancel_jobs(online_voices_modal &modal) {
     for (std::unique_ptr<online_voice_job> &job : modal.jobs) {
         job->wanted = false;
     }
@@ -65,8 +78,9 @@ void cancel_jobs(online_voices_modal &modal) {
 /// Releases the state a cloned voice modal held once its fade out ended;
 /// since only this function clears `open`, a finished fade out is detected by
 /// `closing` alone.
-void release(online_voices_modal &modal) {
-    cancel_jobs(modal);
+/// @param modal Modal state whose fade and result are advanced.
+void online_api_dialog_local::release(online_voices_modal &modal) {
+    online_api_dialog_local::cancel_jobs(modal);
 
     modal.open = false;
     modal.closing = false;
@@ -79,8 +93,9 @@ void release(online_voices_modal &modal) {
 }
 } // namespace
 
-online_config_modal &config_modal(online_api_state &state,
-                                  online_config_dialog dialog) {
+online_config_modal &
+online_dialog_shared_helpers::config_modal(online_api_state &state,
+                                           online_config_dialog dialog) {
     if (dialog == online_config_dialog::Tts) {
         return state.tts;
     }
@@ -105,8 +120,9 @@ const online_config_modal &config_modal(const online_api_state &state,
     return state.bots;
 }
 
-online_config_fields::voices voices_of(online_api_state &state,
-                                       std::string_view screen) {
+online_config_fields::voices
+online_dialog_shared_helpers::voices_of(online_api_state &state,
+                                        std::string_view screen) {
     return {
         .ids = &state.voices.ids,
         .jobs = &state.voices.jobs,
@@ -124,7 +140,7 @@ bool settled(const online_voices_modal &modal) {
     return modal.fade >= 1.0F && !modal.closing;
 }
 
-void begin_close(online_config_modal &modal) {
+void online_dialog_shared_helpers::begin_close(online_config_modal &modal) {
     if (!modal.open || modal.closing) {
         return;
     }
@@ -135,31 +151,36 @@ void begin_close(online_config_modal &modal) {
     modal.focus_request = false;
 }
 
-void begin_close(online_voices_modal &modal) {
+void online_dialog_shared_helpers::begin_close(online_voices_modal &modal) {
     if (!modal.open || modal.closing) {
         return;
     }
 
     modal.closing = true;
     modal.confirm_open = false;
-    cancel_jobs(modal);
+    online_api_dialog_local::cancel_jobs(modal);
 }
 
-void begin_close_config(online_api_state &state, online_config_dialog dialog) {
-    begin_close(config_modal(state, dialog));
+void online_dialog_shared_helpers::begin_close_config(
+    online_api_state &state, online_config_dialog dialog) {
+    online_dialog_shared_helpers::begin_close(
+        online_dialog_shared_helpers::config_modal(state, dialog));
 
     if (state.voices.open) {
-        begin_close(state.voices);
+        online_dialog_shared_helpers::begin_close(state.voices);
     }
 }
 
-void online_api_dialog::open_config(core::state &game, online_api_state &state,
-                                    online_config_dialog dialog) {
-    if (is_open(state)) {
+void ui::lobby_host::open_config(online_api_state &state,
+                                 online_config_dialog dialog) const {
+    core::game &game = owner();
+
+    if (online_api_dialog::is_open(state)) {
         return;
     }
 
-    online_config_modal &modal = config_modal(state, dialog);
+    online_config_modal &modal =
+        online_dialog_shared_helpers::config_modal(state, dialog);
 
     modal.open = true;
     modal.closing = false;
@@ -171,41 +192,42 @@ void online_api_dialog::open_config(core::state &game, online_api_state &state,
     modal.focus_request = true;
 
     if (dialog == online_config_dialog::Tts) {
-        modal.key = game.settings.online_tts_key;
+        modal.key = game.settings().online_tts_key;
 
         modal.provider_index = fields::provider_index_of(
-            fields::stage::Tts, game.settings.online_tts_provider);
+            fields::stage::Tts, game.settings().online_tts_provider);
 
         modal.model_index =
             fields::model_index_of(fields::stage::Tts, modal.provider_index,
-                                   game.settings.online_tts_model);
+                                   game.settings().online_tts_model);
 
         return;
     }
 
     if (dialog == online_config_dialog::Mt) {
-        modal.key = game.settings.online_mt_key;
+        modal.key = game.settings().online_mt_key;
 
         modal.provider_index = fields::provider_index_of(
-            fields::stage::Mt, game.settings.online_mt_provider);
+            fields::stage::Mt, game.settings().online_mt_provider);
 
         modal.model_index =
             fields::model_index_of(fields::stage::Mt, modal.provider_index,
-                                   game.settings.online_mt_model);
+                                   game.settings().online_mt_model);
 
         return;
     }
 
-    modal.key = game.settings.bots_key;
+    modal.key = game.settings().bots_key;
 
     modal.provider_index = fields::provider_index_of(
-        fields::stage::Bots, game.settings.bots_provider);
+        fields::stage::Bots, game.settings().bots_provider);
 
     modal.model_index = fields::model_index_of(
-        fields::stage::Bots, modal.provider_index, game.settings.bots_model);
+        fields::stage::Bots, modal.provider_index, game.settings().bots_model);
 }
 
-void online_api_dialog::close(online_api_state &state) {
+void online_api_dialog::online_api_dialog_helpers::close(
+    online_api_state &state) {
     if (state.voices.confirm_open) {
         state.voices.confirm_open = false;
         return;
@@ -229,22 +251,27 @@ void online_api_dialog::close(online_api_state &state) {
     }
 
     if (state.voices.open && !state.voices.closing) {
-        begin_close(state.voices);
+        online_dialog_shared_helpers::begin_close(state.voices);
         return;
     }
 
     if (tts.open && !tts.closing) {
-        begin_close_config(state, online_config_dialog::Tts);
+        online_dialog_shared_helpers::begin_close_config(
+            state, online_config_dialog::Tts);
+
         return;
     }
 
     if (mt.open && !mt.closing) {
-        begin_close_config(state, online_config_dialog::Mt);
+        online_dialog_shared_helpers::begin_close_config(
+            state, online_config_dialog::Mt);
+
         return;
     }
 
     if (bots.open && !bots.closing) {
-        begin_close_config(state, online_config_dialog::Bots);
+        online_dialog_shared_helpers::begin_close_config(
+            state, online_config_dialog::Bots);
     }
 }
 
@@ -253,36 +280,39 @@ bool online_api_dialog::is_open(const online_api_state &state) {
            state.voices.open;
 }
 
-void online_api_dialog::cancel(online_api_state &state) {
+void online_api_dialog::online_api_dialog_helpers::cancel(
+    online_api_state &state) {
     for (online_config_modal *modal : {&state.tts, &state.mt, &state.bots}) {
-        release(*modal);
+        online_api_dialog_local::release(*modal);
     }
 
-    release(state.voices);
+    online_api_dialog_local::release(state.voices);
 }
 
-bool online_api_dialog::online_switch_enabled(const core::state &game,
+bool online_api_dialog::online_switch_enabled(const core::game &game,
                                               online_config_dialog dialog) {
     // Translation is the only stage with a local backend, so it is the only one
     // whose switch can move; speech is online-only and the chat has no model of
     // its own to fall back to.
-    return dialog == online_config_dialog::Mt && game.translation_available;
+    return dialog == online_config_dialog::Mt && game.translation_available();
 }
 
-bool online_api_dialog::online_checked(const core::state &game,
+bool online_api_dialog::online_checked(const core::game &game,
                                        online_config_dialog dialog) {
-    return dialog == online_config_dialog::Mt ? game.settings.online_mt : true;
+    return dialog == online_config_dialog::Mt ? game.settings().online_mt
+                                              : true;
 }
 
-void online_api_dialog::toggle_online(core::state &game,
-                                      online_config_dialog dialog) {
-    if (!online_switch_enabled(game, dialog)) {
+void ui::lobby_host::toggle_online(online_config_dialog dialog) const {
+    core::game &game = owner();
+
+    if (!online_api_dialog::online_switch_enabled(game, dialog)) {
         return;
     }
 
-    game.settings.online_mt = !game.settings.online_mt;
+    game.settings().online_mt = !game.settings().online_mt;
 
-    core::save_settings(game);
+    game.save_settings();
 }
 
 bool online_api_dialog::dropdown_open(const online_api_state &state,
@@ -291,51 +321,56 @@ bool online_api_dialog::dropdown_open(const online_api_state &state,
     return modal.provider_open || modal.model_open;
 }
 
-void online_api_dialog::close_dropdowns(online_api_state &state,
-                                        online_config_dialog dialog) {
-    online_config_modal &modal = config_modal(state, dialog);
+void online_api_dialog::online_api_dialog_helpers::close_dropdowns(
+    online_api_state &state, online_config_dialog dialog) {
+    online_config_modal &modal =
+        online_dialog_shared_helpers::config_modal(state, dialog);
+
     modal.provider_open = false;
     modal.model_open = false;
 }
 
-void online_api_dialog::draw(core::state &game, online_api_state &state,
-                             std::string_view voices_screen) {
-    frame_state &frame = game.ui->frame();
+void ui::lobby_host::draw(online_api_state &state,
+                          std::string_view voices_screen) const {
+    core::game &game = owner();
+    frame &frame = game.ui()->frame();
 
-    fields::poll(game, voices_of(state, voices_screen),
-                 state.voices.open && !state.voices.closing);
+    game.lobby_ui().poll(
+        online_dialog_shared_helpers::voices_of(state, voices_screen),
+        state.voices.open && !state.voices.closing);
 
     for (online_config_modal *modal : {&state.tts, &state.mt, &state.bots}) {
-        advance(frame, *modal);
+        online_api_dialog_local::advance(frame, *modal);
 
         if (modal->fade <= 0.0F && modal->closing) {
-            release(*modal);
+            online_api_dialog_local::release(*modal);
         }
     }
 
-    advance(frame, state.voices);
+    online_api_dialog_local::advance(frame, state.voices);
 
     if (state.voices.fade <= 0.0F && state.voices.closing) {
-        release(state.voices);
+        online_api_dialog_local::release(state.voices);
     }
 
     if (state.tts.open) {
-        draw_config_window(frame, game, state, online_config_dialog::Tts,
-                           voices_screen);
+        online_dialog_shared_helpers::draw_config_window(
+            frame, game, state, online_config_dialog::Tts, voices_screen);
     }
 
     if (state.mt.open) {
-        draw_config_window(frame, game, state, online_config_dialog::Mt,
-                           voices_screen);
+        online_dialog_shared_helpers::draw_config_window(
+            frame, game, state, online_config_dialog::Mt, voices_screen);
     }
 
     if (state.bots.open) {
-        draw_config_window(frame, game, state, online_config_dialog::Bots,
-                           voices_screen);
+        online_dialog_shared_helpers::draw_config_window(
+            frame, game, state, online_config_dialog::Bots, voices_screen);
     }
 
     if (state.voices.open || state.voices.confirm_fade > 0.0F) {
-        draw_voices_window(frame, game, state, voices_screen);
+        online_dialog_shared_helpers::draw_voices_window(frame, game, state,
+                                                         voices_screen);
     }
 }
 } // namespace manotete::game::ui

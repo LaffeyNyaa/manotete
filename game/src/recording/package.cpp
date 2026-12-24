@@ -26,21 +26,16 @@
 #include "manotete/game/recording/recording_io.h"
 
 namespace manotete::game::recording {
-using recorder_detail::fail;
+using recorder_detail::recorder_io;
 
 namespace {
 namespace fs = std::filesystem;
 
 using json = nlohmann::ordered_json;
 using archive_entry = engine::platform::archive::entry;
-using engine::platform::file::native_path;
-
+using engine::platform::file::file_io;
 constexpr std::size_t manifest_limit = std::size_t{1} << 20U;
-
-/// A hostile package must not exhaust memory, so the importer refuses one
-/// larger than this before reading it; the limit lives in docs/RECORDING.md.
 constexpr std::uint64_t max_package_bytes = 512ULL * 1024ULL * 1024ULL;
-
 struct temp_file {
     temp_file() = default;
 
@@ -48,7 +43,7 @@ struct temp_file {
 
     ~temp_file() {
         if (!file_path.empty()) {
-            engine::platform::file::remove_quiet(file_path);
+            engine::platform::file::file_io::remove_quiet(file_path);
         }
     }
 
@@ -68,13 +63,12 @@ struct temp_file {
     /// file, and only a commit step hands the path over before that.
     std::string file_path;
 };
-
 struct temp_directory {
     explicit temp_directory(std::string path) : dir_path(std::move(path)) {}
 
     ~temp_directory() {
         if (!dir_path.empty()) {
-            engine::platform::file::remove_tree_quiet(dir_path);
+            engine::platform::file::file_io::remove_tree_quiet(dir_path);
         }
     }
 
@@ -91,12 +85,14 @@ struct temp_directory {
     /// the tree, and only a commit step hands the path over before that.
     std::string dir_path;
 };
-
 enum class extract_status : std::uint8_t { Ok = 0, Invalid, Failed };
 
 std::string temporary_path(std::string_view prefix) {
-    return engine::platform::file::temp_path(engine::platform::file::join(
-        {.directory = engine::platform::pref_directory(), .name = prefix}));
+    return engine::platform::file::file_io::temp_path(
+        engine::platform::file::join({
+            .directory = engine::platform::paths::pref_directory(),
+            .name = prefix,
+        }));
 }
 
 std::string path_text(const fs::path &path) {
@@ -114,12 +110,28 @@ std::string relative_entry_name(const fs::path &path, const fs::path &base) {
     return path_text(relative);
 }
 
-bool add_file_entry(std::vector<archive_entry> &entries,
-                    const std::string &name, const fs::path &path) {
+struct package_io1 {
+    static bool add_file_entry(std::vector<archive_entry> &entries,
+                               const std::string &name, const fs::path &path);
+
+    static bool parse_import_manifest(const std::string &text,
+                                      std::string &name);
+
+    static bool extract_file(const archive_entry &item,
+                             const std::string &target);
+
+    static extract_status
+    extract_entries(const std::vector<archive_entry> &entries,
+                    const std::string &directory, bool &manifest_seen);
+};
+
+bool package_io1::add_file_entry(std::vector<archive_entry> &entries,
+                                 const std::string &name,
+                                 const fs::path &path) {
     try {
         entries.push_back({
             .name = name,
-            .bytes = engine::platform::file::read(path_text(path)),
+            .bytes = engine::platform::file::file_io::read(path_text(path)),
         });
     } catch (const std::exception &) {
         return false;
@@ -130,7 +142,7 @@ bool add_file_entry(std::vector<archive_entry> &entries,
 
 bool write_archive(const std::string &output, std::string_view directory) {
     std::vector<archive_entry> entries;
-    const fs::path base = native_path(std::string(directory));
+    const fs::path base = file_io::native_path(std::string(directory));
 
     std::error_code code;
 
@@ -162,7 +174,7 @@ bool write_archive(const std::string &output, std::string_view directory) {
         }
 
         if (regular) {
-            ok = add_file_entry(entries, name, entry.path());
+            ok = package_io1::add_file_entry(entries, name, entry.path());
         } else if (entry.is_directory(type_code)) {
             entries.push_back({.name = name + '/', .bytes = {}});
         }
@@ -184,35 +196,7 @@ bool write_archive(const std::string &output, std::string_view directory) {
         return false;
     }
 
-    return engine::platform::archive::write(output, entries);
-}
-
-bool parse_import_manifest(const std::string &text, std::string &name) {
-    const json root = json::parse(text, nullptr, false);
-
-    if (root.is_discarded() || !root.is_object()) {
-        return false;
-    }
-
-    const auto version = root.find("format_version");
-
-    if (version == root.end() || !version->is_number_integer()) {
-        return false;
-    }
-
-    if (!format_version_supported(
-            static_cast<int>(version->get<std::int64_t>()))) {
-        return false;
-    }
-
-    const auto recording = root.find("name");
-
-    if (recording == root.end() || !recording->is_string()) {
-        return false;
-    }
-
-    name = recording->get<std::string>();
-    return true;
+    return engine::platform::archive::archive_io::write(output, entries);
 }
 
 bool safe_entry_name(const std::string &name) {
@@ -236,7 +220,7 @@ bool valid_recording_name(const std::string &name) {
     }
 
     try {
-        return engine::platform::archive::safe_relative(name);
+        return engine::platform::archive::archive_io::safe_relative(name);
     } catch (const std::exception &) {
         return false;
     }
@@ -249,17 +233,12 @@ bool valid_archive_name(const std::string &name) {
     }
 
     try {
-        return engine::platform::archive::safe_relative(name);
+        return engine::platform::archive::archive_io::safe_relative(name);
     } catch (const std::exception &) {
         return false;
     }
 }
 
-/// Two entries that resolve to one path would make the later write silently
-/// replace the earlier one, so the archive is refused before extraction. A
-/// case-insensitive comparison also covers a directory entry and its file.
-/// Folds the ASCII letters exactly as SDL_strcasecmp does, so the lowered
-/// copies below sort and scan for duplicates with plain comparisons.
 std::string ascii_folded(std::string name) {
     std::ranges::transform(name, name.begin(), [](unsigned char letter) {
         return static_cast<char>(
@@ -288,8 +267,38 @@ bool duplicate_entry_names(const std::vector<archive_entry> &entries) {
     return std::ranges::adjacent_find(names) != names.end();
 }
 
-bool extract_file(const archive_entry &item, const std::string &target) {
-    const fs::path target_path = native_path(target);
+bool package_io1::parse_import_manifest(const std::string &text,
+                                        std::string &name) {
+    const json root = json::parse(text, nullptr, false);
+
+    if (root.is_discarded() || !root.is_object()) {
+        return false;
+    }
+
+    const auto version = root.find("format_version");
+
+    if (version == root.end() || !version->is_number_integer()) {
+        return false;
+    }
+
+    if (!format_version_supported(
+            static_cast<int>(version->get<std::int64_t>()))) {
+        return false;
+    }
+
+    const auto recording = root.find("name");
+
+    if (recording == root.end() || !recording->is_string()) {
+        return false;
+    }
+
+    name = recording->get<std::string>();
+    return true;
+}
+
+bool package_io1::extract_file(const archive_entry &item,
+                               const std::string &target) {
+    const fs::path target_path = file_io::native_path(target);
 
     std::error_code code;
 
@@ -321,9 +330,10 @@ bool extract_file(const archive_entry &item, const std::string &target) {
     return static_cast<bool>(stream);
 }
 
-extract_status extract_entries(const std::vector<archive_entry> &entries,
-                               const std::string &directory,
-                               bool &manifest_seen) {
+extract_status
+package_io1::extract_entries(const std::vector<archive_entry> &entries,
+                             const std::string &directory,
+                             bool &manifest_seen) {
     manifest_seen = false;
 
     for (const archive_entry &item : entries) {
@@ -348,7 +358,7 @@ extract_status extract_entries(const std::vector<archive_entry> &entries,
 
         if (directory_entry) {
             std::error_code code;
-            fs::create_directories(native_path(target), code);
+            fs::create_directories(file_io::native_path(target), code);
 
             if (code) {
                 return extract_status::Failed;
@@ -374,7 +384,8 @@ extract_status extract_entries(const std::vector<archive_entry> &entries,
 }
 } // namespace
 
-bool export_archive(const export_request &request, std::string &error) {
+bool package_ops::export_archive(const export_request &request,
+                                 std::string &error) {
     const std::string directory(request.directory);
     const std::string output(request.output);
 
@@ -383,44 +394,47 @@ bool export_archive(const export_request &request, std::string &error) {
     std::error_code code;
 
     if (directory.empty() || output.empty() ||
-        !fs::is_directory(native_path(directory), code) || code) {
-        return fail(error, engine::i18n::key::packageErrorOpen);
+        !fs::is_directory(file_io::native_path(directory), code) || code) {
+        return recorder_io::fail(error, engine::i18n::key::packageErrorOpen);
     }
 
-    if (engine::platform::file::is_content_uri(output)) {
+    if (engine::platform::file::file_io::is_content_uri(output)) {
         temp_file temporary(temporary_path(".manotete_uri_export_"));
 
         if (!write_archive(temporary.path(), directory)) {
-            return fail(error, engine::i18n::key::packageErrorSave);
+            return recorder_io::fail(error,
+                                     engine::i18n::key::packageErrorSave);
         }
 
-        if (!engine::platform::file::copy_stream(
+        if (!engine::platform::file::file_io::copy_stream(
                 {.source = temporary.path(), .destination = output})) {
-            return fail(error, engine::i18n::key::packageErrorSave);
+            return recorder_io::fail(error,
+                                     engine::i18n::key::packageErrorSave);
         }
 
         return true;
     }
 
-    const fs::path output_path = native_path(output);
+    const fs::path output_path = file_io::native_path(output);
 
     if (!output_path.parent_path().empty()) {
         fs::create_directories(output_path.parent_path(), code);
 
         if (code) {
-            return fail(error, engine::i18n::key::packageErrorSave);
+            return recorder_io::fail(error,
+                                     engine::i18n::key::packageErrorSave);
         }
     }
 
-    temp_file staged(engine::platform::file::temp_path(output));
+    temp_file staged(engine::platform::file::file_io::temp_path(output));
 
     if (!write_archive(staged.path(), directory)) {
-        return fail(error, engine::i18n::key::packageErrorSave);
+        return recorder_io::fail(error, engine::i18n::key::packageErrorSave);
     }
 
-    if (!engine::platform::file::rename(
+    if (!engine::platform::file::file_io::rename(
             {.source = staged.path(), .destination = output})) {
-        return fail(error, engine::i18n::key::packageErrorSave);
+        return recorder_io::fail(error, engine::i18n::key::packageErrorSave);
     }
 
     staged.release();
@@ -428,151 +442,162 @@ bool export_archive(const export_request &request, std::string &error) {
 }
 
 namespace {
-/// The recording name recovered from a package and the reason an import
-/// failed, kept together so the two outputs cannot be swapped.
 struct entry_result {
     std::string recording;
     std::string error;
 };
-
-/// Resolves the package source (copying a content URI to a temporary file) and
-/// reads its validated entries and manifest; false with a localized reason in
-/// `result.error`.
-bool read_import_entries(const std::string &source, temp_file &temporary,
-                         std::vector<archive_entry> &entries,
-                         entry_result &result) {
-    if (source.empty()) {
-        return fail(result.error, engine::i18n::key::packageErrorOpen);
-    }
-
-    std::string local = source;
-
-    if (engine::platform::file::is_content_uri(source)) {
-        temporary.set(temporary_path(".manotete_uri_import_"));
-
-        if (!engine::platform::file::copy_stream(
-                {.source = source, .destination = temporary.path()})) {
-            return fail(result.error, engine::i18n::key::packageErrorOpen);
-        }
-
-        local = temporary.path();
-    }
-
-    const std::optional<std::size_t> archive_size =
-        engine::platform::file::size(local);
-
-    if (!archive_size) {
-        return fail(result.error, engine::i18n::key::packageErrorOpen);
-    }
-
-    if (static_cast<std::uint64_t>(*archive_size) > max_package_bytes) {
-        return fail(result.error, engine::i18n::key::packageErrorImport);
-    }
-
-    if (!engine::platform::archive::read(local, entries)) {
-        return fail(result.error, engine::i18n::key::packageErrorOpen);
-    }
-
-    if (duplicate_entry_names(entries)) {
-        return fail(result.error, engine::i18n::key::packageErrorFormat);
-    }
-
-    const auto manifest =
-        std::ranges::find_if(entries, [](const archive_entry &item) {
-            return item.name == manifest_name;
-        });
-
-    if (manifest == entries.end() || manifest->bytes.size() > manifest_limit) {
-        return fail(result.error, engine::i18n::key::packageErrorFormat);
-    }
-
-    const std::string manifest_text(manifest->bytes.begin(),
-                                    manifest->bytes.end());
-
-    if (!parse_import_manifest(manifest_text, result.recording) ||
-        !valid_recording_name(result.recording)) {
-        return fail(result.error, engine::i18n::key::packageErrorFormat);
-    }
-
-    return true;
-}
-
-/// The directory an archive was extracted into and the reason extraction
-/// failed, bundled for the same reason as `entry_result`.
 struct extract_result {
     std::string target;
     std::string error;
 };
+struct package_io2 {
+    static bool read_import_entries(const std::string &source,
+                                    temp_file &temporary,
+                                    std::vector<archive_entry> &entries,
+                                    entry_result &result) {
+        if (source.empty()) {
+            return recorder_io::fail(result.error,
+                                     engine::i18n::key::packageErrorOpen);
+        }
 
-/// Extracts the validated entries into a staging folder and moves it into the
-/// claimed library directory; false with a localized reason in `result.error`.
-bool extract_import(const std::string &root, const std::string &recording,
-                    const std::vector<archive_entry> &entries,
-                    extract_result &result) {
-    std::error_code code;
-    fs::create_directories(native_path(root), code);
+        std::string local = source;
 
-    if (code) {
-        return fail(result.error, engine::i18n::key::packageErrorImport);
+        if (engine::platform::file::file_io::is_content_uri(source)) {
+            temporary.set(temporary_path(".manotete_uri_import_"));
+
+            if (!engine::platform::file::file_io::copy_stream(
+                    {.source = source, .destination = temporary.path()})) {
+                return recorder_io::fail(result.error,
+                                         engine::i18n::key::packageErrorOpen);
+            }
+
+            local = temporary.path();
+        }
+
+        const std::optional<std::size_t> archive_size =
+            engine::platform::file::file_io::size(local);
+
+        if (!archive_size) {
+            return recorder_io::fail(result.error,
+                                     engine::i18n::key::packageErrorOpen);
+        }
+
+        if (static_cast<std::uint64_t>(*archive_size) > max_package_bytes) {
+            return recorder_io::fail(result.error,
+                                     engine::i18n::key::packageErrorImport);
+        }
+
+        if (!engine::platform::archive::archive_io::read(local, entries)) {
+            return recorder_io::fail(result.error,
+                                     engine::i18n::key::packageErrorOpen);
+        }
+
+        if (duplicate_entry_names(entries)) {
+            return recorder_io::fail(result.error,
+                                     engine::i18n::key::packageErrorFormat);
+        }
+
+        const auto manifest =
+            std::ranges::find_if(entries, [](const archive_entry &item) {
+                return item.name == manifest_name;
+            });
+
+        if (manifest == entries.end() ||
+            manifest->bytes.size() > manifest_limit) {
+            return recorder_io::fail(result.error,
+                                     engine::i18n::key::packageErrorFormat);
+        }
+
+        const std::string manifest_text(manifest->bytes.begin(),
+                                        manifest->bytes.end());
+
+        if (!package_io1::parse_import_manifest(manifest_text,
+                                                result.recording) ||
+            !valid_recording_name(result.recording)) {
+            return recorder_io::fail(result.error,
+                                     engine::i18n::key::packageErrorFormat);
+        }
+
+        return true;
     }
 
-    // Creating the directory is the only way to reserve its name: a second
-    // window importing the same package takes the next counter instead of
-    // extracting into the recording this one is building.
-    const std::string unique = claim_recording_directory(root, recording);
+    static bool extract_import(const std::string &root,
+                               const std::string &recording,
+                               const std::vector<archive_entry> &entries,
+                               extract_result &result) {
+        std::error_code code;
+        fs::create_directories(file_io::native_path(root), code);
 
-    if (unique.empty()) {
-        return fail(result.error, engine::i18n::key::packageErrorImport);
+        if (code) {
+            return recorder_io::fail(result.error,
+                                     engine::i18n::key::packageErrorImport);
+        }
+
+        // Creating the directory is the only way to reserve its name: a second
+        // window importing the same package takes the next counter instead of
+        // extracting into the recording this one is building.
+        const std::string unique = claim_recording_directory(root, recording);
+
+        if (unique.empty()) {
+            return recorder_io::fail(result.error,
+                                     engine::i18n::key::packageErrorImport);
+        }
+
+        result.target =
+            engine::platform::file::join({.directory = root, .name = unique});
+
+        const std::string staging =
+            engine::platform::file::file_io::temp_path(result.target);
+
+        fs::create_directories(file_io::native_path(staging), code);
+
+        if (code) {
+            return recorder_io::fail(result.error,
+                                     engine::i18n::key::packageErrorImport);
+        }
+
+        temp_directory staged(staging);
+
+        bool manifest_seen = false;
+
+        const extract_status status =
+            package_io1::extract_entries(entries, staging, manifest_seen);
+
+        if (status != extract_status::Ok) {
+            return recorder_io::fail(
+                result.error, status == extract_status::Invalid
+                                  ? engine::i18n::key::packageErrorFormat
+                                  : engine::i18n::key::packageErrorImport);
+        }
+
+        if (!manifest_seen) {
+            return recorder_io::fail(result.error,
+                                     engine::i18n::key::packageErrorFormat);
+        }
+
+        std::error_code rename_code;
+
+        // The reservation is released only now: a rename onto a directory that
+        // still exists fails on Windows, and an importer that lost the name in
+        // the meantime reports instead of overwriting what won it.
+        engine::platform::file::file_io::remove_tree_quiet(result.target);
+
+        fs::rename(file_io::native_path(staging),
+                   file_io::native_path(result.target), rename_code);
+
+        if (rename_code) {
+            return recorder_io::fail(result.error,
+                                     engine::i18n::key::packageErrorImport);
+        }
+
+        staged.release();
+        return true;
     }
-
-    result.target =
-        engine::platform::file::join({.directory = root, .name = unique});
-
-    const std::string staging =
-        engine::platform::file::temp_path(result.target);
-
-    fs::create_directories(native_path(staging), code);
-
-    if (code) {
-        return fail(result.error, engine::i18n::key::packageErrorImport);
-    }
-
-    temp_directory staged(staging);
-
-    bool manifest_seen = false;
-
-    const extract_status status =
-        extract_entries(entries, staging, manifest_seen);
-
-    if (status != extract_status::Ok) {
-        return fail(result.error, status == extract_status::Invalid
-                                      ? engine::i18n::key::packageErrorFormat
-                                      : engine::i18n::key::packageErrorImport);
-    }
-
-    if (!manifest_seen) {
-        return fail(result.error, engine::i18n::key::packageErrorFormat);
-    }
-
-    std::error_code rename_code;
-
-    // The reservation is released only now: a rename onto a directory that
-    // still exists fails on Windows, and an importer that lost the name in the
-    // meantime reports instead of overwriting what won it.
-    engine::platform::file::remove_tree_quiet(result.target);
-
-    fs::rename(native_path(staging), native_path(result.target), rename_code);
-
-    if (rename_code) {
-        return fail(result.error, engine::i18n::key::packageErrorImport);
-    }
-
-    staged.release();
-    return true;
-}
+};
 } // namespace
 
-bool import_archive(const import_request &request, import_result &result) {
+bool package_ops::import_archive(const import_request &request,
+                                 import_result &result) {
     const std::string source(request.source);
     const std::string root(request.root);
     std::string &error = result.error;
@@ -582,21 +607,22 @@ bool import_archive(const import_request &request, import_result &result) {
     imported_directory.clear();
 
     if (root.empty()) {
-        return fail(error, engine::i18n::key::packageErrorOpen);
+        return recorder_io::fail(error, engine::i18n::key::packageErrorOpen);
     }
 
     temp_file temporary;
     std::vector<archive_entry> entries;
     entry_result entry;
 
-    if (!read_import_entries(source, temporary, entries, entry)) {
+    if (!package_io2::read_import_entries(source, temporary, entries, entry)) {
         error = entry.error;
         return false;
     }
 
     extract_result extracted;
 
-    if (!extract_import(root, entry.recording, entries, extracted)) {
+    if (!package_io2::extract_import(root, entry.recording, entries,
+                                     extracted)) {
         error = extracted.error;
         return false;
     }

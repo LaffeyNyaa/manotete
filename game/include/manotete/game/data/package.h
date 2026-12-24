@@ -16,7 +16,6 @@ struct package_result {
     std::string error;
 };
 
-/// Identity of the entity described by a package.
 struct package_info {
     package_kind kind = package_kind::Map;
 
@@ -38,24 +37,31 @@ struct package_probe_result {
     std::string error;
 };
 
-/// Reads only the manifest of a package.
-package_probe_result probe_package(const std::string &package_path);
+/// Map and character package file operations; errors are already localized.
+class package_ops {
+  public:
+    /// Reads only the manifest of a package.
+    static package_probe_result probe_package(const std::string &package_path);
 
-package_result export_map(const store &data, const map &target,
-                          const std::string &output_path);
+    static package_result export_map(const store &data, const map &target,
+                                     const std::string &output_path);
 
-package_result export_character(const store &data, const character &target,
-                                const std::string &output_path);
+    static package_result export_character(const store &data,
+                                           const character &target,
+                                           const std::string &output_path);
 
-/// Imports a map package, replacing an existing map only when allowed.
-package_result import_map(const store &data, const std::string &package_path,
-                          bool overwrite, std::string &imported_id);
+    /// Imports a map package, replacing an existing map only when allowed.
+    static package_result import_map(const store &data,
+                                     const std::string &package_path,
+                                     bool overwrite, std::string &imported_id);
 
-/// Imports a character package, replacing an existing character only when
-/// allowed.
-package_result import_character(const store &data,
-                                const std::string &package_path, bool overwrite,
-                                std::string &imported_id);
+    /// Imports a character package, replacing an existing character only when
+    /// allowed.
+    static package_result import_character(const store &data,
+                                           const std::string &package_path,
+                                           bool overwrite,
+                                           std::string &imported_id);
+};
 
 /// The suffix an exported package carries, so a file the user typed by hand
 /// keeps the name the importer looks for.

@@ -6,7 +6,7 @@
 #include <optional>
 #include <string>
 
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/ui/state.h"
 
@@ -56,17 +56,6 @@ float standing_x(const standing_layout &group);
 /// The editor preview and the playback both stand actors through this mapping,
 /// so a script plays with the picture it was written with.
 std::size_t script_actor_slot(const actor_placement &placement);
-
-void close_menus(ui::play_state &play);
-
-/// Closes all play menus and panels, reporting whether a layer was open.
-bool close_layers(ui::play_state &play);
-
-/// Closes all play layers and stops the history voice they started.
-bool close_layers(core::state &game);
-
-/// Releases everything the play screen holds, including its history voice.
-void reset(core::state &game);
 } // namespace manotete::game::play
 
 #endif // MANOTETE_GAME_PLAY_RULES_H

@@ -16,12 +16,13 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/assets/cache.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/net/lobby.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/rules.h"
 #include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/room_count.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
@@ -29,7 +30,31 @@
 
 namespace manotete::game::ui {
 namespace {
-using engine::ui::frame_state;
+struct role_select_boxes;
+struct role_select_local {
+    static image role_image(core::game &game, const net::playable_role &role);
+    static void claim(core::game &game, const net::playable_role &role);
+
+    static void draw_summary(frame &frame, const net::session &current,
+                             const engine::ui::point &at);
+
+    static void draw_role_grid(core::game &game, frame &frame,
+                               const role_select_boxes &boxes);
+
+    static void draw_observer_button(core::game &game, frame &frame,
+                                     const role_select_boxes &boxes,
+                                     bool leaving);
+
+    static void draw_role_select_cards(core::game &game, frame &frame,
+                                       const role_select_boxes &boxes,
+                                       bool leaving);
+};
+} // namespace
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui {
+namespace {
+using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::text_align;
 using engine::ui::widget_id;
@@ -55,22 +80,22 @@ engine::ui::text_style summary_style() {
                                        summary_line);
 }
 
-void draw_summary(frame_state &frame, const net::session &current,
-                  const engine::ui::point &at) {
+void role_select_local::draw_summary(frame &frame, const net::session &current,
+                                     const engine::ui::point &at) {
     const std::string players_text =
-        format_room_count(static_cast<unsigned>(current.people_count()),
-                          static_cast<unsigned>(current.capacity));
+        format_room_count(static_cast<unsigned>(current.room().people_count()),
+                          static_cast<unsigned>(current.room().capacity));
 
     const std::array<std::string_view, 3> values = {
-        current.room_name,
-        current.map_name,
+        current.room().room_name,
+        current.room().map_name,
         players_text,
     };
 
     const engine::ui::text_style style = summary_style();
 
-    const float right =
-        std::min(at.x + 1240.0F, static_cast<float>(frame.dp_width));
+    const float right = std::min(
+        at.x + 1240.0F, static_cast<float>(frame.metrics().dp_width()));
 
     float x = at.x;
 
@@ -79,15 +104,15 @@ void draw_summary(frame_state &frame, const net::session &current,
             break;
         }
 
-        frame.text->draw(*frame.draw, value,
-                         {.x = x, .y = at.y, .w = right - x, .h = summary_line},
-                         style);
+        frame.surfaces().text().draw(
+            frame.surfaces().draw(), value,
+            {.x = x, .y = at.y, .w = right - x, .h = summary_line}, style);
 
-        x += frame.text->measure(value, style) + summary_spacing;
+        x += frame.surfaces().text().measure(value, style) + summary_spacing;
     }
 }
 
-/// The colour a role card tints its name with.
+/// @param role Role whose colour and permissions are resolved.
 engine::ui::color role_tint(const net::playable_role &role) {
     return {
         .r = role.color.at(0),
@@ -98,37 +123,45 @@ engine::ui::color role_tint(const net::playable_role &role) {
 }
 
 /// The texture of a role preview, empty until it is uploaded.
-image role_image(core::state &game, const net::playable_role &role) {
+/// @param game Game services supplying state, settings and engine handles.
+/// @param role Role whose colour and permissions are resolved.
+/// @throws std::bad_alloc when allocating, formatting or logging.
+image role_select_local::role_image(core::game &game,
+                                    const net::playable_role &role) {
     image result;
 
     if (role.preview.empty()) {
         return result;
     }
 
-    result.texture = game.assets->texture(role.preview);
+    result.texture = game.assets()->texture(role.preview);
 
     if (result.texture == engine::gpu::texture_none) {
         return result;
     }
 
-    const std::pair<int, int> size = game.gpu->texture_size(result.texture);
+    const std::pair<int, int> size = game.gpu()->texture_size(result.texture);
     result.width = size.first;
     result.height = size.second;
 
     return result;
 }
 
-void claim(core::state &game, const net::playable_role &role) {
-    if (!net::claim_role(game, role)) {
+void role_select_local::claim(core::game &game,
+                              const net::playable_role &role) {
+    if (!game.claim_role(role)) {
         return;
     }
 
-    play::reset(game);
-    core::set_screen(game, core::screen::Loading);
+    game.reset_play();
+    game.screens().set_screen(core::screen::Loading);
 }
 
 /// The role POD carries no equality of its own and its header is outside this
 /// task, so the cache's change test is spelled out here.
+/// @param left Left edge in logical pixels.
+/// @param right Right edge in logical pixels.
+/// @return True when same role holds; false otherwise.
 bool same_role(const net::playable_role &left,
                const net::playable_role &right) {
     return left.id == right.id && left.name == right.name &&
@@ -156,7 +189,7 @@ struct role_grid_cache {
         return cache;
     }
 
-    const std::vector<net::playable_role> &synced_roles(core::state &game) {
+    const std::vector<net::playable_role> &synced_roles(core::game &game) {
         if (const auto *catalog = catalog_source(game); catalog != nullptr) {
             if (!same_roles(*catalog, cached_roles)) {
                 cached_roles = *catalog;
@@ -165,33 +198,33 @@ struct role_grid_cache {
             return cached_roles;
         }
 
-        const net::session *current = game.session.get();
+        const net::session *current = game.session();
 
         const std::uint32_t self_owner =
-            current != nullptr ? current->self_id : 0;
+            current != nullptr ? current->room().self_id : 0;
 
-        const std::size_t count = game.data->characters().size();
+        const std::size_t count = game.data()->characters().size();
 
         if (current != session || self_owner != owner || count != characters ||
-            game.package_revision != revision) {
+            game.packages().revision() != revision) {
             session = current;
             owner = self_owner;
             characters = count;
-            revision = game.package_revision;
-            cached_roles = net::playable_roles(game);
+            revision = game.packages().revision();
+            cached_roles = game.playable_roles();
         }
 
         return cached_roles;
     }
 
     std::vector<card_view> &
-    refresh_cards(core::state &game,
+    refresh_cards(core::game &game,
                   const std::vector<net::playable_role> &roles) {
         cards.clear();
         cards.reserve(roles.size());
 
         for (const net::playable_role &role : roles) {
-            const image asset = role_image(game, role);
+            const image asset = role_select_local::role_image(game, role);
 
             card_view card;
 
@@ -210,10 +243,13 @@ struct role_grid_cache {
 
     /// A host client keeps the authoritative catalog on the session, where the
     /// UI can read it without the by-value rebuild.
+    /// @param game Game services supplying state, settings and engine handles.
+    /// @return Borrowed result, or nullptr when none is available.
     static const std::vector<net::playable_role> *
-    catalog_source(core::state &game) {
-        if (game.session != nullptr && game.session->host_characters) {
-            return &game.session->role_catalog;
+    catalog_source(core::game &game) {
+        if (game.session() != nullptr &&
+            game.session()->context().host_characters) {
+            return &game.session()->context().role_catalog;
         }
 
         return nullptr;
@@ -226,69 +262,16 @@ struct role_grid_cache {
     std::vector<net::playable_role> cached_roles;
     std::vector<card_view> cards;
 };
-} // namespace
 
-void draw_role_select(core::state &game) {
-    frame_state &frame = game.ui->frame();
-    net::session *current = game.session.get();
-    bool leaving = false;
+/// The outer page box and the inner scroll viewport of the role picker.
+struct role_select_boxes {
+    rect scroll;
+    rect body;
+};
 
-    frame.draw->fill(frame.viewport, theme::backdrop);
-
-    if (current == nullptr) {
-        core::set_screen(game, core::screen::Menu);
-        return;
-    }
-
-    if (current->current_stage != net::stage::Closed) {
-        net::enter_room(game);
-    }
-
-    if (current->current_stage == net::stage::Playing) {
-        play::reset(game);
-        core::set_screen(game, core::screen::PlayState);
-        leaving = true;
-    } else if (current->claim_requested &&
-               current->current_stage != net::stage::Preview) {
-        core::set_screen(game, core::screen::Loading);
-        leaving = true;
-    }
-
-    if (leaving) {
-        frame.interactive = false;
-    }
-
-    if (game.role_view == nullptr) {
-        game.role_view = std::make_unique<role_select_state>();
-    }
-
-    if (page_header(frame,
-                    engine::i18n::tr(engine::i18n::key::roleSelectTitle)) &&
-        !leaving) {
-        core::set_screen(game, core::screen::Menu);
-    }
-
-    if (!leaving && escape_pressed(frame)) {
-        core::set_screen(game, core::screen::Menu);
-    }
-
-    const rect body = page_area(frame);
-    const float summary_top = body.y + header_height + summary_gap;
-
-    draw_summary(frame, *current, {.x = body.x, .y = summary_top});
-
-    const rect scroll{
-        .x = body.x,
-        .y = summary_top + summary_line + scroll_gap,
-        .w = body.w,
-        .h = body.bottom() - summary_top - summary_line - scroll_gap -
-             observer_button_height - observer_button_gap,
-    };
-
-    engine::ui::panel_surface(
-        frame, scroll,
-        {.face = theme::panel, .line = theme::border, .radius = scroll_radius});
-
+void role_select_local::draw_role_grid(core::game &game, frame &frame,
+                                       const role_select_boxes &boxes) {
+    const rect &scroll = boxes.scroll;
     const float frame_inset = theme::stroke + scroll_padding;
 
     const std::vector<net::playable_role> &roles =
@@ -307,8 +290,7 @@ void draw_role_select(core::state &game) {
                           roles.size(), false, style);
 
     // The scrollbar paints inside the panel, so a grid that scrolls is measured
-    // again at the gutter-free width; fewer columns only add rows, so the
-    // second pass is final.
+    // again at the gutter-free width.
     const float grid_width =
         engine::ui::widget_detail::scroll_content_width(scroll, probe.height) -
         (frame_inset * 2.0F);
@@ -316,8 +298,6 @@ void draw_role_select(core::state &game) {
     const card_grid_layout layout =
         measure_card_grid({.x = 0.0F, .y = 0.0F, .w = grid_width, .h = 0.0F},
                           roles.size(), false, style);
-
-    const float grid_height = layout.height;
 
     const rect content{
         .x = scroll.x + frame_inset,
@@ -329,40 +309,46 @@ void draw_role_select(core::state &game) {
     const engine::ui::widget_id scroll_id = widget_key("role-scroll");
 
     const float offset =
-        engine::ui::scroll_area(frame, scroll_id, scroll, grid_height);
+        frame.scrolling().scroll_area(scroll_id, scroll, layout.height);
 
     std::vector<card_view> &cards =
         role_grid_cache::instance().refresh_cards(game, roles);
 
     const card_grid_result grid_result =
-        draw_card_grid(frame, "role-card",
-                       {
-                           .x = content.x,
-                           .y = content.y - offset,
-                           .w = grid_width,
-                           .h = grid_height,
-                       },
-                       cards, "", style);
+        cards_helpers::draw_card_grid(frame, "role-card",
+                                      {
+                                          .x = content.x,
+                                          .y = content.y - offset,
+                                          .w = grid_width,
+                                          .h = layout.height,
+                                      },
+                                      cards, "", style);
 
     if (grid_result.pressed.has_value()) {
         claim(game, roles.at(*grid_result.pressed));
     }
 
     if (roles.empty()) {
-        label(frame,
-              {
-                  .x = content.x,
-                  .y = content.y + static_cast<float>(empty_gap),
-                  .w = content.w,
-                  .h = summary_line,
-              },
-              engine::i18n::tr(engine::i18n::key::roleSelectEmpty),
-              theme::body_size, theme::secondary, text_align::Center);
+        screen_helpers::label(
+            frame,
+            {
+                .x = content.x,
+                .y = content.y + static_cast<float>(empty_gap),
+                .w = content.w,
+                .h = summary_line,
+            },
+            engine::i18n::tr(engine::i18n::key::roleSelectEmpty),
+            theme::body_size, theme::secondary, text_align::Center);
     }
 
-    engine::ui::scroll_area_end(
-        frame, scroll_id, scroll,
-        {.content_height = grid_height, .offset = offset});
+    frame.scrolling().scroll_area_end(
+        scroll_id, scroll, {.content_height = layout.height, .offset = offset});
+}
+
+void role_select_local::draw_observer_button(core::game &game, frame &frame,
+                                             const role_select_boxes &boxes,
+                                             bool leaving) {
+    const rect &body = boxes.body;
 
     const std::string_view observer_label =
         engine::i18n::tr(engine::i18n::key::roleSelectObserver);
@@ -382,11 +368,86 @@ void draw_role_select(core::state &game) {
     observer_style.font_size = theme::body_size;
 
     if (!leaving &&
-        engine::ui::button(frame, widget_key("role-observer"), observer_box,
-                           observer_label, observer_style) &&
-        net::observe_room(game)) {
-        play::reset(game);
-        core::set_screen(game, core::screen::Loading);
+        frame.buttons().button(widget_key("role-observer"), observer_box,
+                               observer_label, observer_style) &&
+        game.observe_room()) {
+        game.reset_play();
+        game.screens().set_screen(core::screen::Loading);
     }
+}
+
+void role_select_local::draw_role_select_cards(core::game &game, frame &frame,
+                                               const role_select_boxes &boxes,
+                                               bool leaving) {
+    draw_role_grid(game, frame, boxes);
+    draw_observer_button(game, frame, boxes, leaving);
+}
+} // namespace
+
+void ui::lobby_host::draw_role_select() const {
+    core::game &game = owner();
+    frame &frame = game.ui()->frame();
+    net::session *current = game.session();
+    bool leaving = false;
+
+    frame.surfaces().draw().fill(frame.metrics().viewport(), theme::backdrop);
+
+    if (current == nullptr) {
+        game.screens().set_screen(core::screen::Menu);
+        return;
+    }
+
+    if (current->context().current_stage != net::stage::Closed) {
+        game.enter_room();
+    }
+
+    if (current->context().current_stage == net::stage::Playing) {
+        game.reset_play();
+        game.screens().set_screen(core::screen::PlayState);
+        leaving = true;
+    } else if (current->context().claim_requested &&
+               current->context().current_stage != net::stage::Preview) {
+        game.screens().set_screen(core::screen::Loading);
+        leaving = true;
+    }
+
+    if (leaving) {
+        frame.focus().set_interactive(false);
+    }
+
+    if (game.role_view() == nullptr) {
+        game.role_view_slot() = std::make_unique<role_select_state>();
+    }
+
+    if (screen_helpers::page_header(
+            frame, engine::i18n::tr(engine::i18n::key::roleSelectTitle)) &&
+        !leaving) {
+        game.screens().set_screen(core::screen::Menu);
+    }
+
+    if (!leaving && escape_pressed(frame)) {
+        game.screens().set_screen(core::screen::Menu);
+    }
+
+    const rect body = page_area(frame);
+    const float summary_top = body.y + header_height + summary_gap;
+
+    role_select_local::draw_summary(frame, *current,
+                                    {.x = body.x, .y = summary_top});
+
+    const rect scroll{
+        .x = body.x,
+        .y = summary_top + summary_line + scroll_gap,
+        .w = body.w,
+        .h = body.bottom() - summary_top - summary_line - scroll_gap -
+             observer_button_height - observer_button_gap,
+    };
+
+    frame.surfaces().panel_surface(
+        scroll,
+        {.face = theme::panel, .line = theme::border, .radius = scroll_radius});
+
+    role_select_local::draw_role_select_cards(
+        game, frame, {.scroll = scroll, .body = body}, leaving);
 }
 } // namespace manotete::game::ui

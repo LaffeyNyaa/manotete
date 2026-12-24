@@ -16,6 +16,27 @@
 
 namespace manotete::game::data {
 namespace {
+struct rename_ids;
+
+struct rename_io {
+    static bool save_script_renames(store &data, const id_pair &rename,
+                                    bool characters);
+
+    static void restore_scripts(store &data,
+                                const std::vector<script_document> &scripts);
+
+    template <typename entity, typename rewrite_paths_fn,
+              typename save_entity_fn, typename cascade_scripts_fn,
+              typename move_directory_back_fn>
+    static std::string_view commit_rename(
+        store &data, entity &target, const entity &original,
+        const std::vector<script_document> &scripts, const rename_ids &ids,
+        rewrite_paths_fn rewrite_paths, save_entity_fn save_entity,
+        cascade_scripts_fn cascade_scripts, move_directory_back_fn move_back);
+};
+} // namespace
+
+namespace {
 namespace key = engine::i18n::key;
 
 std::string_view validate_name(const std::string &value) {
@@ -32,7 +53,13 @@ std::string_view validate_name(const std::string &value) {
 
 /// Rewrites and saves every script that refers to a renamed character or map;
 /// false when any script save failed.
-bool save_script_renames(store &data, const id_pair &rename, bool characters) {
+/// @param data Store holding the in-memory library and its documents.
+/// @param rename Read-only id_pair borrowed for the call.
+/// @param characters True when the rename cascades to character references.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when allocating state or buffers.
+bool rename_io::save_script_renames(store &data, const id_pair &rename,
+                                    bool characters) {
     const std::vector<id_pair> renames{rename};
     bool saved = true;
 
@@ -40,23 +67,32 @@ bool save_script_renames(store &data, const id_pair &rename, bool characters) {
         bool changed = false;
 
         if (characters) {
-            if (script_snapshot_has_character(script, rename.first)) {
+            if (script_snapshot_io::script_snapshot_has_character(
+                    script, rename.first)) {
                 // The folder moves first: a failed move leaves the entry and
                 // its files under the old id instead of a half-moved pair.
-                if (!script_snapshot_rename_character_folder(data, script.id,
-                                                             rename)) {
+                if (!script_snapshot_io::
+                        script_snapshot_rename_character_folder(data, script.id,
+                                                                rename)) {
                     saved = false;
                     continue;
                 }
 
-                script_snapshot_rename_character(script, rename);
+                script_snapshot_io::script_snapshot_rename_character(script,
+                                                                     rename);
+
                 changed = true;
             }
 
-            changed = rewrite_script_references(script, renames, {}) || changed;
+            changed =
+                entity_paths::rewrite_script_references(script, renames, {}) ||
+                changed;
         } else {
-            script_snapshot_rename_map(script, rename);
-            changed = rewrite_script_references(script, {}, renames) || changed;
+            script_snapshot_io::script_snapshot_rename_map(script, rename);
+
+            changed =
+                entity_paths::rewrite_script_references(script, {}, renames) ||
+                changed;
         }
 
         if (!changed) {
@@ -66,7 +102,7 @@ bool save_script_renames(store &data, const id_pair &rename, bool characters) {
         // The sidecar documents follow the rewritten entries; the const save
         // below covers only script.json, so a rename never re-merges the
         // library into the snapshot.
-        std::ignore = script_snapshot_write(data, script);
+        std::ignore = script_snapshot_io::script_snapshot_write(data, script);
 
         const script_document &stored = script;
         saved = data.script_save(stored) && saved;
@@ -75,8 +111,11 @@ bool save_script_renames(store &data, const id_pair &rename, bool characters) {
     return saved;
 }
 
-/// Puts every script back to its pre-rename snapshot and writes it to disk.
-void restore_scripts(store &data, const std::vector<script_document> &scripts) {
+/// @param data Store holding the in-memory library and its documents.
+/// @param scripts Pre-edit script snapshots used to restore state.
+/// @throws std::bad_alloc when allocating state or buffers.
+void rename_io::restore_scripts(store &data,
+                                const std::vector<script_document> &scripts) {
     data.scripts() = scripts;
 
     for (const script_document &script : data.scripts()) {
@@ -96,14 +135,24 @@ struct rename_ids {
 /// The transaction every entity rename shares: re-point and save the target,
 /// cascade into the scripts when the folder moved, and on any failed save put
 /// the folder, the entity and every script back where they were.
-template <typename entity, typename RewritePaths, typename SaveEntity,
-          typename CascadeScripts, typename MoveDirectoryBack>
-std::string_view
-commit_rename(store &data, entity &target, const entity &original,
-              const std::vector<script_document> &scripts,
-              const rename_ids &ids, RewritePaths rewrite_paths,
-              SaveEntity save_entity, CascadeScripts cascade_scripts,
-              MoveDirectoryBack move_back) {
+/// @param data Store holding the in-memory library and its documents.
+/// @param target Destination selected by the current layout or request.
+/// @param original State before the operation, kept for rollback.
+/// @param scripts Pre-edit script snapshots used to restore state.
+/// @param ids Read-only rename_ids borrowed for the call.
+/// @param rewrite_paths Borrowed rewrite_paths_fn supplied by the caller.
+/// @param save_entity Borrowed save_entity_fn supplied by the caller.
+/// @param cascade_scripts Borrowed cascade_scripts_fn supplied by the caller.
+/// @param move_back Borrowed move_directory_back_fn supplied by the caller.
+/// @return Borrowed UTF-8 text valid while the underlying state lives.
+/// @throws std::bad_alloc when allocating state or buffers.
+template <typename entity, typename rewrite_paths_fn, typename save_entity_fn,
+          typename cascade_scripts_fn, typename move_directory_back_fn>
+std::string_view rename_io::commit_rename(
+    store &data, entity &target, const entity &original,
+    const std::vector<script_document> &scripts, const rename_ids &ids,
+    rewrite_paths_fn rewrite_paths, save_entity_fn save_entity,
+    cascade_scripts_fn cascade_scripts, move_directory_back_fn move_back) {
     const id_pair rename{std::string(ids.old_id), std::string(ids.new_id)};
 
     if (ids.moved) {
@@ -131,15 +180,15 @@ commit_rename(store &data, entity &target, const entity &original,
     std::ignore = save_entity(original);
 
     if (ids.moved && ids.cascades) {
-        restore_scripts(data, scripts);
+        rename_io::restore_scripts(data, scripts);
     }
 
     return key::errRenameFailed;
 }
 } // namespace
 
-std::string_view character_rename(store &data, std::size_t index,
-                                  std::string_view name) {
+std::string_view store::character_rename(store &data, std::size_t index,
+                                         std::string_view name) {
     if (index >= data.characters().size()) {
         return key::errRenameFailed;
     }
@@ -172,15 +221,15 @@ std::string_view character_rename(store &data, std::size_t index,
         return key::errRenameFailed;
     }
 
-    return commit_rename(
+    return rename_io::commit_rename(
         data, target, original, scripts,
         {.old_id = old_id, .new_id = value, .moved = moved, .cascades = true},
         [](character &item, const id_pair &rename) {
-            rewrite_character_paths(item, rename);
+            entity_paths::rewrite_character_paths(item, rename);
         },
         [&data](const character &item) { return data.character_save(item); },
         [&data](const id_pair &rename) {
-            return save_script_renames(data, rename, true);
+            return rename_io::save_script_renames(data, rename, true);
         },
         [&data, &old_id, &value] {
             rename_directory(data.path("characters/" + value),
@@ -188,8 +237,8 @@ std::string_view character_rename(store &data, std::size_t index,
         });
 }
 
-std::string_view map_rename(store &data, std::size_t index,
-                            std::string_view name) {
+std::string_view store::map_rename(store &data, std::size_t index,
+                                   std::string_view name) {
     if (index >= data.maps().size()) {
         return key::errRenameFailed;
     }
@@ -222,15 +271,15 @@ std::string_view map_rename(store &data, std::size_t index,
         return key::errRenameFailed;
     }
 
-    return commit_rename(
+    return rename_io::commit_rename(
         data, target, original, scripts,
         {.old_id = old_id, .new_id = value, .moved = moved, .cascades = true},
         [](map &item, const id_pair &rename) {
-            rewrite_map_paths(item, rename);
+            entity_paths::rewrite_map_paths(item, rename);
         },
         [&data](const map &item) { return data.map_save(item); },
         [&data](const id_pair &rename) {
-            return save_script_renames(data, rename, false);
+            return rename_io::save_script_renames(data, rename, false);
         },
         [&data, &old_id, &value] {
             rename_directory(data.path("maps/" + value),
@@ -238,8 +287,8 @@ std::string_view map_rename(store &data, std::size_t index,
         });
 }
 
-std::string_view script_rename(store &data, std::size_t index,
-                               std::string_view name) {
+std::string_view store::script_rename(store &data, std::size_t index,
+                                      std::string_view name) {
     if (index >= data.scripts().size()) {
         return key::errRenameFailed;
     }
@@ -272,16 +321,16 @@ std::string_view script_rename(store &data, std::size_t index,
         return key::errRenameFailed;
     }
 
-    return commit_rename(
+    return rename_io::commit_rename(
         data, target, original, scripts,
         {.old_id = old_id, .new_id = value, .moved = moved, .cascades = false},
         [](script_document &item, const id_pair &rename) {
-            rewrite_script_voice_paths(item, rename);
+            entity_paths::rewrite_script_voice_paths(item, rename);
         },
         [&data](const script_document &item) {
             // The folder move already carries the snapshot tree to its new
             // name, so only the sidecar documents need their paths repointed.
-            std::ignore = script_snapshot_write(data, item);
+            std::ignore = script_snapshot_io::script_snapshot_write(data, item);
             return data.script_save(item);
         },
         [](const id_pair &) { return true; },

@@ -54,6 +54,7 @@ struct tokenizer::impl {
 
     /// Cuts every occurrence of the scan's special token out of the text
     /// fragments, leaving token fragments untouched.
+    /// @throws std::bad_alloc when a container or string grows.
     [[nodiscard]] static std::vector<fragment>
     cut_special(const special_scan &scan, std::uint32_t special_id,
                 const std::vector<fragment> &fragments);

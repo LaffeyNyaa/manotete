@@ -31,12 +31,15 @@ struct path_prefix_pair {
 
 /// Rewrites `value` from the pair's old prefix to its new one; values outside
 /// the prefix are returned unchanged.
+/// @throws std::bad_alloc when building the rewritten path allocates.
 std::string rewrite_path_prefix(std::string_view value,
                                 const path_prefix_pair &prefixes);
 
 /// Renames a storage folder through a temporary name, so changing only the
 /// letter case still works on case-insensitive filesystems; false when either
 /// step fails, leaving the original folder in place.
+/// @throws std::bad_alloc or std::runtime_error on allocation or filesystem
+/// access.
 bool rename_directory(const std::string &from, const std::string &to);
 } // namespace manotete::game::data
 

@@ -14,9 +14,9 @@
 namespace {
 using manotete::game::net::message_history_line;
 using manotete::game::net::wire_copy;
-using manotete::game::play::handle_chat;
 using manotete::game::play::player;
-using manotete::game::play::restore_history;
+using manotete::game::play::room;
+
 using manotete::game::play::room;
 
 player make_player(std::uint32_t id, std::string_view character_name,
@@ -51,7 +51,7 @@ message_history_line make_line(const line_words &words, bool bot,
 
 room restored(const message_history_line *lines, std::size_t count) {
     room target;
-    restore_history(target, lines, count);
+    room::restore_history(target, lines, count);
     return target;
 }
 
@@ -97,8 +97,8 @@ TEST_CASE("room history merges a run and splits it on a marker change",
 
     SECTION("live voiced utterances merge and keep every id") {
         room target = chat_room();
-        handle_chat(target, 2, "hello", 41);
-        handle_chat(target, 2, "again", 42);
+        room::handle_chat(target, 2, "hello", 41);
+        room::handle_chat(target, 2, "again", 42);
         REQUIRE(target.history.size() == 1);
         const auto &line = target.history.front();
         REQUIRE(line.bot);
@@ -112,14 +112,14 @@ TEST_CASE("room history merges a run and splits it on a marker change",
 
     SECTION("a voice, speaker or preset change splits the run") {
         room target = chat_room();
-        handle_chat(target, 2, "spoken", 7);
-        handle_chat(target, 2, "silent");
+        room::handle_chat(target, 2, "spoken", 7);
+        room::handle_chat(target, 2, "silent");
         REQUIRE(target.history.size() == 2);
         REQUIRE_FALSE(target.history.at(1).voiced);
         REQUIRE(target.dialog_bot);
-        handle_chat(target, 1, "welcome");
+        room::handle_chat(target, 1, "welcome");
         REQUIRE_FALSE(target.dialog_bot);
-        handle_chat(target, 2, "again", 42, true);
+        room::handle_chat(target, 2, "again", 42, true);
         REQUIRE(target.dialog_preset_voiced);
         REQUIRE(target.history.back().preset_voiced);
     }

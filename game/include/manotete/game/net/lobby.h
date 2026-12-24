@@ -3,35 +3,20 @@
 
 #include <vector>
 
-#include "manotete/game/core/state.h"
 #include "manotete/game/net/roles.h"
 
+namespace manotete::game::core {
+class game;
+} // namespace manotete::game::core
+
 namespace manotete::game::net {
-void lobby_enter_new(core::state &game);
-
-void lobby_enter_join(core::state &game);
-
-std::vector<playable_role> playable_roles(core::state &game);
-
-/// The local player reached the role cards: a host opens its room here, and a
-/// client tells the server it counts as a member from now on. Safe to repeat
-/// every frame.
-void enter_room(core::state &game);
-
-/// Switching screens is up to the caller.
-bool claim_role(core::state &game, const playable_role &role);
-
-bool observe_room(core::state &game);
-
-bool start_join(core::state &game);
-
-bool start_host(core::state &game);
-
-/// Leaves the running session and releases only what that session started: its
-/// voices and its room thumbnail. The menu backdrop therefore keeps its audio
-/// and loaded textures; the whole texture cache is cleared only once no
-/// backdrop is running, which is after the game's loading or play screen.
-void lobby_leave(core::state &game);
+/// The roles the local client can pick from: a host session publishes its own
+/// catalogue, otherwise the local character library supplies them.
+/// @param game Game instance whose session and character library are read.
+/// @return The playable role list; a host session's catalogue is returned
+///         as-is.
+/// @throws std::bad_alloc when building the list allocates.
+std::vector<playable_role> playable_roles(const core::game &game);
 } // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_LOBBY_H

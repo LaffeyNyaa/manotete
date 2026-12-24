@@ -31,7 +31,9 @@ class encoder_worker {
     encoder_worker(encoder_worker &&) = delete;
     encoder_worker &operator=(encoder_worker &&) = delete;
 
-    /// Opens the encoder and starts the worker thread.
+    /// @throws std::bad_alloc or std::runtime_error when opening the encoder or
+    /// starting the worker fails. Opens the encoder and starts the worker
+    /// thread.
     bool start(const encode_settings &settings);
 
     /// True while the queue has room for another frame.
@@ -42,6 +44,8 @@ class encoder_worker {
 
     /// Stops capturing; the worker drains the queue, writes the remaining
     /// audio and finishes the file.
+    /// @throws std::bad_alloc or std::runtime_error on allocation or encoder
+    /// teardown.
     void finish();
 
     /// Stops the worker and removes the partial output; joins the thread.
@@ -56,7 +60,6 @@ class encoder_worker {
     /// Valid once `finished` is true.
     [[nodiscard]] engine::video::encoder_error error() const;
 
-    /// Frames whose audio and video have been written.
     [[nodiscard]] std::size_t encoded() const;
 
   private:

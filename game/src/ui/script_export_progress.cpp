@@ -12,19 +12,20 @@
 #include "manotete/engine/ui/progress_draw.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/label_cache.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_export.h"
 #include "manotete/game/ui/script_export_layout.h"
+#include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/video/export_job.h"
 
 namespace manotete::game::ui::script_export {
 namespace {
-using engine::ui::frame_state;
+using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::widget_key;
 
@@ -47,7 +48,7 @@ struct export_detail_cache {
 
     const std::string &text(const video::export_job::settings &chosen) {
         std::uint64_t key =
-            label_key_text(label_key_seed(), engine::i18n::language());
+            label_key_text(label_key_seed(), engine::i18n::locale::language());
 
         key = label_key_value(key, static_cast<std::uint64_t>(chosen.width));
         key = label_key_value(key, static_cast<std::uint64_t>(chosen.height));
@@ -83,8 +84,26 @@ struct bar_fade {
 /// The bar of the progress dialog with its fade; the engine bar owns the track,
 /// fill and label, so this binds the dialog's look to it and hands over the
 /// localized percentage the export dialog shows.
-void faded_progress_bar(frame_state &frame, const rect &box,
-                        const bar_fade &fade) {
+struct progress_state;
+struct script_export_progress_local {
+    static void faded_progress_bar(frame &frame, const rect &box,
+                                   const bar_fade &fade);
+
+    static progress_state sync_progress(video_export_session &session,
+                                        frame &frame);
+
+    static void sync_progress_title(video_export_session &session,
+                                    video::export_phase phase, bool terminal);
+
+    static void draw_progress_cancel(frame &frame,
+                                     video_export_session &session,
+                                     const rect &footer, float opacity,
+                                     bool terminal);
+};
+
+void script_export_progress_local::faded_progress_bar(frame &frame,
+                                                      const rect &box,
+                                                      const bar_fade &fade) {
     const float amount = std::clamp(fade.fraction, 0.0F, 1.0F);
 
     const std::string percent =
@@ -102,13 +121,15 @@ void faded_progress_bar(frame_state &frame, const rect &box,
     style.opacity = fade.opacity;
     style.percent_text = percent;
 
-    engine::ui::widget_detail::draw_progress_bar(*frame.draw, *frame.text, box,
-                                                 amount, style);
+    engine::ui::widget_detail::progress_draw::draw_progress_bar(
+        frame.surfaces().draw(), frame.surfaces().text(), box, amount, style);
 }
 
 /// How much of the whole job each phase owns; preparation reports its own
 /// fraction, so the bar moves from the start and each phase hands over to the
 /// next without moving backwards.
+/// @param job In-flight job whose stage and error state are advanced.
+/// @return Computed value in the units of the surrounding layout.
 float overall_progress(const video::export_job &job) {
     switch (job.phase()) {
     case video::export_phase::Preparing:
@@ -140,8 +161,11 @@ struct progress_state {
 /// Advances the dialog's fade and the bar's monotonic fraction; the encoder
 /// reports completion before the finishing share advanced to its end, so a
 /// successful job still fills the bar completely.
-progress_state sync_progress(video_export_session &session,
-                             frame_state &frame) {
+/// @param session Session owning the connection and its peer state.
+/// @param frame Current UI frame whose surface draws the widgets.
+progress_state
+script_export_progress_local::sync_progress(video_export_session &session,
+                                            frame &frame) {
     const video::export_phase phase = session.job->phase();
 
     const bool terminal = phase == video::export_phase::Idle ||
@@ -150,7 +174,7 @@ progress_state sync_progress(video_export_session &session,
                           phase == video::export_phase::Cancelled;
 
     session.progress.sync(!terminal);
-    advance_fade(frame, session.progress);
+    screen_helpers::advance_fade(frame, session.progress);
 
     if (!terminal) {
         session.shown = std::max(session.shown, overall_progress(*session.job));
@@ -163,8 +187,11 @@ progress_state sync_progress(video_export_session &session,
 
 /// Keeps one title for the whole fade out of a terminal state, so a finished
 /// job does not rename itself while it fades.
-void sync_progress_title(video_export_session &session,
-                         video::export_phase phase, bool terminal) {
+/// @param session Session owning the connection and its peer state.
+/// @param phase Borrowed video::export_phase supplied by the caller.
+/// @param terminal True to enable terminal; false to leave it off.
+void script_export_progress_local::sync_progress_title(
+    video_export_session &session, video::export_phase phase, bool terminal) {
     std::string_view title = engine::i18n::tr(key::videoExporting);
 
     switch (phase) {
@@ -192,8 +219,14 @@ void sync_progress_title(video_export_session &session,
 
 /// The cancel button and the input gate: the editor stays blocked until the job
 /// ends, and the button only reacts on a settled frame.
-void draw_progress_cancel(frame_state &frame, video_export_session &session,
-                          const rect &footer, float opacity, bool terminal) {
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param session Session owning the connection and its peer state.
+/// @param footer Footer rectangle or button identifiers of the dialog.
+/// @param opacity Clamped fade opacity in 0 to 1.
+/// @param terminal True to enable terminal; false to leave it off.
+void script_export_progress_local::draw_progress_cancel(
+    frame &frame, video_export_session &session, const rect &footer,
+    float opacity, bool terminal) {
     const float cancel_gap = 8.0F;
     const float cancel_width = (footer.w - cancel_gap) * 0.5F;
 
@@ -209,36 +242,44 @@ void draw_progress_cancel(frame_state &frame, video_export_session &session,
     cancel_style.alpha = opacity;
     cancel_style.disabled = session.cancelling;
 
-    const bool was_interactive = frame.interactive;
-    const bool was_blocked = frame.blocked;
+    const bool was_interactive = frame.focus().interactive();
+    const bool was_blocked = frame.focus().blocked();
 
-    frame.interactive = !terminal && session.progress.settled();
-    frame.blocked = false;
+    frame.focus().set_interactive(!terminal && session.progress.settled());
+    frame.focus().set_blocked(false);
 
-    if (engine::ui::button(frame, widget_key("video-export-cancel"), cancel_box,
-                           engine::i18n::tr(key::commonCancel), cancel_style)) {
+    if (frame.buttons().button(widget_key("video-export-cancel"), cancel_box,
+                               engine::i18n::tr(key::commonCancel),
+                               cancel_style)) {
         session.cancelling = true;
         session.job->cancel();
     }
 
-    frame.interactive = was_interactive;
-    frame.blocked = was_blocked;
+    frame.focus().set_interactive(was_interactive);
+    frame.focus().set_blocked(was_blocked);
 }
 } // namespace
+} // namespace manotete::game::ui::script_export
 
-void draw_progress(core::state &game) {
-    if (game.script_view == nullptr) {
+namespace manotete::game::ui {
+void ui::script_work_host::draw_progress() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_export;
+
+    if (game.script_view() == nullptr) {
         return;
     }
 
-    video_export_session &session = game.script_view->video_export;
+    video_export_session &session = game.script_view()->video_export;
 
     if (session.job == nullptr) {
         return;
     }
 
-    frame_state &frame = game.ui->frame();
-    const progress_state current = sync_progress(session, frame);
+    frame &frame = game.ui()->frame();
+
+    const progress_state current =
+        script_export_progress_local::sync_progress(session, frame);
 
     if (!session.progress.visible()) {
         return;
@@ -246,7 +287,8 @@ void draw_progress(core::state &game) {
 
     const float opacity = session.progress.alpha();
 
-    sync_progress_title(session, current.phase, current.terminal);
+    script_export_progress_local::sync_progress_title(session, current.phase,
+                                                      current.terminal);
 
     // The export keeps running without input, so the shell only dims the
     // backdrop and never blocks the screen underneath.
@@ -272,7 +314,8 @@ void draw_progress(core::state &game) {
         .h = engine::ui::row_height,
     };
 
-    frame.text->draw(*frame.draw, progress_detail(chosen), detail_box, style);
+    frame.surfaces().text().draw(frame.surfaces().draw(),
+                                 progress_detail(chosen), detail_box, style);
 
     const rect progress_box{
         .x = content.x,
@@ -281,8 +324,8 @@ void draw_progress(core::state &game) {
         .h = engine::ui::row_height,
     };
 
-    faded_progress_bar(frame, progress_box,
-                       {.fraction = session.shown, .opacity = opacity});
+    script_export_progress_local::faded_progress_bar(
+        frame, progress_box, {.fraction = session.shown, .opacity = opacity});
 
     const rect footer{
         .x = content.x,
@@ -291,6 +334,10 @@ void draw_progress(core::state &game) {
         .h = engine::ui::theme::modal_footer_height,
     };
 
-    draw_progress_cancel(frame, session, footer, opacity, current.terminal);
+    script_export_progress_local::draw_progress_cancel(
+        frame, session, footer, opacity, current.terminal);
 }
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui::script_export {
 } // namespace manotete::game::ui::script_export

@@ -6,16 +6,17 @@
 #include <string_view>
 
 #include "manotete/engine/i18n/locale.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_edit_panels.h"
+#include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-bool close_script_dialogs(script_state &state) {
+bool script_modal_helpers::close_script_dialogs(script_state &state) {
     if (state.message_modal.target > 0.0F) {
         state.message_modal.sync(false);
         return true;
@@ -40,11 +41,12 @@ bool close_script_dialogs(script_state &state) {
     return false;
 }
 
-void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
-                        bool interactive) {
-    script_state &state = *game.script_view;
+void ui::script_editor_host::draw_script_delete(engine::ui::frame &frame,
+                                                bool interactive) const {
+    core::game &game = owner();
+    script_state &state = *game.script_view();
 
-    advance_fade(frame, state.delete_modal);
+    screen_helpers::advance_fade(frame, state.delete_modal);
 
     if (!state.delete_modal.visible()) {
         return;
@@ -60,7 +62,7 @@ void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
         scene_delete ? engine::i18n::key::scriptDeleteSceneConfirm
                      : engine::i18n::key::scriptDeleteLineConfirm));
 
-    const card_dialog_action action = draw_package_modal(
+    const card_dialog_action action = cards_helpers::draw_package_modal(
         frame, state.delete_modal.current, interactive, title, body,
         engine::i18n::tr(engine::i18n::key::commonDelete), true);
 
@@ -74,7 +76,7 @@ void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
         return;
     }
 
-    data::script_document *script = script_edit::current_script(game);
+    data::script_document *script = game.script_ui().current_script();
 
     if (script != nullptr) {
         if (state.delete_target == 0 &&
@@ -89,10 +91,10 @@ void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
             state.line_index = 0;
             state.text_scene = std::nullopt;
             state.text_line = std::nullopt;
-            script_edit::reset_column_scroll(game);
-            script_edit::save_script(game);
+            game.script_ui().reset_column_scroll();
+            game.script_ui().save_script();
         } else if (state.delete_target == 1) {
-            data::script_scene_entry *scene = script_edit::selected_scene(game);
+            data::script_scene_entry *scene = game.script_ui().selected_scene();
 
             if (scene != nullptr && state.line_index < scene->lines.size()) {
                 script->line_remove(
@@ -104,22 +106,23 @@ void draw_script_delete(core::state &game, engine::ui::frame_state &frame,
 
                 state.text_scene = std::nullopt;
                 state.text_line = std::nullopt;
-                script_edit::reset_column_scroll(game);
-                script_edit::save_script(game);
+                game.script_ui().reset_column_scroll();
+                game.script_ui().save_script();
             }
         }
     }
 }
 
-void draw_script_message(core::state &game, engine::ui::frame_state &frame,
-                         bool interactive) {
-    script_state &state = *game.script_view;
+void ui::script_editor_host::draw_script_message(engine::ui::frame &frame,
+                                                 bool interactive) const {
+    core::game &game = owner();
+    script_state &state = *game.script_view();
 
     if (!state.message.empty() && message_modal_closed(state.message_modal)) {
         state.message_modal.sync(true);
     }
 
-    advance_fade(frame, state.message_modal);
+    screen_helpers::advance_fade(frame, state.message_modal);
 
     if (message_modal_closed(state.message_modal)) {
         state.message.clear();
@@ -130,7 +133,7 @@ void draw_script_message(core::state &game, engine::ui::frame_state &frame,
         return;
     }
 
-    const card_dialog_action action = draw_message_modal(
+    const card_dialog_action action = cards_helpers::draw_message_modal(
         frame, state.message_modal.current, interactive,
         engine::i18n::tr(engine::i18n::key::scriptEditorTitle), state.message);
 

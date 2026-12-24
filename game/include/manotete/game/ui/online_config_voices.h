@@ -9,7 +9,7 @@
 #include "manotete/game/ui/online_config_fields.h"
 
 namespace manotete::game::core {
-struct state;
+class game;
 }
 
 namespace manotete::game::ui::online_config_fields::voices_detail {
@@ -22,19 +22,6 @@ struct voice_completion {
     bool ok = false;
     std::vector<std::string> voice_ids;
 };
-
-/// Queues the account's cloned voice list; the caller has already resolved a
-/// non-empty key.
-void queue_list(core::state &game, voices value);
-
-/// Queues the deletion of one cloned voice of the account.
-void queue_delete(core::state &game, voices value, const std::string &voice_id);
-
-/// Queues deleting every cloned voice of the account.
-void queue_delete_all(core::state &game, voices value);
-
-/// Reports a failed voice operation through the shared error dialog.
-void show_error(core::state &game, std::string_view key);
 
 /// Collects the finished operations queued by `screen`.
 std::vector<voice_completion> take_completions(std::string_view screen);

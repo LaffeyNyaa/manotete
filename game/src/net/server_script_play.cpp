@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "manotete/game/assets/online_voice.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/data/store.h"
@@ -22,19 +22,9 @@
 
 namespace manotete::game::net {
 namespace {
-/// The silence a line keeps after its voice drained, so two lines never run
-/// into each other without a breath between them.
 constexpr std::uint64_t script_line_gap_ms = 700;
-
-/// The shortest and longest a voiceless line holds the room, estimated from its
-/// length so a text-only script still reads at a human pace.
 constexpr std::uint64_t script_line_min_ms = 1400;
-
 constexpr std::uint64_t script_line_max_ms = 9000;
-
-/// How long one UTF-8 byte of line text holds on its own: a CJK character costs
-/// three bytes and an English letter one, which roughly matches reading speed
-/// in both.
 constexpr std::uint64_t script_line_byte_ms = 45;
 
 std::uint64_t script_line_duration_ms(std::string_view text) {
@@ -42,8 +32,6 @@ std::uint64_t script_line_duration_ms(std::string_view text) {
     return std::clamp(estimate, script_line_min_ms, script_line_max_ms);
 }
 
-/// The map one script binds in the store holding it, or nullptr when that store
-/// lost it.
 const data::map *script_map(const data::store &store,
                             const data::script_document &script) {
     if (script.map_id.empty()) {
@@ -59,8 +47,6 @@ const data::map *script_map(const data::store &store,
     return nullptr;
 }
 
-/// The character as the room runtime wants it, so the voice pipeline can read
-/// its sample and its translation settings.
 play::character runtime_speaker(const data::store &store,
                                 const data::character &source) {
     play::character character;
@@ -80,50 +66,9 @@ play::character runtime_speaker(const data::store &store,
     return character;
 }
 
-/// The playlist slot `music_id` takes for the room, or no music when the script
-/// binds another map or the room playlist does not carry the track. `playlist`
-/// is the room's own playlist, built once per playback instead of once per
-/// line.
-std::uint32_t script_music_slot(const server_state &state, bool same_map,
-                                const std::vector<std::size_t> &playlist,
-                                std::string_view music_id) {
-    if (music_id.empty() || !same_map) {
-        return no_music_index;
-    }
-
-    for (std::size_t position = 0; position < playlist.size(); ++position) {
-        if (state.owner->map.musics.at(playlist.at(position)).id == music_id) {
-            return static_cast<std::uint32_t>(position);
-        }
-    }
-
-    return no_music_index;
-}
-
-/// The index of the speaking character in the playback's speaker table,
-/// resolving it the first time a line speaks with it, so a whole script shares
-/// one runtime copy of each character's settings.
-std::uint32_t playback_speaker(std::vector<play::character> &speakers,
-                               const data::store &store,
-                               const data::character &source) {
-    for (std::size_t index = 0; index < speakers.size(); ++index) {
-        if (speakers.at(index).id == source.id) {
-            return static_cast<std::uint32_t>(index);
-        }
-    }
-
-    speakers.push_back(runtime_speaker(store, source));
-
-    return static_cast<std::uint32_t>(speakers.size() - 1);
-}
-
-/// The whole cast indexed by id, resolved once per playback: every line draws
-/// from the same library, so a line costs a lookup, not a scan.
 using character_cast =
     std::unordered_map<std::string_view, const data::character *>;
 
-/// The character a line speaks as: its own speaker first, otherwise the first
-/// actor on the line the library knows.
 const data::character *resolve_speaker(const character_cast &cast,
                                        const data::script_line &line) {
     if (const auto found = cast.find(line.speaker); found != cast.end()) {
@@ -140,10 +85,6 @@ const data::character *resolve_speaker(const character_cast &cast,
     return nullptr;
 }
 
-/// One actor entry resolved against the library; nothing when the character
-/// was deleted since the script was written. The staged framing is the matched
-/// expression's own; an actor whose expression the library lost keeps the
-/// character-level legacy flag.
 std::optional<server_script_actor>
 flatten_actor(const character_cast &cast, std::string_view rel_prefix,
               const data::script_actor &actor) {
@@ -175,8 +116,6 @@ flatten_actor(const character_cast &cast, std::string_view rel_prefix,
     return staged_actor;
 }
 
-/// The floor image the bound map shows for a script scene, empty when the
-/// script binds no map or the scene index went stale.
 std::string scene_background(const data::map *bound_map,
                              std::optional<int> map_scene) {
     if (bound_map == nullptr || !map_scene.has_value() ||
@@ -187,8 +126,6 @@ std::string scene_background(const data::map *bound_map,
     return bound_map->scenes.at(static_cast<std::size_t>(*map_scene)).image;
 }
 
-/// Whether the bound map scene a script entry names echoes indoors; a script
-/// that binds no map scene, or one whose index went stale, echoes nowhere.
 bool scene_echo(const data::map *bound_map, std::optional<int> map_scene) {
     if (bound_map == nullptr || !map_scene.has_value() ||
         static_cast<std::size_t>(*map_scene) >= bound_map->scenes.size()) {
@@ -199,16 +136,46 @@ bool scene_echo(const data::map *bound_map, std::optional<int> map_scene) {
         .indoor_echo;
 }
 
-/// One line in broadcast form: text, voice, music slot, speaker identity and
-/// resolved cast.
-server_script_line flatten_line(const server_state &state,
-                                const data::store &store,
-                                std::string_view rel_prefix, bool same_map,
+struct server_script_play_io {
+    static std::uint32_t
+    playback_speaker(std::vector<play::character> &speakers,
+                     const data::store &store, const data::character &source) {
+        for (std::size_t index = 0; index < speakers.size(); ++index) {
+            if (speakers.at(index).id == source.id) {
+                return static_cast<std::uint32_t>(index);
+            }
+        }
+
+        speakers.push_back(runtime_speaker(store, source));
+
+        return static_cast<std::uint32_t>(speakers.size() - 1);
+    }
+};
+} // namespace
+
+std::uint32_t
+server_state::script_music_slot(bool same_map,
                                 const std::vector<std::size_t> &playlist,
-                                const character_cast &cast,
-                                std::string_view background, bool echo,
-                                const data::script_line &line,
-                                std::vector<play::character> &speakers) {
+                                std::string_view music_id) {
+    if (music_id.empty() || !same_map) {
+        return no_music_index;
+    }
+
+    for (std::size_t position = 0; position < playlist.size(); ++position) {
+        if (owner()->room().map.musics.at(playlist.at(position)).id ==
+            music_id) {
+            return static_cast<std::uint32_t>(position);
+        }
+    }
+
+    return no_music_index;
+}
+
+server_script_line server_state::flatten_line(
+    const data::store &store, std::string_view rel_prefix, bool same_map,
+    const std::vector<std::size_t> &playlist, const character_cast &cast,
+    std::string_view background, bool echo, const data::script_line &line,
+    std::vector<play::character> &speakers) {
     server_script_line staged;
 
     staged.background = background.empty()
@@ -224,7 +191,7 @@ server_script_line flatten_line(const server_state &state,
                        ? store.path(line.voice)
                        : std::string{};
 
-    staged.music = script_music_slot(state, same_map, playlist, line.music_id);
+    staged.music = script_music_slot(same_map, playlist, line.music_id);
 
     staged.tone = line.tone;
 
@@ -233,7 +200,10 @@ server_script_line flatten_line(const server_state &state,
     if (speaker != nullptr) {
         staged.name = speaker->name;
         staged.color = speaker->color;
-        staged.speaker = playback_speaker(speakers, store, *speaker);
+
+        staged.speaker =
+            server_script_play_io::playback_speaker(speakers, store, *speaker);
+
         staged.has_speaker = true;
     }
 
@@ -247,14 +217,10 @@ server_script_line flatten_line(const server_state &state,
     return staged;
 }
 
-/// Flattens every line of one document into the form a playback broadcasts, so
-/// the script itself is no longer needed once the playback starts. The cast
-/// the lines speak with lands in `speakers`, indexed by each line.
-std::vector<server_script_line>
-flatten_script(const server_state &state, const data::store &store,
-               std::string_view rel_prefix, const data::script_document &script,
-               const data::map *bound_map,
-               std::vector<play::character> &speakers) {
+std::vector<server_script_line> server_state::flatten_script(
+    const data::store &store, std::string_view rel_prefix,
+    const data::script_document &script, const data::map *bound_map,
+    std::vector<play::character> &speakers) {
     std::vector<server_script_line> lines;
 
     character_cast cast;
@@ -270,10 +236,10 @@ flatten_script(const server_state &state, const data::store &store,
     }
 
     const bool same_map =
-        bound_map != nullptr && state.owner->map.id == bound_map->id;
+        bound_map != nullptr && owner()->room().map.id == bound_map->id;
 
     const std::vector<std::size_t> playlist =
-        same_map ? play::global_playlist(state.owner->map)
+        same_map ? play::global_playlist(owner()->room().map)
                  : std::vector<std::size_t>{};
 
     for (const data::script_scene_entry &entry : script.scenes) {
@@ -283,8 +249,8 @@ flatten_script(const server_state &state, const data::store &store,
         const bool echo = scene_echo(bound_map, entry.map_scene);
 
         for (const data::script_line &line : entry.lines) {
-            lines.push_back(flatten_line(state, store, rel_prefix, same_map,
-                                         playlist, cast, background, echo, line,
+            lines.push_back(flatten_line(store, rel_prefix, same_map, playlist,
+                                         cast, background, echo, line,
                                          speakers));
         }
     }
@@ -292,8 +258,8 @@ flatten_script(const server_state &state, const data::store &store,
     return lines;
 }
 
-message_script_line line_message(const server_state &state, std::size_t index) {
-    const server_script_playback &playback = state.script_playback;
+message_script_line server_state::line_message(std::size_t index) {
+    const server_script_playback &playback = script_playback();
     const server_script_line &line = playback.lines.at(index);
 
     message_script_line message{};
@@ -326,8 +292,8 @@ message_script_line line_message(const server_state &state, std::size_t index) {
     return message;
 }
 
-void send_script_state(server_state &state, std::uint32_t peer) {
-    const server_script_playback &playback = state.script_playback;
+void server_state::send_script_state(std::uint32_t peer) {
+    const server_script_playback &playback = script_playback();
 
     if (!playback.active) {
         return;
@@ -339,9 +305,9 @@ void send_script_state(server_state &state, std::uint32_t peer) {
     status.total_lines = static_cast<std::uint32_t>(playback.lines.size());
     wire_copy(status.name, playback.name);
 
-    state.send(peer, msg::ScriptState, &status, sizeof(status));
+    send(peer, msg::ScriptState, &status, sizeof(status));
 
-    const message_script_line message = line_message(state, playback.line);
+    const message_script_line message = line_message(playback.line);
 
     // The joiner must hear what is left of the line: a voice still playing
     // replays from its own cache, while a line whose voice already drained
@@ -352,13 +318,11 @@ void send_script_state(server_state &state, std::uint32_t peer) {
     joining.voiced = playback.utterance != 0 ? 1 : 0;
     joining.preset_voiced = playback.utterance != 0 ? message.preset_voiced : 0;
 
-    state.send(peer, msg::ScriptLine, &joining, sizeof(joining));
+    send(peer, msg::ScriptLine, &joining, sizeof(joining));
 }
 
-/// Publishes one line: switches the music, names the staged line, starts its
-/// voice and tells every bot what the story said.
-void stage_line(server_state &state) {
-    server_script_playback &playback = state.script_playback;
+void server_state::stage_line() {
+    server_script_playback &playback = script_playback();
 
     if (!playback.active || playback.line >= playback.lines.size()) {
         return;
@@ -372,24 +336,26 @@ void stage_line(server_state &state) {
 
     if (line.music != playback.music) {
         playback.music = line.music;
-        broadcast_global_music(*state.owner, line.music);
+        broadcast_global_music(line.music);
     }
 
-    message_script_line message = line_message(state, playback.line);
+    message_script_line message = line_message(playback.line);
 
     // A recorded line plays its file; a line without one synthesizes through
     // the room's speech stage when the speaking character owns a sample, so a
     // script keeps its voices on a client that never imported the document.
     if (!line.voice.empty()) {
-        playback.utterance = state.next_script_utterance++;
+        playback.utterance = next_script_utterance()++;
 
         message.voiced = 1;
         message.preset_voiced = 1;
         message.utterance = playback.utterance;
     } else if (line.has_speaker && !line.text.empty() &&
-               state.owner->voice_synthesis && state.owner->voice != nullptr &&
+               owner()->room().voice_synthesis &&
+               owner()->context().voice != nullptr &&
                assets::voice_source_available({
-                   .provider = state.owner->voice_backend.online.tts_provider,
+                   .provider =
+                       owner()->context().voice_backend.online.tts_provider,
                    .sample = playback.speakers.at(line.speaker).voice,
                    .reference_id =
                        playback.speakers.at(line.speaker).fish_audio_voice,
@@ -400,10 +366,10 @@ void stage_line(server_state &state) {
         // The synthesized voice pins the same reserved-range id a recorded
         // line's file gets, so a client exempts it from the player checks
         // exactly like the recorded one.
-        const std::uint32_t script_id = state.next_script_utterance;
+        const std::uint32_t script_id = next_script_utterance();
 
-        playback.utterance = server_detail::synthesize(
-            *state.owner, playback.voice_speaker,
+        playback.utterance = owner()->synthesize(
+            playback.voice_speaker,
             static_cast<std::int32_t>(playback.voice_scene), speech,
             playback.speakers.at(line.speaker), line.tone, script_id);
 
@@ -411,7 +377,7 @@ void stage_line(server_state &state) {
         // refused request leaves the slot for the next line instead of
         // burning a reserved id on nothing.
         if (playback.utterance != 0) {
-            ++state.next_script_utterance;
+            ++next_script_utterance();
         }
 
         message.voiced = playback.utterance != 0 ? 1 : 0;
@@ -424,7 +390,7 @@ void stage_line(server_state &state) {
 
     // The lines only players in the room draw: a peer still loading or
     // previewing must not collect the story into its history.
-    state.broadcast(msg::ScriptLine, &message, sizeof(message), true);
+    broadcast(msg::ScriptLine, &message, sizeof(message), true);
 
     if (playback.utterance != 0) {
         const server_detail::voice_stream_id line_id{
@@ -434,20 +400,19 @@ void stage_line(server_state &state) {
         };
 
         if (!line.voice.empty()) {
-            server_detail::start_preset_voice(state, line_id, line.voice);
+            start_preset_voice(line_id, line.voice);
         }
 
-        server_detail::voice_stream_publish(state, line_id, now);
+        voice_stream_publish(line_id, now);
     } else {
         playback.next_line_ticks = now + script_line_duration_ms(line.text);
     }
 
-    bot_hear_script_line(state, line.name, line.text);
+    bot_hear_script_line(line.name, line.text);
 }
 
-/// Ends the playback, optionally moving every player to the configured scene.
-void finish_script(server_state &state, bool teleport) {
-    server_script_playback &playback = state.script_playback;
+void server_state::finish_script(bool teleport) {
+    server_script_playback &playback = script_playback();
 
     std::int32_t target = playback.teleport_scene.value_or(no_scene_wire);
     const std::uint32_t resume_music = playback.resume_music;
@@ -468,13 +433,13 @@ void finish_script(server_state &state, bool teleport) {
     message_script_state status{};
 
     status.active = 0;
-    state.broadcast(msg::ScriptState, &status, sizeof(status), true);
+    broadcast(msg::ScriptState, &status, sizeof(status), true);
 
-    resume_room_music(state, resume_music);
+    resume_room_music(resume_music);
 
-    bot_resume_script(state);
+    bot_resume_script();
 
-    const data::map *map_data = server_map(state);
+    const data::map *map_data = server_map();
 
     if (!teleport || target < 0 || map_data == nullptr ||
         static_cast<std::size_t>(target) >= map_data->scenes.size()) {
@@ -483,7 +448,7 @@ void finish_script(server_state &state, bool teleport) {
 
     const std::uint64_t now = SDL_GetTicks();
 
-    for (server_peer &peer : state.peers) {
+    for (server_peer &peer : peers()) {
         if (!peer.ingame || peer.info.scene == target) {
             continue;
         }
@@ -495,28 +460,30 @@ void finish_script(server_state &state, bool teleport) {
         }
 
         peer.state_change_ticks = now;
-        roles_mirror(state, peer);
+        roles_mirror(peer);
     }
 
-    broadcast_room(state);
-}
+    broadcast_room();
 } // namespace
 
-namespace server_detail {
-script_error script_start(server_state &state, std::string_view name,
-                          std::optional<std::int32_t> teleport_scene) {
-    if (state.script_playback.active) {
+namespace server_detail {}
+
+script_error
+server_state::script_start(std::string_view name,
+                           std::optional<std::int32_t> teleport_scene) {
+    if (script_playback().active) {
         return script_error::AlreadyPlaying;
     }
 
-    if (name.empty() || state.owner == nullptr ||
-        state.owner->game == nullptr || state.owner->game->data == nullptr) {
+    if (name.empty() || owner() == nullptr ||
+        owner()->context().game == nullptr ||
+        owner()->context().game->data() == nullptr) {
         return script_error::NotFound;
     }
 
     server_script *entry = nullptr;
 
-    for (server_script &candidate : state.scripts) {
+    for (server_script &candidate : scripts()) {
         if (candidate.name == name) {
             entry = &candidate;
             break;
@@ -527,7 +494,7 @@ script_error script_start(server_state &state, std::string_view name,
         return script_error::NotFound;
     }
 
-    if (!script_ready(state, *entry)) {
+    if (!script_ready(*entry)) {
         return script_error::NotReady;
     }
 
@@ -544,7 +511,7 @@ script_error script_start(server_state &state, std::string_view name,
         store = entry->store.get();
         rel_prefix = entry->rel_prefix;
     } else {
-        store = state.owner->game->data.get();
+        store = owner()->context().game->data();
     }
 
     const data::script_document *script = nullptr;
@@ -571,13 +538,13 @@ script_error script_start(server_state &state, std::string_view name,
     std::vector<play::character> speakers;
 
     std::vector<server_script_line> lines =
-        flatten_script(state, *store, rel_prefix, *script, bound_map, speakers);
+        flatten_script(*store, rel_prefix, *script, bound_map, speakers);
 
     if (lines.empty()) {
         return script_error::NotReady;
     }
 
-    server_script_playback &playback = state.script_playback;
+    server_script_playback &playback = script_playback();
 
     playback.active = true;
     playback.name = entry->name;
@@ -588,18 +555,18 @@ script_error script_start(server_state &state, std::string_view name,
     playback.utterance = 0;
     playback.music = no_music_index;
     playback.teleport_scene = teleport_scene;
-    playback.voice_speaker = state.owner->self_id;
+    playback.voice_speaker = owner()->room().self_id;
 
     playback.voice_scene =
-        static_cast<std::uint32_t>(state.owner->current_scene().value_or(0));
+        static_cast<std::uint32_t>(owner()->room().current_scene().value_or(0));
 
     // The script's own music replaces the room's background for the whole
     // playback, and the first line stages it with the line itself. The room's
     // current track is remembered so it comes back afterwards.
-    playback.resume_music = state.music_index;
+    playback.resume_music = music_index();
 
-    stop_room_music(state);
-    broadcast_global_music(*state.owner, no_music_index);
+    stop_room_music();
+    broadcast_global_music(no_music_index);
 
     message_script_state status{};
 
@@ -607,28 +574,28 @@ script_error script_start(server_state &state, std::string_view name,
     status.total_lines = static_cast<std::uint32_t>(playback.lines.size());
     wire_copy(status.name, playback.name);
 
-    state.broadcast(msg::ScriptState, &status, sizeof(status), true);
+    broadcast(msg::ScriptState, &status, sizeof(status), true);
 
-    stage_line(state);
+    stage_line();
 
     return script_error::None;
 }
 
-bool script_play(server_state &state, std::string_view name,
-                 std::optional<std::int32_t> teleport_scene) {
-    return script_start(state, name, teleport_scene) == script_error::None;
+bool server_state::script_play(std::string_view name,
+                               std::optional<std::int32_t> teleport_scene) {
+    return script_start(name, teleport_scene) == script_error::None;
 }
 
-void script_stop(server_state &state, bool teleport) {
-    if (!state.script_playback.active) {
+void server_state::script_stop(bool teleport) {
+    if (!script_playback().active) {
         return;
     }
 
-    finish_script(state, teleport);
+    finish_script(teleport);
 }
 
-void update_script_playback(server_state &state) {
-    server_script_playback &playback = state.script_playback;
+void server_state::update_script_playback() {
+    server_script_playback &playback = script_playback();
 
     if (!playback.active) {
         return;
@@ -638,7 +605,7 @@ void update_script_playback(server_state &state) {
 
     if (playback.utterance != 0) {
         const std::optional<std::uint64_t> finished_at =
-            voice_stream_finished_at(state, playback.utterance);
+            voice_stream_finished_at(playback.utterance);
 
         if (finished_at.has_value()) {
             playback.utterance = 0;
@@ -653,15 +620,14 @@ void update_script_playback(server_state &state) {
     ++playback.line;
 
     if (playback.line >= playback.lines.size()) {
-        finish_script(state, true);
+        finish_script(true);
         return;
     }
 
-    stage_line(state);
+    stage_line();
 }
 
-void script_send_state(server_state &state, std::uint32_t peer) {
-    send_script_state(state, peer);
-}
+void server_state::script_send_state(std::uint32_t peer) {
+    send_script_state(peer);
 } // namespace server_detail
 } // namespace manotete::game::net

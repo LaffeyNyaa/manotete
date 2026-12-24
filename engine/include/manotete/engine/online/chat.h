@@ -17,7 +17,6 @@ struct chat_tool {
     std::string parameters_json;
 };
 
-/// One tool call the model answered with.
 struct chat_tool_call {
     std::string id;
     std::string name;
@@ -43,7 +42,6 @@ struct chat_usage {
     bool has_cached_tokens = false;
 };
 
-/// The result of one completed chat call.
 struct chat_result {
     std::string content;
     std::string reasoning;
@@ -66,20 +64,22 @@ struct chat_options {
 };
 
 /// Builds the non-streaming JSON request body: the model, messages, the
-/// explicit thinking flags, and the tools as OpenAI function tool objects
-/// whose parameters come from parsing `parameters_json`. `stream` and
-/// `stream_options` stay absent because a provider rejects a
-/// `stream_options` object once `stream` is false.
+/// explicit thinking flags, and the tools as OpenAI function tool objects whose
+/// parameters come from parsing `parameters_json`. `stream` and
+/// `stream_options` stay absent because a provider rejects a `stream_options`
+/// object once `stream` is false.
+/// @throws nlohmann::json::exception or std::bad_alloc on failure.
 std::string chat_request_body(const chat_options &options,
                               const std::vector<chat_message> &messages,
                               const std::vector<chat_tool> &tools);
 
-/// Parses one non-streaming completion response: `choices[0]`'s
-/// `finish_reason` and `message` (content, reasoning_content or reasoning,
-/// tool calls) plus the usage object. Throws std::runtime_error for a body
-/// that is not a JSON object, a top-level `error` object, missing or empty
-/// `choices`, and an answer carrying neither content nor tool calls, so a
-/// silent empty turn never goes unnoticed.
+/// Parses one non-streaming completion response: `choices[0]`'s `finish_reason`
+/// and `message` (content, reasoning_content or reasoning, tool calls) plus the
+/// usage object.
+/// @throws std::runtime_error for a body that is not a JSON object, a top-level
+/// `error` object, missing or empty `choices`, and an answer carrying neither
+/// content nor tool calls, so a silent empty turn never goes unnoticed.
+/// @throws nlohmann::json::exception or std::bad_alloc on failure.
 chat_result parse_chat_completion(std::string_view body);
 } // namespace manotete::engine::online
 

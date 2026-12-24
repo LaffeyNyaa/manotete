@@ -18,10 +18,11 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/play/driver.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/ui/interactivity_scope.h"
+#include "manotete/game/ui/play_history_view.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/play_view.h"
 #include "manotete/game/ui/screen.h"
@@ -40,13 +41,15 @@ constexpr int history_small_size = 14;
 
 constexpr float history_small_line = 18.0F;
 constexpr float history_notice_gap = 3.0F;
-
 constexpr int history_voice_button_size = 14;
 constexpr float history_voice_button_height = 26.0F;
 constexpr float history_voice_column_gap = 12.0F;
 
 /// Folds every field a history line's measured blocks depend on, so a line
 /// rewritten in place is re-measured while its untouched neighbours are not.
+/// @param entry Single element of the caller's collection, read only.
+/// @return Computed count or index.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::uint64_t history_source_hash(const play::history_line &entry) {
     std::uint64_t hash = engine::core::fnv1a(entry.text);
 
@@ -73,10 +76,7 @@ std::uint64_t history_source_hash(const play::history_line &entry) {
     return hash;
 }
 } // namespace
-
-/// Defined in `play_panels.cpp` beside the other panel bodies.
-float draw_empty(frame_state &frame, const rect &body, std::string_view text,
-                 float opacity);
+  // namespace
 
 /// The localized AI annotations a measured history line draws as its own small
 /// line, bundled so the three views can never be handed over in the wrong
@@ -86,15 +86,38 @@ struct history_notices {
     std::string_view voice;
     std::string_view text_voice;
 };
-
 namespace {
 /// Measures one history row: its blocks, annotation and wrapped heights.
-history_layout_entry measure_history_entry(const play::history_line &entry,
-                                           frame_state &frame,
-                                           const text_style &body_style,
-                                           const text_style &small_style,
-                                           float text_width,
-                                           const history_notices &notices) {
+struct play_history_panel_local {
+    static history_layout_entry
+    measure_history_entry(const play::history_line &entry, frame &frame,
+                          const text_style &body_style,
+                          const text_style &small_style, float text_width,
+                          const history_notices &notices);
+
+    static void refresh_history_layout(const play::room &room, frame &frame,
+                                       history_layout_view &layout,
+                                       const text_style &body_style,
+                                       const text_style &small_style,
+                                       float text_width,
+                                       std::string_view language,
+                                       const history_notices &notices);
+
+    static bool draw_voice_button(frame &frame, const rect &body, widget_id id,
+                                  const rect &box, std::string_view label,
+                                  bool enabled, float opacity);
+
+    static void draw_restored_voice(frame &frame, const rect &body,
+                                    const history_paint &paint,
+                                    const play::history_line &entry,
+                                    const history_layout_entry &measured,
+                                    float y);
+};
+
+history_layout_entry play_history_panel_local::measure_history_entry(
+    const play::history_line &entry, frame &frame, const text_style &body_style,
+    const text_style &small_style, float text_width,
+    const history_notices &notices) {
     history_layout_entry measured;
     measured.id = entry.id;
     measured.source_hash = history_source_hash(entry);
@@ -154,13 +177,13 @@ history_layout_entry measure_history_entry(const play::history_line &entry,
          ++piece_index) {
         history_block &block = measured.blocks.at(piece_index);
 
-        block.text_height =
-            frame.text->measure_height(block.text, line_style, text_width);
+        block.text_height = frame.surfaces().text().measure_height(
+            block.text, line_style, text_width);
 
         block.height = block.text_height;
 
         if (!block.notice.empty()) {
-            const float notice_height = frame.text->measure_height(
+            const float notice_height = frame.surfaces().text().measure_height(
                 block.notice, small_style, text_width);
 
             block.height += history_notice_gap + notice_height;
@@ -179,22 +202,32 @@ history_layout_entry measure_history_entry(const play::history_line &entry,
     return measured;
 }
 } // namespace
+  // namespace
 
 /// The measured list survives between frames: the room's history revision says
 /// whether any line changed, its source hash decides which one, and a language,
 /// width or scale change re-measures the whole list because it moves the wrap
 /// and the localized annotations.
-void refresh_history_layout(const play::room &room, frame_state &frame,
-                            history_layout_view &layout,
-                            const text_style &body_style,
-                            const text_style &small_style, float text_width,
-                            std::string_view language,
-                            const history_notices &notices) {
-    if (layout.width != text_width || layout.scale != frame.scale ||
+/// @param room Room state providing players, roles and history.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param layout Precomputed boxes and metrics for this frame.
+/// @param body_style Read-only text_style borrowed for the call.
+/// @param small_style Read-only text_style borrowed for the call.
+/// @param text_width Scalar value in text width, in the units of the
+/// surrounding layout.
+/// @param language Borrowed UTF-8 text; must outlive the call.
+/// @param notices Read-only history_notices borrowed for the call.
+/// @throws std::bad_alloc when allocating state or buffers.
+void play_history_panel_local::refresh_history_layout(
+    const play::room &room, frame &frame, history_layout_view &layout,
+    const text_style &body_style, const text_style &small_style,
+    float text_width, std::string_view language,
+    const history_notices &notices) {
+    if (layout.width != text_width || layout.scale != frame.metrics().scale() ||
         std::string_view(layout.language) != language) {
         layout.entries.clear();
         layout.width = text_width;
-        layout.scale = frame.scale;
+        layout.scale = frame.metrics().scale();
         layout.language = std::string(language);
     }
 
@@ -235,18 +268,27 @@ void refresh_history_layout(const play::room &room, frame_state &frame,
     for (std::size_t index = layout.entries.size(); index < room.history.size();
          ++index) {
         layout.entries.push_back(
-            measure_history_entry(room.history.at(index), frame, body_style,
-                                  small_style, text_width, notices));
+            play_history_panel_local::measure_history_entry(
+                room.history.at(index), frame, body_style, small_style,
+                text_width, notices));
     }
 
     layout.revision = room.history_revision;
 }
 
 namespace {
-/// A Play/Stop button inside the history column.
-bool draw_voice_button(frame_state &frame, const rect &body, widget_id id,
-                       const rect &box, std::string_view label, bool enabled,
-                       float opacity) {
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param body Inner body rectangle in logical pixels.
+/// @param id Widget identifier carrying pressed state across frames.
+/// @param box Rectangle the widget occupies in logical pixels.
+/// @param label Display label drawn for the control.
+/// @param enabled True when the control accepts input.
+/// @param opacity Clamped fade opacity in 0 to 1.
+/// @return True when the operation succeeded; false on refusal or failure.
+bool play_history_panel_local::draw_voice_button(frame &frame, const rect &body,
+                                                 widget_id id, const rect &box,
+                                                 std::string_view label,
+                                                 bool enabled, float opacity) {
     engine::ui::button_style style;
 
     style.font_size = history_voice_button_size;
@@ -254,30 +296,66 @@ bool draw_voice_button(frame_state &frame, const rect &body, widget_id id,
     style.alpha = opacity;
 
     interactivity_scope scope(frame,
-                              frame.interactive && body.contains(frame.mouse));
+                              frame.focus().interactive() &&
+                                  body.contains(frame.pointer().mouse()));
 
-    return engine::ui::button(frame, id, box, label, style);
+    return frame.buttons().button(id, box, label, style);
 }
 
-/// The styles, labels and widths every history row draws with.
-struct history_paint {
-    play::driver *driver;
-    float opacity;
-    float text_width;
-    float column_width;
-    float play_width;
-    std::string_view play_label;
-    std::string_view stop_label;
-    text_style body_style;
-    text_style distant_style;
-    text_style small_style;
-};
+/// A restored line carries the voiced flag but no utterance ids, so its
+/// control stays visible and disabled instead of claiming the voice is
+/// still here.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param body Inner body rectangle in logical pixels.
+/// @param paint Precomputed colours and geometry for the row.
+/// @param entry Single element of the caller's collection, read only.
+/// @param measured Read-only history_layout_entry borrowed for the call.
+/// @param y Vertical cursor in logical pixels, advanced by the call.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void play_history_panel_local::draw_restored_voice(
+    frame &frame, const rect &body, const history_paint &paint,
+    const play::history_line &entry, const history_layout_entry &measured,
+    float y) {
+    if (!entry.voiced || paint.driver == nullptr ||
+        measured.blocks.size() != 1 || measured.blocks.front().utterance != 0) {
+        return;
+    }
 
+    const float record_height = measured.entry_height - history_entry_gap;
+
+    const float button_height =
+        std::min(history_voice_button_height, record_height);
+
+    const rect box{
+        .x = body.x + paint.text_width + history_voice_column_gap +
+             (paint.column_width - paint.play_width),
+        .y = y + std::max(0.0F, (record_height - button_height) * 0.5F),
+        .w = paint.play_width,
+        .h = button_height,
+    };
+
+    play_history_panel_local::draw_voice_button(
+        frame, body, widget_key("play-history-voice-unavailable", entry.id),
+        box, paint.play_label, false, paint.opacity);
+}
+} // namespace
+
+/// The styles, labels and widths every history row draws with.
 /// Draws one utterance block of a row and its voice control.
-void draw_history_block(play_state &state, frame_state &frame, const rect &body,
-                        const history_paint &paint,
-                        const play::history_line &entry,
-                        const history_block &block, float record_top) {
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param body Inner body rectangle in logical pixels.
+/// @param paint Precomputed colours and geometry for the row.
+/// @param entry Single element of the caller's collection, read only.
+/// @param block Panel block accumulating the drawn rows.
+/// @param record_top Scalar value in record top, in the units of the
+/// surrounding layout.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void play_view::draw_history_block(frame &frame, const rect &body,
+                                   const history_paint &paint,
+                                   const play::history_line &entry,
+                                   const history_block &block,
+                                   float record_top) {
+    play_view &state = *this;
     const float piece_y = record_top + block.offset;
 
     const text_style &speaker_style =
@@ -286,20 +364,20 @@ void draw_history_block(play_state &state, frame_state &frame, const rect &body,
     const text_style &line_style =
         entry.name.empty() ? paint.small_style : speaker_style;
 
-    frame.text->draw(*frame.draw, block.text,
-                     {
-                         .x = body.x,
-                         .y = piece_y,
-                         .w = paint.text_width,
-                         .h = block.text_height,
-                     },
-                     line_style);
+    frame.surfaces().text().draw(frame.surfaces().draw(), block.text,
+                                 {
+                                     .x = body.x,
+                                     .y = piece_y,
+                                     .w = paint.text_width,
+                                     .h = block.text_height,
+                                 },
+                                 line_style);
 
     if (!block.notice.empty()) {
         const float notice_y = piece_y + block.text_height + history_notice_gap;
 
-        frame.text->draw(
-            *frame.draw, block.notice,
+        frame.surfaces().text().draw(
+            frame.surfaces().draw(), block.notice,
             {
                 .x = body.x,
                 .y = notice_y,
@@ -313,7 +391,7 @@ void draw_history_block(play_state &state, frame_state &frame, const rect &body,
         return;
     }
 
-    const bool playing = state.history_voice_utterance == block.utterance;
+    const bool playing = state.history_voice_utterance() == block.utterance;
     const bool enabled = paint.driver->history_voice_available(block.utterance);
 
     const std::string_view label =
@@ -335,58 +413,36 @@ void draw_history_block(play_state &state, frame_state &frame, const rect &body,
 
     const widget_id id = widget_key("play-history-voice", block.utterance);
 
-    if (!draw_voice_button(frame, body, id, box, label, enabled,
-                           paint.opacity)) {
+    if (!play_history_panel_local::draw_voice_button(
+            frame, body, id, box, label, enabled, paint.opacity)) {
         return;
     }
 
     if (playing) {
         paint.driver->stop_history_voice();
-        state.history_voice_utterance = 0;
+        state.history_voice_utterance() = 0;
         return;
     }
 
     if (enabled) {
         paint.driver->play_history_voice(block.utterance);
-        state.history_voice_utterance = block.utterance;
+        state.history_voice_utterance() = block.utterance;
     }
 }
 
-/// A restored line carries the voiced flag but no utterance ids, so its
-/// control stays visible and disabled instead of claiming the voice is
-/// still here.
-void draw_restored_voice(frame_state &frame, const rect &body,
-                         const history_paint &paint,
-                         const play::history_line &entry,
-                         const history_layout_entry &measured, float y) {
-    if (!entry.voiced || paint.driver == nullptr ||
-        measured.blocks.size() != 1 || measured.blocks.front().utterance != 0) {
-        return;
-    }
-
-    const float record_height = measured.entry_height - history_entry_gap;
-
-    const float button_height =
-        std::min(history_voice_button_height, record_height);
-
-    const rect box{
-        .x = body.x + paint.text_width + history_voice_column_gap +
-             (paint.column_width - paint.play_width),
-        .y = y + std::max(0.0F, (record_height - button_height) * 0.5F),
-        .w = paint.play_width,
-        .h = button_height,
-    };
-
-    draw_voice_button(frame, body,
-                      widget_key("play-history-voice-unavailable", entry.id),
-                      box, paint.play_label, false, paint.opacity);
-}
-
-/// Draws one visible history row: name, blocks and voice controls.
-void draw_history_row(play_state &state, frame_state &frame, const rect &body,
-                      const history_paint &paint,
-                      const play::history_line &entry,
-                      const history_layout_entry &measured, float y) {
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param body Inner body rectangle in logical pixels.
+/// @param paint Precomputed colours and geometry for the row.
+/// @param entry Single element of the caller's collection, read only.
+/// @param measured Read-only history_layout_entry borrowed for the call.
+/// @param y Vertical cursor in logical pixels, advanced by the call.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void play_view::draw_history_row(frame &frame, const rect &body,
+                                 const history_paint &paint,
+                                 const play::history_line &entry,
+                                 const history_layout_entry &measured,
+                                 float y) {
+    play_view &state = *this;
     const float entry_height = measured.entry_height;
 
     if (y + entry_height < body.y || y > body.bottom()) {
@@ -413,47 +469,45 @@ void draw_history_row(play_state &state, frame_state &frame, const rect &body,
     name_style.face = engine::ui::font_face::Title;
     name_style.ellipsis = true;
 
-    frame.text->draw(*frame.draw, entry.name,
-                     {
-                         .x = body.x,
-                         .y = y,
-                         .w = paint.text_width,
-                         .h = history_name_height,
-                     },
-                     name_style);
+    frame.surfaces().text().draw(frame.surfaces().draw(), entry.name,
+                                 {
+                                     .x = body.x,
+                                     .y = y,
+                                     .w = paint.text_width,
+                                     .h = history_name_height,
+                                 },
+                                 name_style);
 
     const float record_top = y + name_height;
 
     for (const history_block &block : measured.blocks) {
-        draw_history_block(state, frame, body, paint, entry, block, record_top);
+        state.draw_history_block(frame, body, paint, entry, block, record_top);
     }
 
-    draw_restored_voice(frame, body, paint, entry, measured, y);
+    play_history_panel_local::draw_restored_voice(frame, body, paint, entry,
+                                                  measured, y);
 }
-} // namespace
 
-void draw_history(core::state &game, frame_state &frame, play_state &state,
-                  float opacity) {
-    const play::room &room = *core::active_play_room(game);
-    const rect body = overlay_body(frame);
-    play::driver *driver = core::active_play_driver(game);
+void play_view::stop_stale_history_voice(core::game &game) {
+    play_view &state = *this;
+    play::driver *driver = game.active_play_driver();
 
-    if (state.history_voice_utterance != 0 &&
-        (driver == nullptr || !state.history_open ||
+    if (state.history_voice_utterance() != 0 &&
+        (driver == nullptr || !state.history_open() ||
          !driver->history_voice_playing())) {
         if (driver != nullptr) {
             driver->stop_history_voice();
         }
 
-        state.history_voice_utterance = 0;
+        state.history_voice_utterance() = 0;
     }
+}
 
-    if (room.history.empty()) {
-        draw_empty(frame, body,
-                   engine::i18n::tr(engine::i18n::key::playNoHistory), opacity);
-
-        return;
-    }
+float play_view::prepare_history_layout(core::game &game, frame &frame,
+                                        float opacity, const rect &body,
+                                        history_paint &paint) {
+    play_view &state = *this;
+    const play::room &room = *game.active_play_room();
 
     text_style body_style = engine::ui::make_text_style(
         history_text_size, engine::ui::theme::body_text.scaled_alpha(opacity),
@@ -504,31 +558,19 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
     // says whether any line changed, its source hash decides which one, and a
     // language, width or scale change re-measures the whole list because it
     // moves the wrap and the localized annotations.
-    history_layout_view &layout = state.history_layout;
+    history_layout_view &layout = state.history_layout();
 
-    const std::string_view language = engine::i18n::language();
+    play_history_panel_local::refresh_history_layout(
+        room, frame, layout, body_style, small_style, text_width,
+        engine::i18n::locale::language(),
+        {
+            .text = text_notice,
+            .voice = voice_notice,
+            .text_voice = text_voice_notice,
+        });
 
-    refresh_history_layout(room, frame, layout, body_style, small_style,
-                           text_width, language,
-                           {
-                               .text = text_notice,
-                               .voice = voice_notice,
-                               .text_voice = text_voice_notice,
-                           });
-
-    const float content_height =
-        std::accumulate(layout.entries.begin(), layout.entries.end(), 0.0F,
-                        [](float total, const history_layout_entry &measured) {
-                            return total + measured.entry_height;
-                        });
-
-    const widget_id scroll_id = widget_key("play-history-scroll");
-
-    const float offset =
-        engine::ui::scroll_area(frame, scroll_id, body, content_height);
-
-    const history_paint paint{
-        .driver = driver,
+    paint = {
+        .driver = game.active_play_driver(),
         .opacity = opacity,
         .text_width = text_width,
         .column_width = column_width,
@@ -540,13 +582,47 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
         .small_style = small_style,
     };
 
+    return std::accumulate(
+        layout.entries.begin(), layout.entries.end(), 0.0F,
+        [](float total, const history_layout_entry &measured) {
+            return total + measured.entry_height;
+        });
+}
+
+void play_view::draw_history(core::game &game, frame &frame, float opacity) {
+    play_view &state = *this;
+    const play::room &room = *game.active_play_room();
+    const rect body = overlay_body(frame);
+
+    stop_stale_history_voice(game);
+
+    if (room.history.empty()) {
+        play_shared_helpers::draw_empty(
+            frame, body, engine::i18n::tr(engine::i18n::key::playNoHistory),
+            opacity);
+
+        return;
+    }
+
+    history_paint paint;
+
+    const float content_height =
+        prepare_history_layout(game, frame, opacity, body, paint);
+
+    const widget_id scroll_id = widget_key("play-history-scroll");
+
+    const float offset =
+        frame.scrolling().scroll_area(scroll_id, body, content_height);
+
+    const history_layout_view &layout = state.history_layout();
+
     float y = body.y - offset;
 
     for (std::size_t index = 0; index < room.history.size(); ++index) {
         const history_layout_entry &measured = layout.entries.at(index);
 
-        draw_history_row(state, frame, body, paint, room.history.at(index),
-                         measured, y);
+        state.draw_history_row(frame, body, paint, room.history.at(index),
+                               measured, y);
 
         y += measured.entry_height;
     }
@@ -559,17 +635,17 @@ void draw_history(core::state &game, frame_state &frame, play_state &state,
     if (opacity < 1.0F && !layout.entries.empty()) {
         const history_layout_entry &newest = layout.entries.back();
 
-        engine::ui::scroll_reveal(frame, scroll_id, body, content_height,
-                                  {
-                                      .x = body.x,
-                                      .y = y - newest.entry_height,
-                                      .w = text_width,
-                                      .h = newest.entry_height,
-                                  });
+        frame.scrolling().scroll_reveal(scroll_id, body, content_height,
+                                        {
+                                            .x = body.x,
+                                            .y = y - newest.entry_height,
+                                            .w = paint.text_width,
+                                            .h = newest.entry_height,
+                                        });
     }
 
-    engine::ui::scroll_area_end(
-        frame, scroll_id, body,
-        {.content_height = content_height, .offset = offset}, opacity);
+    frame.scrolling().scroll_area_end(
+        scroll_id, body, {.content_height = content_height, .offset = offset},
+        opacity);
 }
 } // namespace manotete::game::ui

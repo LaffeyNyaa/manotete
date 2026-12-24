@@ -67,12 +67,12 @@ manotete_inference_set_log(manotete_log_callback callback, void *userdata);
 MANOTETE_INFERENCE_API void
 manotete_inference_destroy(struct manotete_inference *inference);
 
-/// Frees memory returned by the module through an out parameter.
 MANOTETE_INFERENCE_API void manotete_inference_free(void *memory);
 
 /// Creates a session hosting only the translation model, loading it from
 /// `model_path` immediately. Returns nullptr when something fails or when
 /// `cancelled` reports true while it is still loading.
+/// @throws std::bad_alloc when a container or string grows.
 MANOTETE_INFERENCE_API struct manotete_inference *
 manotete_inference_create_translation(const char *model_path,
                                       std::int32_t gpu_layers,

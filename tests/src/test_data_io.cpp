@@ -56,7 +56,10 @@ TEST_CASE("data round trips through the user directory", "[data_io]") {
                 "characters/雪乃/presets/greeting.ogg");
 
         const std::string fallback = localized(i18n_keys::characterNew);
-        REQUIRE_FALSE(file::exists(reopened.path("characters/" + fallback)));
+
+        REQUIRE_FALSE(
+            file::file_io::exists(reopened.path("characters/" + fallback)));
+
         REQUIRE(reopened.character_delete(0));
         REQUIRE(reopened.characters().empty());
     }
@@ -65,7 +68,7 @@ TEST_CASE("data round trips through the user directory", "[data_io]") {
         const std::string dir =
             file::join({.directory = user_dir, .name = "characters/c_1"});
 
-        file::make_dir(dir);
+        file::file_io::make_dir(dir);
 
         write_file(
             file::join({.directory = dir, .name = "character.json"}),
@@ -79,14 +82,14 @@ TEST_CASE("data round trips through the user directory", "[data_io]") {
         REQUIRE(loaded.color == std::array<std::uint8_t, 3>{255, 0, 100});
         REQUIRE(loaded.presets.size() == 2);
         REQUIRE(loaded.presets.at(1).voice.empty());
-        REQUIRE_FALSE(file::exists(user_store.path("characters/c_1")));
+        REQUIRE_FALSE(file::file_io::exists(user_store.path("characters/c_1")));
     }
 
     SECTION("scenes carry their position, yaw and adjacency") {
         const std::string map_dir =
             file::join({.directory = user_dir, .name = "maps/m_1"});
 
-        file::make_dir(map_dir);
+        file::file_io::make_dir(map_dir);
 
         write_file(file::join({.directory = map_dir, .name = "map.json"}),
                    R"({"id":"m_1","name":"校园","spawn_scene":9,"scenes":[
@@ -113,7 +116,7 @@ TEST_CASE("data round trips through the user directory", "[data_io]") {
             REQUIRE(user.map_save(m));
             const std::string path = user.path("maps/" + m.id + "/map.json");
 
-            REQUIRE(file::read_text(path).find("\"background\"") !=
+            REQUIRE(file::file_io::read_text(path).find("\"background\"") !=
                     std::string::npos);
         }
 

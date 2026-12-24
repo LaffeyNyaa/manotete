@@ -46,7 +46,9 @@ struct binding {
 /// Device compute context. The constructor throws when no device exists.
 class device {
   public:
+    /// @throws std::runtime_error when no device exists.
     device();
+
     ~device();
 
     device(const device &) = delete;
@@ -54,7 +56,8 @@ class device {
     device(device &&) = delete;
     device &operator=(device &&) = delete;
 
-    /// Allocates a device buffer zero padded to a 16 byte multiple.
+    /// @return Buffer id, zero padded to a 16-byte multiple.
+    /// @throws std::runtime_error on failure.
     buffer_id create_buffer(std::size_t bytes, buffer_kind kind,
                             buffer_owner owner);
 
@@ -63,6 +66,7 @@ class device {
     void destroy_owned(buffer_owner owner);
 
     /// Copies host bytes into the buffer; offset must be a multiple of four.
+    /// @throws std::invalid_argument or std::runtime_error on failure.
     void buffer_upload(buffer_id id, std::span<const std::byte> data,
                        std::size_t offset);
 
@@ -77,10 +81,10 @@ class device {
                   std::uint32_t groups_y, std::uint32_t groups_z,
                   const param_block &params, std::span<const binding> bindings);
 
-    /// True while this launch still has to compile its kernels.
     [[nodiscard]] bool shader_cache_pending() const;
 
-    /// True once the device or context is gone; no further work can run.
+    /// @return True once the device or context is gone; no further work can
+    /// run.
     [[nodiscard]] bool lost() const;
 
     /// Compiles every embedded kernel once; later calls return immediately.
@@ -88,7 +92,7 @@ class device {
 
     [[nodiscard]] std::size_t allocated_bytes() const;
 
-    /// Bytes held by arena buffers, leased or idle.
+    /// @return Bytes held by arena buffers, leased or idle.
     [[nodiscard]] std::size_t arena_allocated_bytes() const;
 
     [[nodiscard]] std::size_t adapter_total_bytes() const;

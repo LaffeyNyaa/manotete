@@ -15,6 +15,7 @@ namespace manotete::engine::gpu {
 class gl_program_cache final {
   public:
     /// Keeps the cache under `directory`; an empty directory disables it.
+    /// @throws std::bad_alloc when a container or string grows.
     explicit gl_program_cache(std::string directory);
 
     ~gl_program_cache();
@@ -23,10 +24,12 @@ class gl_program_cache final {
     gl_program_cache(gl_program_cache &&) = delete;
     gl_program_cache &operator=(gl_program_cache &&) = delete;
 
-    /// Loads the cached program; 0 when none is usable.
+    /// @return Cached program handle, or 0 when none is usable.
+    /// @throws std::bad_alloc when a container or string grows.
     std::uint32_t load(gl::functions &api);
 
     /// Stores `program`'s binary when the driver exports one.
+    /// @throws std::bad_alloc when a container or string grows.
     void store(gl::functions &api, std::uint32_t program);
 
   private:

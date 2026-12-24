@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "manotete/engine/platform/archive.h"
+#include "manotete/engine/platform/zip_reader.h"
+#include "manotete/engine/platform/zip_writer.h"
 
 namespace manotete::engine::platform::archive::detail {
 /// Incremental read and deflate sizes; the archive is streamed, never loaded
@@ -24,12 +26,6 @@ inline constexpr std::uint32_t eocd_signature = 0x06054b50;
 inline constexpr std::size_t eocd_length = 22;
 inline constexpr std::size_t local_header_length = 30;
 inline constexpr std::size_t central_header_length = 46;
-
-/// Reads a supported ZIP archive and accumulates every entry in memory.
-bool read_zip(const std::string &path, std::vector<entry> &entries);
-
-/// Writes the entries as a ZIP archive; ZIP64 is unsupported by this format.
-bool write_zip(const std::string &path, const std::vector<entry> &entries);
 } // namespace manotete::engine::platform::archive::detail
 
 #endif // MANOTETE_ENGINE_PLATFORM_ARCHIVE_FORMAT_H

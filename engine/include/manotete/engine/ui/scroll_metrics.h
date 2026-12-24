@@ -46,8 +46,8 @@ struct scroll_metrics {
     float range = 0.0F;
 };
 
-/// Whether a `view` showing `content_height` dp of content overflows and so
-/// needs to scroll.
+/// @param content_height Content height in dp.
+/// @return True when `view` overflows and must scroll.
 bool scrolls(const rect &view, float content_height);
 
 /// The gutter a view reserves on its right for its scrollbar: `scroll_gutter`
@@ -55,8 +55,7 @@ bool scrolls(const rect &view, float content_height);
 /// its full width and one that scrolls keeps its text clear of the bar.
 float scroll_gutter_for(const rect &view, float content_height);
 
-/// The width a scrolling view's content may paint into: the view minus its
-/// gutter, never below zero.
+/// @return View width minus the gutter, never below zero.
 float scroll_content_width(const rect &view, float content_height);
 
 /// Computes the scrollbar of a `view` showing `content_height` dp of content.
@@ -66,6 +65,7 @@ scroll_metrics scroll_metrics_for(const rect &view, float content_height);
 /// narrow band it always had while a finger gets `scrollbar_touch_width`,
 /// because the drawn thumb is a few dp wide and a fingertip lands beside it
 /// more often than on it.
+/// @param touch Whether to use the wider finger hit band.
 rect scrollbar_hit_rect(const scroll_metrics &metrics, bool touch);
 
 /// The scroll offset whose thumb top edge sits at `bar_top`. A drag hands in
@@ -73,7 +73,6 @@ rect scrollbar_hit_rect(const scroll_metrics &metrics, bool touch);
 /// the finger from wherever it was grabbed.
 float scroll_metrics_drag_target(const scroll_metrics &metrics, float bar_top);
 
-/// The thumb's top edge for a view scrolled to `offset`.
 float scroll_metrics_bar_y(const scroll_metrics &metrics, float offset);
 
 /// What a scrollbar paints with: where its region is scrolled to, how faint it
@@ -91,8 +90,11 @@ struct scrollbar_paint {
 /// and colors so a generic scroll region and the text area's own bar never
 /// drift apart; `paint` carries the offset, the fade and the eased hover and
 /// drag shares that pick the thumb color.
-void paint_scrollbar(draw_list &draw, const scroll_metrics &metrics,
-                     const scrollbar_paint &paint);
+class scrollbar_painter {
+  public:
+    static void paint_scrollbar(draw_list &draw, const scroll_metrics &metrics,
+                                const scrollbar_paint &paint);
+};
 } // namespace manotete::engine::ui::widget_detail
 
 #endif // MANOTETE_ENGINE_UI_SCROLL_METRICS_H

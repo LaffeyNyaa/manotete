@@ -11,11 +11,12 @@
 
 #include "manotete/engine/core/background_task_set.h"
 #include "manotete/engine/media/audio.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/play/voice_rules.h"
 #include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
@@ -27,7 +28,13 @@ constexpr char preview_voice_owner = 0;
 /// The decoders of `state`, created on first use and destroyed with it, so
 /// closing the editor joins whatever still decodes instead of leaving the
 /// thread detached.
-engine::core::background_task_set &voice_decoders(script_state &state) {
+struct script_edit_voice_preview_local {
+    static engine::core::background_task_set &
+    voice_decoders(script_state &state);
+};
+
+engine::core::background_task_set &
+script_edit_voice_preview_local::voice_decoders(script_state &state) {
     if (state.voice_decoders == nullptr) {
         state.voice_decoders =
             std::make_shared<engine::core::background_task_set>();
@@ -46,12 +53,17 @@ struct preview_voice_job {
     bool ok = false;
     std::atomic<bool> done{false};
 };
+} // namespace manotete::game::ui::script_edit
 
-voice_scene scene_of(core::state &game, std::size_t scene_index) {
+namespace manotete::game::ui {
+script_edit::voice_scene
+ui::script_editor_host::scene_of(std::size_t scene_index) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
     voice_scene context;
 
-    const data::script_document *script = current_script(game);
-    const data::map *map = bound_map(game);
+    const data::script_document *script = game.script_ui().current_script();
+    const data::map *map = game.script_ui().bound_map();
 
     if (script == nullptr || map == nullptr ||
         scene_index >= script->scenes.size()) {
@@ -73,45 +85,56 @@ voice_scene scene_of(core::state &game, std::size_t scene_index) {
 
     return context;
 }
+} // namespace manotete::game::ui
 
-std::uint64_t request_voice_preview(core::state &game, script_state &state,
-                                    const std::string &relative,
-                                    const voice_scene &scene) {
-    voice_decoders(state).reap();
+namespace manotete::game::ui::script_edit {
 
-    if (relative.empty() || game.audio == nullptr || game.data == nullptr) {
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+std::uint64_t ui::script_editor_host::request_voice_preview(
+    script_state &state, const std::string &relative,
+    const script_edit::voice_scene &scene) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+    script_edit_voice_preview_local::voice_decoders(state).reap();
+
+    if (relative.empty() || game.audio() == nullptr || game.data() == nullptr) {
         return 0;
     }
 
     auto job = std::make_shared<preview_voice_job>();
-    job->path = game.data->path(relative);
+    job->path = game.data()->path(relative);
 
-    const bool started = voice_decoders(state).start([job] {
-        try {
-            job->clip = engine::media::decode(job->path);
-            job->ok = job->clip.sample_rate > 0 && !job->clip.samples.empty();
-        } catch (const std::exception &) {
-            job->ok = false;
-        } catch (...) {
-            job->ok = false;
-        }
+    const bool started =
+        script_edit_voice_preview_local::voice_decoders(state).start([job] {
+            try {
+                job->clip = engine::media::decode(job->path);
 
-        job->done.store(true, std::memory_order_release);
-    });
+                job->ok =
+                    job->clip.sample_rate > 0 && !job->clip.samples.empty();
+            } catch (const std::exception &) {
+                job->ok = false;
+            } catch (...) {
+                job->ok = false;
+            }
+
+            job->done.store(true, std::memory_order_release);
+        });
 
     if (!started) {
         job->ok = false;
         job->done.store(true, std::memory_order_release);
     }
 
-    game.audio->stop_voices(&preview_voice_owner);
+    game.audio()->stop_voices(&preview_voice_owner);
 
     const std::uint64_t context = play::pack_voice_context(
         {.scene = scene.index, .indoor_echo = scene.indoor_echo});
 
     const engine::media::voice_listener listener = {.context = context};
 
-    game.audio->set_listener(listener);
+    game.audio()->set_listener(listener);
 
     state.voice_source_scene = scene.index;
 
@@ -123,9 +146,18 @@ std::uint64_t request_voice_preview(core::state &game, script_state &state,
 
     return state.voice_token;
 }
+} // namespace manotete::game::ui
 
-void update_voice_preview(core::state &game, script_state &state, float delta) {
-    voice_decoders(state).reap();
+namespace manotete::game::ui::script_edit {
+
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+void ui::script_editor_host::update_voice_preview(script_state &state,
+                                                  float delta) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+    script_edit_voice_preview_local::voice_decoders(state).reap();
 
     if (state.export_mode) {
         if (state.voice_mode != voice_preview_mode::Line ||
@@ -156,7 +188,7 @@ void update_voice_preview(core::state &game, script_state &state, float delta) {
         state.voice_job.reset();
         state.voice_pending = false;
 
-        if (job->ok && game.audio != nullptr) {
+        if (job->ok && game.audio() != nullptr) {
             const std::uint64_t source_context = play::pack_voice_context(
                 {.scene = state.voice_source_scene, .indoor_echo = false});
 
@@ -164,7 +196,7 @@ void update_voice_preview(core::state &game, script_state &state, float delta) {
                 .context = source_context,
             };
 
-            game.audio->append_voice(
+            game.audio()->append_voice(
                 preview_speaker, static_cast<std::uint32_t>(state.voice_token),
                 job->clip, source, true, &preview_voice_owner);
 
@@ -197,9 +229,17 @@ void update_voice_preview(core::state &game, script_state &state, float delta) {
         state.voice_mode = voice_preview_mode::None;
     }
 }
+} // namespace manotete::game::ui
 
-void stop_voice_preview(core::state &game, script_state &state) {
-    voice_decoders(state).reap();
+namespace manotete::game::ui::script_edit {
+
+} // namespace manotete::game::ui::script_edit
+
+namespace manotete::game::ui {
+void ui::script_editor_host::stop_voice_preview(script_state &state) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_edit;
+    script_edit_voice_preview_local::voice_decoders(state).reap();
 
     state.voice_job.reset();
     state.voice_pending = false;
@@ -208,8 +248,11 @@ void stop_voice_preview(core::state &game, script_state &state) {
     state.voice_remaining = 0.0F;
     state.voice_source_scene = std::nullopt;
 
-    if (game.audio != nullptr && !state.export_mode) {
-        game.audio->stop_voices(&preview_voice_owner);
+    if (game.audio() != nullptr && !state.export_mode) {
+        game.audio()->stop_voices(&preview_voice_owner);
     }
 }
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui::script_edit {
 } // namespace manotete::game::ui::script_edit

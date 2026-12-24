@@ -15,6 +15,14 @@
 
 namespace manotete::game::play {
 namespace {
+struct room_history_io {
+    static bool append_merged_line(history_line &line, std::string_view text);
+    static void bump_history_revision(room &target);
+    static void push_history_entry(room &target, history_line entry);
+};
+} // namespace
+
+namespace {
 /// Memory-only cap on the local history panel: it trims only the oldest
 /// lines and is never synced whole, so it may run wider than what the server
 /// retains; `history_restore_limit` governs the networked restore count.
@@ -45,6 +53,8 @@ constexpr std::string_view replacement_text = "\xEF\xBF\xBD";
 /// with these inside reaches the layout, the locale templates and the recording
 /// all at once, so they are dropped where the text enters the room instead of
 /// at each site.
+/// @param code Exit code reported to the supervisor.
+/// @return True when the operation succeeded; false on refusal or failure.
 bool invisible_code(std::uint32_t code) {
     if (code < 0x20U || (code >= 0x7FU && code <= 0x9FU)) {
         return true;
@@ -57,13 +67,16 @@ bool invisible_code(std::uint32_t code) {
 
 /// Whether a code point separates lines without being a line feed, so it is
 /// folded into one instead of dropping.
+/// @param code Exit code reported to the supervisor.
+/// @return True when the operation succeeded; false on refusal or failure.
 bool break_code(std::uint32_t code) {
     return code == carriage_return || code == 0x2028U || code == 0x2029U;
 }
 
 /// A room seeds itself from the clock only when no caller carried a revision
 /// over, so two unrelated rooms never hand out the same revision.
-void bump_history_revision(room &target) {
+/// @param target Destination selected by the current layout or request.
+void room_history_io::bump_history_revision(room &target) {
     if (target.next_history_revision == 0) {
         target.next_history_revision = static_cast<std::uint64_t>(
             std::chrono::steady_clock::now().time_since_epoch().count());
@@ -74,24 +87,28 @@ void bump_history_revision(room &target) {
 
 /// Appends `text` as a continuation line when the merged body still fits one
 /// wire field; false leaves the caller to start a new entry.
-bool append_merged_line(history_line &last, std::string_view text) {
-    if (last.text.size() + text.size() + 1 >= net::chat_capacity) {
+/// @param line Zero-based line index.
+/// @param text Borrowed UTF-8 text; must outlive the call.
+/// @return True when the operation succeeded; false on refusal or failure.
+bool room_history_io::append_merged_line(history_line &line,
+                                         std::string_view text) {
+    if (line.text.size() + text.size() + 1 >= net::chat_capacity) {
         return false;
     }
 
-    last.text += '\n';
-    last.text.append(text);
+    line.text += '\n';
+    line.text.append(text);
     return true;
 }
 
-void push_history_entry(room &target, history_line entry) {
+void room_history_io::push_history_entry(room &target, history_line entry) {
     if (target.history.size() >= history_limit) {
         target.history.erase(target.history.begin());
     }
 
     target.history.push_back(std::move(entry));
 
-    bump_history_revision(target);
+    room_history_io::bump_history_revision(target);
 }
 } // namespace
 
@@ -185,8 +202,9 @@ std::string player_name_of(const player &target) {
     return sanitize_room_text(target.character.name);
 }
 
-void append_history(room &target, const player &speaker, std::string_view text,
-                    bool distant, std::uint32_t utterance, bool preset_voiced) {
+void room::append_history(room &target, const player &speaker,
+                          std::string_view text, bool distant,
+                          std::uint32_t utterance, bool preset_voiced) {
     if (text.empty()) {
         return;
     }
@@ -198,13 +216,13 @@ void append_history(room &target, const player &speaker, std::string_view text,
 
         if (last.speaker == speaker.info.id && last.distant == distant &&
             last.voiced == voiced && last.preset_voiced == preset_voiced &&
-            append_merged_line(last, text)) {
+            room_history_io::append_merged_line(last, text)) {
             if (voiced) {
                 last.utterances.push_back(utterance);
                 last.utterance_texts.emplace_back(text);
             }
 
-            bump_history_revision(target);
+            room_history_io::bump_history_revision(target);
             return;
         }
     }
@@ -227,10 +245,10 @@ void append_history(room &target, const player &speaker, std::string_view text,
 
     // The shared push, so a live utterance is trimmed by the same limit as a
     // restored one instead of growing the panel without bound.
-    push_history_entry(target, std::move(entry));
+    room_history_io::push_history_entry(target, std::move(entry));
 }
 
-void handle_broadcast(room &target, std::string_view text) {
+void room::handle_broadcast(room &target, std::string_view text) {
     std::string utterance = sanitize_room_text(text);
 
     if (utterance.empty()) {
@@ -256,10 +274,10 @@ void handle_broadcast(room &target, std::string_view text) {
 
     entry.id = target.history_next_id++;
     entry.text = std::move(utterance);
-    push_history_entry(target, std::move(entry));
+    room_history_io::push_history_entry(target, std::move(entry));
 }
 
-void apply_script_line(room &target, const script_line &line) {
+void room::apply_script_line(room &target, const script_line &line) {
     const std::string utterance = sanitize_room_text(line.text);
     const std::string speaker = sanitize_room_text(line.name);
 
@@ -295,11 +313,11 @@ void apply_script_line(room &target, const script_line &line) {
         entry.utterance_texts.push_back(utterance);
     }
 
-    push_history_entry(target, std::move(entry));
+    room_history_io::push_history_entry(target, std::move(entry));
 }
 
-void restore_history(room &target, const net::message_history_line *lines,
-                     std::size_t count) {
+void room::restore_history(room &target, const net::message_history_line *lines,
+                           std::size_t count) {
     bool changed = false;
     bool pushed = false;
 
@@ -321,7 +339,8 @@ void restore_history(room &target, const net::message_history_line *lines,
 
             if (last.name == name && last.bot == (line.bot != 0) &&
                 last.voiced == voiced && last.preset_voiced == preset_voiced &&
-                last.utterances.empty() && append_merged_line(last, text)) {
+                last.utterances.empty() &&
+                room_history_io::append_merged_line(last, text)) {
                 changed = true;
                 continue;
             }
@@ -336,13 +355,13 @@ void restore_history(room &target, const net::message_history_line *lines,
         entry.voiced = voiced;
         entry.preset_voiced = preset_voiced;
 
-        push_history_entry(target, std::move(entry));
+        room_history_io::push_history_entry(target, std::move(entry));
         changed = true;
         pushed = true;
     }
 
     if (changed && !pushed) {
-        bump_history_revision(target);
+        room_history_io::bump_history_revision(target);
     }
 }
 } // namespace manotete::game::play

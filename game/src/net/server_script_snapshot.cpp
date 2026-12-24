@@ -15,6 +15,7 @@
 #include <vector>
 
 #include <nlohmann/json.hpp>
+#include <scope_guard.hpp>
 
 #include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/sha256.h"
@@ -30,48 +31,15 @@
 namespace manotete::game::net {
 namespace {
 constexpr std::string_view snapshot_manifest_name = "snapshot.json";
-
 constexpr std::string_view snapshot_data_prefix = "data/";
-
 constexpr int snapshot_manifest_version = 1;
-
-/// The manifest holds two tiny JSON fields, so its own bound stops a crafted
-/// archive from turning the header into a second bulk payload.
 constexpr std::size_t snapshot_manifest_bytes = 64ULL * 1024ULL;
-
-/// The ZIP end record is a 22-byte header plus a 16-bit-bounded comment, so
-/// the preflight never reads more than this tail of the archive.
 constexpr std::size_t snapshot_eocd_search_bytes = 22U + 65535U;
-
 constexpr std::size_t snapshot_max_entries = 4096;
-
 constexpr std::uint64_t snapshot_max_total_bytes = 256ULL * 1024ULL * 1024ULL;
-
-/// One archive member's path below `data/` and the bytes read for it.
 struct snapshot_member {
     std::string rel;
     const std::vector<std::uint8_t> *bytes = nullptr;
-};
-
-/// Removes the extraction root a snapshot job created unless the job hands its
-/// result on, so an early validation failure leaves nothing behind on disk.
-struct snapshot_root_guard {
-    std::string path;
-    bool keep = false;
-
-    explicit snapshot_root_guard(std::string path_in)
-        : path(std::move(path_in)) {}
-
-    snapshot_root_guard(const snapshot_root_guard &) = delete;
-    snapshot_root_guard &operator=(const snapshot_root_guard &) = delete;
-    snapshot_root_guard(snapshot_root_guard &&) = delete;
-    snapshot_root_guard &operator=(snapshot_root_guard &&) = delete;
-
-    ~snapshot_root_guard() {
-        if (!keep) {
-            engine::platform::file::remove_tree_quiet(path);
-        }
-    }
 };
 
 std::uint16_t le16(std::span<const std::uint8_t> bytes, std::size_t offset) {
@@ -82,51 +50,9 @@ std::uint32_t le32(std::span<const std::uint8_t> bytes, std::size_t offset) {
     return engine::core::get_u32_le(bytes.subspan(offset).data());
 }
 
-bool snapshot_manifest_id(const std::vector<std::uint8_t> &bytes,
-                          std::string &script_id) {
-    try {
-        const nlohmann::json document =
-            nlohmann::json::parse(bytes.begin(), bytes.end());
-
-        if (!document.is_object()) {
-            return false;
-        }
-
-        const auto version = document.find("version");
-
-        if (version == document.end() || !version->is_number_integer() ||
-            version->get<int>() != snapshot_manifest_version) {
-            return false;
-        }
-
-        const auto id = document.find("script_id");
-
-        if (id == document.end() || !id->is_string()) {
-            return false;
-        }
-
-        const std::string value = id->get<std::string>();
-        const std::string_view text{value};
-
-        if (text.empty() || text == "." || text == ".." ||
-            text.find_first_of("/\\:") != std::string_view::npos) {
-            return false;
-        }
-
-        script_id = value;
-        return true;
-    } catch (const std::exception &) {
-        return false;
-    }
-}
-
-/// The archive reader can inflate up to its own 2 GiB ceiling, far above what
-/// any room snapshot may carry. Declared sizes are judged from the central
-/// directory first so a crafted upload is refused before it is inflated; an
-/// unreadable directory is left for the reader, which reports it as invalid.
 bool snapshot_archive_exceeds_bounds(const std::string &path) {
     const std::optional<std::size_t> file_size =
-        engine::platform::file::size(path);
+        engine::platform::file::file_io::size(path);
 
     if (!file_size || *file_size < 22) {
         return false;
@@ -137,7 +63,7 @@ bool snapshot_archive_exceeds_bounds(const std::string &path) {
 
     std::vector<std::uint8_t> tail(window);
 
-    if (!engine::platform::file::read_range(
+    if (!engine::platform::file::file_io::read_range(
             path, static_cast<std::uint64_t>(*file_size) - window, tail.data(),
             tail.size())) {
         return false;
@@ -215,8 +141,6 @@ bool snapshot_archive_exceeds_bounds(const std::string &path) {
     return false;
 }
 
-/// The archive members a validated upload carries: the manifest's script id
-/// and the data files whose bytes the extraction writes.
 struct snapshot_archive_scan {
     std::vector<engine::platform::archive::entry> entries;
     std::vector<snapshot_member> data_files;
@@ -246,96 +170,14 @@ take_snapshot_manifest(const engine::platform::archive::entry &entry,
     return script_error::None;
 }
 
-script_error take_snapshot_data(const engine::platform::archive::entry &entry,
-                                std::unordered_set<std::string> &seen,
-                                std::vector<snapshot_member> &data_files,
-                                std::uint64_t &total_bytes) {
-    if (!entry.name.starts_with(snapshot_data_prefix)) {
-        return script_error::SnapshotInvalid;
-    }
-
-    const std::string_view rel_view =
-        std::string_view{entry.name}.substr(snapshot_data_prefix.size());
-
-    if (rel_view.empty() || rel_view.find('\\') != std::string_view::npos) {
-        return script_error::SnapshotInvalid;
-    }
-
-    const std::string rel{rel_view};
-
-    if (!engine::platform::archive::safe_relative(rel) ||
-        !seen.insert(rel).second) {
-        return script_error::SnapshotInvalid;
-    }
-
-    if (entry.bytes.empty()) {
-        return script_error::SnapshotInvalid;
-    }
-
-    if (static_cast<std::uint64_t>(entry.bytes.size()) > max_offer_bytes) {
-        return script_error::SnapshotTooLarge;
-    }
-
-    total_bytes += entry.bytes.size();
-
-    if (total_bytes > snapshot_max_total_bytes) {
-        return script_error::SnapshotTooLarge;
-    }
-
-    data_files.push_back({.rel = rel, .bytes = &entry.bytes});
-    return script_error::None;
-}
-
-script_error scan_snapshot_archive(const script_snapshot_job &job,
-                                   snapshot_archive_scan &scan) {
-    if (snapshot_archive_exceeds_bounds(job.archive_path)) {
-        return script_error::SnapshotTooLarge;
-    }
-
-    if (!engine::platform::archive::read(job.archive_path, scan.entries)) {
-        return script_error::SnapshotInvalid;
-    }
-
-    if (scan.entries.size() > snapshot_max_entries) {
-        return script_error::SnapshotTooLarge;
-    }
-
-    std::unordered_set<std::string> seen;
-    std::vector<std::uint8_t> manifest;
-    bool has_manifest = false;
-    std::uint64_t total_bytes = 0;
-
-    for (const engine::platform::archive::entry &entry : scan.entries) {
-        script_error reason = script_error::SnapshotInvalid;
-
-        if (entry.name == snapshot_manifest_name) {
-            reason = take_snapshot_manifest(entry, has_manifest, manifest,
-                                            total_bytes);
-        } else {
-            reason =
-                take_snapshot_data(entry, seen, scan.data_files, total_bytes);
-        }
-
-        if (reason != script_error::None) {
-            return reason;
-        }
-    }
-
-    if (!has_manifest || !snapshot_manifest_id(manifest, scan.script_id)) {
-        return script_error::SnapshotInvalid;
-    }
-
-    return script_error::None;
-}
-
 script_error
 extract_snapshot_files(const script_snapshot_job &job,
                        std::span<const snapshot_member> data_files) {
-    if (engine::platform::file::is_directory(job.root)) {
-        engine::platform::file::remove_tree_quiet(job.root);
+    if (engine::platform::file::file_io::is_directory(job.root)) {
+        engine::platform::file::file_io::remove_tree_quiet(job.root);
     }
 
-    if (!engine::platform::file::make_dir(job.root)) {
+    if (!engine::platform::file::file_io::make_dir(job.root)) {
         return script_error::StorageFailed;
     }
 
@@ -346,12 +188,12 @@ extract_snapshot_files(const script_snapshot_job &job,
         const std::size_t slash = path.find_last_of('/');
 
         if (slash != std::string::npos &&
-            !engine::platform::file::make_dir(path.substr(0, slash))) {
+            !engine::platform::file::file_io::make_dir(path.substr(0, slash))) {
             return script_error::StorageFailed;
         }
 
-        if (!engine::platform::file::write(path, member.bytes->data(),
-                                           member.bytes->size())) {
+        if (!engine::platform::file::file_io::write(path, member.bytes->data(),
+                                                    member.bytes->size())) {
             return script_error::StorageFailed;
         }
     }
@@ -359,80 +201,205 @@ extract_snapshot_files(const script_snapshot_job &job,
     return script_error::None;
 }
 
-script_error load_snapshot_documents(const std::string &root,
-                                     std::shared_ptr<data::store> &store,
-                                     const data::script_document *&document,
-                                     std::uint32_t &lines,
-                                     const std::string &script_id) {
-    try {
-        store = std::make_shared<data::store>(root);
-    } catch (const std::exception &) {
-        return script_error::SnapshotInvalid;
-    }
+struct server_script_snapshot_io {
+    static bool snapshot_manifest_id(const std::vector<std::uint8_t> &bytes,
+                                     std::string &script_id) {
+        try {
+            const nlohmann::json document =
+                nlohmann::json::parse(bytes.begin(), bytes.end());
 
-    for (const data::script_document &candidate : store->scripts()) {
-        if (candidate.id == script_id) {
-            document = &candidate;
-            break;
+            if (!document.is_object()) {
+                return false;
+            }
+
+            const auto version = document.find("version");
+
+            if (version == document.end() || !version->is_number_integer() ||
+                version->get<int>() != snapshot_manifest_version) {
+                return false;
+            }
+
+            const auto id = document.find("script_id");
+
+            if (id == document.end() || !id->is_string()) {
+                return false;
+            }
+
+            const std::string value = id->get<std::string>();
+            const std::string_view text{value};
+
+            if (text.empty() || text == "." || text == ".." ||
+                text.find_first_of("/\\:") != std::string_view::npos) {
+                return false;
+            }
+
+            script_id = value;
+            return true;
+        } catch (const std::exception &) {
+            return false;
         }
     }
 
-    if (document == nullptr) {
-        return script_error::SnapshotInvalid;
-    }
-
-    for (const data::script_scene_entry &scene_entry : document->scenes) {
-        lines += static_cast<std::uint32_t>(scene_entry.lines.size());
-    }
-
-    return lines == 0 ? script_error::SnapshotInvalid : script_error::None;
-}
-
-script_error derive_snapshot_files(const data::store &store,
-                                   const data::script_document &document,
-                                   std::vector<script_publish_file> &files) {
-    files = server_detail::script_asset_files(store, document);
-
-    if (files.empty()) {
-        return script_error::SnapshotInvalid;
-    }
-
-    for (script_publish_file &file : files) {
-        if (file.rel.empty() || file.rel.find('\\') != std::string_view::npos ||
-            !engine::platform::archive::safe_relative(file.rel)) {
+    static script_error
+    take_snapshot_data(const engine::platform::archive::entry &entry,
+                       std::unordered_set<std::string> &seen,
+                       std::vector<snapshot_member> &data_files,
+                       std::uint64_t &total_bytes) {
+        if (!entry.name.starts_with(snapshot_data_prefix)) {
             return script_error::SnapshotInvalid;
         }
 
-        const std::optional<std::size_t> size =
-            engine::platform::file::size(file.path);
+        const std::string_view rel_view =
+            std::string_view{entry.name}.substr(snapshot_data_prefix.size());
 
-        if (!size || *size == 0) {
+        if (rel_view.empty() || rel_view.find('\\') != std::string_view::npos) {
             return script_error::SnapshotInvalid;
         }
 
-        if (static_cast<std::uint64_t>(*size) > max_offer_bytes) {
+        const std::string rel{rel_view};
+
+        if (!engine::platform::archive::archive_io::safe_relative(rel) ||
+            !seen.insert(rel).second) {
+            return script_error::SnapshotInvalid;
+        }
+
+        if (entry.bytes.empty()) {
+            return script_error::SnapshotInvalid;
+        }
+
+        if (static_cast<std::uint64_t>(entry.bytes.size()) > max_offer_bytes) {
             return script_error::SnapshotTooLarge;
         }
 
-        const engine::core::sha256_digest digest =
-            engine::core::sha256_file(file.path);
+        total_bytes += entry.bytes.size();
 
-        std::ranges::copy(digest, file.digest.begin());
+        if (total_bytes > snapshot_max_total_bytes) {
+            return script_error::SnapshotTooLarge;
+        }
 
-        file.size = static_cast<std::uint32_t>(*size);
-        file.ok = true;
+        data_files.push_back({.rel = rel, .bytes = &entry.bytes});
+        return script_error::None;
     }
 
-    return script_error::None;
-}
+    static script_error scan_snapshot_archive(const script_snapshot_job &job,
+                                              snapshot_archive_scan &scan) {
+        if (snapshot_archive_exceeds_bounds(job.archive_path)) {
+            return script_error::SnapshotTooLarge;
+        }
 
-/// Reads one snapshot archive, extracts it into the job's fresh root, loads the
-/// data store from it and derives the files the room has to catalog. Runs on a
-/// worker, so every answer travels back in the result and nothing escapes.
+        if (!engine::platform::archive::archive_io::read(job.archive_path,
+                                                         scan.entries)) {
+            return script_error::SnapshotInvalid;
+        }
+
+        if (scan.entries.size() > snapshot_max_entries) {
+            return script_error::SnapshotTooLarge;
+        }
+
+        std::unordered_set<std::string> seen;
+        std::vector<std::uint8_t> manifest;
+        bool has_manifest = false;
+        std::uint64_t total_bytes = 0;
+
+        for (const engine::platform::archive::entry &entry : scan.entries) {
+            script_error reason = script_error::SnapshotInvalid;
+
+            if (entry.name == snapshot_manifest_name) {
+                reason = take_snapshot_manifest(entry, has_manifest, manifest,
+                                                total_bytes);
+            } else {
+                reason = take_snapshot_data(entry, seen, scan.data_files,
+                                            total_bytes);
+            }
+
+            if (reason != script_error::None) {
+                return reason;
+            }
+        }
+
+        if (!has_manifest || !snapshot_manifest_id(manifest, scan.script_id)) {
+            return script_error::SnapshotInvalid;
+        }
+
+        return script_error::None;
+    }
+
+    static script_error load_snapshot_documents(
+        const std::string &root, std::shared_ptr<data::store> &store,
+        const data::script_document *&document, std::uint32_t &lines,
+        const std::string &script_id) {
+        try {
+            store = std::make_shared<data::store>(root);
+        } catch (const std::exception &) {
+            return script_error::SnapshotInvalid;
+        }
+
+        for (const data::script_document &candidate : store->scripts()) {
+            if (candidate.id == script_id) {
+                document = &candidate;
+                break;
+            }
+        }
+
+        if (document == nullptr) {
+            return script_error::SnapshotInvalid;
+        }
+
+        for (const data::script_scene_entry &scene_entry : document->scenes) {
+            lines += static_cast<std::uint32_t>(scene_entry.lines.size());
+        }
+
+        return lines == 0 ? script_error::SnapshotInvalid : script_error::None;
+    }
+
+    static script_error
+    derive_snapshot_files(const data::store &store,
+                          const data::script_document &document,
+                          std::vector<script_publish_file> &files) {
+        files = server_detail::script_asset_files(store, document);
+
+        if (files.empty()) {
+            return script_error::SnapshotInvalid;
+        }
+
+        for (script_publish_file &file : files) {
+            if (file.rel.empty() ||
+                file.rel.find('\\') != std::string_view::npos ||
+                !engine::platform::archive::archive_io::safe_relative(
+                    file.rel)) {
+                return script_error::SnapshotInvalid;
+            }
+
+            const std::optional<std::size_t> size =
+                engine::platform::file::file_io::size(file.path);
+
+            if (!size || *size == 0) {
+                return script_error::SnapshotInvalid;
+            }
+
+            if (static_cast<std::uint64_t>(*size) > max_offer_bytes) {
+                return script_error::SnapshotTooLarge;
+            }
+
+            const engine::core::sha256_digest digest =
+                engine::core::sha256::sha256_file(file.path);
+
+            std::ranges::copy(digest, file.digest.begin());
+
+            file.size = static_cast<std::uint32_t>(*size);
+            file.ok = true;
+        }
+
+        return script_error::None;
+    }
+};
+
 script_snapshot_result run_snapshot_job_impl(const script_snapshot_job &job) {
     script_snapshot_result result;
 
-    snapshot_root_guard root_guard{job.root};
+    // The extraction root is removed unless the job hands its result on.
+    auto root_guard = sg::make_scope_guard(
+        [&] { engine::platform::file::file_io::remove_tree_quiet(job.root); });
 
     result.name = job.name;
     result.generation = job.generation;
@@ -442,7 +409,8 @@ script_snapshot_result run_snapshot_job_impl(const script_snapshot_job &job) {
     try {
         snapshot_archive_scan scan;
 
-        script_error reason = scan_snapshot_archive(job, scan);
+        script_error reason =
+            server_script_snapshot_io::scan_snapshot_archive(job, scan);
 
         if (reason == script_error::None) {
             reason = extract_snapshot_files(job, scan.data_files);
@@ -453,14 +421,15 @@ script_snapshot_result run_snapshot_job_impl(const script_snapshot_job &job) {
         std::uint32_t lines = 0;
 
         if (reason == script_error::None) {
-            reason = load_snapshot_documents(job.root, store, document, lines,
-                                             scan.script_id);
+            reason = server_script_snapshot_io::load_snapshot_documents(
+                job.root, store, document, lines, scan.script_id);
         }
 
         std::vector<script_publish_file> files;
 
         if (reason == script_error::None) {
-            reason = derive_snapshot_files(*store, *document, files);
+            reason = server_script_snapshot_io::derive_snapshot_files(
+                *store, *document, files);
         }
 
         if (reason != script_error::None) {
@@ -484,10 +453,10 @@ script_snapshot_result run_snapshot_job_impl(const script_snapshot_job &job) {
     if (result.reason != script_error::None) {
         result.store.reset();
         result.files.clear();
-        engine::platform::file::remove_tree_quiet(job.root);
+        engine::platform::file::file_io::remove_tree_quiet(job.root);
     }
 
-    root_guard.keep = true;
+    root_guard.dismiss();
 
     return result;
 }

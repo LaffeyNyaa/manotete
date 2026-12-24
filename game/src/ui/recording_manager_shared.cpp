@@ -12,6 +12,7 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/recording/definition.h"
 #include "manotete/game/recording/library.h"
+#include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
@@ -67,7 +68,7 @@ struct wall_clocks {
 };
 } // namespace
 
-column_boxes column_layout(const engine::ui::frame_state &frame) {
+column_boxes column_layout(const engine::ui::frame &frame) {
     const engine::ui::rect area = page_area(frame);
 
     const float top = area.y + header_height + header_gap;
@@ -108,8 +109,9 @@ column_boxes column_layout(const engine::ui::frame_state &frame) {
     };
 }
 
-void clamp_selection(core::state &game, recording_manager_state &state) {
-    const std::size_t count = game.recordings->entries().size();
+void ui::lobby_host::clamp_selection(recording_manager_state &state) const {
+    core::game &game = owner();
+    const std::size_t count = game.recordings().library()->entries().size();
 
     if (count == 0) {
         state.selected = 0;
@@ -121,15 +123,15 @@ void clamp_selection(core::state &game, recording_manager_state &state) {
     }
 }
 
-void reset_scroll(engine::ui::frame_state &frame,
-                  recording_manager_state &state) {
-    engine::ui::scroll_reset(frame, engine::ui::widget_key("recording-list"));
+void recording_manager_shared_helpers::reset_scroll(
+    engine::ui::frame &frame, recording_manager_state &state) {
+    frame.scrolling().scroll_reset(engine::ui::widget_key("recording-list"));
     state.list_scroll = 0.0F;
 }
 
-void reveal_selection(engine::ui::frame_state &frame,
-                      recording_manager_state &state,
-                      const engine::ui::rect &viewport, float content_height) {
+void recording_manager_shared_helpers::reveal_selection(
+    engine::ui::frame &frame, recording_manager_state &state,
+    const engine::ui::rect &viewport, float content_height) {
     const float step = list_row_height + list_row_gap;
 
     // The helper expects the row in drawing coordinates, i.e. with the offset
@@ -143,8 +145,8 @@ void reveal_selection(engine::ui::frame_state &frame,
         .h = list_row_height,
     };
 
-    engine::ui::scroll_reveal(frame, engine::ui::widget_key("recording-list"),
-                              viewport, content_height, item);
+    frame.scrolling().scroll_reveal(engine::ui::widget_key("recording-list"),
+                                    viewport, content_height, item);
 }
 
 std::string wall_clock(std::int64_t epoch_ms) {
@@ -156,6 +158,7 @@ std::string thumbnail_path(const recording::recording_info &entry) {
         return {};
     }
 
-    return recording::asset_path(entry.directory, entry.meta.thumbnail);
+    return recording::definition::asset_path(entry.directory,
+                                             entry.meta.thumbnail);
 }
 } // namespace manotete::game::ui

@@ -27,34 +27,40 @@ text_style measure_style(int size) {
     return style;
 }
 
-std::string_view elided(frame_state &frame, std::string_view text, int size,
-                        float width, std::string &out) {
-    frame.text->elide(text, measure_style(size), width, out);
+std::string_view play_shared_helpers::elided(frame &frame,
+                                             std::string_view text, int size,
+                                             float width, std::string &out) {
+    frame.surfaces().text().elide(text, measure_style(size), width, out);
     return out;
 }
 
-void scroll_reset_when_hidden(frame_state &frame, const fade &value, bool open,
-                              widget_id id) {
+void play_shared_helpers::scroll_reset_when_hidden(frame &frame,
+                                                   const fade &value, bool open,
+                                                   widget_id id) {
     if (!open && !value.visible()) {
-        engine::ui::scroll_reset(frame, id);
+        frame.scrolling().scroll_reset(id);
     }
 }
 
-void draw_pane_face(frame_state &frame, const rect &pane, float opacity) {
+void play_shared_helpers::draw_pane_face(frame &frame, const rect &pane,
+                                         float opacity) {
     const engine::ui::corners radius =
         engine::ui::uniform_corners(engine::ui::theme::card_radius);
 
-    frame.draw->fill_rounded(
+    frame.surfaces().draw().fill_rounded(
         pane, engine::ui::theme::control.scaled_alpha(opacity), radius);
 
-    frame.draw->stroke(pane, engine::ui::theme::border.scaled_alpha(opacity),
-                       radius, engine::ui::theme::stroke);
+    frame.surfaces().draw().stroke(
+        pane, engine::ui::theme::border.scaled_alpha(opacity), radius,
+        engine::ui::theme::stroke);
 }
 
-bool draw_row_face(frame_state &frame, const widget_id &id, const rect &box,
-                   bool enabled, bool selected, float opacity) {
-    return list_row(frame, id, box, {.selected = selected, .enabled = enabled},
-                    opacity)
+bool play_shared_helpers::draw_row_face(frame &frame, const widget_id &id,
+                                        const rect &box, bool enabled,
+                                        bool selected, float opacity) {
+    return list_row_helpers::list_row(
+               frame, id, box, {.selected = selected, .enabled = enabled},
+               opacity)
         .pressed;
 }
 
@@ -72,15 +78,15 @@ float bots_appear_alpha(float age) {
     return std::min(1.0F, age / bots_appear_fade_seconds);
 }
 
-bool play_chat_blocked(const play_state &state) {
+bool play_chat_blocked(const play_view &state) {
     return play::any_play_layer_open(state);
 }
 
-bool play_layers_visible(const play_state &state) {
+bool play_layers_visible(const play_view &state) {
     return play::any_play_layer_visible(state);
 }
 
-bool play_menu_open(const play_state &state) {
+bool play_menu_open(const play_view &state) {
     return play::any_play_layer_open(state, play::play_layer_kind::Menu);
 }
 

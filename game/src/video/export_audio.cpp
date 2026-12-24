@@ -56,6 +56,10 @@ struct soundtrack_mixer {
 
 /// Decodes the line's voice and switches the looping music track when the line
 /// asks for another one.
+/// @param mixer Mixer holding the live channel gains.
+/// @param plan Precomputed measurements reused by layout.
+/// @param index Zero-based index into the surrounding list.
+/// @throws std::runtime_error when the operation rejects its input or fails.
 void start_line(soundtrack_mixer &mixer, const export_plan &plan,
                 std::size_t index) {
     const export_line &line = plan.lines.at(index);
@@ -96,9 +100,8 @@ void start_line(soundtrack_mixer &mixer, const export_plan &plan,
 
         if (!mixer.music_path.empty()) {
             try {
-                mixer.music_clip =
-                    engine::media::audio_detail::decode_music_stereo(
-                        mixer.music_path, export_audio_rate);
+                mixer.music_clip = engine::media::audio_detail::audio_codec::
+                    decode_music_stereo(mixer.music_path, export_audio_rate);
             } catch (const std::exception &) {
                 throw std::runtime_error("cannot decode music: " +
                                          mixer.music_path);
@@ -113,6 +116,10 @@ void start_line(soundtrack_mixer &mixer, const export_plan &plan,
 }
 
 /// Adds the current voice's interpolated sample to the frame's levels.
+/// @param mixer Mixer holding the live channel gains.
+/// @param gains Read-only engine::media::voice_gains borrowed for the call.
+/// @param reverb Borrowed engine::media::voice_reverb supplied by the caller.
+/// @param levels Borrowed engine::media::stereo_frame supplied by the caller.
 void mix_voice_frame(soundtrack_mixer &mixer,
                      const engine::media::voice_gains &gains,
                      engine::media::voice_reverb &reverb,
@@ -150,6 +157,8 @@ void mix_voice_frame(soundtrack_mixer &mixer,
 }
 
 /// Adds the looping music track's frame to the levels.
+/// @param mixer Mixer holding the live channel gains.
+/// @param levels Borrowed engine::media::stereo_frame supplied by the caller.
 void mix_music_frame(soundtrack_mixer &mixer,
                      engine::media::stereo_frame &levels) {
     if (!mixer.music_active) {
@@ -173,6 +182,10 @@ void mix_music_frame(soundtrack_mixer &mixer,
 }
 
 /// Clamps and converts one block of stereo float to pcm16 for writing.
+/// @param mix Read-only std::vector<float> borrowed for the call.
+/// @param pcm Caller-owned PCM buffer filled by the call.
+/// @param block_samples Count or index used by block samples.
+/// @throws std::bad_alloc when allocating state or buffers.
 void quantize_block(const std::vector<float> &mix,
                     std::vector<std::int16_t> &pcm, std::size_t block_samples) {
     for (std::size_t index = 0; index < block_samples; ++index) {
@@ -201,6 +214,15 @@ void write_block(std::ofstream &output, const std::vector<std::int16_t> &pcm,
 
 /// Streams block by block so a long script never keeps a whole soundtrack in
 /// memory, and reports progress after each block.
+/// @param plan Precomputed measurements reused by layout.
+/// @param timeline Read-only export_timeline borrowed for the call.
+/// @param output Borrowed std::ofstream supplied by the caller.
+/// @param write_failed True to enable write failed; false to leave it off.
+/// @param progress Borrowed std::atomic<float> supplied by the caller.
+/// @param progress_base Scalar value in progress base, in the units of the
+/// surrounding layout.
+/// @param cancel Read-only std::atomic<bool> borrowed for the call.
+/// @throws std::bad_alloc when allocating state or buffers.
 mix_status mix_soundtrack(const export_plan &plan,
                           const export_timeline &timeline,
                           std::ofstream &output, bool &write_failed,
@@ -279,6 +301,12 @@ mix_status mix_soundtrack(const export_plan &plan,
 
 /// Decodes every voice up front to measure its duration and reports the
 /// decode share of preparation progress; false when cancelled before finishing.
+/// @param plan Precomputed measurements reused by layout.
+/// @param voice_seconds Borrowed std::vector<double> supplied by the caller.
+/// @param result Result value propagated to the caller.
+/// @param cancel Read-only std::atomic<bool> borrowed for the call.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::runtime_error when the operation rejects its input or fails.
 bool measure_voice_durations(const export_plan &plan,
                              std::vector<double> &voice_seconds,
                              audio_result &result,
@@ -396,10 +424,11 @@ void render_export_audio(const export_plan &plan, audio_result &result,
 
         result.timeline = timeline;
 
-        std::ofstream output(engine::platform::file::native_path(plan.pcm_path),
-                             static_cast<std::ios_base::openmode>(
-                                 static_cast<std::uint64_t>(std::ios::binary) |
-                                 static_cast<std::uint64_t>(std::ios::trunc)));
+        std::ofstream output(
+            engine::platform::file::file_io::native_path(plan.pcm_path),
+            static_cast<std::ios_base::openmode>(
+                static_cast<std::uint64_t>(std::ios::binary) |
+                static_cast<std::uint64_t>(std::ios::trunc)));
 
         if (!output) {
             result.write_failed = true;

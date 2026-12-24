@@ -8,6 +8,7 @@
 #include "manotete/engine/core/anim.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/context.h"
+#include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/play/room.h"
@@ -48,6 +49,9 @@ struct subtitle_line {
 /// Formats the localized speaker and line; a line with no speaker, such as a
 /// broadcast, shows as bare text instead of an empty name before the
 /// separator.
+/// @param line Zero-based line index.
+/// @return UTF-8 text produced by the call.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::string format_subtitle(const subtitle_line &line) {
     if (line.name.empty()) {
         return std::string{line.text};
@@ -60,6 +64,8 @@ std::string format_subtitle(const subtitle_line &line) {
 /// The scene a freshly heard utterance came from: the standing group latched
 /// the speaker's scene with the line, and the last history entry still names
 /// the speaker when it left that group already.
+/// @param room Room state providing players, roles and history.
+/// @return The requested value, or nullopt when none is available.
 std::optional<int> dialog_scene(const play::room &room) {
     if (room.shown.active && room.shown.scene.has_value()) {
         return room.shown.scene;
@@ -78,7 +84,8 @@ std::optional<int> dialog_scene(const play::room &room) {
 }
 } // namespace
 
-void reset_menu_subtitle(menu_subtitle &subtitle, std::uint64_t playhead_ms) {
+void menu_background_subtitle_helpers::reset_menu_subtitle(
+    menu_subtitle &subtitle, std::uint64_t playhead_ms) {
     subtitle.state = menu_subtitle::phase::Hidden;
     subtitle.alpha = 0.0F;
     subtitle.shown = false;
@@ -89,8 +96,8 @@ void reset_menu_subtitle(menu_subtitle &subtitle, std::uint64_t playhead_ms) {
     subtitle.floor_ms = playhead_ms;
 }
 
-void advance_menu_subtitle(menu_subtitle &subtitle,
-                           recording::playback &playback, double delta) {
+void menu_background_subtitle_helpers::advance_menu_subtitle(
+    menu_subtitle &subtitle, recording::playback &playback, double delta) {
     const play::room &room = playback.room();
     const std::uint64_t dialog_ms = playback.dialog_time_ms();
 
@@ -174,8 +181,8 @@ std::optional<int> menu_subtitle_scene(const menu_subtitle &subtitle) {
     return subtitle.scene;
 }
 
-void draw_menu_subtitle(engine::ui::frame_state &frame,
-                        const menu_subtitle &subtitle) {
+void menu_background_subtitle_helpers::draw_menu_subtitle(
+    engine::ui::frame &frame, const menu_subtitle &subtitle) {
     if (subtitle.state == menu_subtitle::phase::Hidden ||
         subtitle.alpha <= 0.0F || subtitle.line.empty()) {
         return;
@@ -190,13 +197,13 @@ void draw_menu_subtitle(engine::ui::frame_state &frame,
 
     // Footage fills the window, so the line is measured and anchored against
     // the frame itself.
-    const auto frame_width = static_cast<float>(frame.dp_width);
-    const auto frame_bottom = static_cast<float>(frame.dp_height);
+    const auto frame_width = static_cast<float>(frame.metrics().dp_width());
+    const auto frame_bottom = static_cast<float>(frame.metrics().dp_height());
 
     const float width = frame_width * subtitle_width_share;
 
     const float height =
-        frame.text->measure_height(subtitle.line, style, width);
+        frame.surfaces().text().measure_height(subtitle.line, style, width);
 
     const rect box{
         .x = (frame_width * 0.5F) - (width * 0.5F),
@@ -205,9 +212,11 @@ void draw_menu_subtitle(engine::ui::frame_state &frame,
         .h = height,
     };
 
-    draw_text_shadow(frame, subtitle.line, box, style,
-                     subtitle.alpha * subtitle_shadow_alpha_share);
+    text_shadow_helpers::draw_text_shadow(frame, subtitle.line, box, style,
+                                          subtitle.alpha *
+                                              subtitle_shadow_alpha_share);
 
-    frame.text->draw(*frame.draw, subtitle.line, box, style);
+    frame.surfaces().text().draw(frame.surfaces().draw(), subtitle.line, box,
+                                 style);
 }
 } // namespace manotete::game::ui

@@ -32,67 +32,73 @@ struct decoded_mp3 {
     int rate = 0;
 };
 
-/// Decodes all frames through the platform file layer, which handles non-ASCII
-/// paths on Windows, and hands the bytes to dr_mp3 in memory. Mono frames
-/// mirror their sample into both channels, so the stored layout is always
-/// interleaved stereo.
-decoded_mp3 decode_frames(const std::string &path) {
-    const std::vector<std::uint8_t> data = platform::file::read(path);
+struct mp3_helpers {
+    /// Decodes all frames through the platform file layer, which handles
+    /// non-ASCII paths on Windows, and hands the bytes to dr_mp3 in memory.
+    /// Mono frames mirror their sample into both channels, so the stored layout
+    /// is always interleaved stereo.
+    /// @throws std::runtime_error or std::bad_alloc on failure.
+    static decoded_mp3 decode_frames(const std::string &path) {
+        const std::vector<std::uint8_t> data =
+            platform::file::file_io::read(path);
 
-    if (data.empty()) {
-        throw std::runtime_error("cannot open " + path);
-    }
-
-    drmp3 source{};
-
-    if (drmp3_init_memory(&source, data.data(), data.size(), nullptr) == 0) {
-        throw std::runtime_error("cannot open " + path);
-    }
-
-    const std::unique_ptr<drmp3, drmp3_closer> owner{&source};
-
-    decoded_mp3 result;
-    result.rate = static_cast<int>(source.sampleRate);
-
-    const std::size_t channels = source.channels;
-    const std::size_t right = channels > 1 ? 1U : 0U;
-
-    constexpr std::size_t chunk_frames = 4096U;
-    std::vector<float> chunk(chunk_frames * channels);
-
-    for (;;) {
-        const auto got = static_cast<std::size_t>(
-            drmp3_read_pcm_frames_f32(&source, chunk_frames, chunk.data()));
-
-        if (got == 0) {
-            break;
+        if (data.empty()) {
+            throw std::runtime_error("cannot open " + path);
         }
 
-        for (std::size_t frame = 0; frame < got; ++frame) {
-            const std::size_t base = frame * channels;
-            result.samples.push_back(chunk.at(base));
-            result.samples.push_back(chunk.at(base + right));
+        drmp3 source{};
+
+        if (drmp3_init_memory(&source, data.data(), data.size(), nullptr) ==
+            0) {
+            throw std::runtime_error("cannot open " + path);
         }
 
-        if (got < chunk_frames) {
-            break;
+        const std::unique_ptr<drmp3, drmp3_closer> owner{&source};
+
+        decoded_mp3 result;
+        result.rate = static_cast<int>(source.sampleRate);
+
+        const std::size_t channels = source.channels;
+        const std::size_t right = channels > 1 ? 1U : 0U;
+
+        constexpr std::size_t chunk_frames = 4096U;
+        std::vector<float> chunk(chunk_frames * channels);
+
+        for (;;) {
+            const auto got = static_cast<std::size_t>(
+                drmp3_read_pcm_frames_f32(&source, chunk_frames, chunk.data()));
+
+            if (got == 0) {
+                break;
+            }
+
+            for (std::size_t frame = 0; frame < got; ++frame) {
+                const std::size_t base = frame * channels;
+                result.samples.push_back(chunk.at(base));
+                result.samples.push_back(chunk.at(base + right));
+            }
+
+            if (got < chunk_frames) {
+                break;
+            }
         }
-    }
 
-    if (result.samples.empty() || result.rate <= 0) {
-        throw std::runtime_error("cannot read " + path);
-    }
+        if (result.samples.empty() || result.rate <= 0) {
+            throw std::runtime_error("cannot read " + path);
+        }
 
-    return result;
-}
+        return result;
+    }
+};
 } // namespace
 
 namespace audio_detail {
-std::vector<float> decode_mp3(const std::string &path, int target_rate,
-                              int *out_rate) {
-    decoded_mp3 decoded = decode_frames(path);
+std::vector<float> audio_codec::decode_mp3(const std::string &path,
+                                           int target_rate, int *out_rate) {
+    decoded_mp3 decoded = mp3_helpers::decode_frames(path);
 
-    resample_stereo_to(decoded.samples, decoded.rate, target_rate);
+    audio_detail::audio_codec::resample_stereo_to(decoded.samples, decoded.rate,
+                                                  target_rate);
 
     std::vector<float> samples = downmix_stereo(decoded.samples);
 
@@ -100,26 +106,26 @@ std::vector<float> decode_mp3(const std::string &path, int target_rate,
     return samples;
 }
 
-void stream_mp3_music(const std::shared_ptr<music_ring> &stream,
-                      const std::string &path) {
-    const std::vector<std::uint8_t> data = platform::file::read(path);
+void audio_codec::stream_mp3_music(const std::shared_ptr<music_ring> &stream,
+                                   const std::string &path) {
+    const std::vector<std::uint8_t> data = platform::file::file_io::read(path);
 
     if (data.empty()) {
-        fail_music_stream(stream);
+        audio_codec::fail_music_stream(stream);
         return;
     }
 
     drmp3 source{};
 
     if (drmp3_init_memory(&source, data.data(), data.size(), nullptr) == 0) {
-        fail_music_stream(stream);
+        audio_codec::fail_music_stream(stream);
         return;
     }
 
     const std::unique_ptr<drmp3, drmp3_closer> owner{&source};
 
     if (source.sampleRate == 0 || source.channels == 0) {
-        fail_music_stream(stream);
+        audio_codec::fail_music_stream(stream);
         return;
     }
 
@@ -140,14 +146,14 @@ void stream_mp3_music(const std::shared_ptr<music_ring> &stream,
         if (got == 0U) {
             if (stream->loop.load(std::memory_order_acquire)) {
                 if (drmp3_seek_to_pcm_frame(&source, 0) == 0) {
-                    fail_music_stream(stream);
+                    audio_codec::fail_music_stream(stream);
                     break;
                 }
 
                 continue;
             }
 
-            end_music_stream(stream);
+            audio_codec::end_music_stream(stream);
             break;
         }
 
@@ -161,8 +167,8 @@ void stream_mp3_music(const std::shared_ptr<music_ring> &stream,
                 chunk.at(base + right);
         }
 
-        write = write_music_frames(stream, std::span<const float>{interleaved},
-                                   write);
+        write = audio_codec::write_music_frames(
+            stream, std::span<const float>{interleaved}, write);
 
         if (stream->cancel.load(std::memory_order_acquire)) {
             break;
@@ -171,11 +177,11 @@ void stream_mp3_music(const std::shared_ptr<music_ring> &stream,
 }
 } // namespace audio_detail
 
-stereo_clip decode_mp3_stereo(const std::string &path, int sample_rate) {
-    decoded_mp3 decoded = decode_frames(path);
+stereo_clip audio::decode_mp3_stereo(const std::string &path, int sample_rate) {
+    decoded_mp3 decoded = mp3_helpers::decode_frames(path);
 
-    audio_detail::resample_stereo_to(decoded.samples, decoded.rate,
-                                     sample_rate);
+    audio_detail::audio_codec::resample_stereo_to(decoded.samples, decoded.rate,
+                                                  sample_rate);
 
     stereo_clip result;
     result.samples = std::move(decoded.samples);

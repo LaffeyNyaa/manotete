@@ -15,7 +15,7 @@
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/core/sha256.h"
 #include "manotete/engine/i18n/locale.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/library_character.h"
 #include "manotete/game/net/server.h"
@@ -25,7 +25,7 @@
 
 namespace manotete::game::net {
 namespace {
-/// The wire view of one room role.
+/// @param role Role whose colour and permissions are resolved.
 message_role_entry role_entry_of(const server_role &role) {
     message_role_entry entry{};
 
@@ -48,20 +48,9 @@ message_role_entry role_entry_of(const server_role &role) {
     return entry;
 }
 
-message_roles roles_payload(const server_state &state) {
-    message_roles payload{};
-
-    const std::size_t count = std::min(state.roles.size(), max_roles);
-    payload.count = static_cast<std::uint32_t>(count);
-
-    std::ranges::transform(
-        state.roles | std::views::take(count), payload.roles.begin(),
-        [](const server_role &role) { return role_entry_of(role); });
-
-    return payload;
-}
-
 /// The presence a room-owned role keeps in the map.
+/// @param role Role whose colour and permissions are resolved.
+/// @param scene Scene identifier selecting the displayed scene.
 message_player presence_of(const server_role &role, std::int32_t scene) {
     message_player player{};
     player.id = role.virtual_id;
@@ -81,9 +70,23 @@ message_player presence_of(const server_role &role, std::int32_t scene) {
 
     return player;
 }
+} // namespace
 
-void history_send(server_state &state, std::uint32_t peer_id,
-                  const server_role &role) {
+message_roles server_state::roles_payload() {
+    message_roles payload{};
+
+    const std::size_t count = std::min(roles().size(), max_roles);
+    payload.count = static_cast<std::uint32_t>(count);
+
+    std::ranges::transform(
+        roles() | std::views::take(count), payload.roles.begin(),
+        [](const server_role &role) { return role_entry_of(role); });
+
+    return payload;
+}
+
+void server_state::history_send(std::uint32_t peer_id,
+                                const server_role &role) {
     if (role.history.empty()) {
         return;
     }
@@ -93,7 +96,7 @@ void history_send(server_state &state, std::uint32_t peer_id,
 
     const std::size_t offset = role.history.size() - count;
 
-    std::vector<std::uint8_t> &buffer = state.history_buffer;
+    std::vector<std::uint8_t> &buffer = history_buffer();
 
     buffer.resize(sizeof(message_history) +
                   (count * sizeof(message_history_line)));
@@ -127,13 +130,12 @@ void history_send(server_state &state, std::uint32_t peer_id,
         target.preset_voiced = source.preset_voiced ? 1 : 0;
     }
 
-    state.send_bulk(peer_id, msg::RoleHistory, buffer.data(), buffer.size());
-}
+    send_bulk(peer_id, msg::RoleHistory, buffer.data(), buffer.size());
 } // namespace
 
-const data::character *library_character(const core::state &game,
+const data::character *library_character(const core::game &game,
                                          std::string_view id) {
-    for (const data::character &candidate : game.data->characters()) {
+    for (const data::character &candidate : game.data()->characters()) {
         if (candidate.id == id) {
             return &candidate;
         }
@@ -142,28 +144,28 @@ const data::character *library_character(const core::state &game,
     return nullptr;
 }
 
-std::string character_preview(const core::state &game,
+std::string character_preview(const core::game &game,
                               const data::character &character_data) {
     if (character_data.expressions.empty()) {
         return {};
     }
 
-    return game.data->path(character_data.expressions.front().sprite);
+    return game.data()->path(character_data.expressions.front().sprite);
 }
 
-std::span<const message_player> standing_room(server_state &state) {
-    std::vector<message_player> &room = state.standing_buffer;
+std::span<const message_player> server_state::standing_room() {
+    std::vector<message_player> &room = standing_buffer();
 
     room.clear();
-    room.reserve(state.peers.size() + state.roles.size() + state.bots.size());
+    room.reserve(peers().size() + roles().size() + bots().size());
 
-    for (const server_peer &peer : state.peers) {
+    for (const server_peer &peer : peers()) {
         if (holds_slot(peer) && peer.ingame) {
             room.push_back(peer.info);
         }
     }
 
-    for (const server_role &role : state.roles) {
+    for (const server_role &role : roles()) {
         if (role.unique && role.holder == 0) {
             room.push_back(role.info);
         }
@@ -172,7 +174,7 @@ std::span<const message_player> standing_room(server_state &state) {
     // A computer player holds its place in a group like any other presence:
     // it counts against the cap so a bot and two people already fill a group,
     // and it never carries a follow pointer, so it only ever anchors one.
-    for (const server_bot &bot : state.bots) {
+    for (const server_bot &bot : bots()) {
         if (bot_in_room(bot.status)) {
             room.push_back(bot.info);
         }
@@ -181,14 +183,11 @@ std::span<const message_player> standing_room(server_state &state) {
     return std::span<const message_player>{room};
 }
 
-namespace {
-/// Hands the group `old_anchor` held over to `adopt`. Only a peer carries a
-/// group pointer that can need rewriting: a room-owned presence and a computer
-/// player are built standing on their own and only ever anchor a group, never
-/// follow one.
-void standing_retarget(server_state &state, std::uint32_t departing,
-                       std::uint32_t old_anchor, std::uint32_t adopt,
-                       std::int32_t scene) {
+namespace {}
+
+void server_state::standing_retarget(std::uint32_t departing,
+                                     std::uint32_t old_anchor,
+                                     std::uint32_t adopt, std::int32_t scene) {
     auto retarget = [departing, old_anchor, adopt,
                      scene](message_player &info) {
         if (info.id == departing || info.stand != old_anchor ||
@@ -199,19 +198,18 @@ void standing_retarget(server_state &state, std::uint32_t departing,
         info.stand = play::standing_adopted(info, adopt);
     };
 
-    for (server_peer &peer : state.peers) {
+    for (server_peer &peer : peers()) {
         if (holds_slot(peer) && peer.ingame) {
             retarget(peer.info);
         }
     }
-}
 } // namespace
 
-bool standing_join(server_state &state, server_peer &moving,
-                   const message_player &target) {
-    [[maybe_unused]] const auto standing_snapshot = standing_room(state);
+bool server_state::standing_join(server_peer &moving,
+                                 const message_player &target) {
+    [[maybe_unused]] const auto standing_snapshot = standing_room();
 
-    std::vector<message_player> &room = state.standing_buffer;
+    std::vector<message_player> &room = standing_buffer();
 
     const std::uint32_t target_anchor = play::standing_anchor(target);
 
@@ -221,7 +219,7 @@ bool standing_join(server_state &state, server_peer &moving,
     // takes the role's scene on entry, the scene the whole group shares, so
     // standing it into the snapshot keeps the cap counting the body on its
     // way instead of letting a fourth member slip in meanwhile.
-    if (const server_bot *bot = bot_find(state, target_anchor);
+    if (const server_bot *bot = bot_find(target_anchor);
         bot != nullptr && !bot_in_room(bot->status)) {
         message_player standing{};
         standing.id = bot->player_id;
@@ -242,25 +240,25 @@ bool standing_join(server_state &state, server_peer &moving,
         return true;
     }
 
-    standing_leave(state, moving.info);
+    standing_leave(moving.info);
     moving.info.stand = anchor;
     return true;
 }
 
-void standing_leave(server_state &state, const message_player &departing) {
+void server_state::standing_leave(const message_player &departing) {
     const std::uint32_t adopt =
-        play::standing_leave_anchor(standing_room(state), departing);
+        play::standing_leave_anchor(standing_room(), departing);
 
     if (adopt == 0) {
         return;
     }
 
-    standing_retarget(state, departing.id, play::standing_anchor(departing),
-                      adopt, departing.scene);
+    standing_retarget(departing.id, play::standing_anchor(departing), adopt,
+                      departing.scene);
 }
 
-std::int32_t spawn_scene(const server_state &state) {
-    const data::map *map_data = server_map(state);
+std::int32_t server_state::spawn_scene() const {
+    const data::map *map_data = server_map();
 
     if (map_data != nullptr && map_data->spawn_scene.has_value() &&
         std::cmp_less(*map_data->spawn_scene, map_data->scenes.size()) &&
@@ -271,20 +269,20 @@ std::int32_t spawn_scene(const server_state &state) {
     return 0;
 }
 
-void roles_build(server_state &state, const boot_digests &digests) {
-    const session &session_data = *state.owner;
-    const core::state &game = *session_data.game;
-    const core::lobby_state &lobby = game.lobby;
+void server_state::roles_build(const boot_digests &digests) {
+    const session &session_data = *owner();
+    const core::game &game = *session_data.context().game;
+    const core::lobby_state &lobby = game.lobby().state();
 
-    if (!session_data.host_roles && !lobby.host_roles) {
+    if (!session_data.context().host_roles && !lobby.host_roles) {
         return;
     }
 
-    const std::int32_t spawn = spawn_scene(state);
+    const std::int32_t spawn = spawn_scene();
 
     for (const core::host_role &prepared : lobby.prepared_roles) {
-        if (state.roles.size() >= max_roles ||
-            role_find(state, prepared.character_id) != nullptr) {
+        if (roles().size() >= max_roles ||
+            role_find(prepared.character_id) != nullptr) {
             continue;
         }
 
@@ -311,36 +309,36 @@ void roles_build(server_state &state, const boot_digests &digests) {
             role.has_preview = true;
         }
 
-        role.virtual_id = virtual_role_id_base +
-                          static_cast<std::uint32_t>(state.roles.size());
+        role.virtual_id =
+            virtual_role_id_base + static_cast<std::uint32_t>(roles().size());
 
         role.info = presence_of(role, spawn);
-        state.roles.push_back(std::move(role));
+        roles().push_back(std::move(role));
     }
 
-    state.host_characters = !state.roles.empty();
+    host_characters() = !roles().empty();
 }
 
-void roles_send(server_state &state, std::uint32_t peer_id) {
-    if (state.roles.empty()) {
+void server_state::roles_send(std::uint32_t peer_id) {
+    if (roles().empty()) {
         return;
     }
 
-    const message_roles payload = roles_payload(state);
-    state.send(peer_id, msg::Roles, &payload, sizeof(payload));
+    const message_roles payload = roles_payload();
+    send(peer_id, msg::Roles, &payload, sizeof(payload));
 }
 
-void roles_broadcast(server_state &state) {
-    if (state.roles.empty()) {
+void server_state::roles_broadcast() {
+    if (roles().empty()) {
         return;
     }
 
-    const message_roles payload = roles_payload(state);
-    state.broadcast(msg::Roles, &payload, sizeof(payload), false);
+    const message_roles payload = roles_payload();
+    broadcast(msg::Roles, &payload, sizeof(payload), false);
 }
 
-server_role *role_find(server_state &state, std::string_view character_id) {
-    for (server_role &role : state.roles) {
+server_role *server_state::role_find(std::string_view character_id) {
+    for (server_role &role : roles()) {
         if (role.character_id == character_id) {
             return &role;
         }
@@ -349,8 +347,8 @@ server_role *role_find(server_state &state, std::string_view character_id) {
     return nullptr;
 }
 
-server_role *role_of_peer(server_state &state, std::uint32_t peer_id) {
-    for (server_role &role : state.roles) {
+server_role *server_state::role_of_peer(std::uint32_t peer_id) {
+    for (server_role &role : roles()) {
         if (role.holder == peer_id) {
             return &role;
         }
@@ -359,8 +357,8 @@ server_role *role_of_peer(server_state &state, std::uint32_t peer_id) {
     return nullptr;
 }
 
-server_role *role_of_virtual(server_state &state, std::uint32_t id) {
-    for (server_role &role : state.roles) {
+server_role *server_state::role_of_virtual(std::uint32_t id) {
+    for (server_role &role : roles()) {
         if (role.virtual_id == id) {
             return &role;
         }
@@ -369,7 +367,7 @@ server_role *role_of_virtual(server_state &state, std::uint32_t id) {
     return nullptr;
 }
 
-void roles_hold(server_state &state, server_role &role, server_peer &peer) {
+void server_state::roles_hold(server_role &role, server_peer &peer) {
     if (!role.unique) {
         return;
     }
@@ -380,21 +378,21 @@ void roles_hold(server_state &state, server_role &role, server_peer &peer) {
     // passes to the claiming player: that player enters the room with no group
     // pointer of its own, so it anchors the group it takes over and the
     // members never notice the hand-over beyond the name above the sprite.
-    for (server_peer &other : state.peers) {
+    for (server_peer &other : peers()) {
         if (other.info.stand == role.virtual_id) {
             other.info.stand = peer.id;
         }
     }
 
-    history_send(state, peer.id, role);
+    history_send(peer.id, role);
 }
 
-void roles_release(server_state &state, server_role &role) {
+void server_state::roles_release(server_role &role) {
     if (role.holder == 0) {
         return;
     }
 
-    if (server_peer *peer = peer_find(state, role.holder)) {
+    if (server_peer *peer = peer_find(role.holder)) {
         role.info.scene = peer->info.scene;
         role.info.expression = peer->info.expression;
     }
@@ -403,7 +401,7 @@ void roles_release(server_state &state, server_role &role) {
     // takes the group over as its anchor and the members stay standing
     // together with the character instead of being released by the player's
     // departure.
-    for (server_peer &other : state.peers) {
+    for (server_peer &other : peers()) {
         if (other.info.stand == role.holder) {
             other.info.stand = role.virtual_id;
         }
@@ -413,8 +411,8 @@ void roles_release(server_state &state, server_role &role) {
     role.info.stand = 0;
 }
 
-void roles_mirror(server_state &state, const server_peer &peer) {
-    server_role *role = role_of_peer(state, peer.id);
+void server_state::roles_mirror(const server_peer &peer) {
+    server_role *role = role_of_peer(peer.id);
 
     if (role == nullptr || !role->unique) {
         return;
@@ -424,13 +422,14 @@ void roles_mirror(server_state &state, const server_peer &peer) {
     role->info.expression = peer.info.expression;
 }
 
-void roles_remember(server_state &state, const server_peer &peer,
-                    std::string_view text, bool voiced, bool preset_voiced) {
+void server_state::roles_remember(const server_peer &peer,
+                                  std::string_view text, bool voiced,
+                                  bool preset_voiced) {
     if (text.empty()) {
         return;
     }
 
-    server_role *role = role_of_peer(state, peer.id);
+    server_role *role = role_of_peer(peer.id);
 
     if (role == nullptr || !role->unique) {
         return;
@@ -456,8 +455,8 @@ void roles_remember(server_state &state, const server_peer &peer,
     role->history.push_back(std::move(line));
 }
 
-void roles_fill_room(const server_state &state, message_room_state &room) {
-    for (const server_role &role : state.roles) {
+void server_state::roles_fill_room(message_room_state &room) const {
+    for (const server_role &role : roles()) {
         if (!role.unique || role.holder != 0 || room.count >= max_players) {
             continue;
         }

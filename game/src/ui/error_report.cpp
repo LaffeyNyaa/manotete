@@ -8,8 +8,10 @@
 #include <utility>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/failure_queue.h"
 #include "manotete/engine/platform/file.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
+#include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
@@ -42,14 +44,16 @@ std::string_view failure_message_key(file_operation operation) {
 }
 } // namespace
 
-void show_error(core::state &game, std::string title, std::string message) {
-    if (game.overlays == nullptr) {
-        game.overlays = std::make_unique<overlay_state>();
+void ui::screen_host::show_error(std::string title, std::string message) const {
+    core::game &game = owner();
+
+    if (game.overlays() == nullptr) {
+        game.overlays_slot() = std::make_unique<overlay_state>();
     }
 
-    overlay_state &state = *game.overlays;
+    overlay_state &state = *game.overlays();
 
-    switch (admit_error(game.error_open, state.error.visible(),
+    switch (admit_error(game.dialogs().error_open(), state.error.visible(),
                         state.error_queue.size())) {
     case error_admission::Drop:
         return;
@@ -61,16 +65,17 @@ void show_error(core::state &game, std::string title, std::string message) {
     case error_admission::Show:
         state.error_title = std::move(title);
         state.error_message = std::move(message);
-        game.error_open = true;
+        game.dialogs().set_error_open(true);
         return;
     }
 }
 
-void pump_file_failures(core::state &game) {
+void ui::screen_host::pump_file_failures() const {
+    core::game &game = owner();
+
     while (const std::optional<file_failure> failure =
-               engine::platform::file::take_failure()) {
-        show_error(
-            game,
+               engine::platform::file::failure_queue::take_failure()) {
+        game.screens_ui().show_error(
             std::string(engine::i18n::tr(engine::i18n::key::errFileOperation)),
             format_path(
                 engine::i18n::tr(failure_message_key(failure->operation)),

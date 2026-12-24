@@ -57,6 +57,7 @@ std::runtime_error refusal_error(long status, const std::string &excerpt) {
 
 /// The named member, or null when it is absent; nlohmann's key lookups take
 /// std::string, not a view.
+/// @throws nlohmann::json::exception on failure.
 const nlohmann::json *find_member(const nlohmann::json &object,
                                   std::string_view key) {
     const std::string name{key};
@@ -68,6 +69,7 @@ const nlohmann::json *find_member(const nlohmann::json &object,
     return &object.at(name);
 }
 
+/// @throws nlohmann::json::exception on failure.
 std::optional<std::uint32_t> read_u32(const nlohmann::json &object,
                                       std::string_view key) {
     const nlohmann::json *value = find_member(object, key);
@@ -95,14 +97,106 @@ std::string read_text(const nlohmann::json &object, std::string_view key) {
     return value->get<std::string>();
 }
 
-/// Keeps the earlier count when a later usage object omits a field.
-void assign_count(std::uint32_t &target,
-                  const std::optional<std::uint32_t> value) {
-    if (value.has_value()) {
-        target = *value;
+struct chat_helpers {
+    static void assign_count(std::uint32_t &target,
+                             const std::optional<std::uint32_t> value) {
+        if (value.has_value()) {
+            target = *value;
+        }
     }
-}
 
+    /// Folds one usage object into the running totals; a field the provider
+    /// omits keeps the value already accumulated.
+    /// @throws nlohmann::json::exception on failure.
+    static void apply_usage(const nlohmann::json &usage, chat_usage &out) {
+        chat_helpers::assign_count(out.prompt_tokens,
+                                   read_u32(usage, "prompt_tokens"));
+
+        chat_helpers::assign_count(out.completion_tokens,
+                                   read_u32(usage, "completion_tokens"));
+
+        chat_helpers::assign_count(out.total_tokens,
+                                   read_u32(usage, "total_tokens"));
+
+        std::optional<std::uint32_t> cached = std::nullopt;
+
+        if (usage.contains("prompt_tokens_details") &&
+            usage.at("prompt_tokens_details").is_object()) {
+            cached =
+                read_u32(usage.at("prompt_tokens_details"), "cached_tokens");
+        }
+
+        if (!cached.has_value() && !out.has_cached_tokens) {
+            cached = read_u32(usage, "prompt_cache_hit_tokens");
+        }
+
+        if (cached.has_value()) {
+            out.cached_tokens = *cached;
+            out.has_cached_tokens = true;
+        }
+
+        /// @throws nlohmann::json::exception on failure.
+    }
+
+    static void read_message(const nlohmann::json &choice,
+                             chat_result &result) {
+        const nlohmann::json *message = find_member(choice, "message");
+
+        if (message == nullptr || !message->is_object()) {
+            return;
+        }
+
+        result.content = read_text(*message, "content");
+        result.reasoning = read_reasoning(*message);
+        result.tool_calls = read_tool_calls(*message);
+        /// @throws nlohmann::json::exception on failure.
+    }
+
+    static std::string read_reasoning(const nlohmann::json &message) {
+        const nlohmann::json *content =
+            find_member(message, "reasoning_content");
+
+        if (content != nullptr && content->is_string()) {
+            return content->get<std::string>();
+        }
+
+        return read_text(message, "reasoning");
+        /// @throws nlohmann::json::exception on failure.
+    }
+
+    static chat_tool_call read_tool_call(const nlohmann::json &call) {
+        chat_tool_call tool_call;
+        tool_call.id = read_text(call, "id");
+        const nlohmann::json &function = call.at("function");
+        tool_call.name = read_text(function, "name");
+        tool_call.arguments = read_text(function, "arguments");
+
+        return tool_call;
+    }
+
+    /// @throws nlohmann::json::exception on failure.
+    static std::vector<chat_tool_call>
+    read_tool_calls(const nlohmann::json &message) {
+        std::vector<chat_tool_call> calls;
+        const nlohmann::json *list = find_member(message, "tool_calls");
+
+        if (list == nullptr || !list->is_array()) {
+            return calls;
+        }
+
+        for (const nlohmann::json &call : *list) {
+            const nlohmann::json *function = find_member(call, "function");
+
+            if (function != nullptr && function->is_object()) {
+                calls.push_back(read_tool_call(call));
+            }
+        }
+
+        return calls;
+    }
+};
+
+/// @throws std::invalid_argument when the provider id is unknown.
 std::string_view chat_endpoint(const std::string &provider) {
     if (provider == dashscope_provider_id) {
         return dashscope_chat_url;
@@ -119,42 +213,9 @@ std::string_view chat_endpoint(const std::string &provider) {
     throw std::invalid_argument("Unknown chat provider: " + provider);
 }
 
-/// Folds one usage object into the running totals; the provider may omit a
-/// field, so an absent count keeps the value already accumulated.
-void apply_usage(const nlohmann::json &usage, chat_usage &out) {
-    assign_count(out.prompt_tokens, read_u32(usage, "prompt_tokens"));
-    assign_count(out.completion_tokens, read_u32(usage, "completion_tokens"));
-    assign_count(out.total_tokens, read_u32(usage, "total_tokens"));
-
-    std::optional<std::uint32_t> cached = std::nullopt;
-
-    if (usage.contains("prompt_tokens_details") &&
-        usage.at("prompt_tokens_details").is_object()) {
-        cached = read_u32(usage.at("prompt_tokens_details"), "cached_tokens");
-    }
-
-    if (!cached.has_value() && !out.has_cached_tokens) {
-        cached = read_u32(usage, "prompt_cache_hit_tokens");
-    }
-
-    if (cached.has_value()) {
-        out.cached_tokens = *cached;
-        out.has_cached_tokens = true;
-    }
-}
-
-chat_tool_call read_tool_call(const nlohmann::json &call) {
-    chat_tool_call tool_call;
-    tool_call.id = read_text(call, "id");
-    const nlohmann::json &function = call.at("function");
-    tool_call.name = read_text(function, "name");
-    tool_call.arguments = read_text(function, "arguments");
-
-    return tool_call;
-}
-
-/// Throws when the body carries the provider's top-level error object; an
-/// error without a message is reported with the body excerpt instead.
+/// @throws std::runtime_error when the body carries the provider's top-level
+/// error object; an error without a message is reported with the body excerpt
+/// instead.
 void check_error_object(const nlohmann::json &parsed, std::string_view body) {
     const nlohmann::json *error = find_member(parsed, "error");
 
@@ -174,6 +235,7 @@ void check_error_object(const nlohmann::json &parsed, std::string_view body) {
 
 /// The first choice, the only one a chat call reads; a body without one cannot
 /// be acted on.
+/// @throws std::runtime_error or nlohmann::json::exception on failure.
 const nlohmann::json &first_choice(const nlohmann::json &parsed,
                                    std::string_view body) {
     const nlohmann::json *choices = find_member(parsed, "choices");
@@ -190,48 +252,8 @@ const nlohmann::json &first_choice(const nlohmann::json &parsed,
                                  excerpt_suffix(body));
     }
 
+    /// @throws nlohmann::json::exception on failure.
     return choice;
-}
-
-std::string read_reasoning(const nlohmann::json &message) {
-    const nlohmann::json *content = find_member(message, "reasoning_content");
-
-    if (content != nullptr && content->is_string()) {
-        return content->get<std::string>();
-    }
-
-    return read_text(message, "reasoning");
-}
-
-std::vector<chat_tool_call> read_tool_calls(const nlohmann::json &message) {
-    std::vector<chat_tool_call> calls;
-    const nlohmann::json *list = find_member(message, "tool_calls");
-
-    if (list == nullptr || !list->is_array()) {
-        return calls;
-    }
-
-    for (const nlohmann::json &call : *list) {
-        const nlohmann::json *function = find_member(call, "function");
-
-        if (function != nullptr && function->is_object()) {
-            calls.push_back(read_tool_call(call));
-        }
-    }
-
-    return calls;
-}
-
-void read_message(const nlohmann::json &choice, chat_result &result) {
-    const nlohmann::json *message = find_member(choice, "message");
-
-    if (message == nullptr || !message->is_object()) {
-        return;
-    }
-
-    result.content = read_text(*message, "content");
-    result.reasoning = read_reasoning(*message);
-    result.tool_calls = read_tool_calls(*message);
 }
 
 nlohmann::json tool_call_json(const chat_tool_call &call) {
@@ -243,6 +265,8 @@ nlohmann::json tool_call_json(const chat_tool_call &call) {
     item.update({{"id", call.id}});
     item.update({{"type", "function"}});
     item.update({{"function", std::move(function)}});
+
+    /// @throws nlohmann::json::exception on failure.
     return item;
 }
 
@@ -265,6 +289,7 @@ nlohmann::json message_json(const chat_message &message) {
         item.update({{"tool_call_id", message.tool_call_id}});
     }
 
+    /// @throws nlohmann::json::exception on failure.
     return item;
 }
 
@@ -333,10 +358,10 @@ chat_result parse_chat_completion(std::string_view body) {
 
     chat_result result;
     result.finish_reason = read_text(choice, "finish_reason");
-    read_message(choice, result);
+    chat_helpers::read_message(choice, result);
 
     if (parsed.contains("usage") && parsed.at("usage").is_object()) {
-        apply_usage(parsed.at("usage"), result.usage);
+        chat_helpers::apply_usage(parsed.at("usage"), result.usage);
     }
 
     if (result.content.empty() && result.tool_calls.empty()) {
@@ -354,6 +379,7 @@ struct chat_client::impl {
 
 chat_client::chat_client() : impl_(std::make_unique<impl>()) {}
 
+/// @throws std::runtime_error on failure.
 chat_client::~chat_client() = default;
 
 namespace {

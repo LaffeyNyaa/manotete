@@ -17,13 +17,6 @@
 
 namespace manotete::engine::platform {
 namespace {
-bool directory_exists(const std::string &path) {
-    SDL_PathInfo info;
-
-    return SDL_GetPathInfo(path.c_str(), &info) &&
-           info.type == SDL_PATHTYPE_DIRECTORY;
-}
-
 /// The asset folders relative to the executable, from the nearest one outwards.
 /// Views because the search only joins them onto a base path.
 constexpr std::array<std::string_view, 4> suffixes = {
@@ -39,26 +32,36 @@ constexpr std::array<std::string_view, 6> directories = {
     "characters", "maps", "cache", "cache/blobs", "cache/digests", "session",
 };
 
-/// The asset folder under `base`, or empty when none of the suffixes exists.
-std::string find_assets(std::string_view base) {
-    // The ranges algorithm returns a class iterator here, so the
-    // qualified-auto suggestion does not compile.
-    // NOLINTNEXTLINE(readability-qualified-auto)
-    const auto found =
-        std::ranges::find_if(suffixes, [&base](std::string_view suffix) {
-            return directory_exists(
-                file::join({.directory = base, .name = suffix}));
-        });
+struct path_helpers {
+    static bool directory_exists(const std::string &path) {
+        SDL_PathInfo info;
 
-    if (found == std::end(suffixes)) {
-        return {};
+        return SDL_GetPathInfo(path.c_str(), &info) &&
+               info.type == SDL_PATHTYPE_DIRECTORY;
     }
 
-    return file::join({.directory = base, .name = *found});
-}
+    /// The asset folder under `base`, or empty when none of the suffixes
+    /// exists.
+    static std::string find_assets(std::string_view base) {
+        // The ranges algorithm returns a class iterator here, so the
+        // qualified-auto suggestion does not compile.
+        // NOLINTNEXTLINE(readability-qualified-auto)
+        const auto found =
+            std::ranges::find_if(suffixes, [&base](std::string_view suffix) {
+                return directory_exists(
+                    file::join({.directory = base, .name = suffix}));
+            });
+
+        if (found == std::end(suffixes)) {
+            return {};
+        }
+
+        return file::join({.directory = base, .name = *found});
+    }
+};
 } // namespace
 
-std::string pref_directory() {
+std::string paths::pref_directory() {
     const auto release = [](char *text) { SDL_free(text); };
 
     // An empty organisation is the only call that yields a single-level
@@ -83,7 +86,7 @@ struct paths::impl {
 };
 
 paths::paths() : impl_(std::make_unique<impl>()) {
-    impl_->user = pref_directory();
+    impl_->user = paths::pref_directory();
 
     if (impl_->user.empty()) {
         throw std::runtime_error(std::string("failed to resolve user data "
@@ -94,7 +97,7 @@ paths::paths() : impl_(std::make_unique<impl>()) {
     const char *raw_base = SDL_GetBasePath();
 
     if (raw_base != nullptr) {
-        impl_->assets = find_assets(std::string_view{raw_base});
+        impl_->assets = path_helpers::find_assets(std::string_view{raw_base});
     }
 
     if (impl_->assets.empty()) {
@@ -102,7 +105,7 @@ paths::paths() : impl_(std::make_unique<impl>()) {
     }
 
     for (std::string_view directory : directories) {
-        file::make_dir(
+        file::file_io::make_dir(
             file::join({.directory = impl_->user, .name = directory}));
     }
 

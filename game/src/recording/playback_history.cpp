@@ -50,7 +50,7 @@ struct playback_history::impl {
 
 bool playback_history::impl::start_clip(const engine::media::clip &clip,
                                         std::uint64_t now) {
-    if (!append_history_voice(audio, clip, &history.owner)) {
+    if (!playback_output::append_history_voice(audio, clip, &history.owner)) {
         return false;
     }
 
@@ -68,8 +68,8 @@ bool playback_history::impl::request(std::uint32_t utterance,
                                      const std::string &path) const {
     const std::uint64_t current_epoch = epoch;
 
-    return submit_voice_decode(*workers, sink, 0, current_epoch, path, false, 0,
-                               true, utterance);
+    return playback_decode::submit_voice_decode(
+        *workers, sink, 0, current_epoch, path, false, 0, true, utterance);
 }
 
 void playback_history::impl::finish() {
@@ -84,7 +84,7 @@ void playback_history::impl::finish() {
     history.end_ms = 0;
 
     if (active) {
-        stop_owner_voices(audio, &history.owner);
+        playback_output::stop_owner_voices(audio, &history.owner);
     }
 }
 
@@ -142,7 +142,9 @@ void playback_history::play(std::uint32_t utterance) {
 
     const auto found = impl_->events->find(utterance);
     const voice_event &voice = impl_->source->events.at(found->second).voice;
-    const std::string path = voice_path(impl_->directory, voice.file);
+
+    const std::string path =
+        definition::voice_path(impl_->directory, voice.file);
 
     if (const std::shared_ptr<const engine::media::clip> cached =
             impl_->sink->cache->find(path);

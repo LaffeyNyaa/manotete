@@ -1,6 +1,7 @@
 #include "manotete/game/ui/dialog_window.h"
 
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include "manotete/engine/ui/frame.h"
@@ -14,25 +15,26 @@ namespace manotete::game::ui {
 struct dialog_window::impl {
     float alpha = 0.0F;
     bool ready = false;
-    engine::ui::modal_scope scope;
+    std::optional<engine::ui::modal_scope> scope;
     rect content{};
 
-    impl(engine::ui::frame_state &frame, const dialog_shape &shape,
+    impl(engine::ui::frame &frame, const dialog_shape &shape,
          std::string_view title, float opacity, bool ready_input)
-        : alpha(engine::ui::modal_alpha(opacity)), ready(ready_input),
-          scope(frame, alpha, !ready_input) {
-        const rect box =
-            engine::ui::panel_box(frame, {
-                                             .width = shape.width,
-                                             .height = shape.height,
-                                             .margin = shape.margin,
-                                         });
+        : alpha(engine::ui::modal_alpha(opacity)), ready(ready_input) {
+        scope.emplace(frame, alpha, !ready_input);
 
-        content = dialog_panel(frame, box, title, alpha);
+        const rect box = engine::ui::layout_engine::panel_box(
+            frame.metrics(), {
+                                 .width = shape.width,
+                                 .height = shape.height,
+                                 .margin = shape.margin,
+                             });
+
+        content = form_helpers::dialog_panel(frame, box, title, alpha);
     }
 };
 
-dialog_window::dialog_window(engine::ui::frame_state &frame,
+dialog_window::dialog_window(engine::ui::frame &frame,
                              const dialog_shape &shape, std::string_view title,
                              float opacity, bool ready)
     : impl_(std::make_unique<impl>(frame, shape, title, opacity, ready)) {}

@@ -98,9 +98,10 @@ TEST_CASE("the failure queue holds the newest failures for the dialog",
     SECTION("a writer outside the file helpers joins the same queue") {
         drain();
 
-        REQUIRE_FALSE(file::take_failure().has_value());
+        REQUIRE_FALSE(file::failure_queue::take_failure().has_value());
 
-        file::record_failure(file_operation::MakeDir, "folder", "denied");
+        file::failure_queue::record_failure(file_operation::MakeDir, "folder",
+                                            "denied");
 
         const std::optional<file_failure> through_instance =
             file::failure_queue::instance().take();
@@ -111,10 +112,11 @@ TEST_CASE("the failure queue holds the newest failures for the dialog",
             REQUIRE(through_instance->operation == file_operation::MakeDir);
         }
 
-        file::record_failure(file_operation::Write, "other", "denied");
+        file::failure_queue::record_failure(file_operation::Write, "other",
+                                            "denied");
 
         const std::optional<file_failure> through_function =
-            file::take_failure();
+            file::failure_queue::take_failure();
 
         REQUIRE(through_function.has_value());
 
@@ -122,6 +124,6 @@ TEST_CASE("the failure queue holds the newest failures for the dialog",
             REQUIRE(through_function->path == "other");
         }
 
-        REQUIRE_FALSE(file::take_failure().has_value());
+        REQUIRE_FALSE(file::failure_queue::take_failure().has_value());
     }
 }

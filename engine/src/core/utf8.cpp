@@ -131,7 +131,7 @@ utf8_codepoint utf8_decode(std::string_view text, std::size_t offset) {
     return {.code = code, .length = length};
 }
 
-void utf8_append(std::string &text, char32_t code) {
+void utf8::utf8_append(std::string &text, char32_t code) {
     if (code < 0x80U) {
         text.push_back(static_cast<char>(code));
         return;
@@ -174,8 +174,8 @@ std::size_t utf8_count(std::string_view text) {
     return count;
 }
 
-void utf8_prefix(std::string_view text, std::size_t count, char *out,
-                 std::size_t capacity) {
+void utf8::utf8_prefix(std::string_view text, std::size_t count, char *out,
+                       std::size_t capacity) {
     if (out == nullptr || capacity == 0) {
         return;
     }

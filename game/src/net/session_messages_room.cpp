@@ -1,3 +1,5 @@
+#include "manotete/game/net/session_messages_room.h"
+
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -6,6 +8,7 @@
 #include <cstring>
 #include <iterator>
 #include <ranges>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -21,22 +24,33 @@
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/session.h"
-#include "manotete/game/net/session_messages_internal.h"
-#include "manotete/game/net/session_room_routes.h"
+#include "manotete/game/net/session_context.h"
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/recording/recorder.h"
 
 namespace manotete::game::net {
-namespace {
-/// Resolves one script asset the room catalogued; empty when it did not arrive
-/// yet, in which case the line simply draws without it.
-std::string script_asset_path(const session &session_data,
-                              std::string_view rel) {
+struct session_messages_room::impl {
+    session *session_;
+
+    explicit impl(session &owner) : session_(&owner) {}
+};
+
+session_messages_room::session_messages_room(session &owner)
+    : impl_(std::make_unique<impl>(owner)) {}
+
+session_messages_room::~session_messages_room() = default;
+
+namespace {} // namespace
+[[nodiscard]] std::string
+session_messages_room::script_asset_path(std::string_view rel) const {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     if (rel.empty()) {
         return {};
     }
 
-    if (const resource_entry *entry = session_data.resources->find_rel(0, rel);
+    if (const resource_entry *entry = ctx.resources->find_rel(0, rel);
         entry != nullptr && entry->available) {
         return entry->path;
     }
@@ -44,14 +58,14 @@ std::string script_asset_path(const session &session_data,
     return {};
 }
 
-/// Turns one broadcast script line into the staged line the play screen draws,
-/// resolving every relative file against the room catalog.
-play::script_line staged_script_line(const session &session_data,
-                                     const message_script_line &message) {
+[[nodiscard]] play::script_line session_messages_room::staged_script_line(
+    const message_script_line &message) const {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     play::script_line line;
 
-    line.background =
-        script_asset_path(session_data, wire_text(message.background));
+    line.background = session_.script_asset_path(wire_text(message.background));
 
     line.name = std::string(wire_text(message.name));
 
@@ -78,11 +92,10 @@ play::script_line staged_script_line(const session &session_data,
         std::views::counted(message.actors.begin(),
                             static_cast<std::ptrdiff_t>(actors)),
         std::back_inserter(line.actors),
-        [&session_data](const message_script_actor &source) {
+        [&session_](const message_script_actor &source) {
             play::script_actor actor;
 
-            actor.sprite =
-                script_asset_path(session_data, wire_text(source.sprite));
+            actor.sprite = session_.script_asset_path(wire_text(source.sprite));
 
             actor.position = source.position;
             actor.humanoid = source.humanoid != 0;
@@ -93,11 +106,14 @@ play::script_line staged_script_line(const session &session_data,
     return line;
 }
 
-void apply_roles(session &session_data, const message_roles &payload) {
-    session_data.role_catalog.clear();
+void session_messages_room::apply_roles(const message_roles &payload) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    ctx.role_catalog.clear();
 
     const std::vector<data::character> &characters =
-        session_data.game->data->characters();
+        ctx.game->data()->characters();
 
     const std::size_t count =
         SDL_min(static_cast<std::size_t>(payload.count), max_roles);
@@ -121,7 +137,7 @@ void apply_roles(session &session_data, const message_roles &payload) {
             role.has_preview_hash = true;
         }
 
-        if (session_data.host) {
+        if (ctx.host) {
             for (std::size_t local = 0; local < characters.size(); ++local) {
                 if (characters.at(local).id != role.id) {
                     continue;
@@ -131,8 +147,7 @@ void apply_roles(session &session_data, const message_roles &payload) {
                 role.local_index = local;
 
                 if (!characters.at(local).expressions.empty()) {
-                    role.preview = core::absolute_path(
-                        *session_data.game,
+                    role.preview = ctx.game->absolute_path(
                         characters.at(local).expressions.front().sprite);
                 }
 
@@ -140,100 +155,117 @@ void apply_roles(session &session_data, const message_roles &payload) {
             }
         }
 
-        session_data.role_catalog.push_back(std::move(role));
+        ctx.role_catalog.push_back(std::move(role));
     }
 
-    refresh_role_previews(session_data);
+    session_.refresh_role_previews();
 }
 
-void apply_welcome(session &session_data, const message_welcome &welcome) {
-    session_data.self_id = welcome.player_id;
+void session_messages_room::apply_welcome(const message_welcome &welcome) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
 
-    session_data.room_name = std::string(wire_text(welcome.room_name));
+    ctx.room->self_id = welcome.player_id;
 
-    session_data.map_id = std::string(wire_text(welcome.map_id));
+    ctx.room->room_name = std::string(wire_text(welcome.room_name));
 
-    session_data.map_name = std::string(wire_text(welcome.map_name));
+    ctx.room->map_id = std::string(wire_text(welcome.map_id));
 
-    session_data.capacity = welcome.capacity;
-    session_data.voice_synthesis = welcome.voice_synthesis != 0;
-    session_data.voice_translation = welcome.voice_translation != 0;
-    session_data.voice_backend.tts_online = welcome.voice_online != 0;
-    session_data.voice_backend.mt_online = welcome.mt_online != 0;
-    session_data.host_characters = welcome.host_characters != 0;
-    session_data.bots_enabled = welcome.bots_enabled != 0;
-    session_data.welcome_received = true;
-    session_data.has_thumbnail_hash = welcome.has_thumbnail != 0;
+    ctx.room->map_name = std::string(wire_text(welcome.map_name));
 
-    if (session_data.has_thumbnail_hash) {
-        std::memcpy(session_data.thumbnail_hash.data(),
-                    welcome.thumbnail.data(), hash_size);
+    ctx.room->capacity = welcome.capacity;
+    ctx.room->voice_synthesis = welcome.voice_synthesis != 0;
+    ctx.room->voice_translation = welcome.voice_translation != 0;
+    ctx.voice_backend.tts_online = welcome.voice_online != 0;
+    ctx.voice_backend.mt_online = welcome.mt_online != 0;
+    ctx.host_characters = welcome.host_characters != 0;
+    ctx.bots_enabled = welcome.bots_enabled != 0;
+    ctx.welcome_received = true;
+    ctx.has_thumbnail_hash = welcome.has_thumbnail != 0;
+
+    if (ctx.has_thumbnail_hash) {
+        std::memcpy(ctx.thumbnail_hash.data(), welcome.thumbnail.data(),
+                    hash_size);
     }
 
-    if (session_data.host) {
-        queue_manifest(session_data);
+    if (ctx.host) {
+        session_.queue_manifest();
     }
 
-    try_send_claim(session_data);
+    session_.try_send_claim();
 }
 
-void apply_reject(session &session_data, const message_reject &reject) {
-    set_error(session_data, wire_text(reject.reason));
+void session_messages_room::apply_reject(const message_reject &reject) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+    session_.set_error(wire_text(reject.reason));
 }
 
-void apply_room_closed(session &session_data,
-                       const message_room_closed &closed) {
-    session_data.joined = false;
-    set_error(session_data, wire_text(closed.reason));
+void session_messages_room::apply_room_closed(
+    const message_room_closed &closed) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    ctx.joined = false;
+    session_.set_error(wire_text(closed.reason));
 }
 
-void apply_room_state_message(session &session_data,
-                              const message_room_state &room) {
-    apply_room_state(session_data, room);
+void session_messages_room::apply_room_state_message(
+    const message_room_state &room) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
 
-    if (session_data.game->recorder != nullptr) {
-        session_data.game->recorder->capture_room(room);
+    session_.apply_room_state(room);
+
+    if (ctx.game->recordings().recorder() != nullptr) {
+        ctx.game->recordings().recorder()->capture_room(room);
     }
 }
 
-/// Decodes the room snapshot out of its tag-length-value packet and applies it
-/// as the old fixed struct used to be. A packet that does not parse is a
-/// foreign or damaged one: the room keeps its previous snapshot rather than
-/// applying a half-read roster.
-void apply_room_state_packet(session &session_data, const void *data,
-                             std::size_t size) {
+void session_messages_room::apply_room_state_packet(const void *data,
+                                                    std::size_t size) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     message_room_state room{};
 
     const engine::core::const_byte_span bytes{
         static_cast<const std::byte *>(data), size};
 
-    if (!decode_room_state(bytes, room)) {
+    if (!protocol_wire::decode_room_state(bytes, room)) {
         return;
     }
 
-    apply_room_state_message(session_data, room);
+    session_.apply_room_state_message(room);
 }
 
-void apply_roles_message(session &session_data, const message_roles &roles) {
-    apply_roles(session_data, roles);
+void session_messages_room::apply_roles_message(const message_roles &roles) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+    session_.apply_roles(roles);
 }
 
-void apply_role_denied(session &session_data,
-                       [[maybe_unused]] const message_role_denied &denied) {
+void session_messages_room::apply_role_denied(
+    [[maybe_unused]] const message_role_denied &denied) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     engine::core::log_warning(
         engine::i18n::key::logRoleRefused,
-        static_cast<unsigned long long>(session_data.self_id));
+        static_cast<unsigned long long>(ctx.room->self_id));
 
-    session_data.claim = {};
-    session_data.claim_requested = false;
-    session_data.claim_sent = false;
-    session_data.current_stage = stage::Preview;
+    ctx.claim = {};
+    ctx.claim_requested = false;
+    ctx.claim_sent = false;
+    ctx.current_stage = stage::Preview;
 }
 
-/// The restored lines follow the count header, so their span is bounded here
-/// against that count instead of a fixed struct length.
-void apply_role_history(session &session_data, const message_history &header,
-                        const std::uint8_t *body, std::size_t body_size) {
+void session_messages_room::apply_role_history(const message_history &header,
+                                               const std::uint8_t *body,
+                                               std::size_t body_size) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     const std::size_t count =
         std::min<std::size_t>(header.count, history_restore_limit);
 
@@ -241,276 +273,364 @@ void apply_role_history(session &session_data, const message_history &header,
         return;
     }
 
-    restore_history(session_data,
-                    std::bit_cast<const message_history_line *>(
-                        std::bit_cast<std::uintptr_t>(body)),
-                    count);
+    session_.restore_history(std::bit_cast<const message_history_line *>(
+                                 std::bit_cast<std::uintptr_t>(body)),
+                             count);
 }
 
-void apply_enter_accepted(session &session_data,
-                          const message_enter_accepted &accepted) {
-    session_data.enter_accepted = true;
-    session_data.spawn_scene = accepted.scene;
-    session_data.current_stage = stage::Playing;
-    session_data.shown = {};
-    session_data.dialog_active = false;
-    session_data.dialog_voice = false;
-    session_data.dialog_bot = false;
-    session_data.wait_reason = accept_wait::None;
-    session_data.wait_player = 0;
-    session_data.wait_missing = 0;
-    session_data.wait_status_received = false;
+void session_messages_room::apply_enter_accepted(
+    const message_enter_accepted &accepted) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    ctx.enter_accepted = true;
+    ctx.spawn_scene = accepted.scene;
+    ctx.current_stage = stage::Playing;
+    ctx.room->shown = {};
+    ctx.room->dialog_active = false;
+    ctx.room->dialog_voice = false;
+    ctx.room->dialog_bot = false;
+    ctx.wait_reason = accept_wait::None;
+    ctx.wait_player = 0;
+    ctx.wait_missing = 0;
+    ctx.wait_status_received = false;
 
     engine::core::log_info(
         engine::i18n::key::logLoadingFinished,
-        static_cast<unsigned long long>(session_data.players.size()));
+        static_cast<unsigned long long>(ctx.room->players.size()));
 }
 
-void apply_wait_status(session &session_data,
-                       const message_wait_status &status) {
+void session_messages_room::apply_wait_status(
+    const message_wait_status &status) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     if (status.reason > static_cast<std::uint32_t>(accept_wait::VoicePrint)) {
         return;
     }
 
-    session_data.wait_reason = static_cast<accept_wait>(status.reason);
-    session_data.wait_player = status.player;
-    session_data.wait_missing = status.missing;
-    session_data.wait_status_received = true;
+    ctx.wait_reason = static_cast<accept_wait>(status.reason);
+    ctx.wait_player = status.player;
+    ctx.wait_missing = status.missing;
+    ctx.wait_status_received = true;
 }
 
-void apply_admin_result(session &session_data,
-                        const message_admin_result &result) {
-    session_data.admin_logged = result.ok != 0;
+void session_messages_room::apply_admin_result(
+    const message_admin_result &result) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+    ctx.room->admin_logged = result.ok != 0;
 }
 
-void apply_kicked(session &session_data, [[maybe_unused]] const void *data,
-                  [[maybe_unused]] std::size_t size) {
-    set_error(session_data, engine::i18n::key::netKicked);
+void session_messages_room::apply_kicked([[maybe_unused]] const void *data,
+                                         [[maybe_unused]] std::size_t size) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+    session_.set_error(engine::i18n::key::netKicked);
 }
 
-void apply_ping(session &session_data, const message_ping &ping) {
-    client_send(session_data, msg::Pong, &ping, sizeof(ping));
+void session_messages_room::apply_ping(const message_ping &ping) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+    session_.client_send(msg::Pong, &ping, sizeof(ping));
 }
 
-void apply_script_state_message(session &session_data,
-                                const message_script_state &status) {
+void session_messages_room::apply_script_state_message(
+    const message_script_state &status) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     if (status.active == 0) {
-        play::apply_script_state(session_data, false, std::string_view{}, 0);
+        play::room::apply_script_state(session_.room(), false,
+                                       std::string_view{}, 0);
     } else {
-        play::apply_script_state(session_data, true, wire_text(status.name),
-                                 status.total_lines);
+        play::room::apply_script_state(
+            session_.room(), true, wire_text(status.name), status.total_lines);
     }
 
-    if (session_data.game->recorder != nullptr) {
-        session_data.game->recorder->capture_script_state(status);
-    }
-}
-
-void apply_script_line_message(session &session_data,
-                               const message_script_line &line) {
-    const play::script_line staged = staged_script_line(session_data, line);
-
-    play::apply_script_line(session_data, staged);
-
-    if (session_data.game->recorder != nullptr) {
-        session_data.game->recorder->capture_script_line(line, staged);
+    if (ctx.game->recordings().recorder() != nullptr) {
+        ctx.game->recordings().recorder()->capture_script_state(status);
     }
 }
 
-void apply_global_music_message(session &session_data,
-                                const message_global_music &music) {
-    apply_global_music(session_data, music.index);
+void session_messages_room::apply_script_line_message(
+    const message_script_line &line) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    const play::script_line staged = session_.staged_script_line(line);
+
+    play::room::apply_script_line(session_.room(), staged);
+
+    if (ctx.game->recordings().recorder() != nullptr) {
+        ctx.game->recordings().recorder()->capture_script_line(line, staged);
+    }
 }
 
-void apply_chat_rejected_message(session &session_data,
-                                 const message_chat_rejected &rejected) {
-    handle_chat_rejected(session_data, rejected);
+void session_messages_room::apply_global_music_message(
+    const message_global_music &music) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+    session_.apply_global_music(music.index);
 }
 
-void apply_cooldown(session &session_data, const message_cooldown &cooldown) {
+void session_messages_room::apply_chat_rejected_message(
+    const message_chat_rejected &rejected) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+    session_.handle_chat_rejected(rejected);
+}
+
+void session_messages_room::apply_cooldown(const message_cooldown &cooldown) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     if (cooldown.scene >= 0 && std::cmp_less(cooldown.scene, max_scenes)) {
         const std::uint64_t remaining =
             SDL_min(cooldown.remaining_ms, server_chat_cooldown_ms);
 
-        session_data.cooldown_until.at(
-            static_cast<std::size_t>(cooldown.scene)) =
+        ctx.room->cooldown_until.at(static_cast<std::size_t>(cooldown.scene)) =
             static_cast<std::uint64_t>(SDL_GetTicks()) + remaining;
     }
 
-    session_data.chat_pending = false;
+    ctx.chat_pending = false;
 }
 
-/// Applies one merged cooldown packet: an admin broadcast opens every scene's
-/// cooldown in a single message instead of a per-scene stream.
-void apply_cooldown_batch(session &session_data, const void *data,
-                          std::size_t size) {
+void session_messages_room::apply_cooldown_batch(const void *data,
+                                                 std::size_t size) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     std::vector<message_cooldown> batch;
 
     const engine::core::const_byte_span bytes{
         static_cast<const std::byte *>(data), size};
 
-    if (!decode_cooldown_batch(bytes, batch)) {
+    if (!protocol_wire::decode_cooldown_batch(bytes, batch)) {
         return;
     }
 
     for (const message_cooldown &cooldown : batch) {
-        apply_cooldown(session_data, cooldown);
+        session_.apply_cooldown(cooldown);
     }
 }
 
-void apply_bot_list(session &session_data, const message_bot_list &list) {
-    handle_bot_list(session_data, list);
+void session_messages_room::apply_bot_list(const message_bot_list &list) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+    session_.handle_bot_list(list);
 }
 
-void apply_bot_state(session &session_data, const message_bot_state &bot) {
-    handle_bot_state(session_data, bot);
+void session_messages_room::apply_bot_state(const message_bot_state &bot) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+    session_.handle_bot_state(bot);
 }
 
-void apply_bot_entry(session &session_data, const message_bot_entry &entry) {
-    handle_bot_entry(session_data, entry);
+void session_messages_room::apply_bot_entry(const message_bot_entry &entry) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+    session_.handle_bot_entry(entry);
 }
 
-void apply_bot_result(session &session_data, const message_bot_result &result) {
-    handle_bot_result(session_data, result);
+void session_messages_room::apply_bot_result(const message_bot_result &result) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+    session_.handle_bot_result(result);
 }
 
-/// The room messages this client applies, keyed by wire value. A type absent
-/// here either belongs to the catalog, upload and resource table or is not this
-/// client's business at all: the chat, voice, broadcast and voice-status
-/// traffic reaches `handle_chat_message` first, and the remainder are
-/// acknowledgements only the serving room reads. Iteration order is irrelevant
-/// because each value appears once.
-constexpr std::array<room_route, 23> room_routes = {
-    {
-        {
-            .type = msg::Welcome,
-            .handler = room_trampoline<message_welcome, apply_welcome>,
-        },
-        {
-            .type = msg::Reject,
-            .handler = room_trampoline<message_reject, apply_reject>,
-        },
-        {
-            .type = msg::RoomState,
-            .handler = apply_room_state_packet,
-        },
-        {
-            .type = msg::Roles,
-            .handler = room_trampoline<message_roles, apply_roles_message>,
-        },
-        {
-            .type = msg::RoleDenied,
-            .handler = room_trampoline<message_role_denied, apply_role_denied>,
-        },
-        {
-            .type = msg::RoleHistory,
-            .handler = room_trampoline<message_history, apply_role_history>,
-        },
-        {
-            .type = msg::EnterAccepted,
-            .handler =
-                room_trampoline<message_enter_accepted, apply_enter_accepted>,
-        },
-        {
-            .type = msg::WaitStatus,
-            .handler = room_trampoline<message_wait_status, apply_wait_status>,
-        },
-        {
-            .type = msg::AdminResult,
-            .handler =
-                room_trampoline<message_admin_result, apply_admin_result>,
-        },
-        {
-            .type = msg::Kicked,
-            .handler = apply_kicked,
-        },
-        {
-            .type = msg::Ping,
-            .handler = room_trampoline<message_ping, apply_ping>,
-        },
-        {
-            .type = msg::ScriptState,
-            .handler = room_trampoline<message_script_state,
-                                       apply_script_state_message>,
-        },
-        {
-            .type = msg::ScriptLine,
-            .handler =
-                room_trampoline<message_script_line, apply_script_line_message>,
-        },
-        {
-            .type = msg::ScriptList,
-            .handler =
-                room_trampoline<message_script_list, apply_room_script_list>,
-        },
-        {
-            .type = msg::ScriptResult,
-            .handler = room_trampoline<message_script_result,
-                                       apply_room_script_result>,
-        },
-        {
-            .type = msg::GlobalMusic,
-            .handler = room_trampoline<message_global_music,
-                                       apply_global_music_message>,
-        },
-        {
-            .type = msg::ChatRejected,
-            .handler = room_trampoline<message_chat_rejected,
-                                       apply_chat_rejected_message>,
-        },
-        {
-            .type = msg::Cooldown,
-            .handler = apply_cooldown_batch,
-        },
-        {
-            .type = msg::BotList,
-            .handler = room_trampoline<message_bot_list, apply_bot_list>,
-        },
-        {
-            .type = msg::BotState,
-            .handler = room_trampoline<message_bot_state, apply_bot_state>,
-        },
-        {
-            .type = msg::BotEntry,
-            .handler = room_trampoline<message_bot_entry, apply_bot_entry>,
-        },
-        {
-            .type = msg::BotResult,
-            .handler = room_trampoline<message_bot_result, apply_bot_result>,
-        },
-        {
-            .type = msg::RoomClosed,
-            .handler = room_trampoline<message_room_closed, apply_room_closed>,
-        },
-    },
-};
+void session_messages_room::dispatch_room_entry(msg type, const void *data,
+                                                std::size_t size) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
 
-/// The handler for one wire value, or none when this client does not apply it.
-/// The value is compared as a number so a peer cannot send a value outside the
-/// enum and reach a conversion with no defined result.
-room_handler room_handler_for(std::uint32_t type) {
-    for (const room_route &route : room_routes) {
-        if (static_cast<std::uint32_t>(route.type) == type) {
-            return route.handler;
+    switch (type) {
+    case msg::Welcome:
+        if (size >= sizeof(message_welcome)) {
+            session_.apply_welcome(*static_cast<const message_welcome *>(data));
         }
-    }
 
-    return nullptr;
+        break;
+    case msg::Reject:
+        if (size >= sizeof(message_reject)) {
+            session_.apply_reject(*static_cast<const message_reject *>(data));
+        }
+
+        break;
+    case msg::RoomState:
+        session_.apply_room_state_packet(data, size);
+        break;
+    case msg::Roles:
+        if (size >= sizeof(message_roles)) {
+            session_.apply_roles_message(
+                *static_cast<const message_roles *>(data));
+        }
+
+        break;
+    case msg::RoleDenied:
+        if (size >= sizeof(message_role_denied)) {
+            session_.apply_role_denied(
+                *static_cast<const message_role_denied *>(data));
+        }
+
+        break;
+    case msg::RoleHistory:
+        if (size >= sizeof(message_history)) {
+            const std::span<const std::uint8_t> packet(
+                static_cast<const std::uint8_t *>(data), size);
+
+            const std::span<const std::uint8_t> body =
+                packet.subspan(sizeof(message_history));
+
+            session_.apply_role_history(
+                *static_cast<const message_history *>(data), body.data(),
+                body.size());
+        }
+
+        break;
+    case msg::EnterAccepted:
+        if (size >= sizeof(message_enter_accepted)) {
+            session_.apply_enter_accepted(
+                *static_cast<const message_enter_accepted *>(data));
+        }
+
+        break;
+    case msg::WaitStatus:
+        if (size >= sizeof(message_wait_status)) {
+            session_.apply_wait_status(
+                *static_cast<const message_wait_status *>(data));
+        }
+
+        break;
+    case msg::AdminResult:
+        if (size >= sizeof(message_admin_result)) {
+            session_.apply_admin_result(
+                *static_cast<const message_admin_result *>(data));
+        }
+
+        break;
+    default:
+        break;
+    }
 }
-} // namespace
 
-void handle_room_message(session &session_data, std::uint32_t type,
-                         const void *data, std::size_t size) {
-    if (handle_catalog_room_message(session_data, type, data, size)) {
-        return;
+void session_messages_room::dispatch_room_script(msg type, const void *data,
+                                                 std::size_t size) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    switch (type) {
+    case msg::Kicked:
+        session_.apply_kicked(data, size);
+        break;
+    case msg::Ping:
+        if (size >= sizeof(message_ping)) {
+            session_.apply_ping(*static_cast<const message_ping *>(data));
+        }
+
+        break;
+    case msg::ScriptState:
+        if (size >= sizeof(message_script_state)) {
+            session_.apply_script_state_message(
+                *static_cast<const message_script_state *>(data));
+        }
+
+        break;
+    case msg::ScriptLine:
+        if (size >= sizeof(message_script_line)) {
+            session_.apply_script_line_message(
+                *static_cast<const message_script_line *>(data));
+        }
+
+        break;
+    case msg::ScriptList:
+        if (size >= sizeof(message_script_list)) {
+            session_.apply_room_script_list(
+                *static_cast<const message_script_list *>(data));
+        }
+
+        break;
+    case msg::ScriptResult:
+        if (size >= sizeof(message_script_result)) {
+            session_.apply_room_script_result(
+                *static_cast<const message_script_result *>(data));
+        }
+
+        break;
+    case msg::GlobalMusic:
+        if (size >= sizeof(message_global_music)) {
+            session_.apply_global_music_message(
+                *static_cast<const message_global_music *>(data));
+        }
+
+        break;
+    case msg::Cooldown:
+        session_.apply_cooldown_batch(data, size);
+        break;
+    default:
+        break;
     }
+}
 
-    const room_handler handler = room_handler_for(type);
+void session_messages_room::dispatch_room_bots(msg type, const void *data,
+                                               std::size_t size) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
 
-    if (handler == nullptr) {
-        return;
+    switch (type) {
+    case msg::ChatRejected:
+        if (size >= sizeof(message_chat_rejected)) {
+            session_.apply_chat_rejected_message(
+                *static_cast<const message_chat_rejected *>(data));
+        }
+
+        break;
+    case msg::BotList:
+        if (size >= sizeof(message_bot_list)) {
+            session_.apply_bot_list(
+                *static_cast<const message_bot_list *>(data));
+        }
+
+        break;
+    case msg::BotState:
+        if (size >= sizeof(message_bot_state)) {
+            session_.apply_bot_state(
+                *static_cast<const message_bot_state *>(data));
+        }
+
+        break;
+    case msg::BotEntry:
+        if (size >= sizeof(message_bot_entry)) {
+            session_.apply_bot_entry(
+                *static_cast<const message_bot_entry *>(data));
+        }
+
+        break;
+    case msg::BotResult:
+        if (size >= sizeof(message_bot_result)) {
+            session_.apply_bot_result(
+                *static_cast<const message_bot_result *>(data));
+        }
+
+        break;
+    case msg::RoomClosed:
+        if (size >= sizeof(message_room_closed)) {
+            session_.apply_room_closed(
+                *static_cast<const message_room_closed *>(data));
+        }
+
+        break;
+    default:
+        break;
     }
+}
 
-    handler(session_data, data, size);
+void session_messages_room::handle_room_message(std::uint32_t type,
+                                                const void *data,
+                                                std::size_t size) {
+    const auto kind = static_cast<msg>(type);
+    dispatch_room_entry(kind, data, size);
+    dispatch_room_script(kind, data, size);
+    dispatch_room_bots(kind, data, size);
 }
 } // namespace manotete::game::net

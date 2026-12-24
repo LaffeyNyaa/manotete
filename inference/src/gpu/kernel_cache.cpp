@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "manotete/inference/gpu/cache.h"
+#include "manotete/inference/gpu/cache_store.h"
 
 namespace manotete::inference::gpu {
 namespace {
@@ -61,7 +62,7 @@ struct kernel_cache::impl {
 };
 
 kernel_cache::kernel_cache() : impl_(std::make_unique<impl>()) {
-    impl_->directory = cache_directory();
+    impl_->directory = cache_store::directory();
 }
 
 kernel_cache::~kernel_cache() = default;
@@ -75,7 +76,7 @@ bool kernel_cache::load(std::uint64_t fingerprint) {
 
     std::vector<std::uint8_t> meta;
 
-    if (!cache_read(meta_path, meta)) {
+    if (!cache_store::read(meta_path, meta)) {
         return false;
     }
 
@@ -91,7 +92,8 @@ bool kernel_cache::load(std::uint64_t fingerprint) {
 
 void kernel_cache::store(backend_state &state, std::span<const kernel> kernels,
                          std::uint64_t fingerprint) {
-    if (impl_->directory.empty() || !cache_make_directory(impl_->directory)) {
+    if (impl_->directory.empty() ||
+        !cache_store::make_directory(impl_->directory)) {
         return;
     }
 
@@ -140,7 +142,7 @@ void kernel_cache::store(backend_state &state, std::span<const kernel> kernels,
                     blob.data(), blob_size);
             }
 
-            if (!cache_write(path, buffer.data(), buffer.size())) {
+            if (!cache_store::write(path, buffer.data(), buffer.size())) {
                 stored = false;
             }
         }
@@ -151,7 +153,7 @@ void kernel_cache::store(backend_state &state, std::span<const kernel> kernels,
 
     const std::string meta_path = cache_join(impl_->directory, meta_name);
 
-    if (stored && cache_write(meta_path, meta.data(), meta.size())) {
+    if (stored && cache_store::write(meta_path, meta.data(), meta.size())) {
         impl_->valid = true;
     }
 }
@@ -169,7 +171,7 @@ void *kernel_cache::import(backend_state &state, std::string_view name) {
     std::vector<std::uint8_t> data;
     void *kernel = nullptr;
 
-    if (cache_read(path, data) && data.size() >= blob_header_size) {
+    if (cache_store::read(path, data) && data.size() >= blob_header_size) {
         const std::span<const std::uint8_t> header{data};
 
         const std::uint32_t magic = read_little_endian(header.subspan(0, 4));

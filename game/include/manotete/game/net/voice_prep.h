@@ -3,13 +3,13 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <string_view>
 
-namespace manotete::game::play {
-struct player;
-} // namespace manotete::game::play
+#include "manotete/game/net/session_context.h"
 
 namespace manotete::game::net {
-struct session;
+class session;
 
 struct voice_prep_state {
     std::size_t done = 0;
@@ -27,21 +27,38 @@ enum class voice_gate_block : std::uint8_t { None = 0, RoleUnknown };
 
 voice_gate_block voice_gate_block_of(const voice_gate_inputs &inputs);
 
-void voice_prep_queue(session &session_data);
+/// Internal component of a live session, implemented in one translation unit.
+class voice_prep {
+  public:
+    explicit voice_prep(session &owner);
+    ~voice_prep();
+    voice_prep(const voice_prep &) = delete;
+    voice_prep &operator=(const voice_prep &) = delete;
+    voice_prep(voice_prep &&) = delete;
+    voice_prep &operator=(voice_prep &&) = delete;
 
-/// Queues the voice of every character the room's host supplies. A room that
-/// serves its own role list, such as a recording, has nothing to queue.
-void voice_prep_queue_roles(session &session_data);
+    [[nodiscard]] assets::voice *worker();
 
-/// Also queues any role that appeared since the last call.
-bool voice_prep_waiting(session &session_data);
+    /// @throws std::bad_alloc when queueing allocates.
+    void submit(assets::voice &model, std::string_view path);
 
-/// Whether the peer may enter now; `block` receives the reason when it may
-/// not, and an admitted peer's sample is queued for cloning on the spot.
-bool voice_prep_gate(session &session_data, const play::player &player,
-                     voice_gate_block *block = nullptr);
+    [[nodiscard]] std::string_view
+    sample_path(const session_player &player) const;
 
-voice_prep_state voice_prep_progress(const session &session_data);
+    void voice_prep_queue();
+    void voice_prep_queue_roles();
+    [[nodiscard]] bool voice_prep_waiting();
+
+    [[nodiscard]] bool voice_prep_gate(const session_player &player,
+                                       voice_gate_block *block);
+
+    [[nodiscard]] voice_prep_state voice_prep_progress() const;
+
+  private:
+    struct impl;
+
+    std::unique_ptr<impl> impl_;
+};
 } // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_VOICE_PREP_H

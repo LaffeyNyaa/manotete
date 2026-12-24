@@ -113,7 +113,7 @@ bool resource_store::begin_download(int index, std::uint32_t chunk_count,
 
     if (const std::size_t slash = path.find_last_of('/');
         slash != std::string::npos) {
-        engine::platform::file::make_dir(path.substr(0, slash));
+        engine::platform::file::file_io::make_dir(path.substr(0, slash));
     }
 
     const std::string part = path + ".part";
@@ -124,7 +124,7 @@ bool resource_store::begin_download(int index, std::uint32_t chunk_count,
     partial.owner = index;
     partial.total = total_size;
 
-    partial.stream->open(engine::platform::file::native_path(part),
+    partial.stream->open(engine::platform::file::file_io::native_path(part),
                          static_cast<std::ios_base::openmode>(
                              static_cast<std::uint64_t>(std::ios::binary) |
                              static_cast<std::uint64_t>(std::ios::trunc)));
@@ -235,13 +235,14 @@ bool resource_store::receive_chunk(int index,
     bool valid = false;
 
     try {
-        valid = engine::core::sha256_file(path + ".part") == entry->hash;
+        valid =
+            engine::core::sha256::sha256_file(path + ".part") == entry->hash;
     } catch (const std::exception &) {
         valid = false;
     }
 
     const bool landed =
-        valid && engine::platform::file::rename(
+        valid && engine::platform::file::file_io::rename(
                      {.source = path + ".part", .destination = path});
 
     api.drop_partial(path);

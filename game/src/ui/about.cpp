@@ -15,14 +15,15 @@
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/about/document.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/screen_host.h"
 
 namespace manotete::game::ui {
 namespace {
 using engine::ui::color;
-using engine::ui::frame_state;
+using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::text_align;
 using engine::ui::text_style;
@@ -81,7 +82,7 @@ struct license_row {
 /// this project's own prose, folded only while it is drawn. Build-time tools
 /// never reach the player's binary, so they live in THIRD_PARTY_NOTICES.md
 /// alone.
-constexpr std::array<license_row, 17> license_rows = {
+constexpr std::array<license_row, 19> license_rows = {
     {
         {
             .key = i18n::key::aboutManotete,
@@ -142,6 +143,16 @@ constexpr std::array<license_row, 17> license_rows = {
             .file = "nlohmann-json.txt",
         },
         {
+            .key = i18n::key::aboutPicosha2,
+            .spdx = "MIT",
+            .file = "picosha2.txt",
+        },
+        {
+            .key = i18n::key::aboutCppBase64,
+            .spdx = "",
+            .file = "cpp-base64.txt",
+        },
+        {
             .key = i18n::key::aboutStb,
             .spdx = "MIT OR Unlicense",
             .file = "stb.txt",
@@ -182,14 +193,40 @@ license_row_order visible_license_rows() {
 
 /// The document height measured at `width`; the pane remeasures only when the
 /// width it last cached is no longer the one it must draw at.
-float measured_document(frame_state &frame, about_state &state,
-                        std::string_view text, const text_style &style,
-                        float width) {
+struct about_local {
+    static float measured_document(frame &frame, about_state &state,
+                                   std::string_view text,
+                                   const text_style &style, float width);
+
+    static bool draw_row(frame &frame, widget_id id, const rect &box,
+                         std::string_view label, bool selected);
+
+    static void reset_text_scroll(frame &frame, about_state &state);
+
+    static void draw_version(frame &frame, const rect &box,
+                             std::string_view version);
+
+    static void update_document(about_state &state,
+                                const license_row_order &order);
+
+    static void build_document(about_state &state,
+                               const license_row_order &order);
+
+    static void draw_document_header(frame &frame, const rect &box,
+                                     const license_row &row, float alpha);
+
+    static void draw_document_body(frame &frame, const rect &box,
+                                   about_state &state, float alpha);
+};
+
+float about_local::measured_document(frame &frame, about_state &state,
+                                     std::string_view text,
+                                     const text_style &style, float width) {
     if (state.document_text_width != width) {
         state.document_text_width = width;
 
         state.document_text_height =
-            frame.text->measure_height(text, style, width);
+            frame.surfaces().text().measure_height(text, style, width);
     }
 
     return state.document_text_height;
@@ -197,9 +234,18 @@ float measured_document(frame_state &frame, about_state &state,
 
 /// The selected row glides into a tinted face and a stronger stroke so the
 /// current document is obvious at a glance without ever switching hard.
-bool draw_row(frame_state &frame, widget_id id, const rect &box,
-              std::string_view label, bool selected) {
-    const row_paint paint = list_row(frame, id, box, {.selected = selected});
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param id Widget identifier carrying pressed state across frames.
+/// @param box Rectangle the widget occupies in logical pixels.
+/// @param label Display label drawn for the control.
+/// @param selected True when the row or option currently has selection.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+bool about_local::draw_row(frame &frame, widget_id id, const rect &box,
+                           std::string_view label, bool selected) {
+    const row_paint paint =
+        list_row_helpers::list_row(frame, id, box, {.selected = selected});
+
     const float blend = paint.blend;
 
     text_style style = engine::ui::make_text_style(
@@ -209,9 +255,9 @@ bool draw_row(frame_state &frame, widget_id id, const rect &box,
 
     style.ellipsis = true;
 
-    frame.text->draw(*frame.draw, label,
-                     box.inset(row_text_padding, 0.0F, row_text_padding, 0.0F),
-                     style);
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(), label,
+        box.inset(row_text_padding, 0.0F, row_text_padding, 0.0F), style);
 
     return paint.pressed;
 }
@@ -219,24 +265,27 @@ bool draw_row(frame_state &frame, widget_id id, const rect &box,
 /// Selecting another document returns it to the top; the scroll offset lives
 /// in the widget state, so clearing it there is what actually moves the
 /// text.
-void reset_text_scroll(frame_state &frame, about_state &state) {
-    engine::ui::scroll_reset(frame, widget_key("about-text"));
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param state Mutable state updated during the call.
+void about_local::reset_text_scroll(frame &frame, about_state &state) {
+    frame.scrolling().scroll_reset(widget_key("about-text"));
     state.text_scroll = 0.0F;
 }
 
-void draw_version(frame_state &frame, const rect &box,
-                  std::string_view version) {
+void about_local::draw_version(frame &frame, const rect &box,
+                               std::string_view version) {
     const text_style style = engine::ui::make_text_style(
         version_font, theme::secondary, text_align::Left, box.h);
 
     const std::string_view label = i18n::tr(i18n::key::aboutVersion);
 
-    frame.text->draw(*frame.draw, label, box, style);
+    frame.surfaces().text().draw(frame.surfaces().draw(), label, box, style);
 
-    const float shift = frame.text->measure(label, style) + version_label_gap;
+    const float shift =
+        frame.surfaces().text().measure(label, style) + version_label_gap;
 
-    frame.text->draw(
-        *frame.draw, version,
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(), version,
         {.x = box.x + shift, .y = box.y, .w = box.w - shift, .h = box.h},
         style);
 }
@@ -246,7 +295,10 @@ void draw_version(frame_state &frame, const rect &box,
 /// in. A row picked during the fade only moves the target, so the pane always
 /// ends on the latest choice instead of restarting for each click. Selection is
 /// in visible-row order, so the bound tracks the rows this build carries.
-void update_document(about_state &state, const license_row_order &order) {
+/// @param state Mutable state updated during the call.
+/// @param order Read-only license_row_order borrowed for the call.
+void about_local::update_document(about_state &state,
+                                  const license_row_order &order) {
     const std::size_t wanted = std::min(state.selected, order.count - 1);
 
     if (state.document_phase == about_document_phase::Out &&
@@ -280,7 +332,8 @@ void update_document(about_state &state, const license_row_order &order) {
     }
 }
 
-void build_document(about_state &state, const license_row_order &order) {
+void about_local::build_document(about_state &state,
+                                 const license_row_order &order) {
     const license_row &row = license_rows.at(order.index.at(state.document));
 
     const std::string_view body = about::embedded_license_text(row.file);
@@ -295,8 +348,13 @@ void build_document(about_state &state, const license_row_order &order) {
 /// Names the document and its license, so the prose below is attributable
 /// before it is read; both ends elide rather than overflow when the pane is
 /// narrow. A document that is not a license carries no identifier.
-void draw_document_header(frame_state &frame, const rect &box,
-                          const license_row &row, float alpha) {
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param box Rectangle the widget occupies in logical pixels.
+/// @param row Row rectangle in logical pixels.
+/// @param alpha Clamped alpha in 0 to 1.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void about_local::draw_document_header(frame &frame, const rect &box,
+                                       const license_row &row, float alpha) {
     const color text_tint = theme::body_text.scaled_alpha(alpha);
     const color spdx_tint = theme::secondary.scaled_alpha(alpha);
 
@@ -312,17 +370,18 @@ void draw_document_header(frame_state &frame, const rect &box,
     spdx_style.ellipsis = true;
 
     const float spdx_width =
-        row.spdx.empty() ? 0.0F
-                         : std::min(frame.text->measure(row.spdx, spdx_style),
-                                    box.w * document_spdx_share);
+        row.spdx.empty()
+            ? 0.0F
+            : std::min(frame.surfaces().text().measure(row.spdx, spdx_style),
+                       box.w * document_spdx_share);
 
     const float gap = spdx_width > 0.0F ? document_spdx_gap : 0.0F;
 
     const float name_width = std::max(box.w - spdx_width - gap, 0.0F);
 
-    frame.text->draw(*frame.draw, i18n::tr(row.key),
-                     {.x = box.x, .y = box.y, .w = name_width, .h = box.h},
-                     name_style);
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(), i18n::tr(row.key),
+        {.x = box.x, .y = box.y, .w = name_width, .h = box.h}, name_style);
 
     if (spdx_width <= 0.0F) {
         return;
@@ -335,11 +394,12 @@ void draw_document_header(frame_state &frame, const rect &box,
         .h = box.h,
     };
 
-    frame.text->draw(*frame.draw, row.spdx, spdx_box, spdx_style);
+    frame.surfaces().text().draw(frame.surfaces().draw(), row.spdx, spdx_box,
+                                 spdx_style);
 }
 
-void draw_document_body(frame_state &frame, const rect &box, about_state &state,
-                        float alpha) {
+void about_local::draw_document_body(frame &frame, const rect &box,
+                                     about_state &state, float alpha) {
     const std::string_view text = state.document_text;
 
     text_style style = engine::ui::make_text_style(
@@ -354,18 +414,21 @@ void draw_document_body(frame_state &frame, const rect &box, about_state &state,
     // narrowing can only grow the text, never shrink it back out of scrolling.
     float width = std::max(1.0F, box.w);
 
-    float height = measured_document(frame, state, text, style, width);
+    float height =
+        about_local::measured_document(frame, state, text, style, width);
 
     if (engine::ui::widget_detail::scrolls(box, height)) {
         const float scrolled_width =
             std::max(1.0F, box.w - engine::ui::widget_detail::scroll_gutter);
 
-        height = measured_document(frame, state, text, style, scrolled_width);
+        height = about_local::measured_document(frame, state, text, style,
+                                                scrolled_width);
+
         width = scrolled_width;
     }
 
     state.text_scroll =
-        engine::ui::scroll_area(frame, widget_key("about-text"), box, height);
+        frame.scrolling().scroll_area(widget_key("about-text"), box, height);
 
     if (alpha > 0.0F) {
         const rect text_box{
@@ -375,46 +438,20 @@ void draw_document_body(frame_state &frame, const rect &box, about_state &state,
             .h = height,
         };
 
-        frame.text->draw(*frame.draw, text, text_box, style);
+        frame.surfaces().text().draw(frame.surfaces().draw(), text, text_box,
+                                     style);
     }
 
-    engine::ui::scroll_area_end(
-        frame, widget_key("about-text"), box,
+    frame.scrolling().scroll_area_end(
+        widget_key("about-text"), box,
         {.content_height = height, .offset = state.text_scroll}, alpha);
 }
 } // namespace
 
-void draw_about(core::state &game) {
-    frame_state &frame = game.ui->frame();
-    about_state &state = game.about;
-
-    frame.draw->fill(frame.viewport, theme::backdrop);
-
-    if (page_header(frame, i18n::tr(i18n::key::menuAbout))) {
-        core::set_screen(game, core::screen::Menu);
-    }
-
-    const rect body = page_body(frame, body_gap);
-    const float top = body.y;
-    const float height = std::max(0.0F, body.h);
-
-    const float left_width = std::round(body.w * left_share);
-
-    const rect left_panel{.x = body.x, .y = top, .w = left_width, .h = height};
-
-    const rect right_panel{
-        .x = left_panel.right() + column_gap,
-        .y = top,
-        .w = body.right() - left_panel.right() - column_gap,
-        .h = height,
-    };
-
-    page_panel(frame, left_panel);
-    page_panel(frame, right_panel);
-
-    const rect left_inner = left_panel.inset(panel_padding);
-    const rect right_inner = right_panel.inset(panel_padding);
-
+void ui::screen_host::draw_about_license_list(core::game &game, frame &frame,
+                                              const rect &left_panel,
+                                              const rect &left_inner) {
+    about_state &state = game.about();
     const license_row_order order = visible_license_rows();
     const std::size_t count = order.count;
 
@@ -435,18 +472,11 @@ void draw_about(core::state &game) {
     const float list_height =
         (static_cast<float>(count) * pitch) - list_row_gap;
 
-    state.list_scroll = engine::ui::scroll_area(frame, widget_key("about-list"),
-                                                list_region, list_height);
+    state.list_scroll = frame.scrolling().scroll_area(widget_key("about-list"),
+                                                      list_region, list_height);
 
     const float list_width = engine::ui::widget_detail::scroll_content_width(
         list_region, list_height);
-
-    const rect version_box{
-        .x = left_inner.x,
-        .y = left_inner.bottom() - version_height,
-        .w = list_width,
-        .h = version_height,
-    };
 
     for (std::size_t index = 0; index < count; ++index) {
         const rect row{
@@ -461,31 +491,43 @@ void draw_about(core::state &game) {
             continue;
         }
 
-        if (draw_row(frame, widget_key("about-row", index), row,
-                     i18n::tr(license_rows.at(order.index.at(index)).key),
-                     index == state.selected)) {
+        if (about_local::draw_row(
+                frame, widget_key("about-row", index), row,
+                i18n::tr(license_rows.at(order.index.at(index)).key),
+                index == state.selected)) {
             state.selected = index;
         }
     }
 
-    engine::ui::scroll_area_end(
-        frame, widget_key("about-list"), list_region,
+    frame.scrolling().scroll_area_end(
+        widget_key("about-list"), list_region,
         {.content_height = list_height, .offset = state.list_scroll}, 1.0F);
 
-    draw_version(frame, version_box, game.version);
+    about_local::draw_version(frame,
+                              {
+                                  .x = left_inner.x,
+                                  .y = left_panel.bottom() - version_height,
+                                  .w = list_width,
+                                  .h = version_height,
+                              },
+                              game.version());
+}
 
-    advance_fade(frame, state.document_fade);
-    update_document(state, order);
+void ui::screen_host::draw_about_document(core::game &game, frame &frame,
+                                          const rect &right_inner) {
+    about_state &state = game.about();
+    const license_row_order order = visible_license_rows();
+
+    screen_helpers::advance_fade(frame, state.document_fade);
+    about_local::update_document(state, order);
 
     if (!state.document_ready) {
-        build_document(state, order);
-        reset_text_scroll(frame, state);
+        about_local::build_document(state, order);
+        about_local::reset_text_scroll(frame, state);
     }
 
     const float alpha = state.document_fade.alpha();
-
     const license_row &row = license_rows.at(order.index.at(state.document));
-
     const float document_width = right_inner.w;
 
     const rect title_box{
@@ -495,18 +537,18 @@ void draw_about(core::state &game) {
         .h = document_title_height,
     };
 
-    draw_document_header(frame, title_box, row, alpha);
+    about_local::draw_document_header(frame, title_box, row, alpha);
 
     const float rule_y = title_box.bottom() + document_rule_gap;
 
-    const rect rule{
-        .x = right_inner.x,
-        .y = rule_y,
-        .w = document_width,
-        .h = document_rule_width,
-    };
-
-    frame.draw->fill(rule, theme::border.scaled_alpha(alpha));
+    frame.surfaces().draw().fill(
+        {
+            .x = right_inner.x,
+            .y = rule_y,
+            .w = document_width,
+            .h = document_rule_width,
+        },
+        theme::border.scaled_alpha(alpha));
 
     const float body_top = rule_y + document_rule_width + document_title_gap;
 
@@ -517,6 +559,39 @@ void draw_about(core::state &game) {
         .h = std::max(0.0F, right_inner.bottom() - body_top),
     };
 
-    draw_document_body(frame, document_region, state, alpha);
+    about_local::draw_document_body(frame, document_region, state, alpha);
+}
+
+void ui::screen_host::draw_about() const {
+    core::game &game = owner();
+    frame &frame = game.ui()->frame();
+
+    frame.surfaces().draw().fill(frame.metrics().viewport(), theme::backdrop);
+
+    if (screen_helpers::page_header(frame, i18n::tr(i18n::key::menuAbout))) {
+        game.screens().set_screen(core::screen::Menu);
+    }
+
+    const rect body = page_body(frame, body_gap);
+    const float top = body.y;
+    const float height = std::max(0.0F, body.h);
+    const float left_width = std::round(body.w * left_share);
+
+    const rect left_panel{.x = body.x, .y = top, .w = left_width, .h = height};
+
+    const rect right_panel{
+        .x = left_panel.right() + column_gap,
+        .y = top,
+        .w = body.right() - left_panel.right() - column_gap,
+        .h = height,
+    };
+
+    screen_helpers::page_panel(frame, left_panel);
+    screen_helpers::page_panel(frame, right_panel);
+
+    draw_about_license_list(game, frame, left_panel,
+                            left_panel.inset(panel_padding));
+
+    draw_about_document(game, frame, right_panel.inset(panel_padding));
 }
 } // namespace manotete::game::ui

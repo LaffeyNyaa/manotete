@@ -22,7 +22,6 @@ struct scene_definition {
     std::string music_id;
 };
 
-/// One music track of a recorded map.
 struct music_definition {
     std::string id;
     std::string name;
@@ -58,26 +57,34 @@ struct character_definition {
     std::vector<play::expression> expressions;
 };
 
-/// Resolves a path relative to the recording's assets directory.
-std::string asset_path(const std::string &directory, const std::string &rel);
+/// Reads and writes the definition files of a recording package.
+class definition {
+  public:
+    /// Resolves a path relative to the recording's assets directory.
+    static std::string asset_path(const std::string &directory,
+                                  const std::string &rel);
 
-std::string voice_path(const std::string &directory, const std::string &rel);
+    static std::string voice_path(const std::string &directory,
+                                  const std::string &rel);
 
-bool read_map_definition(const std::string &directory, map_definition &out,
-                         std::string &error);
+    static bool read_map_definition(const std::string &directory,
+                                    map_definition &out, std::string &error);
 
-bool write_map_definition(const std::string &directory,
-                          const map_definition &value, std::string &error);
+    static bool write_map_definition(const std::string &directory,
+                                     const map_definition &value,
+                                     std::string &error);
 
-/// Appends one character definition to the recording's definition log; a failed
-/// append leaves the log unchanged.
-bool append_character_definition(const std::string &directory,
-                                 const character_definition &value,
-                                 std::string &error);
+    /// Appends one character definition to the recording's definition log; a
+    /// failed append leaves the log unchanged.
+    static bool append_character_definition(const std::string &directory,
+                                            const character_definition &value,
+                                            std::string &error);
 
-bool read_character_definitions(const std::string &directory,
-                                std::vector<character_definition> &out,
-                                std::string &error);
+    static bool
+    read_character_definitions(const std::string &directory,
+                               std::vector<character_definition> &out,
+                               std::string &error);
+};
 } // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_DEFINITION_H

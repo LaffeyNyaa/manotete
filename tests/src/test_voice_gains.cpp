@@ -1,5 +1,4 @@
 #include <array>
-#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <utility>
@@ -9,17 +8,16 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/engine/media/audio.h"
-#include "manotete/engine/media/audio_state.h"
+#include "manotete/engine/media/audio_mixer.h"
 #include "manotete/engine/media/audio_voice.h"
 #include "manotete/game/play/voice_rules.h"
 
 namespace {
+using manotete::engine::media::audio_mixer;
 using manotete::engine::media::clip;
 using manotete::engine::media::reverb_send;
 using manotete::engine::media::voice_gains;
 using manotete::engine::media::voice_pose;
-using manotete::engine::media::audio_detail::append_voice;
-using manotete::engine::media::audio_detail::audio_state;
 using manotete::engine::media::audio_detail::voice_utterance;
 using manotete::game::play::compute_voice_gains;
 using manotete::game::play::make_voice_rule;
@@ -32,12 +30,28 @@ constexpr float centre = 0.70710678F;
 
 position make_position(float x, float y, float z) { return {x, y, z}; }
 
-/// The mixer only null-checks the stream handle, so the state's own address
-/// stands in for a real SDL_AudioStream.
-SDL_AudioStream *fake_stream(audio_state &state) {
-    return std::bit_cast<SDL_AudioStream *>(
-        std::bit_cast<std::uintptr_t>(&state));
-}
+/// An unbound SDL_AudioStream for mixer tests: set_stream() queries the device
+/// through SDL, so a bit-cast pointer into the mixer is not a valid stand-in.
+struct test_stream {
+    SDL_AudioStream *handle = nullptr;
+
+    test_stream() {
+        const SDL_AudioSpec spec = {
+            .format = SDL_AUDIO_F32,
+            .channels = 2,
+            .freq = 48000,
+        };
+
+        handle = SDL_CreateAudioStream(&spec, &spec);
+    }
+
+    ~test_stream() { SDL_DestroyAudioStream(handle); }
+
+    test_stream(const test_stream &) = delete;
+    test_stream &operator=(const test_stream &) = delete;
+    test_stream(test_stream &&) = delete;
+    test_stream &operator=(test_stream &&) = delete;
+};
 } // namespace
 
 TEST_CASE("the voice rule mixes volume, distance, floor and pan",
@@ -121,73 +135,81 @@ TEST_CASE("the voice rule mixes volume, distance, floor and pan",
     }
 
     SECTION("a voice chunk without a sample rate is rejected") {
-        audio_state s;
-        s.stream = fake_stream(s);
+        test_stream stream;
+        audio_mixer s;
+        s.set_stream(stream.handle);
         const void *owner = &s;
         const voice_pose origin = {.position = listener};
         clip chunk;
         chunk.sample_rate = 0;
         chunk.samples = {0.5F};
 
-        append_voice(s, {.speaker = 1, .utterance = 7}, chunk, origin, true,
-                     owner);
+        s.append_voice({.speaker = 1, .utterance = 7}, chunk, origin, true,
+                       owner);
 
-        REQUIRE(s.channels.empty());
+        REQUIRE(s.voice_channels().empty());
         chunk.sample_rate = 48000;
 
-        append_voice(s, {.speaker = 1, .utterance = 7}, chunk, origin, false,
-                     owner);
+        s.append_voice({.speaker = 1, .utterance = 7}, chunk, origin, false,
+                       owner);
 
-        REQUIRE(s.channels.size() == 1);
-        REQUIRE(s.channels.front().utterances.size() == 1);
-        REQUIRE_FALSE(s.channels.front().utterances.front().ended);
+        REQUIRE(s.voice_channels().size() == 1);
+        REQUIRE(s.voice_channels().front().utterances.size() == 1);
+        REQUIRE_FALSE(s.voice_channels().front().utterances.front().ended);
         clip closing;
         closing.sample_rate = 0;
 
-        append_voice(s, {.speaker = 1, .utterance = 7}, closing, origin, true,
-                     owner);
+        s.append_voice({.speaker = 1, .utterance = 7}, closing, origin, true,
+                       owner);
 
-        REQUIRE(s.channels.front().utterances.front().ended);
+        REQUIRE(s.voice_channels().front().utterances.front().ended);
     }
 
     SECTION("a mixer with no rule installed sounds centered and dry") {
-        audio_state s;
-        s.stream = fake_stream(s);
-        s.voice_volume = 0.5F;
+        test_stream stream;
+        audio_mixer s;
+        s.set_stream(stream.handle);
+        s.set_voice_volume(0.5F);
         clip chunk;
         chunk.sample_rate = 48000;
         chunk.samples = {0.5F};
 
-        append_voice(s, {.speaker = 1, .utterance = 7}, chunk,
-                     {.position = listener}, false, &s);
+        s.append_voice({.speaker = 1, .utterance = 7}, chunk,
+                       {.position = listener}, false, &s);
 
-        const voice_utterance &u = s.channels.front().utterances.front();
+        const voice_utterance &u =
+            s.voice_channels().front().utterances.front();
+
         REQUIRE(u.target.left == Catch::Approx(0.5F * centre).margin(1e-6F));
         REQUIRE(u.target.right == Catch::Approx(u.target.left).margin(1e-6F));
         REQUIRE(u.send == reverb_send::Dry);
     }
 
     SECTION("the installed rule answers once for gains and send") {
-        audio_state s;
-        s.stream = fake_stream(s);
-        s.rule = manotete::game::play::make_voice_rule();
+        test_stream stream;
+        audio_mixer s;
+        s.set_stream(stream.handle);
+        s.set_rule(manotete::game::play::make_voice_rule());
 
         const voice_pose upstairs = {
             .position = make_position(0.0F, 1.6F, 0.0F),
             .context = pack_voice_context({.scene = 1, .indoor_echo = false}),
         };
 
-        s.listener_context =
-            pack_voice_context({.scene = 0, .indoor_echo = false});
+        s.set_listener({
+            .context = pack_voice_context({.scene = 0, .indoor_echo = false}),
+        });
 
         clip chunk;
         chunk.sample_rate = 48000;
         chunk.samples = {0.5F};
 
-        append_voice(s, {.speaker = 1, .utterance = 7}, chunk, upstairs, false,
-                     &s);
+        s.append_voice({.speaker = 1, .utterance = 7}, chunk, upstairs, false,
+                       &s);
 
-        const voice_utterance &u = s.channels.front().utterances.front();
+        const voice_utterance &u =
+            s.voice_channels().front().utterances.front();
+
         REQUIRE(u.target.left == 0.0F);
         REQUIRE(u.target.right == 0.0F);
         REQUIRE(u.send == reverb_send::Wall);

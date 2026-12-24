@@ -93,6 +93,7 @@ struct api_key_source {
 /// Returns the stored key, falling back to the provider's default environment
 /// variable when the stored key is empty. An empty provider counts as the
 /// default vendor, so the environment variable is still consulted.
+/// @throws std::bad_alloc when a container or string grows.
 std::string resolve_api_key(const api_key_source &source);
 
 /// Builds the SSE speech request; `speech.language_hint` becomes
@@ -101,6 +102,7 @@ std::string resolve_api_key(const api_key_source &source);
 /// `speech.instruction` becomes `input.instruction`, the natural-language
 /// prompt every CosyVoice 3.5 and Qwen-Audio-TTS voice accepts; empty leaves
 /// the service's own delivery unchanged.
+/// @throws nlohmann::json::exception on failure.
 http_request dashscope_tts_request(const dashscope_speech &speech);
 
 /// Client for the online speech synthesis, translation and voice enrollment
@@ -128,6 +130,7 @@ class dashscope_client {
 
     /// The loose string-argument form of `tts_stream` kept for callers outside
     /// this module; prefer the bundled form so no field can slip into another.
+    /// @throws std::bad_alloc when a container or string grows.
     bool tts_stream(const std::string &api_key, const std::string &model,
                     const std::string &text, const std::string &voice,
                     const std::string &language_hint,
@@ -145,6 +148,8 @@ class dashscope_client {
 
     /// Enrolls a voice from WAV sample bytes and returns its id; throws
     /// std::runtime_error on failure.
+    /// @throws std::runtime_error, nlohmann::json::exception, or std::bad_alloc
+    /// on failure.
     [[nodiscard]] std::string voice_create(const std::string &api_key,
                                            const voice_enrollment &enrollment,
                                            std::string_view wav_bytes) const;
@@ -152,10 +157,13 @@ class dashscope_client {
     /// Lists every enrolled voice matching the prefix; throws
     /// std::runtime_error on failure. The prefix is a view because the caller
     /// owns the text it filters by.
+    /// @throws std::runtime_error, nlohmann::json::exception, or std::bad_alloc
+    /// on failure.
     [[nodiscard]] std::vector<dashscope_voice_entry>
     voice_list(const std::string &api_key, std::string_view prefix) const;
 
     /// Deletes an enrolled voice; throws std::runtime_error on failure.
+    /// @throws nlohmann::json::exception or std::bad_alloc on failure.
     void voice_delete(const std::string &api_key,
                       std::string_view voice_id) const;
 

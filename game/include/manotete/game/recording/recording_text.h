@@ -9,6 +9,7 @@
 namespace manotete::game::recording {
 /// The text of one localization key, copied because a failure or log message
 /// outlives the lookup.
+/// @throws std::bad_alloc when copying the localized text allocates.
 std::string localized(std::string_view key);
 } // namespace manotete::game::recording
 

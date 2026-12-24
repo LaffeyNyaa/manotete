@@ -14,7 +14,7 @@ namespace tests = manotete::tests;
 
 recording::event round_trip(const recording::event &value) {
     recording::event decoded;
-    REQUIRE(recording::decode_event(recording::encode_event(value), decoded));
+    REQUIRE(recording::event::decode(recording::encode_event(value), decoded));
     return decoded;
 }
 } // namespace

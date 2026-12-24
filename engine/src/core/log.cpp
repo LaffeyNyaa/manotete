@@ -53,147 +53,9 @@ struct calendar {
     int millisecond = 0;
 };
 
-calendar now_calendar() {
-    const auto instant = std::chrono::system_clock::now();
-    const std::time_t seconds = std::chrono::system_clock::to_time_t(instant);
-
-    const long long epoch_milliseconds =
-        std::chrono::duration_cast<std::chrono::milliseconds>(
-            instant.time_since_epoch())
-            .count();
-
-    std::tm broken{};
-
-#ifdef _WIN32
-    if (localtime_s(&broken, &seconds) != 0) {
-        (void)gmtime_s(&broken, &seconds);
-    }
-#else
-    if (localtime_r(&seconds, &broken) == nullptr) {
-        gmtime_r(&seconds, &broken);
-    }
-#endif
-
-    calendar result;
-    result.year = broken.tm_year + 1900;
-    result.month = broken.tm_mon + 1;
-    result.day = broken.tm_mday;
-    result.hour = broken.tm_hour;
-    result.minute = broken.tm_min;
-    result.second = broken.tm_sec;
-    result.millisecond = static_cast<int>(epoch_milliseconds % 1000);
-    return result;
-}
-
-std::string log_head(log_level level, const calendar &stamp) {
-    return std::format("[{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}] [{}] ",
-                       stamp.year, stamp.month, stamp.day, stamp.hour,
-                       stamp.minute, stamp.second, stamp.millisecond,
-                       log_level_name(level));
-}
-
-std::string log_directory() {
-    const std::optional<std::string> relocated =
-        platform::read_env(log_directory_env);
-
-    if (relocated.has_value() && !relocated->empty()) {
-        return *relocated;
-    }
-
-    const std::string base = platform::pref_directory();
-
-    if (base.empty()) {
-        return {};
-    }
-
-    return platform::file::join({.directory = base, .name = log_subdirectory});
-}
-
-std::string log_file_name(const calendar &stamp) {
-    // The token keeps two windows launched in the same second apart: both would
-    // otherwise append to one file and interleave their lines. The timestamp
-    // stays the fixed-width prefix, so the newest-first name sort that keeps
-    // the most recent files is unaffected.
-    return std::format("{:04}{:02}{:02}-{:02}{:02}{:02}-{:03}-{}.log",
-                       stamp.year, stamp.month, stamp.day, stamp.hour,
-                       stamp.minute, stamp.second, stamp.millisecond,
-                       platform::file::random_token(6));
-}
-
-/// Removes every log file older than the newest `max_log_files` of them.
-void prune_logs(const std::string &directory, const std::string &current) {
-    int count = 0;
-
-    const auto release = [](char **list) {
-        SDL_free(static_cast<void *>(list));
-    };
-
-    std::unique_ptr<char *, decltype(release)> found(
-        SDL_GlobDirectory(directory.c_str(), "*.log", 0, &count), release);
-
-    if (found == nullptr) {
-        return;
-    }
-
-    std::vector<std::string> names;
-    names.reserve(static_cast<std::size_t>(count));
-
-    const auto present = [](const char *name) { return name != nullptr; };
-
-    std::ranges::transform(
-        std::views::counted(found.get(), static_cast<std::ptrdiff_t>(count)) |
-            std::views::filter(present),
-        std::back_inserter(names),
-        [](const char *name) { return std::string(name); });
-
-    if (names.size() <= max_log_files) {
-        return;
-    }
-
-    std::ranges::sort(names,
-                      [](const std::string &left, const std::string &right) {
-                          return left > right;
-                      });
-
-    std::ranges::for_each(names | std::views::drop(max_log_files),
-                          [&directory, &current](const std::string &name) {
-                              if (name == current) {
-                                  return;
-                              }
-
-                              platform::file::remove_quiet(platform::file::join(
-                                  {.directory = directory, .name = name}));
-                          });
-}
-
-/// Writes one composed line straight to the console. The game's own lines
-/// never pass through SDL's logger, so the console shows them exactly as the
-/// log file does, without a duplicated priority prefix.
-void console_write(log_level level, const std::string &line) {
-    std::FILE *out = level == log_level::Info ? stdout : stderr;
-
-    (void)std::fputs(line.c_str(), out);
-    (void)std::fputs("\n", out);
-    (void)std::fflush(out);
-}
-
-void print_console(log_level level, const std::vector<std::string> &lines) {
-    std::ranges::for_each(lines, [level](const std::string &line) {
-        console_write(level, line);
-    });
-}
-
-/// Copies every line of one record into the buffered stream; the flush policy
-/// lives in the caller so ordinary frames pay no syscall.
-void append_lines(SDL_IOStream *stream, const std::vector<std::string> &lines) {
-    for (const std::string &line : lines) {
-        SDL_WriteIO(stream, line.data(), line.size());
-        SDL_WriteIO(stream, "\n", 1);
-    }
-}
-
 /// Routes the messages other SDL users log into the same console and file, so
 /// nothing the engine libraries report can silently disappear.
+/// @throws std::bad_alloc when a container or string grows.
 void SDLCALL sdl_log_output(void *userdata, int category,
                             SDL_LogPriority priority, const char *message) {
     (void)userdata;
@@ -215,7 +77,7 @@ void SDLCALL sdl_log_output(void *userdata, int category,
         const std::string tagged =
             std::format("[SDL:{}] {}", category, message);
 
-        log_write(level, tagged);
+        log::write(level, tagged);
     } catch (...) {
         // A record must never escape through the logger, and the logger
         // cannot report its own failure.
@@ -225,6 +87,160 @@ void SDLCALL sdl_log_output(void *userdata, int category,
 }
 
 struct log_state {
+    static log_state &instance() {
+        static log_state instance;
+        return instance;
+    }
+
+    static calendar now_calendar() {
+        const auto instant = std::chrono::system_clock::now();
+
+        const std::time_t seconds =
+            std::chrono::system_clock::to_time_t(instant);
+
+        const long long epoch_milliseconds =
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                instant.time_since_epoch())
+                .count();
+
+        std::tm broken{};
+
+#ifdef _WIN32
+        if (localtime_s(&broken, &seconds) != 0) {
+            (void)gmtime_s(&broken, &seconds);
+        }
+#else
+        if (localtime_r(&seconds, &broken) == nullptr) {
+            gmtime_r(&seconds, &broken);
+        }
+#endif
+
+        calendar result;
+        result.year = broken.tm_year + 1900;
+        result.month = broken.tm_mon + 1;
+        result.day = broken.tm_mday;
+        result.hour = broken.tm_hour;
+        result.minute = broken.tm_min;
+        result.second = broken.tm_sec;
+        result.millisecond = static_cast<int>(epoch_milliseconds % 1000);
+        return result;
+    }
+
+    static std::string log_head(log_level level, const calendar &stamp) {
+        return std::format("[{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}] [{}] ",
+                           stamp.year, stamp.month, stamp.day, stamp.hour,
+                           stamp.minute, stamp.second, stamp.millisecond,
+                           log::level_name(level));
+    }
+
+    static std::string log_directory() {
+        const std::optional<std::string> relocated =
+            platform::env::read_env(log_directory_env);
+
+        if (relocated.has_value() && !relocated->empty()) {
+            return *relocated;
+        }
+
+        const std::string base = platform::paths::pref_directory();
+
+        if (base.empty()) {
+            return {};
+        }
+
+        return platform::file::join(
+            {.directory = base, .name = log_subdirectory});
+    }
+
+    static std::string log_file_name(const calendar &stamp) {
+        // The token keeps two windows launched in the same second apart: both
+        // would otherwise append to one file and interleave their lines. The
+        // timestamp stays the fixed-width prefix, so the newest-first name sort
+        // that keeps the most recent files is unaffected.
+        return std::format("{:04}{:02}{:02}-{:02}{:02}{:02}-{:03}-{}.log",
+                           stamp.year, stamp.month, stamp.day, stamp.hour,
+                           stamp.minute, stamp.second, stamp.millisecond,
+                           platform::file::file_io::random_token(6));
+    }
+
+    /// Removes every log file older than the newest `max_log_files` of them.
+    /// @throws std::bad_alloc when a container or string grows.
+    static void prune_logs(const std::string &directory,
+                           const std::string &current) {
+        int count = 0;
+
+        const auto release = [](char **list) {
+            SDL_free(static_cast<void *>(list));
+        };
+
+        std::unique_ptr<char *, decltype(release)> found(
+            SDL_GlobDirectory(directory.c_str(), "*.log", 0, &count), release);
+
+        if (found == nullptr) {
+            return;
+        }
+
+        std::vector<std::string> names;
+        names.reserve(static_cast<std::size_t>(count));
+
+        const auto present = [](const char *name) { return name != nullptr; };
+
+        std::ranges::transform(
+            std::views::counted(found.get(),
+                                static_cast<std::ptrdiff_t>(count)) |
+                std::views::filter(present),
+            std::back_inserter(names),
+            [](const char *name) { return std::string(name); });
+
+        if (names.size() <= max_log_files) {
+            return;
+        }
+
+        std::ranges::sort(
+            names, [](const std::string &left, const std::string &right) {
+                return left > right;
+            });
+
+        std::ranges::for_each(
+            names | std::views::drop(max_log_files),
+            [&directory, &current](const std::string &name) {
+                if (name == current) {
+                    return;
+                }
+
+                platform::file::file_io::remove_quiet(platform::file::join(
+                    {.directory = directory, .name = name}));
+            });
+    }
+
+    /// Writes one composed line straight to the console. The game's own lines
+    /// never pass through SDL's logger, so the console shows them exactly as
+    /// the log file does, without a duplicated priority prefix.
+    static void console_write(log_level level, const std::string &line) {
+        std::FILE *out = level == log_level::Info ? stdout : stderr;
+
+        (void)std::fputs(line.c_str(), out);
+        (void)std::fputs("\n", out);
+        (void)std::fflush(out);
+    }
+
+    static void print_console(log_level level,
+                              const std::vector<std::string> &lines) {
+        std::ranges::for_each(lines, [level](const std::string &line) {
+            console_write(level, line);
+        });
+    }
+
+    /// Copies every line of one record into the buffered stream; the flush
+    /// policy lives in the caller so ordinary frames pay no syscall.
+    /// @throws std::bad_alloc when a container or string grows.
+    static void append_lines(SDL_IOStream *stream,
+                             const std::vector<std::string> &lines) {
+        for (const std::string &line : lines) {
+            SDL_WriteIO(stream, line.data(), line.size());
+            SDL_WriteIO(stream, "\n", 1);
+        }
+    }
+
     void write(log_level level, std::string_view text) {
         try {
             const std::scoped_lock lock(mutex);
@@ -235,7 +251,7 @@ struct log_state {
             }
 
             const std::vector<std::string> lines =
-                log_format_lines(level, text);
+                log::format_lines(level, text);
 
             print_console(level, lines);
 
@@ -303,7 +319,8 @@ struct log_state {
 
         const std::string directory = log_directory();
 
-        if (directory.empty() || !platform::file::make_dir(directory)) {
+        if (directory.empty() ||
+            !platform::file::file_io::make_dir(directory)) {
             return false;
         }
 
@@ -334,7 +351,7 @@ struct log_state {
             i18n::format(i18n::key::logFileUnavailable, SDL_GetError());
 
         print_console(log_level::Warning,
-                      log_format_lines(log_level::Warning, text));
+                      log::format_lines(log_level::Warning, text));
     }
 
     /// Recursive because a failed log-directory creation is itself logged, so
@@ -350,14 +367,9 @@ struct log_state {
     bool warned = false;
     bool routed = false;
 };
-
-log_state &state() {
-    static log_state instance;
-    return instance;
-}
 } // namespace
 
-std::string_view log_level_name(log_level level) {
+std::string_view log::level_name(log_level level) {
     switch (level) {
     case log_level::Info:
         return "INFO";
@@ -370,13 +382,15 @@ std::string_view log_level_name(log_level level) {
     return "INFO";
 }
 
-std::vector<std::string> log_format_lines(log_level level,
-                                          std::string_view text) {
+std::vector<std::string> log::format_lines(log_level level,
+                                           std::string_view text) {
     while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) {
         text.remove_suffix(1);
     }
 
-    const std::string head = log_head(level, now_calendar());
+    const std::string head =
+        log_state::log_head(level, log_state::now_calendar());
+
     std::vector<std::string> lines;
 
     for (std::size_t start = 0;;) {
@@ -403,14 +417,14 @@ std::vector<std::string> log_format_lines(log_level level,
     return lines;
 }
 
-void log_write(log_level level, std::string_view text) {
-    state().write(level, text);
+void log::write(log_level level, std::string_view text) {
+    log_state::instance().write(level, text);
 }
 
-void log_message(log_level level, std::string_view key) {
+void log::message(log_level level, std::string_view key) {
     const std::string text(i18n::tr(key));
-    log_write(level, text);
+    write(level, text);
 }
 
-void log_close() { state().close(); }
+void log::close() { log_state::instance().close(); }
 } // namespace manotete::engine::core

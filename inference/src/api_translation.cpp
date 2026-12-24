@@ -13,69 +13,11 @@
 
 #include "manotete/inference/api.h"
 #include "manotete/inference/cancel.h"
-#include "manotete/inference/log.h"
+#include "manotete/inference/cancel_registry.h"
+#include "manotete/inference/cancel_scope.h"
+#include "manotete/inference/log_sink.h"
 #include "manotete/inference/session.h"
-#include "manotete/inference/text/tokenizer.h"
 #include "manotete/inference/translate/translator.h"
-
-namespace {
-void report_translation_attach(std::uint32_t resident) {
-    if (resident == 0) {
-        manotete::inference::log_record(
-            manotete_log_level::Warning,
-            manotete_log_stage::TranslationGpuAttachFailed);
-
-        return;
-    }
-
-    manotete::inference::log_record(manotete_log_level::Info,
-                                    manotete_log_stage::TranslationGpuAttached,
-                                    static_cast<std::int64_t>(resident));
-}
-
-/// The translator and tokenizer both entry points load before the device is
-/// touched.
-struct translation_parts {
-    std::unique_ptr<manotete::inference::translate::translator> model;
-    std::unique_ptr<manotete::inference::text::tokenizer> vocab;
-};
-
-translation_parts load_translation_weights(std::string_view path) {
-    manotete::inference::log_record(
-        manotete_log_level::Info, manotete_log_stage::TranslationLoading, path);
-
-    translation_parts parts;
-
-    parts.model =
-        std::make_unique<manotete::inference::translate::translator>(path);
-
-    parts.vocab = std::make_unique<manotete::inference::text::tokenizer>(path);
-
-    manotete::inference::check_cancelled();
-
-    manotete::inference::log_record(
-        manotete_log_level::Info, manotete_log_stage::TranslationWeightsLoaded);
-
-    return parts;
-}
-
-void attach_translation(manotete_inference &inference,
-                        manotete::inference::translate::translator &model,
-                        std::int32_t gpu_layers) {
-    if (gpu_layers == 0 || inference.gpu == nullptr ||
-        inference.vram_budget == 0) {
-        return;
-    }
-
-    const std::uint32_t resident = model.gpu_attach(
-        *inference.gpu,
-        manotete::inference::translation_plan(inference, model));
-
-    manotete::inference::check_cancelled();
-
-    report_translation_attach(resident);
-}
-} // namespace
 
 manotete_inference *manotete_inference_create_translation(
     const char *model_path, std::int32_t gpu_layers,
@@ -85,7 +27,7 @@ manotete_inference *manotete_inference_create_translation(
 
     try {
         if (model_path == nullptr) {
-            manotete::inference::log_record(
+            manotete::inference::log_sink::record(
                 manotete_log_level::Error,
                 manotete_log_stage::ModelPathMissing);
 
@@ -96,37 +38,26 @@ manotete_inference *manotete_inference_create_translation(
         const std::string_view path{model_path};
         auto inference = std::make_unique<manotete_inference>();
 
-        translation_parts parts = load_translation_weights(path);
-
-        inference->vram_budget =
-            manotete::inference::prepare_device(*inference, gpu_layers);
-
-        attach_translation(*inference, *parts.model, gpu_layers);
-
-        inference->translation = std::move(parts.model);
-        inference->translation_tokenizer = std::move(parts.vocab);
-
-        manotete::inference::check_cancelled();
-
-        manotete::inference::log_record(
-            manotete_log_level::Info,
-            manotete_log_stage::TranslationModelReady);
+        inference->load_translation_weights(path);
+        inference->prepare_device(gpu_layers);
+        inference->attach_translation(gpu_layers);
+        manotete_inference::finish_translation_load();
 
         return inference.release();
     } catch (const manotete::inference::cancelled_error &) {
-        manotete::inference::log_record(
+        manotete::inference::log_sink::record(
             manotete_log_level::Info,
             manotete_log_stage::TranslationLoadingCancelled);
 
         return nullptr;
     } catch (const std::exception &) {
-        manotete::inference::log_record(
+        manotete::inference::log_sink::record(
             manotete_log_level::Error,
             manotete_log_stage::TranslationLoadingFailed);
 
         return nullptr;
     } catch (...) {
-        manotete::inference::log_record(
+        manotete::inference::log_sink::record(
             manotete_log_level::Error,
             manotete_log_stage::TranslationLoadingFailed);
 
@@ -144,7 +75,7 @@ bool manotete_inference_load_translation(manotete_inference *inference,
 
     try {
         if (inference == nullptr || model_path == nullptr) {
-            manotete::inference::log_record(
+            manotete::inference::log_sink::record(
                 manotete_log_level::Error,
                 manotete_log_stage::ModelPathMissing);
 
@@ -154,36 +85,29 @@ bool manotete_inference_load_translation(manotete_inference *inference,
         // The C string is null-checked above, so the view is safe to build.
         const std::string_view path{model_path};
 
-        if (inference->translation != nullptr) {
+        if (inference->has_translation()) {
             return true;
         }
 
-        translation_parts parts = load_translation_weights(path);
-
-        attach_translation(*inference, *parts.model, gpu_layers);
-
-        inference->translation = std::move(parts.model);
-        inference->translation_tokenizer = std::move(parts.vocab);
-
-        manotete::inference::log_record(
-            manotete_log_level::Info,
-            manotete_log_stage::TranslationModelReady);
+        inference->load_translation_weights(path);
+        inference->attach_translation(gpu_layers);
+        manotete_inference::finish_translation_load();
 
         return true;
     } catch (const manotete::inference::cancelled_error &) {
-        manotete::inference::log_record(
+        manotete::inference::log_sink::record(
             manotete_log_level::Info,
             manotete_log_stage::TranslationLoadingCancelled);
 
         return false;
     } catch (const std::exception &) {
-        manotete::inference::log_record(
+        manotete::inference::log_sink::record(
             manotete_log_level::Error,
             manotete_log_stage::TranslationLoadingFailed);
 
         return false;
     } catch (...) {
-        manotete::inference::log_record(
+        manotete::inference::log_sink::record(
             manotete_log_level::Error,
             manotete_log_stage::TranslationLoadingFailed);
 
@@ -197,11 +121,7 @@ void manotete_inference_unload_translation(manotete_inference *inference) {
     }
 
     try {
-        // The tokenizer teardown cannot throw, so releasing it first keeps a
-        // translator failure from leaving the vocabulary tables alive for the
-        // rest of the session.
-        inference->translation_tokenizer.reset();
-        inference->translation.reset();
+        inference->unload_translation();
         // NOLINTNEXTLINE(bugprone-empty-catch)
     } catch (...) {
         // Only memory exhaustion inside the translator's cache shrink reaches
@@ -222,7 +142,7 @@ bool manotete_inference_translate(manotete_inference *inference,
                                   void *cancelled_userdata, char **out_text) {
     try {
         if (out_text == nullptr) {
-            manotete::inference::log_record(
+            manotete::inference::log_sink::record(
                 manotete_log_level::Warning,
                 manotete_log_stage::TranslationRequestInvalid);
 
@@ -231,17 +151,17 @@ bool manotete_inference_translate(manotete_inference *inference,
 
         *out_text = nullptr;
 
-        if (inference == nullptr || inference->translation == nullptr ||
-            inference->translation_tokenizer == nullptr || text == nullptr ||
+        if (inference == nullptr || !inference->has_translation() ||
+            !inference->has_translation_tokenizer() || text == nullptr ||
             (term_count > 0 && terms == nullptr)) {
-            manotete::inference::log_record(
+            manotete::inference::log_sink::record(
                 manotete_log_level::Warning,
                 manotete_log_stage::TranslationRequestInvalid);
 
             return false;
         }
 
-        if (manotete::inference::device_lost(*inference)) {
+        if (inference->device_lost()) {
             return false;
         }
 
@@ -258,8 +178,8 @@ bool manotete_inference_translate(manotete_inference *inference,
             });
         }
 
-        const std::string result = inference->translation->translate(
-            *inference->translation_tokenizer,
+        const std::string result = inference->translation().translate(
+            inference->translation_tokenizer(),
             manotete::inference::translate::translation_request{
                 .text = text,
                 .source_language = "",
@@ -286,30 +206,30 @@ bool manotete_inference_translate(manotete_inference *inference,
         *out_text = output.data();
         return true;
     } catch (const manotete::inference::cancelled_error &) {
-        manotete::inference::log_record(
+        manotete::inference::log_sink::record(
             manotete_log_level::Info, manotete_log_stage::TranslationCancelled);
 
         return false;
     } catch (const std::invalid_argument &) {
-        manotete::inference::log_record(
+        manotete::inference::log_sink::record(
             manotete_log_level::Warning,
             manotete_log_stage::TranslationRequestInvalid);
 
         return false;
     } catch (const std::out_of_range &) {
-        manotete::inference::log_record(
+        manotete::inference::log_sink::record(
             manotete_log_level::Warning,
             manotete_log_stage::TranslationRequestInvalid);
 
         return false;
     } catch (const std::exception &) {
-        manotete::inference::log_record(manotete_log_level::Error,
-                                        manotete_log_stage::TranslationFailed);
+        manotete::inference::log_sink::record(
+            manotete_log_level::Error, manotete_log_stage::TranslationFailed);
 
         return false;
     } catch (...) {
-        manotete::inference::log_record(manotete_log_level::Error,
-                                        manotete_log_stage::TranslationFailed);
+        manotete::inference::log_sink::record(
+            manotete_log_level::Error, manotete_log_stage::TranslationFailed);
 
         return false;
     }

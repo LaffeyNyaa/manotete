@@ -3,19 +3,18 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/dialog_host.h"
+#include "manotete/game/core/game.h"
+#include "manotete/game/core/screen_router.h"
 #include "manotete/game/ui/state.h"
 
 namespace {
 using manotete::game::core::delete_kind;
+using manotete::game::core::game;
 using manotete::game::core::package_import_job;
 using manotete::game::core::package_modal;
 using manotete::game::core::package_stage;
-using manotete::game::core::state;
 using manotete::game::ui::admit_error;
-using manotete::game::ui::card_list_state;
-using manotete::game::ui::character_state;
-using manotete::game::ui::clear_departed_screen_dialogs;
 using manotete::game::ui::dialog_released;
 using manotete::game::ui::error_admission;
 using manotete::game::ui::error_dialog_idle;
@@ -40,25 +39,26 @@ TEST_CASE("a departing screen keeps decisions, jobs and bounded errors",
     REQUIRE(dialog_released(error));
     REQUIRE(error_dialog_idle(false, error));
 
-    state game;
-    game.return_menu_confirm_open = true;
-    game.delete_confirm_open = true;
-    game.delete_type = delete_kind::Map;
-    game.error_open = true;
-    game.editor_view = std::make_unique<card_list_state>();
-    game.editor_view->delete_modal.current = 0.7F;
-    game.character_view = std::make_unique<character_state>();
-    game.character_view->expression_modal.current = 1.0F;
-    game.package_modal_active = package_modal::Overwrite;
-    game.package_job = std::make_unique<package_import_job>();
-    game.package_job->stage = package_stage::Import;
-    clear_departed_screen_dialogs(game);
-    REQUIRE_FALSE(game.return_menu_confirm_open);
-    REQUIRE_FALSE(game.delete_confirm_open);
-    REQUIRE(game.delete_type == delete_kind::None);
-    REQUIRE(game.editor_view->delete_modal.current == 0.0F);
-    REQUIRE(game.character_view->expression_modal.current == 0.0F);
-    REQUIRE(game.error_open);
-    REQUIRE(game.package_modal_active == package_modal::Overwrite);
-    REQUIRE(game.package_job != nullptr);
+    game instance;
+    instance.return_menu_confirm_open() = true;
+    instance.delete_confirm_open() = true;
+    instance.delete_type() = delete_kind::Map;
+    instance.dialogs().set_error_open(true);
+    instance.screens().set_cover(0.8F);
+    instance.packages().set_active_modal(package_modal::Overwrite);
+    instance.packages().set_import_job(std::make_unique<package_import_job>());
+    instance.packages().import_job()->stage = package_stage::Import;
+
+    instance.clear_departed_screen_dialogs();
+
+    REQUIRE_FALSE(instance.return_menu_confirm_open());
+    REQUIRE_FALSE(instance.delete_confirm_open());
+    REQUIRE(instance.delete_type() == delete_kind::None);
+    REQUIRE(instance.dialogs().error_open());
+
+    REQUIRE(instance.screens().current_screen() ==
+            manotete::game::core::screen::Menu);
+
+    REQUIRE(instance.packages().active_modal() == package_modal::Overwrite);
+    REQUIRE(instance.packages().import_job() != nullptr);
 }

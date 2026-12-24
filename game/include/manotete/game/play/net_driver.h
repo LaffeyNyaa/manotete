@@ -10,18 +10,18 @@
 #include <vector>
 
 #include "manotete/game/data/tone.h"
-#include "manotete/game/play/driver.h"
+#include "manotete/game/play/room_driver.h"
 
 namespace manotete::game::net {
 struct playable_role;
-struct session;
+class session;
 } // namespace manotete::game::net
 
 namespace manotete::game::play {
 /// Presents a live session to the play screen as its driver. The screen never
 /// builds a network message itself: the admin packets it asks for go through
 /// this adapter, which knows the session behind them.
-class net_driver : public driver {
+class net_driver : public room_driver {
   public:
     explicit net_driver(net::session &session);
     ~net_driver() override;

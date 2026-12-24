@@ -6,7 +6,6 @@
 #include <string>
 
 namespace manotete::game::recording {
-/// The metadata stored in one recording's manifest.
 struct manifest {
     int format_version = 0;
     int protocol_version = 0;
@@ -33,19 +32,24 @@ struct manifest {
     bool recovered = false;
 };
 
-/// Reads the manifest of `directory`; false and a localized error when it is
-/// missing or unreadable.
-bool read_manifest(const std::string &directory, manifest &out,
-                   std::string &error);
+/// Recording manifest format version and disk I/O helpers.
+class manifest_io {
+  public:
+    /// Reads the manifest of `directory`; false and a localized error when it
+    /// is missing or unreadable.
+    static bool read_manifest(const std::string &directory, manifest &out,
+                              std::string &error);
 
-/// The format version recorded in `directory`'s manifest, or nullopt when the
-/// manifest cannot be read or names no integer version.
-std::optional<int> manifest_format_version(const std::string &directory);
+    /// The format version recorded in `directory`'s manifest, or nullopt when
+    /// the manifest cannot be read or names no integer version.
+    static std::optional<int>
+    manifest_format_version(const std::string &directory);
 
-/// Writes the manifest of `directory`, replacing the previous copy in one
-/// rename so an interrupted save cannot leave it truncated.
-bool write_manifest(const std::string &directory, const manifest &value,
-                    std::string &error);
+    /// Writes the manifest of `directory`, replacing the previous copy in one
+    /// rename so an interrupted save cannot leave it truncated.
+    static bool write_manifest(const std::string &directory,
+                               const manifest &value, std::string &error);
+};
 } // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_MANIFEST_H

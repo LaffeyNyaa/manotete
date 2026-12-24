@@ -35,7 +35,6 @@ inline constexpr std::size_t script_actor_limit = 3;
 /// in memory the entry keeps an empty optional instead.
 inline constexpr int no_map_scene_value = -1;
 
-/// One character standing on stage during an utterance.
 struct script_actor {
     std::string character_id;
     std::string expression;
@@ -62,7 +61,6 @@ struct script_line {
     std::vector<script_actor> actors;
 };
 
-/// A scene entry that points at one scene of the bound map.
 struct script_scene_entry {
     std::string name;
 
@@ -79,7 +77,6 @@ struct line_ref {
     std::size_t line = 0;
 };
 
-/// A self-contained script made of ordered scenes and their lines.
 struct script_document {
     std::string id;
     std::string name;
@@ -116,6 +113,7 @@ std::string script_scene_name(const script_document &script);
 
 /// Whether a non-empty name is unique after trimming and ASCII case folding;
 /// `skip_index` excludes the script currently being renamed.
+/// @throws std::bad_alloc when folding stored names allocates.
 bool script_name_available(const store &data, std::string_view name,
                            std::optional<std::size_t> skip_index = {});
 

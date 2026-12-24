@@ -33,9 +33,8 @@
 
 namespace manotete::engine::gpu {
 namespace {
-using d3d11_detail::com_out;
+using d3d11_detail::d3d11_helpers;
 using d3d11_detail::iid_of;
-using d3d11_detail::release;
 
 /// Marks the cached shaders as belonging to this backend; a view because the
 /// fingerprint hashes it without copying.
@@ -130,7 +129,7 @@ void d3d11_output::impl::snapshot_adapter() {
     IDXGIAdapter *adapter = nullptr;
 
     if (FAILED(device->QueryInterface(iid_of<IDXGIDevice>(),
-                                      com_out(&dxgi_device))) ||
+                                      d3d11_helpers::com_out(&dxgi_device))) ||
         FAILED(dxgi_device->GetAdapter(&adapter))) {
         core::log_warning(i18n::key::logD3dAdapterQueryFailed);
 
@@ -144,7 +143,7 @@ void d3d11_output::impl::snapshot_adapter() {
     IDXGIAdapter1 *adapter1 = nullptr;
 
     if (FAILED(adapter->QueryInterface(iid_of<IDXGIAdapter1>(),
-                                       com_out(&adapter1)))) {
+                                       d3d11_helpers::com_out(&adapter1)))) {
         adapter->Release();
         dxgi_device->Release();
         return;
@@ -190,8 +189,8 @@ bool d3d11_output::impl::create_device() {
     IDXGIAdapter1 *best_adapter = nullptr;
     SIZE_T best_memory = 0;
 
-    if (SUCCEEDED(
-            CreateDXGIFactory1(iid_of<IDXGIFactory2>(), com_out(&factory)))) {
+    if (SUCCEEDED(CreateDXGIFactory1(iid_of<IDXGIFactory2>(),
+                                     d3d11_helpers::com_out(&factory)))) {
         for (UINT index = 0;; ++index) {
             IDXGIAdapter1 *adapter = nullptr;
 
@@ -275,10 +274,10 @@ bool d3d11_output::impl::create_swapchain(SDL_Window *window) {
     IDXGIFactory2 *factory = nullptr;
 
     if (FAILED(device->QueryInterface(iid_of<IDXGIDevice>(),
-                                      com_out(&dxgi_device))) ||
+                                      d3d11_helpers::com_out(&dxgi_device))) ||
         FAILED(dxgi_device->GetAdapter(&adapter)) ||
-        FAILED(
-            adapter->GetParent(iid_of<IDXGIFactory2>(), com_out(&factory)))) {
+        FAILED(adapter->GetParent(iid_of<IDXGIFactory2>(),
+                                  d3d11_helpers::com_out(&factory)))) {
         core::log_error(i18n::key::logDxgiFactoryQueryFailed);
 
         if (factory != nullptr) {
@@ -333,9 +332,9 @@ void d3d11_output::impl::release_targets() {
         context->OMSetRenderTargets(0, nullptr, nullptr);
     }
 
-    release(target);
-    release(depth_stencil_view);
-    release(depth_stencil_texture);
+    d3d11_helpers::release(target);
+    d3d11_helpers::release(depth_stencil_view);
+    d3d11_helpers::release(depth_stencil_texture);
 }
 
 bool d3d11_output::impl::create_depth_stencil(const pixel_size &size) {
@@ -371,8 +370,8 @@ bool d3d11_output::impl::create_depth_stencil(const pixel_size &size) {
 bool d3d11_output::impl::create_targets() {
     ID3D11Texture2D *texture = nullptr;
 
-    const HRESULT got =
-        swapchain->GetBuffer(0, iid_of<ID3D11Texture2D>(), com_out(&texture));
+    const HRESULT got = swapchain->GetBuffer(0, iid_of<ID3D11Texture2D>(),
+                                             d3d11_helpers::com_out(&texture));
 
     if (FAILED(got)) {
         core::log_error(i18n::key::logSwapchainGetBufferFailed,
@@ -536,8 +535,7 @@ bool d3d11_output::capture_begin(pixel_size surface) {
         return false;
     }
 
-    return d3d11_detail::capture_surface_begin(impl_->device, impl_->context,
-                                               impl_->capture, surface);
+    return impl_->capture.begin(impl_->device, impl_->context, surface);
 }
 
 bool d3d11_output::capture_frame_begin() {
@@ -555,13 +553,10 @@ void d3d11_output::capture_frame_end() { impl_->capture.frame_bound = false; }
 
 bool d3d11_output::capture_read(std::vector<std::uint8_t> &pixels,
                                 pixel_size &surface) {
-    return d3d11_detail::capture_surface_read(impl_->context, impl_->capture,
-                                              pixels, surface);
+    return impl_->capture.read(impl_->context, pixels, surface);
 }
 
-void d3d11_output::capture_end() {
-    d3d11_detail::capture_surface_end(impl_->context, impl_->capture);
-}
+void d3d11_output::capture_end() { impl_->capture.end(impl_->context); }
 
 void d3d11_output::target_size(pixel_size &size) const {
     if (impl_->capture.frame_bound) {
@@ -582,7 +577,7 @@ bool d3d11_output::cache_load() {
     std::string meta;
 
     try {
-        meta = platform::file::read_text(meta_path);
+        meta = platform::file::file_io::read_text(meta_path);
     } catch (const std::runtime_error &) {
         return false;
     }
@@ -607,7 +602,8 @@ void d3d11_output::cache_store() {
     const std::string meta =
         std::format("{} {:016x}\n", shader_cache_format, impl_->fingerprint());
 
-    platform::file::write_text(impl_->meta_path(), std::string_view{meta});
+    platform::file::file_io::write_text(impl_->meta_path(),
+                                        std::string_view{meta});
 }
 
 ID3D11Device *d3d11_output::device() const { return impl_->device; }
@@ -628,13 +624,13 @@ void d3d11_output::unbind_frame() {
         impl_->context->ClearState();
     }
 
-    d3d11_detail::capture_surface_release(impl_->capture);
+    impl_->capture.release();
     impl_->release_targets();
 }
 
 void d3d11_output::release_device() {
-    release(impl_->swapchain);
-    release(impl_->context);
-    release(impl_->device);
+    d3d11_helpers::release(impl_->swapchain);
+    d3d11_helpers::release(impl_->context);
+    d3d11_helpers::release(impl_->device);
 }
 } // namespace manotete::engine::gpu

@@ -113,6 +113,32 @@ class store {
     [[nodiscard]] std::string map_dir(const map &map) const;
     [[nodiscard]] std::string script_dir(const script_document &script) const;
 
+    /// Brings a just-loaded library onto the id-is-display-name layout.
+    /// @param data The library to migrate in place.
+    /// @return The folder renames that were applied.
+    static startup_renames migrate_store(store &data);
+
+    /// Deletes an expression and its sprite file when no longer referenced.
+    /// @param owner The library owning the character's folder.
+    /// @param target The character whose expression is deleted.
+    /// @param index The expression index to delete.
+    /// @return Whether the expression was removed.
+    static bool expression_delete(store &owner, character &target,
+                                  std::size_t index);
+
+    static std::string_view character_rename(store &data, std::size_t index,
+                                             std::string_view name);
+
+    static std::string_view map_rename(store &data, std::size_t index,
+                                       std::string_view name);
+
+    static std::string_view script_rename(store &data, std::size_t index,
+                                          std::string_view name);
+
+    static void restore_scripts(store &data,
+                                const std::vector<script_document> &scripts,
+                                const std::vector<std::size_t> &indices);
+
   private:
     struct impl;
     std::unique_ptr<impl> impl_;

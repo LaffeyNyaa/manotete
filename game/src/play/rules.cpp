@@ -6,10 +6,11 @@
 #include <optional>
 #include <string>
 
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/play/driver.h"
 #include "manotete/game/play/layers.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/ui/play_view.h"
 
 namespace manotete::game::play {
 std::optional<std::int32_t> current_scene(const room &target) {
@@ -87,48 +88,23 @@ std::size_t script_actor_slot(const actor_placement &placement) {
 
     return position == 2 ? 1 : 0;
 }
-
-void close_menus(ui::play_state &play) {
-    for (const play_layer_rule &rule : play_layer_rules) {
-        if (rule.kind == play_layer_kind::Menu) {
-            play.*rule.open = false;
-        }
-    }
-}
-
-bool close_layers(ui::play_state &play) {
-    bool open = false;
-
-    for (const play_layer_rule &rule : play_layer_rules) {
-        if (rule.kind == play_layer_kind::Modal) {
-            continue;
-        }
-
-        if (play.*rule.open) {
-            open = true;
-        }
-
-        play.*rule.open = false;
-    }
-
-    play.admin_password.clear();
-
-    return open;
-}
-
-bool close_layers(core::state &game) {
-    if (game.active_driver != nullptr) {
-        game.active_driver->stop_history_voice();
-    }
-
-    return game.play_view != nullptr && close_layers(*game.play_view);
-}
-
-void reset(core::state &game) {
-    if (game.active_driver != nullptr) {
-        game.active_driver->stop_history_voice();
-    }
-
-    game.play_view.reset();
-}
 } // namespace manotete::game::play
+
+namespace manotete::game::core {
+bool game::close_play_layers() {
+    if (play::driver *driver = active_play_driver(); driver != nullptr) {
+        driver->stop_history_voice();
+    }
+
+    ui::play_view *view = play_view();
+    return view != nullptr && view->close_layers();
+}
+
+void game::reset_play() {
+    if (play::driver *driver = active_play_driver(); driver != nullptr) {
+        driver->stop_history_voice();
+    }
+
+    set_play_view(nullptr);
+}
+} // namespace manotete::game::core

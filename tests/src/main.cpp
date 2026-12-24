@@ -11,6 +11,7 @@
 namespace {
 /// The C runtime call whose result `std::getenv` (and so `read_env`) observes;
 /// SDL's own env setter writes through its cached environment instead.
+/// @throws std::bad_alloc when allocating state or buffers.
 #ifdef _WIN32
 void set_log_env(std::string_view value) {
     // `main` is the only thread at this point, so the env mutation is safe and
@@ -27,6 +28,7 @@ void set_log_env(std::string_view value) {
 /// otherwise delete the player's real log files while the tests run; point the
 /// whole run at a folder under the test binary itself instead. The path is
 /// built on the stack because this runs before any failure can be reported.
+/// @throws std::bad_alloc when allocating, formatting or logging.
 void isolate_log_directory() {
     const char *raw_base = SDL_GetBasePath();
 

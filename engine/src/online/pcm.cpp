@@ -10,8 +10,8 @@
 #include "manotete/engine/core/bytes.h"
 
 namespace manotete::engine::online {
-std::vector<std::int16_t> pcm16_feed(pcm16_state &state,
-                                     std::string_view bytes) {
+std::vector<std::int16_t> pcm16_state::feed(std::string_view bytes) {
+    auto &state = *this;
     std::vector<std::int16_t> samples;
     samples.reserve((bytes.size() + (state.has_pending ? 1U : 0U)) / 2);
     std::size_t offset = 0;

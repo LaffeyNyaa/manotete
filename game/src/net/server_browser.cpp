@@ -21,7 +21,7 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/network/host.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/server_address.h"
 
@@ -413,84 +413,28 @@ rank_server_rows(const std::vector<server_rank> &rows) {
     return order;
 }
 
-void refresh_saved_servers(core::state &game) {
-    std::vector<std::string> addresses;
-
-    addresses.reserve(game.settings.lobby_servers.size());
-
-    std::ranges::transform(
-        game.settings.lobby_servers |
-            std::views::filter([](const core::lobby_server &entry) {
-                return !entry.address.empty();
-            }),
-        std::back_inserter(addresses),
-        [](const core::lobby_server &entry) { return entry.address; });
-
-    if (addresses.empty()) {
-        if (game.server_browser != nullptr) {
-            game.server_browser->cancel();
-        }
-
-        return;
-    }
-
-    if (game.server_browser == nullptr) {
-        game.server_browser = std::make_unique<server_browser>();
-    }
-
-    game.server_browser->refresh(addresses);
-}
-
-void stop_server_browser(core::state &game) { game.server_browser.reset(); }
-
-void poll_server_browser(core::state &game) {
-    if (game.server_browser == nullptr) {
-        if (game.settings.lobby_servers.empty()) {
-            return;
-        }
-
-        game.server_browser = std::make_unique<server_browser>();
-    }
-
-    game.server_browser->update();
-
-    bool learned = false;
-
-    for (core::lobby_server &entry : game.settings.lobby_servers) {
-        const server_probe_status status = probe_status(game, entry.address);
-
-        if (status.reach != server_reach::Online || status.name.empty() ||
-            status.name == entry.name) {
-            continue;
-        }
-
-        entry.name = status.name;
-        learned = true;
-    }
-
-    if (learned) {
-        core::save_settings(game);
-    }
-}
-
-server_probe_status probe_status(const core::state &game,
+server_probe_status probe_status(const core::game &game,
                                  std::string_view address) {
-    if (game.server_browser == nullptr) {
+    const net::server_browser *browser = game.server_browser();
+
+    if (browser == nullptr) {
         return {};
     }
 
-    return game.server_browser->status(address);
+    return browser->status(address);
 }
 
-std::vector<std::size_t> server_display_order(const core::state &game) {
+std::vector<std::size_t> server_display_order(const core::game &game) {
     std::vector<server_rank> rows;
 
-    rows.reserve(game.settings.lobby_servers.size());
+    const std::vector<core::lobby_server> &saved =
+        game.settings().lobby_servers;
 
-    for (std::size_t index = 0; index < game.settings.lobby_servers.size();
-         ++index) {
+    rows.reserve(saved.size());
+
+    for (std::size_t index = 0; index < saved.size(); ++index) {
         const server_probe_status status =
-            probe_status(game, game.settings.lobby_servers.at(index).address);
+            probe_status(game, saved.at(index).address);
 
         rows.push_back({
             .index = index,
@@ -502,12 +446,15 @@ std::vector<std::size_t> server_display_order(const core::state &game) {
     return rank_server_rows(rows);
 }
 
-std::string server_default_name(const core::state &game, std::size_t index) {
-    if (index >= game.settings.lobby_servers.size()) {
+std::string server_default_name(const core::game &game, std::size_t index) {
+    const std::vector<core::lobby_server> &saved =
+        game.settings().lobby_servers;
+
+    if (index >= saved.size()) {
         return {};
     }
 
-    const core::lobby_server &entry = game.settings.lobby_servers.at(index);
+    const core::lobby_server &entry = saved.at(index);
 
     if (!entry.name.empty()) {
         return entry.name;
@@ -517,44 +464,126 @@ std::string server_default_name(const core::state &game, std::size_t index) {
 
     return canonical.empty() ? entry.address : canonical;
 }
+} // namespace manotete::game::net
 
-server_edit add_saved_server(core::state &game, std::string_view address) {
-    const std::string canonical = canonical_server_address(address);
+namespace manotete::game::core {
+/// Starts or refreshes the probes for the saved join servers; an empty list
+/// cancels the outstanding probes.
+/// @throws std::bad_alloc when creating the browser or copying addresses
+///         allocates.
+void game::refresh_saved_servers() {
+    std::vector<std::string> addresses;
+    const std::vector<lobby_server> &saved = settings().lobby_servers;
 
-    if (canonical.empty()) {
-        return server_edit::Invalid;
+    addresses.reserve(saved.size());
+
+    std::ranges::transform(
+        saved | std::views::filter([](const lobby_server &entry) {
+            return !entry.address.empty();
+        }),
+        std::back_inserter(addresses),
+        [](const lobby_server &entry) { return entry.address; });
+
+    if (addresses.empty()) {
+        if (server_browser() != nullptr) {
+            server_browser()->cancel();
+        }
+
+        return;
     }
 
-    const bool duplicate = std::ranges::any_of(
-        game.settings.lobby_servers,
-        [&canonical](const core::lobby_server &entry) {
-            return canonical_server_address(entry.address) == canonical;
+    if (server_browser() == nullptr) {
+        set_server_browser(std::make_unique<net::server_browser>());
+    }
+
+    server_browser()->refresh(addresses);
+}
+
+void game::stop_server_browser() { set_server_browser(nullptr); }
+
+/// Advances the probes and saves a room name a probe learned; called every
+/// frame, but only touches saved entries whose name actually changed.
+/// @throws std::bad_alloc or std::runtime_error when creating the browser or
+///         saving the settings file fails.
+void game::poll_server_browser() {
+    if (server_browser() == nullptr) {
+        if (settings().lobby_servers.empty()) {
+            return;
+        }
+
+        set_server_browser(std::make_unique<net::server_browser>());
+    }
+
+    server_browser()->update();
+
+    bool learned = false;
+
+    for (lobby_server &entry : settings().lobby_servers) {
+        const net::server_probe_status status =
+            net::probe_status(*this, entry.address);
+
+        if (status.reach != net::server_reach::Online || status.name.empty() ||
+            status.name == entry.name) {
+            continue;
+        }
+
+        entry.name = status.name;
+        learned = true;
+    }
+
+    if (learned) {
+        save_settings();
+    }
+}
+
+/// Adds a canonicalized saved server when it is neither invalid, duplicate nor
+/// over the saved-server limit.
+/// @param address Address pasted into the join dialog.
+/// @return Whether the address was accepted or why it was rejected.
+/// @throws std::bad_alloc or std::runtime_error when inserting the server or
+///         saving the settings file allocates or fails.
+net::server_edit game::add_saved_server(std::string_view address) {
+    const std::string canonical = net::canonical_server_address(address);
+
+    if (canonical.empty()) {
+        return net::server_edit::Invalid;
+    }
+
+    std::vector<lobby_server> &saved = settings().lobby_servers;
+
+    const bool duplicate =
+        std::ranges::any_of(saved, [&canonical](const lobby_server &entry) {
+            return net::canonical_server_address(entry.address) == canonical;
         });
 
     if (duplicate) {
-        return server_edit::Duplicate;
+        return net::server_edit::Duplicate;
     }
 
-    if (game.settings.lobby_servers.size() >= max_saved_servers) {
-        return server_edit::Full;
+    if (saved.size() >= net::max_saved_servers) {
+        return net::server_edit::Full;
     }
 
-    game.settings.lobby_servers.push_back(
-        {.address = canonical, .name = std::string()});
+    saved.push_back({.address = canonical, .name = std::string()});
 
-    core::save_settings(game);
-    return server_edit::Ok;
+    save_settings();
+    return net::server_edit::Ok;
 }
 
-bool remove_saved_server(core::state &game, std::size_t index) {
-    if (index >= game.settings.lobby_servers.size()) {
+/// @param index Index into the saved server list.
+/// @return Whether a saved entry was removed.
+/// @throws std::bad_alloc or std::runtime_error when saving the settings file
+///         fails.
+bool game::remove_saved_server(std::size_t index) {
+    std::vector<lobby_server> &saved = settings().lobby_servers;
+
+    if (index >= saved.size()) {
         return false;
     }
 
-    game.settings.lobby_servers.erase(game.settings.lobby_servers.begin() +
-                                      static_cast<std::ptrdiff_t>(index));
+    saved.erase(saved.begin() + static_cast<std::ptrdiff_t>(index));
 
-    core::save_settings(game);
+    save_settings();
     return true;
 }
-} // namespace manotete::game::net
+} // namespace manotete::game::core

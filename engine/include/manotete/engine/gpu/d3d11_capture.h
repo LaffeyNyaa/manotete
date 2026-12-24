@@ -21,7 +21,8 @@ namespace manotete::engine::gpu::d3d11_detail {
 /// `capture_surface_begin` until `capture_surface_end`, and only the frames
 /// between `capture_surface_frame_begin` and `capture_surface_frame_end`
 /// render into them.
-struct capture_surface {
+class capture_surface {
+  public:
     ID3D11Texture2D *color = nullptr;
     ID3D11RenderTargetView *target = nullptr;
     ID3D11Texture2D *depth_stencil_texture = nullptr;
@@ -32,26 +33,25 @@ struct capture_surface {
     bool active = false;
     bool frame_bound = false;
     bool drawn = false;
+
+    /// Allocates the offscreen RGBA8 color, stencil and readback resources for
+    /// `size`, replacing any previous ones.
+    bool begin(ID3D11Device *device, ID3D11DeviceContext *context,
+               const pixel_size &size);
+
+    /// Releases the offscreen resources after unbinding them from `context`.
+    void end(ID3D11DeviceContext *context);
+
+    /// Releases the offscreen resources without touching the context bindings,
+    /// which suits a teardown that clears the context anyway.
+    void release();
+
+    /// Reads the frame drawn into the capture target back as tightly packed
+    /// top-left RGBA8 rows; false when no frame was drawn.
+    /// @throws std::bad_alloc when a container or string grows.
+    bool read(ID3D11DeviceContext *context, std::vector<std::uint8_t> &pixels,
+              pixel_size &size);
 };
-
-/// Allocates the offscreen RGBA8 color, stencil and readback resources for
-/// `size`, replacing any previous ones.
-bool capture_surface_begin(ID3D11Device *device, ID3D11DeviceContext *context,
-                           capture_surface &surface, const pixel_size &size);
-
-/// Releases the offscreen resources after unbinding them from `context`.
-void capture_surface_end(ID3D11DeviceContext *context,
-                         capture_surface &surface);
-
-/// Releases the offscreen resources without touching the context bindings,
-/// which suits a teardown that clears the context anyway.
-void capture_surface_release(capture_surface &surface);
-
-/// Reads the frame drawn into the capture target back as tightly packed
-/// top-left RGBA8 rows; false when no frame was drawn.
-bool capture_surface_read(ID3D11DeviceContext *context,
-                          capture_surface &surface,
-                          std::vector<std::uint8_t> &pixels, pixel_size &size);
 } // namespace manotete::engine::gpu::d3d11_detail
 
 #endif // MANOTETE_ENGINE_GPU_D3D11_CAPTURE_H

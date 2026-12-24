@@ -16,7 +16,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/game/assets/cache.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_address.h"
@@ -24,36 +24,34 @@
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/rules.h"
 
-namespace manotete::game::net {
+namespace manotete::game::core {
 namespace {
-void show_message(core::lobby_state &lobby, std::string_view key) {
-    const std::string message(engine::i18n::tr(key));
-    editor::set_message(lobby.message.data(), message);
-}
-
-void prepare_characters(core::state &game) {
-    if (game.lobby.character_index >= game.data->characters().size()) {
-        game.lobby.character_index = 0;
+struct lobby_io {
+    static void show_message(lobby_state &lobby, std::string_view key) {
+        const std::string message(engine::i18n::tr(key));
+        editor::set_message(lobby.message.data(), message);
     }
-}
+};
 } // namespace
 
-std::vector<playable_role> playable_roles(core::state &game) {
-    if (game.session != nullptr && game.session->host_characters) {
-        return game.session->role_catalog;
+std::vector<net::playable_role> game::playable_roles() const {
+    const net::session *active = session();
+
+    if (active != nullptr && active->context().host_characters) {
+        return active->context().role_catalog;
     }
 
-    const std::vector<data::character> &characters = game.data->characters();
+    const std::vector<data::character> &characters = data()->characters();
 
-    std::vector<playable_role> roles;
+    std::vector<net::playable_role> roles;
     roles.reserve(characters.size());
 
-    const std::uint32_t owner = game.session ? game.session->self_id : 0;
+    const std::uint32_t owner = active != nullptr ? active->room().self_id : 0;
 
     for (std::size_t index = 0; index < characters.size(); ++index) {
         const data::character &character_data = characters.at(index);
 
-        playable_role role;
+        net::playable_role role;
         role.id = character_data.id;
         role.name = character_data.name;
         role.color = character_data.color;
@@ -62,8 +60,8 @@ std::vector<playable_role> playable_roles(core::state &game) {
         role.resource_owner = owner;
 
         if (!character_data.expressions.empty()) {
-            role.preview = core::absolute_path(
-                game, character_data.expressions.front().sprite);
+            role.preview =
+                absolute_path(character_data.expressions.front().sprite);
         }
 
         roles.push_back(std::move(role));
@@ -72,229 +70,271 @@ std::vector<playable_role> playable_roles(core::state &game) {
     return roles;
 }
 
-void enter_room(core::state &game) {
-    if (game.session == nullptr || game.session->serve_only) {
+/// The local player reached the role cards: a host opens its room here, and a
+/// client tells the server it counts as a member from now on. Safe to repeat
+/// every frame.
+/// @throws std::bad_alloc or std::runtime_error when opening the room allocates
+///         or the host socket fails.
+void game::enter_room() const {
+    net::session *active = session();
+
+    if (active == nullptr || active->context().serve_only) {
         return;
     }
 
-    server_state *state = game.session->server_state.get();
+    net::server_state *state = active->context().server_state.get();
 
-    if (game.session->host && state != nullptr) {
-        open_room(*state);
+    if (active->context().host && state != nullptr) {
+        state->open_room();
     }
 
-    if (!game.session->joined) {
-        game.session->joined = true;
-        game.session->join_sent = false;
+    if (!active->context().joined) {
+        active->context().joined = true;
+        active->context().join_sent = false;
     }
 }
 
-bool claim_role(core::state &game, const playable_role &role) {
-    if (game.session == nullptr) {
+/// Switching screens is up to the caller.
+/// @param role Role the local player picked.
+/// @return Whether the session accepted the role request.
+/// @throws std::bad_alloc when queueing the request allocates.
+bool game::claim_role(const net::playable_role &role) const {
+    if (session() == nullptr) {
         return false;
     }
 
-    return game.session->request_role(role);
+    return session()->request_role(role);
 }
 
-bool observe_room(core::state &game) {
-    if (game.session == nullptr) {
+/// @return Whether the session accepted the observer request.
+/// @throws std::bad_alloc when queueing the request allocates.
+bool game::observe_room() const {
+    if (session() == nullptr) {
         return false;
     }
 
-    return game.session->request_observer();
+    return session()->request_observer();
 }
 
-bool start_host(core::state &game) {
-    core::lobby_state &lobby = game.lobby;
+/// Validates the lobby form, saves settings and opens the host session.
+/// @return Whether the host session started.
+/// @throws std::bad_alloc or std::runtime_error when saving settings or
+///         binding the host socket fails.
+bool game::start_host() {
+    lobby_state &form = lobby().state();
 
-    if (!lobby.map_selected || lobby.map_index >= game.data->maps().size()) {
-        show_message(lobby, engine::i18n::key::hintSelectMap);
+    if (!form.map_selected || form.map_index >= data()->maps().size()) {
+        lobby_io::show_message(form, engine::i18n::key::hintSelectMap);
         return false;
     }
 
-    if (wire_text(lobby.room_name).empty()) {
-        show_message(lobby, engine::i18n::key::errRoomNameEmpty);
+    if (net::wire_text(form.room_name).empty()) {
+        lobby_io::show_message(form, engine::i18n::key::errRoomNameEmpty);
         return false;
     }
 
-    if (lobby.port < 1 || lobby.port > 65535) {
-        show_message(lobby, engine::i18n::key::errPortInvalid);
+    if (form.port < 1 || form.port > 65535) {
+        lobby_io::show_message(form, engine::i18n::key::errPortInvalid);
         return false;
     }
 
-    core::save_settings(game);
+    save_settings();
 
-    session_config config;
+    net::session_config config;
     config.host = true;
 
-    config.room_name = wire_text(lobby.room_name);
+    config.room_name = net::wire_text(form.room_name);
 
     config.capacity =
-        SDL_clamp(lobby.capacity, 1, static_cast<int>(max_players));
+        SDL_clamp(form.capacity, 1, static_cast<int>(net::max_players));
 
-    config.admin_password = wire_text(lobby.admin_password);
+    config.admin_password = net::wire_text(form.admin_password);
 
-    config.port = static_cast<std::uint16_t>(lobby.port);
+    config.port = static_cast<std::uint16_t>(form.port);
 
     const std::string online_tts_key = engine::online::resolve_api_key({
-        .provider = game.settings.online_tts_provider,
-        .key = game.settings.online_tts_key,
+        .provider = settings().online_tts_provider,
+        .key = settings().online_tts_key,
     });
 
     const std::string online_mt_key = engine::online::resolve_api_key({
-        .provider = game.settings.online_mt_provider,
-        .key = game.settings.online_mt_key,
+        .provider = settings().online_mt_provider,
+        .key = settings().online_mt_key,
     });
 
     const bool online_tts_ready =
-        !online_tts_key.empty() && !game.settings.online_tts_model.empty();
+        !online_tts_key.empty() && !settings().online_tts_model.empty();
 
     const bool online_mt_ready =
-        !online_mt_key.empty() && !game.settings.online_mt_model.empty();
+        !online_mt_key.empty() && !settings().online_mt_model.empty();
 
-    if (game.settings.voice_synthesis && !online_tts_ready) {
+    if (settings().voice_synthesis && !online_tts_ready) {
         engine::core::log_warning(
             engine::i18n::key::logOnlineVoiceConfigMissing);
     }
 
-    const bool voice_synthesis =
-        game.settings.voice_synthesis && online_tts_ready;
+    const bool voice_synthesis = settings().voice_synthesis && online_tts_ready;
 
-    const bool mt_online =
-        game.settings.voice_translation && game.settings.online_mt;
+    const bool mt_online = settings().voice_translation && settings().online_mt;
 
     if (mt_online && !online_mt_ready) {
         engine::core::log_warning(engine::i18n::key::logOnlineMtConfigMissing);
     }
 
-    if (voice_synthesis && game.settings.voice_translation && !mt_online &&
-        !game.translation_available) {
+    if (voice_synthesis && settings().voice_translation && !mt_online &&
+        !translation_available()) {
         engine::core::log_warning(engine::i18n::key::logLocalMtModelMissing);
     }
 
     const bool voice_translation =
-        voice_synthesis && game.settings.voice_translation &&
-        (mt_online ? online_mt_ready : game.translation_available);
+        voice_synthesis && settings().voice_translation &&
+        (mt_online ? online_mt_ready : translation_available());
 
     config.voice_synthesis = voice_synthesis;
     config.voice_translation = voice_translation;
     config.voice_backend.tts_online = voice_synthesis;
     config.voice_backend.mt_online = voice_translation && mt_online;
 
-    config.voice_backend.online.tts_provider =
-        game.settings.online_tts_provider;
+    config.voice_backend.online.tts_provider = settings().online_tts_provider;
 
     config.voice_backend.online.tts_key = online_tts_key;
-    config.voice_backend.online.tts_model = game.settings.online_tts_model;
-    config.voice_backend.online.mt_provider = game.settings.online_mt_provider;
+    config.voice_backend.online.tts_model = settings().online_tts_model;
+    config.voice_backend.online.mt_provider = settings().online_mt_provider;
     config.voice_backend.online.mt_key = online_mt_key;
-    config.voice_backend.online.mt_model = game.settings.online_mt_model;
+    config.voice_backend.online.mt_model = settings().online_mt_model;
 
-    config.map_index = lobby.map_index;
-    config.host_roles = lobby.host_roles;
-    config.bots = lobby.bots;
-    config.bots_provider = game.settings.bots_provider;
-    config.bots_model = game.settings.bots_model;
+    config.map_index = form.map_index;
+    config.host_roles = form.host_roles;
+    config.bots = form.bots;
+    config.bots_provider = settings().bots_provider;
+    config.bots_model = settings().bots_model;
 
     config.bots_key = engine::online::resolve_api_key({
-        .provider = game.settings.bots_provider,
-        .key = game.settings.bots_key,
+        .provider = settings().bots_provider,
+        .key = settings().bots_key,
     });
 
     try {
-        game.session = std::make_unique<session>(game, config);
+        set_session(std::make_unique<net::session>(*this, config));
     } catch (const std::exception &) {
-        show_message(lobby, engine::i18n::key::netConnectServerFailed);
-        game.session.reset();
+        lobby_io::show_message(form, engine::i18n::key::netConnectServerFailed);
+        set_session(nullptr);
         return false;
     }
 
-    wire_copy(lobby.message, {});
-    play::reset(game);
-    core::set_screen(game, core::screen::Loading);
+    net::wire_copy(form.message, {});
+
+    if (active_play_driver() != nullptr) {
+        active_play_driver()->stop_history_voice();
+    }
+
+    set_play_view(nullptr);
+    set_screen(screen::Loading);
     return true;
 }
 
-bool start_join(core::state &game) {
-    core::lobby_state &lobby = game.lobby;
+/// Parses the join address, stops the saved-server browser and opens the client
+/// session.
+/// @return Whether the client session started.
+/// @throws std::bad_alloc or std::runtime_error when creating the session or
+///         its sockets fails.
+bool game::start_join() {
+    lobby_state &form = lobby().state();
 
-    std::array<char, server_address_capacity> host{};
+    std::array<char, net::server_address_capacity> host{};
     std::uint16_t port = 0;
 
-    const std::string_view address = wire_text(lobby.join_address);
+    const std::string_view address = net::wire_text(form.join_address);
 
-    if (!parse_server_address(address, host.data(), host.size(), port)) {
-        show_message(lobby, engine::i18n::key::netConnectServerFailed);
+    if (!net::parse_server_address(address, host.data(), host.size(), port)) {
+        lobby_io::show_message(form, engine::i18n::key::netConnectServerFailed);
         return false;
     }
 
-    session_config config;
+    net::session_config config;
     config.host = false;
     config.join_host = host.data();
     config.join_port = port;
 
-    stop_server_browser(game);
+    stop_server_browser();
 
     try {
-        game.session = std::make_unique<session>(game, config);
+        set_session(std::make_unique<net::session>(*this, config));
     } catch (const std::exception &) {
-        show_message(lobby, engine::i18n::key::netConnectServerFailed);
+        lobby_io::show_message(form, engine::i18n::key::netConnectServerFailed);
         return false;
     }
 
-    wire_copy(lobby.message, {});
+    net::wire_copy(form.message, {});
     return true;
 }
 
 /// Leaves the running session, if any. Without one the texture cache survives:
 /// the menu backdrop keeps playing behind the new-game and join screens, so
 /// dropping its images would make them reload when the menu returns.
-void leave_session_if_any(core::state &game) {
-    if (game.session != nullptr) {
-        lobby_leave(game);
-    }
-}
+/// @throws std::bad_alloc or std::runtime_error when closing the room or
+///         releasing session resources fails.
+void game::lobby_leave() {
+    stop_server_browser();
 
-void lobby_enter_new(core::state &game) {
-    leave_session_if_any(game);
-    game.lobby.map_selected = false;
-    game.lobby.map_index = 0;
-    wire_copy(game.lobby.message, {});
-    prepare_characters(game);
-    core::set_screen(game, core::screen::NewGame);
-}
+    net::session *active = session();
 
-void lobby_enter_join(core::state &game) {
-    leave_session_if_any(game);
-    stop_server_browser(game);
-    wire_copy(game.lobby.message, {});
-    prepare_characters(game);
-    core::set_screen(game, core::screen::JoinGame);
-}
-
-void lobby_leave(core::state &game) {
-    stop_server_browser(game);
-
-    if (game.session != nullptr && game.session->host &&
-        game.session->server_state != nullptr) {
-        close_room(*game.session->server_state,
-                   engine::i18n::key::netRoomClosed);
+    if (active != nullptr && active->context().host &&
+        active->context().server_state != nullptr) {
+        active->context().server_state->close_room(
+            engine::i18n::key::netRoomClosed);
     }
 
-    if (game.session != nullptr) {
-        if (game.audio != nullptr) {
-            game.audio->stop_voices(game.session.get());
+    if (active != nullptr) {
+        if (audio() != nullptr) {
+            audio()->stop_voices(active);
         }
 
-        if (game.assets != nullptr && !game.session->thumbnail_path.empty()) {
-            game.assets->drop(game.session->thumbnail_path);
+        if (assets() != nullptr && !active->context().thumbnail_path.empty()) {
+            assets()->drop(active->context().thumbnail_path);
         }
     }
 
-    game.session.reset();
-    game.active_room = nullptr;
-    game.active_driver = nullptr;
-    game.play_view.reset();
+    set_session(nullptr);
+    set_active_play(nullptr, nullptr);
+    set_play_view(nullptr);
 }
-} // namespace manotete::game::net
+
+/// @throws std::bad_alloc or std::runtime_error when leaving the session or
+///         switching screens fails.
+void game::lobby_enter_new() {
+    if (session() != nullptr) {
+        lobby_leave();
+    }
+
+    lobby_state &form = lobby().state();
+    form.map_selected = false;
+    form.map_index = 0;
+    net::wire_copy(form.message, {});
+
+    if (form.character_index >= data()->characters().size()) {
+        form.character_index = 0;
+    }
+
+    set_screen(screen::NewGame);
+}
+
+/// @throws std::bad_alloc or std::runtime_error when leaving the session or
+///         switching screens fails.
+void game::lobby_enter_join() {
+    if (session() != nullptr) {
+        lobby_leave();
+    }
+
+    stop_server_browser();
+    net::wire_copy(lobby().state().message, {});
+
+    lobby_state &form = lobby().state();
+
+    if (form.character_index >= data()->characters().size()) {
+        form.character_index = 0;
+    }
+
+    set_screen(screen::JoinGame);
+}
+} // namespace manotete::game::core

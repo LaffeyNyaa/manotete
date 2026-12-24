@@ -8,9 +8,16 @@
 
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_editor_host.h"
 
 namespace manotete::game::ui::script_cast {
-std::vector<character_choice> character_choices(core::state &game) {
+} // namespace manotete::game::ui::script_cast
+
+namespace manotete::game::ui {
+std::vector<script_cast::character_choice>
+script_editor_host::character_choices() const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_cast;
     std::vector<character_choice> choices;
 
     const auto note = [&choices](const data::character &entry) {
@@ -26,22 +33,30 @@ std::vector<character_choice> character_choices(core::state &game) {
 
     // The snapshot entries lead: the script speaks with the cast it saved
     // before the library's current copy of the same id.
-    if (const data::script_document *script = script_edit::current_script(game);
+    if (const data::script_document *script = game.script_ui().current_script();
         script != nullptr) {
         for (const data::character &entry : script->snapshot.characters) {
             note(entry);
         }
     }
 
-    for (const data::character &entry : game.data->characters()) {
+    for (const data::character &entry : game.data()->characters()) {
         note(entry);
     }
 
     return choices;
 }
+} // namespace manotete::game::ui
 
-std::vector<std::string> expression_choices(core::state &game,
-                                            std::string_view character_id) {
+namespace manotete::game::ui::script_cast {
+
+} // namespace manotete::game::ui::script_cast
+
+namespace manotete::game::ui {
+std::vector<std::string>
+script_editor_host::expression_choices(std::string_view character_id) const {
+    core::game &game = owner();
+    using namespace manotete::game::ui::script_cast;
     std::vector<std::string> names;
 
     const auto note = [&names](const data::expression &item) {
@@ -51,19 +66,20 @@ std::vector<std::string> expression_choices(core::state &game,
     };
 
     if (const data::character *resolved =
-            script_edit::character_by_id(game, character_id);
+            game.script_ui().character_by_id(character_id);
         resolved != nullptr) {
         for (const data::expression &item : resolved->expressions) {
             note(item);
         }
     }
 
-    const auto local = std::ranges::find_if(
-        game.data->characters(), [&character_id](const data::character &entry) {
-            return entry.id == character_id;
-        });
+    const auto local =
+        std::ranges::find_if(game.data()->characters(),
+                             [&character_id](const data::character &entry) {
+                                 return entry.id == character_id;
+                             });
 
-    if (local != game.data->characters().end()) {
+    if (local != game.data()->characters().end()) {
         for (const data::expression &item : local->expressions) {
             note(item);
         }
@@ -71,4 +87,7 @@ std::vector<std::string> expression_choices(core::state &game,
 
     return names;
 }
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui::script_cast {
 } // namespace manotete::game::ui::script_cast

@@ -8,9 +8,9 @@
 namespace {
 using manotete::engine::core::ascii_lower;
 using manotete::engine::core::trim_ascii;
+using manotete::engine::core::utf8;
 using manotete::engine::core::utf8_count;
 using manotete::engine::core::utf8_decode;
-using manotete::engine::core::utf8_prefix;
 
 constexpr char32_t replacement = U'\uFFFD';
 } // namespace
@@ -29,7 +29,7 @@ TEST_CASE("utf8 text advances by whole code points", "[core]") {
         REQUIRE(utf8_count(std::string_view{}) == 0);
         std::array<char, 8> out{};
 
-        utf8_prefix("a\xC3\xA9\xE4\xB8\xAD", 3, out.data(), 4);
+        utf8::utf8_prefix("a\xC3\xA9\xE4\xB8\xAD", 3, out.data(), 4);
 
         REQUIRE(std::string_view{out.data()} == "a\xC3\xA9");
         REQUIRE(trim_ascii(" \xC3\xA9 ") == "\xC3\xA9");

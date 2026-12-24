@@ -23,15 +23,25 @@ struct transformer_block {
     ops::packed_weight ffn_down;
 };
 
-/// Loads one tensor in its stored form; on failure out.data stays null so the
-/// caller can destroy the weight safely. The name is only read, so a caller
-/// may pass a view over a literal.
-void weight_load(gguf &ctx, std::string_view name, ops::packed_weight &out);
+/// Loads tensor payloads out of a parsed GGUF container.
+class weight_loader {
+  public:
+    /// @param ctx Parsed container to read from.
+    /// @param name Tensor name.
+    /// @return The loaded weight in its stored form.
+    /// @throws std::runtime_error on a missing or unsupported tensor, or
+    /// manotete::inference::cancelled_error.
+    [[nodiscard]] static ops::packed_weight load(const gguf &ctx,
+                                                 std::string_view name);
 
-void weight_destroy(ops::packed_weight &weight);
-
-/// Loads one tensor as single precision floats; the caller owns the result.
-std::vector<float> float_load(gguf &ctx, std::string_view name);
+    /// @param ctx Parsed container to read from.
+    /// @param name Tensor name.
+    /// @return The dequantized single precision values.
+    /// @throws std::runtime_error on a missing or unsupported tensor, or
+    /// manotete::inference::cancelled_error.
+    [[nodiscard]] static std::vector<float> load_float(const gguf &ctx,
+                                                       std::string_view name);
+};
 } // namespace manotete::inference::model
 
 #endif // MANOTETE_INFERENCE_MODEL_WEIGHTS_H

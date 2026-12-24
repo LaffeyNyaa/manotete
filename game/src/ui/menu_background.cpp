@@ -1,6 +1,7 @@
 #include "manotete/game/ui/menu_background.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -13,17 +14,22 @@
 #include <utility>
 #include <vector>
 
+#include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/theme.h"
+#include "manotete/engine/ui/types.h"
 #include "manotete/game/assets/cache.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/play/rules.h"
 #include "manotete/game/play/stage_motion.h"
 #include "manotete/game/recording/playback.h"
+#include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/menu_background_stage.h"
 #include "manotete/game/ui/menu_background_subtitle.h"
 #include "manotete/game/ui/menu_scene_choice.h"
+#include "manotete/game/ui/play_shared.h"
+#include "manotete/game/ui/stage_sprite_layout.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
@@ -61,7 +67,7 @@ struct menu_background::impl {
     /// in.
     enum class scene_fade_phase : std::uint8_t { None, Out, Black, In };
 
-    core::state *game = nullptr;
+    core::game *game = nullptr;
     std::string directory;
     std::unique_ptr<recording::playback> playback;
     std::mt19937 random{std::random_device{}()};
@@ -97,6 +103,8 @@ struct menu_background::impl {
 
     /// The scene the camera should watch next; empty keeps the camera where it
     /// is when the map has no other scene.
+    /// @param current Currently selected value or position.
+    /// @return The requested value, or nullopt when none is available.
     std::optional<int> choose_camera_scene(std::optional<int> current) {
         return choose_scene(
             playback->room(),
@@ -111,6 +119,7 @@ struct menu_background::impl {
     /// re-derived state. A recording shorter than the start margin would end
     /// before it shows anything, so it is reported as failed and the rotation
     /// moves on.
+    /// @throws std::bad_alloc when allocating state or buffers.
     void start() {
         started = true;
 
@@ -163,13 +172,15 @@ struct menu_background::impl {
         voice_wait = false;
         no_voice_elapsed = 0.0;
 
-        reset_menu_subtitle(subtitle, switch_ms);
+        menu_background_subtitle_helpers::reset_menu_subtitle(subtitle,
+                                                              switch_ms);
     }
 
     /// Picks the first watched scene on the room the seek settled on, so the
     /// pick judges who stands where at the seek point rather than at the start
     /// of the recording, then waits for that derive and for the textures of the
     /// chosen scene before the menu may fade in.
+    /// @throws std::exception when a called operation fails or allocates.
     void await_first_scene() {
         if (playback->busy()) {
             return;
@@ -239,6 +250,8 @@ struct menu_background::impl {
 
     /// Fades the watched scene out, switches it at full black once the playback
     /// prepared the new state, and fades it back in.
+    /// @param dt Elapsed frame time in seconds.
+    /// @throws std::exception when a called operation fails or allocates.
     void advance_scene_fade(double dt) {
         const float step = static_cast<float>(dt) / scene_fade_seconds;
 
@@ -287,6 +300,7 @@ struct menu_background::impl {
     /// Leaves the watched scene on a timer, but never while a voice is audible,
     /// while a text-only line is still fresh or in the five seconds after a
     /// voice.
+    /// @param dt Elapsed frame time in seconds.
     void advance_camera(double dt) {
         if (scene_fade != scene_fade_phase::None) {
             return;
@@ -326,11 +340,11 @@ struct menu_background::impl {
     }
 
     [[nodiscard]] double frame_delta() const {
-        if (game == nullptr || game->ui == nullptr) {
+        if (game == nullptr || game->ui() == nullptr) {
             return 0.0;
         }
 
-        return static_cast<double>(game->ui->frame().dt);
+        return static_cast<double>(game->ui()->frame().metrics().dt());
     }
 
     [[nodiscard]] std::optional<int> watched_scene() const {
@@ -341,8 +355,9 @@ struct menu_background::impl {
 
     /// Starts loading every texture the watched scene draws, so
     /// `watched_resources_ready` can wait for the cache to settle them.
+    /// @throws std::bad_alloc when allocating state or buffers.
     void prefetch_watched_resources() const {
-        if (game->assets == nullptr) {
+        if (game->assets() == nullptr) {
             return;
         }
 
@@ -352,7 +367,7 @@ struct menu_background::impl {
         const std::string_view image = state.scene_image(scene);
 
         if (!image.empty()) {
-            game->assets->prefetch(image);
+            game->assets()->prefetch(image);
         }
 
         for (const play::player &member : state.players) {
@@ -365,7 +380,7 @@ struct menu_background::impl {
                 play::expression_path(member, play::current_expression(member));
 
             if (!path.empty()) {
-                game->assets->prefetch(path);
+                game->assets()->prefetch(path);
             }
         }
     }
@@ -373,8 +388,10 @@ struct menu_background::impl {
     /// The menu only fades in once the background and the sprites of the
     /// watched scene are on the GPU; `settled` also accepts a permanently
     /// failed asset so a broken image cannot hold the menu black forever.
+    /// @return True when the operation succeeded; false on refusal or failure.
+    /// @throws std::bad_alloc when allocating state or buffers.
     [[nodiscard]] bool watched_resources_ready() const {
-        if (game->assets == nullptr) {
+        if (game->assets() == nullptr) {
             return true;
         }
 
@@ -383,7 +400,7 @@ struct menu_background::impl {
 
         const std::string_view image = state.scene_image(scene);
 
-        if (!image.empty() && !game->assets->settled(image)) {
+        if (!image.empty() && !game->assets()->settled(image)) {
             return false;
         }
 
@@ -397,12 +414,12 @@ struct menu_background::impl {
                 const std::string &path = play::expression_path(
                     member, play::current_expression(member));
 
-                return path.empty() || game->assets->settled(path);
+                return path.empty() || game->assets()->settled(path);
             });
     }
 };
 
-menu_background::menu_background(core::state &game, std::string directory)
+menu_background::menu_background(core::game &game, std::string directory)
     : impl_(std::make_unique<impl>()) {
     impl_->game = &game;
     impl_->directory = directory;
@@ -446,17 +463,98 @@ void menu_background::update() {
 
     impl_->advance_scene_fade(dt);
     impl_->advance_camera(dt);
-    advance_menu_subtitle(impl_->subtitle, *impl_->playback, dt);
+
+    menu_background_subtitle_helpers::advance_menu_subtitle(
+        impl_->subtitle, *impl_->playback, dt);
 }
 
-void menu_background::draw(engine::ui::frame_state &frame) {
-    frame.draw->fill(frame.viewport, engine::ui::theme::backdrop);
+void menu_background::draw(engine::ui::frame &frame) {
+    frame.surfaces().draw().fill(frame.metrics().viewport(),
+                                 engine::ui::theme::backdrop);
 
     const play::room &state = impl_->playback->room();
     const std::optional<int> scene = impl_->watched_scene();
+    core::game &game = *impl_->game;
+    menu_stage_images &images = impl_->stage;
 
-    draw_menu_stage(*impl_->game, frame, state, scene, impl_->stage);
-    draw_menu_stage_mask(frame, impl_->scene_fade_alpha);
+    const auto draw_background = [&] {
+        const std::string_view path = state.scene_image(scene);
+
+        if (path.empty()) {
+            images.background = {};
+            images.background_path.clear();
+
+            frame.surfaces().draw().fill(frame.metrics().viewport(),
+                                         play_stage_fill);
+
+            return;
+        }
+
+        if (images.background_path != path) {
+            images.background_path.assign(path);
+        }
+
+        if (!game.editors_ui().resolve_stage_image(images.background_path,
+                                                   images.background)) {
+            frame.surfaces().draw().fill(frame.metrics().viewport(),
+                                         play_stage_fill);
+
+            return;
+        }
+
+        stage_sprite_layout_helpers::draw_stage_background(
+            &frame.surfaces().draw(), frame.metrics().viewport(),
+            images.background);
+    };
+
+    const auto draw_sprites = [&] {
+        for (const play::player &member : state.players) {
+            if (member.info.in_game == 0 ||
+                member.alpha <= sprite_minimum_opacity) {
+                continue;
+            }
+
+            std::array<stage_image, 2> &slots = images.sprites[member.info.id];
+
+            const std::uint32_t current = play::current_expression(member);
+
+            const std::uint32_t earlier =
+                member.previous_expression.value_or(current);
+
+            game.editors_ui().resolve_stage_image(
+                play::expression_path(member, current), slots.at(0));
+
+            const bool has_previous = member.previous_expression.has_value() &&
+                                      member.expression_fade < 1.0F;
+
+            if (has_previous) {
+                game.editors_ui().resolve_stage_image(
+                    play::expression_path(member, earlier), slots.at(1));
+            }
+
+            // The earlier expression is the same character's, so one command
+            // blends the two pixel by pixel: wherever both pictures are opaque
+            // the sprite stays opaque and only the features that changed move.
+            stage_sprite_layout_helpers::stage_sprite_change(
+                &frame.surfaces().draw(), frame.metrics().viewport(),
+                make_sprite_pair({
+                    .previous = has_previous ? &slots.at(1) : nullptr,
+                    .current = &slots.at(0),
+                    .paint = {.center_x = member.x, .opacity = member.alpha},
+                    .previous_humanoid =
+                        play::expression_humanoid(member, earlier),
+                    .current_humanoid =
+                        play::expression_humanoid(member, current),
+                    .fade = member.expression_fade,
+                }));
+        }
+    };
+
+    draw_background();
+    draw_sprites();
+
+    menu_background_stage_helpers::draw_menu_stage_mask(
+        frame, impl_->scene_fade_alpha);
 }
 
 bool menu_background::ready() const { return impl_->ready; }

@@ -5,11 +5,11 @@
 #include <string>
 
 namespace manotete::engine::ui {
-struct frame_state;
+class frame;
 }
 
 namespace manotete::game::core {
-struct state;
+class game;
 }
 
 namespace manotete::game::ui {
@@ -24,7 +24,7 @@ struct menu_subtitle;
 class menu_background {
   public:
     /// Starts loading `directory` on a worker thread.
-    menu_background(core::state &game, std::string directory);
+    menu_background(core::game &game, std::string directory);
 
     ~menu_background();
 
@@ -33,10 +33,11 @@ class menu_background {
     menu_background(menu_background &&) = delete;
     menu_background &operator=(menu_background &&) = delete;
 
+    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
     /// Advances the recording, the camera changes and the subtitle.
     void update();
 
-    void draw(engine::ui::frame_state &frame);
+    void draw(engine::ui::frame &frame);
 
     /// True once the recording and its first random position are ready.
     [[nodiscard]] bool ready() const;

@@ -9,18 +9,42 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/ui/character_edit_presets_modal_internal.h"
 #include "manotete/game/ui/character_edit_presets_shared.h"
+#include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/ui/voice_preview.h"
 
 namespace manotete::game::ui {
 namespace {
+struct preset_voice_boxes;
+struct character_edit_presets_modal_detail_local {
+
+    static void draw_preset_voice_buttons(core::game &game, frame &frame,
+                                          data::preset &item,
+                                          const preset_voice_boxes &boxes,
+                                          const std::string &identity,
+                                          float alpha, bool ready);
+
+    static float detail_label_share(frame &frame, const rect &pane);
+
+    static preset_voice_boxes measure_preset_voice_boxes(frame &frame,
+                                                         const rect &control,
+                                                         float voice_top);
+
+    static void draw_preset_voice_display(frame &frame, const rect &display_box,
+                                          std::string_view voice, float alpha);
+};
+} // namespace
+} // namespace manotete::game::ui
+
+namespace manotete::game::ui {
+namespace {
 using engine::ui::button_style;
-using engine::ui::frame_state;
+using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::text_style;
 using engine::ui::widget_key;
@@ -32,15 +56,20 @@ constexpr float voice_button_gap = 8.0F;
 /// The share the detail rows give their label, measured from the widest of
 /// their labels so the name and voice controls line up while the voice row
 /// still leaves room for its buttons.
-float detail_label_share(frame_state &frame, const rect &pane) {
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param pane Sub-pane rectangle whose rows are drawn.
+/// @return Computed value in the units of the surrounding layout.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+float character_edit_presets_modal_detail_local::detail_label_share(
+    frame &frame, const rect &pane) {
     const text_style style = engine::ui::make_text_style(
         static_cast<int>(engine::ui::theme::small_size),
         engine::ui::theme::secondary, engine::ui::text_align::Left);
 
     const float widest =
-        std::max(frame.text->measure(
+        std::max(frame.surfaces().text().measure(
                      engine::i18n::tr(engine::i18n::key::presetsName), style),
-                 frame.text->measure(
+                 frame.surfaces().text().measure(
                      engine::i18n::tr(engine::i18n::key::presetsVoice), style));
 
     if (pane.w <= 0.0F) {
@@ -58,6 +87,9 @@ std::string_view file_name(std::string_view path) {
 
 /// The item a running voice preview belongs to, so selecting another preset
 /// stops the preview even when two presets share a voice file.
+/// @param entry Single element of the caller's collection, read only.
+/// @param index Zero-based index into the surrounding list.
+/// @return UTF-8 text produced by the call.
 std::string preset_preview_key(const data::character &entry,
                                std::size_t index) {
     if (index >= entry.presets.size()) {
@@ -78,9 +110,9 @@ struct preset_voice_boxes {
     float block_height = 0.0F;
 };
 
-preset_voice_boxes measure_preset_voice_boxes(frame_state &frame,
-                                              const rect &control,
-                                              float voice_top) {
+preset_voice_boxes
+character_edit_presets_modal_detail_local::measure_preset_voice_boxes(
+    frame &frame, const rect &control, float voice_top) {
     const float import_width =
         button_width(frame, engine::i18n::tr(engine::i18n::key::commonImport)) +
         presets_side_button_extra;
@@ -155,32 +187,41 @@ preset_voice_boxes measure_preset_voice_boxes(frame_state &frame,
     };
 }
 
-void draw_preset_voice_display(frame_state &frame, const rect &display_box,
-                               std::string_view voice, float alpha) {
+void character_edit_presets_modal_detail_local::draw_preset_voice_display(
+    frame &frame, const rect &display_box, std::string_view voice,
+    float alpha) {
     if (display_box.w <= 0.0F) {
         return;
     }
 
-    frame.draw->push_clip(display_box);
+    frame.surfaces().draw().push_clip(display_box);
 
-    label(frame, display_box,
-          voice.empty() ? engine::i18n::tr(engine::i18n::key::presetsVoiceNone)
-                        : file_name(voice),
-          engine::ui::theme::body_size,
-          engine::ui::theme::secondary.scaled_alpha(alpha));
+    screen_helpers::label(
+        frame, display_box,
+        voice.empty() ? engine::i18n::tr(engine::i18n::key::presetsVoiceNone)
+                      : file_name(voice),
+        engine::ui::theme::body_size,
+        engine::ui::theme::secondary.scaled_alpha(alpha));
 
-    frame.draw->pop_clip();
+    frame.surfaces().draw().pop_clip();
 }
 
 /// The preview, import and remove buttons of the voice row; the preview button
 /// reports the preset it belongs to so stopping it targets the same item.
-void draw_preset_voice_buttons(core::state &game, frame_state &frame,
-                               data::preset &item,
-                               const preset_voice_boxes &boxes,
-                               const std::string &identity, float alpha,
-                               bool ready) {
-    core::character_editor_state &editor = game.character_editor;
-    voice_preview *preview = game.preset_voice_preview.get();
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param item Single element of the caller's collection, borrowed for the
+/// call.
+/// @param boxes Read-only preset_voice_boxes borrowed for the call.
+/// @param identity Read-only std::string borrowed for the call.
+/// @param alpha Clamped alpha in 0 to 1.
+/// @param ready True when the action is enabled and acknowledged.
+void character_edit_presets_modal_detail_local::draw_preset_voice_buttons(
+    core::game &game, frame &frame, data::preset &item,
+    const preset_voice_boxes &boxes, const std::string &identity, float alpha,
+    bool ready) {
+    core::character_editor_state &editor = game.character_editor();
+    voice_preview *preview = game.preset_voice_preview();
 
     const bool previewing = preview != nullptr && preview->active() &&
                             preview->source() == identity;
@@ -189,15 +230,16 @@ void draw_preset_voice_buttons(core::state &game, frame_state &frame,
     play_style.alpha = alpha;
     play_style.disabled = item.voice.empty() || !ready;
 
-    if (engine::ui::button(
-            frame, widget_key("preset-voice-play"), boxes.play,
+    if (frame.buttons().button(
+            widget_key("preset-voice-play"), boxes.play,
             previewing ? engine::i18n::tr(engine::i18n::key::presetsVoiceStop)
                        : engine::i18n::tr(engine::i18n::key::presetsVoicePlay),
             play_style)) {
         if (previewing) {
             preview->stop();
-        } else if (preview != nullptr && game.data != nullptr) {
-            preview->play(game.audio, identity, game.data->path(item.voice));
+        } else if (preview != nullptr && game.data() != nullptr) {
+            preview->play(game.audio(), identity,
+                          game.data()->path(item.voice));
         }
     }
 
@@ -205,22 +247,22 @@ void draw_preset_voice_buttons(core::state &game, frame_state &frame,
     import_style.alpha = alpha;
     import_style.disabled = !ready;
 
-    if (engine::ui::button(
-            frame, widget_key("preset-voice-import"), boxes.import,
+    if (frame.buttons().button(
+            widget_key("preset-voice-import"), boxes.import,
             engine::i18n::tr(engine::i18n::key::commonImport), import_style)) {
         editor.preset_voice_target = item.name;
         editor.presets_message.at(0) = '\0';
 
-        core::open_dialog(game, core::dialog_kind::CharacterPresetVoice,
-                          engine::i18n::key::filterAudio, "wav;mp3;ogg");
+        game.open_dialog(core::dialog_kind::CharacterPresetVoice,
+                         engine::i18n::key::filterAudio, "wav;mp3;ogg");
     }
 
     button_style remove_style;
     remove_style.alpha = alpha;
     remove_style.disabled = item.voice.empty() || !ready;
 
-    if (engine::ui::button(
-            frame, widget_key("preset-voice-remove"), boxes.remove,
+    if (frame.buttons().button(
+            widget_key("preset-voice-remove"), boxes.remove,
             engine::i18n::tr(engine::i18n::key::scriptVoiceDelete),
             remove_style)) {
         item.voice.clear();
@@ -235,42 +277,57 @@ void draw_preset_voice_buttons(core::state &game, frame_state &frame,
 
 /// Lays out the right detail pane of the preset the list selected, including
 /// its recorded-voice preview button.
-void draw_preset_detail(core::state &game, frame_state &frame,
-                        data::character &entry, character_state &view,
-                        const rect &pane, float body_bottom, bool ready,
-                        float alpha) {
-    core::character_editor_state &editor = game.character_editor;
+/// @param frame Current UI frame whose surface draws the widgets.
+/// @param entry Single element of the caller's collection, read only.
+/// @param view View state read and updated for this frame.
+/// @param pane Sub-pane rectangle whose rows are drawn.
+/// @param body_bottom Lower bound of the text area in logical pixels.
+/// @param ready True when the action is enabled and acknowledged.
+/// @param alpha Clamped alpha in 0 to 1.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void ui::editor_host::draw_preset_detail(frame &frame, data::character &entry,
+                                         character_state &view,
+                                         const rect &pane, float body_bottom,
+                                         bool ready, float alpha) const {
+    core::game &game = owner();
+    core::character_editor_state &editor = game.character_editor();
     data::preset &item = entry.presets.at(view.preset_index);
 
-    const float label_share = detail_label_share(frame, pane);
+    const float label_share =
+        character_edit_presets_modal_detail_local::detail_label_share(frame,
+                                                                      pane);
 
     const row_boxes name_row = split_row(pane, pane.y, {label_share});
 
-    field_label(frame, name_row.label,
-                engine::i18n::tr(engine::i18n::key::presetsName), alpha);
+    screen_helpers::field_label(
+        frame, name_row.label, engine::i18n::tr(engine::i18n::key::presetsName),
+        alpha);
 
-    if (engine::ui::text_input(frame, widget_key("preset-name"),
-                               name_row.control, item.name,
-                               data::preset_name_capacity, false, alpha)
+    if (frame.text_fields()
+            .text_input(widget_key("preset-name"), name_row.control, item.name,
+                        data::preset_name_capacity, false, alpha)
             .changed) {
         editor.presets_message.at(0) = '\0';
     }
 
-    const float line = frame.text->line_height(engine::ui::make_text_style(
-        engine::ui::theme::small_size, engine::ui::theme::secondary));
+    const float line =
+        frame.surfaces().text().line_height(engine::ui::make_text_style(
+            engine::ui::theme::small_size, engine::ui::theme::secondary));
 
     const float speech_caption_top =
         pane.y + engine::ui::row_height + caption_gap;
 
-    label(frame, {.x = pane.x, .y = speech_caption_top, .w = pane.w, .h = line},
-          engine::i18n::tr(engine::i18n::key::presetsSpeech),
-          engine::ui::theme::small_size,
-          engine::ui::theme::secondary.scaled_alpha(alpha));
+    screen_helpers::label(
+        frame, {.x = pane.x, .y = speech_caption_top, .w = pane.w, .h = line},
+        engine::i18n::tr(engine::i18n::key::presetsSpeech),
+        engine::ui::theme::small_size,
+        engine::ui::theme::secondary.scaled_alpha(alpha));
 
     const row_boxes voice_probe = split_row(pane, 0.0F, {label_share});
 
     const preset_voice_boxes probe =
-        measure_preset_voice_boxes(frame, voice_probe.control, 0.0F);
+        character_edit_presets_modal_detail_local::measure_preset_voice_boxes(
+            frame, voice_probe.control, 0.0F);
 
     const float voice_top = body_bottom - probe.block_height;
     const float speech_top = speech_caption_top + line + field_gap;
@@ -282,9 +339,9 @@ void draw_preset_detail(core::state &game, frame_state &frame,
         .h = std::max(0.0F, voice_top - speech_top - voice_gap),
     };
 
-    if (engine::ui::text_area(frame, widget_key("preset-speech"), speech_box,
-                              item.text, data::preset_text_capacity, ready,
-                              alpha)
+    if (frame.text_areas()
+            .text_area(widget_key("preset-speech"), speech_box, item.text,
+                       data::preset_text_capacity, ready, alpha)
             .changed) {
         editor.presets_message.at(0) = '\0';
     }
@@ -293,23 +350,31 @@ void draw_preset_detail(core::state &game, frame_state &frame,
         engine::i18n::tr(engine::i18n::key::presetsVoice);
 
     const row_boxes voice_row = split_row(pane, voice_top, {label_share});
-    field_label(frame, voice_row.label, voice_caption, alpha);
+    screen_helpers::field_label(frame, voice_row.label, voice_caption, alpha);
 
     const preset_voice_boxes boxes =
-        measure_preset_voice_boxes(frame, voice_row.control, voice_top);
+        character_edit_presets_modal_detail_local::measure_preset_voice_boxes(
+            frame, voice_row.control, voice_top);
 
-    draw_preset_voice_display(frame, boxes.display, item.voice, alpha);
+    character_edit_presets_modal_detail_local::draw_preset_voice_display(
+        frame, boxes.display, item.voice, alpha);
 
-    draw_preset_voice_buttons(game, frame, item, boxes,
-                              preset_preview_key(entry, view.preset_index),
-                              alpha, ready);
+    character_edit_presets_modal_detail_local::draw_preset_voice_buttons(
+        game, frame, item, boxes, preset_preview_key(entry, view.preset_index),
+        alpha, ready);
 }
 
 /// Stops the preview once the modal stops being interactive or the list moved
 /// the selection to another preset.
-void sync_preset_preview(core::state &game, data::character &entry,
-                         character_state &view, bool ready) {
-    voice_preview *preview = game.preset_voice_preview.get();
+/// @param entry Single element of the caller's collection, read only.
+/// @param view View state read and updated for this frame.
+/// @param ready True when the action is enabled and acknowledged.
+/// @throws std::bad_alloc when allocating state or buffers.
+void ui::editor_host::sync_preset_preview(data::character &entry,
+                                          character_state &view,
+                                          bool ready) const {
+    core::game &game = owner();
+    voice_preview *preview = game.preset_voice_preview();
 
     if (preview == nullptr) {
         return;

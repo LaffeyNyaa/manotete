@@ -7,6 +7,7 @@
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
+#include "manotete/engine/ui/widgets.h"
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
@@ -15,7 +16,6 @@ namespace manotete::game::ui {
 /// recording manager's library actions and the lobby toolbar's server actions
 /// share this one rule so the fold never drifts between them.
 struct action_group {
-    /// Width every button in the band takes.
     float width = 0.0F;
 
     /// How many buttons share one row before the band folds.
@@ -24,8 +24,7 @@ struct action_group {
     /// Space between buttons and between the folded rows.
     float gap = 8.0F;
 
-    /// Height of a single button row.
-    float row_height = 36.0F;
+    float row_height = engine::ui::row_height;
 };
 
 /// The shared width and fold column count for `labels` laid out across
@@ -33,7 +32,7 @@ struct action_group {
 /// label no longer fits at `columns` it drops to fewer columns rather than
 /// clipping or overflowing the column. A one-column band keeps at least the
 /// measured width so a huge label still reads.
-action_group measure_action_group(const engine::ui::frame_state &frame,
+action_group measure_action_group(const engine::ui::frame &frame,
                                   const engine::ui::rect &content,
                                   std::span<const std::string_view> labels,
                                   const button_metrics &metrics, float gap,

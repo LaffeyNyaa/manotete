@@ -41,9 +41,10 @@ http_request json_request(provider_target target, const std::string &api_key,
     return request;
 }
 
-json_exchange exchange_json(const http_client &http,
-                            const http_request &request,
-                            const std::function<bool()> &cancelled) {
+json_exchange
+request_exchange::exchange_json(const http_client &http,
+                                const http_request &request,
+                                const std::function<bool()> &cancelled) {
     json_exchange exchange;
     std::string response;
     bool overflowed = false;

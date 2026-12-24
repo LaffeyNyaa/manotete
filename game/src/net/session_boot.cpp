@@ -1,3 +1,5 @@
+#include "manotete/game/net/session_boot.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -17,16 +19,28 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/assets/voice.h"
-#include "manotete/game/core/state.h"
+#include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/library_character.h"
 #include "manotete/game/net/local_offer.h"
 #include "manotete/game/net/resource_manifest.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/session.h"
+#include "manotete/game/net/session_context.h"
 #include "manotete/game/net/voice_prep.h"
 
 namespace manotete::game::net {
+struct session_boot::impl {
+    session *session_;
+
+    explicit impl(session &owner) : session_(&owner) {}
+};
+
+session_boot::session_boot(session &owner)
+    : impl_(std::make_unique<impl>(owner)) {}
+
+session_boot::~session_boot() = default;
+
 namespace {
 constexpr float boot_progress_bind = 0.02F;
 constexpr float boot_progress_hash_from = 0.03F;
@@ -55,24 +69,32 @@ constexpr std::uint64_t boot_mt_estimate_ms = 60000;
 constexpr float boot_progress_done = 0.40F;
 
 /// Collects, on the main thread, the files whose digests the server needs.
-std::vector<std::string> snapshot_boot_paths(const session &session_data) {
-    std::vector<std::string> paths;
-    core::state &game = *session_data.game;
+/// @return UTF-8 text produced by the call.
+/// @throws std::bad_alloc when allocating state or buffers.
+} // namespace
 
-    if (session_data.map_index < game.data->maps().size()) {
-        const data::map &map_data =
-            game.data->maps().at(session_data.map_index);
+[[nodiscard]] std::vector<std::string>
+session_boot::snapshot_boot_paths() const {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    std::vector<std::string> paths;
+    core::game &game = *ctx.game;
+
+    if (ctx.map_index < game.data()->maps().size()) {
+        const data::map &map_data = game.data()->maps().at(ctx.map_index);
 
         if (!map_data.thumbnail.empty()) {
-            paths.push_back(game.data->path(map_data.thumbnail));
+            paths.push_back(game.data()->path(map_data.thumbnail));
         }
     }
 
-    if (!session_data.host_roles && !game.lobby.host_roles) {
+    if (!ctx.host_roles && !game.lobby().state().host_roles) {
         return paths;
     }
 
-    for (const core::host_role &prepared : game.lobby.prepared_roles) {
+    for (const core::host_role &prepared :
+         game.lobby().state().prepared_roles) {
         const data::character *source =
             library_character(game, prepared.character_id);
 
@@ -90,19 +112,24 @@ std::vector<std::string> snapshot_boot_paths(const session &session_data) {
     return paths;
 }
 
-void submit_boot_hash(session &session_data, std::string_view path) {
+void session_boot::submit_boot_hash(std::string_view path) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     auto slot = std::make_shared<boot_hash_slot>();
     slot->path.assign(path);
-    session *owner = &session_data;
+    session_context *owner = &ctx;
 
-    const bool submitted = session_data.hashes->submit({
+    const bool submitted = ctx.hashes->submit({
         .work =
             [owner, slot] {
                 try {
-                    slot->ok = engine::platform::file::exists(slot->path);
+                    slot->ok =
+                        engine::platform::file::file_io::exists(slot->path);
 
                     if (slot->ok) {
-                        slot->digest = engine::core::sha256_file(slot->path);
+                        slot->digest =
+                            engine::core::sha256::sha256_file(slot->path);
                     }
                 } catch (const std::exception &) {
                     slot->ok = false;
@@ -116,39 +143,42 @@ void submit_boot_hash(session &session_data, std::string_view path) {
     });
 
     if (submitted) {
-        ++session_data.boot_hash_total;
-        session_data.boot_hash_paths.emplace_back(path);
+        ++ctx.boot_hash_total;
+        ctx.boot_hash_paths.emplace_back(path);
     }
 }
 
-void queue_boot_hashes(session &session_data) {
-    for (const std::string &path : snapshot_boot_paths(session_data)) {
-        const bool seen =
-            std::ranges::find(session_data.boot_hash_paths, path) !=
-            session_data.boot_hash_paths.end();
+void session_boot::queue_boot_hashes() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    for (const std::string &path : session_.snapshot_boot_paths()) {
+        const bool seen = std::ranges::find(ctx.boot_hash_paths, path) !=
+                          ctx.boot_hash_paths.end();
 
         if (!seen) {
-            submit_boot_hash(session_data, path);
+            session_.submit_boot_hash(path);
         }
     }
 }
 
-void start_voice(session &session_data) {
-    if (!session_data.voice_synthesis) {
+void session_boot::start_voice() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    if (!ctx.room->voice_synthesis) {
         return;
     }
 
-    session_data.voice_started = SDL_GetTicks();
+    ctx.voice_started = SDL_GetTicks();
 
     try {
-        session_data.voice = std::make_unique<assets::voice>();
-
-        session_data.voice->start(session_data.voice_translation,
-                                  session_data.voice_backend);
+        ctx.voice = std::make_unique<assets::voice>();
+        ctx.voice->start(ctx.room->voice_translation, ctx.voice_backend);
     } catch (const std::exception &) {
-        session_data.voice.reset();
-        session_data.voice_synthesis = false;
-        session_data.voice_translation = false;
+        ctx.voice.reset();
+        ctx.room->voice_synthesis = false;
+        ctx.room->voice_translation = false;
     }
 }
 
@@ -156,18 +186,28 @@ void start_voice(session &session_data) {
 /// A room without a client has nothing else to offer its players, so the host
 /// serves them itself; the file stays owned so this machine keeps reading that
 /// original instead of a cached copy of it.
-bool publish_room_file(session &session_data, resource_kind kind,
-                       std::string_view rel) {
-    return ::manotete::game::net::publish_local_file(
-        session_data, *session_data.server_state, kind, rel, true);
+/// @param kind Category discriminator selecting the handled case.
+/// @param rel Relative path inside the package tree.
+/// @return True when the operation succeeded; false on refusal or failure.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+[[nodiscard]] bool session_boot::publish_room_file(resource_kind kind,
+                                                   std::string_view rel) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+    return ctx.server_state->publish_local_file(session_, kind, rel, true);
 }
 
 /// Publishes one prepared role's character document, then the art and voices
 /// it points at; nothing travels when the document itself is unservable.
-void publish_character_files(session &session_data,
-                             const data::character &character_data) {
+/// @param character_data Mutable character entity updated from the parsed data.
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void session_boot::publish_character_files(
+    const data::character &character_data) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
     for (const manifest_file &file : character_manifest(character_data)) {
-        if (!publish_room_file(session_data, file.kind, file.rel) &&
+        if (!session_.publish_room_file(file.kind, file.rel) &&
             file.kind == resource_kind::CharacterJson) {
             return;
         }
@@ -176,20 +216,24 @@ void publish_character_files(session &session_data,
 
 /// Publishes the files behind every prepared role, matched by id against the
 /// local character table.
-void publish_prepared_roles(session &session_data) {
-    if (!session_data.game->lobby.host_roles) {
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void session_boot::publish_prepared_roles() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    if (!ctx.game->lobby().state().host_roles) {
         return;
     }
 
     for (const core::host_role &prepared :
-         session_data.game->lobby.prepared_roles) {
+         ctx.game->lobby().state().prepared_roles) {
         for (const data::character &character_data :
-             session_data.game->data->characters()) {
+             ctx.game->data()->characters()) {
             if (character_data.id != prepared.character_id) {
                 continue;
             }
 
-            publish_character_files(session_data, character_data);
+            session_.publish_character_files(character_data);
 
             break;
         }
@@ -198,179 +242,196 @@ void publish_prepared_roles(session &session_data) {
 
 /// Publishes the map the room plays and, when the room supplies the role list,
 /// the characters it can be played with.
-void publish_local_room(session &session_data) {
-    const data::map *map_data = server_map(*session_data.server_state);
+/// @throws std::bad_alloc when drawing, formatting or allocating state.
+void session_boot::publish_local_room() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    const data::map *map_data = ctx.server_state->server_map();
 
     if (map_data == nullptr) {
         return;
     }
 
     for (const manifest_file &file : room_manifest(*map_data)) {
-        if (!publish_room_file(session_data, file.kind, file.rel) &&
+        if (!session_.publish_room_file(file.kind, file.rel) &&
             file.kind == resource_kind::MapJson) {
-            set_error(session_data, engine::i18n::key::cliMapUnreadable);
+            session_.set_error(engine::i18n::key::cliMapUnreadable);
             return;
         }
     }
 
-    publish_prepared_roles(session_data);
+    session_.publish_prepared_roles();
 }
 
-void bind_server(session &session_data) {
-    if (!session_data.host) {
-        if (!session_data.client->connect(session_data.join_host,
-                                          session_data.join_port)) {
-            set_error(session_data, engine::i18n::key::netConnectServerFailed);
+void session_boot::bind_server() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    if (!ctx.host) {
+        if (!ctx.client->connect(ctx.join_host, ctx.join_port)) {
+            session_.set_error(engine::i18n::key::netConnectServerFailed);
             return;
         }
 
-        session_data.boot = boot_step::WaitReady;
+        ctx.boot = boot_step::WaitReady;
         return;
     }
 
     // The capacity applies to players who entered the room, so the connections
     // of everyone still on the join screen are kept on top of it.
     const std::size_t max_clients =
-        static_cast<std::size_t>(session_data.capacity) + lobby_viewer_slots;
+        static_cast<std::size_t>(ctx.room->capacity) + lobby_viewer_slots;
 
-    if (!session_data.server->listen(
-            {.port = session_data.listen_port, .max_clients = max_clients})) {
-        set_error(session_data, engine::i18n::key::errPortInvalid);
+    if (!ctx.server->listen(
+            {.port = ctx.listen_port, .max_clients = max_clients})) {
+        session_.set_error(engine::i18n::key::errPortInvalid);
         return;
     }
 
-    session_data.server_started = true;
+    ctx.server_started = true;
 
-    engine::core::log_info(
-        engine::i18n::key::logServerStarted,
-        static_cast<unsigned long long>(session_data.listen_port));
+    engine::core::log_info(engine::i18n::key::logServerStarted,
+                           static_cast<unsigned long long>(ctx.listen_port));
 
-    start_voice(session_data);
-    queue_boot_hashes(session_data);
-    session_data.boot = boot_step::PrepareRoles;
+    session_.start_voice();
+    session_.queue_boot_hashes();
+    ctx.boot = boot_step::PrepareRoles;
 }
 
-void prepare_roles(session &session_data) {
-    while (session_data.hashes->poll()) {
+void session_boot::prepare_roles() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    while (ctx.hashes->poll()) {
     }
 
     std::shared_ptr<boot_hash_slot> slot;
 
     for (;;) {
         {
-            const std::scoped_lock lock(session_data.boot_mutex);
+            const std::scoped_lock lock(ctx.boot_mutex);
 
-            if (session_data.boot_done.empty()) {
+            if (ctx.boot_done.empty()) {
                 break;
             }
 
-            slot = std::move(session_data.boot_done.front());
-            session_data.boot_done.pop_front();
+            slot = std::move(ctx.boot_done.front());
+            ctx.boot_done.pop_front();
         }
 
         if (slot->ok) {
-            session_data.digests.by_path[slot->path] = slot->digest;
+            ctx.digests.by_path[slot->path] = slot->digest;
         }
 
-        ++session_data.boot_hash_done;
+        ++ctx.boot_hash_done;
     }
 
-    if (session_data.boot_hash_done < session_data.boot_hash_total) {
+    if (ctx.boot_hash_done < ctx.boot_hash_total) {
         return;
     }
 
-    session_data.server_state = create(session_data, session_data.digests);
+    ctx.server_state = server_ops::create(session_, ctx.digests);
 
-    if (!session_data.server_state) {
-        set_error(session_data, engine::i18n::key::netConnectServerFailed);
+    if (!ctx.server_state) {
+        session_.set_error(engine::i18n::key::netConnectServerFailed);
         return;
     }
 
-    if (session_data.serve_only) {
-        publish_local_room(session_data);
+    if (ctx.serve_only) {
+        session_.publish_local_room();
 
-        if (session_data.current_stage == stage::Closed) {
+        if (ctx.current_stage == stage::Closed) {
             return;
         }
     }
 
-    session_data.boot = boot_step::Connect;
+    ctx.boot = boot_step::Connect;
 }
 
-void connect_local(session &session_data) {
-    if (session_data.serve_only) {
-        session_data.boot = boot_step::Done;
-        session_data.current_stage = stage::Serving;
+void session_boot::connect_local() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    if (ctx.serve_only) {
+        ctx.boot = boot_step::Done;
+        ctx.current_stage = stage::Serving;
         return;
     }
 
-    if (!session_data.client->connect("127.0.0.1", session_data.listen_port)) {
-        set_error(session_data, engine::i18n::key::netConnectServerFailed);
+    if (!ctx.client->connect("127.0.0.1", ctx.listen_port)) {
+        session_.set_error(engine::i18n::key::netConnectServerFailed);
         return;
     }
 
-    session_data.client_connected = true;
-    session_data.boot = boot_step::WaitReady;
+    ctx.client_connected = true;
+    ctx.boot = boot_step::WaitReady;
 }
 
-void wait_ready(session &session_data) {
-    if (!session_data.welcome_received) {
+void session_boot::wait_ready() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    if (!ctx.welcome_received) {
         return;
     }
 
-    if (session_data.voice &&
-        session_data.voice->state() == assets::voice_state::Loading) {
+    if (ctx.voice && ctx.voice->state() == assets::voice_state::Loading) {
         return;
     }
 
-    if (session_data.host && session_data.host_roles &&
-        session_data.voice_synthesis && session_data.voice) {
-        session_data.boot = boot_step::VoiceClone;
+    if (ctx.host && ctx.host_roles && ctx.room->voice_synthesis && ctx.voice) {
+        ctx.boot = boot_step::VoiceClone;
         return;
     }
 
-    session_data.boot = boot_step::Done;
-    session_data.current_stage = stage::Preview;
+    ctx.boot = boot_step::Done;
+    ctx.current_stage = stage::Preview;
 }
 
-void clone_host_voices(session &session_data) {
-    voice_prep_queue_roles(session_data);
+void session_boot::clone_host_voices() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
 
-    const voice_prep_state progress = voice_prep_progress(session_data);
+    session_.voice_prep_queue_roles();
+
+    const voice_prep_state progress = session_.voice_prep_progress();
 
     if (progress.done < progress.total) {
         return;
     }
 
-    session_data.boot = boot_step::Done;
-    session_data.current_stage = stage::Preview;
+    ctx.boot = boot_step::Done;
+    ctx.current_stage = stage::Preview;
 }
-} // namespace
 
-void advance_boot(session &session_data) {
-    if (session_data.current_stage != stage::Connecting) {
+void session_boot::advance_boot() {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    if (ctx.current_stage != stage::Connecting) {
         return;
     }
 
-    switch (session_data.boot) {
+    switch (ctx.boot) {
     case boot_step::BindServer:
-        bind_server(session_data);
+        session_.bind_server();
         break;
 
     case boot_step::PrepareRoles:
-        prepare_roles(session_data);
+        session_.prepare_roles();
         break;
 
     case boot_step::Connect:
-        connect_local(session_data);
+        session_.connect_local();
         break;
 
     case boot_step::WaitReady:
-        wait_ready(session_data);
+        session_.wait_ready();
         break;
 
     case boot_step::VoiceClone:
-        clone_host_voices(session_data);
+        session_.clone_host_voices();
         break;
 
     case boot_step::Done:
@@ -378,18 +439,21 @@ void advance_boot(session &session_data) {
     }
 }
 
-float boot_progress(const session &session_data) {
-    switch (session_data.boot) {
+[[nodiscard]] float session_boot::boot_progress() const {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    switch (ctx.boot) {
     case boot_step::BindServer:
         return boot_progress_bind;
 
     case boot_step::PrepareRoles: {
-        if (session_data.boot_hash_total == 0) {
+        if (ctx.boot_hash_total == 0) {
             return boot_progress_hash_from + boot_progress_hash_span;
         }
 
-        const float fraction = static_cast<float>(session_data.boot_hash_done) /
-                               static_cast<float>(session_data.boot_hash_total);
+        const float fraction = static_cast<float>(ctx.boot_hash_done) /
+                               static_cast<float>(ctx.boot_hash_total);
 
         return boot_progress_hash_from +
                (boot_progress_hash_span * SDL_min(1.0F, fraction));
@@ -399,10 +463,10 @@ float boot_progress(const session &session_data) {
         return boot_progress_connect;
 
     case boot_step::WaitReady: {
-        if (session_data.voice != nullptr && session_data.voice_started != 0 &&
-            session_data.voice->state() == assets::voice_state::Loading) {
-            const auto elapsed = static_cast<double>(
-                SDL_GetTicks() - session_data.voice_started);
+        if (ctx.voice != nullptr && ctx.voice_started != 0 &&
+            ctx.voice->state() == assets::voice_state::Loading) {
+            const auto elapsed =
+                static_cast<double>(SDL_GetTicks() - ctx.voice_started);
 
             const double crawl =
                 SDL_min(static_cast<double>(boot_progress_crawl_cap),
@@ -416,7 +480,7 @@ float boot_progress(const session &session_data) {
     }
 
     case boot_step::VoiceClone: {
-        const voice_prep_state progress = voice_prep_progress(session_data);
+        const voice_prep_state progress = session_.voice_prep_progress();
 
         if (progress.total == 0) {
             return boot_progress_clone_from + boot_progress_clone_span;
@@ -436,13 +500,16 @@ float boot_progress(const session &session_data) {
     return boot_progress_bind;
 }
 
-std::string_view boot_detail_key(const session &session_data) {
-    if (session_data.host && session_data.voice &&
-        session_data.voice->state() == assets::voice_state::Loading) {
+[[nodiscard]] std::string_view session_boot::boot_detail_key() const {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+    [[maybe_unused]] auto &ctx = session_.context();
+
+    if (ctx.host && ctx.voice &&
+        ctx.voice->state() == assets::voice_state::Loading) {
         return engine::i18n::key::netLoadingTranslateModel;
     }
 
-    switch (session_data.boot) {
+    switch (ctx.boot) {
     case boot_step::BindServer:
         return engine::i18n::key::netBindingPort;
 

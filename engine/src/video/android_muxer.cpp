@@ -1,7 +1,5 @@
 #include "manotete/engine/video/android_muxer.h"
 
-#include <atomic>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -12,8 +10,8 @@
 #include <unistd.h>
 
 #include "manotete/engine/platform/file.h"
-#include "manotete/engine/platform/paths.h"
 #include "manotete/engine/video/pending_samples.h"
+#include "manotete/engine/video/temp_name_counter.h"
 
 namespace manotete::engine::video::video_detail {
 namespace {
@@ -21,35 +19,6 @@ constexpr std::size_t max_pending_bytes = std::size_t{32} * 1024 * 1024;
 
 bool is_content_uri(const std::string &path) {
     return path.starts_with("content://");
-}
-
-/// Keeps the temporary names unique within one run, because two exports can
-/// stamp the same clock tick.
-struct temp_name_counter {
-    unsigned next() { return counter.fetch_add(1); }
-
-    std::atomic<unsigned> counter{0};
-};
-
-temp_name_counter &temp_names() {
-    static temp_name_counter instance;
-    return instance;
-}
-
-std::string make_temp_path() {
-    const std::string directory = platform::pref_directory();
-
-    if (directory.empty()) {
-        return {};
-    }
-
-    const auto stamp =
-        std::chrono::steady_clock::now().time_since_epoch().count();
-
-    const std::string name = "video-" + std::to_string(stamp) + "-" +
-                             std::to_string(temp_names().next()) + ".mp4";
-
-    return platform::file::join({.directory = directory, .name = name});
 }
 } // namespace
 
@@ -100,7 +69,11 @@ android_muxer::~android_muxer() { abort(); }
 bool android_muxer::open(const std::string &target) {
     impl_->target = target;
     impl_->target_is_uri = is_content_uri(target);
-    impl_->temp = impl_->target_is_uri ? make_temp_path() : target;
+
+    impl_->temp = impl_->target_is_uri
+                      ? temp_name_counter::instance().make_temp_path()
+                      : target;
+
     impl_->pending.limit = max_pending_bytes;
 
     if (impl_->temp.empty()) {
@@ -222,14 +195,14 @@ bool android_muxer::finish() {
         return true;
     }
 
-    if (!platform::file::copy_stream(
+    if (!platform::file::file_io::copy_stream(
             {.source = impl_->temp, .destination = impl_->target})) {
-        platform::file::remove(impl_->temp);
+        platform::file::file_io::remove(impl_->temp);
         impl_->temp.clear();
         return false;
     }
 
-    platform::file::remove(impl_->temp);
+    platform::file::file_io::remove(impl_->temp);
     impl_->temp.clear();
 
     return true;
@@ -240,7 +213,7 @@ void android_muxer::abort() {
     impl_->close_file();
 
     if (!impl_->temp.empty()) {
-        platform::file::remove(impl_->temp);
+        platform::file::file_io::remove(impl_->temp);
         impl_->temp.clear();
     }
 }

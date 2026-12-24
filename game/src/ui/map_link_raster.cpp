@@ -31,6 +31,12 @@ struct leg_rect {
 };
 
 /// Turns an axis-aligned leg into its rectangle, or nothing if it is sloped.
+/// @param from_x Count or index used by from x.
+/// @param from_y Count or index used by from y.
+/// @param to_x Count or index used by to x.
+/// @param to_y Count or index used by to y.
+/// @param faint True when the leg is drawn with reduced emphasis.
+/// @return The requested value, or nullopt when none is available.
 std::optional<leg_rect> leg_rectangle(int from_x, int from_y, int to_x,
                                       int to_y, bool faint) {
     if (from_y == to_y) {
@@ -57,6 +63,9 @@ std::optional<leg_rect> leg_rectangle(int from_x, int from_y, int to_x,
 }
 
 /// Merges overlapping or touching spans into a sorted disjoint union.
+/// @param values Borrowed non-owning view of the caller's elements.
+/// @return The resulting collection, empty when there is nothing to report.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<span> union_spans(std::vector<span> values) {
     std::ranges::sort(values, [](const span &a, const span &b) {
         return a.begin < b.begin || (a.begin == b.begin && a.end < b.end);
@@ -76,6 +85,10 @@ std::vector<span> union_spans(std::vector<span> values) {
 }
 
 /// Removes every covered part of cut from the sorted disjoint base spans.
+/// @param base Base progress or value before this stage is added.
+/// @param cut Borrowed non-owning view of the caller's elements.
+/// @return The resulting collection, empty when there is nothing to report.
+/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<span> subtract_spans(std::span<const span> base,
                                  const std::vector<span> &cut) {
     std::vector<span> result;
@@ -115,8 +128,13 @@ using run_key = std::tuple<int, int, bool>;
 using row_span = std::pair<int, int>;
 
 /// Merges identical runs across consecutive rows into final rectangles.
-std::vector<link_segment>
-merge_runs(const std::map<run_key, std::vector<row_span>> &grouped) {
+struct map_link_raster_local {
+    static std::vector<link_segment>
+    merge_runs(const std::map<run_key, std::vector<row_span>> &grouped);
+};
+
+std::vector<link_segment> map_link_raster_local::merge_runs(
+    const std::map<run_key, std::vector<row_span>> &grouped) {
     std::vector<link_segment> segments;
 
     for (const auto &[key, spans] : grouped) {
@@ -218,6 +236,6 @@ build_segments(const std::vector<link_route> &routes) {
         }
     }
 
-    return merge_runs(grouped);
+    return map_link_raster_local::merge_runs(grouped);
 }
 } // namespace manotete::game::ui

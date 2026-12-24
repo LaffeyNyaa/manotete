@@ -29,42 +29,7 @@ inline constexpr std::string_view bots_notice_compressed =
 /// so a room list never mixes a computer player up with a person.
 std::string bot_display_name(const server_bot &bot);
 
-/// Keeps the presence of a role a bot plays where the bot stands, so the
-/// presence resumes there when the bot lets go.
-void bot_mirror_role(server_state &state, const server_bot &bot);
-
-/// The host library's character with the given id, or nullptr.
-const data::character *library_character_find(const server_state &state,
-                                              std::string_view character_id);
-
-/// Enters a bot once the room holds its whole character; returns false while
-/// anything the character references is still missing.
-bool bot_enter(server_state &state, server_bot &bot);
-
-/// Re-resolves a joined bot's voice sample and preset recording paths from the
-/// room's own catalog, the way the client's loader retries each frame: a
-/// recording that reached the room only after the bot entered still finds its
-/// way to the speech pipeline instead of leaving the utterance forever
-/// unvoiced.
-void bot_resolve_media_paths(server_state &state, server_bot &bot);
-
 /// Copies a bot's identity into the wire presence the room lists it under.
-void bot_refresh_identity(server_bot &bot);
-
-/// Publishes one host-library character under the room's own ownership, for a
-/// bot the host added from a library it also serves. The files are read and
-/// hashed on a worker, then registered in batch order.
-void bot_publish_character(server_state &state, std::string_view character_id);
-
-/// Registers the host-library files a worker hashed for a bot, in the order the
-/// batch queued them; the character.json gates the rest.
-void collect_bot_publishes(server_state &state);
-
-/// Binds a room-provided role to a bot and hands over the role's history.
-void bot_take_role(server_state &state, server_bot &bot, server_role &role);
-
-/// The unique role a bot is playing, or nullptr when it holds none.
-server_role *bot_held_role(server_state &state, const server_bot &bot);
 
 /// The preset names the character owns, in the order the server holds them: the
 /// same list both the offered tool and the accepted call read, so a name the
@@ -94,21 +59,16 @@ struct bot_presence {
 /// speaking bot itself out, and a role with no name adds nothing. Peer and
 /// library-role genders come from `state`, so a null state falls back to
 /// `other` for both.
+/// @throws std::bad_alloc when collecting the presences allocates.
 std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
                                         const std::vector<server_bot> &bots,
                                         const std::vector<server_role> &roles,
                                         const server_state *state = nullptr,
                                         std::uint32_t exclude_id = 0);
 
-/// Whether the room will synthesize one of this bot's utterances, by the same
-/// rule its chat pipeline applies: synthesis on, a voice worker present and a
-/// usable voice source for the bot's character under the room's backend.
-bool bot_speech_synthesized(const server_state &state, const server_bot &bot);
-
 /// Drops the audio waits and the deferred move one bot holds, because a fresh
 /// brain, a finished call or a departure makes waits on old streams unable to
 /// complete on time; a move the caller still wants must be re-asked for.
-void bot_reset_voice_wait(server_bot &bot);
 
 /// Keeps the unfolded tail one call would bundle within its own ceiling,
 /// without ever throwing a line away that the model has not read yet: the tail
@@ -120,7 +80,6 @@ void bot_reset_voice_wait(server_bot &bot);
 /// without bound. A tail that ends inside a reply's own tool traffic is left
 /// alone, because a fold there would splice a user message between an assistant
 /// call and its tool results.
-void bot_cap_unfolded(server_bot &bot);
 
 /// What one bot reply may actually say: `text` is the line the room broadcasts
 /// and the transcript records, empty when nothing may be spoken at all, and

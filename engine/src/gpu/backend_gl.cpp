@@ -87,7 +87,7 @@ struct gl_backend final : public backend {
     gl_backend() = default;
 
     ~gl_backend() override {
-        gl_detail::capture_surface_release(api, capture);
+        capture.release(api);
 
         if (shader_program != 0) {
             api.delete_program(shader_program);
@@ -129,48 +129,48 @@ struct gl_backend final : public backend {
     gl_backend(gl_backend &&) = delete;
     gl_backend &operator=(gl_backend &&) = delete;
 
-    bool create(state &frame_state, SDL_Window *window, bool vsync) override {
+    backend_capabilities create(SDL_Window *window, bool vsync) override {
         window_handle = window;
         cache = std::make_unique<gl_program_cache>(shader_cache_directory());
 
         if (!gl::load(api)) {
-            return false;
+            return {};
         }
 
         SDL_GL_SetSwapInterval(vsync ? 1 : 0);
 
-        int max_texture_size = 0;
         api.get_integerv(gl::max_texture_size, &max_texture_size);
-        frame_state.max_texture_size = max_texture_size;
 
         core::log_info(i18n::key::logGlInfo, api.get_string(gl::version),
                        api.get_string(gl::renderer_name), max_texture_size);
 
         if (!create_geometry()) {
-            return false;
+            return {};
         }
 
         if (!create_uniform_blocks()) {
-            return false;
+            return {};
         }
 
-        if (cache_load(frame_state)) {
-            return true;
+        if (cache_load()) {
+            return {.created = true,
+                    .max_texture_size = max_texture_size,
+                    .shader_cache_pending = false};
         }
 
         if (!compile_programs()) {
-            return false;
+            return {};
         }
 
-        frame_state.shader_cache_pending = true;
-        return true;
+        return {.created = true,
+                .max_texture_size = max_texture_size,
+                .shader_cache_pending = true};
     }
 
-    std::uintptr_t texture_create(state &frame_state, texture_format format,
+    std::uintptr_t texture_create(texture_format format,
                                   const std::uint8_t *pixels,
                                   std::uint32_t width,
                                   std::uint32_t height) override {
-        static_cast<void>(frame_state);
         std::uint32_t texture = 0;
         api.gen_textures(1, &texture);
         api.bind_texture(gl::texture_2d, texture);
@@ -211,10 +211,9 @@ struct gl_backend final : public backend {
         }
     }
 
-    bool texture_update(state &frame_state, std::uintptr_t handle,
-                        texture_format format, const texture_rect &region,
+    bool texture_update(std::uintptr_t handle, texture_format format,
+                        const texture_rect &region,
                         const std::uint8_t *pixels) override {
-        static_cast<void>(frame_state);
 
         const auto texture = static_cast<std::uint32_t>(handle);
         api.bind_texture(gl::texture_2d, texture);
@@ -239,8 +238,8 @@ struct gl_backend final : public backend {
         return true;
     }
 
-    void begin_frame(state &frame_state, pixel_size surface) override {
-        use_frame(frame_state, surface);
+    void begin_frame(pixel_size surface) override {
+        use_frame(surface);
 
         const auto &[red, green, blue, alpha] = clear_color;
 
@@ -249,8 +248,7 @@ struct gl_backend final : public backend {
         api.clear(gl::color_buffer_bit);
     }
 
-    void use_frame(state &frame_state, pixel_size surface) override {
-        static_cast<void>(frame_state);
+    void use_frame(pixel_size surface) override {
 
         if (capture.frame_bound) {
             api.bind_framebuffer(gl::framebuffer, capture.framebuffer);
@@ -267,23 +265,20 @@ struct gl_backend final : public backend {
         api.blend_func(gl::one, gl::one_minus_src_alpha);
     }
 
-    bool capture_begin(state &frame_state, pixel_size surface) override {
-        return gl_detail::capture_surface_begin(
-            api, capture,
-            {.max_texture_size = frame_state.max_texture_size,
-             .width = surface.width,
-             .height = surface.height});
+    bool capture_begin(pixel_size surface) override {
+        return capture.begin(api, {.max_texture_size = max_texture_size,
+                                   .width = surface.width,
+                                   .height = surface.height});
     }
 
-    bool capture_frame_begin(state &frame_state) override {
+    bool capture_frame_begin() override {
         if (!capture.active || capture.framebuffer == 0) {
             return false;
         }
 
         capture.frame_bound = true;
 
-        use_frame(frame_state,
-                  {.width = capture.width, .height = capture.height});
+        use_frame({.width = capture.width, .height = capture.height});
 
         const auto &[red, green, blue, alpha] = clear_color;
 
@@ -293,31 +288,24 @@ struct gl_backend final : public backend {
         return true;
     }
 
-    void capture_frame_end(state &frame_state) override {
-        static_cast<void>(frame_state);
-        capture.frame_bound = false;
-    }
+    void capture_frame_end() override { capture.frame_bound = false; }
 
-    bool capture_read(state &frame_state, std::vector<std::uint8_t> &pixels,
+    bool capture_read(std::vector<std::uint8_t> &pixels,
                       pixel_size &surface) override {
-        static_cast<void>(frame_state);
-        return gl_detail::capture_surface_read(api, capture, pixels, surface);
+        return capture.read(api, pixels, surface);
     }
 
-    void capture_end(state &frame_state) override {
-        static_cast<void>(frame_state);
+    void capture_end() override {
 
         if (!capture.active) {
             return;
         }
 
-        gl_detail::capture_surface_release(api, capture);
+        capture.release(api);
     }
 
-    bool upload_stream(state &frame_state, const void *vertices,
-                       std::size_t vertex_bytes, const void *indices,
-                       std::size_t index_bytes) override {
-        static_cast<void>(frame_state);
+    bool upload_stream(const void *vertices, std::size_t vertex_bytes,
+                       const void *indices, std::size_t index_bytes) override {
         api.bind_buffer(gl::array_buffer, vertex_buffer);
 
         api.buffer_data(gl::array_buffer,
@@ -333,9 +321,7 @@ struct gl_backend final : public backend {
         return true;
     }
 
-    void use_pipeline(state &frame_state, pipeline kind,
-                      pixel_size surface) override {
-        static_cast<void>(frame_state);
+    void use_pipeline(pipeline kind, pixel_size surface) override {
         static_cast<void>(kind);
 
         if (active_pipeline != pipeline::Ui) {
@@ -362,8 +348,7 @@ struct gl_backend final : public backend {
                         fragment_values.data(), gl::stream_draw);
     }
 
-    void set_clip(state &frame_state, std::span<const float> rect) override {
-        static_cast<void>(frame_state);
+    void set_clip(std::span<const float> rect) override {
 
         std::array<float, 4> clip = {};
         std::ranges::copy(rect | std::views::take(4), clip.begin());
@@ -375,8 +360,7 @@ struct gl_backend final : public backend {
         upload_fragment_uniforms();
     }
 
-    void set_text_mode(state &frame_state, bool sdf) override {
-        static_cast<void>(frame_state);
+    void set_text_mode(bool sdf) override {
 
         if (text_mode == sdf) {
             return;
@@ -388,9 +372,7 @@ struct gl_backend final : public backend {
         upload_fragment_uniforms();
     }
 
-    void set_crossfade(state &frame_state,
-                       std::span<const float> params) override {
-        static_cast<void>(frame_state);
+    void set_crossfade(std::span<const float> params) override {
 
         const bool on = params.size() == crossfade_param_count;
         const std::span values(fragment_values);
@@ -413,45 +395,36 @@ struct gl_backend final : public backend {
         upload_fragment_uniforms();
     }
 
-    void bind_texture(state &frame_state,
-                      const texture_binding &binding) override {
-        static_cast<void>(frame_state);
+    void bind_texture(const texture_binding &binding) override {
         api.active_texture(gl::texture0 + binding.slot);
 
         api.bind_texture(gl::texture_2d,
                          static_cast<std::uint32_t>(binding.handle));
     }
 
-    void draw(state &frame_state, std::size_t first_index,
-              std::uint32_t count) override {
-        static_cast<void>(frame_state);
+    void draw(std::size_t first_index, std::uint32_t count) override {
         draw_indexed(first_index, count);
     }
 
-    std::uint32_t warmup_steps(state &frame_state) override {
-        static_cast<void>(frame_state);
-        return 1;
-    }
+    [[nodiscard]] std::uint32_t warmup_steps() const override { return 1; }
 
-    void warmup_step(state &frame_state, std::uint32_t step) override {
+    void warmup_step(std::uint32_t step) override {
         if (step > 0) {
             return;
         }
 
         const std::array<float, 4> clip = {0.0F, 0.0F, 800.0F, 600.0F};
 
-        upload_stream(frame_state, warmup_vertices.data(),
-                      sizeof(warmup_vertices), warmup_indices.data(),
-                      sizeof(warmup_indices));
+        upload_stream(warmup_vertices.data(), sizeof(warmup_vertices),
+                      warmup_indices.data(), sizeof(warmup_indices));
 
-        use_pipeline(frame_state, pipeline::Ui, {.width = 800, .height = 600});
-        set_clip(frame_state, clip);
-        bind_texture(frame_state, {.slot = 0, .handle = 0});
-        draw(frame_state, 0, 6);
+        use_pipeline(pipeline::Ui, {.width = 800, .height = 600});
+        set_clip(clip);
+        bind_texture({.slot = 0, .handle = 0});
+        draw(0, 6);
     }
 
-    bool cache_load(state &frame_state) override {
-        static_cast<void>(frame_state);
+    bool cache_load() override {
 
         if (!cache) {
             return false;
@@ -469,8 +442,7 @@ struct gl_backend final : public backend {
         return true;
     }
 
-    void cache_store(state &frame_state) override {
-        static_cast<void>(frame_state);
+    void cache_store() override {
 
         if (!cache || shader_program == 0) {
             return;
@@ -479,10 +451,7 @@ struct gl_backend final : public backend {
         cache->store(api, shader_program);
     }
 
-    void present(state &frame_state) override {
-        static_cast<void>(frame_state);
-        SDL_GL_SwapWindow(window_handle);
-    }
+    void present() override { SDL_GL_SwapWindow(window_handle); }
 
     bool create_geometry() {
         api.gen_vertex_arrays(1, &vertex_array);
@@ -579,6 +548,8 @@ struct gl_backend final : public backend {
 
     gl::functions api{};
     SDL_Window *window_handle = nullptr;
+
+    int max_texture_size = 0;
 
     int pixel_height = 0;
 

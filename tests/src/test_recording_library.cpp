@@ -48,14 +48,17 @@ std::string mk(const std::string &root, const std::string &name,
     chat.kind = recording::event_kind::Chat;
     chat.time_ms = static_cast<std::int64_t>(span.duration_ms);
     chat.chat.text = "hello";
-    REQUIRE(file::make_dir(dir));
+    REQUIRE(file::file_io::make_dir(dir));
 
-    REQUIRE(recording::append_events(file::join({dir, recording::events_name}),
-                                     {recording::encode_event(chat)}));
+    REQUIRE(recording::journal_io::append_events(
+        file::join({dir, recording::events_name}),
+        {recording::encode_event(chat)}));
 
     if (finalized) {
-        REQUIRE(recording::write_manifest(dir, info, error));
-        REQUIRE(file::write_text(file::join({dir, recording::done_name}), ""));
+        REQUIRE(recording::manifest_io::write_manifest(dir, info, error));
+
+        REQUIRE(file::file_io::write_text(
+            file::join({dir, recording::done_name}), ""));
     }
 
     return dir;
@@ -72,6 +75,7 @@ recording::library_result settle(recording::library &library) {
 
 /// Where a second window's activity lock for `directory` would sit, so that a
 /// fixture can hold a recording without a second process.
+/// @throws std::bad_alloc when allocating, formatting or logging.
 std::string lock_file(const std::string &directory) {
     return file::join({
         .directory = directory,
@@ -85,7 +89,7 @@ TEST_CASE("recording library lists, prunes and edits", "[recording]") {
     const std::string root = recording::recordings_root(base.path());
     manotete::engine::core::task_pool pool(1);
 
-    REQUIRE(file::make_dir(root));
+    REQUIRE(file::file_io::make_dir(root));
     recording::library library(root, pool);
 
     SECTION("a scan repairs, flags a newer format and edits the disk") {
@@ -111,7 +115,7 @@ TEST_CASE("recording library lists, prunes and edits", "[recording]") {
         REQUIRE(settle(library).message == localized(keys::errNameEmpty));
         library.rename(0, "gamma");
         REQUIRE(settle(library).ok);
-        REQUIRE_FALSE(file::is_directory(alpha));
+        REQUIRE_FALSE(file::file_io::is_directory(alpha));
         library.remove(0);
         REQUIRE(settle(library).ok);
         REQUIRE(library.entries().size() == 2);
@@ -132,11 +136,11 @@ TEST_CASE("recording library lists, prunes and edits", "[recording]") {
         }
 
         recording::prune_recordings(root, many.back());
-        REQUIRE_FALSE(file::is_directory(many.at(1)));
+        REQUIRE_FALSE(file::file_io::is_directory(many.at(1)));
         library.prune_short({many.back()});
         settle(library);
-        REQUIRE_FALSE(file::is_directory(many.at(3)));
-        REQUIRE(file::is_directory(many.back()));
+        REQUIRE_FALSE(file::file_io::is_directory(many.at(3)));
+        REQUIRE(file::file_io::is_directory(many.back()));
     }
 
     SECTION("a recording another window holds is left alone") {
@@ -149,8 +153,8 @@ TEST_CASE("recording library lists, prunes and edits", "[recording]") {
         const std::string held_lock = lock_file(held);
         const std::string writing_lock = lock_file(writing);
 
-        REQUIRE(file::write_text(held_lock, "manotete\n"));
-        REQUIRE(file::write_text(writing_lock, "manotete\n"));
+        REQUIRE(file::file_io::write_text(held_lock, "manotete\n"));
+        REQUIRE(file::file_io::write_text(writing_lock, "manotete\n"));
 
         library.refresh();
         settle(library);
@@ -163,13 +167,13 @@ TEST_CASE("recording library lists, prunes and edits", "[recording]") {
 
         library.prune_short({});
         settle(library);
-        REQUIRE(file::is_directory(held));
+        REQUIRE(file::file_io::is_directory(held));
 
-        REQUIRE(file::remove_quiet(held_lock));
+        REQUIRE(file::file_io::remove_quiet(held_lock));
         library.prune_short({});
         settle(library);
-        REQUIRE_FALSE(file::is_directory(held));
-        REQUIRE(file::is_directory(recording::trash_directory(root)));
+        REQUIRE_FALSE(file::file_io::is_directory(held));
+        REQUIRE(file::file_io::is_directory(recording::trash_directory(root)));
 
         library.refresh();
         settle(library);

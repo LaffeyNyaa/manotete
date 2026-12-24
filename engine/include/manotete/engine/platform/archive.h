@@ -15,25 +15,31 @@ struct entry {
     std::vector<std::uint8_t> bytes;
 };
 
-/// Reads all name and byte entries from a ZIP archive.
-bool read(const std::string &path, std::vector<entry> &entries);
+/// Reads and writes ZIP packages and raw DEFLATE blobs.
+class archive_io {
+  public:
+    static bool read(const std::string &path, std::vector<entry> &entries);
 
-/// Writes name and byte entries into a ZIP archive.
-bool write(const std::string &path, const std::vector<entry> &entries);
+    static bool write(const std::string &path,
+                      const std::vector<entry> &entries);
 
-/// True when `value` is a relative path free of traversal and drive syntax.
-bool safe_relative(const std::string &value);
+    /// @return True for a relative path free of traversal and drive syntax.
+    static bool safe_relative(const std::string &value);
 
-/// Inflates one whole raw DEFLATE stream — the header-less form the build-time
-/// embed scripts compress the About and locale blobs with. Fails unless the
-/// stream ends cleanly after exactly `expected_size` bytes, so a corrupt blob
-/// can never hand the caller a short table.
-bool raw_inflate(core::const_byte_span source, std::size_t expected_size,
-                 std::vector<std::uint8_t> &out);
+    /// Inflates one whole raw DEFLATE stream — the header-less form the
+    /// build-time embed scripts compress the About and locale blobs with. Fails
+    /// unless the stream ends cleanly after exactly `expected_size` bytes.
+    /// @throws std::bad_alloc when a container or string grows.
+    static bool raw_inflate(core::const_byte_span source,
+                            std::size_t expected_size,
+                            std::vector<std::uint8_t> &out);
 
-/// Compresses `source` into a single whole raw DEFLATE stream, the counterpart
-/// of `raw_inflate` for producers that cannot run the build-time scripts.
-bool raw_deflate(core::const_byte_span source, std::vector<std::uint8_t> &out);
+    /// Compresses `source` into a single whole raw DEFLATE stream, the
+    /// counterpart of `raw_inflate` for producers that cannot run the scripts.
+    /// @throws std::bad_alloc when a container or string grows.
+    static bool raw_deflate(core::const_byte_span source,
+                            std::vector<std::uint8_t> &out);
+};
 } // namespace manotete::engine::platform::archive
 
 #endif // MANOTETE_ENGINE_PLATFORM_ARCHIVE_H

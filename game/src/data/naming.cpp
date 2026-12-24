@@ -22,7 +22,6 @@ constexpr std::array device_names = std::to_array<std::string_view>({
     "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
 });
 
-/// Windows reserves a device name whatever extension follows its base.
 bool reserved_device(std::string_view name) {
     const std::size_t dot = name.find('.');
     const std::string base = engine::core::ascii_lower(name.substr(0, dot));
@@ -42,9 +41,11 @@ char repair_char(char value) {
     return forbidden.find(value) == std::string_view::npos ? value : '_';
 }
 
-void truncate_utf8(std::string &value, std::size_t limit) {
-    value.resize(text::utf8_prefix_length(value, limit));
-}
+struct naming_io {
+    static void truncate_utf8(std::string &value, std::size_t limit) {
+        value.resize(text::utf8_prefix_length(value, limit));
+    }
+};
 } // namespace
 
 bool name_usable(std::string_view name) {
@@ -86,7 +87,7 @@ std::string name_repair(std::string_view raw, const std::string &fallback) {
         value.insert(dot == std::string::npos ? value.size() : dot, 1, '_');
     }
 
-    truncate_utf8(value, name_capacity - 1);
+    naming_io::truncate_utf8(value, name_capacity - 1);
 
     while (!value.empty() && (value.back() == '.' || value.back() == ' ')) {
         value.pop_back();
@@ -105,7 +106,7 @@ std::string name_fit(std::string_view base, std::size_t extra) {
     if (extra >= name_capacity) {
         value.clear();
     } else {
-        truncate_utf8(value, name_capacity - 1 - extra);
+        naming_io::truncate_utf8(value, name_capacity - 1 - extra);
     }
 
     return value;
@@ -128,23 +129,27 @@ bool rename_directory(const std::string &from, const std::string &to) {
         return true;
     }
 
-    if (engine::platform::file::rename({.source = from, .destination = to})) {
+    if (engine::platform::file::file_io::rename(
+            {.source = from, .destination = to})) {
         return true;
     }
 
-    const std::string temporary = engine::platform::file::temp_path(from);
+    const std::string temporary =
+        engine::platform::file::file_io::temp_path(from);
 
-    if (!engine::platform::file::rename(
+    if (!engine::platform::file::file_io::rename(
             {.source = from, .destination = temporary})) {
         return false;
     }
 
-    if (engine::platform::file::rename(
+    if (engine::platform::file::file_io::rename(
             {.source = temporary, .destination = to})) {
         return true;
     }
 
-    engine::platform::file::rename({.source = temporary, .destination = from});
+    engine::platform::file::file_io::rename(
+        {.source = temporary, .destination = from});
+
     return false;
 }
 } // namespace manotete::game::data

@@ -20,7 +20,8 @@ class task_pool {
         job discard;
     };
 
-    /// Throws std::runtime_error when no worker can be started.
+    /// @throws std::runtime_error when no worker can be started.
+    /// @throws std::bad_alloc on failure.
     explicit task_pool(int worker_count);
 
     /// Signals shutdown, joins the workers and discards remaining jobs.
@@ -31,9 +32,10 @@ class task_pool {
     task_pool(task_pool &&) = delete;
     task_pool &operator=(task_pool &&) = delete;
 
-    /// Queues a job. When the job is queued or finished but never collected
-    /// by poll, discard runs instead at shutdown. Returns false when the
-    /// pool cannot queue.
+    /// Queues a job. When the job is queued or finished but never collected by
+    /// poll, discard runs instead at shutdown.
+    /// @return False when the pool cannot queue the job.
+    /// @throws std::bad_alloc when a container or string grows.
     bool submit(task_jobs jobs);
 
     /// Frees one finished job and tells nothing more than that some job
@@ -41,6 +43,7 @@ class task_pool {
     /// job carries its own completion flag and treats this only as cleanup. A
     /// pool shared by several subsystems therefore cannot signal any of them,
     /// and a full drain frees every finished job while answering nothing.
+    /// @return True when a finished job was freed.
     bool poll();
 
     [[nodiscard]] std::size_t pending() const;

@@ -39,68 +39,59 @@ struct walk_state {
     std::vector<std::string> files;
     std::vector<std::string> pending;
 };
-
-/// SDL's callback gives the directory being walked, but the path is rebuilt
-/// from the game-form directory the state carries instead, so the callback
-/// leaves that argument unused.
-SDL_EnumerationResult SDLCALL walk_entry(void *userdata,
-                                         [[maybe_unused]] const char *directory,
-                                         const char *const name) {
-    auto &state = *static_cast<walk_state *>(userdata);
-
-    const std::string path = engine::platform::file::join(
-        {.directory = state.enumerating, .name = name});
-
-    SDL_PathInfo info;
-
-    if (!SDL_GetPathInfo(path.c_str(), &info)) {
-        return SDL_ENUM_CONTINUE;
-    }
-
-    if (info.type == SDL_PATHTYPE_DIRECTORY) {
-        state.pending.push_back(path);
-    } else if (info.type == SDL_PATHTYPE_FILE) {
-        state.files.push_back(path);
-    }
-
-    return SDL_ENUM_CONTINUE;
-}
-
-/// Every regular file under the two library folders, sorted so the first file
-/// with a digest is the same one on every launch.
-std::vector<std::string> library_files(const std::string &user_dir) {
-    walk_state state;
-
-    state.pending.push_back(
-        engine::platform::file::join({.directory = user_dir, .name = "maps"}));
-
-    state.pending.push_back(engine::platform::file::join(
-        {.directory = user_dir, .name = "characters"}));
-
-    while (!state.pending.empty()) {
-        state.enumerating = std::move(state.pending.back());
-        state.pending.pop_back();
-
-        static_cast<void>(SDL_EnumerateDirectory(state.enumerating.c_str(),
-                                                 walk_entry, &state));
-    }
-
-    std::ranges::sort(state.files);
-    return state.files;
-}
-
 struct library_hit {
     engine::core::sha256_digest digest;
     std::string path;
 };
-
-/// What the hashing worker hands back to the main thread; the worker owns a
-/// share of it, so a store destroyed while a file is still hashing leaks
-/// nothing.
 struct library_sink {
     std::mutex mutex;
     std::vector<library_hit> done;
     bool finished = false;
+};
+struct library_index_io {
+    static SDL_EnumerationResult SDLCALL
+    walk_entry(void *userdata, [[maybe_unused]] const char *directory,
+               const char *const name) {
+        auto &state = *static_cast<walk_state *>(userdata);
+
+        const std::string path = engine::platform::file::join(
+            {.directory = state.enumerating, .name = name});
+
+        SDL_PathInfo info;
+
+        if (!SDL_GetPathInfo(path.c_str(), &info)) {
+            return SDL_ENUM_CONTINUE;
+        }
+
+        if (info.type == SDL_PATHTYPE_DIRECTORY) {
+            state.pending.push_back(path);
+        } else if (info.type == SDL_PATHTYPE_FILE) {
+            state.files.push_back(path);
+        }
+
+        return SDL_ENUM_CONTINUE;
+    }
+
+    static std::vector<std::string> library_files(const std::string &user_dir) {
+        walk_state state;
+
+        state.pending.push_back(engine::platform::file::join(
+            {.directory = user_dir, .name = "maps"}));
+
+        state.pending.push_back(engine::platform::file::join(
+            {.directory = user_dir, .name = "characters"}));
+
+        while (!state.pending.empty()) {
+            state.enumerating = std::move(state.pending.back());
+            state.pending.pop_back();
+
+            static_cast<void>(SDL_EnumerateDirectory(state.enumerating.c_str(),
+                                                     walk_entry, &state));
+        }
+
+        std::ranges::sort(state.files);
+        return state.files;
+    }
 };
 } // namespace
 
@@ -151,7 +142,7 @@ void library_index::start() {
     auto sink = api.sink;
     impl *state = &api;
     std::string user_dir = api.user_dir;
-    std::vector<std::string> files = library_files(user_dir);
+    std::vector<std::string> files = library_index_io::library_files(user_dir);
 
     const bool submitted = api.workers->submit({
         .work =
@@ -174,8 +165,9 @@ void library_index::start() {
 
                     try {
                         const engine::core::sha256_digest digest =
-                            memo != nullptr ? memo->digest(path)
-                                            : engine::core::sha256_file(path);
+                            memo != nullptr
+                                ? memo->digest(path)
+                                : engine::core::sha256::sha256_file(path);
 
                         const std::scoped_lock lock(sink->mutex);
 

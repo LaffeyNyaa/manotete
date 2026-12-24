@@ -7,15 +7,16 @@
 namespace manotete::game::ui {
 namespace theme = engine::ui::theme;
 
-row_paint list_row(frame_state &frame, const widget_id &id, const rect &box,
-                   const row_look &look, float opacity) {
+row_paint list_row_helpers::list_row(frame &frame, const widget_id &id,
+                                     const rect &box, const row_look &look,
+                                     float opacity) {
     engine::ui::widget_state &widget = frame.state(id);
 
     const bool pressed =
-        engine::ui::pressable(frame, id, box, widget, look.enabled);
+        frame.buttons().pressable(id, box, widget, look.enabled);
 
-    const float blend = engine::ui::widget_detail::approach_select(
-        frame, widget, look.selected && look.enabled);
+    const float blend =
+        frame.buttons().approach_select(widget, look.selected && look.enabled);
 
     const engine::ui::widget_detail::state_shares shares{
         .hover = widget.hover,
@@ -44,9 +45,11 @@ row_paint list_row(frame_state &frame, const widget_id &id, const rect &box,
     const engine::ui::corners radius =
         engine::ui::uniform_corners(theme::control_radius);
 
-    frame.draw->fill_rounded(box, face.scaled_alpha(opacity), radius);
+    frame.surfaces().draw().fill_rounded(box, face.scaled_alpha(opacity),
+                                         radius);
 
-    frame.draw->stroke(box, line.scaled_alpha(opacity), radius, theme::stroke);
+    frame.surfaces().draw().stroke(box, line.scaled_alpha(opacity), radius,
+                                   theme::stroke);
 
     return {
         .pressed = pressed,

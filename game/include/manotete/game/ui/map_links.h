@@ -7,7 +7,6 @@
 #include "manotete/game/data/model.h"
 
 namespace manotete::game::ui {
-/// A scene card's rectangle and its state in the current view.
 struct link_card {
     float x = 0.0F;
     float y = 0.0F;
@@ -17,14 +16,12 @@ struct link_card {
     bool ghost = false;
 };
 
-/// A pair of cards that should be joined on the current view.
 struct link_request {
     std::size_t from = 0;
     std::size_t to = 1;
     bool faint = false;
 };
 
-/// A point on a link path.
 struct link_anchor {
     float x = 0.0F;
     float y = 0.0F;
