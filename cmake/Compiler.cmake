@@ -6,12 +6,13 @@ check_ipo_supported(
     LANGUAGES CXX)
 
 if(NOT MANOTETE_IPO_SUPPORTED)
-    # LTO is a build requirement, not a luxury: a Release artifact configured
+    # LTO is a build requirement, not a luxury: an optimized artifact configured
     # without IPO silently ships unoptimized cross-module code, so only a
     # Debug-only single-config build may continue. Multi-config generators
     # (Visual Studio) do not know the config at configure time and keep the
     # warning, relying on the per-config property below to enable or skip LTO.
-    if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL
+                                              "MinSizeRel")
         message(
             FATAL_ERROR
                 "Interprocedural optimization is unavailable: ${MANOTETE_IPO_MESSAGE}"
@@ -93,17 +94,19 @@ function(manotete_configure_target target)
         endif()
     endif()
 
-    # LTO lands only on the Release configuration: a Debug rebuild pays the
-    # whole-program link cost for no benefit. The tests target opts out across
-    # the board in its own CMakeLists, and a config-specific property would
-    # override that generic opt-out, so it stays out of this block entirely.
+    # LTO lands only on the Release and MinSizeRel configurations: a Debug
+    # rebuild pays the whole-program link cost for no benefit. The tests target
+    # opts out across the board in its own CMakeLists, and a config-specific
+    # property would override that generic opt-out, so it stays out of this
+    # block entirely.
     if(MANOTETE_IPO_SUPPORTED AND NOT target STREQUAL "manotete_tests")
         set_target_properties(
-            ${target} PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+            ${target} PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE
+                                 INTERPROCEDURAL_OPTIMIZATION_MINSIZEREL TRUE)
 
         if(MSVC)
             target_link_options(${target} PRIVATE
-                                $<$<CONFIG:Release>:/INCREMENTAL:NO>)
+                                $<$<CONFIG:Release,MinSizeRel>:/INCREMENTAL:NO>)
         endif()
     endif()
 endfunction()

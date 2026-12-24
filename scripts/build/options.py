@@ -71,6 +71,14 @@ def parse_args(argv: list[str]) -> Options:
         help="build the Release configuration",
     )
 
+    config_group.add_argument(
+        "--minsizerel",
+        action="store_const",
+        const="MinSizeRel",
+        dest="configuration",
+        help="build the MinSizeRel configuration",
+    )
+
     parser.add_argument(
         "--android",
         action="store_true",

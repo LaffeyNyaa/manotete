@@ -95,7 +95,7 @@ jobs:
           restore-keys: vcpkg-windows-
       - name: Build
         shell: bash
-        run: python scripts/build.py --clang --release
+        run: python scripts/build.py --clang --minsizerel
       - name: Package
         shell: bash
         env:
@@ -104,7 +104,7 @@ jobs:
           set -euo pipefail
           name="manotete-${VERSION}-windows-x64"
           mkdir -p "staging/${name}"
-          cp build/clang-release/dist/manotete.exe "staging/${name}/"
+          cp build/clang-minsizerel/dist/manotete.exe "staging/${name}/"
           (cd staging && "C:/Program Files/7-Zip/7z.exe" a -tzip "../${name}.zip" "${name}")
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -178,7 +178,7 @@ jobs:
           restore-keys: vcpkg-linux-
       - name: Build
         shell: bash
-        run: python3 scripts/build.py --clang --release
+        run: python3 scripts/build.py --clang --minsizerel
       - name: Package
         shell: bash
         env:
@@ -187,7 +187,7 @@ jobs:
           set -euo pipefail
           name="manotete-${VERSION}-linux-x64"
           mkdir -p "staging/${name}"
-          cp build/clang-release/dist/manotete "staging/${name}/"
+          cp build/clang-minsizerel/dist/manotete "staging/${name}/"
           tar -czf "${name}.tar.gz" -C staging "${name}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -266,14 +266,14 @@ jobs:
           echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
       - name: Build
         shell: bash
-        run: python3 scripts/build.py --android --release
+        run: python3 scripts/build.py --android --minsizerel
       - name: Package
         shell: bash
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          cp build/android-release/dist/manotete-release.apk "manotete-${VERSION}-android-arm64.apk"
+          cp build/android-minsizerel/dist/manotete-minsizerel.apk "manotete-${VERSION}-android-arm64.apk"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: android

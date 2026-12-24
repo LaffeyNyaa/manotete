@@ -75,8 +75,8 @@ WORKDIR /src
 RUN --mount=type=cache,target=/src/build \
     --mount=type=cache,target=/opt/vcpkg/downloads \
     --mount=type=cache,target=/root/.cache/vcpkg/archives \
-    python3 scripts/build.py --clang --release --no-tests \
-    && cp -a build/clang-release/dist /opt/dist
+    python3 scripts/build.py --clang --minsizerel --no-tests \
+    && cp -a build/clang-minsizerel/dist /opt/dist
 
 FROM ubuntu:24.04
 

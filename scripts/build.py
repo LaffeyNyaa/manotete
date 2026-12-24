@@ -4,8 +4,8 @@
 The native flow runs the Catch2 suite with CTest after a successful build.
 
 Usage:
-    python scripts/build.py [--msvc | --clang | --gcc] [--debug | --release] [--inference] [--no-tests]
-    python scripts/build.py --android [--debug | --release]
+    python scripts/build.py [--msvc | --clang | --gcc] [--debug | --release | --minsizerel] [--inference] [--no-tests]
+    python scripts/build.py --android [--debug | --release | --minsizerel]
 
 With no arguments the default is clang + debug. The default native build
 excludes the inference module and models. ``--inference`` builds the

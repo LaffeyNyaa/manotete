@@ -80,6 +80,11 @@ def write_local_properties(apk: pathlib.Path, sdk: pathlib.Path) -> None:
     )
 
 
+def gradle_build_type(configuration: str) -> str:
+    """Return the Gradle build type that packages a CMake configuration."""
+    return "Debug" if configuration == "Debug" else "Release"
+
+
 def stage_jni_libs(
     apk: pathlib.Path,
     build_directory: pathlib.Path,
@@ -88,9 +93,10 @@ def stage_jni_libs(
 ) -> int:
     """Collect the shared libraries the APK must ship."""
     installed = build_directory / "vcpkg_installed" / build.constants.ANDROID_TRIPLET
+    build_type = gradle_build_type(configuration)
 
     libraries = (
-        installed / "debug" / "lib" if configuration == "Debug" else installed / "lib"
+        installed / "debug" / "lib" if build_type == "Debug" else installed / "lib"
     )
 
     if not libraries.is_dir():
@@ -128,7 +134,7 @@ def stage_jni_libs(
 
     print(f"jniLibs: {copied} shared libraries under {destination}")
 
-    if configuration == "Release":
+    if build_type == "Release":
         return strip_shared_libraries(destination, ndk)
 
     return 0
@@ -281,7 +287,8 @@ def build_apk(
     apk: pathlib.Path, configuration: str, java: str
 ) -> tuple[pathlib.Path, int]:
     """Run the Gradle build and return the produced APK path."""
-    task = f"assemble{configuration}"
+    build_type = gradle_build_type(configuration)
+    task = f"assemble{build_type}"
     environment = os.environ.copy()
     environment["JAVA_HOME"] = java
     gradle = apk / ("gradlew.bat" if os.name == "nt" else "gradlew")
@@ -294,7 +301,7 @@ def build_apk(
     if code != 0:
         return pathlib.Path(), code
 
-    output = apk / "app" / "build" / "outputs" / "apk" / configuration.lower()
+    output = apk / "app" / "build" / "outputs" / "apk" / build_type.lower()
     apks = list(output.glob("*.apk"))
 
     if not apks:
