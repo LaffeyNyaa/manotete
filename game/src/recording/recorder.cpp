@@ -1,5 +1,6 @@
 #include "manotete/game/recording/recorder.h"
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -26,6 +27,7 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
+#include "manotete/game/item/item.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/recording/capture_journal.h"
@@ -518,6 +520,73 @@ struct recorder::impl {
         });
     }
 
+    void capture_item(const net::message_item_event &message) {
+        if (finishing_flag.load(std::memory_order_acquire)) {
+            return;
+        }
+
+        event value;
+        value.time_ms = SDL_GetTicks() - start_ticks;
+        value.kind = event_kind::Item;
+        value.item = message;
+        journal->push(std::move(value));
+
+        if (message.has_image != 0) {
+            queue_item_image(message.image_hash);
+        }
+    }
+
+    /// Copies the cached WebP of one item image into the package under its
+    /// content-addressed name, once per recording. The image may still be
+    /// downloading, and then the hash waits for a later update instead of
+    /// dropping the card's picture for good.
+    /// @param hash Content hash the item event carries.
+    /// @throws std::bad_alloc when allocating state or buffers.
+    void
+    queue_item_image(const std::array<std::uint8_t, item::hash_size> &hash) {
+        const std::string rel = item::image_rel(hash);
+
+        if (!recorded_item_assets.insert(rel).second) {
+            return;
+        }
+
+        const std::string source =
+            session == nullptr ? std::string{} : session->item_image_path(hash);
+
+        if (source.empty()) {
+            pending_item_images.push_back(hash);
+            return;
+        }
+
+        queue_assets(std::vector<asset_copy>{
+            {.source = source, .rel = rel},
+        });
+    }
+
+    /// Retries every item image whose file had not arrived when its event was
+    /// recorded, so a slow catalog sync does not cost the replay its picture.
+    void retry_item_images() {
+        std::erase_if(
+            pending_item_images,
+            [this](const std::array<std::uint8_t, item::hash_size> &hash) {
+                if (session == nullptr) {
+                    return false;
+                }
+
+                const std::string source = session->item_image_path(hash);
+
+                if (source.empty()) {
+                    return false;
+                }
+
+                queue_assets(std::vector<asset_copy>{
+                    {.source = source, .rel = item::image_rel(hash)},
+                });
+
+                return true;
+            });
+    }
+
     void update() {
         if (finishing_flag.load(std::memory_order_acquire)) {
             return;
@@ -530,6 +599,7 @@ struct recorder::impl {
             journal->submit([beat]() noexcept { write_activity_lock(*beat); });
         }
 
+        retry_item_images();
         journal->update(now);
     }
 
@@ -663,6 +733,13 @@ struct recorder::impl {
     std::unordered_map<std::uint64_t, voice_assembly> voice_assemblies;
     std::unordered_set<std::string> recorded_characters;
     std::unordered_set<std::string> recorded_script_assets;
+
+    /// Content-addressed names already copied or requested, and the hashes
+    /// whose cached file had not arrived when their event was recorded.
+    std::unordered_set<std::string> recorded_item_assets;
+
+    std::vector<std::array<std::uint8_t, item::hash_size>> pending_item_images;
+
     std::mutex failure_mutex;
     std::atomic<bool> finishing_flag{false};
     std::atomic<bool> failed_flag{false};
@@ -719,6 +796,10 @@ void recorder::capture_script_state(const net::message_script_state &state) {
 void recorder::capture_script_line(const net::message_script_line &line,
                                    const play::script_line &staged) {
     impl_->capture_script_line(line, staged);
+}
+
+void recorder::capture_item(const net::message_item_event &event) {
+    impl_->capture_item(event);
 }
 
 void recorder::update() { impl_->update(); }

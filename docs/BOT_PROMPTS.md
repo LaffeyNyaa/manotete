@@ -96,21 +96,34 @@ built by `bot_situational_prompt(const bot_situation &)`. A `bot_situation`
 bundles everything the bot knows of the room and of itself right now:
 `scene_name`, the gender-labelled `present_names`, the `adjacent_names` it may
 walk to, `nearby_listeners`, the `expression` it currently shows, the delivery
-`tone` it carries and its `memo`. The line starts with the scene and its
-company, then appends one line per optional fact:
+`tone` it carries, the `held_items` it owns, the `floor_items` lying in its
+current scene, and its `memo`. The line starts with the scene and its company,
+then appends one line per optional fact:
 
 ```text
 Current scene: <scene>. Present here: <name>, <name>.
 Adjacent scenes: <scene>, <scene>.
 Your current expression: <expression>.
 Your current delivery tone: <tone>.
+Items you hold: #<id> <name> - <description>, #<id> <name> - <description>.
+Items on the floor here: #<id> <name> - <description>, #<id> <name>.
 Your memo: <memo>. This note is yours alone: nobody else can see it, and it stays
 until you change it.
 ```
 
 An optional line appears only when it carries something: a bot standing nowhere
-to walk, a character with no expression, the default tone and an empty memo each
-add no line at all, so such a bot keeps byte-identical prompts.
+to walk, a character with no expression, the default tone, no held items, no
+items on the floor and an empty memo each add no line at all, so such a bot
+keeps byte-identical prompts. The item lists are rebuilt from the authoritative
+item state on every call and never pushed as separate change entries, so an item
+picked up, shown, given or dropped appears in the next call's list without
+piling duplicate lines into the context. Each entry is `#<id> <name>` followed
+by ` - <description>` when the item carries one, pairing the numeric id the item
+tools take with the name and the description the model reasons about; a
+description's line breaks and tabs fold to one space so the entry stays on its
+one prompt line, and an item without a description ends at its name. A
+unique-role item belongs to the bot playing that role, while a player item
+belongs to the bot's server-owned identity.
 
 With nobody perceiving the bot in its scene the company sentence reads
 `Nobody is in this scene, but people nearby can hear you.` when the room
@@ -143,24 +156,29 @@ no line at all, so a bot that never used the tool keeps byte-identical prompts.
 
 `bot_tools(can_move, expressions, tone_available, presets)` offers, in order:
 
-| Tool                     | Purpose                                            | Parameters                                                                                |
-| ------------------------ | -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `move_to_adjacent_scene` | Walk to an adjacent scene                          | `scene` (string, required)                                                                |
-| `query_path_to_scene`    | List the scenes on the route to any scene          | `scene` (string, required)                                                                |
-| `switch_expression`      | Show one of the character's expressions            | `expression` (string, required)                                                           |
-| `speak_preset`           | Deliver one of the character's own preset lines    | `preset` (string, required, one of the character's preset names)                          |
-| `set_delivery_tone`      | Change the tone every later reply is spoken in     | `tone` (string, optional, one of `happy`, `sad`, `angry`, `gentle`, `excited`, `fearful`) |
-| `set_memo`               | Keep one private note every later round reads back | `memo` (string, optional; empty or omitted clears it)                                     |
-| `do_nothing`             | Stay put, keep the expression, say nothing         | none                                                                                      |
+| Tool                     | Purpose                                                  | Parameters                                                                                |
+| ------------------------ | -------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `move_to_adjacent_scene` | Walk to an adjacent scene                                | `scene` (string, required)                                                                |
+| `query_path_to_scene`    | List the scenes on the route to any scene                | `scene` (string, required)                                                                |
+| `switch_expression`      | Show one of the character's expressions                  | `expression` (string, required)                                                           |
+| `speak_preset`           | Deliver one of the character's own preset lines          | `preset` (string, required, one of the character's preset names)                          |
+| `set_delivery_tone`      | Change the tone every later reply is spoken in           | `tone` (string, optional, one of `happy`, `sad`, `angry`, `gentle`, `excited`, `fearful`) |
+| `set_memo`               | Keep one private note every later round reads back       | `memo` (string, optional; empty or omitted clears it)                                     |
+| `search_item`            | Search the current scene for a floor item and pick it up | none                                                                                      |
+| `show_item`              | Show one held item to everyone in the current scene      | `item` (integer, required)                                                                |
+| `give_item`              | Give one held item to a character in the current scene   | `item` (integer, required), `target` (string, required, character name)                   |
+| `drop_item`              | Drop one held item on the current scene floor            | `item` (integer, required)                                                                |
+| `do_nothing`             | Stay put, keep the expression, say nothing               | none                                                                                      |
 
 `move_to_adjacent_scene` disappears entirely when the scene the bot stands in
 has no neighbour, `switch_expression` disappears when the character has no
 expressions, `speak_preset` disappears when the character owns no preset lines,
 and `set_delivery_tone` disappears when the room's speech pipeline
 cannot deliver a tone, because a tool the model can never satisfy only wastes
-the round. `set_memo` and `do_nothing` are always offered: what a bot decides to
-remember is the one thing the room cannot reconstruct for it once its context was
-summarized. The tone tool is offered exactly when the room's `room.voice_tone` is
+the round. `set_memo`, the four item tools and `do_nothing` are always offered:
+what a bot decides to remember is the one thing the room cannot reconstruct for
+it once its context was summarized, and the item tools must stay available so
+the model can act on the held and floor lists in its situation. The tone tool is offered exactly when the room's `room.voice_tone` is
 set: speech synthesis is on and the speech model is one that supports a
 delivery tone. The tone is sticky — it stays in effect for every
 later utterance until the tool changes it again — and calling the tool without
@@ -182,6 +200,10 @@ would cost the provider its cached prefix. The JSON schemas verbatim:
 {"type":"object","properties":{"preset":{"type":"string","description":"The name of the preset line to speak"}},"required":["preset"]}
 {"type":"object","properties":{"tone":{"type":"string","enum":["happy","sad","angry","gentle","excited","fearful"],"description":"The delivery tone for all your later replies; omit it to clear the tone"}}}
 {"type":"object","properties":{"memo":{"type":"string","description":"The whole note to keep from now on; empty or omitted clears it"}}}
+{"type":"object","properties":{}}
+{"type":"object","properties":{"item":{"type":"integer","description":"The numeric id of the item, as shown after # in your item list"}},"required":["item"]}
+{"type":"object","properties":{"item":{"type":"integer","description":"The numeric id of the item, as shown after # in your item list"},"target":{"type":"string","description":"The character name of the person to give the item to"}},"required":["item","target"]}
+{"type":"object","properties":{"item":{"type":"integer","description":"The numeric id of the item, as shown after # in your item list"}},"required":["item"]}
 {"type":"object","properties":{}}
 ```
 
@@ -230,27 +252,56 @@ call, carrying the call id and one feedback line each. The assistant content is 
 line the room really spoke rather than whatever the model first wrote, so the
 transcript never remembers an utterance nobody heard:
 
-| Tool call outcome            | Feedback line                                                                            |
-| ---------------------------- | ---------------------------------------------------------------------------------------- |
-| Move accepted                | `You moved to <scene>.`                                                                  |
-| Move to a non-adjacent scene | `That scene is not adjacent to you.`                                                     |
-| Unknown scene name           | `Unknown scene.`                                                                         |
-| Path query, already there    | `You are already in <scene>.`                                                            |
-| Path query, reachable        | `The path is: <scene>, <scene>, ...`                                                     |
-| Path query, unreachable      | `No path leads to <scene>.`                                                              |
-| Expression accepted          | `Your expression is now <expression>.`                                                   |
-| Unknown expression           | `Unknown expression.`                                                                    |
-| Preset spoken                | `You spoke the preset <name>.`                                                           |
-| Preset of an earlier call    | `A later call spoke another preset instead.`                                             |
-| Unknown preset               | `Unknown preset.`                                                                        |
-| Memo saved                   | `Memo saved.`                                                                            |
-| Memo longer than the room    | `Memo saved. Your note was longer than the room allows, so only its beginning was kept.` |
-| Memo cleared                 | `Memo cleared.`                                                                          |
-| Tone accepted                | `Tone set to <tone>.`                                                                    |
-| Tone cleared                 | `Tone cleared.`                                                                          |
-| Unknown tone                 | `Unknown tone. Available tones: happy, sad, angry, gentle, excited, fearful.`            |
-| `do_nothing`                 | `You do nothing.`                                                                        |
-| Unknown tool                 | `Unknown tool.`                                                                          |
+| Tool call outcome            | Feedback line                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Move accepted                | `You moved to <scene>.`                                                                                 |
+| Move to a non-adjacent scene | `That scene is not adjacent to you.`                                                                    |
+| Unknown scene name           | `Unknown scene.`                                                                                        |
+| Path query, already there    | `You are already in <scene>.`                                                                           |
+| Path query, reachable        | `The path is: <scene>, <scene>, ...`                                                                    |
+| Path query, unreachable      | `No path leads to <scene>.`                                                                             |
+| Expression accepted          | `Your expression is now <expression>.`                                                                  |
+| Unknown expression           | `Unknown expression.`                                                                                   |
+| Preset spoken                | `You spoke the preset <name>.`                                                                          |
+| Preset of an earlier call    | `A later call spoke another preset instead.`                                                            |
+| Unknown preset               | `Unknown preset.`                                                                                       |
+| Memo saved                   | `Memo saved.`                                                                                           |
+| Memo longer than the room    | `Memo saved. Your note was longer than the room allows, so only its beginning was kept.`                |
+| Memo cleared                 | `Memo cleared.`                                                                                         |
+| Tone accepted                | `Tone set to <tone>.`                                                                                   |
+| Tone cleared                 | `Tone cleared.`                                                                                         |
+| Unknown tone                 | `Unknown tone. Available tones: happy, sad, angry, gentle, excited, fearful.`                           |
+| Item search found item       | `You found #<id> <name> - <description>.`                                                               |
+| Item search found nothing    | `You found nothing.`                                                                                    |
+| Item search inside cooldown  | `You searched too recently. Wait a few seconds before searching again.`                                 |
+| Item shown                   | `You showed #<id> <name> - <description>.`                                                              |
+| Item given                   | `You gave #<id> <name> - <description> to <target>.`                                                    |
+| Item dropped                 | `You dropped #<id> <name> - <description> here.`                                                        |
+| Invalid or missing item id   | `The call did not include a valid item id. Use the number after # in your item list.`                   |
+| Missing give target          | `The call did not name a character to give the item to.`                                                |
+| Unknown item id              | `No item has that id. Check the item lists in your current situation.`                                  |
+| Item not held                | `You do not hold that item. Check the items you hold in your current situation.`                        |
+| Give target not found        | `No one in this scene has that character name. Check the present characters in your current situation.` |
+| Give target is self          | `You cannot give an item to yourself.`                                                                  |
+| Other item failure           | `The item action could not be completed. Try again.`                                                    |
+| `do_nothing`                 | `You do nothing.`                                                                                       |
+| Unknown tool                 | `Unknown tool.`                                                                                         |
+
+Item tools execute against the authoritative `server_state::item_action` with the
+bot's own player id, so the server validates ownership, the current scene and
+the give target; a give target may be a current-scene player, another bot, or an
+unclaimed unique role, and occupied unique roles stay unavailable. Item actions
+are not speech, so they ignore the scene cooldown, moderation and voice
+pipeline, and every failure above is retryable feedback rather than a refusal.
+A failed call changes nothing and is safe for the model to correct on its next
+round.
+
+A search carries a per-bot cooldown of 5 s: the room records when the bot may
+search again and refuses an earlier call without touching the item state, and
+the brain reports that refusal as `You searched too recently. Wait a few
+seconds before searching again.` so the model waits instead of mistaking a
+silent drop for an empty scene. A person's search obeys the same cooldown, but
+the room drops it silently rather than answering it.
 
 When a bot takes over a host-provided unique role, the role's retained history
 enters the context as `Heard` entries (one per line, speaker prefixed), so the
@@ -261,11 +312,12 @@ annotation.
 
 The admin window reads the same tool traffic in its own language: every tool
 call and result becomes an entry rendered through the `botsToolCall*` and
-`botsToolResult*` keys, naming the scene, expression, tone, preset or memo the call was
-about, so the window's language never leaks into the model-facing English
-lines above. A tone row draws the localized tone label the play screen's tone
-picker also uses, and omitting the tone shows the default label. A result
-without its parallel kind falls back to the raw English line.
+`botsToolResult*` keys, naming the scene, expression, tone, preset, memo,
+item id or item label the call was about, so the window's language never leaks
+into the model-facing English lines above. A tone row draws the localized tone
+label the play screen's tone picker also uses, and omitting the tone shows the
+default label. A result without its parallel kind falls back to the raw English
+line.
 
 ## Context retention
 
@@ -319,6 +371,11 @@ the room cannot speak does not spend one call every 10 s.
 
 A finished normal call then applies its actions in a fixed order:
 
+0. the item tool calls execute against the authoritative item state and replace
+   their placeholder results with the real outcome before the tool traffic is
+   written, so the assistant message, tool results and admin entries all name
+   what actually happened; item actions are not speech and never touch the
+   cooldown, moderation or voice pipeline;
 1. the tone change and the expression switch land at once, so the reply's own
    utterance already speaks in the new tone — neither waits for the pipeline;
 2. the utterance publishes through the room's chat pipeline (moderation,

@@ -1,10 +1,13 @@
 #ifndef MANOTETE_GAME_PLAY_REPLAY_DRIVER_H
 #define MANOTETE_GAME_PLAY_REPLAY_DRIVER_H
 
+#include <array>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 #include "manotete/game/data/tone.h"
+#include "manotete/game/item/item.h"
 #include "manotete/game/play/driver.h"
 
 namespace manotete::game::play {
@@ -43,6 +46,9 @@ class replay_driver : public driver {
     void play_history_voice(std::uint32_t utterance) override;
     void stop_history_voice() override;
     [[nodiscard]] bool history_voice_playing() const override;
+
+    [[nodiscard]] std::string item_image_path(
+        const std::array<std::uint8_t, item::hash_size> &hash) const override;
 
     [[nodiscard]] room_driver *as_room_driver() override;
     [[nodiscard]] const room_driver *as_room_driver() const override;

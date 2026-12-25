@@ -92,6 +92,31 @@ bool server_state::bot_note_situation(server_bot &bot) {
                 return bot_scenes_audible(*map_data, bot.info.scene, scene);
             });
 
+    std::vector<std::string> held_items;
+    std::vector<std::string> floor_items;
+    const server_role *held_role = bot_held_role(bot);
+
+    auto holds_item = [&bot, held_role](const item::definition &entry) {
+        if (entry.where.kind == item::location_kind::UniqueRole) {
+            return held_role != nullptr && held_role->unique &&
+                   item::same_role_identity(
+                       entry.where, held_role->character_id, held_role->name);
+        }
+
+        return entry.where.kind == item::location_kind::Player &&
+               entry.where.player_uuid == bot.player_uuid &&
+               entry.where.character_name == bot.character_name;
+    };
+
+    for (const item::definition &entry : item_state().items) {
+        if (holds_item(entry)) {
+            held_items.push_back(bot_item_label(entry));
+        } else if (entry.where.kind == item::location_kind::Scene &&
+                   entry.where.scene == bot.info.scene) {
+            floor_items.push_back(bot_item_label(entry));
+        }
+    }
+
     bot_situation situation{
         .scene_name =
             map_data->scenes.at(static_cast<std::size_t>(bot.info.scene)).name,
@@ -100,6 +125,8 @@ bool server_state::bot_note_situation(server_bot &bot) {
         .nearby_listeners = nearby_listeners,
         .expression = {},
         .tone = {},
+        .held_items = std::move(held_items),
+        .floor_items = std::move(floor_items),
         .memo = bot.memo,
     };
 

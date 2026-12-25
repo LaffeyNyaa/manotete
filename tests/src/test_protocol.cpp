@@ -29,7 +29,7 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
         };
 
         const std::array<unsigned, 16> expected{
-            19U, 32, 32, 32,  32,  65, 16384, 4,
+            20U, 32, 32, 32,  32,  65, 16384, 4,
             64,  32, 64, 512, 512, 64, 128,   128,
         };
 
@@ -43,7 +43,17 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
         REQUIRE(msg::QueryReply == static_cast<msg>(52));
         REQUIRE(msg::ScriptAdd == static_cast<msg>(53));
         REQUIRE(msg::ScriptResult == static_cast<msg>(58));
-        REQUIRE(msg_count == 59);
+        REQUIRE(msg::ItemListRequest == static_cast<msg>(59));
+        REQUIRE(msg::ItemCreate == static_cast<msg>(60));
+        REQUIRE(msg::ItemUpdate == static_cast<msg>(61));
+        REQUIRE(msg::ItemDelete == static_cast<msg>(62));
+        REQUIRE(msg::ItemAction == static_cast<msg>(63));
+        REQUIRE(msg::ItemSyncConfirm == static_cast<msg>(64));
+        REQUIRE(msg::ItemList == static_cast<msg>(65));
+        REQUIRE(msg::ItemPending == static_cast<msg>(66));
+        REQUIRE(msg::ItemResult == static_cast<msg>(67));
+        REQUIRE(msg::ItemEvent == static_cast<msg>(68));
+        REQUIRE(msg_count == 69);
         REQUIRE(accept_wait::VoicePrint == static_cast<accept_wait>(5));
 
         REQUIRE(voice_status_phase::Synthesizing ==
@@ -54,11 +64,16 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
         REQUIRE(resource_kind::ScriptSnapshot ==
                 static_cast<resource_kind>(10));
 
+        REQUIRE(resource_kind::ItemImage == static_cast<resource_kind>(11));
+
         REQUIRE(msg_from_wire(static_cast<std::uint32_t>(msg::ScriptResult)) ==
                 msg::ScriptResult);
 
-        REQUIRE(msg_from_wire(static_cast<std::uint32_t>(msg::ScriptResult) +
-                              1) == msg::Unknown);
+        REQUIRE(msg_from_wire(static_cast<std::uint32_t>(msg::ItemEvent)) ==
+                msg::ItemEvent);
+
+        REQUIRE(msg_from_wire(static_cast<std::uint32_t>(msg::ItemEvent) + 1) ==
+                msg::Unknown);
     }
 
     SECTION("structs keep their offsets and their minimum sizes") {
@@ -89,6 +104,25 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
         REQUIRE(message_min_size(msg::ScriptStop) == 1);
         REQUIRE(message_min_size(msg::ScriptList) == 2440);
         REQUIRE(message_min_size(msg::ScriptResult) == 68);
+
+        REQUIRE(message_min_size(msg::Hello) == 168);
+        REQUIRE(message_min_size(msg::ItemListRequest) == 0);
+        REQUIRE(message_min_size(msg::ItemCreate) == 1392);
+        REQUIRE(message_min_size(msg::ItemUpdate) == 1392);
+        REQUIRE(message_min_size(msg::ItemDelete) == 4);
+        REQUIRE(message_min_size(msg::ItemAction) == 12);
+        REQUIRE(message_min_size(msg::ItemSyncConfirm) == 8);
+        REQUIRE(message_min_size(msg::ItemList) == 16);
+        REQUIRE(message_min_size(msg::ItemPending) == 16);
+        REQUIRE(message_min_size(msg::ItemResult) == 8);
+        REQUIRE(message_min_size(msg::ItemEvent) == 1336);
+
+        REQUIRE(offsetof(message_item_event, item_description) ==
+                offsetof(message_item_event, item_name) + 64);
+
+        REQUIRE(sizeof(message_item_list) + (manotete::game::item::max_items *
+                                             sizeof(message_item_record)) ==
+                max_item_list_bytes);
 
         REQUIRE(offsetof(message_script_add, snapshot) ==
                 offsetof(message_script_add, name) + name_capacity);

@@ -9,6 +9,7 @@
 #include "manotete/engine/core/bytes.h"
 #include "manotete/game/net/protocol_chat.h"
 #include "manotete/game/net/protocol_core.h"
+#include "manotete/game/net/protocol_item.h"
 #include "manotete/game/net/protocol_resource.h"
 #include "manotete/game/net/protocol_room.h"
 
@@ -69,6 +70,22 @@ class protocol_wire {
     /// room can hold is refused whole.
     static bool decode_cooldown_batch(engine::core::const_byte_span packet,
                                       std::vector<message_cooldown> &cooldowns);
+
+    /// Packs one full or pending item list: the header followed by one fixed
+    /// record per item, with the header's count set to `records.size()`.
+    /// @throws std::length_error when `records` exceeds `item::max_items`.
+    /// @throws std::bad_alloc when the packet grows.
+    static void encode_item_list(const message_item_list &header,
+                                 std::span<const message_item_record> records,
+                                 std::vector<std::uint8_t> &packet);
+
+    /// Reads one item list, refusing a count above `item::max_items`, a short
+    /// packet or a record whose fields are outside protocol bounds. On refusal
+    /// `header` stays untouched and `records` is empty.
+    /// @throws std::bad_alloc when growing `records`.
+    static bool decode_item_list(engine::core::const_byte_span packet,
+                                 message_item_list &header,
+                                 std::vector<message_item_record> &records);
 };
 } // namespace manotete::game::net
 

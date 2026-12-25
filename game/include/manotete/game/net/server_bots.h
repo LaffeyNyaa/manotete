@@ -111,6 +111,12 @@ struct server_bot {
     std::uint64_t next_call_ticks = 0;
 
     std::uint64_t call_started_ticks = 0;
+
+    /// The tick this computer player may search for an item again from; it
+    /// obeys the same per-player cooldown a person does, and a search inside
+    /// it is refused without touching the item state.
+    std::uint64_t item_search_ready_ms = 0;
+
     std::size_t voice_wait_count = 0;
 
     /// The ring slot of the oldest voice wait; a push into a full table drops
@@ -181,6 +187,10 @@ struct server_bot {
     /// the room provides them itself, which covers host roles and a host
     /// added from its own library.
     std::uint32_t resource_peer = 0;
+
+    /// The server-owned identity of this computer player, used wherever a
+    /// person's persistent UUID would appear in an item location.
+    std::string player_uuid;
 
     bot_status status = bot_status::WaitingSync;
 

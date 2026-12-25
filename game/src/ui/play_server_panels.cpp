@@ -334,7 +334,25 @@ float play_server_panels_local::draw_common_admin_buttons(
         state.broadcast_modal_open() = true;
     }
 
-    return broadcast_box.bottom() + admin_button_gap;
+    button_style items_style = style;
+    items_style.disabled = !room.admin_logged;
+
+    const rect items_box{
+        .x = body.x,
+        .y = broadcast_box.bottom() + admin_button_gap,
+        .w = metrics.column_width,
+        .h = admin_button_height,
+    };
+
+    if (frame.buttons().button(
+            widget_key("play-admin-items"), items_box,
+            engine::i18n::tr(engine::i18n::key::itemsAdminTitle),
+            items_style) &&
+        room.admin_logged) {
+        state.items_admin().items_open = true;
+    }
+
+    return items_box.bottom() + admin_button_gap;
 }
 
 void play_server_panels_local::draw_optional_admin_buttons(
@@ -412,7 +430,8 @@ void play_view::draw_admin(core::game &game, frame &frame, float opacity) {
 
     if (state.admin_login().visible() || state.kick().visible() ||
         state.broadcast().visible() || state.bots().visible() ||
-        state.bots_add().visible() || state.script().visible()) {
+        state.bots_add().visible() || state.script().visible() ||
+        state.items_admin().items.visible()) {
         modal_guard.emplace(frame);
     }
 
@@ -422,7 +441,7 @@ void play_view::draw_admin(core::game &game, frame &frame, float opacity) {
     const bool bots_entry = driver != nullptr && driver->bots_available();
 
     const float entry_count =
-        3.0F + (script_entry ? 1.0F : 0.0F) + (bots_entry ? 1.0F : 0.0F);
+        4.0F + (script_entry ? 1.0F : 0.0F) + (bots_entry ? 1.0F : 0.0F);
 
     const float content_height = (entry_count * admin_button_height) +
                                  ((entry_count - 1.0F) * admin_button_gap);

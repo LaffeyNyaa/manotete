@@ -29,6 +29,7 @@ enum class dialog_kind : std::uint8_t {
     VideoExport,
     RecordingImport,
     RecordingExport,
+    ItemImage,
 };
 
 /// Owns native file dialogs and the shared error dialog mutex.

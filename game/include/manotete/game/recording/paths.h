@@ -14,9 +14,10 @@ inline constexpr std::string_view recordings_directory_name = "recordings";
 inline constexpr std::string_view package_extension = ".manoteterecord";
 
 /// Version of the on-disk recording layout; version 3 journals add script
-/// playback events, and older layouts stay readable because their journals
-/// simply carry no events they never recorded.
-inline constexpr int format_version = 3;
+/// playback events and version 4 adds item action outcomes with their copied
+/// images, and older layouts stay readable because their journals simply carry
+/// no events they never recorded.
+inline constexpr int format_version = 4;
 
 /// Older layouts stay readable, so scans, imports and loads must not treat a
 /// version-1 manifest as incompatible or rewrite it as a newer one.

@@ -229,6 +229,8 @@ void server_state::bot_take_role(server_bot &bot, server_role &role) {
         bot_push_entry(bot, bot_entry_kind::Heard,
                        {.speaker = line.name, .text = line.text});
     }
+
+    roles_broadcast();
 }
 
 namespace {

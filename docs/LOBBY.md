@@ -39,6 +39,11 @@
 - Computer players are members of the same list: each holds one slot against the room's player limit exactly like a joined player, is named `Bot <character>` (`电脑玩家 <角色>` in Chinese), and is counted wherever the list is counted. Their brains run only on the host's server; a room not created with the feature never has any. A kick request targets them by the same player id, and the room's capacity check counts them, so the server refuses an add once the room is full.
 - A computer player never outlives the machine that provides its character. When that peer disconnects, every computer player still waiting for its character is removed through the ordinary removal path, so its slot returns, the room snapshot refreshes and the admin window drops its row; a computer player that already entered keeps playing, since it already holds everything it needs.
 
+## Player identity
+
+- A player is identified by one locally generated UUID plus the nickname used to join. The UUID is created once and kept in this machine's user data, so it is shared by every room this machine joins; changing the nickname creates a different player identity. Item ownership and the remembered reconnect scene are keyed by that identity together with the character name, so a reconnect with the same nickname and character returns to the scene the player last left, while a new nickname starts fresh.
+- A unique role is different: an item located on it belongs to the role, not to the person playing it, and remains visible to whoever plays that role next. See [ITEMS.md](ITEMS.md).
+
 ## Admin
 
 - Admin login compares the typed password with the server's configured admin password and succeeds only when that configured password is not empty, so a room without one cannot be entered by submitting an empty field; the admin buttons stay disabled until a login succeeds.

@@ -221,7 +221,7 @@ void session_boot::publish_prepared_roles() {
     [[maybe_unused]] auto &session_ = *impl_->session_;
     [[maybe_unused]] auto &ctx = session_.context();
 
-    if (!ctx.game->lobby().state().host_roles) {
+    if (!(ctx.host_roles || ctx.game->lobby().state().host_roles)) {
         return;
     }
 

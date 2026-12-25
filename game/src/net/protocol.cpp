@@ -14,7 +14,7 @@
 
 namespace manotete::game::net {
 namespace {
-constexpr std::size_t min_size_slots = 59;
+constexpr std::size_t min_size_slots = 69;
 
 /// Payload floor per `msg` value, in enum order. Zero holds no message, and a
 /// slot stays zero where the receiver reads no field, so an unread message
@@ -83,6 +83,16 @@ constexpr std::array<std::uint32_t, min_size_slots> message_min_sizes = {
     static_cast<std::uint32_t>(sizeof(message_script_stop)),
     static_cast<std::uint32_t>(sizeof(message_script_list)),
     static_cast<std::uint32_t>(sizeof(message_script_result)),
+    0U,
+    static_cast<std::uint32_t>(sizeof(message_item_record)),
+    static_cast<std::uint32_t>(sizeof(message_item_record)),
+    static_cast<std::uint32_t>(sizeof(message_item_delete)),
+    static_cast<std::uint32_t>(sizeof(message_item_action_request)),
+    static_cast<std::uint32_t>(sizeof(message_item_sync_confirm)),
+    static_cast<std::uint32_t>(sizeof(message_item_list)),
+    static_cast<std::uint32_t>(sizeof(message_item_list)),
+    static_cast<std::uint32_t>(sizeof(message_item_result)),
+    static_cast<std::uint32_t>(sizeof(message_item_event)),
 };
 
 static_assert(message_min_sizes.size() == msg_count);
@@ -127,7 +137,7 @@ std::size_t message_min_size(msg type) {
 
 msg msg_from_wire(std::uint32_t type) {
     if (type < static_cast<std::uint32_t>(msg::Hello) ||
-        type > static_cast<std::uint32_t>(msg::ScriptResult)) {
+        type > static_cast<std::uint32_t>(msg::ItemEvent)) {
         return msg::Unknown;
     }
 

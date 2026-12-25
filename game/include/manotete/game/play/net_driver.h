@@ -1,6 +1,7 @@
 #ifndef MANOTETE_GAME_PLAY_NET_DRIVER_H
 #define MANOTETE_GAME_PLAY_NET_DRIVER_H
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -83,6 +84,28 @@ class net_driver : public room_driver {
 
     [[nodiscard]] std::uint64_t script_feedback_generation() const override;
     [[nodiscard]] std::string script_feedback_text() const override;
+
+    [[nodiscard]] const std::vector<item::definition> &items() const override;
+    [[nodiscard]] bool can_use_items() const override;
+
+    void submit_item_action(item::action_kind kind, std::uint32_t item,
+                            std::uint32_t target) override;
+
+    void submit_item_create(const item::definition &entry) override;
+    void submit_item_update(const item::definition &entry) override;
+    void submit_item_delete(std::uint32_t id) override;
+    void submit_item_image(std::string_view source_path) override;
+
+    [[nodiscard]] item::image_upload item_image_result() const override;
+    [[nodiscard]] bool item_sync_pending() const override;
+    [[nodiscard]] bool item_image_pending() const override;
+    [[nodiscard]] item::admin_result item_result() const override;
+
+    [[nodiscard]] std::string item_image_path(
+        const std::array<std::uint8_t, item::hash_size> &hash) const override;
+
+    [[nodiscard]] std::uint64_t item_feedback_generation() const override;
+    [[nodiscard]] std::string item_feedback_text() const override;
 
   private:
     struct impl;

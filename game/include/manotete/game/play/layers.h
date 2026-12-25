@@ -22,7 +22,7 @@ struct play_layer_rule {
     play_layer_kind kind;
 };
 
-extern const std::array<play_layer_rule, 18> play_layer_rules;
+extern const std::array<play_layer_rule, 22> play_layer_rules;
 
 bool play_layer_open(const ui::play_view &state, const play_layer_rule &rule);
 

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -14,6 +15,7 @@
 
 #include "manotete/engine/core/bytes.h"
 #include "manotete/engine/platform/file.h"
+#include "manotete/game/item/item.h"
 #include "manotete/game/net/accept_wait.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/protocol_wire.h"
@@ -96,9 +98,33 @@ struct music_length_probe {
     std::shared_ptr<std::atomic<std::uint64_t>> length_ms;
 };
 
+/// Authoritative item state kept by the host outside the room lifecycle: the
+/// committed items, the two-phase pending edit every online client confirms,
+/// and the last scene each persistent player identity visited.
+struct server_item_state {
+    std::vector<item::definition> items;
+    std::uint32_t generation = 0;
+    std::uint32_t next_id = 1;
+    bool pending_active = false;
+    std::uint32_t pending_generation = 0;
+    std::uint64_t pending_ticks = 0;
+    std::vector<item::definition> pending_items;
+    std::vector<std::uint32_t> pending_confirmed;
+    std::uint32_t pending_admin = 0;
+    item_admin_action pending_action = item_admin_action::Create;
+    std::uint32_t pending_item_id = 0;
+    std::unordered_map<std::string, std::int32_t> last_scenes;
+    std::mt19937_64 rng{std::random_device{}()};
+    bool loaded = false;
+};
+
 struct server_peer {
     std::uint32_t id = 0;
     bool hello = false;
+
+    /// The persistent client identity supplied by the hello handshake; empty
+    /// for legacy peers and filled with a peer-derived fallback by the server.
+    std::array<char, id_capacity> player_uuid{};
 
     /// This peer entered the room through the join screen, so it counts as a
     /// player in every room snapshot and against the capacity.
@@ -126,6 +152,11 @@ struct server_peer {
     /// expression, standing or scene commands is throttled instead of
     /// broadcasting a snapshot per command to every peer.
     std::uint64_t state_change_ticks = 0;
+
+    /// The tick this peer may search for an item again from; a search that
+    /// arrives earlier is dropped silently, so the cooldown is per player
+    /// instead of shared by the room.
+    std::uint64_t item_search_ready_ms = 0;
 
     /// The wait status last sent to this client, so an unchanged one is not
     /// repeated on every server update.

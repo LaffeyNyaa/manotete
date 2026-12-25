@@ -53,9 +53,9 @@ const play::play_layer_rule &find_rule(bool (ui::play_view::*open)() const) {
 TEST_CASE("the play layer table drives its open, visible and kind queries",
           "[play][layers]") {
     SECTION("every layer is registered once under one kind") {
-        REQUIRE(play::play_layer_rules.size() == 18);
-        REQUIRE(count_kind(play_layer_kind::Panel) == 7);
-        REQUIRE(count_kind(play_layer_kind::Modal) == 5);
+        REQUIRE(play::play_layer_rules.size() == 22);
+        REQUIRE(count_kind(play_layer_kind::Panel) == 8);
+        REQUIRE(count_kind(play_layer_kind::Modal) == 8);
         REQUIRE(count_kind(play_layer_kind::Menu) == 6);
 
         for (std::size_t left = 0; left < play::play_layer_rules.size();

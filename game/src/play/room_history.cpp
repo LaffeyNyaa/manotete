@@ -249,15 +249,19 @@ void room::append_history(room &target, const player &speaker,
 }
 
 void room::handle_broadcast(room &target, std::string_view text) {
+    room::push_system_line(target, text);
+}
+
+void room::push_system_line(room &target, std::string_view text) {
     std::string utterance = sanitize_room_text(text);
 
     if (utterance.empty()) {
         return;
     }
 
-    // A broadcast has no speaker, so the dialog shows bare text in every
-    // scene without an audibility check, and the standing group stays as the
-    // last utterance left it.
+    // A line with no speaker shows bare text in every scene without an
+    // audibility check, and the standing group stays as the last utterance
+    // left it.
     target.dialog_speaker_name.clear();
 
     target.dialog_color = {};
@@ -268,7 +272,7 @@ void room::handle_broadcast(room &target, std::string_view text) {
     target.dialog_bot = false;
     target.dialog_preset_voiced = false;
 
-    // Each broadcast keeps its own history line: a merge would pretend a
+    // Each system line keeps its own history entry: a merge would pretend a
     // speaker repeated itself.
     history_line entry;
 

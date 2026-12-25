@@ -12,6 +12,7 @@
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/library_character.h"
 #include "manotete/game/net/server.h"
@@ -155,7 +156,20 @@ void server_state::bot_add(const message_claim &claim,
     server_bot bot;
     bot.player_id = next_bot_id()++;
 
-    if (host_characters()) {
+    const auto make_uuid = [] {
+        return std::string{"bot-"} +
+               engine::platform::file::file_io::random_token(24);
+    };
+
+    bot.player_uuid = make_uuid();
+
+    while (std::ranges::any_of(bots(), [&bot](const server_bot &existing) {
+        return existing.player_uuid == bot.player_uuid;
+    })) {
+        bot.player_uuid = make_uuid();
+    }
+
+    if (room_host_roles()) {
         server_role *role = role_find(wire_text(claim.character_id));
 
         if (role == nullptr || (role->unique && role->holder != 0)) {
@@ -197,7 +211,7 @@ void server_state::bot_add(const message_claim &claim,
     bots().push_back(std::move(bot));
     server_bot &stored = bots().back();
 
-    if (host_characters()) {
+    if (room_host_roles()) {
         server_role *role = role_find(stored.character_id);
 
         if (role != nullptr) {
@@ -205,7 +219,7 @@ void server_state::bot_add(const message_claim &claim,
         }
     }
 
-    if (!host_characters() && stored.resource_peer == 0) {
+    if (!room_host_roles() && stored.resource_peer == 0) {
         bot_publish_character(stored.character_id);
     }
 
@@ -242,6 +256,8 @@ void server_state::bot_remove(std::uint32_t player_id) {
     if (bot_in_room(bot->status)) {
         bot_observe_leave(bot->character_name, bot->player_id);
     }
+
+    item_bot_removed(*bot);
 
     if (held_role && bot->role_index.has_value()) {
         roles_release(roles().at(*bot->role_index));

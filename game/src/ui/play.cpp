@@ -259,6 +259,8 @@ void play_view::begin_play_frame(core::game &game, frame &frame) {
     }
 
     state.script_was_active() = script_active;
+
+    state.update(frame.metrics().dt());
 }
 
 void play_view::draw_play_frame_layers(core::game &game, frame &frame,
@@ -283,6 +285,7 @@ void play_view::draw_play_frame_layers(core::game &game, frame &frame,
         }
 
         state.draw_play_stage(game, frame);
+        state.draw_items_showcase(game, frame);
         state.draw_play_menus(game, frame);
     }
 

@@ -28,6 +28,7 @@
 #include "manotete/game/net/session_commands.h"
 #include "manotete/game/net/session_context.h"
 #include "manotete/game/net/session_downloads.h"
+#include "manotete/game/net/session_items.h"
 #include "manotete/game/net/session_load.h"
 #include "manotete/game/net/session_loading.h"
 #include "manotete/game/net/session_messages.h"
@@ -64,6 +65,7 @@ struct session::impl {
     session_messages_room message_room;
     session_messages_catalog message_catalog;
     session_messages_voice message_voice;
+    session_items item_ops;
 
     explicit impl(session &owner);
 };
@@ -72,7 +74,8 @@ session::impl::impl(session &owner)
     : boot{owner}, resources{owner}, voice{owner}, bots{owner}, scripts{owner},
       loading{owner}, messages{owner}, commands{owner}, room_ops{owner},
       net_ops{owner}, downloads{owner}, load{owner}, voice_prep{owner},
-      message_room{owner}, message_catalog{owner}, message_voice{owner} {
+      message_room{owner}, message_catalog{owner}, message_voice{owner},
+      item_ops{owner} {
     (void)owner;
     context.room = &room_view.data();
 }
@@ -324,6 +327,8 @@ void session::update() {
         refresh_runtime();
         voice_prep_queue();
         send_upload_chunks();
+        impl_->item_ops.pump_images();
+        impl_->item_ops.confirm_pending();
     } else if (impl_->context.current_stage == stage::Preview) {
         try_send_join();
         try_send_claim();
@@ -461,6 +466,21 @@ session_context &session::context() { return impl_->context; }
 
 const session_context &session::context() const { return impl_->context; }
 
+bool session::uses_host_roles() const {
+    const session_context &ctx = impl_->context;
+
+    if (ctx.host_characters) {
+        return true;
+    }
+
+    if (!ctx.host) {
+        return false;
+    }
+
+    return ctx.host_roles ||
+           (ctx.game != nullptr && ctx.game->lobby().state().host_roles);
+}
+
 play::room_view &session::room_view() { return impl_->room_view; }
 
 const play::room_view &session::room_view() const { return impl_->room_view; }
@@ -544,4 +564,8 @@ session_messages_voice &session::message_voice() {
 const session_messages_voice &session::message_voice() const {
     return impl_->message_voice;
 }
+
+session_items &session::item_ops() { return impl_->item_ops; }
+
+const session_items &session::item_ops() const { return impl_->item_ops; }
 } // namespace manotete::game::net

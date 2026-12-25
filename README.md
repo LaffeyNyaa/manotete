@@ -11,6 +11,7 @@ Manotete is a multiplayer online visual novel game written in C++20. Everything 
 - Voice played in 3D space: attenuation with distance, floors that block speech completely, muffled walls and indoor echo.
 - Speech synthesis through the online APIs only: DashScope and Fish Audio, with manually entered, externally created Fish Audio voice IDs, and a selectable delivery tone (happy, sad, angry, gentle, excited, fearful). Translation runs either through the online APIs (DashScope and TokenHub) or through the local Hy-MT2 model hosted by the optional inference module. The local inference module is not finished yet, so the local translation path is work in progress; see [Status](#status).
 - Character presets: saved lines with optional recorded voices, sent from the dialog's preset button; a recorded preset voice plays as recorded, without synthesis or translation.
+- Admin-created items: each carries an optional image, a name, a description and a location on a scene, a unique role or a player; players show, give, drop and search them from the backpack, and computer players use the same actions.
 - Computer players: host-driven characters that join the room, hear what a person at their position hears, act through tools (move, expression, delivery tone) and talk through the online chat APIs of DashScope, TokenHub and DeepSeek.
 - Every session recorded automatically and replayable from any observer position; recordings can also run as the menu backdrop.
 - Windows (DirectX 11.1), Linux (OpenGL 4.4) and Android (GLES 3.1), plus a headless mode for dedicated hosting.
@@ -33,7 +34,7 @@ The local inference module is unfinished and hosts only the Hy-MT2 translation m
 
 ## Documentation
 
-- [`docs/`](docs/) — game concept, screens, lobby, recording, command line and release process.
+- [`docs/`](docs/) — game concept, screens, lobby, items, recording, command line and release process.
 - [`AGENTS.md`](AGENTS.md) — coding, build and rendering conventions.
 
 ## License

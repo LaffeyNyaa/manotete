@@ -296,6 +296,8 @@ void session_messages_room::apply_enter_accepted(
     ctx.wait_missing = 0;
     ctx.wait_status_received = false;
 
+    session_.request_item_list();
+
     engine::core::log_info(
         engine::i18n::key::logLoadingFinished,
         static_cast<unsigned long long>(ctx.room->players.size()));
@@ -626,6 +628,41 @@ void session_messages_room::dispatch_room_bots(msg type, const void *data,
     }
 }
 
+void session_messages_room::dispatch_room_items(msg type, const void *data,
+                                                std::size_t size) {
+    [[maybe_unused]] auto &session_ = *impl_->session_;
+
+    switch (type) {
+    case msg::ItemList:
+    case msg::ItemPending:
+        session_.apply_item_list(data, size);
+        break;
+    case msg::ItemDelete:
+        if (size >= sizeof(message_item_delete)) {
+            session_.apply_item_delete(
+                *static_cast<const message_item_delete *>(data));
+        }
+
+        break;
+    case msg::ItemResult:
+        if (size >= sizeof(message_item_result)) {
+            session_.apply_item_result(
+                *static_cast<const message_item_result *>(data));
+        }
+
+        break;
+    case msg::ItemEvent:
+        if (size >= sizeof(message_item_event)) {
+            session_.apply_item_event(
+                *static_cast<const message_item_event *>(data));
+        }
+
+        break;
+    default:
+        break;
+    }
+}
+
 void session_messages_room::handle_room_message(std::uint32_t type,
                                                 const void *data,
                                                 std::size_t size) {
@@ -639,5 +676,6 @@ void session_messages_room::handle_room_message(std::uint32_t type,
     dispatch_room_entry(kind, data, size);
     dispatch_room_script(kind, data, size);
     dispatch_room_bots(kind, data, size);
+    dispatch_room_items(kind, data, size);
 }
 } // namespace manotete::game::net

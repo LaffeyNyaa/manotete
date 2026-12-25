@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "manotete/game/item/item.h"
 #include "manotete/game/net/boot_digests.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_scripts.h"
@@ -418,6 +419,11 @@ class server_state_accessors {
 
     bool &script_list_valid();
     [[nodiscard]] const bool &script_list_valid() const;
+
+    /// Authoritative item state, pending admin edit and reconnect scene memory.
+    server_item_state &item_state();
+
+    [[nodiscard]] const server_item_state &item_state() const;
 
   private:
     struct impl;

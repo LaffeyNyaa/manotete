@@ -254,6 +254,7 @@ void server_state::handle_move(server_peer &peer, const message_move &move) {
     peer.info.scene = move.scene;
     peer.info.stand = 0;
     roles_mirror(peer);
+    item_remember_scene(peer);
     send_cooldown(peer);
     request_room_refresh();
 
@@ -301,6 +302,7 @@ void server_state::handle_teleport(server_peer &peer,
 
     peer.info.scene = scene;
     peer.info.stand = 0;
+    item_remember_scene(peer);
     request_room_refresh();
 }
 

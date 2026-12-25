@@ -171,6 +171,16 @@ struct script_build_job {
     std::string detail;
 };
 
+/// One item image being prepared on a worker: the operator's source file and
+/// the WebP output path it is normalized into before upload offering.
+struct item_image_job {
+    std::string source;
+    std::string path;
+    bool ok = false;
+    std::array<std::uint8_t, item::hash_size> hash{};
+    std::uint32_t size = 0;
+};
+
 /// A ResourceNeed the server has not answered with data yet, kept with the
 /// request time so a lost request is repeated quickly instead of stalling the
 /// whole sync on a 5 s timeout.
@@ -313,6 +323,49 @@ struct session_context {
     std::vector<bot_log_entry> bot_log;
 
     std::vector<playable_role> role_catalog;
+
+    /// The committed item list's generation and the two-phase admin draft the
+    /// room is waiting for every joined client to confirm. The draft stays out
+    /// of the room model until the server commits it; the committed list lives
+    /// in the shared room so the play screen draws from one place.
+    std::uint32_t item_generation = 0;
+
+    std::uint32_t pending_item_generation = 0;
+
+    std::vector<item::definition> pending_items;
+
+    /// The pending generation this client already confirmed, so a repeated
+    /// packet never sends the same confirmation twice.
+    std::uint32_t item_confirmed_generation = 0;
+
+    /// The newest item outcome the server reported here, kept for the item
+    /// screen with a sequence that advances on every result.
+    std::uint64_t item_feedback_seq = 0;
+
+    std::string item_feedback_key;
+
+    /// The admin request the newest outcome answers and the item it changed, so
+    /// the item screen closes only the dialog that request belongs to.
+    item::admin_action item_feedback_action = item::admin_action::Action;
+
+    std::uint32_t item_feedback_item = 0;
+
+    /// Item image preparations still running on a worker, so the editor keeps
+    /// its Save control disabled until the newest image is really offered.
+    std::size_t item_image_in_flight = 0;
+
+    /// The newest prepared item image, with a sequence that advances on every
+    /// finished preparation, so the item screen can attach it to a definition.
+    item::image_upload item_image_latest;
+
+    /// Worker-finished item image preparations waiting to be offered.
+    std::mutex item_image_mutex;
+
+    std::deque<std::shared_ptr<item_image_job>> item_image_done;
+
+    /// Item image output files this session created, removed at teardown once
+    /// no upload can still read them.
+    std::vector<std::string> item_image_paths;
 
     /// The room's script list as the server last sent it; empty before the
     /// first list arrives or while the room holds no scripts.
@@ -520,6 +573,17 @@ struct session_context {
     bool character_offered = false;
 
     bool prepared_offered = false;
+
+    /// True once this client asked the room for its committed item list after
+    /// entering, so the request is not repeated every frame.
+    bool item_list_requested = false;
+
+    /// True while the server waits for this client to confirm a pending draft.
+    bool item_pending_active = false;
+
+    /// The last confirmation send failed or none was needed yet; kept apart
+    /// from the pending generation because a generation of zero is valid.
+    bool item_feedback_ok = false;
 
     /// Set when a catalog packet changes what this peer owns. A peer whose
     /// missing count stays at zero still has to report after a new script is

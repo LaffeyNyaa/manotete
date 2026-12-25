@@ -269,12 +269,24 @@ std::int32_t server_state::spawn_scene() const {
     return 0;
 }
 
+bool server_state::room_host_roles() const {
+    const session &session_data = *owner();
+
+    if (session_data.context().host_roles) {
+        return true;
+    }
+
+    const core::game *game = session_data.context().game;
+
+    return game != nullptr && game->lobby().state().host_roles;
+}
+
 void server_state::roles_build(const boot_digests &digests) {
     const session &session_data = *owner();
     const core::game &game = *session_data.context().game;
     const core::lobby_state &lobby = game.lobby().state();
 
-    if (!session_data.context().host_roles && !lobby.host_roles) {
+    if (!room_host_roles()) {
         return;
     }
 
@@ -316,7 +328,7 @@ void server_state::roles_build(const boot_digests &digests) {
         roles().push_back(std::move(role));
     }
 
-    host_characters() = !roles().empty();
+    host_characters() = room_host_roles();
 }
 
 void server_state::roles_send(std::uint32_t peer_id) {

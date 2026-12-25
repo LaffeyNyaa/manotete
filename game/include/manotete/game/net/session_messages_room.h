@@ -71,6 +71,7 @@ class session_messages_room {
     void dispatch_room_entry(msg type, const void *data, std::size_t size);
     void dispatch_room_script(msg type, const void *data, std::size_t size);
     void dispatch_room_bots(msg type, const void *data, std::size_t size);
+    void dispatch_room_items(msg type, const void *data, std::size_t size);
 
     struct impl;
 

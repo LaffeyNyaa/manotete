@@ -1,6 +1,7 @@
 #ifndef MANOTETE_GAME_PLAY_ROOM_DRIVER_H
 #define MANOTETE_GAME_PLAY_ROOM_DRIVER_H
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -8,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "manotete/game/item/item.h"
 #include "manotete/game/play/driver.h"
 
 namespace manotete::game::net {
@@ -85,6 +87,52 @@ struct room_driver : public driver {
     /// the first one. A refused action is shown here instead of closing the
     /// room through the shared error dialog.
     [[nodiscard]] virtual std::string script_feedback_text() const = 0;
+
+    /// The room's committed items, as the server last sent them.
+    [[nodiscard]] virtual const std::vector<item::definition> &
+    items() const = 0;
+
+    /// Whether the local player may show, give, drop or search items now.
+    [[nodiscard]] virtual bool can_use_items() const = 0;
+
+    /// Asks the room to run one item action for the local player.
+    virtual void submit_item_action(item::action_kind kind, std::uint32_t item,
+                                    std::uint32_t target) = 0;
+
+    /// Sends one admin item creation the room validates and syncs.
+    /// @throws std::bad_alloc when packing the record allocates.
+    virtual void submit_item_create(const item::definition &entry) = 0;
+
+    /// Sends one admin item update the room validates and syncs.
+    /// @throws std::bad_alloc when packing the record allocates.
+    virtual void submit_item_update(const item::definition &entry) = 0;
+
+    /// Asks the room to delete one item by id.
+    virtual void submit_item_delete(std::uint32_t id) = 0;
+
+    /// Normalizes one operator-chosen image on a worker and offers the WebP
+    /// result so a later item definition can reference its hash.
+    virtual void submit_item_image(std::string_view source_path) = 0;
+
+    /// The newest prepared item image, with its advancing sequence.
+    [[nodiscard]] virtual item::image_upload item_image_result() const = 0;
+
+    /// Whether the room waits for this client to confirm a pending item draft,
+    /// so the item screen shows the sync state instead of saving.
+    [[nodiscard]] virtual bool item_sync_pending() const = 0;
+
+    /// Whether a picked item image is still being prepared, so the editor keeps
+    /// Save disabled until the newest image is offered.
+    [[nodiscard]] virtual bool item_image_pending() const = 0;
+
+    /// The newest admin item outcome, with the request and item it answers.
+    [[nodiscard]] virtual item::admin_result item_result() const = 0;
+
+    /// The rollout outcome of the newest item request or action.
+    [[nodiscard]] virtual std::uint64_t item_feedback_generation() const = 0;
+
+    /// The localized text of the newest item outcome, empty before the first.
+    [[nodiscard]] virtual std::string item_feedback_text() const = 0;
 
     [[nodiscard]] room_driver *as_room_driver() final { return this; }
 

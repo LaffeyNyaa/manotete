@@ -40,6 +40,7 @@ class voice_prep;
 class session_messages_room;
 class session_messages_catalog;
 class session_messages_voice;
+class session_items;
 
 /// One net session: a client socket, a host server when this machine hosts, and
 /// the room state both sides share. Behaviour is split among composed internal
@@ -83,6 +84,12 @@ class session {
     void apply_enter_accepted(const message_enter_accepted &accepted);
     void apply_global_music(std::uint32_t index);
     void apply_global_music_message(const message_global_music &music);
+
+    void apply_item_delete(const message_item_delete &remove);
+    void apply_item_event(const message_item_event &event);
+    void apply_item_list(const void *data, std::size_t size);
+    void apply_item_result(const message_item_result &result);
+    void confirm_item_sync();
 
     void apply_kicked([[maybe_unused]] const void *data,
                       [[maybe_unused]] std::size_t size);
@@ -128,6 +135,12 @@ class session {
     [[nodiscard]] std::string_view boot_detail_key() const;
     [[nodiscard]] float boot_progress() const;
     [[nodiscard]] bool can_speak() const;
+    [[nodiscard]] bool can_use_items() const;
+
+    /// True when this session plays with the room's role list rather than the
+    /// local character library, including an empty host-provided catalog.
+    [[nodiscard]] bool uses_host_roles() const;
+
     [[nodiscard]] bool character_load(session_player &player);
 
     [[nodiscard]] std::optional<int>
@@ -263,6 +276,7 @@ class session {
 
     void report_catalog_state();
     void request_downloads(bool preview_only);
+    void request_item_list();
     [[nodiscard]] bool request_observer();
     [[nodiscard]] bool request_role(const playable_role &role);
     void resolve_catalog_entry(const message_catalog_entry &entry);
@@ -290,6 +304,16 @@ class session {
     [[nodiscard]] bool script_available() const;
     [[nodiscard]] std::uint64_t script_feedback_generation() const;
     [[nodiscard]] std::string script_feedback_text() const;
+    [[nodiscard]] std::uint64_t item_feedback_generation() const;
+    [[nodiscard]] std::string item_feedback_text() const;
+    [[nodiscard]] item::image_upload item_image_result() const;
+    [[nodiscard]] bool item_sync_pending() const;
+    [[nodiscard]] bool item_image_pending() const;
+    [[nodiscard]] item::admin_result item_result() const;
+
+    [[nodiscard]] std::string item_image_path(
+        const std::array<std::uint8_t, item::hash_size> &hash) const;
+
     [[nodiscard]] std::vector<std::string> script_library() const;
     [[nodiscard]] bool script_playing() const;
     [[nodiscard]] std::string script_playing_name() const;
@@ -328,6 +352,14 @@ class session {
     void submit_boot_hash(std::string_view path);
     void submit_chat(std::string_view text, data::tts_tone tone);
     void submit_expression(std::uint32_t index);
+
+    void submit_item_action(item::action_kind kind, std::uint32_t item,
+                            std::uint32_t target);
+
+    void submit_item_create(const item::definition &entry);
+    void submit_item_delete(std::uint32_t id);
+    void submit_item_image(std::string_view source_path);
+    void submit_item_update(const item::definition &entry);
     void submit_kick(std::uint32_t target);
     void submit_move(int scene_data);
     void submit_preset(std::size_t index);
@@ -416,6 +448,8 @@ class session {
     [[nodiscard]] const session_messages_catalog &message_catalog() const;
     [[nodiscard]] session_messages_voice &message_voice();
     [[nodiscard]] const session_messages_voice &message_voice() const;
+    [[nodiscard]] session_items &item_ops();
+    [[nodiscard]] const session_items &item_ops() const;
 
   private:
     void send_ready();

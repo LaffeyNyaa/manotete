@@ -25,6 +25,7 @@ constexpr std::string_view kind_voice_status = "voiceStatus";
 constexpr std::string_view kind_music = "music";
 constexpr std::string_view kind_script_state = "scriptState";
 constexpr std::string_view kind_script_line = "scriptLine";
+constexpr std::string_view kind_item = "item";
 constexpr std::string_view kind_unknown = "unknown";
 
 struct event_codec {
@@ -49,8 +50,10 @@ struct event_codec {
                                        script_actor_event &out);
 
     static bool script_line_from_json(const json &root, script_line_event &out);
+    static bool item_from_json(const json &root, net::message_item_event &out);
     static bool decode_script_state(const json &root, event &out);
     static bool decode_script_line(const json &root, event &out);
+    static bool decode_item(const json &root, event &out);
     static bool decode_unknown([[maybe_unused]] const json &root, event &out);
     static void encode_room(const event &value, json &root);
     static void encode_chat(const event &value, json &root);
@@ -59,6 +62,7 @@ struct event_codec {
     static void encode_music(const event &value, json &root);
     static void encode_script_state(const event &value, json &root);
     static void encode_script_line(const event &value, json &root);
+    static void encode_item(const event &value, json &root);
 
     static void encode_unknown([[maybe_unused]] const event &value,
                                [[maybe_unused]] json &root);
@@ -459,6 +463,59 @@ bool event_codec::script_line_from_json(const json &root,
     return true;
 }
 
+bool event_codec::item_from_json(const json &root,
+                                 net::message_item_event &out) {
+    if (!fields::has_integer(root, "actor") ||
+        !fields::has_integer(root, "item") ||
+        !fields::has_integer(root, "target") ||
+        !fields::has_integer(root, "scene") ||
+        !fields::has_integer(root, "image_size") ||
+        !fields::has_integer(root, "kind") ||
+        !fields::has_integer(root, "view") ||
+        !fields::has_boolean(root, "found") ||
+        !fields::has_boolean(root, "has_image") ||
+        !fields::has_string(root, "item_name") ||
+        !fields::has_string(root, "item_description") ||
+        !fields::has_string(root, "actor_name") ||
+        !fields::has_string(root, "target_name")) {
+        return false;
+    }
+
+    net::message_item_event result{};
+    result.actor = fields::uint32_or(root, "actor");
+    result.item = fields::uint32_or(root, "item");
+    result.target = fields::uint32_or(root, "target");
+    result.scene = fields::int32_or(root, "scene");
+    result.image_size = fields::uint32_or(root, "image_size");
+    result.kind = fields::byte_or(root, "kind");
+    result.view = fields::byte_or(root, "view");
+    result.found = fields::boolean_or(root, "found") ? 1 : 0;
+    result.has_image = fields::boolean_or(root, "has_image") ? 1 : 0;
+
+    net::wire_copy(result.item_name, fields::text_or(root, "item_name"));
+
+    net::wire_copy(result.item_description,
+                   fields::text_or(root, "item_description"));
+
+    net::wire_copy(result.actor_name, fields::text_or(root, "actor_name"));
+    net::wire_copy(result.target_name, fields::text_or(root, "target_name"));
+
+    net::wire_copy(result.actor_nickname,
+                   fields::text_or(root, "actor_nickname"));
+
+    if (const auto hash = root.find("image_hash");
+        hash != root.end() && hash->is_array()) {
+        for (std::size_t index = 0;
+             index < result.image_hash.size() && index < hash->size();
+             ++index) {
+            result.image_hash.at(index) = fields::byte_value((*hash).at(index));
+        }
+    }
+
+    out = result;
+    return true;
+}
+
 bool event_codec::decode_script_state(const json &root, event &out) {
     if (!event_codec::script_state_from_json(root, out.script_state)) {
         return false;
@@ -474,6 +531,15 @@ bool event_codec::decode_script_line(const json &root, event &out) {
     }
 
     out.kind = event_kind::ScriptLine;
+    return true;
+}
+
+bool event_codec::decode_item(const json &root, event &out) {
+    if (!event_codec::item_from_json(root, out.item)) {
+        return false;
+    }
+
+    out.kind = event_kind::Item;
     return true;
 }
 
@@ -569,10 +635,48 @@ void event_codec::encode_script_line(const event &value, json &root) {
     root.update({{"actors", std::move(actors)}});
 }
 
+void event_codec::encode_item(const event &value, json &root) {
+    const net::message_item_event &item = value.item;
+
+    root.update({{"actor", item.actor}});
+    root.update({{"item", item.item}});
+    root.update({{"target", item.target}});
+    root.update({{"scene", item.scene}});
+    root.update({{"image_size", item.image_size}});
+    root.update({{"kind", static_cast<int>(item.kind)}});
+    root.update({{"view", static_cast<int>(item.view)}});
+    root.update({{"found", item.found != 0}});
+    root.update({{"has_image", item.has_image != 0}});
+    root.update({{"item_name", std::string(net::wire_text(item.item_name))}});
+
+    const std::string item_description =
+        std::string(net::wire_text(item.item_description));
+
+    root.update({{"item_description", item_description}});
+
+    root.update({{"actor_name", std::string(net::wire_text(item.actor_name))}});
+
+    root.update(
+        {{"actor_nickname", std::string(net::wire_text(item.actor_nickname))}});
+
+    root.update(
+        {{"target_name", std::string(net::wire_text(item.target_name))}});
+
+    if (item.has_image != 0) {
+        json hash = json::array();
+
+        for (const std::uint8_t byte : item.image_hash) {
+            hash.push_back(static_cast<int>(byte));
+        }
+
+        root.update({{"image_hash", std::move(hash)}});
+    }
+}
+
 void event_codec::encode_unknown([[maybe_unused]] const event &value,
                                  [[maybe_unused]] json &root) {}
 
-constexpr std::array<event_codec, 8> event_codecs{
+constexpr std::array<event_codec, 9> event_codecs{
     {
         {
             .name = kind_room,
@@ -615,6 +719,12 @@ constexpr std::array<event_codec, 8> event_codecs{
             .kind = event_kind::ScriptLine,
             .decode = event_codec::decode_script_line,
             .encode = event_codec::encode_script_line,
+        },
+        {
+            .name = kind_item,
+            .kind = event_kind::Item,
+            .decode = event_codec::decode_item,
+            .encode = event_codec::encode_item,
         },
         {
             .name = kind_unknown,

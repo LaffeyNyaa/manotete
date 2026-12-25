@@ -331,7 +331,6 @@ void play_view::draw_script_stage(core::game &game, frame &frame,
     }
 
     state.stage_script_actors(game, script.line);
-    state.update(frame.metrics().dt());
     state.draw_script_actors(frame);
 }
 

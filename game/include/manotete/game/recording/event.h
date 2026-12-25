@@ -26,6 +26,7 @@ enum class event_kind : std::uint8_t {
     Music,
     ScriptState,
     ScriptLine,
+    Item,
     Unknown,
 };
 
@@ -126,6 +127,11 @@ struct event {
     music_event music;
     script_state_event script_state;
     script_line_event script_line;
+
+    /// One authoritative item action outcome, kept in its wire layout so a
+    /// replay renders the same system line and card the live room did; the
+    /// event strings are display names, never localized text.
+    net::message_item_event item;
 
     /// Decodes one journal line; false when the line is malformed.
     /// @param line One line of a recording journal.

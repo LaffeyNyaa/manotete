@@ -185,7 +185,8 @@ bool server_state::accept_ready_peer(std::int32_t spawn, server_peer &peer,
 
     const bool unique = role != nullptr && role->unique;
 
-    const std::int32_t start = unique ? role->info.scene : spawn;
+    const std::int32_t start =
+        unique ? role->info.scene : item_reconnect_scene(peer, spawn);
 
     message_enter_accepted message{};
     message.scene = start;
@@ -207,6 +208,7 @@ bool server_state::accept_ready_peer(std::int32_t spawn, server_peer &peer,
     // An observer never speaks and never stands in a scene, so the bots
     // cannot perceive it and its entry is not announced to them.
     if (!peer.observer) {
+        item_remember_scene(peer);
         bot_observe_join(server_detail::presence_name(peer.info));
     }
 

@@ -455,10 +455,15 @@ set(MANOTETE_GAME_SOURCES
     game/src/editor/import.cpp
     game/src/editor/import_media.cpp
     game/src/editor/package.cpp
+    game/src/item/item.cpp
+    game/src/item/item_identity.cpp
+    game/src/item/item_image.cpp
+    game/src/item/item_labels.cpp
     game/src/net/lobby.cpp
     game/src/net/accept_wait.cpp
     game/src/net/moderation.cpp
     game/src/net/protocol.cpp
+    game/src/net/protocol_item.cpp
     game/src/net/protocol_wire.cpp
     game/src/net/bot_brain.cpp
     game/src/net/bot_brain_apply.cpp
@@ -484,6 +489,8 @@ set(MANOTETE_GAME_SOURCES
     game/src/net/server_catalog.cpp
     game/src/net/server_handlers.cpp
     game/src/net/server_internal.cpp
+    game/src/net/server_item_actions.cpp
+    game/src/net/server_items.cpp
     game/src/net/server_lobby.cpp
     game/src/net/server_memory.cpp
     game/src/net/server_music.cpp
@@ -509,6 +516,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/net/session_commands.cpp
     game/src/net/session_downloads.cpp
     game/src/net/session_forwarders.cpp
+    game/src/net/session_items.cpp
     game/src/net/session_load.cpp
     game/src/net/session_load_character.cpp
     game/src/net/session_load_map.cpp
@@ -532,6 +540,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/play/replay_driver.cpp
     game/src/play/room.cpp
     game/src/play/room_history.cpp
+    game/src/play/room_items.cpp
     game/src/play/room_notices.cpp
     game/src/play/room_view.cpp
     game/src/recording/capture_journal.cpp
@@ -653,6 +662,11 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/play_bots_add.cpp
     game/src/ui/play_bots_chat.cpp
     game/src/ui/play_bots_view.cpp
+    game/src/ui/play_items_admin.cpp
+    game/src/ui/play_items_admin_edit.cpp
+    game/src/ui/play_items_backpack.cpp
+    game/src/ui/play_items_backpack_state.cpp
+    game/src/ui/play_items_showcase.cpp
     game/src/ui/play_player_table.cpp
     game/src/ui/play_server_panels.cpp
     game/src/ui/play_server_modals.cpp

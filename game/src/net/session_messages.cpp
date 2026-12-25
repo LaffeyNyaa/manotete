@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <exception>
 #include <memory>
 #include <mutex>
 #include <span>
@@ -13,6 +14,7 @@
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/game/item/item_identity.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server.h"
@@ -223,6 +225,17 @@ void session_messages::handle_net_event(bool from_server,
         wire_copy(hello.nickname, ctx.game->settings().nickname);
 
         wire_copy(hello.game_version, MANOTETE_PROJECT_VERSION);
+
+        // The item system keys every held item to this machine's persistent
+        // UUID, so an unreadable identity file must not abort the handshake:
+        // the room still works without one, and the UUID only decides which
+        // items count as this player's.
+        try {
+            wire_copy(hello.player_uuid,
+                      item::item_identity::instance().uuid());
+        } catch (const std::exception &) {
+            hello.player_uuid.fill('\0');
+        }
 
         session_.client_send(msg::Hello, &hello, sizeof(hello));
         break;

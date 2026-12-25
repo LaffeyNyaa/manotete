@@ -248,8 +248,7 @@ struct role_grid_cache {
     /// @return Borrowed result, or nullptr when none is available.
     static const std::vector<net::playable_role> *
     catalog_source(core::game &game) {
-        if (game.session() != nullptr &&
-            game.session()->context().host_characters) {
+        if (game.session() != nullptr && game.session()->uses_host_roles()) {
             return &game.session()->context().role_catalog;
         }
 

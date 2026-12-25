@@ -23,6 +23,35 @@ namespace {
 /// window and never lets a conversation grow near the failure point.
 constexpr std::uint32_t bot_context_token_limit = 100000;
 
+/// `text` with every run of line breaks and tabs folded to one space and the
+/// surrounding whitespace trimmed, so a multi-line description stays on the one
+/// prompt line that names its item.
+/// @param text Borrowed text supplied by the caller.
+/// @return The folded single-line copy.
+/// @throws std::bad_alloc when building the copy allocates.
+std::string fold_single_line(std::string_view text) {
+    std::string folded;
+    folded.reserve(text.size());
+
+    bool pending_space = false;
+
+    for (const char ch : text) {
+        if (ch == '\n' || ch == '\r' || ch == '\t') {
+            pending_space = true;
+            continue;
+        }
+
+        if (pending_space) {
+            folded += ' ';
+            pending_space = false;
+        }
+
+        folded += ch;
+    }
+
+    return std::string(engine::core::trim_ascii(folded));
+}
+
 std::string join_names(const std::vector<std::string> &names) {
     std::string joined;
 
@@ -187,6 +216,21 @@ std::string bot_present_label(std::string_view name, data::gender_kind gender) {
     return label;
 }
 
+std::string bot_item_label(const item::definition &entry) {
+    std::string label = "#";
+    label += std::to_string(entry.id);
+    label += ' ';
+    label += entry.name;
+
+    if (entry.description.empty()) {
+        return label;
+    }
+
+    label += " - ";
+    label += fold_single_line(entry.description);
+    return label;
+}
+
 std::string bot_system_prompt(std::string_view character_name,
                               std::string_view persona,
                               data::gender_kind gender,
@@ -262,6 +306,18 @@ std::string bot_situational_prompt(const bot_situation &situation) {
         prompt += '.';
     }
 
+    if (!situation.held_items.empty()) {
+        prompt += "\nItems you hold: ";
+        prompt += join_names(situation.held_items);
+        prompt += '.';
+    }
+
+    if (!situation.floor_items.empty()) {
+        prompt += "\nItems on the floor here: ";
+        prompt += join_names(situation.floor_items);
+        prompt += '.';
+    }
+
     if (!situation.memo.empty()) {
         prompt += "\nYour memo: ";
         prompt += situation.memo;
@@ -285,7 +341,7 @@ std::vector<engine::online::chat_tool>
 bot_tools(bool can_move, const std::vector<std::string> &expressions,
           bool tone_available, const std::vector<std::string> &presets) {
     std::vector<engine::online::chat_tool> tools;
-    tools.reserve(7);
+    tools.reserve(11);
 
     if (can_move) {
         tools.push_back(make_tool(
@@ -354,6 +410,32 @@ bot_tools(bool can_move, const std::vector<std::string> &expressions,
         "note "
         "you want kept, and keep it short. Omit the text to clear the note.",
         R"({"type":"object","properties":{"memo":{"type":"string","description":"The whole note to keep from now on; empty or omitted clears it"}}})"));
+
+    tools.push_back(make_tool(
+        "search_item",
+        "Search the scene you are in for an item lying on its floor and pick "
+        "one up if you find it. The items on the floor here are listed in your "
+        "current situation.",
+        R"({"type":"object","properties":{}})"));
+
+    tools.push_back(make_tool(
+        "show_item",
+        "Show one item you hold to everyone in the current scene. The items "
+        "you hold are listed in your current situation with their numeric ids.",
+        R"({"type":"object","properties":{"item":{"type":"integer","description":"The numeric id of the item, as shown after # in your item list"}},"required":["item"]})"));
+
+    tools.push_back(make_tool(
+        "give_item",
+        "Give one item you hold to another character in the current scene. The "
+        "items you hold and the characters present are listed in your current "
+        "situation.",
+        R"({"type":"object","properties":{"item":{"type":"integer","description":"The numeric id of the item, as shown after # in your item list"},"target":{"type":"string","description":"The character name of the person to give the item to"}},"required":["item","target"]})"));
+
+    tools.push_back(make_tool(
+        "drop_item",
+        "Drop one item you hold on the floor of the current scene, where "
+        "anyone there can pick it up.",
+        R"({"type":"object","properties":{"item":{"type":"integer","description":"The numeric id of the item, as shown after # in your item list"}},"required":["item"]})"));
 
     tools.push_back(make_tool(
         "do_nothing",

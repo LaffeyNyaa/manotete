@@ -50,10 +50,11 @@ struct message_hello {
     std::uint32_t version = 0;
     std::array<char, name_capacity> nickname{};
     std::array<char, game_version_capacity> game_version{};
+    std::array<char, id_capacity> player_uuid{};
     std::array<std::uint8_t, 4> padding{};
 };
 
-static_assert(sizeof(message_hello) == 104);
+static_assert(sizeof(message_hello) == 168);
 
 /// Compares the whole game version of a hello with the local build; a field
 /// clipped on the wire can never pass as the longer version it came from.

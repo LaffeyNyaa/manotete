@@ -10,6 +10,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -23,6 +24,7 @@
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/core/game.h"
+#include "manotete/game/item/item.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/music.h"
 #include "manotete/game/play/music_arbitrator.h"
@@ -445,6 +447,13 @@ void playback::impl::prefetch_assets() {
                 }
             }
         }
+
+        // The item card fades in right after its event is applied, so its
+        // picture must be in VRAM before the first frame that draws it.
+        for (const auto &hash : source->available_item_images) {
+            game->assets()->prefetch(
+                definition::asset_path(directory, item::image_rel(hash)));
+        }
     }
 }
 
@@ -673,5 +682,16 @@ void playback::stop_history_voice() { impl_->voices->stop_history(); }
 
 bool playback::history_voice_playing() const {
     return impl_->voices->history_playing();
+}
+
+std::string playback::item_image_path(
+    const std::array<std::uint8_t, item::hash_size> &hash) const {
+    if (impl_->source == nullptr ||
+        std::ranges::find(impl_->source->available_item_images, hash) ==
+            impl_->source->available_item_images.end()) {
+        return {};
+    }
+
+    return definition::asset_path(impl_->directory, item::image_rel(hash));
 }
 } // namespace manotete::game::recording

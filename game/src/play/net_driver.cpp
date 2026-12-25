@@ -1,5 +1,6 @@
 #include "manotete/game/play/net_driver.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -87,7 +88,7 @@ void net_driver::submit_bot_add(const net::playable_role &role) {
     // A room without its own role list cannot provide this character itself,
     // so the acceptance must know which local character to publish from this
     // machine.
-    if (!impl_->session->context().host_characters) {
+    if (!impl_->session->uses_host_roles()) {
         impl_->session->context().bot_offer_pending = role.id;
     }
 }
@@ -155,5 +156,63 @@ std::uint64_t net_driver::script_feedback_generation() const {
 
 std::string net_driver::script_feedback_text() const {
     return impl_->session->script_feedback_text();
+}
+
+const std::vector<item::definition> &net_driver::items() const {
+    return impl_->session->room().items;
+}
+
+bool net_driver::can_use_items() const {
+    return impl_->session->can_use_items();
+}
+
+void net_driver::submit_item_action(item::action_kind kind, std::uint32_t item,
+                                    std::uint32_t target) {
+    impl_->session->submit_item_action(kind, item, target);
+}
+
+void net_driver::submit_item_create(const item::definition &entry) {
+    impl_->session->submit_item_create(entry);
+}
+
+void net_driver::submit_item_update(const item::definition &entry) {
+    impl_->session->submit_item_update(entry);
+}
+
+void net_driver::submit_item_delete(std::uint32_t id) {
+    impl_->session->submit_item_delete(id);
+}
+
+void net_driver::submit_item_image(std::string_view source_path) {
+    impl_->session->submit_item_image(source_path);
+}
+
+item::image_upload net_driver::item_image_result() const {
+    return impl_->session->item_image_result();
+}
+
+bool net_driver::item_sync_pending() const {
+    return impl_->session->item_sync_pending();
+}
+
+bool net_driver::item_image_pending() const {
+    return impl_->session->item_image_pending();
+}
+
+item::admin_result net_driver::item_result() const {
+    return impl_->session->item_result();
+}
+
+std::string net_driver::item_image_path(
+    const std::array<std::uint8_t, item::hash_size> &hash) const {
+    return impl_->session->item_image_path(hash);
+}
+
+std::uint64_t net_driver::item_feedback_generation() const {
+    return impl_->session->item_feedback_generation();
+}
+
+std::string net_driver::item_feedback_text() const {
+    return impl_->session->item_feedback_text();
 }
 } // namespace manotete::game::play

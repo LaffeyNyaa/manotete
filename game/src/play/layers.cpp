@@ -5,7 +5,7 @@
 #include <ranges>
 
 namespace manotete::game::play {
-constexpr std::array<play_layer_rule, 18> play_layer_rules{
+constexpr std::array<play_layer_rule, 22> play_layer_rules{
     {
         {
             .open = &ui::play_view::history_open,
@@ -101,6 +101,38 @@ constexpr std::array<play_layer_rule, 18> play_layer_rules{
                 static_cast<const ui::fade &(ui::play_view::*)() const>(
                     &ui::play_view::script_delete),
             .close = &ui::play_view::close_script_delete_open,
+            .kind = play_layer_kind::Panel,
+        },
+        {
+            .open = &ui::play_view::items_open,
+            .visibility =
+                static_cast<const ui::fade &(ui::play_view::*)() const>(
+                    &ui::play_view::items_panel),
+            .close = &ui::play_view::close_items_open,
+            .kind = play_layer_kind::Modal,
+        },
+        {
+            .open = &ui::play_view::items_editor_open,
+            .visibility =
+                static_cast<const ui::fade &(ui::play_view::*)() const>(
+                    &ui::play_view::items_editor_panel),
+            .close = &ui::play_view::close_items_editor_open,
+            .kind = play_layer_kind::Modal,
+        },
+        {
+            .open = &ui::play_view::items_remove_open,
+            .visibility =
+                static_cast<const ui::fade &(ui::play_view::*)() const>(
+                    &ui::play_view::items_remove_panel),
+            .close = &ui::play_view::close_items_remove_open,
+            .kind = play_layer_kind::Modal,
+        },
+        {
+            .open = &ui::play_view::items_backpack_open,
+            .visibility =
+                static_cast<const ui::fade &(ui::play_view::*)() const>(
+                    &ui::play_view::items_backpack_panel),
+            .close = &ui::play_view::close_items_backpack_open,
             .kind = play_layer_kind::Panel,
         },
         {

@@ -44,7 +44,7 @@ void session_messages_catalog::resolve_catalog_entry(
     [[maybe_unused]] auto &session_ = *impl_->session_;
     [[maybe_unused]] auto &ctx = session_.context();
 
-    if (entry.kind > static_cast<std::uint8_t>(resource_kind::ScriptVoice)) {
+    if (entry.kind > static_cast<std::uint8_t>(resource_kind::ItemImage)) {
         engine::core::log_warning(engine::i18n::key::logCatalogKind,
                                   static_cast<unsigned long long>(entry.kind));
 
@@ -72,7 +72,11 @@ void session_messages_catalog::resolve_catalog_entry(
     // ignored. A later readiness notice flips this on.
     resource->fetchable = entry.available != 0;
 
-    const bool provided_here = entry.owner == session_.self_resource_owner() ||
+    const bool item_image =
+        entry.kind == static_cast<std::uint8_t>(resource_kind::ItemImage);
+
+    const bool provided_here = item_image ||
+                               entry.owner == session_.self_resource_owner() ||
                                (ctx.host && entry.owner == 0);
 
     if (provided_here) {

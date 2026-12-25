@@ -19,6 +19,8 @@
 #include "manotete/game/ui/dialogue.h"
 #include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/modal_metrics.h"
+#include "manotete/game/ui/play_items_admin.h"
+#include "manotete/game/ui/play_items_backpack.h"
 #include "manotete/game/ui/play_layout.h"
 #include "manotete/game/ui/play_view_types.h"
 
@@ -96,6 +98,9 @@ class play_view {
     play_menus &menu_view();
     [[nodiscard]] const play_menus &menu_view() const;
 
+    items_admin_state &items_admin();
+    [[nodiscard]] const items_admin_state &items_admin() const;
+
     chat_row_measure measure_chat_row(core::game &game, frame &frame,
                                       const chat_row_controls &controls);
 
@@ -155,6 +160,16 @@ class play_view {
 
     void draw_history(core::game &game, frame &frame, float opacity);
 
+    void draw_items_backpack(core::game &game, frame &frame, float opacity);
+
+    void draw_items_give_window(core::game &game, frame &frame, bool open);
+
+    /// Draws the shown item's picture over the stage but under the dialogue box
+    /// and the HUD, reading the action row's top from `hud()`.
+    /// @param game Game services supplying state, settings and engine handles.
+    /// @param frame Current UI frame whose surface draws the picture.
+    void draw_items_showcase(core::game &game, frame &frame);
+
     void draw_history_block(frame &frame, const rect &body,
                             const history_paint &paint,
                             const play::history_line &entry,
@@ -167,6 +182,12 @@ class play_view {
 
     void draw_hud(core::game &game, frame &frame);
     void draw_kick_modal(core::game &game, frame &frame, bool open);
+
+    void draw_items_window(core::game &game, frame &frame, bool open);
+
+    void draw_items_editor(core::game &game, frame &frame, bool open);
+
+    void draw_items_remove(core::game &game, frame &frame, bool open);
 
     void draw_login_modal(core::game &game, frame &frame, bool open,
                           bool focus_input);
@@ -401,12 +422,25 @@ class play_view {
     [[nodiscard]] const fade &script_add() const;
     fade &script_delete();
     [[nodiscard]] const fade &script_delete() const;
+    fade &items_panel();
+    [[nodiscard]] const fade &items_panel() const;
+    fade &items_editor_panel();
+    [[nodiscard]] const fade &items_editor_panel() const;
+    fade &items_remove_panel();
+    [[nodiscard]] const fade &items_remove_panel() const;
     fade &menus();
     [[nodiscard]] const fade &menus() const;
     fade &voice_status();
     [[nodiscard]] const fade &voice_status() const;
     fade &moderation_notice();
     [[nodiscard]] const fade &moderation_notice() const;
+
+    /// Seconds the local Search button stays disabled after one search was
+    /// submitted; the server enforces its own cooldown independently.
+    float &item_search_cooldown();
+
+    [[nodiscard]] const float &item_search_cooldown() const;
+
     hud_metrics &hud();
     [[nodiscard]] const hud_metrics &hud() const;
     [[nodiscard]] bool history_open() const;
@@ -445,6 +479,25 @@ class play_view {
     [[nodiscard]] bool script_delete_open() const;
     bool &script_delete_open();
     void close_script_delete_open();
+    [[nodiscard]] bool items_open() const;
+    bool &items_open();
+    void close_items_open();
+    [[nodiscard]] bool items_editor_open() const;
+    bool &items_editor_open();
+    void close_items_editor_open();
+    [[nodiscard]] bool items_remove_open() const;
+    bool &items_remove_open();
+    void close_items_remove_open();
+    [[nodiscard]] bool items_backpack_open() const;
+    bool &items_backpack_open();
+    void close_items_backpack_open();
+    [[nodiscard]] bool items_backpack_give_open() const;
+    bool &items_backpack_give_open();
+    void close_items_backpack_give_open();
+    play_items_backpack &backpack();
+    [[nodiscard]] const play_items_backpack &backpack() const;
+    fade &items_backpack_panel();
+    [[nodiscard]] const fade &items_backpack_panel() const;
     bool &script_dropdown_open();
     [[nodiscard]] const bool &script_dropdown_open() const;
     bool &script_teleport_dropdown_open();
@@ -505,9 +558,11 @@ class play_view {
 
     void draw_hud_top_buttons(core::game &game, frame &frame, bool replay);
 
-    void draw_hud_action_buttons(frame &frame, const hud_action_rows &rows,
-                                 const std::array<float, 5> &lefts,
-                                 float first_row_y, bool observer);
+    void draw_hud_action_buttons(core::game &game, frame &frame,
+                                 const hud_action_rows &rows,
+                                 const std::array<float, 7> &lefts,
+                                 float first_row_y, bool observer,
+                                 bool show_items);
 
     static kick_modal_layout layout_kick_modal(frame &frame,
                                                const play::room &room);

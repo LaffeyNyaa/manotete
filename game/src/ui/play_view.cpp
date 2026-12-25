@@ -80,6 +80,16 @@ bool play_view::close_script_layers() {
 bool play_view::close_panel_layers(core::game &game) {
     play_view &state = *this;
 
+    if (state.items_backpack_give_open()) {
+        state.close_items_backpack_give_open();
+        return true;
+    }
+
+    if (state.items_backpack_open()) {
+        state.close_items_backpack_open();
+        return true;
+    }
+
     if (state.bots_add_open()) {
         state.bots_add_open() = false;
         return true;

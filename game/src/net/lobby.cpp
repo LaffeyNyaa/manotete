@@ -37,7 +37,7 @@ struct lobby_io {
 std::vector<net::playable_role> game::playable_roles() const {
     const net::session *active = session();
 
-    if (active != nullptr && active->context().host_characters) {
+    if (active != nullptr && active->uses_host_roles()) {
         return active->context().role_catalog;
     }
 

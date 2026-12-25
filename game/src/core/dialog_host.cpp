@@ -19,6 +19,8 @@
 #include "manotete/game/core/package_flow.h"
 #include "manotete/game/core/recording_flow.h"
 #include "manotete/game/editor/editor.h"
+#include "manotete/game/play/driver.h"
+#include "manotete/game/play/room_driver.h"
 #include "manotete/game/recording/library.h"
 #include "manotete/game/ui/state.h"
 
@@ -29,6 +31,13 @@ namespace {
 struct dialog_filter_source {
     std::string_view name_key;
     std::string_view pattern;
+};
+
+/// A dialog the callback finished, bundled so a picked path never travels
+/// without the job it was picked for.
+struct dialog_result {
+    std::string path;
+    dialog_kind kind = dialog_kind::None;
 };
 } // namespace
 
@@ -188,20 +197,22 @@ struct dialog_host::impl {
         dialog_callback(userdata, filelist, filter);
     }
 
-    void process_dialog_result() {
+    /// Takes the path and the job of the dialog the callback finished, under
+    /// the lock that guards both.
+    [[nodiscard]] dialog_result take_dialog_result() {
+        dialog_result result;
+
         if (dialog_mutex == nullptr) {
-            return;
+            return result;
         }
 
-        std::string path;
-        dialog_kind kind = dialog_kind::None;
         SDL_LockMutex(dialog_mutex);
 
         if (dialog_type != dialog_kind::None) {
             if (!dialog_path.empty()) {
-                path = std::move(dialog_path);
+                result.path = std::move(dialog_path);
                 dialog_path.clear();
-                kind = dialog_type;
+                result.kind = dialog_type;
                 dialog_type = dialog_kind::None;
             }
         } else {
@@ -210,10 +221,11 @@ struct dialog_host::impl {
 
         SDL_UnlockMutex(dialog_mutex);
 
-        if (path.empty()) {
-            return;
-        }
+        return result;
+    }
 
+    /// Starts the job one finished dialog asked for; the path is never empty.
+    void start_dialog_job(dialog_kind kind, const std::string &path) const {
         if (kind == dialog_kind::ScriptImport) {
             owner->import_script_package(path);
         } else if (kind == dialog_kind::ScriptExport) {
@@ -243,9 +255,28 @@ struct dialog_host::impl {
                 library->export_package(
                     owner->recordings().recording_export_index(), path);
             }
+        } else if (kind == dialog_kind::ItemImage) {
+            play::driver *active = owner->active_play_driver();
+
+            play::room_driver *driver =
+                active != nullptr ? active->as_room_driver() : nullptr;
+
+            if (driver != nullptr) {
+                driver->submit_item_image(path);
+            }
         } else {
             owner->start_import(kind, path);
         }
+    }
+
+    void process_dialog_result() {
+        const dialog_result result = take_dialog_result();
+
+        if (result.path.empty()) {
+            return;
+        }
+
+        start_dialog_job(result.kind, result.path);
     }
 
     void open_dialog(dialog_kind kind, std::string_view filter_key,

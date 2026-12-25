@@ -27,6 +27,7 @@
 #include "manotete/game/net/session_commands.h"
 #include "manotete/game/net/session_context.h"
 #include "manotete/game/net/session_downloads.h"
+#include "manotete/game/net/session_items.h"
 #include "manotete/game/net/session_load.h"
 #include "manotete/game/net/session_loading.h"
 #include "manotete/game/net/session_messages.h"
@@ -119,6 +120,8 @@ void session::report_catalog_state() { downloads().report_catalog_state(); }
 void session::request_downloads(bool preview_only) {
     downloads().request_downloads(preview_only);
 }
+
+void session::request_item_list() { item_ops().request_list(); }
 
 [[nodiscard]] bool session::request_observer() {
     return net_ops().request_observer();
@@ -301,6 +304,56 @@ void session::submit_chat(std::string_view text, data::tts_tone tone) {
 
 void session::submit_expression(std::uint32_t index) {
     commands().submit_expression(index);
+}
+
+void session::submit_item_action(item::action_kind kind, std::uint32_t item,
+                                 std::uint32_t target) {
+    item_ops().submit_action(kind, {.item = item, .target = target});
+}
+
+void session::submit_item_create(const item::definition &entry) {
+    item_ops().submit_create(entry);
+}
+
+void session::submit_item_update(const item::definition &entry) {
+    item_ops().submit_update(entry);
+}
+
+void session::submit_item_delete(std::uint32_t id) {
+    item_ops().submit_delete(id);
+}
+
+void session::submit_item_image(std::string_view source_path) {
+    item_ops().submit_image(source_path);
+}
+
+[[nodiscard]] std::uint64_t session::item_feedback_generation() const {
+    return item_ops().feedback_generation();
+}
+
+[[nodiscard]] std::string session::item_feedback_text() const {
+    return item_ops().feedback_text();
+}
+
+[[nodiscard]] item::image_upload session::item_image_result() const {
+    return item_ops().image_result();
+}
+
+[[nodiscard]] bool session::item_sync_pending() const {
+    return item_ops().sync_pending();
+}
+
+[[nodiscard]] bool session::item_image_pending() const {
+    return item_ops().image_pending();
+}
+
+[[nodiscard]] item::admin_result session::item_result() const {
+    return item_ops().admin_result();
+}
+
+[[nodiscard]] std::string session::item_image_path(
+    const std::array<std::uint8_t, item::hash_size> &hash) const {
+    return item_ops().image_path(hash);
 }
 
 void session::submit_kick(std::uint32_t target) {

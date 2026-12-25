@@ -391,6 +391,9 @@ void play_view::reset_hidden_modals(play::room &room) {
         state.script_delete_open() = false;
         state.script_dropdown_open() = false;
         state.script_teleport_dropdown_open() = false;
+        state.items_admin().items_open = false;
+        state.items_admin().editor_open = false;
+        state.items_admin().remove_open = false;
     }
 }
 
@@ -410,7 +413,8 @@ void play_view::draw_admin_layer(core::game &game, frame &frame,
     std::optional<input_block> modal_guard;
 
     if (flags.login || flags.kick || flags.broadcast || flags.bots ||
-        flags.bots_add || state.script().visible()) {
+        flags.bots_add || flags.backpack || flags.backpack_give ||
+        state.script().visible() || state.items_admin().items.visible()) {
         modal_guard.emplace(frame);
     }
 
@@ -424,6 +428,9 @@ void play_view::draw_admin_layer(core::game &game, frame &frame,
         state.broadcast_modal_open() = false;
         state.bots_open() = false;
         state.bots_add_open() = false;
+        state.items_admin().items_open = false;
+        state.items_admin().editor_open = false;
+        state.items_admin().remove_open = false;
     }
 }
 
@@ -460,7 +467,7 @@ struct scroll_region {
 void play_view::reset_hidden_scrolls(frame &frame) {
     play_view &state = *this;
 
-    const std::array<scroll_region, 8> regions{
+    const std::array<scroll_region, 11> regions{
         scroll_region{
             .value = &state.characters(),
             .open = &state.characters_open(),
@@ -501,6 +508,21 @@ void play_view::reset_hidden_scrolls(frame &frame) {
             .open = &state.script_open(),
             .id = widget_key("play-script-scroll"),
         },
+        scroll_region{
+            .value = &state.items_admin().items,
+            .open = &state.items_admin().items_open,
+            .id = widget_key("play-items-scroll"),
+        },
+        scroll_region{
+            .value = &state.items_admin().editor,
+            .open = &state.items_admin().editor_open,
+            .id = widget_key("play-items-editor-scroll"),
+        },
+        scroll_region{
+            .value = &state.backpack().give(),
+            .open = &state.backpack().give_open(),
+            .id = widget_key("play-backpack-give-scroll"),
+        },
     };
 
     for (const scroll_region &region : regions) {
@@ -522,8 +544,12 @@ void play_view::draw_panel_layer(core::game &game, frame &frame,
     const bool script_open = flags.script;
     const bool script_add_open = flags.script_add;
     const bool script_delete_open = flags.script_delete;
+    const bool items_open = flags.items;
+    const bool items_editor_open = flags.items_editor;
+    const bool items_remove_open = flags.items_remove;
+    const bool backpack_give_open = flags.backpack_give;
 
-    const std::array<overlay_entry, 12> overlays = {
+    const std::array<overlay_entry, 17> overlays = {
         {
             {.value = &state.history(), .open = &state.history_open()},
             {.value = &state.characters(), .open = &state.characters_open()},
@@ -537,6 +563,14 @@ void play_view::draw_panel_layer(core::game &game, frame &frame,
             {.value = &state.script(), .open = &script_open},
             {.value = &state.script_add(), .open = &script_add_open},
             {.value = &state.script_delete(), .open = &script_delete_open},
+            {.value = &state.items_admin().items, .open = &items_open},
+            {.value = &state.items_admin().editor, .open = &items_editor_open},
+            {.value = &state.items_admin().remove, .open = &items_remove_open},
+            {
+                .value = &state.items_backpack_panel(),
+                .open = &state.items_backpack_open(),
+            },
+            {.value = &state.backpack().give(), .open = &backpack_give_open},
         },
     };
 
@@ -548,7 +582,7 @@ void play_view::draw_panel_layer(core::game &game, frame &frame,
         screen_helpers::advance_fade(frame, *entry.value);
     }
 
-    const std::array<panel_entry, 3> panels = {
+    const std::array<panel_entry, 4> panels = {
         {
             {
                 .value = &state.history(),
@@ -567,6 +601,12 @@ void play_view::draw_panel_layer(core::game &game, frame &frame,
                 .open = &state.server_open(),
                 .title = engine::i18n::key::playButtonServer,
                 .body = &play_view::draw_server,
+            },
+            {
+                .value = &state.items_backpack_panel(),
+                .open = &state.items_backpack_open(),
+                .title = engine::i18n::key::playButtonBackpack,
+                .body = &play_view::draw_items_backpack,
             },
         },
     };
@@ -601,8 +641,12 @@ void play_view::draw_modal_layer(core::game &game, frame &frame,
     const bool script_open = flags.script;
     const bool script_add_open = flags.script_add;
     const bool script_delete_open = flags.script_delete;
+    const bool items_open = flags.items;
+    const bool items_editor_open = flags.items_editor;
+    const bool items_remove_open = flags.items_remove;
+    const bool backpack_give_open = flags.backpack_give;
 
-    const std::array<modal_entry, 7> modals = {
+    const std::array<modal_entry, 11> modals = {
         {
             {
                 .value = &state.kick(),
@@ -639,6 +683,26 @@ void play_view::draw_modal_layer(core::game &game, frame &frame,
                 .open = &script_delete_open,
                 .draw = &play_view::draw_script_delete_modal,
             },
+            {
+                .value = &state.items_admin().items,
+                .open = &items_open,
+                .draw = &play_view::draw_items_window,
+            },
+            {
+                .value = &state.items_admin().editor,
+                .open = &items_editor_open,
+                .draw = &play_view::draw_items_editor,
+            },
+            {
+                .value = &state.items_admin().remove,
+                .open = &items_remove_open,
+                .draw = &play_view::draw_items_remove,
+            },
+            {
+                .value = &state.backpack().give(),
+                .open = &backpack_give_open,
+                .draw = &play_view::draw_items_give_window,
+            },
         },
     };
 
@@ -673,6 +737,7 @@ void play_view::draw_play_panels(core::game &game, frame &frame) {
 
     const bool admin_logged = room.admin_logged;
     const bool admin_open = state.admin_open();
+    const bool replay = game.recordings().playback() != nullptr;
 
     const panel_flags flags = {
         .login = state.admin_modal_open() && admin_open,
@@ -686,7 +751,20 @@ void play_view::draw_play_panels(core::game &game, frame &frame) {
                       (admin_open || room.script.active),
         .script_delete = state.script_delete_open() && admin_logged &&
                          (admin_open || room.script.active),
+        .items = state.items_admin().items_open && admin_open && admin_logged,
+        .items_editor =
+            state.items_admin().editor_open && admin_open && admin_logged,
+        .items_remove =
+            state.items_admin().remove_open && admin_open && admin_logged,
+        .backpack = state.items_backpack_open() && !room.observer && !replay,
+        .backpack_give = state.items_backpack_give_open() &&
+                         state.items_backpack_open() && !room.observer &&
+                         !replay,
     };
+
+    if (state.items_backpack_open() && !flags.backpack) {
+        state.close_items_backpack_open();
+    }
 
     const bool login_was_open = state.login_was_open();
 

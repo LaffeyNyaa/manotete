@@ -102,7 +102,7 @@ void session_resources::offer_prepared() {
     [[maybe_unused]] auto &ctx = session_.context();
 
     if (!ctx.host || ctx.prepared_offered ||
-        !ctx.game->lobby().state().host_roles) {
+        !(ctx.host_roles || ctx.game->lobby().state().host_roles)) {
         return;
     }
 

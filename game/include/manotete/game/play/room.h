@@ -12,6 +12,7 @@
 
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
+#include "manotete/game/item/item.h"
 #include "manotete/game/net/protocol.h"
 
 namespace manotete::game::play {
@@ -204,6 +205,26 @@ struct script_stage {
     std::uint64_t line_generation = 0;
 };
 
+/// How long the item card a Show or a received Give raises stays on screen
+/// before it fades out.
+inline constexpr std::uint64_t item_show_duration_ms = 4000;
+
+/// The temporary item card a Show or a received Give raises: the item's own
+/// name, description and image plus the moment it appeared, so the play screen
+/// fades and slides it without a clock of its own.
+struct item_show {
+    bool active = false;
+    std::uint32_t item_id = 0;
+    std::uint32_t actor = 0;
+    std::string item_name;
+    std::string item_description;
+    std::string actor_name;
+    bool has_image = false;
+    std::array<std::uint8_t, item::hash_size> image_hash{};
+    std::uint32_t image_size = 0;
+    std::uint64_t start_ticks = 0;
+};
+
 /// Whether `member` counts as a member of the room, which decides every player
 /// list and the room's people count: a peer becomes one by entering character
 /// selection, while the presence a room-owned unplayed role keeps in the map
@@ -297,6 +318,13 @@ struct room {
     bool map_loaded = false;
     std::vector<history_line> history;
 
+    /// The committed items the room holds, as the server last sent them, and
+    /// the temporary card a Show or a received Give raises.
+    std::vector<item::definition> items;
+
+    struct item_show item_display;
+    std::uint64_t item_display_generation = 0;
+
     /// The identity the next appended history line takes, so trimming the
     /// oldest line never makes two lines share one.
     std::uint64_t history_next_id = 1;
@@ -389,6 +417,37 @@ struct room {
                             bool preset_voiced = false);
 
     static void handle_broadcast(room &target, std::string_view text);
+
+    /// Shows a speakerless system line in the dialog and the history, without
+    /// a speaker name and without merging into the line before it.
+    /// @throws std::bad_alloc when allocating the stored text.
+    static void push_system_line(room &target, std::string_view text);
+
+    /// Replaces the committed item list the room draws.
+    /// @throws std::bad_alloc when moving the list fails.
+    static void apply_item_list(room &target,
+                                std::vector<item::definition> items);
+
+    /// Drops one item the server deleted from the room's list.
+    static void apply_item_delete(room &target, std::uint32_t id);
+
+    /// Turns one authoritative action outcome into a speakerless system line
+    /// and, for a Show or a received Give, the temporary item card. An event
+    /// from another scene never reaches the local listener.
+    /// @throws std::bad_alloc when formatting or allocating text fails.
+    static void handle_item_event(room &target,
+                                  const item::action_event &event);
+
+    /// How far through its lifetime the current item card is, in [0, 1].
+    [[nodiscard]] static float item_show_progress(const room &target,
+                                                  std::uint64_t now_ms);
+
+    /// The indices of the room's items the given player holds, matching a
+    /// Player location by the UUID when known and by the nickname and
+    /// character otherwise, and a UniqueRole location by the played character.
+    /// @throws std::bad_alloc when the result vector grows.
+    [[nodiscard]] std::vector<std::size_t>
+    held_items(std::uint32_t player_id, std::string_view player_uuid) const;
 
     static void apply_script_state(room &target, bool active,
                                    std::string_view name,

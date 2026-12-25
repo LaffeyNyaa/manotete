@@ -75,7 +75,12 @@ class recorder {
         /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
         const play::script_line &staged);
 
-    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
+    /// Captures one authoritative item action outcome. When the outcome carries
+    /// an image, the cached WebP is copied into the package under its
+    /// content-addressed name; an image that has not arrived here yet is
+    /// retried on later updates and skipped if it never does.
+    /// @throws std::bad_alloc when queueing the captured event allocates.
+    void capture_item(const net::message_item_event &event);
 
     /// Advances background copies, encodes and journal flushes.
     void update();

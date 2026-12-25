@@ -27,6 +27,7 @@
 #include "manotete/game/net/session_commands.h"
 #include "manotete/game/net/session_context.h"
 #include "manotete/game/net/session_downloads.h"
+#include "manotete/game/net/session_items.h"
 #include "manotete/game/net/session_load.h"
 #include "manotete/game/net/session_loading.h"
 #include "manotete/game/net/session_messages.h"
@@ -106,6 +107,24 @@ void session::apply_global_music(std::uint32_t index) {
 void session::apply_global_music_message(const message_global_music &music) {
     message_room().apply_global_music_message(music);
 }
+
+void session::apply_item_delete(const message_item_delete &remove) {
+    item_ops().apply_delete(remove);
+}
+
+void session::apply_item_event(const message_item_event &event) {
+    item_ops().apply_event(event);
+}
+
+void session::apply_item_list(const void *data, std::size_t size) {
+    item_ops().apply_list(data, size);
+}
+
+void session::apply_item_result(const message_item_result &result) {
+    item_ops().apply_result(result);
+}
+
+void session::confirm_item_sync() { item_ops().confirm_pending(); }
 
 void session::apply_kicked([[maybe_unused]] const void *data,
                            [[maybe_unused]] std::size_t size) {
@@ -221,6 +240,10 @@ void session::bind_server() { boot().bind_server(); }
 }
 
 [[nodiscard]] bool session::can_speak() const { return commands().can_speak(); }
+
+[[nodiscard]] bool session::can_use_items() const {
+    return item_ops().can_act();
+}
 
 [[nodiscard]] bool session::character_load(session_player &player) {
     return load().character_load(player);

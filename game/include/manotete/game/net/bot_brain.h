@@ -4,12 +4,14 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "manotete/engine/online/chat.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/item/item.h"
 
 namespace manotete::game::net {
 /// The completion slot one bot model call writes from a worker thread. The
@@ -42,6 +44,16 @@ std::string_view bot_gender_word(data::gender_kind gender);
 /// One presence as a prompt line names it: the name with its gender word, so
 /// the model can address that character correctly.
 std::string bot_present_label(std::string_view name, data::gender_kind gender);
+
+/// One item as the prompt and tool feedback name it: `#<id> <name>`, followed
+/// by ` - <description>` when the item carries one, so the numeric id the tools
+/// take, the name and what the item is stay together; a description's line
+/// breaks and tabs fold to one space, because the label rides on a single
+/// prompt line.
+/// @param entry The authoritative item the label names.
+/// @return The label naming the item.
+/// @throws std::bad_alloc when building the label allocates.
+std::string bot_item_label(const item::definition &entry);
 
 /// The standing instruction of one computer player, embedding the persona and
 /// the map's background text so every later call shares the same prefix and
@@ -78,17 +90,25 @@ struct bot_situation {
     /// default tone.
     std::string tone;
 
+    /// Items the bot holds and items lying on the current scene floor, each
+    /// formatted as `#<id> <name>`.
+    std::vector<std::string> held_items;
+
+    std::vector<std::string> floor_items;
+
     std::string memo;
 };
 
 /// The per-round situational line of one bot: the scene it stands in, who
 /// shares it, the scenes it may walk to, the expression and tone it currently
-/// carries, and its memo. Everything here is rebuilt each round, so a fact
-/// quoted here survives a compression that dropped the entry first recording
-/// it. The adjacent scenes ride on this line rather than on the move tool's
-/// description because the tool list has to stay byte-identical across a move
-/// for the provider to keep the prompt prefix it cached; the same holds for
-/// the memo, whose note would otherwise rewrite the system prompt.
+/// carries, the items it holds and those on the current scene floor, and its
+/// memo. Everything here is rebuilt each round, so a fact quoted here survives
+/// a compression that dropped the entry first recording it. The adjacent
+/// scenes and item lists ride on this line rather than on the tool
+/// descriptions because the tool list has to stay byte-identical across a move
+/// or item change for the provider to keep the prompt prefix it cached; the
+/// same holds for the memo, whose note would otherwise rewrite the system
+/// prompt.
 /// @throws std::bad_alloc when building the prompt allocates.
 std::string bot_situational_prompt(const bot_situation &situation);
 
@@ -119,6 +139,11 @@ bot_tools(bool can_move, const std::vector<std::string> &expressions,
 /// language without re-parsing the model-facing result text.
 std::string bot_tool_argument(std::string_view arguments,
                               std::string_view name);
+
+/// The positive integer argument a tool call carries, or nothing when the
+/// arguments do not hold a positive whole number that fits an item id.
+std::optional<std::uint32_t> bot_tool_uint_argument(std::string_view arguments,
+                                                    std::string_view name);
 
 /// The delivery tone a model-facing `set_delivery_tone` token names, or
 /// `Default` when the token is empty or not one the tool offers.
@@ -153,6 +178,33 @@ enum class bot_tool_result_kind : std::uint8_t {
     MemoSet,
     MemoTruncated,
     MemoCleared,
+    ItemSearch,
+    ItemShow,
+    ItemGive,
+    ItemDrop,
+    ItemInvalidId,
+    ItemTargetMissing,
+    ItemFound,
+    ItemNothingFound,
+    ItemShown,
+    ItemGiven,
+    ItemDropped,
+    ItemNotFound,
+    ItemNotHeld,
+    ItemTargetNotFound,
+    ItemTargetSelf,
+    ItemFailed,
+    ItemCooldown,
+};
+
+/// One item tool call the room executes against the authoritative item state.
+/// `result_index` addresses the placeholder feedback this call appended, which
+/// execution rewrites into the outcome the model and the admin window read.
+struct bot_item_call {
+    item::action_kind kind = item::action_kind::Show;
+    std::uint32_t item = 0;
+    std::string target;
+    std::size_t result_index = 0;
 };
 
 /// What one model reply asks the room to do. Tool calls compose — a move and
@@ -194,6 +246,9 @@ struct bot_action {
     std::vector<std::string> results;
     std::vector<bot_tool_result_kind> result_kinds;
     std::vector<std::string> result_params;
+    std::vector<std::string> result_targets;
+
+    std::vector<bot_item_call> item_calls;
 };
 
 /// The pre-authored lines one character owns: `expressions` are its sprites and

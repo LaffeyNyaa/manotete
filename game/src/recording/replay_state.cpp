@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "manotete/engine/platform/file.h"
+#include "manotete/game/item/item.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/play/room.h"
@@ -148,6 +149,87 @@ play::script_line staged_script_line(const std::string &directory,
 
     return line;
 }
+
+/// Collects the package files the replay may resolve: the item images and the
+/// voices whose bytes the recording really carries, so the play screen never
+/// touches the disk on a frame.
+/// @param directory Recording directory name, relative to the library root.
+/// @param out Source whose events are read and whose availability lists grow.
+/// @throws std::bad_alloc when an availability list or a path string grows.
+void collect_available_assets(const std::string &directory,
+                              replay_source &out) {
+    for (const event &value : out.events) {
+        if (value.kind == event_kind::Item && value.item.has_image != 0) {
+            const std::string rel = item::image_rel(value.item.image_hash);
+
+            if (engine::platform::file::file_io::exists(
+                    definition::asset_path(directory, rel))) {
+                std::vector<std::array<std::uint8_t, item::hash_size>> &hashes =
+                    out.available_item_images;
+
+                if (std::ranges::find(hashes, value.item.image_hash) ==
+                    hashes.end()) {
+                    hashes.push_back(value.item.image_hash);
+                }
+            }
+
+            continue;
+        }
+
+        if (value.kind != event_kind::Voice || value.voice.utterance == 0 ||
+            value.voice.file.empty()) {
+            continue;
+        }
+
+        if (engine::platform::file::file_io::exists(
+                definition::voice_path(directory, value.voice.file))) {
+            out.available_utterances.push_back(value.voice.utterance);
+        }
+    }
+
+    std::ranges::sort(out.available_utterances);
+
+    out.available_utterances.erase(
+        std::ranges::unique(out.available_utterances).begin(),
+        out.available_utterances.end());
+}
+
+/// Orders the recorded voice events by their start and indexes the utterance
+/// each one belongs to, both done once on the loading worker.
+/// @param out Source whose voice schedule and utterance map grow.
+/// @throws std::bad_alloc when the schedule or the utterance map grows.
+void collect_voice_schedule(replay_source &out) {
+    out.voice_schedule.reserve(out.events.size());
+
+    for (std::size_t index = 0; index < out.events.size(); ++index) {
+        const event &value = out.events.at(index);
+
+        if (value.kind != event_kind::Voice) {
+            continue;
+        }
+
+        if (value.voice.duration_ms != 0) {
+            out.voice_schedule.push_back(index);
+        }
+
+        if (value.voice.utterance == 0) {
+            continue;
+        }
+
+        if (out.utterance_events == nullptr) {
+            out.utterance_events =
+                std::make_unique<std::map<std::uint32_t, std::size_t>>();
+        }
+
+        out.utterance_events->emplace(value.voice.utterance, index);
+    }
+
+    std::ranges::stable_sort(out.voice_schedule,
+                             [&out](std::size_t left, std::size_t right) {
+                                 return out.events.at(left).voice.start_ms <
+                                        out.events.at(right).voice.start_ms;
+                             });
+}
 } // namespace
 
 bool replay_state::load_replay_source(const std::string &directory,
@@ -203,53 +285,8 @@ bool replay_state::load_replay_source(const std::string &directory,
         out.duration_ms = out.events.back().time_ms;
     }
 
-    for (const event &value : out.events) {
-        if (value.kind != event_kind::Voice || value.voice.utterance == 0 ||
-            value.voice.file.empty()) {
-            continue;
-        }
-
-        if (engine::platform::file::file_io::exists(
-                definition::voice_path(directory, value.voice.file))) {
-            out.available_utterances.push_back(value.voice.utterance);
-        }
-    }
-
-    std::ranges::sort(out.available_utterances);
-
-    out.available_utterances.erase(
-        std::ranges::unique(out.available_utterances).begin(),
-        out.available_utterances.end());
-
-    out.voice_schedule.reserve(out.events.size());
-
-    for (std::size_t index = 0; index < out.events.size(); ++index) {
-        const event &value = out.events.at(index);
-
-        if (value.kind != event_kind::Voice) {
-            continue;
-        }
-
-        if (value.voice.duration_ms != 0) {
-            out.voice_schedule.push_back(index);
-        }
-
-        if (value.voice.utterance != 0) {
-            if (out.utterance_events == nullptr) {
-                out.utterance_events =
-                    std::make_unique<std::map<std::uint32_t, std::size_t>>();
-            }
-
-            out.utterance_events->emplace(value.voice.utterance, index);
-        }
-    }
-
-    std::ranges::stable_sort(out.voice_schedule,
-                             [&out](std::size_t left, std::size_t right) {
-                                 return out.events.at(left).voice.start_ms <
-                                        out.events.at(right).voice.start_ms;
-                             });
-
+    collect_available_assets(directory, out);
+    collect_voice_schedule(out);
     return true;
 }
 
@@ -388,6 +425,20 @@ void replay_state::apply_event(play::room &target, const event &value,
         // A script line always rewrites the dialog, so it takes the subtitle
         // slot the same way a chat line does.
         cursor.dialog_time_ms = value.time_ms;
+        break;
+    }
+
+    case event_kind::Item: {
+        const std::uint32_t generation = target.dialog_generation;
+
+        play::room::handle_item_event(target, net::item_event_from(value.item));
+
+        // The room drops a Show aimed at another scene, which leaves the dialog
+        // untouched and must not move the subtitle slot.
+        if (target.dialog_generation != generation) {
+            cursor.dialog_time_ms = value.time_ms;
+        }
+
         break;
     }
 

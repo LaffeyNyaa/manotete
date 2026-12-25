@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -73,11 +74,50 @@ std::string string_argument(const argument_member &argument) {
 
     return found->get<std::string>();
 }
+
+std::optional<std::uint32_t> uint_argument(const argument_member &argument) {
+    const json parsed =
+        json::parse(std::string(argument.arguments), nullptr, false);
+
+    if (parsed.is_discarded() || !parsed.is_object()) {
+        return {};
+    }
+
+    const auto found = parsed.find(argument.key);
+
+    if (found == parsed.end() || !found->is_number_integer()) {
+        return {};
+    }
+
+    if (found->is_number_unsigned()) {
+        const std::uint64_t value = found->get<std::uint64_t>();
+
+        if (value == 0U || value > std::numeric_limits<std::uint32_t>::max()) {
+            return {};
+        }
+
+        return static_cast<std::uint32_t>(value);
+    }
+
+    const std::int64_t value = found->get<std::int64_t>();
+
+    if (value <= 0 ||
+        std::cmp_greater(value, std::numeric_limits<std::uint32_t>::max())) {
+        return {};
+    }
+
+    return static_cast<std::uint32_t>(value);
+}
 } // namespace
 
 std::string bot_tool_argument(std::string_view arguments,
                               std::string_view name) {
     return string_argument({.arguments = arguments, .key = name});
+}
+
+std::optional<std::uint32_t> bot_tool_uint_argument(std::string_view arguments,
+                                                    std::string_view name) {
+    return uint_argument({.arguments = arguments, .key = name});
 }
 
 /// Records one outcome the model reads back without naming a value for the
@@ -87,6 +127,8 @@ struct bot_brain_apply_io {
     static void record_kind(bot_action &action, std::string text,
                             bot_tool_result_kind kind) {
         action.results.push_back(std::move(text));
+        action.result_params.emplace_back();
+        action.result_targets.emplace_back();
         action.result_kinds.push_back(kind);
     }
 
@@ -102,7 +144,23 @@ struct bot_brain_apply_io {
                              bot_tool_result_kind kind, std::string param) {
         action.results.push_back(std::move(text));
         action.result_params.push_back(std::move(param));
+        action.result_targets.emplace_back();
         action.result_kinds.push_back(kind);
+    }
+
+    static void record_item_call(bot_action &action, item::action_kind kind,
+                                 std::uint32_t item, std::string target,
+                                 bot_tool_result_kind placeholder) {
+        const std::size_t index = action.results.size();
+
+        record_kind(action, "The item action was not completed.", placeholder);
+
+        action.item_calls.push_back({
+            .kind = kind,
+            .item = item,
+            .target = std::move(target),
+            .result_index = index,
+        });
     }
 
     /// The scenes of one path joined in walking order, the way the model reads
@@ -393,6 +451,61 @@ struct bot_brain_apply_io {
 
         record_param(action, "Memo saved.", bot_tool_result_kind::MemoSet, "");
     }
+
+    static void
+    apply_item_call(bot_action &action,
+                    const engine::online::chat_tool_call &call_data) {
+        if (call_data.name == "search_item") {
+            record_item_call(action, item::action_kind::Search, 0U, {},
+                             bot_tool_result_kind::ItemSearch);
+
+            return;
+        }
+
+        const std::optional<std::uint32_t> item_id =
+            bot_tool_uint_argument(call_data.arguments, "item");
+
+        if (!item_id.has_value()) {
+            record_kind(
+                action,
+                "The call did not include a valid item id. Use the number "
+                "after # in your item list.",
+                bot_tool_result_kind::ItemInvalidId);
+
+            return;
+        }
+
+        if (call_data.name == "show_item") {
+            record_item_call(action, item::action_kind::Show, *item_id, {},
+                             bot_tool_result_kind::ItemShow);
+
+            return;
+        }
+
+        if (call_data.name == "drop_item") {
+            record_item_call(action, item::action_kind::Drop, *item_id, {},
+                             bot_tool_result_kind::ItemDrop);
+
+            return;
+        }
+
+        std::string target = string_argument(
+            {.arguments = call_data.arguments, .key = "target"});
+
+        target = std::string(engine::core::trim_ascii(target));
+
+        if (target.empty()) {
+            record_kind(action,
+                        "The call did not name a character to give the item "
+                        "to.",
+                        bot_tool_result_kind::ItemTargetMissing);
+
+            return;
+        }
+
+        record_item_call(action, item::action_kind::Give, *item_id,
+                         std::move(target), bot_tool_result_kind::ItemGive);
+    }
 };
 
 bot_action
@@ -440,10 +553,18 @@ bot_apply_tool_calls(const std::vector<engine::online::chat_tool_call> &calls,
             continue;
         }
 
+        if (call_data.name == "search_item" || call_data.name == "show_item" ||
+            call_data.name == "give_item" || call_data.name == "drop_item") {
+            bot_brain_apply_io::apply_item_call(action, call_data);
+            continue;
+        }
+
         if (call_data.name == "do_nothing") {
             action.noop = true;
-            action.results.emplace_back("You do nothing.");
-            action.result_kinds.push_back(bot_tool_result_kind::Nothing);
+
+            bot_brain_apply_io::record_kind(action, "You do nothing.",
+                                            bot_tool_result_kind::Nothing);
+
             continue;
         }
 

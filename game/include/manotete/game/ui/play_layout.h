@@ -81,7 +81,7 @@ struct history_paint {
 };
 
 struct hud_action_rows {
-    std::array<int, 5> row{};
+    std::array<int, 7> row{};
     int count = 1;
 };
 
@@ -94,6 +94,11 @@ struct panel_flags {
     bool script;
     bool script_add;
     bool script_delete;
+    bool items;
+    bool items_editor;
+    bool items_remove;
+    bool backpack;
+    bool backpack_give;
 };
 
 struct script_window_boxes {

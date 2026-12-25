@@ -1,6 +1,7 @@
 #ifndef MANOTETE_GAME_RECORDING_REPLAY_STATE_H
 #define MANOTETE_GAME_RECORDING_REPLAY_STATE_H
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -45,6 +46,14 @@ struct replay_source {
     /// enables its play button only for these, and the check ran on the loading
     /// worker so the panel never touches the disk.
     std::vector<std::uint32_t> available_utterances;
+
+    /// Content hashes of the item images the package really carries, checked on
+    /// the loading worker: the play screen resolves only these, so a missing
+    /// picture falls back to the card's placeholder without touching the disk
+    /// on every frame. A vector keeps the implicit move constructor free of
+    /// allocation, which a set's debug sentinel would break.
+    std::vector<std::array<std::uint8_t, item::hash_size>>
+        available_item_images;
 
     /// Playable length in milliseconds: the manifest value when it is known,
     /// otherwise the time of the last journal event.

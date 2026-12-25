@@ -21,6 +21,7 @@
 #include "manotete/engine/core/sha256.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
+#include "manotete/game/item/item.h"
 #include "manotete/game/net/local_offer.h"
 #include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/resource_store.h"
@@ -282,9 +283,67 @@ void server_state::send_catalog(std::uint32_t peer_id) {
     send(peer_id, msg::CatalogEnd, &end, sizeof(end));
 }
 
-namespace server_detail {
-namespace {}
-} // namespace server_detail
+namespace {
+/// Offers one prepared item image into the room's catalog: the digest and size
+/// must be sane, the rel must be the address the digest derives, and an
+/// existing row for the same content must still agree with it.
+/// @param room Serving room that takes the catalog row.
+/// @param peer Uploading peer, whose id becomes the row's provider.
+/// @param offer Borrowed upload offer; the caller keeps ownership.
+/// @throws std::bad_alloc when the catalog row allocates.
+void accept_item_image_offer(server_state &room, server_peer &peer,
+                             const message_upload_offer &offer) {
+    const bool nonzero_hash = std::ranges::any_of(
+        offer.hash, [](std::uint8_t byte) { return byte != 0U; });
+
+    if (offer.owner != 0 || !nonzero_hash || offer.size == 0U ||
+        offer.size > item::item_image_limit) {
+        return;
+    }
+
+    const std::string expected = item::image_rel(offer.hash);
+
+    if (wire_text(offer.rel) != expected) {
+        return;
+    }
+
+    if (const server_catalog_entry *existing = room.catalog_find(0, expected);
+        existing != nullptr &&
+        (existing->kind !=
+             static_cast<std::uint8_t>(resource_kind::ItemImage) ||
+         existing->size != offer.size ||
+         !hash_equals(std::as_bytes(std::span(existing->hash)),
+                      std::as_bytes(std::span(offer.hash))))) {
+        return;
+    }
+
+    message_upload_offer normalized = offer;
+    normalized.owner = 0;
+    wire_copy(normalized.rel, expected);
+
+    server_catalog_entry *entry = room.catalog_add(normalized);
+
+    if (entry == nullptr) {
+        return;
+    }
+
+    entry->provider = peer.id;
+
+    room.resource_ensure(std::as_bytes(std::span(entry->hash)), entry->size,
+                         entry->rel);
+
+    if (peer.uploads_complete) {
+        peer.uploads_complete = false;
+    }
+
+    const server_resource *resource =
+        room.resource_find(std::as_bytes(std::span(entry->hash)));
+
+    const message_catalog_entry message = catalog_message(*entry, resource);
+
+    room.broadcast_catalog_entries({&message, 1});
+}
+} // namespace
 
 void server_state::accept_snapshot_offer(server_peer &peer,
                                          const message_upload_offer &offer) {
@@ -331,6 +390,11 @@ void server_state::handle_offer(server_peer &peer,
         return;
     }
 
+    if (offer.kind == static_cast<std::uint8_t>(resource_kind::ItemImage)) {
+        accept_item_image_offer(*this, peer, offer);
+        return;
+    }
+
     message_upload_offer normalized = offer;
 
     const std::uint32_t self_owner =
@@ -347,7 +411,7 @@ void server_state::handle_offer(server_peer &peer,
             static_cast<std::uint8_t>(resource_kind::CharacterPresetVoice);
 
     if (is_character) {
-        if (host_characters()) {
+        if (room_host_roles()) {
             if (peer.id != owner()->room().self_id) {
                 return;
             }

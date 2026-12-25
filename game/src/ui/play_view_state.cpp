@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <memory>
 #include <string>
 
@@ -22,6 +23,8 @@ struct play_view::impl {
     play_notices_view notices_view;
     play_script_panel script_panel;
     play_menus menu_view;
+    items_admin_state items_admin;
+    play_items_backpack backpack;
     typewriter dialog_typer;
     std::string chat;
     std::string admin_password;
@@ -42,6 +45,7 @@ struct play_view::impl {
     fade bots_add{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
     fade broadcast{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
     fade moderation_notice{.current = 0.0F, .target = 0.0F, .speed = 6.0F};
+    float item_search_cooldown = 0.0F;
     bool characters_open = false;
     bool server_open = false;
     bool admin_open = false;
@@ -100,6 +104,12 @@ const play_script_panel &play_view::script_panel() const {
 play_menus &play_view::menu_view() { return impl_->menu_view; }
 
 const play_menus &play_view::menu_view() const { return impl_->menu_view; }
+
+items_admin_state &play_view::items_admin() { return impl_->items_admin; }
+
+const items_admin_state &play_view::items_admin() const {
+    return impl_->items_admin;
+}
 
 std::uint64_t &play_view::notice_cursor() {
     return impl_->notices_view.notice_cursor();
@@ -491,6 +501,22 @@ const fade &play_view::script_delete() const {
     return impl_->script_panel.script_delete();
 }
 
+fade &play_view::items_panel() { return impl_->items_admin.items; }
+
+const fade &play_view::items_panel() const { return impl_->items_admin.items; }
+
+fade &play_view::items_editor_panel() { return impl_->items_admin.editor; }
+
+const fade &play_view::items_editor_panel() const {
+    return impl_->items_admin.editor;
+}
+
+fade &play_view::items_remove_panel() { return impl_->items_admin.remove; }
+
+const fade &play_view::items_remove_panel() const {
+    return impl_->items_admin.remove;
+}
+
 fade &play_view::menus() { return impl_->menu_view.menus(); }
 
 const fade &play_view::menus() const { return impl_->menu_view.menus(); }
@@ -505,6 +531,12 @@ fade &play_view::moderation_notice() { return impl_->moderation_notice; }
 
 const fade &play_view::moderation_notice() const {
     return impl_->moderation_notice;
+}
+
+float &play_view::item_search_cooldown() { return impl_->item_search_cooldown; }
+
+const float &play_view::item_search_cooldown() const {
+    return impl_->item_search_cooldown;
 }
 
 hud_metrics &play_view::hud() { return impl_->stage.hud(); }
@@ -697,6 +729,62 @@ void play_view::close_script_delete_open() {
     impl_->script_panel.script_delete_open() = false;
 }
 
+bool play_view::items_open() const { return impl_->items_admin.items_open; }
+
+bool &play_view::items_open() { return impl_->items_admin.items_open; }
+
+void play_view::close_items_open() { impl_->items_admin.items_open = false; }
+
+bool play_view::items_editor_open() const {
+    return impl_->items_admin.editor_open;
+}
+
+bool &play_view::items_editor_open() { return impl_->items_admin.editor_open; }
+
+void play_view::close_items_editor_open() {
+    impl_->items_admin.editor_open = false;
+}
+
+bool play_view::items_remove_open() const {
+    return impl_->items_admin.remove_open;
+}
+
+bool &play_view::items_remove_open() { return impl_->items_admin.remove_open; }
+
+void play_view::close_items_remove_open() {
+    impl_->items_admin.remove_open = false;
+}
+
+bool play_view::items_backpack_open() const { return impl_->backpack.open(); }
+
+bool &play_view::items_backpack_open() { return impl_->backpack.open(); }
+
+void play_view::close_items_backpack_open() { impl_->backpack.close(); }
+
+bool play_view::items_backpack_give_open() const {
+    return impl_->backpack.give_open();
+}
+
+bool &play_view::items_backpack_give_open() {
+    return impl_->backpack.give_open();
+}
+
+void play_view::close_items_backpack_give_open() {
+    impl_->backpack.close_give();
+}
+
+play_items_backpack &play_view::backpack() { return impl_->backpack; }
+
+const play_items_backpack &play_view::backpack() const {
+    return impl_->backpack;
+}
+
+fade &play_view::items_backpack_panel() { return impl_->backpack.panel(); }
+
+const fade &play_view::items_backpack_panel() const {
+    return impl_->backpack.panel();
+}
+
 bool play_view::move_menu_open() const {
     return impl_->menu_view.move_menu_open();
 }
@@ -765,5 +853,10 @@ void play_view::close_teleport_menu_open() {
     impl_->menu_view.teleport_menu_open() = false;
 }
 
-void play_view::update(float dt) { stage().advance_script_actors(dt); }
+void play_view::update(float dt) {
+    stage().advance_script_actors(dt);
+
+    impl_->item_search_cooldown =
+        std::max(0.0F, impl_->item_search_cooldown - dt);
+}
 } // namespace manotete::game::ui

@@ -1,6 +1,7 @@
 #ifndef MANOTETE_GAME_RECORDING_PLAYBACK_H
 #define MANOTETE_GAME_RECORDING_PLAYBACK_H
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -8,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "manotete/game/item/item.h"
 #include "manotete/game/play/replay_driver.h"
 #include "manotete/game/play/room.h"
 
@@ -91,6 +93,11 @@ class playback : public play::replay_driver {
     void play_history_voice(std::uint32_t utterance) override;
     void stop_history_voice() override;
     [[nodiscard]] bool history_voice_playing() const override;
+
+    /// The package copy of a recorded item image, empty when the recording does
+    /// not carry it, so the card falls back to its placeholder.
+    [[nodiscard]] std::string item_image_path(
+        const std::array<std::uint8_t, item::hash_size> &hash) const override;
 
   private:
     struct impl;

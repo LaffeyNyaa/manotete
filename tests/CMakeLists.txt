@@ -9,6 +9,7 @@ add_executable(
     src/test_bot_sanitize.cpp
     src/test_bot_brain.cpp
     src/test_bot_context.cpp
+    src/test_bot_items.cpp
     src/test_bots.cpp
     src/test_bytes.cpp
     src/test_chat.cpp
@@ -34,6 +35,7 @@ add_executable(
     src/test_http.cpp
     src/test_i18n.cpp
     src/test_inference_log.cpp
+    src/test_item.cpp
     src/test_json_fields.cpp
     src/test_layers.cpp
     src/test_locales.cpp
@@ -54,6 +56,7 @@ add_executable(
     src/test_protocol_wire.cpp
     src/test_recording.cpp
     src/test_recording_event.cpp
+    src/test_recording_item.cpp
     src/test_recording_journal.cpp
     src/test_recording_package.cpp
     src/test_recording_library.cpp
@@ -63,6 +66,7 @@ add_executable(
     src/test_room_people.cpp
     src/test_room_bots.cpp
     src/test_room_history.cpp
+    src/test_room_items.cpp
     src/test_room_text.cpp
     src/test_sdf_field.cpp
     src/test_scene_adjacency.cpp

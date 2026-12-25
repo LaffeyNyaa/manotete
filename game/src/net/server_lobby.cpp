@@ -6,6 +6,7 @@
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/file.h"
 #include "manotete/game/net/roles.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
@@ -106,6 +107,18 @@ void server_state::handle_hello(server_peer &peer, const message_hello &hello) {
     peer.info.synced = 0;
     peer.info.expression = 0;
     peer.info.stand = 0;
+    const std::string_view supplied_uuid = wire_text(hello.player_uuid);
+
+    if (!supplied_uuid.empty()) {
+        wire_copy(peer.player_uuid, supplied_uuid);
+    } else {
+        const std::string fallback =
+            std::string{"peer-"} + std::to_string(peer.id) + "-" +
+            engine::platform::file::file_io::random_token(16);
+
+        wire_copy(peer.player_uuid, fallback);
+    }
+
     const std::string_view nickname = wire_text(hello.nickname);
 
     wire_copy(peer.info.nickname,
@@ -123,7 +136,7 @@ void server_state::handle_hello(server_peer &peer, const message_hello &hello) {
     welcome.voice_synthesis = owner()->room().voice_synthesis ? 1 : 0;
     welcome.voice_translation = owner()->room().voice_translation ? 1 : 0;
     welcome.has_thumbnail = has_thumbnail() ? 1 : 0;
-    welcome.host_characters = host_characters() ? 1 : 0;
+    welcome.host_characters = room_host_roles() ? 1 : 0;
     welcome.bots_enabled = owner()->context().bots_allowed ? 1 : 0;
 
     welcome.voice_online =
@@ -156,6 +169,7 @@ void server_state::handle_join(server_peer &peer) {
         return;
     }
 
+    item_list_for_join(peer);
     broadcast_room();
 }
 
@@ -180,6 +194,7 @@ void server_state::handle_enter(server_peer &peer, const message_claim &claim) {
         engine::core::log_info(engine::i18n::key::logObserverJoined,
                                static_cast<unsigned long long>(peer.id));
 
+        item_list_for_join(peer);
         broadcast_room();
         try_accept();
         return;
@@ -187,7 +202,7 @@ void server_state::handle_enter(server_peer &peer, const message_claim &claim) {
 
     const std::string character_id{wire_text(claim.character_id)};
 
-    if (host_characters()) {
+    if (room_host_roles()) {
         if (!claim_room_role(peer, character_id)) {
             return;
         }
@@ -208,6 +223,7 @@ void server_state::handle_enter(server_peer &peer, const message_claim &claim) {
                            static_cast<unsigned long long>(peer.id),
                            character_id.c_str());
 
+    item_list_for_join(peer);
     broadcast_room();
     roles_broadcast();
     try_accept();

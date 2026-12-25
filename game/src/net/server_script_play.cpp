@@ -461,6 +461,7 @@ void server_state::finish_script(bool teleport) {
 
         peer.state_change_ticks = now;
         roles_mirror(peer);
+        item_remember_scene(peer);
     }
 
     broadcast_room();

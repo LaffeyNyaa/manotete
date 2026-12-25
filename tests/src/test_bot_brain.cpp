@@ -54,13 +54,13 @@ TEST_CASE("bot prompts, tools and tool call application", "[net][bots]") {
                 plain + "\n\nThe world background is as follows:\n\n---\nA "
                         "shrine.\n---");
 
-        REQUIRE(bot_tools(true, {"Happy", "Angry"}, true).size() == 6);
+        REQUIRE(bot_tools(true, {"Happy", "Angry"}, true).size() == 10);
 
         REQUIRE(
             bot_tools(true, {"Happy", "Angry"}, true, {"Greeting"}).size() ==
-            7);
+            11);
 
-        REQUIRE(bot_tools(false, {}, false).size() == 3);
+        REQUIRE(bot_tools(false, {}, false).size() == 7);
     }
 
     SECTION("the situational prompt names the scene, the company and itself") {

@@ -223,8 +223,12 @@ struct bot_window_view {
 struct hud_metrics {
     float back = 0.0F;
     float admin = 0.0F;
-    std::array<float, 5> actions{};
+    std::array<float, 7> actions{};
     std::array<float, 2> pause{};
+
+    /// Top of the action button stack the last HUD pass placed, or zero while
+    /// it has not run yet, so a layer drawn before the HUD can stop above it.
+    float actions_top = 0.0F;
 };
 
 /// Geometry and playback reading of the replay timeline row; bundled so a

@@ -215,6 +215,34 @@ void server_state::receive(std::uint32_t peer_id, msg type, const void *data,
                            *static_cast<const message_script_stop *>(data));
 
         break;
+    case msg::ItemListRequest:
+        handle_item_list_request(*peer);
+        break;
+    case msg::ItemCreate:
+        handle_item_create(*peer,
+                           *static_cast<const message_item_record *>(data));
+
+        break;
+    case msg::ItemUpdate:
+        handle_item_update(*peer,
+                           *static_cast<const message_item_record *>(data));
+
+        break;
+    case msg::ItemDelete:
+        handle_item_delete(*peer,
+                           *static_cast<const message_item_delete *>(data));
+
+        break;
+    case msg::ItemAction:
+        handle_item_action(
+            *peer, *static_cast<const message_item_action_request *>(data));
+
+        break;
+    case msg::ItemSyncConfirm:
+        handle_item_sync_confirm(
+            *peer, *static_cast<const message_item_sync_confirm *>(data));
+
+        break;
     default:
         break;
     }

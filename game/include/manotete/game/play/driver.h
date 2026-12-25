@@ -1,6 +1,7 @@
 #ifndef MANOTETE_GAME_PLAY_DRIVER_H
 #define MANOTETE_GAME_PLAY_DRIVER_H
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -9,6 +10,7 @@
 #include <vector>
 
 #include "manotete/game/data/tone.h"
+#include "manotete/game/item/item.h"
 
 namespace manotete::game::net {
 struct playable_role;
@@ -124,6 +126,12 @@ struct driver {
 
     /// True while a history utterance sounds or waits for its clip.
     [[nodiscard]] virtual bool history_voice_playing() const = 0;
+
+    /// The local file a shown item image resolves to, empty when this driver's
+    /// source does not carry it. A live session reads its resource cache; a
+    /// replay reads only the recording's own package.
+    [[nodiscard]] virtual std::string item_image_path(
+        const std::array<std::uint8_t, item::hash_size> &hash) const = 0;
 
     /// The single room-capability probe for the play screen. It replaces
     /// per-method capability queries and default no-ops; the game target builds

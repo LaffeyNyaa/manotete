@@ -2,7 +2,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -15,7 +14,9 @@
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/game.h"
+#include "manotete/game/item/item.h"
 #include "manotete/game/play/driver.h"
+#include "manotete/game/play/room_driver.h"
 #include "manotete/game/ui/label_cache.h"
 #include "manotete/game/ui/play_layout.h"
 #include "manotete/game/ui/play_shared.h"
@@ -35,6 +36,10 @@ constexpr float hud_action_floor = 116.0F;
 constexpr float hud_top_minimum = 124.0F;
 constexpr float time_shadow_alpha = 0.55F;
 
+/// One Search holds its button disabled this long, so the local press cannot
+/// outrun the server's own answer; the server still enforces its own cooldown.
+constexpr float item_search_cooldown_seconds = 5.0F;
+
 /// The HUD sits over the played stage, so its buttons keep a see-through face
 /// at a constant share while the border and label stay solid.
 constexpr float hud_face_alpha = 0.5F;
@@ -44,6 +49,12 @@ button_style hud_button_style() {
     style.font_size = engine::ui::theme::small_size;
     style.face_alpha = hud_face_alpha;
     return style;
+}
+
+/// Which action slots a room draws, in the fixed action order: the items pair
+/// is hidden in a replay and for an observer, and its slots then take no width.
+std::array<bool, 7> hud_action_visibility(bool items_shown) {
+    return {true, true, true, items_shown, items_shown, true, true};
 }
 
 /// The two clock readings the timeline caption renders. Bundled so the seconds
@@ -111,25 +122,41 @@ void play_view::measure_hud(core::game &game, frame &frame) {
         button_width(frame, engine::i18n::tr(engine::i18n::key::adminPanel),
                      {.size = engine::ui::theme::small_size}));
 
-    const std::array<std::string_view, 5> actions{
+    const std::array<std::string_view, 7> actions{
         engine::i18n::tr(engine::i18n::key::playButtonServer),
         engine::i18n::tr(engine::i18n::key::playButtonCharacters),
         engine::i18n::tr(engine::i18n::key::playButtonHistory),
+        engine::i18n::tr(engine::i18n::key::playButtonSearch),
+        engine::i18n::tr(engine::i18n::key::playButtonBackpack),
         engine::i18n::tr(game.active_play_driver()->observer_mode()
                              ? engine::i18n::key::playButtonTeleport
                              : engine::i18n::key::playButtonStanding),
         engine::i18n::tr(engine::i18n::key::playButtonMove),
     };
 
-    // These five panel toggles are a shared-width exception group: they all
-    // take the widest current-language label (never below the floor), so the
-    // row reads as one even band instead of five ragged widths, and it folds to
-    // fewer per row when the grown group no longer fits the dialog.
-    const float widest = std::ranges::max(
-        actions | std::views::transform([&frame](std::string_view label) {
-            return button_width(frame, label,
-                                {.size = engine::ui::theme::small_size});
-        }));
+    const bool items_shown =
+        !replay && !game.active_play_driver()->observer_mode();
+
+    const std::array<bool, 7> shown{
+        true, true, true, items_shown, items_shown, true, true,
+    };
+
+    // These panel toggles are a shared-width exception group: they all take the
+    // widest current-language label (never below the floor), so the row reads
+    // as one even band instead of ragged widths, and it folds to fewer per row
+    // when the grown group no longer fits the dialog. A hidden button never
+    // widens the band, and its own slot carries no width at all.
+    float widest = 0.0F;
+
+    for (std::size_t index = 0; index < actions.size(); ++index) {
+        if (!shown.at(index)) {
+            continue;
+        }
+
+        widest = std::max(
+            widest, button_width(frame, actions.at(index),
+                                 {.size = engine::ui::theme::small_size}));
+    }
 
     state.hud().actions.fill(std::max(hud_action_floor, widest));
 
@@ -153,25 +180,43 @@ void play_view::measure_hud(core::game &game, frame &frame) {
 /// left to the screen's own margin, so a button that would pass it starts a row
 /// of its own rather than sliding out of reach.
 /// @param state Read-only state consulted for this frame.
+/// @param shown Which slots are drawn; a hidden slot takes no width or gap.
 /// @param available Scalar value in available, in the units of the surrounding
 /// layout.
-hud_action_rows stack_hud_actions(const play_view &state, float available) {
+hud_action_rows stack_hud_actions(const play_view &state,
+                                  const std::array<bool, 7> &shown,
+                                  float available) {
     hud_action_rows rows;
 
-    float run = state.hud().actions.at(0);
+    float run = 0.0F;
+    int current = 0;
+    bool started = false;
 
-    for (std::size_t index = 1; index < rows.row.size(); ++index) {
+    for (std::size_t index = 0; index < rows.row.size(); ++index) {
+        rows.row.at(index) = current;
+
+        if (!shown.at(index)) {
+            continue;
+        }
+
         const float width = state.hud().actions.at(index);
 
-        if (run + hud_action_gap + width > available) {
-            rows.count += 1;
+        if (!started) {
             run = width;
+            started = true;
+            continue;
+        }
+
+        if (run + hud_action_gap + width > available) {
+            current += 1;
+            run = width;
+            rows.row.at(index) = current;
         } else {
             run += hud_action_gap + width;
         }
-
-        rows.row.at(index) = rows.count - 1;
     }
+
+    rows.count = current + 1;
 
     return rows;
 }
@@ -179,20 +224,23 @@ hud_action_rows stack_hud_actions(const play_view &state, float available) {
 /// Where each action button starts: its row's widths summed and right-aligned
 /// to the dialog box, then walked off left to right.
 /// @param state Read-only state consulted for this frame.
+/// @param shown Which slots are drawn; a hidden slot is skipped like any other
+/// button, so the row closes up instead of leaving a gap.
 /// @param rows Row rectangles or documents laid out by the call.
 /// @param right Right edge in logical pixels.
 /// @return The resulting collection, empty when there is nothing to report.
-std::array<float, 5> hud_action_lefts(const play_view &state,
+std::array<float, 7> hud_action_lefts(const play_view &state,
+                                      const std::array<bool, 7> &shown,
                                       const hud_action_rows &rows,
                                       float right) {
-    std::array<float, 5> lefts{};
+    std::array<float, 7> lefts{};
 
     for (int row = 0; row < rows.count; ++row) {
         float run = 0.0F;
         int items = 0;
 
         for (std::size_t index = 0; index < rows.row.size(); ++index) {
-            if (rows.row.at(index) != row) {
+            if (!shown.at(index) || rows.row.at(index) != row) {
                 continue;
             }
 
@@ -200,11 +248,15 @@ std::array<float, 5> hud_action_lefts(const play_view &state,
             items += 1;
         }
 
+        if (items == 0) {
+            continue;
+        }
+
         float x =
             right - run - (hud_action_gap * static_cast<float>(items - 1));
 
         for (std::size_t index = 0; index < rows.row.size(); ++index) {
-            if (rows.row.at(index) != row) {
+            if (!shown.at(index) || rows.row.at(index) != row) {
                 continue;
             }
 
@@ -305,6 +357,8 @@ enum class hud_action_kind : std::uint8_t {
     Server,
     Characters,
     History,
+    Search,
+    Backpack,
     Stand,
     Teleport,
     Move,
@@ -314,9 +368,10 @@ struct hud_action {
     hud_action_kind kind;
     std::string_view id;
     std::string_view key;
+    bool visible = true;
 };
 
-std::array<hud_action, 5> hud_action_specs(bool observer) {
+std::array<hud_action, 7> hud_action_specs(bool observer, bool items_shown) {
     return {
         hud_action{.kind = hud_action_kind::Server,
                    .id = "play-server",
@@ -327,6 +382,14 @@ std::array<hud_action, 5> hud_action_specs(bool observer) {
         hud_action{.kind = hud_action_kind::History,
                    .id = "play-history",
                    .key = engine::i18n::key::playButtonHistory,},
+        hud_action{.kind = hud_action_kind::Search,
+                   .id = "play-search",
+                   .key = engine::i18n::key::playButtonSearch,
+                   .visible = items_shown,},
+        hud_action{.kind = hud_action_kind::Backpack,
+                   .id = "play-backpack",
+                   .key = engine::i18n::key::playButtonBackpack,
+                   .visible = items_shown,},
         observer ? hud_action{.kind = hud_action_kind::Teleport,
                               .id = "play-teleport",
                               .key = engine::i18n::key::playButtonTeleport,}
@@ -531,16 +594,24 @@ void play_view::draw_hud_top_buttons(core::game &game, frame &frame,
     }
 }
 
-void play_view::draw_hud_action_buttons(frame &frame,
+void play_view::draw_hud_action_buttons(core::game &game, frame &frame,
                                         const hud_action_rows &rows,
-                                        const std::array<float, 5> &lefts,
-                                        float first_row_y, bool observer) {
+                                        const std::array<float, 7> &lefts,
+                                        float first_row_y, bool observer,
+                                        bool show_items) {
     play_view &state = *this;
-    const std::array<hud_action, 5> actions = hud_action_specs(observer);
+
+    const std::array<hud_action, 7> actions =
+        hud_action_specs(observer, show_items);
+
     const float pitch_y = hud_height + hud_action_gap;
 
     for (std::size_t index = 0; index < actions.size(); ++index) {
         const hud_action &action = actions.at(index);
+
+        if (!action.visible) {
+            continue;
+        }
 
         const rect box{
             .x = lefts.at(index),
@@ -550,9 +621,14 @@ void play_view::draw_hud_action_buttons(frame &frame,
             .h = hud_height,
         };
 
+        button_style style = hud_button_style();
+
+        if (action.kind == hud_action_kind::Search) {
+            style.disabled = state.item_search_cooldown() > 0.0F;
+        }
+
         if (frame.buttons().button(widget_key(action.id), box,
-                                   engine::i18n::tr(action.key),
-                                   hud_button_style())) {
+                                   engine::i18n::tr(action.key), style)) {
             state.close_menus();
 
             switch (action.kind) {
@@ -564,6 +640,18 @@ void play_view::draw_hud_action_buttons(frame &frame,
                 break;
             case hud_action_kind::History:
                 state.history_open() = true;
+                break;
+            case hud_action_kind::Search:
+                if (play::room_driver *driver =
+                        game.active_play_driver()->as_room_driver();
+                    driver != nullptr) {
+                    driver->submit_item_action(item::action_kind::Search, 0, 0);
+                    state.item_search_cooldown() = item_search_cooldown_seconds;
+                }
+
+                break;
+            case hud_action_kind::Backpack:
+                state.items_backpack_open() = true;
                 break;
             case hud_action_kind::Stand:
                 state.stand_menu_open() = true;
@@ -583,6 +671,8 @@ void play_view::draw_hud(core::game &game, frame &frame) {
     play_view &state = *this;
     const bool replay = game.recordings().playback() != nullptr;
     const bool observer = game.active_play_driver()->observer_mode();
+    const bool show_items = !replay && !observer;
+    const std::array<bool, 7> shown = hud_action_visibility(show_items);
 
     state.measure_hud(game, frame);
     state.draw_hud_top_buttons(game, frame, replay);
@@ -593,10 +683,10 @@ void play_view::draw_hud(core::game &game, frame &frame) {
     // screen's own margin, so a button that would pass it takes a row above
     // instead of an unreachable place off screen.
     const hud_action_rows rows =
-        stack_hud_actions(state, dialog_box.right() - hud_side);
+        stack_hud_actions(state, shown, dialog_box.right() - hud_side);
 
-    const std::array<float, 5> lefts =
-        hud_action_lefts(state, rows, dialog_box.right());
+    const std::array<float, 7> lefts =
+        hud_action_lefts(state, shown, rows, dialog_box.right());
 
     const float pitch_y = hud_height + hud_action_gap;
 
@@ -608,7 +698,10 @@ void play_view::draw_hud(core::game &game, frame &frame) {
     const float first_row_y =
         std::max(hud_top + hud_height + hud_gap, rows_top);
 
-    state.draw_hud_action_buttons(frame, rows, lefts, first_row_y, observer);
+    state.hud().actions_top = first_row_y;
+
+    state.draw_hud_action_buttons(game, frame, rows, lefts, first_row_y,
+                                  observer, show_items);
 
     if (replay) {
         state.draw_replay_timeline(game, frame, dialog_box, first_row_y);

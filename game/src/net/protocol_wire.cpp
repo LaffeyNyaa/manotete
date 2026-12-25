@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include <span>
+#include <stdexcept>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -793,5 +794,82 @@ bool protocol_wire::decode_cooldown_batch(
     std::vector<message_cooldown> &cooldowns) {
     return wire_codec::decode_batch(packet, cooldowns,
                                     wire_codec::read_cooldown_rows);
+}
+
+void protocol_wire::encode_item_list(
+    const message_item_list &header,
+    std::span<const message_item_record> records,
+    std::vector<std::uint8_t> &packet) {
+    if (records.size() > item::max_items) {
+        throw std::length_error("item list exceeds the protocol limit");
+    }
+
+    message_item_list wire = header;
+    wire.count = static_cast<std::uint32_t>(records.size());
+
+    const std::size_t start = packet.size();
+    const std::size_t body = records.size() * sizeof(message_item_record);
+    packet.resize(start + sizeof(wire) + body);
+
+    const engine::core::byte_span target =
+        std::as_writable_bytes(std::span(packet));
+
+    std::memcpy(target.subspan(start, sizeof(wire)).data(), &wire,
+                sizeof(wire));
+
+    std::size_t offset = start + sizeof(wire);
+
+    for (const message_item_record &record : records) {
+        std::memcpy(target.subspan(offset, sizeof(record)).data(), &record,
+                    sizeof(record));
+
+        offset += sizeof(record);
+    }
+}
+
+bool protocol_wire::decode_item_list(
+    engine::core::const_byte_span packet, message_item_list &header,
+    std::vector<message_item_record> &records) {
+    records.clear();
+
+    if (packet.size() < sizeof(message_item_list)) {
+        return false;
+    }
+
+    message_item_list wire{};
+    std::memcpy(&wire, packet.data(), sizeof(wire));
+
+    if (wire.count > item::max_items) {
+        return false;
+    }
+
+    const std::size_t body =
+        static_cast<std::size_t>(wire.count) * sizeof(message_item_record);
+
+    if (body > packet.size() - sizeof(message_item_list)) {
+        return false;
+    }
+
+    records.reserve(wire.count);
+    std::size_t offset = sizeof(message_item_list);
+
+    for (std::uint32_t index = 0U; index < wire.count; ++index) {
+        message_item_record record{};
+
+        std::memcpy(&record, packet.subspan(offset, sizeof(record)).data(),
+                    sizeof(record));
+
+        offset += sizeof(record);
+
+        if (!item_record_valid(record)) {
+            records.clear();
+            return false;
+        }
+
+        records.push_back(record);
+    }
+
+    header = wire;
+    return true;
 }
 } // namespace manotete::game::net

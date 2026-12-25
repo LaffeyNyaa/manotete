@@ -297,6 +297,7 @@ void server_state::update() {
     collect_reads();
     update_downloads();
     collect_local_publishes();
+    item_update(now);
 
     collect_script_publishes();
     update_script_playback();
@@ -518,6 +519,10 @@ void server_state::remove_peer(std::size_t index) {
     const std::uint32_t id = peer.id;
     const message_player departed = peer.info;
 
+    if (peer.ingame && !peer.observer) {
+        item_remember_scene(peer);
+    }
+
     // Only a peer standing in the map was one the bots could perceive, so a
     // member lost on the join screen or while loading was never there.
     if (peer.ingame && !peer.observer) {
@@ -550,6 +555,12 @@ void server_state::remove_peer(std::size_t index) {
         return entry.owner == owner;
     });
 
+    for (server_catalog_entry &entry : catalog()) {
+        if (entry.provider == id) {
+            entry.provider = 0;
+        }
+    }
+
     // Rows shifted under the recordings, so both tables are re-recorded.
     rebuild_rows();
 
@@ -568,6 +579,7 @@ void server_state::remove_peer(std::size_t index) {
     }
 
     peers().erase(peers().begin() + static_cast<std::ptrdiff_t>(index));
+    item_peer_left(id);
 
     // Whoever stood with the departing player keeps standing with the rest of
     // its group: a member lost to a disconnect or a kick hands the group to

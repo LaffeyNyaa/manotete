@@ -40,6 +40,12 @@ void replay_driver::stop_history_voice() {}
 
 bool replay_driver::history_voice_playing() const { return false; }
 
+std::string replay_driver::item_image_path(
+    [[maybe_unused]] const std::array<std::uint8_t, item::hash_size> &hash)
+    const {
+    return {};
+}
+
 room_driver *replay_driver::as_room_driver() { return nullptr; }
 
 const room_driver *replay_driver::as_room_driver() const { return nullptr; }

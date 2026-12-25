@@ -64,6 +64,8 @@ struct server_state_accessors::impl {
     bool music_clock_running = false;
     bool room_dirty = false;
     bool has_thumbnail = false;
+
+    server_item_state item_state_data;
 };
 
 server_state_accessors::server_state_accessors()
@@ -726,5 +728,13 @@ bool &server_state_accessors::script_list_valid() {
 
 const bool &server_state_accessors::script_list_valid() const {
     return impl_->scripts_comp.script_list_valid();
+}
+
+server_item_state &server_state_accessors::item_state() {
+    return impl_->item_state_data;
+}
+
+const server_item_state &server_state_accessors::item_state() const {
+    return impl_->item_state_data;
 }
 } // namespace manotete::game::net
