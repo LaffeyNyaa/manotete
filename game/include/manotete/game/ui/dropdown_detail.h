@@ -34,9 +34,7 @@ struct dropdown_detail {
     /// idle frames.
     struct lists {
         std::shared_ptr<const std::vector<std::string>> live;
-
         const std::vector<std::string> *borrowed = nullptr;
-
         std::function<std::shared_ptr<const std::vector<std::string>>()> source;
     };
 

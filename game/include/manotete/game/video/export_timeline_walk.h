@@ -56,7 +56,6 @@ class export_timeline_walk {
 
   private:
     struct impl;
-
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::video

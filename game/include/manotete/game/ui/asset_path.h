@@ -13,7 +13,6 @@ namespace manotete::game::ui {
 /// Views find their key without building a string first.
 struct path_hash {
     using is_transparent = void;
-
     std::size_t operator()(std::string_view path) const;
 };
 

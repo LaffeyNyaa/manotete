@@ -16,7 +16,6 @@ class activity_identity {
 
   private:
     activity_identity();
-
     std::string identity_token_;
 };
 } // namespace manotete::game::recording::detail

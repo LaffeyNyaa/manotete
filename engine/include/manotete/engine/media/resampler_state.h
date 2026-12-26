@@ -35,7 +35,6 @@ class resampler_state {
 
   private:
     struct impl;
-
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::media::detail

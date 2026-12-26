@@ -39,7 +39,6 @@ class log_state {
 
   private:
     log_state();
-
     struct impl;
     std::unique_ptr<impl> impl_;
 };

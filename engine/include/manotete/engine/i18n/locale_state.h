@@ -55,7 +55,6 @@ class locale_state {
 
   private:
     locale_state();
-
     struct impl;
     std::unique_ptr<impl> impl_;
 };

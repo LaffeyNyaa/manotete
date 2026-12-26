@@ -39,7 +39,6 @@ class room_view {
 
   private:
     struct impl;
-
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::play

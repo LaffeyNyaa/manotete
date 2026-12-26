@@ -20,7 +20,6 @@ class env_reader {
 
   private:
     env_reader() = default;
-
     std::mutex gate_;
 };
 } // namespace manotete::inference::gpu

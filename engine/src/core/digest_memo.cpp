@@ -131,7 +131,6 @@ std::optional<digest_memo_entry> digest_memo_decode(const std::uint8_t *data,
 struct digest_memo::impl {
     std::string directory;
     std::unordered_map<std::string, sha256_digest> session;
-
     [[nodiscard]] std::string path_of(const std::string &path) const;
 };
 

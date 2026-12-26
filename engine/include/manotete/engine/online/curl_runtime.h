@@ -21,7 +21,6 @@ class curl_runtime {
 
   private:
     curl_runtime();
-
     // initialized freezes the one global-init outcome: only the constructor
     // writes it; every later user only reads it and no second instance is ever
     // built.

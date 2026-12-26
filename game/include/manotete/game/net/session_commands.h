@@ -52,7 +52,6 @@ class session_commands {
 
   private:
     struct impl;
-
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::net

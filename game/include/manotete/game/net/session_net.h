@@ -35,7 +35,6 @@ class session_net {
 
   private:
     struct impl;
-
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::net

@@ -37,7 +37,6 @@ class settings_page {
     class dropdown_label_cache {
       public:
         static dropdown_label_cache &instance();
-
         const localized_labels &labels();
 
       private:

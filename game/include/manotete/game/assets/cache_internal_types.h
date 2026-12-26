@@ -26,7 +26,6 @@ struct asset_entry {
 /// already holds.
 struct path_hash {
     using is_transparent = void;
-
     std::size_t operator()(std::string_view path) const;
 };
 

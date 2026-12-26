@@ -25,9 +25,7 @@ class temp_name_counter {
 
   private:
     temp_name_counter() = default;
-
     unsigned next();
-
     std::atomic<unsigned> counter_{0};
 };
 } // namespace manotete::engine::video::video_detail

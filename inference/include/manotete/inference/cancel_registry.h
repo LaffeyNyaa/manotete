@@ -22,7 +22,6 @@ class cancel_registry {
 
   private:
     cancel_registry() = default;
-
     cancel_callback installed_callback_ = nullptr;
     void *installed_userdata_ = nullptr;
 };

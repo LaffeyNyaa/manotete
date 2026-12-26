@@ -372,6 +372,154 @@ def _mark_tight_bodies(
             blocks.tight[start] = end
 
 
+def _cpp_flat_bodies(
+    state: format.model._FileState,
+    units: list[format.model._Unit],
+    blocks: format.model._Blocks,
+    inserts: set[int],
+) -> dict[int, int]:
+    """Return the class/struct bodies whose interior blanks must be dropped.
+
+    Short access blocks and short struct bodies without access labels lose
+    their interior blanks when their members are simple and unannotated.
+    """
+    flat: dict[int, int] = {}
+
+    for open_line, close_line, header_start in _record_bodies(state, units, blocks):
+        words = _header_words(state, header_start, open_line)
+
+        if not words & format.constants.RECORD_KEYWORDS or "enum" in words:
+            continue
+
+        labels = sorted(
+            unit.start
+            for unit in units
+            if unit.start == unit.end
+            and open_line <= unit.start < close_line
+            and _access_label(state.codes[unit.start])
+        )
+
+        if labels:
+            _flat_access_blocks(
+                state, units, inserts, open_line, close_line, labels, flat
+            )
+        elif (
+            "struct" in words
+            and _flat_code_lines(state, open_line + 1, close_line - 1)
+            <= format.constants.FLAT_BODY_MAX_CODE_LINES
+            and _simple_body(state, units, inserts, open_line, close_line)
+        ):
+            flat[open_line] = close_line
+
+    return flat
+
+
+def _record_bodies(
+    state: format.model._FileState,
+    units: list[format.model._Unit],
+    blocks: format.model._Blocks,
+) -> list[tuple[int, int, int]]:
+    """Return ``(open_brace, close_brace, header_start)`` for each definition body."""
+    bodies: list[tuple[int, int, int]] = []
+
+    for open_line, close_line, _function in blocks.pairs:
+        if blocks.opens.get(open_line) != format.constants.DEFINITION_BLOCK:
+            continue
+
+        heads = [
+            unit.start
+            for unit in units
+            if unit.end == close_line and unit.start <= open_line
+        ]
+
+        if heads:
+            bodies.append((open_line, close_line, min(heads)))
+
+    return bodies
+
+
+def _header_words(
+    state: format.model._FileState, start: int, open_line: int
+) -> set[str]:
+    """Return the identifiers written in a definition header."""
+    header = " ".join(state.codes[start : open_line + 1])
+    words: set[str] = set()
+    index = 0
+
+    while index < len(header):
+        word = format.lexer._identifier(header[index:])
+
+        if word:
+            words.add(word)
+            index += len(word)
+        else:
+            index += 1
+
+    return words
+
+
+def _access_label(code: str) -> bool:
+    """Return True for a standalone access specifier label."""
+    return format.lexer._is_label(code) and (
+        format.lexer._identifier(code) in format.constants.ACCESS_SPECIFIERS
+    )
+
+
+def _flat_access_blocks(
+    state: format.model._FileState,
+    units: list[format.model._Unit],
+    inserts: set[int],
+    open_line: int,
+    close_line: int,
+    labels: list[int],
+    flat: dict[int, int],
+) -> None:
+    """Flatten the short access blocks of a record body."""
+    for position, label in enumerate(labels):
+        end = labels[position + 1] - 1 if position + 1 < len(labels) else close_line
+        last = min(end, close_line - 1)
+
+        short = (
+            _flat_code_lines(state, label + 1, last)
+            <= format.constants.FLAT_BODY_MAX_CODE_LINES
+        )
+
+        if short and _simple_body(state, units, inserts, label, end):
+            flat[label] = end
+
+
+def _flat_code_lines(state: format.model._FileState, first: int, last: int) -> int:
+    """Count non-empty code lines in the inclusive span ``[first, last]``.
+
+    Brace-only lines, blanks and comment-only lines are not declarations.
+    """
+
+    return sum(
+        1
+        for line in range(first, last + 1)
+        if format.lexer._is_code(line, state)
+        and state.codes[line].strip().strip("{};,")
+    )
+
+
+def _simple_body(
+    state: format.model._FileState,
+    units: list[format.model._Unit],
+    inserts: set[int],
+    start: int,
+    end: int,
+) -> bool:
+    """Return True when the span holds only one-line, unannotated statements."""
+    for unit in units:
+        if not unit.multiline or (unit.start <= start and end <= unit.end):
+            continue
+
+        if start <= unit.start and unit.end <= end:
+            return False
+
+    return not any(start < index <= end for index in inserts)
+
+
 def _scan_preprocessor(code: str, index: int, cursor: format.model._Cursor) -> None:
     """Keep directives out of the statement stream but track ``#if`` regions."""
     cursor.pending[-1] = None

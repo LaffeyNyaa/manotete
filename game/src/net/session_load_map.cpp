@@ -26,7 +26,6 @@ using fields = data::json_field_reader;
 
 struct session_load_map::impl {
     session *owner;
-
     explicit impl(session &session_ref) : owner(&session_ref) {}
 };
 

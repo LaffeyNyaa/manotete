@@ -56,7 +56,6 @@ class log_sink {
 
   private:
     log_sink() = default;
-
     log_callback installed_callback_ = nullptr;
     void *installed_userdata_ = nullptr;
 };

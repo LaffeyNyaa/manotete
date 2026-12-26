@@ -323,7 +323,8 @@ def _plan_blank_lines(
         ):
             inserts.add(below)
 
-    return inserts, _blank_run_deletions(state, inserts, blocks, rules)
+    flat = rules.flat_bodies(state, units, blocks, inserts)
+    return inserts, _blank_run_deletions(state, inserts, blocks, rules, flat)
 
 
 def _unit_locked(state: format.model._FileState, unit: format.model._Unit) -> bool:
@@ -344,11 +345,12 @@ def _blank_run_deletions(
     inserts: set[int],
     blocks: format.model._Blocks,
     rules: format.model._Rules,
+    flat: dict[int, int],
 ) -> set[int]:
     """Remove the blanks inside a statement's continuation or at a control edge.
 
     A body marked tight loses the blanks between its steps too, because its
-    steps read as one thought.
+    steps read as one thought; a flat record body loses every blank in its span.
     """
     deletes: set[int] = set()
     index = 0
@@ -380,6 +382,7 @@ def _blank_run_deletions(
             or rules.open_edge(state, blocks, previous)
             or rules.close_edge(state, blocks, following)
             or _in_tight_body(blocks, previous, following)
+            or _in_flat_body(flat, previous, following)
             or rules.list_gap(state, blocks, previous, following)
         ):
             deletes.update(run)
@@ -392,6 +395,11 @@ def _in_tight_body(blocks: format.model._Blocks, previous: int, following: int) 
     return any(
         start < previous and following < end for start, end in blocks.tight.items()
     )
+
+
+def _in_flat_body(flat: dict[int, int], previous: int, following: int) -> bool:
+    """Return True when the blank sits inside a body that must stay flat."""
+    return any(start <= previous and following <= end for start, end in flat.items())
 
 
 def _terminal_blank(lines: list[str]) -> str:

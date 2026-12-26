@@ -13,7 +13,6 @@ class name_source {
 
   private:
     name_source();
-
     std::mt19937 rng_;
 };
 } // namespace manotete::tests::detail

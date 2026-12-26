@@ -45,7 +45,6 @@ class failure_queue {
 
   private:
     failure_queue();
-
     struct impl;
     std::unique_ptr<impl> impl_;
 };

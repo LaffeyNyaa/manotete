@@ -109,7 +109,6 @@ class net_driver : public room_driver {
 
   private:
     struct impl;
-
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::play

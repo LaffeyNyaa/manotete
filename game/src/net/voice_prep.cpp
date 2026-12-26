@@ -16,7 +16,6 @@
 namespace manotete::game::net {
 struct voice_prep::impl {
     session *session_;
-
     explicit impl(session &owner) : session_(&owner) {}
 };
 

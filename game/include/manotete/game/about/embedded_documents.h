@@ -38,7 +38,6 @@ class embedded_documents {
 
   private:
     struct impl;
-
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::about::detail

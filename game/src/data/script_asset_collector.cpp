@@ -17,7 +17,6 @@ struct script_asset_collector::impl {
     struct collector {
         std::vector<std::string> assets;
         std::unordered_set<std::string> seen;
-
         void add(const std::string &relative);
     };
 

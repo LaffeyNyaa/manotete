@@ -25,7 +25,6 @@ class egl_display_registry {
 
   private:
     egl_display_registry() = default;
-
     std::mutex gate_;
     std::vector<std::pair<EGLDisplay, int>> users_;
 };

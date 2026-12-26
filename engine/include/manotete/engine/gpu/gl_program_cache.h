@@ -34,7 +34,6 @@ class gl_program_cache final {
 
   private:
     struct impl;
-
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::engine::gpu

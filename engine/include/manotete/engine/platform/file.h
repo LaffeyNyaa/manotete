@@ -32,7 +32,6 @@ class stream {
 
   private:
     stream();
-
     struct impl;
     std::unique_ptr<impl> impl_;
 };

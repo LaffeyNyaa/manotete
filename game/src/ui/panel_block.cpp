@@ -11,7 +11,6 @@ namespace manotete::game::ui {
 struct panel_block::impl {
     engine::ui::frame &frame;
     std::optional<input_block> block;
-
     explicit impl(engine::ui::frame &target) : frame(target) {}
 };
 

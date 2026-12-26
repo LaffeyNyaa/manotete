@@ -30,9 +30,7 @@ std::string_view bytes_text(const_byte_span bytes);
 class bytes {
   public:
     static void put_u16_le(std::uint8_t *out, std::uint16_t value);
-
     static void put_u32_le(std::uint8_t *out, std::uint32_t value);
-
     static void put_u64_le(std::uint8_t *out, std::uint64_t value);
 };
 } // namespace manotete::engine::core

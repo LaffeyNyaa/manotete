@@ -14,7 +14,6 @@
 namespace manotete::game::net {
 struct session_load_owned::impl {
     session *owner;
-
     explicit impl(session &session_ref) : owner(&session_ref) {}
 };
 

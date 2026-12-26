@@ -89,6 +89,16 @@ def _no_row_gap(
     return False
 
 
+def _no_flat_bodies(
+    _state: _FileState,
+    _units: list[_Unit],
+    _blocks: _Blocks,
+    _inserts: set[int],
+) -> dict[int, int]:
+    """Default: the format has no class or struct bodies to flatten."""
+    return {}
+
+
 @dataclasses.dataclass(frozen=True)
 class _Rules:
     """The language-specific hooks the shared blank-line planner runs on."""
@@ -107,6 +117,10 @@ class _Rules:
     row_gap: collections.abc.Callable[[_FileState, _Blocks, int, int], bool] = (
         _no_row_gap
     )
+
+    flat_bodies: collections.abc.Callable[
+        [_FileState, list[_Unit], _Blocks, set[int]], dict[int, int]
+    ] = _no_flat_bodies
 
 
 @dataclasses.dataclass

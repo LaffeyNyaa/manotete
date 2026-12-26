@@ -225,6 +225,14 @@ LAMBDA_PATTERN: re.Pattern[str] = re.compile(r"\[[^\[\]]*\]\s*(\(|\{)")
 DEFINITION_KEYWORDS: set[str] = {"class", "struct", "union", "enum", "namespace"}
 
 
+# Definition bodies whose access blocks or single-line members can lose blanks.
+RECORD_KEYWORDS: set[str] = {"class", "struct", "union"}
+
+
+# Maximum non-empty code lines in a short access block or struct body to flatten.
+FLAT_BODY_MAX_CODE_LINES: int = 3
+
+
 DEFINITION_LEADERS: set[str] = {
     "template",
     "constexpr",

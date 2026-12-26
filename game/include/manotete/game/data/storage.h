@@ -9,7 +9,6 @@ class store;
 class storage_io {
   public:
     static void load_characters(store &data);
-
     static void load_maps(store &data);
     static void load_scripts(store &data);
 };

@@ -72,7 +72,6 @@ struct input_block::impl {
 
       private:
         guard_pool() = default;
-
         std::array<guard_slot, slot_count> slots;
     };
 

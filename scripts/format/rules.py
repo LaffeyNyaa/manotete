@@ -13,6 +13,7 @@ CPP_RULES: format.model._Rules = format.model._Rules(
     close_edge=format.cpp._cpp_close_edge,
     list_gap=format.cpp._cpp_list_gap,
     row_gap=format.cpp._cpp_row_gap,
+    flat_bodies=format.cpp._cpp_flat_bodies,
 )
 
 

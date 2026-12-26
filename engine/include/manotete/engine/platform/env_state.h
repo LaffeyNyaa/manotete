@@ -15,7 +15,6 @@ class env_state {
 
   private:
     env_state() = default;
-
     std::mutex gate_lock_;
 };
 } // namespace manotete::engine::platform::detail

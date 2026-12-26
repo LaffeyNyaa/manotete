@@ -66,7 +66,6 @@ class session_load {
 
   private:
     struct impl;
-
     std::unique_ptr<impl> impl_;
 };
 } // namespace manotete::game::net

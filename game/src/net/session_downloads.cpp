@@ -25,7 +25,6 @@
 namespace manotete::game::net {
 struct session_downloads::impl {
     session *session_;
-
     explicit impl(session &owner) : session_(&owner) {}
 };
 

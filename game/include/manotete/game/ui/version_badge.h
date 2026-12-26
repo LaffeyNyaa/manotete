@@ -29,7 +29,6 @@ class version_badge {
 
   private:
     version_badge();
-
     struct impl;
     std::unique_ptr<impl> impl_;
 };
