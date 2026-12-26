@@ -512,6 +512,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/data/scene.cpp
     game/src/data/scene_entry_parser.cpp
     game/src/data/snapshot_files.cpp
+    game/src/data/stale_temp_sweep.cpp
     game/src/data/storage.cpp
     game/src/data/store.cpp
     game/src/editor/editor.cpp

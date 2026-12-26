@@ -12,8 +12,12 @@
 namespace {
 using manotete::game::net::hash_size;
 using manotete::game::net::server_need_grace_ms;
+using manotete::game::net::server_offer_burst_limit;
 using manotete::game::net::server_peer;
+using manotete::game::net::server_room_broadcast_interval_ms;
+using manotete::game::net::server_send_window_bytes;
 using manotete::game::net::server_sent_transfer;
+using manotete::game::net::server_snapshot_backlog_bytes;
 using manotete::game::net::server_state_change_interval_ms;
 using manotete::game::net::server_upload_budget_bytes;
 
@@ -71,5 +75,28 @@ TEST_CASE("the resident server bounds uploads, needs and state changes",
             peer.state_change_due(1000 + server_state_change_interval_ms - 1));
 
         REQUIRE(peer.state_change_due(1000 + server_state_change_interval_ms));
+    }
+
+    SECTION("an offer burst fits inside one interval, then waits") {
+        server_peer peer;
+
+        for (std::size_t index = 0; index < server_offer_burst_limit; ++index) {
+            REQUIRE(peer.offer_due(1000));
+        }
+
+        REQUIRE_FALSE(peer.offer_due(1000));
+
+        REQUIRE(peer.offer_due(1000 + server_state_change_interval_ms));
+    }
+
+    SECTION("the snapshot ceiling sits above the download window") {
+        REQUIRE(server_snapshot_backlog_bytes > server_send_window_bytes);
+
+        // A snapshot never reaches the merge cadence's own throughput: ten
+        // kilobyte-scale snapshots a second stay far below the ceiling, so only
+        // a link that stopped draining can ever reach it.
+        REQUIRE(server_snapshot_backlog_bytes >
+                sizeof(manotete::game::net::message_room_state) *
+                    (1000 / server_room_broadcast_interval_ms));
     }
 }

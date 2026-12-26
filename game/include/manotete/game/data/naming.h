@@ -12,6 +12,13 @@ namespace manotete::game::data {
 /// name.
 bool name_usable(std::string_view name);
 
+/// Whether `id` names exactly one folder inside the library rather than a path:
+/// a safe relative path that carries no separator, so joining it under a
+/// library prefix can never resolve outside that prefix. Every id read back
+/// from a package or a stored document is checked with this before it is
+/// joined into a path.
+bool id_usable(std::string_view id);
+
 /// Repairs one stored name for use as a folder name: trims it, replaces every
 /// rejected character with `_`, drops trailing dots, and truncates it on a
 /// UTF-8 boundary. An empty result becomes `fallback`.

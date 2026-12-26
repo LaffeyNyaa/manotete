@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -10,8 +11,10 @@
 namespace {
 using namespace manotete::tests::detail;
 
+using manotete::engine::online::sse_data_limit_bytes;
 using manotete::engine::online::sse_decoder;
 using manotete::engine::online::sse_event;
+using manotete::engine::online::sse_line_limit_bytes;
 
 std::vector<sse_event> feed(sse_decoder &decoder, std::string_view bytes) {
     std::vector<sse_event> events;
@@ -116,5 +119,64 @@ TEST_CASE("sse_feed dispatches complete events", "[sse]") {
         REQUIRE(feed(decoder, "data:he").empty());
         REQUIRE(feed(decoder, "llo").empty());
         check_one(decoder, {.bytes = "\n\n", .data = "hello"});
+    }
+}
+
+TEST_CASE("sse_feed refuses an oversized line or event", "[sse]") {
+    SECTION("an unterminated line beyond the line cap fails the decoder") {
+        sse_decoder decoder;
+
+        const std::string oversized(sse_line_limit_bytes + 1, 'x');
+
+        REQUIRE(feed(decoder, oversized).empty());
+        REQUIRE(decoder.overflowed);
+        REQUIRE(decoder.line.empty());
+
+        REQUIRE(feed(decoder, "\n\n").empty());
+        REQUIRE(decoder.overflowed);
+    }
+
+    SECTION("a data payload beyond the event cap fails the decoder") {
+        sse_decoder decoder;
+
+        std::string oversized = "data:";
+
+        oversized.append(sse_data_limit_bytes, 'y');
+        oversized.append("\n");
+
+        REQUIRE(feed(decoder, oversized).empty());
+        REQUIRE(decoder.overflowed);
+        REQUIRE_FALSE(decoder.has_data);
+    }
+
+    SECTION("data spread over several lines exactly at the event cap passes") {
+        sse_decoder decoder;
+
+        // Five lines whose four joining newlines bring the payload to exactly
+        // the cap; every line stays well under the line cap.
+        const std::size_t chunk = ((sse_data_limit_bytes - 4) / 5) + 1;
+        const std::size_t lines = 5;
+
+        std::string stream;
+        std::size_t placed = 0;
+
+        for (std::size_t index = 0; index < lines; ++index) {
+            const std::size_t take =
+                index + 1 == lines ? sse_data_limit_bytes - 4 - placed : chunk;
+
+            stream.append("data:");
+            stream.append(take, 'z');
+            stream.append("\n");
+            placed += take;
+        }
+
+        stream.append("\n");
+
+        const std::vector<sse_event> events = feed(decoder, stream);
+
+        REQUIRE_FALSE(decoder.overflowed);
+        REQUIRE(events.size() == 1);
+
+        REQUIRE(events.at(0).data.size() == sse_data_limit_bytes);
     }
 }

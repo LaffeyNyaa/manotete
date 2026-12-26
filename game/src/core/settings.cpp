@@ -1,12 +1,15 @@
 #include "manotete/game/core/settings.h"
 
 #include <array>
+#include <filesystem>
 #include <iterator>
 #include <ranges>
 #include <string>
+#include <system_error>
 
 #include <nlohmann/json.hpp>
 
+#include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/online/online_providers.h"
 #include "manotete/engine/platform/file.h"
@@ -194,11 +197,31 @@ bool settings_io::save(const settings &source, const std::string &path) {
         root.update({{"lobby_servers", servers}});
 
         engine::platform::file::file_io::write_atomic_text(path, root.dump(4));
+        settings_io::restrict_permissions(path);
         return true;
     } catch (const nlohmann::json::exception &) {
         return false;
     } catch (const std::runtime_error &) {
         return false;
     }
+}
+
+void settings_io::restrict_permissions(const std::string &path) {
+#ifndef _WIN32
+    std::error_code error;
+
+    std::filesystem::permissions(
+        engine::platform::file::file_io::native_path(path),
+        std::filesystem::perms::owner_read |
+            std::filesystem::perms::owner_write,
+        std::filesystem::perm_options::replace, error);
+
+    if (error) {
+        engine::core::log_warning(engine::i18n::key::logFileWriteFailed,
+                                  path.c_str(), error.message());
+    }
+#else
+    static_cast<void>(path);
+#endif
 }
 } // namespace manotete::game::core

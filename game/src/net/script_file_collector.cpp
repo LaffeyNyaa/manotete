@@ -1,5 +1,6 @@
 #include "manotete/game/net/script_file_collector.h"
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -114,6 +115,13 @@ script_file_collector::collect(const data::store &store,
     for (script_publish_file &file : files) {
         file.path = store.path(file.rel);
     }
+
+    // A document that arrived from a package can name a file outside the
+    // library; such an entry has no path to hash, and publishing it would
+    // serve whatever the path pointed at instead of the script's own files.
+    std::erase_if(files, [](const script_publish_file &file) {
+        return file.path.empty();
+    });
 
     return files;
 }

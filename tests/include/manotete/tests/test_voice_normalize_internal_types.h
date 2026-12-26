@@ -7,6 +7,7 @@ namespace manotete::tests::detail {
 struct block_shape {
     std::uint32_t milliseconds = 0;
     float amplitude = 0.0F;
+    float offset = 0.0F;
     bool spike = false;
 };
 } // namespace manotete::tests::detail

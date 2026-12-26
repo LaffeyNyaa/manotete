@@ -313,6 +313,21 @@ class server_state : public server_state_accessors {
     room_snapshot(const session &session_data) const;
 
     void broadcast_room();
+
+    /// Whether a peer's outgoing queue has stopped draining past the snapshot
+    /// backlog ceiling, so one more whole-room snapshot would only grow the
+    /// memory the room pins for a link that cannot read it.
+    /// @param peer Id of the peer to probe.
+    /// @return True when the peer is past `server_snapshot_backlog_bytes`.
+    [[nodiscard]] bool snapshot_backlogged(std::uint32_t peer) const;
+
+    /// Sends the current room snapshot to every peer whose earlier one was
+    /// skipped and whose queue has drained since. The snapshot replaces the
+    /// whole state, so the newest one catches a stalled peer up in one message,
+    /// which is why a skipped snapshot is dropped instead of queued behind the
+    /// backlog that caused the skip.
+    void flush_room_snapshots();
+
     void request_room_refresh();
     void remove_peer(std::size_t index);
 

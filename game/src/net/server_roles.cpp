@@ -104,7 +104,7 @@ void server_state::history_send(std::uint32_t peer_id,
     auto *header = std::bit_cast<message_history *>(
         std::bit_cast<std::uintptr_t>(buffer.data()));
 
-    std::memset(header, 0, sizeof(*header));
+    *header = message_history{};
     header->count = static_cast<std::uint32_t>(count);
 
     const std::span<std::uint8_t> body{buffer};

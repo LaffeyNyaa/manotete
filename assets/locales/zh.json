@@ -277,6 +277,7 @@
   "loadingVoiceCloneDetail": "已复刻声音   {}/{}",
   "loadingVoiceFailed": "有 {} 个角色的声音准备失败，详见日志",
   "loadingVoiceFailedReason": "有 {} 个角色的声音准备失败：{}",
+  "logAdminLoginFailed": "玩家 {} 的管理员登录失败（已失败 {} 次）",
   "logAssetExtractFailed": "解压资源失败：{}",
   "logAssetsDirectory": "资源目录：{}",
   "logAudioDevice": "音频输出设备：{}（{} Hz，{} 声道）",

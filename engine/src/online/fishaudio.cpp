@@ -39,6 +39,11 @@ http_request fishaudio_tts_request(const fishaudio_speech &speech) {
     };
 
     request.body = body.dump();
+    // Fish Audio returns the whole clip's audio as one download that finishes
+    // quickly once it starts, so a total timeout bounds a dead endpoint without
+    // cutting the clip short; the watchdog alone never sees a nonzero rate to
+    // compare against while the provider is still generating.
+    request.timeout_ms = request_detail::request_timeout_ms;
     return request;
 }
 

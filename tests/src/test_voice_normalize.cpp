@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -25,14 +26,26 @@ std::int16_t level_of(float amplitude) {
     return static_cast<std::int16_t>(amplitude * full_scale);
 }
 
-/// `milliseconds` of a constant 16-bit amplitude, with an optional full-scale
-/// first sample standing in for a plosive onset.
+/// `milliseconds` of a full-scale-alternating tone at `shape.amplitude` plus
+/// `shape.offset` of DC, with an optional full-scale first sample standing in
+/// for a plosive onset. Alternating rather than constant, because the lock
+/// measures DC-free loudness: a constant block is silence by that measure no
+/// matter its level.
 /// @throws std::bad_alloc when allocating state or buffers.
 std::vector<std::int16_t> pcm_block(block_shape shape) {
     const std::size_t count =
         static_cast<std::size_t>(rate) * shape.milliseconds / 1000U;
 
-    std::vector<std::int16_t> samples(count, level_of(shape.amplitude));
+    const std::int16_t level = level_of(shape.amplitude);
+    const std::int16_t offset = level_of(shape.offset);
+
+    std::vector<std::int16_t> samples(count, offset);
+
+    for (std::size_t index = 0; index < count; ++index) {
+        const std::int16_t sign = index % 2U == 0U ? 1 : -1;
+        const auto value = static_cast<std::int16_t>(offset + (sign * level));
+        samples.at(index) = value;
+    }
 
     if (shape.spike && !samples.empty()) {
         samples.front() = 32767;
@@ -176,5 +189,97 @@ TEST_CASE("one locked gain serves a whole utterance", "[voice_normalize]") {
                 1.0F);
 
         REQUIRE_FALSE(lock.locked);
+    }
+
+    SECTION("a DC offset on silence never enters the measurement") {
+        voice_loudness_lock lock;
+
+        std::vector<std::int16_t> biased =
+            pcm_block({.milliseconds = 80, .amplitude = 0.0F, .offset = 0.03F});
+
+        REQUIRE(voice_normalizer::normalize_chunk(lock, biased, rate, false) ==
+                1.0F);
+
+        REQUIRE_FALSE(lock.locked);
+        REQUIRE(lock.measured == 0U);
+
+        std::vector<std::int16_t> speech =
+            pcm_block({.milliseconds = 80, .amplitude = 0.1F});
+
+        REQUIRE(voice_normalizer::normalize_chunk(lock, speech, rate, false) ==
+                Catch::Approx(expected_gain(0.1F)).margin(1e-3F));
+    }
+
+    SECTION("a locked gain ramps in over neighbouring chunks") {
+        voice_loudness_lock lock;
+
+        float previous = lock.applied_gain;
+        bool locked_seen = false;
+
+        for (int index = 0; index < 30; ++index) {
+            std::vector<std::int16_t> chunk =
+                pcm_block({.milliseconds = 10, .amplitude = 0.1F});
+
+            voice_normalizer::apply_chunk(
+                lock, chunk, {.sample_rate = rate, .closing = false});
+
+            if (!locked_seen && lock.locked) {
+                const float head =
+                    std::fabs(static_cast<float>(chunk.front())) / full_scale;
+
+                const float tail =
+                    std::fabs(static_cast<float>(chunk.back())) / full_scale;
+
+                REQUIRE(head < tail);
+                REQUIRE(tail > 0.0F);
+                REQUIRE(head / tail < 0.9F);
+            }
+
+            REQUIRE(lock.applied_gain >= previous);
+            REQUIRE(lock.applied_gain - previous < 1.0F);
+            REQUIRE(lock.applied_gain <= lock.gain);
+
+            locked_seen = locked_seen || lock.locked;
+            previous = lock.applied_gain;
+        }
+
+        REQUIRE(locked_seen);
+        REQUIRE(lock.gain == Catch::Approx(expected_gain(0.1F)).margin(1e-3F));
+        REQUIRE(lock.applied_gain == Catch::Approx(lock.gain).margin(1e-4F));
+    }
+
+    SECTION("a closing chunk still glides but lands on the locked gain") {
+        voice_loudness_lock lock;
+
+        std::vector<std::int16_t> whole =
+            pcm_block({.milliseconds = 30, .amplitude = 0.1F});
+
+        voice_normalizer::apply_chunk(lock, whole,
+                                      {.sample_rate = rate, .closing = true});
+
+        REQUIRE(lock.locked);
+        REQUIRE(lock.applied_gain == Catch::Approx(lock.gain).margin(1e-4F));
+
+        const float head =
+            std::fabs(static_cast<float>(whole.front())) / full_scale;
+
+        const float tail =
+            std::fabs(static_cast<float>(whole.back())) / full_scale;
+
+        REQUIRE(head < tail);
+        REQUIRE(tail / 0.1F == Catch::Approx(lock.gain).margin(1e-3F));
+    }
+
+    SECTION("a closing chunk shorter than the ramp still completes it") {
+        voice_loudness_lock lock;
+
+        std::vector<std::int16_t> stub =
+            pcm_block({.milliseconds = 2, .amplitude = 0.1F});
+
+        voice_normalizer::apply_chunk(lock, stub,
+                                      {.sample_rate = rate, .closing = true});
+
+        REQUIRE(lock.locked);
+        REQUIRE(lock.applied_gain == Catch::Approx(lock.gain).margin(1e-4F));
     }
 }

@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "manotete/engine/core/utf8.h"
+#include "manotete/engine/platform/archive.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/text/utf8.h"
@@ -65,6 +66,13 @@ bool name_usable(std::string_view name) {
     });
 
     return plain && !reserved_device(name);
+}
+
+bool id_usable(std::string_view id) {
+    return engine::platform::archive::archive_io::safe_relative(
+               std::string(id)) &&
+           id.find('/') == std::string_view::npos &&
+           id.find('\\') == std::string_view::npos;
 }
 
 std::string name_repair(std::string_view raw, const std::string &fallback) {

@@ -23,7 +23,7 @@ struct context_state {
     gpu::renderer *gpu = nullptr;
     text_engine text;
     draw_list draw;
-    frame frame;
+    class frame frame;
     gpu::texture_id white = gpu::texture_none;
 
     float scale = 1.0F;

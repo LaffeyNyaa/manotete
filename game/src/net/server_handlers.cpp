@@ -123,7 +123,13 @@ void server_state::receive(std::uint32_t peer_id, msg type, const void *data,
 
         peer->catalog_state_seq = ++catalog_state_seq();
 
-        try_accept();
+        // The missing count and its sequence always land, because the join
+        // gate reads them; only the re-check is throttled, since every report
+        // would otherwise re-read each player's character files.
+        if (peer->state_change_due(SDL_GetTicks())) {
+            try_accept();
+        }
+
         break;
     case msg::Enter:
         handle_enter(*peer, *static_cast<const message_claim *>(data));

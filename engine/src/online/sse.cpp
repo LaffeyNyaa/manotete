@@ -26,6 +26,16 @@ void process_field(sse_decoder &decoder, std::string_view line) {
         decoder.event.assign(value);
         decoder.has_event = true;
     } else if (line == "data") {
+        const std::size_t joined =
+            decoder.data.size() + (decoder.has_data ? 1 : 0);
+
+        if (joined + value.size() > sse_data_limit_bytes) {
+            decoder.overflowed = true;
+            decoder.data.clear();
+            decoder.has_data = false;
+            return;
+        }
+
         if (decoder.has_data) {
             decoder.data.push_back('\n');
         }
@@ -61,6 +71,10 @@ void sse_decoder::feed(std::string_view bytes,
                        std::vector<sse_event> &out_events) {
     auto &decoder = *this;
 
+    if (decoder.overflowed) {
+        return;
+    }
+
     for (const char byte : bytes) {
         if (decoder.after_carriage_return) {
             decoder.after_carriage_return = false;
@@ -76,7 +90,17 @@ void sse_decoder::feed(std::string_view bytes,
         } else if (byte == '\n') {
             finish_line(decoder, out_events);
         } else {
+            if (decoder.line.size() >= sse_line_limit_bytes) {
+                decoder.overflowed = true;
+                decoder.line.clear();
+                return;
+            }
+
             decoder.line.push_back(byte);
+        }
+
+        if (decoder.overflowed) {
+            return;
         }
     }
 }

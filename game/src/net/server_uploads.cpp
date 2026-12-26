@@ -143,6 +143,13 @@ void server_state::handle_upload_part(server_peer &peer,
         return;
     }
 
+    // A datagram shorter than the header still reaches this handler, and
+    // subtracting its size would wrap into a huge payload that the length
+    // check below then accepts.
+    if (size < sizeof(part)) {
+        return;
+    }
+
     const std::uint64_t payload = size - sizeof(part);
 
     const std::uint64_t expected_chunks =

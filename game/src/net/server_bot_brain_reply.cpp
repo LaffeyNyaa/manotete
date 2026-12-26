@@ -13,6 +13,7 @@
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/core/task_pool.h"
+#include "manotete/engine/core/utf8.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/assets/online_voice.h"
 #include "manotete/game/data/model.h"
@@ -244,7 +245,11 @@ std::string bot_result_display_text(const bot_action &action,
 }
 
 void bot_log_call_failure(const server_bot &bot, std::string_view error) {
-    const std::string detail(bot_utf8_prefix(error, bot_error_log_limit));
+    // The text can carry a provider's own error body, so it is cut on a UTF-8
+    // boundary and sanitized before it reaches the log: control bytes would
+    // otherwise drive the terminal the log may be shown in.
+    const std::string detail(engine::core::sanitize_display_text(
+        bot_utf8_prefix(error, bot_error_log_limit)));
 
     engine::core::log::write(
         engine::core::log_level::Warning,

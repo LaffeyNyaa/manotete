@@ -246,10 +246,25 @@ bool package_import_io::collect_tree_payloads(
     return true;
 }
 
-void package_import_io::rewrite_imported_paths(
+bool package_import_io::rewrite_imported_paths(
     data::script_document &imported, std::vector<package_payload> &payloads,
     const std::string &old_id, const std::string &destination,
     const std::string &old_map_id, const std::string &new_map_id) {
+    // Both ids become path prefixes below, so a packaged id that is itself a
+    // path could steer the rewrite outside the script folder; the id must name
+    // one folder and nothing else.
+    if (!old_id.empty() && !data::id_usable(old_id)) {
+        return false;
+    }
+
+    if (!old_map_id.empty() && !data::id_usable(old_map_id)) {
+        return false;
+    }
+
+    if (!new_map_id.empty() && !data::id_usable(new_map_id)) {
+        return false;
+    }
+
     const std::string script_from = "scripts/" + old_id + "/";
     const std::string script_to = "scripts/" + destination + "/";
 
@@ -261,6 +276,15 @@ void package_import_io::rewrite_imported_paths(
     for (data::script_scene_entry &scene : imported.scenes) {
         for (data::script_line &line : scene.lines) {
             line.voice = data::rewrite_path_prefix(line.voice, script_prefixes);
+
+            // A voice the package never staged under the script's own root
+            // would resolve outside the library once imported, so the import
+            // refuses it instead of leaving a path this machine would read.
+            if (!line.voice.empty() &&
+                !engine::platform::archive::archive_io::safe_relative(
+                    line.voice)) {
+                return false;
+            }
         }
     }
 
@@ -281,10 +305,17 @@ void package_import_io::rewrite_imported_paths(
             payload.first =
                 data::rewrite_path_prefix(payload.first, *map_prefixes);
         }
+
+        if (!engine::platform::archive::archive_io::safe_relative(
+                payload.first)) {
+            return false;
+        }
     }
+
+    return true;
 }
 
-void package_import_io::adopt_import_names(
+bool package_import_io::adopt_import_names(
     data::script_document &imported, std::vector<package_payload> &payloads,
     const std::string &destination, const std::string &old_map_id,
     const std::string &new_map_id) {
@@ -298,7 +329,7 @@ void package_import_io::adopt_import_names(
         imported.map_id = new_map_id;
     }
 
-    package_import_io::rewrite_imported_paths(
+    return package_import_io::rewrite_imported_paths(
         imported, payloads, old_id, destination, old_map_id, new_map_id);
 }
 

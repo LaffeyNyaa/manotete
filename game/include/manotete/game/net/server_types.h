@@ -116,11 +116,26 @@ struct server_item_state {
     std::unordered_map<std::string, std::int32_t> last_scenes;
     std::mt19937_64 rng{std::random_device{}()};
     bool loaded = false;
+
+    /// The committed list encoded once and kept until the generation moves, so
+    /// a small request cannot make the room re-encode hundreds of kilobytes of
+    /// records per message; a row edit that keeps the generation still
+    /// refreshes this through `item_broadcast_committed`.
+    std::vector<std::uint8_t> committed_packet;
+
+    std::uint32_t committed_packet_generation = 0;
+
+    bool committed_packet_valid = false;
 };
 
 struct server_peer {
     std::uint32_t id = 0;
     bool hello = false;
+
+    /// When the connection was accepted. A peer still silent long after this
+    /// point is dropped, so a socket that never completes its handshake cannot
+    /// hold a slot forever.
+    std::uint64_t connected_ticks = 0;
 
     /// The persistent client identity supplied by the hello handshake; empty
     /// for legacy peers and filled with a peer-derived fallback by the server.
@@ -158,6 +173,20 @@ struct server_peer {
     /// instead of shared by the room.
     std::uint64_t item_search_ready_ms = 0;
 
+    /// Failed admin logins since the last success, and the tick before which
+    /// another attempt is ignored; a guessing loop is made to wait instead of
+    /// answering every guess.
+    std::uint32_t admin_attempts = 0;
+
+    std::uint64_t admin_next_try_ticks = 0;
+
+    /// The last time this peer's offer budget was refilled, the offers it has
+    /// left until then, so a manifest burst passes while an endless stream is
+    /// slowed to the throttle's cadence.
+    std::uint64_t offer_ticks = 0;
+
+    std::size_t offer_credit = 0;
+
     /// The wait status last sent to this client, so an unchanged one is not
     /// repeated on every server update.
     bool wait_sent = false;
@@ -165,6 +194,16 @@ struct server_peer {
     accept_wait wait_reason = accept_wait::None;
     std::uint32_t wait_player = 0;
     std::uint32_t wait_missing = 0;
+
+    /// Whether the room skipped the last snapshot broadcast for this peer
+    /// because its queue had stopped draining; the drain pass sends the
+    /// current snapshot once the queue clears, so a weak link catches up on
+    /// the newest state instead of keeping the picture from before its stall.
+    /// Whether the room skipped this peer's last whole-room snapshot because
+    /// its queue had stopped draining; the drain pass resends the current
+    /// snapshot once the queue clears, so a stalled link catches up on one
+    /// fresh copy instead of a queue of stale ones.
+    bool room_snapshot_due = false;
 
     message_player info{};
 
@@ -201,6 +240,12 @@ struct server_peer {
     /// @param now Current tick count in milliseconds.
     /// @return True when a state change may be published now.
     bool state_change_due(std::uint64_t now);
+
+    /// The same throttle for upload offers, so a client that keeps offering
+    /// files cannot broadcast one catalog row to the whole room per message.
+    /// @param now Current tick count in milliseconds.
+    /// @return True when an offer may be accepted now.
+    bool offer_due(std::uint64_t now);
 };
 
 /// A resource file whose bytes are being read and re-verified on a worker

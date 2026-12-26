@@ -177,21 +177,38 @@ bool server_state::submit_resource_read(server_peer &peer,
                 // unmatched, and the peer's repeat need simply asks again.
                 try {
                     try {
+                        // The size probe only decides whether the file is worth
+                        // loading; the digest is taken over the bytes this read
+                        // really returned, so a file swapped between the two
+                        // lookups can never pair a digest with other bytes. The
+                        // transfer then streams the path again, and a client
+                        // rejects a chunk whose whole file no longer matches.
                         const std::optional<std::size_t> size =
                             engine::platform::file::file_io::size(job->path);
 
                         if (size.has_value() && *size <= max_offer_bytes) {
-                            job->size = static_cast<std::uint32_t>(*size);
+                            std::vector<std::uint8_t> bytes;
 
-                            const engine::core::sha256_digest digest =
-                                engine::core::sha256::sha256_file(job->path);
+                            if (*size != 0) {
+                                bytes = engine::platform::file::file_io::read(
+                                    job->path);
+                            }
 
-                            std::memcpy(job->actual.data(), digest.data(),
-                                        hash_size);
+                            if (bytes.size() <= max_offer_bytes) {
+                                const engine::core::sha256_digest digest =
+                                    engine::core::sha256(bytes.data(),
+                                                         bytes.size());
 
-                            job->matched = hash_equals(
-                                std::as_bytes(std::span(job->actual)),
-                                std::as_bytes(std::span(job->hash)));
+                                job->size =
+                                    static_cast<std::uint32_t>(bytes.size());
+
+                                std::memcpy(job->actual.data(), digest.data(),
+                                            hash_size);
+
+                                job->matched = hash_equals(
+                                    std::as_bytes(std::span(job->actual)),
+                                    std::as_bytes(std::span(job->hash)));
+                            }
                         }
                     } catch (const std::exception &) {
                         job->size = 0;

@@ -41,6 +41,13 @@ inline constexpr float voice_lock_max_gain = 4.0F;
 /// loud onset cannot drive later samples into hard clipping.
 inline constexpr float voice_lock_peak_ceiling = 0.99F;
 
+/// Time constant of the per-sample glide from the gain a chunk is already
+/// sounding at to a freshly locked one. An instant step moved up to 4x on the
+/// first locked chunk; 20 ms sits above the ~10 ms a listener hears as a
+/// click, and well below the ~250 ms where the glide itself becomes the swell
+/// the per-chunk AGC used to produce.
+inline constexpr std::uint32_t voice_gain_ramp_ms = 20;
+
 /// Whole-clip paths only; the live utterance lock uses its own tighter bounds.
 /// @param rms RMS of a whole block on the 0..1 sample scale.
 /// @return Gain toward voice_target_rms clamped to [voice_min_gain,
@@ -71,6 +78,18 @@ class voice_normalizer {
     static float normalize_chunk(voice_loudness_lock &lock,
                                  std::span<std::int16_t> pcm,
                                  std::uint32_t sample_rate, bool closing);
+
+    /// Measures and scales one chunk in place, ramping the applied gain from
+    /// the value the stream was sounding at toward a freshly locked one. Use
+    /// this where the listener hears the samples: a chunk that locks halfway
+    /// through a sentence would otherwise step the volume on one chunk
+    /// boundary instead of gliding over voice_gain_ramp_ms.
+    /// @param params Sample rate the ramp and the measure span are sized at,
+    /// and whether the chunk ends the utterance, which shortens the ramp to
+    /// the chunk's own length so the last sample lands on the locked gain.
+    static void apply_chunk(voice_loudness_lock &lock,
+                            std::span<std::int16_t> pcm,
+                            const normalize_params &params);
 
     struct clip_fn {
         float operator()(std::int16_t *samples, std::size_t count) const {

@@ -118,7 +118,7 @@ TEST_CASE("scrollbar geometry aligns its hit band with the view it guards",
 
 TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
     draw_list draw;
-    frame frame;
+    class frame frame;
     const widget_id id = widget_key("test-scroll");
 
     SECTION("a press on the track below the thumb pages down") {

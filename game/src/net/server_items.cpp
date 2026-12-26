@@ -97,29 +97,51 @@ server_state::item_encode_list(const std::vector<item::definition> &source,
 }
 
 void server_state::item_send_list(std::uint32_t peer_id, bool pending) {
-    const server_item_state &state = item_state();
+    server_item_state &state = item_state();
     const bool draft = pending && state.pending_active;
 
-    const std::vector<std::uint8_t> packet =
-        draft ? item_encode_list(state.pending_items, state.pending_generation,
-                                 true)
-              : item_encode_list(state.items, state.generation, false);
+    if (draft) {
+        const std::vector<std::uint8_t> packet = item_encode_list(
+            state.pending_items, state.pending_generation, true);
 
-    send(peer_id, msg::ItemList, packet.data(), packet.size());
+        send(peer_id, msg::ItemList, packet.data(), packet.size());
+        return;
+    }
+
+    // The committed rows change far less often than a client asks for them, so
+    // the encoded packet is kept until the generation moves: a flood of tiny
+    // requests then reuses it instead of re-encoding the whole list each time.
+    if (!state.committed_packet_valid ||
+        state.committed_packet_generation != state.generation) {
+        state.committed_packet =
+            item_encode_list(state.items, state.generation, false);
+
+        state.committed_packet_generation = state.generation;
+        state.committed_packet_valid = true;
+    }
+
+    send(peer_id, msg::ItemList, state.committed_packet.data(),
+         state.committed_packet.size());
 }
 
 void server_state::item_broadcast_committed() {
-    const server_item_state &state = item_state();
+    server_item_state &state = item_state();
 
-    const std::vector<std::uint8_t> packet =
+    // The rows changed, so whatever was cached no longer describes them; the
+    // fresh encode below also primes the cache for the next list request.
+    state.committed_packet =
         item_encode_list(state.items, state.generation, false);
+
+    state.committed_packet_generation = state.generation;
+    state.committed_packet_valid = true;
 
     for (const server_peer &peer : peers()) {
         if (!holds_slot(peer) || !peer.joined) {
             continue;
         }
 
-        send(peer.id, msg::ItemList, packet.data(), packet.size());
+        send(peer.id, msg::ItemList, state.committed_packet.data(),
+             state.committed_packet.size());
     }
 }
 
@@ -642,7 +664,14 @@ void server_state::item_bot_removed(const server_bot &bot) {
 }
 
 void server_state::handle_item_list_request(server_peer &peer) {
-    if (!holds_slot(peer)) {
+    if (!holds_slot(peer) || !peer.joined) {
+        return;
+    }
+
+    // One tiny request would otherwise rebuild and encode the whole item list
+    // per message; turning a peer's flood into the same cadence every other
+    // room-wide command uses bounds the amplification.
+    if (!peer.state_change_due(SDL_GetTicks())) {
         return;
     }
 

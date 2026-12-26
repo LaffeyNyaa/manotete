@@ -86,6 +86,11 @@ constexpr std::uint32_t tts_volume = 100;
 constexpr std::size_t voice_list_page_size = 100;
 constexpr std::size_t voice_list_page_limit = 20;
 
+// A streamed speech call outlives any total timeout, so a stall window shorter
+// than the non-streaming default bounds a dead provider without cutting a long
+// utterance short.
+constexpr long tts_stall_timeout_seconds = 30;
+
 /// @throws nlohmann::json::exception on failure.
 std::string message_of(const nlohmann::json &body) {
     if (body.contains("message") && body.at("message").is_string()) {
@@ -245,8 +250,15 @@ http_request dashscope_tts_request(const dashscope_speech &speech) {
 
     body.update({{"input", std::move(input)}});
 
-    return request_detail::json_request(
+    http_request request = request_detail::json_request(
         {.base_url = base_url, .path = tts_path}, speech.api_key, body, true);
+
+    // A streaming call must not carry a total timeout, which would cut a long
+    // utterance short; the low-speed watchdog bounds a stalled stream instead,
+    // and this shorter window recognises a dead provider sooner.
+    request.stall_timeout_seconds = tts_stall_timeout_seconds;
+
+    return request;
 }
 
 struct dashscope_client::impl {
@@ -277,13 +289,33 @@ struct dashscope_client::impl {
         body.update({{"input", std::move(input)}});
 
         std::string response;
+        bool overflowed = false;
+
+        http_request request = request_detail::json_request(
+            {.base_url = base_url, .path = customization_path}, api_key, body);
+
+        request.timeout_ms = request_detail::request_timeout_ms;
 
         const http_result result = http.post(
-            request_detail::json_request(
-                {.base_url = base_url, .path = customization_path}, api_key,
-                body),
-            [] { return false; },
-            [&response](std::string_view bytes) { response.append(bytes); });
+            request, [] { return false; },
+            [&response, &overflowed](std::string_view bytes) {
+                // `voice_list` reaches this poster once per page, so an
+                // unbounded body would let a hostile endpoint multiply the cap.
+                if (response.size() + bytes.size() >
+                    request_detail::response_body_limit_bytes) {
+                    overflowed = true;
+
+                    throw std::runtime_error(
+                        "DashScope response exceeded the body limit");
+                }
+
+                response.append(bytes);
+            });
+
+        if (overflowed) {
+            throw std::runtime_error(
+                "DashScope response exceeded the body limit");
+        }
 
         if (!result.completed || result.cancelled) {
             throw std::runtime_error("DashScope request failed: " +
@@ -388,6 +420,11 @@ bool dashscope_client::tts_stream(
         const auto on_bytes = [&](std::string_view bytes) {
             events.clear();
             decoder.feed(bytes, events);
+
+            if (decoder.overflowed) {
+                relay.aborted = true;
+                return;
+            }
 
             for (const sse_event &event : events) {
                 relay.handle_event(event, on_chunk);

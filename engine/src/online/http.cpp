@@ -15,7 +15,17 @@
 
 namespace manotete::engine::online {
 namespace {
-constexpr long low_speed_limit_bytes_per_second = 1;
+// A streamed speech response trickles a few bytes per event, so the watchdog
+// measures real throughput rather than any single byte: a speech stream that
+// stays under 100 bytes per second for the request's stall window is dead,
+// while a live one delivers tens of kilobytes per second once it starts.
+constexpr long low_speed_limit_bytes_per_second = 100;
+
+// Every provider URL is a constant https, so restricting libcurl to that one
+// scheme denies a redirect or a mangled URL any plaintext or file fallback. A
+// pointer constant rather than a literal keeps the option wrapper's template
+// from instantiating on an array type.
+constexpr const char *https_only_protocols = "https";
 
 /// `CURLOPT_XFERINFOFUNCTION` target: libcurl pins this signature, so the four
 /// byte counters stay as adjacent parameters instead of a bundled POD.
@@ -168,6 +178,16 @@ http_result http_client::send(
     context.curl = curl.get();
 
     impl::libcurl_api::set_option(curl.get(), CURLOPT_URL, req.url.c_str());
+
+    // Every provider URL is a constant https, so restricting libcurl to that
+    // one scheme denies a redirect or a mangled URL any plaintext or file
+    // fallback.
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_PROTOCOLS_STR,
+                                  https_only_protocols);
+
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_REDIR_PROTOCOLS_STR,
+                                  https_only_protocols);
+
     impl::libcurl_api::set_option(curl.get(), CURLOPT_POST, 1L);
 
     impl::libcurl_api::set_option(curl.get(), CURLOPT_POSTFIELDS,
@@ -221,6 +241,16 @@ http_result http_client::send(
     std::unique_ptr<curl_slist, impl::header_list_deleter> headers;
 
     for (const auto &header : req.headers) {
+        // A line break in a header value would splice in extra headers, so it
+        // fails the request instead of being silently stripped: stripping
+        // would change what the caller asked for without telling them. The
+        // error names no part of the header so an API key cannot leak.
+        if (header.first.find_first_of("\r\n") != std::string::npos ||
+            header.second.find_first_of("\r\n") != std::string::npos) {
+            result.error = "request header contains a line break";
+            return result;
+        }
+
         const std::string line = header.first + ": " + header.second;
         curl_slist *appended = curl_slist_append(headers.get(), line.c_str());
 

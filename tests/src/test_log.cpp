@@ -56,3 +56,35 @@ TEST_CASE("log lines carry a timestamp and their level tag", "[log]") {
         REQUIRE(lines.back().substr(head_size) == "second");
     }
 }
+
+TEST_CASE("log records strip terminal control sequences", "[log]") {
+    SECTION("an ANSI escape never reaches the record") {
+        const auto lines =
+            log::format_lines(log_level::Warning, "\x1b[31mred\x1b[0m text");
+
+        REQUIRE(lines.size() == 1);
+        REQUIRE(lines.front().find('\x1b') == std::string::npos);
+        REQUIRE(lines.front().ends_with("?[31mred?[0m text"));
+    }
+
+    SECTION("C0, DEL and C1 bytes are replaced, tab is kept") {
+        const auto lines = log::format_lines(log_level::Error, "a\tb"
+                                                               "\x01"
+                                                               "c"
+                                                               "\x7f"
+                                                               "d"
+                                                               "\xc2\x85"
+                                                               "e");
+
+        REQUIRE(lines.size() == 1);
+        REQUIRE(lines.front().ends_with("a\tb?c?d?e"));
+    }
+
+    SECTION("zero-width and bidi formats are dropped") {
+        const auto lines = log::format_lines(log_level::Info,
+                                             "he\xe2\x80\x8bllo\xe2\x80\xae!");
+
+        REQUIRE(lines.size() == 1);
+        REQUIRE(lines.front().ends_with("hello!"));
+    }
+}

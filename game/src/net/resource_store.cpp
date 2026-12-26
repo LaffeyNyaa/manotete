@@ -112,6 +112,20 @@ std::string resource_state::cache_path(engine::core::const_byte_span hash,
                        extension_of(rel));
 }
 
+const data::stale_entry_rule &resource_state::partial_rule() {
+    static const data::stale_entry_rule rule{
+        .prefix = "",
+        .marker = "",
+        .suffix = ".part",
+        .token_length = 0U,
+        .head_token_length = 64U,
+        .directory = false,
+        .min_age_seconds = 3600,
+    };
+
+    return rule;
+}
+
 resource_store::resource_store(std::string_view user_dir,
                                engine::core::task_pool *workers)
     : impl_(std::make_unique<resource_state>()) {
@@ -122,6 +136,14 @@ resource_store::resource_store(std::string_view user_dir,
     });
 
     impl_->workers = workers;
+
+    // A download killed before its rename leaves its `.part` sibling behind
+    // with no owner to drop it. The sweep runs once per launch, reaches only a
+    // name ending in `.part` directly inside this store's own cache directory,
+    // and skips anything younger than an hour so a second instance's live
+    // transfer survives; a `.part` this instance holds is created later.
+    std::ignore = data::stale_temp_sweep::sweep(impl_->cache_dir,
+                                                resource_state::partial_rule());
 }
 
 resource_store::~resource_store() {

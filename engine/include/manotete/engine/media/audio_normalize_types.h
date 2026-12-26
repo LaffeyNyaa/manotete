@@ -2,6 +2,7 @@
 #define MANOTETE_ENGINE_MEDIA_AUDIO_NORMALIZE_TYPES_H
 
 #include <cstddef>
+#include <cstdint>
 
 namespace manotete::engine::media {
 /// Loudness-lock state of one utterance: the gain is measured from its first
@@ -15,6 +16,18 @@ struct voice_loudness_lock {
     std::size_t measured = 0;
     float gain = 1.0F;
     bool locked = false;
+
+    /// Gain the stream was actually scaled by last. The applied gain walks
+    /// toward `gain` instead of jumping, because a chunk scaled at unity and
+    /// the next one scaled at a 4x lock is an audible volume step.
+    float applied_gain = 1.0F;
+};
+
+/// Everything a chunk normalizer needs besides its lock: the rate the ramp
+/// length is measured at and whether this chunk ends the utterance.
+struct normalize_params {
+    std::uint32_t sample_rate = 0;
+    bool closing = false;
 };
 } // namespace manotete::engine::media
 

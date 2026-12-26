@@ -39,6 +39,15 @@ namespace manotete::engine::core::detail {
 namespace {
 constexpr std::size_t max_log_files = 8;
 
+// 16 MB per file keeps a whole troubleshooting session in a handful of files
+// while bounding the folder at 8 files x 16 MB = 128 MB, small enough to stay
+// on any disk a game ships onto.
+constexpr std::uint64_t max_log_file_bytes = std::uint64_t{16} * 1024 * 1024;
+
+/// Consecutive `SDL_WriteIO` failures before the file sink is abandoned; one
+/// failure can be a transient short write, a run means the device is gone.
+constexpr int max_consecutive_write_failures = 3;
+
 /// How long a non-error record may wait in the stream buffer before the file
 /// is forced to disk; errors always flush at once.
 constexpr std::uint64_t flush_interval_ms = 1000;
@@ -298,6 +307,10 @@ struct log_state::impl {
     /// stream of informational records instead flushes once per interval so a
     /// busy frame pays no syscall.
     void maybe_flush(log_level level) {
+        if (stream == nullptr) {
+            return;
+        }
+
         const std::uint64_t now = SDL_GetTicks();
         const bool urgent = level == log_level::Error;
 
@@ -332,15 +345,16 @@ struct log_state::impl {
             return false;
         }
 
+        log_directory_path = directory;
+        written_bytes = 0;
+        consecutive_write_failures = 0;
+
         prune_logs(directory, name);
 
         try {
             auto sink = std::make_shared<spdlog::sinks::callback_sink_mt>(
                 [this](const spdlog::details::log_msg &message) {
-                    (void)SDL_WriteIO(stream, message.payload.data(),
-                                      message.payload.size());
-
-                    (void)SDL_WriteIO(stream, "\n", 1);
+                    write_record(message.payload);
                 });
 
             file_logger = make_logger("manotete-file", std::move(sink));
@@ -351,6 +365,74 @@ struct log_state::impl {
         }
 
         return true;
+    }
+
+    /// Writes one composed record and its newline, rotating the file once it
+    /// reaches the size cap and abandoning the sink after repeated write
+    /// failures so a full disk falls back to the console instead of losing
+    /// every later record too.
+    void write_record(std::string_view payload) {
+        if (!open || stream == nullptr) {
+            return;
+        }
+
+        const std::size_t written =
+            SDL_WriteIO(stream, payload.data(), payload.size());
+
+        const std::size_t newline =
+            written == payload.size() ? SDL_WriteIO(stream, "\n", 1) : 0;
+
+        if (written != payload.size() || newline != 1) {
+            ++consecutive_write_failures;
+
+            if (consecutive_write_failures >= max_consecutive_write_failures) {
+                SDL_CloseIO(stream);
+                stream = nullptr;
+                open = false;
+                warn_open_failure();
+            }
+
+            return;
+        }
+
+        consecutive_write_failures = 0;
+        written_bytes += static_cast<std::uint64_t>(written + newline);
+
+        if (written_bytes >= max_log_file_bytes) {
+            rotate_file();
+        }
+    }
+
+    /// Closes the full file and opens its successor under a fresh name, then
+    /// re-runs the prune so the oldest file drops as the new one joins.
+    void rotate_file() {
+        if (stream != nullptr) {
+            SDL_FlushIO(stream);
+            SDL_CloseIO(stream);
+            stream = nullptr;
+        }
+
+        if (log_directory_path.empty() || closed) {
+            open = false;
+            return;
+        }
+
+        const std::string name = log_file_name(log_state::now_calendar());
+
+        const std::string path = platform::file::join(
+            {.directory = log_directory_path, .name = name});
+
+        stream = SDL_IOFromFile(path.c_str(), "a");
+
+        if (stream == nullptr) {
+            open = false;
+            return;
+        }
+
+        written_bytes = 0;
+        consecutive_write_failures = 0;
+
+        prune_logs(log_directory_path, name);
     }
 
     /// Reports a failed open once, on the console only.
@@ -377,6 +459,9 @@ struct log_state::impl {
     std::shared_ptr<spdlog::logger> console_error;
     std::shared_ptr<spdlog::logger> file_logger;
     SDL_IOStream *stream = nullptr;
+    std::string log_directory_path;
+    std::uint64_t written_bytes = 0;
+    int consecutive_write_failures = 0;
     std::uint64_t last_flush = 0;
     bool attempted = false;
     bool open = false;

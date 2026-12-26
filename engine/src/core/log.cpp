@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "manotete/engine/core/log_state.h"
+#include "manotete/engine/core/utf8.h"
 #include "manotete/engine/i18n/locale.h"
 
 namespace manotete::engine::core {
@@ -39,11 +40,15 @@ std::vector<std::string> log::format_lines(log_level level,
         const std::size_t stop =
             break_at == std::string_view::npos ? text.size() : break_at;
 
-        std::string line(text.substr(start, stop - start));
+        std::string_view piece = text.substr(start, stop - start);
 
-        if (!line.empty() && line.back() == '\r') {
-            line.pop_back();
+        // A CRLF line ending ends the line rather than becoming a visible
+        // control, so it is removed before the sanitizer sees it.
+        if (!piece.empty() && piece.back() == '\r') {
+            piece.remove_suffix(1);
         }
+
+        std::string line = sanitize_display_text(piece);
 
         lines.push_back(head + line);
 

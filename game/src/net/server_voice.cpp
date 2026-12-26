@@ -197,11 +197,18 @@ void server_state::start_preset_voice(const voice_stream_id &line,
                         // one fixed gain then scales every chunk the room is
                         // sent, putting the preset in the same loudness band
                         // as a synthesized utterance while recording and
-                        // export inherit the broadcast bytes unchanged.
+                        // export inherit the broadcast bytes unchanged. The
+                        // closing flag shortens the ramp to the block length,
+                        // so the file opens on the glide a streamed utterance
+                        // opens on and still ends on the locked gain.
                         engine::media::voice_loudness_lock loudness;
 
-                        engine::media::voice_normalizer::normalize_chunk(
-                            loudness, samples, voice->sample_rate, true);
+                        engine::media::voice_normalizer::apply_chunk(
+                            loudness, samples,
+                            {
+                                .sample_rate = voice->sample_rate,
+                                .closing = true,
+                            });
 
                         voice->samples = std::move(samples);
                     } catch (const std::exception &) {

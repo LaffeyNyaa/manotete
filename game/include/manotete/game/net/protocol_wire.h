@@ -38,6 +38,8 @@ class protocol_wire {
     /// @param room The room snapshot to append.
     /// @param packet Receives the encoded fields.
     /// @throws std::exception When allocation fails.
+    /// @throws std::length_error When one text field exceeds its two-byte
+    /// length prefix, which would otherwise misalign the packet.
     static void encode_room_state(const message_room_state &room,
                                   std::vector<std::uint8_t> &packet);
 
@@ -48,6 +50,9 @@ class protocol_wire {
                                   message_room_state &room);
 
     /// Encodes up to `catalog_batch_limit` catalog rows as one batch packet.
+    /// @throws std::length_error when a row's path exceeds its two-byte length
+    /// prefix.
+    /// @throws std::bad_alloc when the packet grows.
     static void
     encode_catalog_batch(std::span<const message_catalog_entry> entries,
                          std::vector<std::uint8_t> &packet);
@@ -61,6 +66,9 @@ class protocol_wire {
 
     /// Encodes the room's open scene cooldowns as one packet, replacing the
     /// per-scene stream a broadcast used to send.
+    /// @throws std::length_error when the batch body exceeds its two-byte
+    /// length prefix.
+    /// @throws std::bad_alloc when the packet grows.
     static void
     encode_cooldown_batch(std::span<const message_cooldown> cooldowns,
                           std::vector<std::uint8_t> &packet);

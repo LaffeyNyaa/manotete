@@ -67,8 +67,11 @@ package_result script_package_io::stage_script_import(
     const std::string old_id = imported.id;
 
     if (manifest.version == package_version_v1) {
-        package_import_io::adopt_import_names(imported, payloads, destination,
-                                              map_ids.old_id, map_ids.new_id);
+        if (!package_import_io::adopt_import_names(imported, payloads,
+                                                   destination, map_ids.old_id,
+                                                   map_ids.new_id)) {
+            return fail(engine::i18n::key::scriptErrorInvalidPackage);
+        }
 
         // A v1 package named library assets it no longer writes: they were
         // either dead weight or a silent overwrite of this machine's own
@@ -79,8 +82,10 @@ package_result script_package_io::stage_script_import(
             return !payload.first.starts_with(keep);
         });
     } else {
-        package_import_io::adopt_import_names(imported, payloads, destination,
-                                              {}, {});
+        if (!package_import_io::adopt_import_names(imported, payloads,
+                                                   destination, {}, {})) {
+            return fail(engine::i18n::key::scriptErrorInvalidPackage);
+        }
 
         package_import_io::rewrite_snapshot_payloads(payloads, destination,
                                                      old_id);

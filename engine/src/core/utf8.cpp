@@ -196,6 +196,37 @@ char ascii_lower(char character) {
                : character;
 }
 
+std::string sanitize_display_text(std::string_view text) {
+    std::string cleaned;
+    cleaned.reserve(text.size());
+
+    std::size_t offset = 0;
+
+    while (offset < text.size()) {
+        const utf8_codepoint point = utf8_decode(text, offset);
+        const std::size_t step = point.length == 0 ? 1 : point.length;
+        const char32_t code = point.code;
+
+        const bool replace = (code < 0x20U && code != '\t' && code != '\n') ||
+                             code == 0x7FU || (code >= 0x80U && code <= 0x9FU);
+
+        const bool drop = (code >= 0x200BU && code <= 0x200FU) ||
+                          (code >= 0x202AU && code <= 0x202EU) ||
+                          (code >= 0x2060U && code <= 0x2064U) ||
+                          code == 0xFEFFU;
+
+        if (replace) {
+            cleaned.push_back('?');
+        } else if (!drop) {
+            cleaned.append(text.substr(offset, step));
+        }
+
+        offset += step;
+    }
+
+    return cleaned;
+}
+
 std::string ascii_lower(std::string_view text) {
     std::string folded{text};
 

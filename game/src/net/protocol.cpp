@@ -115,7 +115,7 @@ resource_part_span frame_resource_part(std::uint8_t *buffer,
     auto *header = std::bit_cast<message_resource_part *>(
         std::bit_cast<std::uintptr_t>(buffer));
 
-    std::memset(header, 0, sizeof(*header));
+    *header = message_resource_part{};
     std::memcpy(header->hash.data(), hash.data(), hash_size);
     header->chunk_index = part.chunk_index;
     header->chunk_count = part.chunk_count;

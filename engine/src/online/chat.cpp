@@ -44,15 +44,34 @@ constexpr long chat_timeout_ms = 600000;
 /// memory in a worker thread.
 constexpr std::size_t chat_body_limit_bytes = std::size_t{8} * 1024 * 1024;
 
-std::string excerpt_suffix(std::string_view excerpt) {
-    const std::string_view body = core::trim_ascii(excerpt);
-    return body.empty() ? std::string() : std::string(": ").append(body);
+/// A provider body trimmed for a log line: the whole body's length plus a
+/// bounded, sanitized prefix of its visible text, so a hostile or broken
+/// provider cannot inject terminal escapes or flood the log with its page.
+/// @param body Raw provider body, possibly empty.
+/// @throws std::bad_alloc when the owned preview grows.
+std::string excerpt_suffix(std::string_view body) {
+    const std::string_view trimmed = core::trim_ascii(body);
+
+    if (trimmed.empty()) {
+        return {};
+    }
+
+    std::size_t cut = 0;
+
+    while (cut < trimmed.size() && cut < error_excerpt_limit) {
+        cut = core::utf8_next(trimmed, cut);
+    }
+
+    const std::string_view preview = trimmed.substr(0, cut);
+
+    return std::string{" ("} + std::to_string(body.size()) +
+           " bytes): " + core::sanitize_display_text(preview);
 }
 
-std::runtime_error refusal_error(long status, const std::string &excerpt) {
+std::runtime_error refusal_error(long status, std::string_view body) {
     return std::runtime_error("Chat completion failed (HTTP " +
                               std::to_string(status) + ")" +
-                              excerpt_suffix(excerpt));
+                              excerpt_suffix(body));
 }
 
 /// The named member, or null when it is absent; nlohmann's key lookups take
@@ -373,7 +392,7 @@ chat_client::chat_client() : impl_(std::make_unique<impl>()) {}
 chat_client::~chat_client() = default;
 
 namespace {
-void check_completion(const http_result &result, const std::string &excerpt,
+void check_completion(const http_result &result, std::string_view body,
                       const std::function<bool()> &cancelled) {
     if (result.cancelled || (cancelled && cancelled())) {
         throw std::runtime_error("Chat completion cancelled");
@@ -386,7 +405,7 @@ void check_completion(const http_result &result, const std::string &excerpt,
     }
 
     if (request_detail::status_failed(result.status)) {
-        throw refusal_error(result.status, excerpt);
+        throw refusal_error(result.status, body);
     }
 }
 } // namespace
@@ -437,9 +456,7 @@ chat_result chat_client::complete(const chat_options &options,
             "Chat completion response exceeded the body limit");
     }
 
-    const std::string excerpt = body.substr(0, error_excerpt_limit);
-
-    check_completion(result, excerpt, cancelled);
+    check_completion(result, body, cancelled);
 
     return parse_chat_completion(body);
 }

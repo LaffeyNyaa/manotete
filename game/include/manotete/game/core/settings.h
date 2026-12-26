@@ -71,7 +71,17 @@ class settings_io {
     static bool load(settings &target, const std::string &path);
 
     /// Serializes settings as JSON into the file at `path`; false on failure.
+    /// The file carries the online provider keys, so it is narrowed to the
+    /// owner on POSIX once written.
     static bool save(const settings &source, const std::string &path);
+
+  private:
+    /// Narrows a just-written settings file to owner read/write on POSIX, where
+    /// the umask otherwise leaves the provider keys readable by every local
+    /// user; Windows keeps its inherited ACL. A failure is only logged, since
+    /// the settings themselves were saved.
+    /// @param path Saved settings file.
+    static void restrict_permissions(const std::string &path);
 };
 } // namespace manotete::game::core
 

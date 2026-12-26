@@ -81,15 +81,18 @@ struct package_import_io {
         std::vector<package_payload> &payloads);
 
     /// Moves the imported document and its assets from the id they were
-    /// packaged under to the name this library stores them as.
+    /// packaged under to the name this library stores them as, refusing a
+    /// voice path that leaves the library.
     /// @param imported Newly imported document before its ids are rewritten.
     /// @param payloads Asset payloads whose paths are rewritten in step.
     /// @param old_id Identifier before the rename.
     /// @param destination Target path or owner receiving the copied data.
     /// @param old_map_id Read-only std::string borrowed for the call.
     /// @param new_map_id Read-only std::string borrowed for the call.
+    /// @return False when a rewritten voice path is not a safe relative path,
+    /// or when a packaged id is not a single folder name.
     /// @throws std::bad_alloc when a rewritten path allocates.
-    static void rewrite_imported_paths(data::script_document &imported,
+    static bool rewrite_imported_paths(data::script_document &imported,
                                        std::vector<package_payload> &payloads,
                                        const std::string &old_id,
                                        const std::string &destination,
@@ -104,8 +107,9 @@ struct package_import_io {
     /// @param destination Target path or owner receiving the copied data.
     /// @param old_map_id Read-only std::string borrowed for the call.
     /// @param new_map_id Read-only std::string borrowed for the call.
+    /// @return False when a rewritten asset path is not a safe relative path.
     /// @throws std::bad_alloc when a rewritten path allocates.
-    static void adopt_import_names(data::script_document &imported,
+    static bool adopt_import_names(data::script_document &imported,
                                    std::vector<package_payload> &payloads,
                                    const std::string &destination,
                                    const std::string &old_map_id,

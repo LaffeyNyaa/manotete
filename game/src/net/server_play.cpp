@@ -367,6 +367,17 @@ void server_state::handle_expression(server_peer &peer,
         return;
     }
 
+    const session_player *player = owner()->room().player_by_id(peer.id);
+
+    // An index past the character's own expressions would name a sprite that
+    // does not exist, so the client gets dropped back to what it has, exactly
+    // like an unknown preset.
+    if (player == nullptr ||
+        std::cmp_greater_equal(expression.index,
+                               player->character.expressions.size())) {
+        return;
+    }
+
     if (!peer.state_change_due(SDL_GetTicks())) {
         return;
     }

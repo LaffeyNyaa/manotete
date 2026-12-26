@@ -277,6 +277,7 @@
   "loadingVoiceCloneDetail": "Cloned voices   {}/{}",
   "loadingVoiceFailed": "Voice preparation failed for {} characters; see the log",
   "loadingVoiceFailedReason": "Voice preparation failed for {} characters: {}",
+  "logAdminLoginFailed": "Admin login from player {} failed ({} failed attempts)",
   "logAssetExtractFailed": "Failed to extract asset: {}",
   "logAssetsDirectory": "Assets directory: {}",
   "logAudioDevice": "Audio output device: {} ({} Hz, {} channels)",

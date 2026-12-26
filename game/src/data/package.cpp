@@ -27,11 +27,7 @@ using json = nlohmann::ordered_json;
 using archive_entry = engine::platform::archive::entry;
 using engine::platform::file::file_io;
 
-bool valid_id(const std::string &id) {
-    return engine::platform::archive::archive_io::safe_relative(id) &&
-           id.find('/') == std::string::npos &&
-           id.find('\\') == std::string::npos;
-}
+bool valid_id(const std::string &id) { return id_usable(id); }
 } // namespace
 
 package_result package_detail::fail(std::string_view key) {

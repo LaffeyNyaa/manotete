@@ -98,6 +98,23 @@ server_state::catalog_add(const message_upload_offer &offer) {
         return existing;
     }
 
+    // The room refuses a new row once its table or one owner's share of it is
+    // full, so an endless stream of offers cannot grow either without bound.
+    // An update above already passed even when the table is full: replacing a
+    // row's bytes costs nothing.
+    if (catalog().size() >= server_catalog_limit) {
+        return nullptr;
+    }
+
+    const auto owned_by_offer = static_cast<std::size_t>(std::ranges::count_if(
+        catalog(), [&offer](const server_catalog_entry &entry) {
+            return entry.owner == offer.owner;
+        }));
+
+    if (owned_by_offer >= server_catalog_limit_per_peer) {
+        return nullptr;
+    }
+
     server_catalog_entry entry;
     entry.hash = offer.hash;
     entry.size = offer.size;
@@ -355,6 +372,13 @@ void server_state::accept_snapshot_offer(server_peer &peer,
 void server_state::handle_offer(server_peer &peer,
                                 const message_upload_offer &offer) {
     if (!peer.hello || wire_text(offer.rel).empty()) {
+        return;
+    }
+
+    // A manifest is offered file by file, so every accepted row is broadcast;
+    // throttling the offers to the room's state-change cadence keeps a client
+    // from turning one catalog row per message into a room-wide flood.
+    if (!peer.offer_due(SDL_GetTicks())) {
         return;
     }
 

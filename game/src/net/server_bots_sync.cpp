@@ -145,6 +145,13 @@ server_state::collect_publish_files(std::string_view character_id) {
         file.kind = kind;
         file.rel.assign(rel);
         file.path = owner()->context().game->data()->path(file.rel);
+
+        // A path that resolves to nothing means the document pointed outside
+        // the library; offering it would hash a file this machine never owned.
+        if (file.path.empty()) {
+            return;
+        }
+
         files.push_back(std::move(file));
     };
 

@@ -52,6 +52,7 @@ add_executable(
     src/test_online_voice.cpp
     src/test_package_json.cpp
     src/test_package_parts.cpp
+    src/test_path_containment.cpp
     src/test_playback_derive.cpp
     src/test_pref_migration.cpp
     src/test_protocol.cpp

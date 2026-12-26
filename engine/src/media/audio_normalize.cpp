@@ -55,6 +55,103 @@ double lock_measured_gain(const voice_loudness_lock &state) {
 
     return gain;
 }
+
+/// Adds one chunk's loudness to `lock`, ignoring its DC. A decoder that leaves
+/// a 0.03 offset on silent audio otherwise measured above voice_gate_rms and
+/// taught the lock a gain from no speech at all. Subtracting the square of the
+/// block mean is exactly the DC-free energy and needs no filter state to carry
+/// across chunks; a one-pole high-pass would instead ring a plosive onset past
+/// its own peak, and the peak ceiling would then under-drive the whole
+/// utterance. The stored peak stays the raw one, because that is what the
+/// output is clipped against.
+void accumulate_chunk(voice_loudness_lock &lock,
+                      std::span<const std::int16_t> pcm,
+                      const normalize_params &params) {
+    if (lock.locked) {
+        return;
+    }
+
+    constexpr double scale = 32767.0;
+    double chunk_sum = 0.0;
+    double chunk_total = 0.0;
+    double chunk_peak = 0.0;
+
+    for (const std::int16_t sample : pcm) {
+        const double value = static_cast<double>(sample) / scale;
+
+        chunk_sum += value * value;
+        chunk_total += value;
+        chunk_peak = std::max(chunk_peak, std::fabs(value));
+    }
+
+    const auto count = static_cast<double>(pcm.size());
+    const double mean = chunk_total / count;
+    const double dc_free_sum = std::max(0.0, chunk_sum - (count * mean * mean));
+    const double chunk_rms = std::sqrt(dc_free_sum / count);
+
+    // Silence carries no speech to learn from; counting it would pull the
+    // locked gain toward the noise floor and then blare the next onset.
+    if (chunk_rms <= voice_gate_rms) {
+        return;
+    }
+
+    lock.sum_squares += dc_free_sum;
+    lock.measured += pcm.size();
+    lock.peak = std::max(lock.peak, chunk_peak);
+
+    const std::size_t needed =
+        measure_span_samples(params.sample_rate, voice_lock_measure_ms);
+
+    if (!params.closing && lock.measured < needed) {
+        return;
+    }
+
+    lock.gain = static_cast<float>(lock_measured_gain(lock));
+    lock.locked = true;
+}
+
+/// Walks every sample's gain toward `lock.gain` by one ramp-length's worth of
+/// the remaining distance, so a chunk shorter than voice_gain_ramp_ms carries
+/// the walk on into the next chunk instead of finishing it early and stepping
+/// again. The applied gain lives in the lock, which is why consecutive chunks
+/// of one utterance sound as one glide. A closing chunk shortens its own ramp
+/// to its sample count: letting the tail keep gliding would leave the last
+/// block short of the locked gain, and a whole utterance that is one closing
+/// block would never smooth at all.
+void ramp_and_apply(voice_loudness_lock &lock, std::span<std::int16_t> pcm,
+                    const normalize_params &params) {
+    constexpr float scale = 32767.0F;
+
+    const float target = lock.gain;
+
+    if (lock.applied_gain == target) {
+        voice_normalizer::apply_gain(pcm, target);
+        return;
+    }
+
+    const std::size_t span =
+        measure_span_samples(params.sample_rate, voice_gain_ramp_ms);
+
+    const std::size_t ramp = params.closing ? std::min(span, pcm.size()) : span;
+
+    const float step =
+        ramp == 0U ? target - lock.applied_gain
+                   : (target - lock.applied_gain) / static_cast<float>(ramp);
+
+    float gain = lock.applied_gain;
+
+    for (std::int16_t &sample : pcm) {
+        gain =
+            std::fabs(target - gain) <= std::fabs(step) ? target : gain + step;
+
+        const float value =
+            limit_voice_sample(static_cast<float>(sample) / scale * gain);
+
+        sample = static_cast<std::int16_t>(value * scale);
+    }
+
+    lock.applied_gain = gain;
+}
 } // namespace
 
 float voice_loudness_gain(float rms) {
@@ -138,46 +235,34 @@ float voice_normalizer::normalize_chunk(voice_loudness_lock &lock,
         return lock.gain;
     }
 
-    if (lock.locked) {
-        voice_normalizer::apply_gain(pcm, lock.gain);
+    accumulate_chunk(
+        lock, pcm,
+        normalize_params{.sample_rate = sample_rate, .closing = closing});
+
+    if (!lock.locked) {
         return lock.gain;
     }
 
-    constexpr double scale = 32767.0;
-    double chunk_sum = 0.0;
-    double chunk_peak = 0.0;
-
-    for (const std::int16_t sample : pcm) {
-        const double value = static_cast<double>(sample) / scale;
-        chunk_sum += value * value;
-        chunk_peak = std::max(chunk_peak, std::fabs(value));
-    }
-
-    const double chunk_rms =
-        std::sqrt(chunk_sum / static_cast<double>(pcm.size()));
-
-    // Silence carries no speech to learn from; counting it would pull the
-    // locked gain toward the noise floor and then blare the next onset.
-    if (chunk_rms <= voice_gate_rms) {
-        return lock.gain;
-    }
-
-    lock.sum_squares += chunk_sum;
-    lock.measured += pcm.size();
-    lock.peak = std::max(lock.peak, chunk_peak);
-
-    const std::size_t needed =
-        measure_span_samples(sample_rate, voice_lock_measure_ms);
-
-    if (!closing && lock.measured < needed) {
-        return lock.gain;
-    }
-
-    lock.gain = static_cast<float>(lock_measured_gain(lock));
-
-    lock.locked = true;
+    lock.applied_gain = lock.gain;
 
     voice_normalizer::apply_gain(pcm, lock.gain);
+
     return lock.gain;
+}
+
+void voice_normalizer::apply_chunk(voice_loudness_lock &lock,
+                                   std::span<std::int16_t> pcm,
+                                   const normalize_params &params) {
+    if (pcm.empty() || params.sample_rate == 0U) {
+        return;
+    }
+
+    accumulate_chunk(lock, pcm, params);
+
+    if (!lock.locked) {
+        return;
+    }
+
+    ramp_and_apply(lock, pcm, params);
 }
 } // namespace manotete::engine::media

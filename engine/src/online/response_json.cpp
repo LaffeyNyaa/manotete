@@ -45,6 +45,17 @@ const nlohmann::json *first_choices(const nlohmann::json &body) {
 
     return nullptr;
 }
+
+/// Builds the translation POST with the shared total timeout, since a
+/// translation delivers no bytes until the whole reply is generated.
+/// @throws nlohmann::json::exception or std::bad_alloc on failure.
+http_request translation_request(const request_detail::provider_target &target,
+                                 const std::string &api_key,
+                                 const nlohmann::json &body) {
+    http_request request = request_detail::json_request(target, api_key, body);
+    request.timeout_ms = request_detail::request_timeout_ms;
+    return request;
+}
 } // namespace
 
 std::optional<nlohmann::json> exchange_translation(
@@ -54,8 +65,7 @@ std::optional<nlohmann::json> exchange_translation(
     const std::function<bool(const nlohmann::json &)> &failed) {
     const request_detail::json_exchange exchange =
         request_detail::request_exchange::exchange_json(
-            http, request_detail::json_request(target, api_key, body),
-            cancelled);
+            http, translation_request(target, api_key, body), cancelled);
 
     if (!exchange.completed || failed(exchange.body)) {
         return std::nullopt;

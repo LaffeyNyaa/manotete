@@ -1,7 +1,6 @@
 #include "manotete/engine/network/host.h"
 
 #include <algorithm>
-#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +10,6 @@
 #include <span>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 #include <unordered_map>
 
 #include <enet/enet.h>
@@ -556,16 +554,12 @@ bool host::peer_is_local(std::uint32_t peer) const {
         return false;
     }
 
-    std::array<char, 64> text{};
+    // The address is read as a number, not as text: a textual prefix test both
+    // depends on ENet's formatter and lets a name such as "127.evil" pass.
+    // These hosts are built IPv4-only, so the 32-bit field is the whole story;
+    // IPv6 loopback never reaches this code because no such host is created.
+    const std::uint32_t address = ENET_NET_TO_HOST_32(target->address.host);
 
-    if (enet_address_get_host_ip(&target->address, text.data(), sizeof(text)) !=
-        0) {
-        return false;
-    }
-
-    const std::string_view host_text{text.data()};
-
-    return host_text.starts_with("127.") || host_text == "::1" ||
-           host_text.starts_with("::ffff:127.");
+    return (address >> 24U) == 127U;
 }
 } // namespace manotete::engine::network

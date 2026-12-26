@@ -28,12 +28,22 @@ constexpr std::uint8_t player_flag_synced = 1U << 2U;
 constexpr std::uint8_t player_flag_virtual = 1U << 3U;
 constexpr std::uint8_t player_flag_observer = 1U << 4U;
 constexpr std::uint8_t player_flag_bot = 1U << 5U;
+
+constexpr std::size_t prefix_limit_byte = 255U;
+constexpr std::size_t prefix_limit_small = 65535U;
+
+void require_fits(std::size_t size, std::size_t limit, std::string_view what) {
+    if (size > limit) {
+        throw std::length_error(std::string(what) +
+                                " exceeds the length prefix");
+    }
+}
 } // namespace
 
 struct protocol_wire::codec {
     struct packet_writer {
-        explicit packet_writer(std::vector<std::uint8_t> &packet)
-            : packet(&packet) {}
+        explicit packet_writer(std::vector<std::uint8_t> &sink)
+            : packet(&sink) {}
 
         void number(std::uint32_t value) const {
             for (std::uint32_t shift = 0U; shift < 32U; shift += 8U) {
@@ -62,14 +72,20 @@ struct protocol_wire::codec {
         /// A text inside a record: its length rides ahead of it, because the
         /// record holds several texts back to back.
         /// @param value Borrowed UTF-8 value text.
+        /// @throws std::length_error when the text does not fit the one-byte
+        /// prefix, since a truncated prefix would misalign the whole record.
         void prefixed(std::string_view value) const {
+            require_fits(value.size(), prefix_limit_byte, "prefixed text");
             byte(static_cast<std::uint8_t>(value.size()));
             text(value);
         }
 
         /// The same for a field too long for a one-byte prefix.
         /// @param value Borrowed UTF-8 value text.
+        /// @throws std::length_error when the text does not fit the two-byte
+        /// prefix.
         void prefixed_wide(std::string_view value) const {
+            require_fits(value.size(), prefix_limit_small, "wide text");
             small(static_cast<std::uint16_t>(value.size()));
             text(value);
         }
@@ -88,7 +104,10 @@ struct protocol_wire::codec {
         /// string length.
         /// @param tag Wire field tag identifying the decoded value.
         /// @param value Borrowed UTF-8 value text.
+        /// @throws std::length_error when the text does not fit the field's
+        /// two-byte length.
         void field(wire_field_tag tag, std::string_view value) const {
+            require_fits(value.size(), prefix_limit_small, "text field");
             push_head(tag, static_cast<std::uint16_t>(value.size()));
             text(value);
         }
@@ -108,9 +127,15 @@ struct protocol_wire::codec {
             std::size_t body_start;
         };
 
+        /// @throws std::length_error when the body does not fit the field's
+        /// two-byte length, which would otherwise truncate the prefix and
+        /// misalign every field after it.
         void close_field(const field_bounds &field) const {
-            const auto length =
-                static_cast<std::uint16_t>(packet->size() - field.body_start);
+            const std::size_t body = packet->size() - field.body_start;
+
+            require_fits(body, prefix_limit_small, "composite field");
+
+            const auto length = static_cast<std::uint16_t>(body);
 
             packet->at(field.length_at) =
                 static_cast<std::uint8_t>(length & 0xFFU);

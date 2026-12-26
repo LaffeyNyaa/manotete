@@ -13,6 +13,18 @@ inline constexpr std::uint32_t server_chat_cooldown_ms = 5000;
 /// fast sender builds up behind it.
 inline constexpr std::size_t server_send_window_bytes = std::size_t{512} * 1024;
 
+/// The backlog at which the room stops adding whole-room snapshots to one
+/// peer's queue. Two download windows leave a legitimately downloading peer
+/// (which sits near `server_send_window_bytes`) well clear, while a peer that
+/// has stopped draining for the equivalent of two full windows can no longer
+/// read what the room puts behind them: a snapshot is under 8 KiB and the merge
+/// cadence caps it at ten a second, so reaching this from snapshots alone takes
+/// minutes of not draining. The ceiling bounds the memory a stalled link pins;
+/// the skipped snapshot is not lost, because the next one replaces the whole
+/// picture and the drain pass ships it once the queue clears.
+inline constexpr std::size_t server_snapshot_backlog_bytes =
+    std::size_t{2} * server_send_window_bytes;
+
 /// How long a repeated ResourceNeed for a file the room just queued is ignored;
 /// the client repeats its request until the first chunk arrives, and a repeat
 /// must not start the same transfer a second time.
@@ -20,6 +32,24 @@ inline constexpr std::uint64_t server_need_grace_ms = 3000;
 
 /// How many recently queued files one peer remembers for that grace window.
 inline constexpr std::size_t server_recent_transfer_limit = 8;
+
+/// The most catalog rows the whole room holds. A room's characters, maps and
+/// their scripts stay in the hundreds, so this ceiling leaves ample room while
+/// stopping a client that offers endless rows from growing the table without
+/// bound.
+inline constexpr std::size_t server_catalog_limit = 4096;
+
+/// The most catalog rows one owner may publish. One client's resource set is a
+/// small part of the room's, so a fraction of the global ceiling keeps a single
+/// offer stream from filling the table before anyone else gets a row.
+inline constexpr std::size_t server_catalog_limit_per_peer = 512;
+
+/// How many offers one peer may publish in its first burst. A joining client
+/// ships its whole manifest back to back, and one owner may hold at most
+/// `server_catalog_limit_per_peer` rows anyway, so the burst equals that
+/// ceiling and no legitimate manifest is ever cut short.
+inline constexpr std::size_t server_offer_burst_limit =
+    server_catalog_limit_per_peer;
 
 /// The most partial-upload bytes the room reserves across all providers at
 /// once; a request reserves a whole file up front, so one global budget
@@ -45,6 +75,11 @@ inline constexpr std::size_t server_reads_per_peer_limit = 2;
 
 inline constexpr std::uint64_t server_ping_interval_ms = 5000;
 inline constexpr std::uint64_t server_kick_delay_ms = 200;
+
+/// How long a fresh connection may stay silent before its Hello arrives: ten
+/// seconds covers a handshake over a slow link, yet keeps a socket that never
+/// says anything from holding its ENet slot instead of a player.
+inline constexpr std::uint64_t server_handshake_timeout_ms = 10000;
 
 /// How long a probe peer is kept after its query is answered: the reply drains
 /// on its own way and the peer is gone before it could ever look like a client
@@ -131,6 +166,20 @@ inline constexpr std::uint32_t server_resource_check_max_ms = 8000;
 /// and every client-command refresh — rides the next snapshot, which caps a
 /// command flood at this rate instead of one full snapshot per message.
 inline constexpr std::uint64_t server_room_broadcast_interval_ms = 100;
+
+/// How many failed admin logins a peer may make before each further attempt
+/// waits. A few free tries absorb a mistyped password while the backoff below
+/// then slows a guessing loop far below a person's typing pace.
+inline constexpr std::uint32_t server_admin_attempt_free = 3;
+
+/// The first wait after the free attempts run out; every further failure
+/// doubles it, so a scripted guesser stalls within a handful of tries.
+inline constexpr std::uint64_t server_admin_backoff_base_ms = 1000;
+
+/// The ceiling that wait doubles up to. Sixty seconds keeps a legitimately
+/// mistyping admin from being locked out for long while still bounding a
+/// brute-force attempt at a handful per minute.
+inline constexpr std::uint64_t server_admin_backoff_max_ms = 60000;
 } // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_SERVER_LIMITS_H

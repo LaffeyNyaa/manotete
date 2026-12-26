@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <filesystem>
 #include <string>
 
 #include <catch2/catch_test_macros.hpp>
@@ -6,6 +7,7 @@
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/engine/online/fishaudio.h"
 #include "manotete/engine/online/tokenhub_client.h"
+#include "manotete/engine/platform/file.h"
 #include "manotete/game/core/settings.h"
 #include "manotete/tests/test_files.h"
 #include "manotete/tests/test_temp_dir.h"
@@ -138,3 +140,29 @@ TEST_CASE("settings persist and fall back to their defaults", "[settings]") {
                 "host" + std::to_string(lobby_server_limit - 1) + ":1");
     }
 }
+
+#ifndef _WIN32
+TEST_CASE("a saved settings file is narrowed to its owner", "[settings]") {
+    const tests::temp_dir temp;
+    const std::string path = temp.path() + "/settings.json";
+
+    settings source;
+    source.online_tts_key = "secret";
+    REQUIRE(settings_io::save(source, path));
+
+    std::error_code error;
+
+    const std::filesystem::perms mode =
+        std::filesystem::status(
+            manotete::engine::platform::file::file_io::native_path(path), error)
+            .permissions();
+
+    REQUIRE_FALSE(error);
+
+    REQUIRE((mode & std::filesystem::perms::group_all) ==
+            std::filesystem::perms::none);
+
+    REQUIRE((mode & std::filesystem::perms::others_all) ==
+            std::filesystem::perms::none);
+}
+#endif

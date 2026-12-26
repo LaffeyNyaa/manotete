@@ -73,7 +73,7 @@ TEST_CASE(
 }
 
 TEST_CASE("frame consumes a key press exactly once", "[ui]") {
-    frame frame;
+    class frame frame;
 
     frame.keys().set_keys({
         ui::key_event{.keycode = 27, .modifiers = 0, .repeat = true},
@@ -87,7 +87,7 @@ TEST_CASE("frame consumes a key press exactly once", "[ui]") {
 
 TEST_CASE("a focused caret breathes and restarts on selection", "[ui]") {
     SECTION("the blink follows the frame time while it stays focused") {
-        frame frame;
+        class frame frame;
         widget_state state;
 
         frame.metrics().reset({.dt = 0.25F});
@@ -107,7 +107,7 @@ TEST_CASE("a focused caret breathes and restarts on selection", "[ui]") {
     }
 
     SECTION("a selection restarts the blink and a fresh key restarts it too") {
-        frame frame;
+        class frame frame;
         widget_state state;
 
         frame.metrics().reset({.dt = 0.25F});

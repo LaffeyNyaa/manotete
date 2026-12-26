@@ -45,6 +45,25 @@ bool server_peer::state_change_due(std::uint64_t now) {
     return true;
 }
 
+bool server_peer::offer_due(std::uint64_t now) {
+    // A joining client ships its whole manifest as a burst of offers, so a bare
+    // interval would stretch a legitimate sync into minutes. Each interval
+    // hands out a fresh budget instead: a normal manifest fits inside it, while
+    // a client that keeps offering past the budget is slowed to the interval.
+    if (offer_ticks == 0 ||
+        now - offer_ticks >= server_state_change_interval_ms) {
+        offer_ticks = now;
+        offer_credit = server_offer_burst_limit;
+    }
+
+    if (offer_credit == 0) {
+        return false;
+    }
+
+    --offer_credit;
+    return true;
+}
+
 namespace {
 voice_status_phase wire_status_phase(assets::voice_status status) {
     switch (status) {
@@ -152,9 +171,25 @@ void server_state::send_bulk(std::uint32_t peer, msg type, const void *data,
 
 void server_state::broadcast(msg type, const void *data, std::size_t size,
                              bool ingame_only) {
-    for (const server_peer &peer : peers()) {
+    // A whole-room snapshot is the one reliable message the room may drop for a
+    // peer: it replaces the entire picture, so the newest copy alone is enough
+    // and the next one resends it. Everything else — a player's action, a chat
+    // line, a catalog row that is only ever announced once — must still be
+    // queued, or the peer would silently lose it.
+    const bool droppable_snapshot = type == msg::RoomState;
+
+    for (server_peer &peer : peers()) {
         if (!holds_slot(peer) || (ingame_only && !peer.ingame)) {
             continue;
+        }
+
+        if (droppable_snapshot && snapshot_backlogged(peer.id)) {
+            peer.room_snapshot_due = true;
+            continue;
+        }
+
+        if (droppable_snapshot) {
+            peer.room_snapshot_due = false;
         }
 
         send(peer.id, type, data, size);
@@ -171,8 +206,20 @@ void server_state::client_connected(std::uint32_t peer_id) {
         return;
     }
 
+    // ENet's own capacity is the hard backstop; refusing a connection beyond
+    // the slot count here keeps the per-peer tables from growing past what the
+    // room was sized for, instead of relying on ENet to drop it unseen.
+    const std::size_t tracked_limit =
+        static_cast<std::size_t>(owner()->room().capacity) + lobby_viewer_slots;
+
+    if (peers().size() >= tracked_limit) {
+        owner()->context().server->disconnect(peer_id);
+        return;
+    }
+
     server_peer peer{};
     peer.id = peer_id;
+    peer.connected_ticks = SDL_GetTicks();
     peers().push_back(std::move(peer));
 }
 
@@ -334,6 +381,8 @@ void server_state::update() {
         broadcast_room();
     }
 
+    flush_room_snapshots();
+
     if (accept_pending()) {
         try_accept();
     }
@@ -344,6 +393,17 @@ void server_state::update() {
         for (server_peer &peer : peers()) {
             if (holds_slot(peer)) {
                 ping_peer(peer, now);
+            } else if (!peer.hello && peer.disconnect_at == 0 &&
+                       now - peer.connected_ticks >=
+                           server_handshake_timeout_ms) {
+                // Nobody beats for a peer that has not said Hello, so one that
+                // never does would sit on its slot and transfers forever; it
+                // leaves like any other zombie instead.
+                peer.disconnect_at = now + server_kick_delay_ms;
+
+                engine::core::log_warning(
+                    engine::i18n::key::logPeerTimedOut,
+                    static_cast<unsigned long long>(peer.id));
             }
         }
     }
@@ -499,12 +559,55 @@ void server_state::broadcast_room() {
     room_packet().clear();
     protocol_wire::encode_room_state(room, room_packet());
 
+    // The shared gate in `broadcast` decides per peer whether this snapshot is
+    // droppable, so the room builds it once and lets a backlogged link pick up
+    // the next one.
     broadcast(msg::RoomState, room_packet().data(), room_packet().size(),
               false);
 
     room_flushed_frame() = room_frame();
     room_broadcast_ticks() = SDL_GetTicks();
     room_dirty() = false;
+}
+
+bool server_state::snapshot_backlogged(std::uint32_t peer) const {
+    const session *session_data = owner();
+
+    if (session_data == nullptr || session_data->context().server == nullptr) {
+        return false;
+    }
+
+    return session_data->context().server->queued_bytes(
+               {.peer = peer, .cap = server_snapshot_backlog_bytes}) >=
+           server_snapshot_backlog_bytes;
+}
+
+void server_state::flush_room_snapshots() {
+    // The encode is the expensive half, so it runs only once a skipped peer has
+    // actually drained; a room still waiting on every backlogged peer does no
+    // work here.
+    const bool drained =
+        std::ranges::any_of(peers(), [this](const server_peer &peer) {
+            return peer.room_snapshot_due && !snapshot_backlogged(peer.id);
+        });
+
+    if (!drained) {
+        return;
+    }
+
+    room_packet().clear();
+    protocol_wire::encode_room_state(room_snapshot(*owner()), room_packet());
+
+    for (server_peer &peer : peers()) {
+        if (!peer.room_snapshot_due || snapshot_backlogged(peer.id)) {
+            continue;
+        }
+
+        peer.room_snapshot_due = false;
+
+        send(peer.id, msg::RoomState, room_packet().data(),
+             room_packet().size());
+    }
 }
 
 void server_state::request_room_refresh() {

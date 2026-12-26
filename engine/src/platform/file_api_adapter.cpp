@@ -1,11 +1,18 @@
 #include "manotete/engine/platform/file_api_adapter.h"
 
 #include <cstddef>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <system_error>
 
 #include <SDL3/SDL.h>
+
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#endif
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
@@ -74,6 +81,15 @@ bool file_api_adapter::write_bytes(const std::string &path, const void *data,
 
     SDL_ClearError();
 
+    // A symbolic link, junction or other reparse point at the target would let
+    // SDL's write follow it to a file the game never chose to touch. The game
+    // always writes a freshly staged or freshly computed path, so a link at one
+    // is never the intended target.
+    if (target_is_link(path)) {
+        detail = "refusing to write through a link";
+        return false;
+    }
+
     if (!SDL_SaveFile(path.c_str(), data, size)) {
         detail = last_error();
         return false;
@@ -126,5 +142,36 @@ bool file_api_adapter::equals_ignore_case(const case_fold_pair &input) {
     // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
     return SDL_strncasecmp(input.tail.data(), input.extension.data(),
                            input.extension.size()) == 0;
+}
+
+bool file_api_adapter::target_is_link(const std::string &path) {
+    namespace fs = std::filesystem;
+
+    std::error_code error;
+
+    const fs::file_status status =
+        fs::symlink_status(fs::path(file_io::native_path(path)), error);
+
+    if (error) {
+        // Nothing exists there yet, or the parent is unreadable; a link cannot
+        // be confirmed, so the write proceeds and its own failure is reported.
+        return false;
+    }
+
+    if (status.type() == fs::file_type::symlink) {
+        return true;
+    }
+
+#ifdef _WIN32
+    // A junction reports itself as a plain directory on Windows, so the reparse
+    // attribute is the only way to see it.
+    const DWORD attributes =
+        GetFileAttributesW(file_io::native_path(path).c_str());
+
+    return attributes != INVALID_FILE_ATTRIBUTES &&
+           (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+#else
+    return false;
+#endif
 }
 } // namespace manotete::engine::platform::file::detail

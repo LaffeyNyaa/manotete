@@ -18,7 +18,14 @@ class sse_decoder {
     bool has_data = false;
     bool after_carriage_return = false;
 
+    /// Set once a line or event payload exceeded `sse_line_limit_bytes` or
+    /// `sse_data_limit_bytes`; the decoder then buffers nothing more and its
+    /// caller must treat the stream as failed.
+    bool overflowed = false;
+
     /// Feeds raw bytes into the decoder and appends every completed event.
+    /// Once `overflowed` is set the bytes are discarded, so an oversized line
+    /// is never accumulated.
     /// @throws std::bad_alloc when a container or string grows.
     void feed(std::string_view bytes, std::vector<sse_event> &out_events);
 };

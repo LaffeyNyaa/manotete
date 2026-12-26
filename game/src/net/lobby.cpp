@@ -139,17 +139,17 @@ bool game::start_host() {
 
     save_settings();
 
-    net::session_config config;
-    config.host = true;
+    net::session_config launch_config;
+    launch_config.host = true;
 
-    config.room_name = net::wire_text(form.room_name);
+    launch_config.room_name = net::wire_text(form.room_name);
 
-    config.capacity =
+    launch_config.capacity =
         SDL_clamp(form.capacity, 1, static_cast<int>(net::max_players));
 
-    config.admin_password = net::wire_text(form.admin_password);
+    launch_config.admin_password = net::wire_text(form.admin_password);
 
-    config.port = static_cast<std::uint16_t>(form.port);
+    launch_config.port = static_cast<std::uint16_t>(form.port);
 
     const std::string online_tts_key = engine::online::resolve_api_key({
         .provider = settings().online_tts_provider,
@@ -189,32 +189,36 @@ bool game::start_host() {
         voice_synthesis && settings().voice_translation &&
         (mt_online ? online_mt_ready : translation_available());
 
-    config.voice_synthesis = voice_synthesis;
-    config.voice_translation = voice_translation;
-    config.voice_backend.tts_online = voice_synthesis;
-    config.voice_backend.mt_online = voice_translation && mt_online;
+    launch_config.voice_synthesis = voice_synthesis;
+    launch_config.voice_translation = voice_translation;
+    launch_config.voice_backend.tts_online = voice_synthesis;
+    launch_config.voice_backend.mt_online = voice_translation && mt_online;
 
-    config.voice_backend.online.tts_provider = settings().online_tts_provider;
+    launch_config.voice_backend.online.tts_provider =
+        settings().online_tts_provider;
 
-    config.voice_backend.online.tts_key = online_tts_key;
-    config.voice_backend.online.tts_model = settings().online_tts_model;
-    config.voice_backend.online.mt_provider = settings().online_mt_provider;
-    config.voice_backend.online.mt_key = online_mt_key;
-    config.voice_backend.online.mt_model = settings().online_mt_model;
+    launch_config.voice_backend.online.tts_key = online_tts_key;
+    launch_config.voice_backend.online.tts_model = settings().online_tts_model;
 
-    config.map_index = form.map_index;
-    config.host_roles = form.host_roles;
-    config.bots = form.bots;
-    config.bots_provider = settings().bots_provider;
-    config.bots_model = settings().bots_model;
+    launch_config.voice_backend.online.mt_provider =
+        settings().online_mt_provider;
 
-    config.bots_key = engine::online::resolve_api_key({
+    launch_config.voice_backend.online.mt_key = online_mt_key;
+    launch_config.voice_backend.online.mt_model = settings().online_mt_model;
+
+    launch_config.map_index = form.map_index;
+    launch_config.host_roles = form.host_roles;
+    launch_config.bots = form.bots;
+    launch_config.bots_provider = settings().bots_provider;
+    launch_config.bots_model = settings().bots_model;
+
+    launch_config.bots_key = engine::online::resolve_api_key({
         .provider = settings().bots_provider,
         .key = settings().bots_key,
     });
 
     try {
-        set_session(std::make_unique<net::session>(*this, config));
+        set_session(std::make_unique<net::session>(*this, launch_config));
     } catch (const std::exception &) {
         editor::set_message(
             form.message.data(),
@@ -256,15 +260,15 @@ bool game::start_join() {
         return false;
     }
 
-    net::session_config config;
-    config.host = false;
-    config.join_host = host.data();
-    config.join_port = port;
+    net::session_config launch_config;
+    launch_config.host = false;
+    launch_config.join_host = host.data();
+    launch_config.join_port = port;
 
     stop_server_browser();
 
     try {
-        set_session(std::make_unique<net::session>(*this, config));
+        set_session(std::make_unique<net::session>(*this, launch_config));
     } catch (const std::exception &) {
         editor::set_message(
             form.message.data(),

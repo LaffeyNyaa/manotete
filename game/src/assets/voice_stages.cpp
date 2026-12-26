@@ -41,10 +41,11 @@ void voice_stages::push_chunk(voice_runtime &runtime,
     // Online services stream exactly the speech they produced, so holding a
     // quiet chunk back would cut real final consonants and devoiced endings
     // along with the closing chunk; normalization scales the gain only, and
-    // chunks delivered before the utterance's gain locks pass at unity, so
-    // measurement never delays the stream.
-    engine::media::voice_normalizer::normalize_chunk(loudness, chunk.samples,
-                                                     chunk.sample_rate, last);
+    // the chunks measured before the utterance's gain locks ramp into it
+    // instead of stepping, so measurement never delays the stream either.
+    engine::media::voice_normalizer::apply_chunk(
+        loudness, chunk.samples,
+        {.sample_rate = chunk.sample_rate, .closing = last});
 
     const std::scoped_lock lock(runtime.mutex);
 

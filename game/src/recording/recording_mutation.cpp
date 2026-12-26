@@ -1,5 +1,6 @@
 #include "manotete/game/recording/recording_mutation.h"
 
+#include <algorithm>
 #include <exception>
 #include <ranges>
 #include <string>

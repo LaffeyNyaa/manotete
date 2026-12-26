@@ -42,6 +42,14 @@ bool ascii_space(char character);
 /// @return A view of `text` without leading or trailing ASCII spaces.
 std::string_view trim_ascii(std::string_view text);
 
+/// Copies `text` with every byte that could drive a terminal or a text layout
+/// removed or replaced: C0 controls other than tab and line feed, DEL and the
+/// C1 range become `?`; the zero-width and bidirectional format code points are
+/// dropped, since they would otherwise order visible text invisibly. Used at
+/// the log boundary so network-sourced text cannot inject escape sequences.
+/// @throws std::bad_alloc when the returned string grows.
+std::string sanitize_display_text(std::string_view text);
+
 /// @return `character` folded to ASCII lowercase, unchanged otherwise.
 char ascii_lower(char character);
 

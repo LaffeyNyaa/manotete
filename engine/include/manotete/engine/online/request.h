@@ -1,6 +1,7 @@
 #ifndef MANOTETE_ENGINE_ONLINE_REQUEST_H
 #define MANOTETE_ENGINE_ONLINE_REQUEST_H
 
+#include <cstddef>
 #include <exception>
 #include <functional>
 #include <string>
@@ -12,6 +13,19 @@
 #include "manotete/engine/online/request_types.h"
 
 namespace manotete::engine::online::request_detail {
+/// Overall transfer timeout for the non-streaming provider calls: voice
+/// enrollment and listing, translation and Fish Audio synthesis. None of them
+/// delivers bytes until the provider has produced its whole answer, so only a
+/// total timeout bounds a dead endpoint; a streaming speech call cannot use
+/// one because it would cut a long utterance short.
+inline constexpr long request_timeout_ms = 120000;
+
+/// Caps a provider response so a broken or hostile endpoint cannot exhaust
+/// memory in the worker thread that called it. Defined here because both the
+/// shared exchange and the voice-customization poster enforce it.
+inline constexpr std::size_t response_body_limit_bytes =
+    std::size_t{8} * 1024 * 1024;
+
 /// @return True for statuses outside the 2xx range every provider accepts.
 bool status_failed(long status);
 

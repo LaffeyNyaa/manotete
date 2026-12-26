@@ -15,7 +15,7 @@ namespace manotete::engine::ui {
 /// in the frame's own state, so the session holds pointers: reference members
 /// would make this aggregate non-assignable and lifetime-hostile.
 struct text_area_session {
-    frame *frame = nullptr;
+    class frame *frame = nullptr;
     widget_id id = 0;
     std::string *text = nullptr;
     widget_state *state = nullptr;

@@ -1,7 +1,9 @@
 #include "manotete/game/data/store.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <iterator>
 #include <memory>
@@ -15,6 +17,7 @@
 #include <nlohmann/json.hpp>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/platform/archive.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/data/migration.h"
 #include "manotete/game/data/model.h"
@@ -22,6 +25,7 @@
 #include "manotete/game/data/naming.h"
 #include "manotete/game/data/script_json.h"
 #include "manotete/game/data/script_snapshot.h"
+#include "manotete/game/data/stale_temp_sweep.h"
 #include "manotete/game/data/storage.h"
 #include "manotete/game/data/storage_json.h"
 
@@ -31,6 +35,68 @@ namespace {
 /// library's trash: the scan's glob never reaches into it, so a folder parked
 /// there leaves the library at once whatever becomes of its bytes.
 constexpr std::string_view library_trash_name = ".trash";
+
+/// One hour: long past any live staging, since a save or import completes in
+/// seconds, so a leftover this old cannot belong to a running instance.
+constexpr std::int64_t stale_staging_age_seconds = 3600;
+
+/// How deep the startup sweep walks under the user directory: a staged save
+/// sits beside the file it replaces, which is at most a folder or two below the
+/// root.
+constexpr std::size_t library_sweep_depth = 3U;
+
+/// The throwaway names the game itself writes under the user directory: a
+/// staged save, a script import's staging folder, a package import's staging
+/// and backup folders, and a room's script snapshot folder. Each carries the
+/// 16-digit token `random_token` writes, so the match is exact and no library
+/// file can ever satisfy one.
+constexpr std::array staging_rules = std::to_array<stale_entry_rule>({
+    {
+        .prefix = ".",
+        .marker = ".tmp_",
+        .suffix = "",
+        .token_length = 16U,
+        .head_token_length = 0U,
+        .directory = false,
+        .min_age_seconds = stale_staging_age_seconds,
+    },
+    {
+        .prefix = ".manotetescript_import_",
+        .marker = "",
+        .suffix = "",
+        .token_length = 16U,
+        .head_token_length = 0U,
+        .directory = true,
+        .min_age_seconds = stale_staging_age_seconds,
+    },
+    {
+        .prefix = ".manoteteimport_",
+        .marker = "",
+        .suffix = "",
+        .token_length = 16U,
+        .head_token_length = 0U,
+        .directory = true,
+        .min_age_seconds = stale_staging_age_seconds,
+    },
+    {
+        .prefix = ".manotetebackup_",
+        .marker = "",
+        .suffix = "",
+        .token_length = 16U,
+        .head_token_length = 0U,
+        .directory = true,
+        .min_age_seconds = stale_staging_age_seconds,
+    },
+    {
+        .prefix = ".manotete_room_scripts_",
+        .marker = "",
+        .suffix = "",
+        .token_length = 16U,
+        .head_token_length = 0U,
+        .directory = true,
+        .min_age_seconds = stale_staging_age_seconds,
+    },
+});
 } // namespace
 
 struct store::impl {
@@ -228,6 +294,16 @@ store::store(const std::string &user) : impl_(std::make_unique<impl>()) {
 
     impl::sweep_library_trash(
         engine::platform::file::join({.directory = user, .name = "scripts"}));
+
+    // A save killed between its staged write and its rename leaves the staged
+    // sibling behind forever, because nothing else knows that name. The sweep
+    // runs once here, only reaches names a staged save or an interrupted
+    // import produces, only inside this user directory, and skips anything
+    // younger than an hour so a second instance's live staging survives.
+    for (const stale_entry_rule &rule : staging_rules) {
+        std::ignore =
+            stale_temp_sweep::sweep_tree(user, rule, library_sweep_depth);
+    }
 
     storage_io::load_characters(*this);
     storage_io::load_maps(*this);
@@ -586,6 +662,10 @@ const startup_renames &store::load_renames() const {
 }
 
 std::string store::path(const std::string &relative) const {
+    if (!engine::platform::archive::archive_io::safe_relative(relative)) {
+        return {};
+    }
+
     return engine::platform::file::join(
         {.directory = impl_->user_dir, .name = relative});
 }

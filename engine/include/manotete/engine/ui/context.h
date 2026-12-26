@@ -47,7 +47,7 @@ class context {
     void render();
 
     /// The state every widget and screen draws into.
-    frame &frame();
+    class frame &frame();
 
     void clear_widgets();
 

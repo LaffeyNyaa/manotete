@@ -13,6 +13,7 @@
 #include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/task_pool.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/data/stale_temp_sweep.h"
 
 namespace manotete::game::net {
 /// The verdict of one cache verification, produced by a worker.
@@ -105,6 +106,13 @@ struct resource_state {
 
     [[nodiscard]] std::string cache_path(engine::core::const_byte_span hash,
                                          std::string_view rel) const;
+
+    /// The name shape a partial download leaves: a cache file's own name plus
+    /// `.part`, which is a 64-digit digest and an extension. Only a name that
+    /// ends `.part` and carries no separator beyond the one in the folder it
+    /// sits in is swept, so no cache file itself can ever match.
+    /// @return The rule for a stale partial.
+    static const data::stale_entry_rule &partial_rule();
 };
 } // namespace manotete::game::net
 

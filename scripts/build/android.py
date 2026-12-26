@@ -55,13 +55,37 @@ def copy_tree(source: pathlib.Path, target: pathlib.Path) -> None:
     shutil.copytree(source, target, dirs_exist_ok=True)
 
 
+def properties_value(path: pathlib.Path) -> str:
+    """Escape a filesystem path for a Java properties value.
+
+    The properties format treats backslash, colon and equals as syntax and a
+    line break as the end of the entry, so a checkout directory containing one
+    would silently corrupt the file; a newline cannot be escaped at all.
+    """
+    text = str(path)
+
+    if "\n" in text or "\r" in text:
+        raise SystemExit(f"error: path cannot contain a line break: {text!r}")
+
+    return (
+        text.replace("\\", "\\\\")
+        .replace(":", "\\:")
+        .replace("=", "\\=")
+        .replace(" ", "\\ ")
+    )
+
+
 def write_gradle_properties(apk: pathlib.Path, root: pathlib.Path) -> None:
     """Add the checkout-specific SDL java path to the staged gradle.properties."""
     # The committed apps/android/gradle.properties owns the shared settings and
     # staging already copied it; rewriting the whole file would shadow any edit
     # to it, so only the path that varies per machine is upserted.
     properties = apk / "gradle.properties"
-    entry = f"manoteteSdlJavaDir={(root / 'third_party' / 'sdl3' / 'android' / 'java').as_posix()}"
+
+    entry = (
+        "manoteteSdlJavaDir="
+        f"{properties_value(root / 'third_party' / 'sdl3' / 'android' / 'java')}"
+    )
 
     if properties.is_file():
         lines = properties.read_text(encoding="utf-8").splitlines()
@@ -76,7 +100,7 @@ def write_gradle_properties(apk: pathlib.Path, root: pathlib.Path) -> None:
 def write_local_properties(apk: pathlib.Path, sdk: pathlib.Path) -> None:
     """Point Gradle at the Android SDK."""
     (apk / "local.properties").write_text(
-        f"sdk.dir={sdk.as_posix()}\n", encoding="utf-8"
+        f"sdk.dir={properties_value(sdk)}\n", encoding="utf-8"
     )
 
 

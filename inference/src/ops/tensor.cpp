@@ -73,15 +73,27 @@ std::size_t arena::capacity() const { return impl_->capacity; }
 std::size_t arena::used() const { return impl_->used; }
 
 void copy(const float *src, int count, float *dst) {
+    if (count <= 0) {
+        return;
+    }
+
     std::memcpy(dst, src, static_cast<std::size_t>(count) * sizeof(float));
 }
 
 void fill(float *dst, const fill_request &request) {
+    if (request.count <= 0) {
+        return;
+    }
+
     const std::span<float> cells{dst, static_cast<std::size_t>(request.count)};
     std::ranges::fill(cells, request.value);
 }
 
 void add(const pair_inputs &inputs, int count, float *out) {
+    if (count <= 0) {
+        return;
+    }
+
     const auto size = static_cast<std::size_t>(count);
     const std::span<const float> lhs{inputs.a, size};
     const std::span<const float> rhs{inputs.b, size};
@@ -91,6 +103,10 @@ void add(const pair_inputs &inputs, int count, float *out) {
 }
 
 void mul(const pair_inputs &inputs, int count, float *out) {
+    if (count <= 0) {
+        return;
+    }
+
     const auto size = static_cast<std::size_t>(count);
     const std::span<const float> lhs{inputs.a, size};
     const std::span<const float> rhs{inputs.b, size};
@@ -100,6 +116,10 @@ void mul(const pair_inputs &inputs, int count, float *out) {
 }
 
 void silu(const float *x, int count, float *out) {
+    if (count <= 0) {
+        return;
+    }
+
     const std::span<const float> source{x, static_cast<std::size_t>(count)};
     const std::span<float> result{out, static_cast<std::size_t>(count)};
 
@@ -109,6 +129,10 @@ void silu(const float *x, int count, float *out) {
 }
 
 void sigmoid(const float *x, int count, float *out) {
+    if (count <= 0) {
+        return;
+    }
+
     const std::span<const float> source{x, static_cast<std::size_t>(count)};
     const std::span<float> result{out, static_cast<std::size_t>(count)};
 
@@ -118,6 +142,10 @@ void sigmoid(const float *x, int count, float *out) {
 }
 
 void swiglu(const swiglu_inputs &inputs, int count, float *out) {
+    if (count <= 0) {
+        return;
+    }
+
     const auto size = static_cast<std::size_t>(count);
     const std::span<const float> gate{inputs.gate, size};
     const std::span<const float> up{inputs.up, size};
@@ -152,6 +180,10 @@ void softmax(float *x, int count) {
 
 void rms_norm(const rms_norm_inputs &inputs, const norm_shape &shape,
               float *out) {
+    if (shape.dim <= 0 || shape.rows <= 0) {
+        return;
+    }
+
     const auto dim = static_cast<std::size_t>(shape.dim);
     const auto rows = static_cast<std::size_t>(shape.rows);
     const std::span<const float> source{inputs.x, rows * dim};
@@ -180,6 +212,10 @@ void rms_norm(const rms_norm_inputs &inputs, const norm_shape &shape,
 
 void layer_norm(const layer_norm_inputs &inputs, const norm_shape &shape,
                 float *out) {
+    if (shape.dim <= 0 || shape.rows <= 0) {
+        return;
+    }
+
     const auto dim = static_cast<std::size_t>(shape.dim);
     const auto rows = static_cast<std::size_t>(shape.rows);
     const std::span<const float> source{inputs.x, rows * dim};
@@ -230,6 +266,10 @@ void layer_norm(const layer_norm_inputs &inputs, const norm_shape &shape,
 }
 
 void split_heads(const float *src, const head_layout &layout, float *dst) {
+    if (layout.n_head <= 0 || layout.seq <= 0 || layout.head_dim <= 0) {
+        return;
+    }
+
     const int hidden = layout.n_head * layout.head_dim;
 
     for (int h = 0; h < layout.n_head; ++h) {
@@ -255,6 +295,10 @@ void split_heads(const float *src, const head_layout &layout, float *dst) {
 }
 
 void merge_heads(const float *src, const head_layout &layout, float *dst) {
+    if (layout.n_head <= 0 || layout.seq <= 0 || layout.head_dim <= 0) {
+        return;
+    }
+
     const int hidden = layout.n_head * layout.head_dim;
 
     for (int h = 0; h < layout.n_head; ++h) {

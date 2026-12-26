@@ -101,10 +101,10 @@ struct package_importer::impl {
     commit_staged_entity(const commit_dirs &dirs, const staging_plan &plan,
                          const std::vector<std::vector<std::uint8_t>> &written);
 
-    static void rewrite_field(json &container, std::string_view key,
+    static bool rewrite_field(json &container, std::string_view key,
                               const path_prefix_pair &prefixes);
 
-    static void rewrite_list_field(json &document, const list_retarget &target,
+    static bool rewrite_list_field(json &document, const list_retarget &target,
                                    const path_prefix_pair &prefixes);
 
     static bool rewrite_entity_document(json &document, package_kind kind,
@@ -309,30 +309,47 @@ bool package_importer::impl::commit_staged_entity(
     });
 }
 
-void package_importer::impl::rewrite_field(json &container,
+bool package_importer::impl::rewrite_field(json &container,
                                            std::string_view key,
                                            const path_prefix_pair &prefixes) {
     const auto found = container.find(key);
 
-    if (found != container.end() && found->is_string()) {
-        *found = rewrite_path_prefix(found->get<std::string>(), prefixes);
+    if (found == container.end() || !found->is_string()) {
+        return true;
     }
+
+    const std::string rewritten =
+        rewrite_path_prefix(found->get<std::string>(), prefixes);
+
+    // A field the package never staged under its own root either points
+    // outside the library or names a file the package does not carry; letting
+    // it through would publish whatever the path resolves to on this machine.
+    if (!rewritten.empty() &&
+        !package_detail::is_entity_asset(rewritten, std::string(prefixes.to))) {
+        return false;
+    }
+
+    *found = rewritten;
+    return true;
 }
 
-void package_importer::impl::rewrite_list_field(
+bool package_importer::impl::rewrite_list_field(
     json &document, const list_retarget &target,
     const path_prefix_pair &prefixes) {
     const auto list = document.find(target.list_key);
 
     if (list == document.end() || !list->is_array()) {
-        return;
+        return true;
     }
 
     for (json &item : *list) {
-        if (item.is_object()) {
-            rewrite_field(item, target.field_key, prefixes);
+        if (item.is_object() &&
+            !rewrite_field(item, target.field_key, prefixes)) {
+            return false;
         }
     }
+
+    return true;
 }
 
 bool package_importer::impl::rewrite_entity_document(
@@ -346,27 +363,31 @@ bool package_importer::impl::rewrite_entity_document(
     document.update({{"name", destination}});
 
     if (kind == package_kind::Character) {
-        rewrite_field(document, "voice", prefixes);
+        if (!rewrite_field(document, "voice", prefixes)) {
+            return false;
+        }
 
-        rewrite_list_field(document,
-                           {.list_key = "expressions", .field_key = "sprite"},
-                           prefixes);
+        if (!rewrite_list_field(
+                document, {.list_key = "expressions", .field_key = "sprite"},
+                prefixes)) {
+            return false;
+        }
 
-        rewrite_list_field(
+        return rewrite_list_field(
             document, {.list_key = "presets", .field_key = "voice"}, prefixes);
-
-        return true;
     }
 
-    rewrite_field(document, "thumbnail", prefixes);
+    if (!rewrite_field(document, "thumbnail", prefixes)) {
+        return false;
+    }
 
-    rewrite_list_field(document, {.list_key = "scenes", .field_key = "image"},
-                       prefixes);
+    if (!rewrite_list_field(
+            document, {.list_key = "scenes", .field_key = "image"}, prefixes)) {
+        return false;
+    }
 
-    rewrite_list_field(document, {.list_key = "musics", .field_key = "rel"},
-                       prefixes);
-
-    return true;
+    return rewrite_list_field(
+        document, {.list_key = "musics", .field_key = "rel"}, prefixes);
 }
 
 bool package_importer::impl::stage_asset_plan(

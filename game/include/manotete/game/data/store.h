@@ -110,7 +110,11 @@ class store {
     /// Character folders that the load renamed to their display names.
     [[nodiscard]] const startup_renames &load_renames() const;
 
-    /// Resolves a relative asset path under the user directory.
+    /// Resolves a relative asset path under the user directory. Asset fields
+    /// come from documents a package may have authored, so a path that leaves
+    /// the library resolves to nothing rather than to a file outside it.
+    /// @return Empty when \p relative is not a safe relative path.
+    /// @throws std::bad_alloc when allocating the path.
     [[nodiscard]] std::string path(const std::string &relative) const;
 
     [[nodiscard]] std::string character_dir(const character &character) const;

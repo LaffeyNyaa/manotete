@@ -128,3 +128,14 @@ TEST_CASE("names fold and packages resolve names", "[data][names][package]") {
                 message_named(i18n_keys::packageErrorName, "CON"));
     }
 }
+
+TEST_CASE("only a bare id is joined into a library path", "[data][names]") {
+    for (const std::string_view id :
+         {"", ".", "..", "a/b", "a\\b", "../a", "/abs", "a/../b"}) {
+        REQUIRE_FALSE(id_usable(id));
+    }
+
+    for (const std::string_view id : {"aki", "中文 id", "map-7", "a.b"}) {
+        REQUIRE(id_usable(id));
+    }
+}

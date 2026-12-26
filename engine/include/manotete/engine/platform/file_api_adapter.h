@@ -75,6 +75,13 @@ class file_api_adapter {
 
     /// @return True when both slices match without case.
     static bool equals_ignore_case(const case_fold_pair &input);
+
+  private:
+    /// @return True when `path` itself is a symbolic link, or a Windows
+    /// junction or other reparse point, which SDL's file API would follow out
+    /// of the directory the game meant to write into.
+    /// @throws std::bad_alloc when a path allocates.
+    static bool target_is_link(const std::string &path);
 };
 } // namespace manotete::engine::platform::file::detail
 
