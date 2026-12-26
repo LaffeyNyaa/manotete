@@ -15,9 +15,8 @@
 
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_pcm.h"
+#include "manotete/engine/media/mp3_decoder.h"
 #include "manotete/engine/platform/file.h"
-
-#include "mp3_decoder.h"
 
 namespace manotete::engine::media {
 namespace {

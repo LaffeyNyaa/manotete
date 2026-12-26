@@ -1,4 +1,4 @@
-#include "script_list_page.h"
+#include "manotete/game/ui/script_list_page.h"
 
 #include <array>
 #include <cstddef>

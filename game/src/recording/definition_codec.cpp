@@ -1,4 +1,4 @@
-#include "definition_codec.h"
+#include "manotete/game/recording/definition_codec.h"
 
 #include <string>
 #include <string_view>

@@ -1,4 +1,4 @@
-#include "play_option_rows.h"
+#include "manotete/game/ui/play_option_rows.h"
 
 #include <algorithm>
 #include <cstddef>

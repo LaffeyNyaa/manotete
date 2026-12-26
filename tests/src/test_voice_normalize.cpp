@@ -6,8 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/engine/media/audio_normalize.h"
-
-#include "test_voice_normalize_internal_types.h"
+#include "manotete/tests/test_voice_normalize_internal_types.h"
 
 namespace {
 using namespace manotete::tests::detail;

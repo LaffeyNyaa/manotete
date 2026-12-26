@@ -17,8 +17,7 @@
 
 #include "manotete/inference/model/gguf.h"
 #include "manotete/inference/text/tokenizer_state.h"
-
-#include "vocab_state_internal_types.h"
+#include "manotete/inference/text/vocab_state_internal_types.h"
 
 namespace manotete::inference::text {
 namespace {

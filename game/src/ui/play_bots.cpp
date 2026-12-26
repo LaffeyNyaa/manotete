@@ -17,6 +17,7 @@
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/play/room_driver.h"
+#include "manotete/game/ui/bots_stats_caption.h"
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/play_bots_layout.h"
@@ -24,8 +25,6 @@
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
-
-#include "bots_stats_caption.h"
 
 namespace manotete::game::ui {
 namespace {

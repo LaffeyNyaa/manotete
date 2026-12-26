@@ -21,11 +21,10 @@
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/recording/asset_copy_builder.h"
+#include "manotete/game/recording/asset_index.h"
 #include "manotete/game/recording/definition.h"
 #include "manotete/game/recording/paths.h"
-
-#include "asset_copy_builder.h"
-#include "asset_index.h"
 
 namespace manotete::game::recording::recorder_detail {
 namespace {

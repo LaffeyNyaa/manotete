@@ -10,12 +10,11 @@
 #include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_edit_panel_sync.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_voice_panel.h"
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "script_edit_panel_sync.h"
 
 namespace manotete::game::ui::script_edit {
 namespace {

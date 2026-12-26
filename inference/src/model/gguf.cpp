@@ -11,9 +11,8 @@
 #include <string_view>
 #include <vector>
 
+#include "manotete/inference/model/gguf_internal_types.h"
 #include "manotete/inference/model/gguf_state.h"
-
-#include "gguf_internal_types.h"
 
 namespace manotete::inference::model {
 namespace {

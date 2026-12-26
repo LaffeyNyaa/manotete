@@ -5,8 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/engine/online/sse.h"
-
-#include "test_sse_internal_types.h"
+#include "manotete/tests/test_sse_internal_types.h"
 
 namespace {
 using namespace manotete::tests::detail;

@@ -16,10 +16,9 @@
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_editor_host.h"
+#include "manotete/game/ui/script_list_modals_internal_types.h"
+#include "manotete/game/ui/script_name_dialog.h"
 #include "manotete/game/ui/state.h"
-
-#include "script_list_modals_internal_types.h"
-#include "script_name_dialog.h"
 
 namespace manotete::game::ui::script_list {
 void script_list_modals_helpers::request_create(script_state &state) {

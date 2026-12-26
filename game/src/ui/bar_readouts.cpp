@@ -1,4 +1,4 @@
-#include "bar_readouts.h"
+#include "manotete/game/ui/bar_readouts.h"
 
 #include <cstdint>
 #include <string>

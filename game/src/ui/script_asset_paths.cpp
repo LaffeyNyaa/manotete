@@ -1,4 +1,4 @@
-#include "script_asset_paths.h"
+#include "manotete/game/ui/script_asset_paths.h"
 
 #include <algorithm>
 #include <cstddef>

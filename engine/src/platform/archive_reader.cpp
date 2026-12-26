@@ -12,10 +12,9 @@
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/platform/archive.h"
 #include "manotete/engine/platform/archive_format.h"
+#include "manotete/engine/platform/raw_zlib.h"
+#include "manotete/engine/platform/zip_container_reader.h"
 #include "manotete/engine/platform/zip_reader.h"
-
-#include "raw_zlib.h"
-#include "zip_container_reader.h"
 
 namespace manotete::engine::platform::archive::detail {
 namespace {

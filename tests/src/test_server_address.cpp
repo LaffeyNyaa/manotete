@@ -7,8 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/game/net/server_address.h"
-
-#include "test_server_address_internal_types.h"
+#include "manotete/tests/test_server_address_internal_types.h"
 
 namespace {
 using namespace manotete::tests::detail;

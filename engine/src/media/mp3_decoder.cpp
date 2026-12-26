@@ -1,4 +1,4 @@
-#include "mp3_decoder.h"
+#include "manotete/engine/media/mp3_decoder.h"
 
 #include <cstddef>
 #include <cstdint>

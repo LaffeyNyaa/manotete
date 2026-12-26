@@ -1,6 +1,5 @@
 #include "manotete/inference/gpu/backend.h"
-
-#include "gl_backend.h"
+#include "manotete/inference/gpu/gl_backend.h"
 
 namespace manotete::inference::gpu {
 constexpr backend backend_ops = {

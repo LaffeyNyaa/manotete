@@ -1,4 +1,4 @@
-#include "scene_entry_parser.h"
+#include "manotete/game/data/scene_entry_parser.h"
 
 #include <cstddef>
 #include <string>

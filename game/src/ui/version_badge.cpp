@@ -1,4 +1,4 @@
-#include "version_badge.h"
+#include "manotete/game/ui/version_badge.h"
 
 #include <cstdint>
 #include <memory>

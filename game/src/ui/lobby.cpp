@@ -9,13 +9,12 @@
 #include "manotete/game/net/session.h"
 #include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/lobby_host.h"
+#include "manotete/game/ui/lobby_internal_types.h"
+#include "manotete/game/ui/lobby_join_panel.h"
 #include "manotete/game/ui/lobby_list.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
-
-#include "lobby_internal_types.h"
-#include "lobby_join_panel.h"
 
 namespace manotete::game::ui {
 namespace {

@@ -14,11 +14,10 @@
 #include "manotete/game/ui/script_edit_dialogue.h"
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_edit_stage_draw.h"
+#include "manotete/game/ui/script_edit_stage_flow.h"
+#include "manotete/game/ui/script_edit_stage_internal_types.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "script_edit_stage_flow.h"
-#include "script_edit_stage_internal_types.h"
 
 namespace manotete::game::ui::script_edit {
 namespace {

@@ -1,4 +1,4 @@
-#include "recording_list_column.h"
+#include "manotete/game/ui/recording_list_column.h"
 
 #include <array>
 #include <cstddef>

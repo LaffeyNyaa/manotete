@@ -5,9 +5,8 @@
 #include "manotete/engine/platform/archive_format.h"
 #include "manotete/engine/platform/failure_queue.h"
 #include "manotete/engine/platform/file.h"
+#include "manotete/engine/platform/zip_container_writer.h"
 #include "manotete/engine/platform/zip_writer.h"
-
-#include "zip_container_writer.h"
 
 namespace manotete::engine::platform::archive::detail {
 bool zip_writer::write_zip(const std::string &path,

@@ -17,10 +17,9 @@
 #include "manotete/game/recording/definition.h"
 #include "manotete/game/recording/event.h"
 #include "manotete/game/recording/playback_output.h"
+#include "manotete/game/recording/playback_timeline_internal_types.h"
 #include "manotete/game/recording/replay_state.h"
 #include "manotete/game/recording/voice_clip_cache.h"
-
-#include "playback_timeline_internal_types.h"
 
 namespace manotete::game::recording::playback_detail {
 namespace {

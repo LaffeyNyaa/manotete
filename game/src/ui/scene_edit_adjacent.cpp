@@ -25,11 +25,10 @@
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/scene_adjacency.h"
+#include "manotete/game/ui/scene_adjacent_panel.h"
 #include "manotete/game/ui/scene_edit_form.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
-
-#include "scene_adjacent_panel.h"
 
 namespace manotete::game::ui {
 using detail::scene_adjacent_panel;

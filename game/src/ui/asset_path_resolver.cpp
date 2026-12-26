@@ -1,4 +1,4 @@
-#include "asset_path_resolver.h"
+#include "manotete/game/ui/asset_path_resolver.h"
 
 #include <string>
 #include <string_view>

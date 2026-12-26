@@ -12,10 +12,9 @@
 #include <vector>
 
 #include "manotete/engine/core/utf8.h"
+#include "manotete/game/net/bot_brain_internal_types.h"
 #include "manotete/game/net/bot_brain_tone.h"
 #include "manotete/game/net/protocol_core.h"
-
-#include "bot_brain_internal_types.h"
 
 namespace manotete::game::net {
 namespace {

@@ -11,11 +11,10 @@
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_codec.h"
 #include "manotete/engine/media/audio_format.h"
+#include "manotete/engine/media/ogg_encoder.h"
+#include "manotete/engine/media/ogg_reader.h"
+#include "manotete/engine/media/ogg_stream.h"
 #include "manotete/engine/platform/file.h"
-
-#include "ogg_encoder.h"
-#include "ogg_reader.h"
-#include "ogg_stream.h"
 
 namespace manotete::engine::media {
 stereo_clip audio::decode_ogg_stereo(const std::string &path, int sample_rate) {

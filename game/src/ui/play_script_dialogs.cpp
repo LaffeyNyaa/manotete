@@ -12,12 +12,11 @@
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/play_script_panel_gate.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/script_add_dialog.h"
 #include "manotete/game/ui/state.h"
-
-#include "play_script_panel_gate.h"
-#include "script_add_dialog.h"
 
 namespace manotete::game::ui {
 namespace {

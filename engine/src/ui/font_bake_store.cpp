@@ -1,4 +1,4 @@
-#include "font_bake_store.h"
+#include "manotete/engine/ui/font_bake_store.h"
 
 #include <algorithm>
 #include <bit>
@@ -18,8 +18,7 @@
 
 #include "manotete/engine/platform/file.h"
 #include "manotete/engine/platform/paths.h"
-
-#include "font_bake_store_internal_types.h"
+#include "manotete/engine/ui/font_bake_store_internal_types.h"
 
 namespace manotete::engine::ui::detail {
 namespace {

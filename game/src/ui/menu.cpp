@@ -7,11 +7,10 @@
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/core/game.h"
+#include "manotete/game/ui/menu_internal_types.h"
+#include "manotete/game/ui/menu_page.h"
 #include "manotete/game/ui/screen_host.h"
-
-#include "menu_internal_types.h"
-#include "menu_page.h"
-#include "version_badge.h"
+#include "manotete/game/ui/version_badge.h"
 
 namespace manotete::game::ui {
 namespace {

@@ -1,4 +1,4 @@
-#include "character_edit_terms_modal.h"
+#include "manotete/game/ui/character_edit_terms_modal.h"
 
 #include <string_view>
 

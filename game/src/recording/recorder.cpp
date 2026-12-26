@@ -35,9 +35,8 @@
 #include "manotete/game/recording/manifest.h"
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recorder_assets.h"
+#include "manotete/game/recording/recorder_internal_types.h"
 #include "manotete/game/recording/recording_text.h"
-
-#include "recorder_internal_types.h"
 
 namespace manotete::game::recording {
 namespace {

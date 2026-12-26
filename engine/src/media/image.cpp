@@ -24,9 +24,8 @@
 #include "manotete/engine/core/bytes.h"
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/engine/media/image_resizer.h"
 #include "manotete/engine/platform/file.h"
-
-#include "image_resizer.h"
 
 namespace manotete::engine::media {
 namespace {

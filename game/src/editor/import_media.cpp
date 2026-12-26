@@ -6,9 +6,8 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/editor/editor.h"
+#include "manotete/game/editor/import_conversion.h"
 #include "manotete/game/editor/import_internal.h"
-
-#include "import_conversion.h"
 
 namespace manotete::game::editor {
 std::string random_music_id() {

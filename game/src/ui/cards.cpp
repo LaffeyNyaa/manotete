@@ -8,11 +8,10 @@
 #include <vector>
 
 #include "manotete/engine/ui/types.h"
+#include "manotete/game/ui/card_grid_drawer.h"
 #include "manotete/game/ui/cards_types.h"
 #include "manotete/game/ui/drag_list.h"
 #include "manotete/game/ui/state.h"
-
-#include "card_grid_drawer.h"
 
 namespace manotete::game::ui {
 bool message_modal_closed(const fade &modal) { return modal.released(); }

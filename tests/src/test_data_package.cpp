@@ -9,11 +9,10 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/package.h"
 #include "manotete/game/data/rename.h"
+#include "manotete/tests/test_data_package_internal_types.h"
 #include "manotete/tests/test_files.h"
 #include "manotete/tests/test_i18n.h"
 #include "manotete/tests/test_temp_dir.h"
-
-#include "test_data_package_internal_types.h"
 
 namespace {
 using namespace manotete::tests::detail;

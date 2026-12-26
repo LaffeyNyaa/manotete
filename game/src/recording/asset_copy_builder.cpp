@@ -1,4 +1,4 @@
-#include "asset_copy_builder.h"
+#include "manotete/game/recording/asset_copy_builder.h"
 
 #include <filesystem>
 #include <string>
@@ -12,8 +12,7 @@
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
-
-#include "asset_index.h"
+#include "manotete/game/recording/asset_index.h"
 
 namespace manotete::game::recording::recorder_detail {
 namespace {

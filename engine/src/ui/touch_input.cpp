@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "gesture_tracker.h"
+#include "manotete/engine/ui/gesture_tracker.h"
 
 namespace manotete::engine::ui::touch_detail {
 void state::begin_frame(std::uint64_t now_ms, touch_gesture &output) {

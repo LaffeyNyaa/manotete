@@ -6,9 +6,8 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/screens.h"
+#include "manotete/game/ui/settings_page.h"
 #include "manotete/game/ui/state_settings.h"
-
-#include "settings_page.h"
 
 namespace manotete::game::ui {
 namespace {

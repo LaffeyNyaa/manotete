@@ -13,12 +13,11 @@
 #include "manotete/game/play/room_driver.h"
 #include "manotete/game/play/rules.h"
 #include "manotete/game/ui/input_block.h"
+#include "manotete/game/ui/play_navigation.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
-
-#include "play_navigation.h"
 
 namespace manotete::game::ui {
 namespace {

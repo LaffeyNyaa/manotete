@@ -15,11 +15,10 @@
 #include "manotete/game/ui/script_edit_chrome.h"
 #include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/script_editor_host.h"
+#include "manotete/game/ui/script_voice_panel_internal_types.h"
+#include "manotete/game/ui/script_voice_panel_view.h"
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "script_voice_panel_internal_types.h"
-#include "script_voice_panel_view.h"
 
 namespace manotete::game::ui {
 void script_work_host::draw_right_column(frame &frame, script_state &state,

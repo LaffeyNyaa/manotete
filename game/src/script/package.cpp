@@ -18,8 +18,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/script/package_parts.h"
-
-#include "package_tree.h"
+#include "manotete/game/script/package_tree.h"
 
 namespace manotete::game::script {
 namespace {

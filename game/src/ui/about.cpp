@@ -6,11 +6,10 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/game/core/game.h"
+#include "manotete/game/ui/about_page.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "about_page.h"
 
 namespace manotete::game::ui {
 namespace {

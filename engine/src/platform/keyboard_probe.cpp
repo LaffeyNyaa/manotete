@@ -1,4 +1,4 @@
-#include "keyboard_probe.h"
+#include "manotete/engine/platform/keyboard_probe.h"
 
 #include <cstdint>
 #include <memory>
@@ -10,7 +10,7 @@
 #include <jni.h>
 #endif
 
-#include "keyboard_internal_types.h"
+#include "manotete/engine/platform/keyboard_internal_types.h"
 
 namespace manotete::engine::platform::detail {
 namespace {

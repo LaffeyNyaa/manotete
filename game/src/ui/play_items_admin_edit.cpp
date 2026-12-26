@@ -22,11 +22,10 @@
 #include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/play_items_admin.h"
+#include "manotete/game/ui/play_items_admin_edit_internal_types.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
-
-#include "play_items_admin_edit_internal_types.h"
 
 namespace manotete::game::ui {
 namespace {

@@ -11,8 +11,7 @@
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/play/room_history_internal.h"
-
-#include "room_history_panel.h"
+#include "manotete/game/play/room_history_panel.h"
 
 namespace manotete::game::play {
 using detail::room_history_panel;

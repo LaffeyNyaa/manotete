@@ -19,13 +19,12 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
+#include "manotete/game/ui/dropdown_detail.h"
 #include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/form_types.h"
 #include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
-
-#include "dropdown_detail.h"
 
 namespace manotete::game::ui {
 namespace {

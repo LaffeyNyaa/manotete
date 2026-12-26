@@ -1,4 +1,4 @@
-#include "bot_item_outcome.h"
+#include "manotete/game/net/bot_item_outcome.h"
 
 #include <algorithm>
 #include <cstdint>

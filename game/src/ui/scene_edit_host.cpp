@@ -11,10 +11,9 @@
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/scene_edit_adjacent.h"
+#include "manotete/game/ui/scene_edit_layout.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
-
-#include "scene_edit_layout.h"
 
 namespace manotete::game::ui {
 void ui::editor_host::draw_scene_edit() const {

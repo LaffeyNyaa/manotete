@@ -11,12 +11,11 @@
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_edit_stage_draw_internal_types.h"
 #include "manotete/game/ui/script_editor_host.h"
+#include "manotete/game/ui/script_stage_actor_sync.h"
 #include "manotete/game/ui/stage_sprite_layout.h"
 #include "manotete/game/ui/state.h"
-
-#include "script_edit_stage_draw_internal_types.h"
-#include "script_stage_actor_sync.h"
 
 namespace manotete::game::ui {
 void script_editor_host::draw_stage_background(engine::ui::frame &frame,

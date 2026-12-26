@@ -10,9 +10,9 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/online/online_providers.h"
 #include "manotete/engine/platform/file.h"
+#include "manotete/game/core/settings_defaults.h"
 
 #include "locales_embedded.h"
-#include "settings_defaults.h"
 
 namespace manotete::game::core {
 namespace {

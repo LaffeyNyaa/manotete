@@ -29,8 +29,7 @@
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
-
-#include "file_api_adapter.h"
+#include "manotete/engine/platform/file_api_adapter.h"
 
 namespace manotete::engine::platform::file {
 namespace {

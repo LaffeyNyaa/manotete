@@ -3,8 +3,8 @@
 #include <string>
 #include <string_view>
 
-#include "document_format.h"
-#include "embedded_documents.h"
+#include "manotete/game/about/document_format.h"
+#include "manotete/game/about/embedded_documents.h"
 
 namespace manotete::game::about {
 std::string format_license(std::string_view text) {

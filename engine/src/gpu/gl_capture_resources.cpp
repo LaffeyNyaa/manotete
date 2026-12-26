@@ -1,4 +1,4 @@
-#include "gl_capture_resources.h"
+#include "manotete/engine/gpu/gl_capture_resources.h"
 
 #include <cstdint>
 

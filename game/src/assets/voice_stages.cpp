@@ -1,4 +1,4 @@
-#include "voice_stages.h"
+#include "manotete/game/assets/voice_stages.h"
 
 #include <algorithm>
 #include <cstdint>

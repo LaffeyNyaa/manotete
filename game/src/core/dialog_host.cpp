@@ -15,6 +15,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/failure_queue.h"
 #include "manotete/engine/platform/file.h"
+#include "manotete/game/core/dialog_host_internal_types.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/package_flow.h"
 #include "manotete/game/core/recording_flow.h"
@@ -23,8 +24,6 @@
 #include "manotete/game/play/room_driver.h"
 #include "manotete/game/recording/library.h"
 #include "manotete/game/ui/state.h"
-
-#include "dialog_host_internal_types.h"
 
 namespace manotete::game::core {
 namespace {

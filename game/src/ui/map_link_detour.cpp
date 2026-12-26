@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <vector>
 
-#include "link_detour.h"
+#include "manotete/game/ui/link_detour.h"
 
 namespace manotete::game::ui {
 void map_link_detour_helpers::avoid_link_cards(

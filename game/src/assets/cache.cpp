@@ -23,8 +23,7 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/image.h"
-
-#include "cache_internal_types.h"
+#include "manotete/game/assets/cache_internal_types.h"
 
 namespace manotete::game::assets {
 namespace {

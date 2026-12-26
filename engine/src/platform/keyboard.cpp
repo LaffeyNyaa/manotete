@@ -2,7 +2,7 @@
 
 #include <SDL3/SDL.h>
 
-#include "keyboard_probe.h"
+#include "manotete/engine/platform/keyboard_probe.h"
 
 namespace manotete::engine::platform {
 int keyboard::on_screen_keyboard_height() {

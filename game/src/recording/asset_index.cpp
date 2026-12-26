@@ -1,4 +1,4 @@
-#include "asset_index.h"
+#include "manotete/game/recording/asset_index.h"
 
 #include <string>
 #include <utility>

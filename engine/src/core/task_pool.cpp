@@ -13,9 +13,8 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/core/task_pool_internal_types.h"
 #include "manotete/engine/i18n/locale.h"
-
-#include "task_pool_internal_types.h"
 
 namespace manotete::engine::core {
 struct task_pool::impl {

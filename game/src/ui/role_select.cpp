@@ -7,13 +7,12 @@
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/rules.h"
 #include "manotete/game/ui/lobby_host.h"
+#include "manotete/game/ui/role_select_internal_types.h"
+#include "manotete/game/ui/role_select_page.h"
 #include "manotete/game/ui/room_count.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
-
-#include "role_select_internal_types.h"
-#include "role_select_page.h"
 
 namespace manotete::game::ui {
 namespace {

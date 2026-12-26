@@ -14,9 +14,8 @@
 #include "manotete/game/data/model_json.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/data/script_json.h"
+#include "manotete/game/script/package_json_reader.h"
 #include "manotete/game/script/package_parts.h"
-
-#include "package_json_reader.h"
 
 namespace manotete::game::script {
 namespace {

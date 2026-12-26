@@ -37,8 +37,7 @@
 #include "manotete/game/net/script_host.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
-
-#include "snapshot_job_runner.h"
+#include "manotete/game/net/snapshot_job_runner.h"
 
 namespace manotete::game::net {
 namespace {

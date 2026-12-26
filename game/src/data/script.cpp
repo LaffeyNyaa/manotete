@@ -10,8 +10,7 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/data/model.h"
-
-#include "script_asset_collector.h"
+#include "manotete/game/data/script_asset_collector.h"
 
 namespace manotete::game::data {
 int script_document::scene_add(std::string scene_name,

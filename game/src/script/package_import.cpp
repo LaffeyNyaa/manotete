@@ -12,10 +12,9 @@
 #include "manotete/game/data/script_snapshot.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/script/package.h"
+#include "manotete/game/script/package_import_internal_types.h"
+#include "manotete/game/script/package_import_io.h"
 #include "manotete/game/script/package_parts.h"
-
-#include "package_import_internal_types.h"
-#include "package_import_io.h"
 
 namespace manotete::game::script {
 namespace {

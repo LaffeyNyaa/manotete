@@ -21,7 +21,7 @@ using manotete::game::play::player;
 using manotete::game::play::room;
 using manotete::tests::message_named;
 
-#include "test_room_notices_internal_types.h"
+#include "manotete/tests/test_room_notices_internal_types.h"
 
 namespace {
 using namespace manotete::tests::detail;

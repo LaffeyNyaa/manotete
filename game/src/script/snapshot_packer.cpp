@@ -1,4 +1,4 @@
-#include "snapshot_packer.h"
+#include "manotete/game/script/snapshot_packer.h"
 
 #include <algorithm>
 #include <cstddef>

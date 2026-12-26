@@ -12,12 +12,11 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/new_game_map_panel_internal_types.h"
 #include "manotete/game/ui/new_game_metrics.h"
 #include "manotete/game/ui/screen_assets.h"
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/screens.h"
-
-#include "new_game_map_panel_internal_types.h"
 
 namespace manotete::game::ui {
 namespace {

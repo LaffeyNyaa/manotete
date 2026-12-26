@@ -1,4 +1,4 @@
-#include "script_voice_panel_view.h"
+#include "manotete/game/ui/script_voice_panel_view.h"
 
 #include <algorithm>
 #include <cstddef>

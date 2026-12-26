@@ -1,4 +1,4 @@
-#include "map_edit_meta_fields.h"
+#include "manotete/game/ui/map_edit_meta_fields.h"
 
 #include <algorithm>
 #include <cstddef>

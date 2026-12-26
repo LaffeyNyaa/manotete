@@ -1,4 +1,4 @@
-#include "script_export_option_labels.h"
+#include "manotete/game/ui/script_export_option_labels.h"
 
 #include <algorithm>
 #include <array>

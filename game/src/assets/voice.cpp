@@ -16,8 +16,7 @@
 #include "manotete/engine/online/fishaudio.h"
 #include "manotete/game/assets/online_voice.h"
 #include "manotete/game/assets/voice_pipeline.h"
-
-#include "voice_worker_loop.h"
+#include "manotete/game/assets/voice_worker_loop.h"
 
 namespace manotete::game::assets {
 struct voice::impl {

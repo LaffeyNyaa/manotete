@@ -3,8 +3,7 @@
 #include <iterator>
 
 #include "manotete/inference/text/tokenizer_state.h"
-
-#include "unicode_data_internal_types.h"
+#include "manotete/inference/text/unicode_data_internal_types.h"
 
 namespace {
 using manotete::inference::text::unicode_pair;

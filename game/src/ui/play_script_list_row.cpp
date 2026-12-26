@@ -1,4 +1,4 @@
-#include "play_script_list_row.h"
+#include "manotete/game/ui/play_script_list_row.h"
 
 #include <algorithm>
 #include <string_view>

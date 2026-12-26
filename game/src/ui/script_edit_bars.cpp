@@ -3,12 +3,11 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/script_bar_controls.h"
 #include "manotete/game/ui/script_edit_chrome.h"
 #include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "script_bar_controls.h"
 
 namespace manotete::game::ui {
 namespace {

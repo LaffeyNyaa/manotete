@@ -6,8 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/game/play/room.h"
-
-#include "test_room_people_internal_types.h"
+#include "manotete/tests/test_room_people_internal_types.h"
 
 namespace {
 using namespace manotete::tests::detail;

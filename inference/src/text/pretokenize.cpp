@@ -5,10 +5,9 @@
 #include <string_view>
 #include <vector>
 
+#include "manotete/inference/text/chunk_list.h"
+#include "manotete/inference/text/pretokenize_internal_types.h"
 #include "manotete/inference/text/tokenizer_state.h"
-
-#include "chunk_list.h"
-#include "pretokenize_internal_types.h"
 
 namespace manotete::inference::text {
 namespace {

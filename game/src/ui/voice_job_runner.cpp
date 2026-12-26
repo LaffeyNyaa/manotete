@@ -1,4 +1,4 @@
-#include "voice_job_runner.h"
+#include "manotete/game/ui/voice_job_runner.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -17,8 +17,7 @@
 #include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/online_api_dialog_types.h"
-
-#include "voice_completion_queue.h"
+#include "manotete/game/ui/voice_completion_queue.h"
 
 namespace manotete::game::ui::detail {
 namespace {

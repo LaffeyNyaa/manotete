@@ -24,6 +24,8 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/ui/cards.h"
+#include "manotete/game/ui/character_edit_expressions_internal_types.h"
+#include "manotete/game/ui/character_edit_expressions_modal.h"
 #include "manotete/game/ui/character_edit_layout.h"
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/editor_host.h"
@@ -32,9 +34,6 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/ui/thumbnail_reveal.h"
-
-#include "character_edit_expressions_internal_types.h"
-#include "character_edit_expressions_modal.h"
 
 namespace manotete::game::ui {
 namespace {

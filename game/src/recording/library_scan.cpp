@@ -14,14 +14,13 @@
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
+#include "manotete/game/recording/library_scan_internal_types.h"
 #include "manotete/game/recording/library_worker.h"
 #include "manotete/game/recording/manifest.h"
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recorder.h"
 #include "manotete/game/recording/recorder_ops.h"
-
-#include "library_scan_internal_types.h"
-#include "recording_recovery.h"
+#include "manotete/game/recording/recording_recovery.h"
 
 namespace manotete::game::recording {
 namespace {

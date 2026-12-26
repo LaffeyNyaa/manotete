@@ -18,9 +18,8 @@
 #include "manotete/game/recording/definition.h"
 #include "manotete/game/recording/manifest.h"
 #include "manotete/game/recording/paths.h"
+#include "manotete/game/recording/playback_source_loader.h"
 #include "manotete/game/recording/replay_state.h"
-
-#include "playback_source_loader.h"
 
 namespace manotete::game::recording {
 using detail::playback_source_loader;

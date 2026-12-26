@@ -19,8 +19,7 @@
 #include "manotete/engine/core/task_pool.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
-
-#include "library_index_internal_types.h"
+#include "manotete/game/data/library_index_internal_types.h"
 
 namespace manotete::game::data {
 namespace {

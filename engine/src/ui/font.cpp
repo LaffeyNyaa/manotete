@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "font_discovery.h"
+#include "manotete/engine/ui/font_discovery.h"
 
 namespace manotete::engine::ui {
 std::string find_body_path() { return detail::font_discovery::find_body(); }

@@ -20,10 +20,9 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/lobby_host.h"
+#include "manotete/game/ui/online_config_fields_internal_types.h"
 #include "manotete/game/ui/online_config_voices.h"
 #include "manotete/game/ui/screen.h"
-
-#include "online_config_fields_internal_types.h"
 
 namespace manotete::game::ui::online_config_fields {
 namespace {

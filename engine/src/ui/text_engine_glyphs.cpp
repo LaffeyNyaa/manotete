@@ -13,11 +13,10 @@
 
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/ui/font_bake_cache.h"
+#include "manotete/engine/ui/font_bake_store.h"
+#include "manotete/engine/ui/glyph_cache.h"
 #include "manotete/engine/ui/glyph_key.h"
 #include "manotete/engine/ui/text_engine_state.h"
-
-#include "font_bake_store.h"
-#include "glyph_cache.h"
 
 namespace manotete::engine::ui::text_detail {
 namespace {

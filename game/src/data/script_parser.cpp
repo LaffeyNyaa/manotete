@@ -1,4 +1,4 @@
-#include "script_parser.h"
+#include "manotete/game/data/script_parser.h"
 
 #include <cstddef>
 #include <optional>

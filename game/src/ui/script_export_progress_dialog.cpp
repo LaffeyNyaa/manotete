@@ -1,4 +1,4 @@
-#include "script_export_progress_dialog.h"
+#include "manotete/game/ui/script_export_progress_dialog.h"
 
 #include <algorithm>
 #include <cmath>
@@ -12,9 +12,8 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_export_layout.h"
+#include "manotete/game/ui/script_export_progress_internal_types.h"
 #include "manotete/game/ui/state.h"
-
-#include "script_export_progress_internal_types.h"
 
 namespace manotete::game::ui::script_export {
 namespace {

@@ -1,4 +1,4 @@
-#include "glyph_cache.h"
+#include "manotete/engine/ui/glyph_cache.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -7,10 +7,9 @@
 #include <utility>
 #include <vector>
 
+#include "manotete/engine/ui/font_bake_store.h"
 #include "manotete/engine/ui/glyph_key.h"
 #include "manotete/engine/ui/text_atlas.h"
-
-#include "font_bake_store.h"
 
 namespace manotete::engine::ui::text_detail {
 namespace {

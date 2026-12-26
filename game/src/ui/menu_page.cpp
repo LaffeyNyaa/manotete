@@ -1,4 +1,4 @@
-#include "menu_page.h"
+#include "manotete/game/ui/menu_page.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -22,11 +22,10 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/github_icon_embedded.h"
 #include "manotete/game/ui/lobby_host.h"
+#include "manotete/game/ui/menu_internal_types.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "menu_internal_types.h"
 
 namespace manotete::game::ui {
 namespace {

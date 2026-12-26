@@ -10,9 +10,8 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/screen_assets.h"
 #include "manotete/game/ui/screen_host.h"
+#include "manotete/game/ui/script_asset_paths.h"
 #include "manotete/game/ui/script_editor_host.h"
-
-#include "script_asset_paths.h"
 
 namespace manotete::game::ui {
 namespace {

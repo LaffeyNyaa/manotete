@@ -19,9 +19,8 @@
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/server_address_dialog.h"
 #include "manotete/game/ui/state.h"
-
-#include "server_address_dialog.h"
 
 namespace manotete::game::ui {
 namespace {

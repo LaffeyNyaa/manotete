@@ -13,11 +13,10 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/script_assets.h"
 #include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_edit_preview_flow.h"
 #include "manotete/game/ui/script_edit_voice_preview.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "script_edit_preview_flow.h"
 
 namespace manotete::game::ui::script_edit {
 namespace {

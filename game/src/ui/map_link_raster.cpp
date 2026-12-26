@@ -9,9 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "manotete/game/ui/map_link_raster_internal_types.h"
 #include "manotete/game/ui/map_links.h"
-
-#include "map_link_raster_internal_types.h"
 
 namespace manotete::game::ui {
 namespace {

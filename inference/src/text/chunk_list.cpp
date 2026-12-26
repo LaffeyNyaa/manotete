@@ -1,4 +1,4 @@
-#include "chunk_list.h"
+#include "manotete/inference/text/chunk_list.h"
 
 #include <cstddef>
 #include <cstdint>

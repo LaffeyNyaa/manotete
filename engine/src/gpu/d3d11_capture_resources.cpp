@@ -1,4 +1,4 @@
-#include "d3d11_capture_resources.h"
+#include "manotete/engine/gpu/d3d11_capture_resources.h"
 
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN

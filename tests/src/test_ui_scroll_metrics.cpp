@@ -9,8 +9,7 @@
 #include "manotete/engine/ui/scroll_widget.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
-
-#include "test_ui_scroll_metrics_internal_types.h"
+#include "manotete/tests/test_ui_scroll_metrics_internal_types.h"
 
 namespace {
 using namespace manotete::tests::detail;

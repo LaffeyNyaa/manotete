@@ -17,6 +17,8 @@
 #include "manotete/game/assets/online_voice.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/bot_brain.h"
+#include "manotete/game/net/bot_item_outcome.h"
+#include "manotete/game/net/bot_reply_transcript.h"
 #include "manotete/game/net/protocol_core.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bot_ops.h"
@@ -24,9 +26,6 @@
 #include "manotete/game/net/server_bots_call.h"
 #include "manotete/game/net/server_bots_context.h"
 #include "manotete/game/net/server_bots_internal.h"
-
-#include "bot_item_outcome.h"
-#include "bot_reply_transcript.h"
 
 namespace manotete::game::net {
 namespace {

@@ -16,6 +16,8 @@
 #include "manotete/engine/core/sha256.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/net/bot_character_parser.h"
+#include "manotete/game/net/bot_publish_hasher.h"
 #include "manotete/game/net/character_json.h"
 #include "manotete/game/net/local_offer.h"
 #include "manotete/game/net/resource_manifest.h"
@@ -24,9 +26,6 @@
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_internal.h"
 #include "manotete/game/net/server_internal.h"
-
-#include "bot_character_parser.h"
-#include "bot_publish_hasher.h"
 
 namespace manotete::game::net {
 bool server_state::catalog_rel_available(std::uint32_t owner,

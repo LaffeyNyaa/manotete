@@ -1,4 +1,4 @@
-#include "server_list_page.h"
+#include "manotete/game/ui/server_list_page.h"
 
 #include <algorithm>
 #include <array>
@@ -18,9 +18,8 @@
 #include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/server_rows.h"
 #include "manotete/game/ui/state.h"
-
-#include "server_rows.h"
 
 namespace manotete::game::ui::detail {
 namespace {

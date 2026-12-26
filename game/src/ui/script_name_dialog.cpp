@@ -1,4 +1,4 @@
-#include "script_name_dialog.h"
+#include "manotete/game/ui/script_name_dialog.h"
 
 #include <algorithm>
 #include <cstddef>

@@ -9,9 +9,8 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/data/store.h"
-
-#include "room_snapshot_internal_types.h"
-#include "snapshot_packer.h"
+#include "manotete/game/script/room_snapshot_internal_types.h"
+#include "manotete/game/script/snapshot_packer.h"
 
 namespace manotete::game::script {
 namespace {

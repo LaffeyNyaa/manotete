@@ -1,4 +1,4 @@
-#include "script_file_collector.h"
+#include "manotete/game/net/script_file_collector.h"
 
 #include <string>
 #include <string_view>

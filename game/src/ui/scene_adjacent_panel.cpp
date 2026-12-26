@@ -1,4 +1,4 @@
-#include "scene_adjacent_panel.h"
+#include "manotete/game/ui/scene_adjacent_panel.h"
 
 #include <algorithm>
 #include <cstddef>

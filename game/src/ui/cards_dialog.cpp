@@ -6,11 +6,10 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
+#include "manotete/game/ui/card_dialog_drawer.h"
 #include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/cards_types.h"
 #include "manotete/game/ui/screen_host.h"
-
-#include "card_dialog_drawer.h"
 
 namespace manotete::game::ui {
 card_dialog_action cards_helpers::draw_delete_modal(frame &frame, float opacity,

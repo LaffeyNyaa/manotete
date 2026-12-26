@@ -11,8 +11,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/audio_normalize.h"
 #include "manotete/game/assets/online_voice.h"
-
-#include "voice_stages.h"
+#include "manotete/game/assets/voice_stages.h"
 
 namespace manotete::game::assets::voice_detail {
 void voice_pipeline::record_failure(voice_runtime &runtime,

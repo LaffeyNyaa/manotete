@@ -6,8 +6,7 @@
 
 #include "manotete/game/data/model.h"
 #include "manotete/game/ui/map_links.h"
-
-#include "test_map_links_internal_types.h"
+#include "manotete/tests/test_map_links_internal_types.h"
 
 namespace {
 using namespace manotete::tests::detail;

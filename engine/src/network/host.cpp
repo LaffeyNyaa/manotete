@@ -16,7 +16,7 @@
 
 #include <enet/enet.h>
 
-#include "host_internal_types.h"
+#include "manotete/engine/network/host_internal_types.h"
 
 namespace manotete::engine::network {
 namespace {

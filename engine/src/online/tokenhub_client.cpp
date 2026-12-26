@@ -20,8 +20,7 @@
 #include "manotete/engine/online/http.h"
 #include "manotete/engine/online/request.h"
 #include "manotete/engine/online/response_json.h"
-
-#include "tokenhub_client_internal_types.h"
+#include "manotete/engine/online/tokenhub_client_internal_types.h"
 
 namespace manotete::engine::online {
 namespace {

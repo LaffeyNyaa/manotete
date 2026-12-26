@@ -8,11 +8,10 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
+#include "manotete/game/ui/dialogue_internal_types.h"
 #include "manotete/game/ui/dialogue_types.h"
 #include "manotete/game/ui/text_shadow.h"
 #include "manotete/game/ui/typewriter.h"
-
-#include "dialogue_internal_types.h"
 
 namespace manotete::game::ui {
 namespace {

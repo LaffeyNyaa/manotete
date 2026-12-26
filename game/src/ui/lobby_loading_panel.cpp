@@ -1,4 +1,4 @@
-#include "lobby_loading_panel.h"
+#include "manotete/game/ui/lobby_loading_panel.h"
 
 #include <string_view>
 

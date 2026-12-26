@@ -27,8 +27,7 @@
 #include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/script_host.h"
 #include "manotete/game/net/server_internal.h"
-
-#include "snapshot_archive_loader.h"
+#include "manotete/game/net/snapshot_archive_loader.h"
 
 namespace manotete::game::net {
 namespace {

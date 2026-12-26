@@ -11,8 +11,7 @@
 
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_normalize.h"
-
-#include "resampler_state.h"
+#include "manotete/engine/media/resampler_state.h"
 
 namespace manotete::engine::media {
 namespace audio_detail {

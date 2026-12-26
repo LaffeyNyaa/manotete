@@ -16,12 +16,11 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/action_group.h"
 #include "manotete/game/ui/lobby_host.h"
+#include "manotete/game/ui/lobby_list_internal_types.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/server_list_page.h"
+#include "manotete/game/ui/server_rows.h"
 #include "manotete/game/ui/state.h"
-
-#include "lobby_list_internal_types.h"
-#include "server_list_page.h"
-#include "server_rows.h"
 
 namespace manotete::game::ui {
 namespace {

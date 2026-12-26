@@ -3,10 +3,9 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/ui/lobby_host.h"
+#include "manotete/game/ui/lobby_loading_panel.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
-
-#include "lobby_loading_panel.h"
 
 namespace manotete::game::ui {
 namespace {

@@ -21,9 +21,8 @@
 #include "manotete/inference/cancel_registry.h"
 #include "manotete/inference/log_sink.h"
 #include "manotete/inference/model/file_closer.h"
+#include "manotete/inference/model/gguf_state_internal_types.h"
 #include "manotete/inference/ops/quant.h"
-
-#include "gguf_state_internal_types.h"
 
 namespace manotete::inference::model {
 namespace {

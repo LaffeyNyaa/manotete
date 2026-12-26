@@ -13,8 +13,8 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/utf8.h"
+#include "manotete/engine/i18n/locale_state.h"
 
-#include "locale_state.h"
 #include "locales_embedded.h"
 
 namespace manotete::engine::i18n {

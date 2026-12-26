@@ -8,10 +8,9 @@
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
+#include "manotete/engine/platform/migration_file_ops.h"
 #include "manotete/engine/platform/paths.h"
-
-#include "migration_file_ops.h"
-#include "pref_migration_internal_types.h"
+#include "manotete/engine/platform/pref_migration_internal_types.h"
 
 namespace manotete::engine::platform {
 namespace {

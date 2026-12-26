@@ -16,12 +16,11 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/model_json.h"
+#include "manotete/game/recording/definition_codec.h"
 #include "manotete/game/recording/json_fields.h"
 #include "manotete/game/recording/package_json_io.h"
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recording_io.h"
-
-#include "definition_codec.h"
 
 namespace manotete::game::recording {
 namespace {

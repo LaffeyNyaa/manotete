@@ -16,11 +16,10 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/data/store.h"
+#include "manotete/game/net/playback_speaker_list.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
 #include "manotete/game/play/music.h"
-
-#include "playback_speaker_list.h"
 
 namespace manotete::game::net {
 namespace {

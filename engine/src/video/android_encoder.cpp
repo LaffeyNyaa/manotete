@@ -16,12 +16,11 @@
 #include <sys/types.h>
 
 #include "manotete/engine/core/bytes.h"
+#include "manotete/engine/video/android_encoder_internal_types.h"
 #include "manotete/engine/video/android_muxer.h"
 #include "manotete/engine/video/codec_input_layout.h"
 #include "manotete/engine/video/video_bitrate.h"
 #include "manotete/engine/video/yuv420.h"
-
-#include "android_encoder_internal_types.h"
 
 namespace manotete::engine::video::video_detail {
 namespace {

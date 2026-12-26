@@ -19,11 +19,10 @@
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/play/room_history_internal.h"
+#include "manotete/game/play/room_runtime.h"
 #include "manotete/game/play/rules.h"
 #include "manotete/game/play/stage_motion.h"
 #include "manotete/game/play/voice_rules.h"
-
-#include "room_runtime.h"
 
 namespace manotete::game::play {
 using detail::room_runtime;

@@ -8,9 +8,8 @@
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_handlers_internal_types.h"
 #include "manotete/game/net/server_internal.h"
-
-#include "server_handlers_internal_types.h"
 
 namespace manotete::game::net {
 void server_state::handle_query(server_peer &peer, const message_query &query) {

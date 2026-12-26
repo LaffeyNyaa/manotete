@@ -13,9 +13,8 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/recording/playback.h"
+#include "manotete/game/ui/menu_background_subtitle_internal_types.h"
 #include "manotete/game/ui/text_shadow.h"
-
-#include "menu_background_subtitle_internal_types.h"
 
 namespace manotete::game::ui {
 namespace {

@@ -11,9 +11,8 @@
 
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
-
-#include "script_edit_chrome_dropdown.h"
-#include "script_edit_chrome_internal_types.h"
+#include "manotete/game/ui/script_edit_chrome_dropdown.h"
+#include "manotete/game/ui/script_edit_chrome_internal_types.h"
 
 namespace manotete::game::ui::script_edit {
 namespace {

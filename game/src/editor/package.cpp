@@ -10,8 +10,7 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/package_flow.h"
-
-#include "package_worker.h"
+#include "manotete/game/editor/package_worker.h"
 
 namespace manotete::game::core {
 namespace {

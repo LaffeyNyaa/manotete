@@ -1,4 +1,4 @@
-#include "script_props_column.h"
+#include "manotete/game/ui/script_props_column.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -22,6 +22,7 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/script_cast.h"
 #include "manotete/game/ui/script_edit_chrome.h"
+#include "manotete/game/ui/script_edit_columns_internal_types.h"
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/script_edit_preview.h"
@@ -29,8 +30,6 @@
 #include "manotete/game/ui/script_edit_text_area.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "script_edit_columns_internal_types.h"
 
 namespace manotete::game::ui::detail {
 namespace {

@@ -10,8 +10,7 @@
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/play/room.h"
-
-#include "test_room_history_internal_types.h"
+#include "manotete/tests/test_room_history_internal_types.h"
 
 namespace {
 using namespace manotete::tests::detail;

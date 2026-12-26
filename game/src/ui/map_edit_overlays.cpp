@@ -23,11 +23,10 @@
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/map_edit_actions.h"
+#include "manotete/game/ui/map_scene_menu.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "map_scene_menu.h"
 
 namespace manotete::game::ui {
 namespace {

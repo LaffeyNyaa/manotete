@@ -9,9 +9,8 @@
 #include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/screen_host.h"
-
-#include "voice_completion_queue.h"
-#include "voice_job_runner.h"
+#include "manotete/game/ui/voice_completion_queue.h"
+#include "manotete/game/ui/voice_job_runner.h"
 
 namespace manotete::game::ui {
 namespace i18n = engine::i18n;

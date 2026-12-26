@@ -9,11 +9,10 @@
 #include <ranges>
 #include <span>
 
+#include "manotete/inference/ops/gemm_kernel.h"
+#include "manotete/inference/ops/matmul_internal_types.h"
 #include "manotete/inference/ops/quant.h"
 #include "manotete/inference/ops/tensor_state.h"
-
-#include "gemm_kernel.h"
-#include "matmul_internal_types.h"
 
 namespace manotete::inference::ops {
 std::uint32_t matmul_tile_rows(weight_type type, std::uint32_t out_dim) {

@@ -10,8 +10,7 @@
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/ui/text_engine_state.h"
 #include "manotete/engine/ui/text_layout.h"
-
-#include "text_layout_builder.h"
+#include "manotete/engine/ui/text_layout_builder.h"
 
 namespace manotete::engine::ui::text_detail {
 namespace {

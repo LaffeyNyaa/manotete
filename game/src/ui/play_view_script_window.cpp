@@ -20,14 +20,13 @@
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/play_layout.h"
+#include "manotete/game/ui/play_script_list_row.h"
 #include "manotete/game/ui/play_script_panel.h"
+#include "manotete/game/ui/play_script_panel_gate.h"
 #include "manotete/game/ui/play_script_panel_internal.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/play_view.h"
 #include "manotete/game/ui/state.h"
-
-#include "play_script_list_row.h"
-#include "play_script_panel_gate.h"
 
 namespace manotete::game::ui {
 namespace {

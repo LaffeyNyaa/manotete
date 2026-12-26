@@ -1,4 +1,4 @@
-#include "link_detour.h"
+#include "manotete/game/ui/link_detour.h"
 
 #include <algorithm>
 #include <cmath>

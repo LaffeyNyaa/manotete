@@ -17,12 +17,11 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
+#include "manotete/game/ui/script_voice_batch.h"
 #include "manotete/game/ui/script_voice_eligibility.h"
 #include "manotete/game/ui/script_voice_job.h"
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "script_voice_batch.h"
 
 namespace manotete::game::ui {
 void ui::script_work_host::generate(

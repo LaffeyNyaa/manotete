@@ -1,4 +1,4 @@
-#include "package_json_reader.h"
+#include "manotete/game/script/package_json_reader.h"
 
 #include <optional>
 #include <string>

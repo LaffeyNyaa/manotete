@@ -1,4 +1,4 @@
-#include "character_edit_page.h"
+#include "manotete/game/ui/character_edit_page.h"
 
 #include <cstddef>
 #include <tuple>

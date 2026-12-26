@@ -9,8 +9,7 @@
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/online_config_fields.h"
 #include "manotete/game/ui/online_dialog_shared.h"
-
-#include "online_modal_fade.h"
+#include "manotete/game/ui/online_modal_fade.h"
 
 namespace manotete::game::ui {
 namespace {

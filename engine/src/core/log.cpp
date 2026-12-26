@@ -5,9 +5,8 @@
 #include <string_view>
 #include <vector>
 
+#include "manotete/engine/core/log_state.h"
 #include "manotete/engine/i18n/locale.h"
-
-#include "log_state.h"
 
 namespace manotete::engine::core {
 std::string_view log::level_name(log_level level) {

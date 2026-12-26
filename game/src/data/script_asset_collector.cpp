@@ -1,4 +1,4 @@
-#include "script_asset_collector.h"
+#include "manotete/game/data/script_asset_collector.h"
 
 #include <algorithm>
 #include <cstddef>

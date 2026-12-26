@@ -1,4 +1,4 @@
-#include "bot_reply_transcript.h"
+#include "manotete/game/net/bot_reply_transcript.h"
 
 #include <algorithm>
 #include <cstddef>

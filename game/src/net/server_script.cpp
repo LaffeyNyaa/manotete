@@ -27,10 +27,9 @@
 #include "manotete/game/net/local_offer.h"
 #include "manotete/game/net/resource_manifest.h"
 #include "manotete/game/net/resource_store.h"
+#include "manotete/game/net/script_file_collector.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
-
-#include "script_file_collector.h"
 
 namespace manotete::game::net {
 const data::script_document *

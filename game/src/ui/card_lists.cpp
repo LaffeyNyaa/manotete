@@ -3,11 +3,10 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/game.h"
+#include "manotete/game/ui/card_list_page.h"
+#include "manotete/game/ui/card_lists_internal_types.h"
 #include "manotete/game/ui/cards_types.h"
 #include "manotete/game/ui/screen_host.h"
-
-#include "card_list_page.h"
-#include "card_lists_internal_types.h"
 
 namespace manotete::game::ui {
 void ui::screen_host::draw_character_list() const {

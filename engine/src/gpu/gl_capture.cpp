@@ -8,9 +8,8 @@
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/gpu/gl_api.h"
+#include "manotete/engine/gpu/gl_capture_resources.h"
 #include "manotete/engine/i18n/locale.h"
-
-#include "gl_capture_resources.h"
 
 namespace manotete::engine::gpu::gl_detail {
 namespace {

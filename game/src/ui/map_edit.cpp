@@ -28,8 +28,10 @@
 #include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/map_edit_actions.h"
 #include "manotete/game/ui/map_edit_canvas.h"
+#include "manotete/game/ui/map_edit_internal_types.h"
 #include "manotete/game/ui/map_edit_layout.h"
 #include "manotete/game/ui/map_edit_meta.h"
+#include "manotete/game/ui/map_edit_page.h"
 #include "manotete/game/ui/map_links.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_assets.h"
@@ -37,9 +39,6 @@
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/ui/thumbnail_reveal.h"
-
-#include "map_edit_internal_types.h"
-#include "map_edit_page.h"
 
 namespace manotete::game::ui {
 namespace {

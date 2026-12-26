@@ -17,11 +17,10 @@
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/map_edit_actions.h"
+#include "manotete/game/ui/map_music_internal_types.h"
+#include "manotete/game/ui/map_music_modal.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
-
-#include "map_music_internal_types.h"
-#include "map_music_modal.h"
 
 namespace manotete::game::ui {
 namespace {

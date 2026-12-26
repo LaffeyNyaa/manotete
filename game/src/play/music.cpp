@@ -10,9 +10,8 @@
 
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/play/music_arbitrator.h"
+#include "manotete/game/play/music_internal_types.h"
 #include "manotete/game/play/room.h"
-
-#include "music_internal_types.h"
 
 namespace manotete::game::play {
 struct music_director::impl {

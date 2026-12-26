@@ -6,13 +6,12 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/script_edit_columns_internal_types.h"
 #include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/script_edit_speaker_cards.h"
 #include "manotete/game/ui/script_editor_host.h"
+#include "manotete/game/ui/script_props_column.h"
 #include "manotete/game/ui/state.h"
-
-#include "script_edit_columns_internal_types.h"
-#include "script_props_column.h"
 
 namespace manotete::game::ui {
 namespace {

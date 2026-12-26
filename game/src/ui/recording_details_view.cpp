@@ -1,4 +1,4 @@
-#include "recording_details_view.h"
+#include "manotete/game/ui/recording_details_view.h"
 
 #include <algorithm>
 #include <array>

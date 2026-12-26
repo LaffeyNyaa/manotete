@@ -15,11 +15,10 @@
 #include "manotete/game/ui/script_edit_preview.h"
 #include "manotete/game/ui/script_edit_stage.h"
 #include "manotete/game/ui/script_editor_host.h"
+#include "manotete/game/video/export_capture_internal_types.h"
 #include "manotete/game/video/export_job.h"
 #include "manotete/game/video/export_job_state.h"
 #include "manotete/game/video/view_swap.h"
-
-#include "export_capture_internal_types.h"
 
 namespace manotete::game::video {
 namespace {

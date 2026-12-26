@@ -1,4 +1,4 @@
-#include "script_export_dialog.h"
+#include "manotete/game/ui/script_export_dialog.h"
 
 #include <algorithm>
 #include <array>
@@ -29,12 +29,11 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/script_editor_host.h"
+#include "manotete/game/ui/script_export_internal_types.h"
 #include "manotete/game/ui/script_export_layout.h"
+#include "manotete/game/ui/script_export_option_labels.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/video/export_job.h"
-
-#include "script_export_internal_types.h"
-#include "script_export_option_labels.h"
 
 namespace manotete::game::ui::detail {
 namespace {

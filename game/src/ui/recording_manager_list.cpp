@@ -17,10 +17,9 @@
 #include "manotete/game/recording/library.h"
 #include "manotete/game/ui/action_group.h"
 #include "manotete/game/ui/lobby_host.h"
+#include "manotete/game/ui/recording_list_column.h"
 #include "manotete/game/ui/recording_manager_shared.h"
 #include "manotete/game/ui/screen.h"
-
-#include "recording_list_column.h"
 
 namespace manotete::game::ui {
 namespace {

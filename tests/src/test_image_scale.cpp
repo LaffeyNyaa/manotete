@@ -5,8 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/engine/media/image.h"
-
-#include "test_image_scale_internal_types.h"
+#include "manotete/tests/test_image_scale_internal_types.h"
 
 namespace {
 using namespace manotete::tests::detail;

@@ -20,11 +20,10 @@
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/lobby_host.h"
+#include "manotete/game/ui/new_game_host_form_internal_types.h"
 #include "manotete/game/ui/new_game_metrics.h"
 #include "manotete/game/ui/new_game_online.h"
 #include "manotete/game/ui/state.h"
-
-#include "new_game_host_form_internal_types.h"
 
 namespace manotete::game::ui {
 namespace {

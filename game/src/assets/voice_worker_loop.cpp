@@ -1,4 +1,4 @@
-#include "voice_worker_loop.h"
+#include "manotete/game/assets/voice_worker_loop.h"
 
 #include <exception>
 #include <memory>
@@ -11,9 +11,8 @@
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/inference/bridge.h"
+#include "manotete/game/assets/voice_internal_types.h"
 #include "manotete/game/assets/voice_pipeline.h"
-
-#include "voice_internal_types.h"
 
 namespace manotete::game::assets::detail {
 bool voice_worker_loop::holds(voice_detail::voice_runtime &runtime,

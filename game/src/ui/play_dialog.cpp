@@ -20,11 +20,10 @@
 #include "manotete/game/play/room.h"
 #include "manotete/game/play/rules.h"
 #include "manotete/game/ui/dialogue.h"
+#include "manotete/game/ui/play_dialog_chat_row.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
-
-#include "play_dialog_chat_row.h"
 
 namespace manotete::game::ui {
 namespace {

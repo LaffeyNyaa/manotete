@@ -8,9 +8,8 @@
 #include "manotete/engine/media/audio_codec.h"
 #include "manotete/engine/media/audio_format.h"
 #include "manotete/engine/media/audio_pcm.h"
+#include "manotete/engine/media/wav_decoder.h"
 #include "manotete/engine/platform/file.h"
-
-#include "wav_decoder.h"
 
 namespace manotete::engine::media {
 clip audio::decode(const std::string &path) { return decode(path, 0); }

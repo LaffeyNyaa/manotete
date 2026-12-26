@@ -18,16 +18,15 @@
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/assets/online_voice.h"
 #include "manotete/game/net/bot_brain.h"
+#include "manotete/game/net/bot_voice_wait_queue.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_internal.h"
 #include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/server_standing.h"
+#include "manotete/game/net/trigger_jitter_source.h"
 #include "manotete/game/play/voice_rules.h"
-
-#include "bot_voice_wait_queue.h"
-#include "trigger_jitter_source.h"
 
 namespace manotete::game::net {
 namespace {

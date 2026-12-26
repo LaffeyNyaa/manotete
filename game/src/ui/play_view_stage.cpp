@@ -23,12 +23,11 @@
 #include "manotete/game/ui/play_history_view.h"
 #include "manotete/game/ui/play_notices_view.h"
 #include "manotete/game/ui/play_script_panel.h"
+#include "manotete/game/ui/play_snapshot_painter.h"
 #include "manotete/game/ui/play_stage.h"
 #include "manotete/game/ui/play_view.h"
 #include "manotete/game/ui/stage_sprite_layout.h"
 #include "manotete/game/ui/state.h"
-
-#include "play_snapshot_painter.h"
 
 namespace manotete::game::ui {
 namespace {

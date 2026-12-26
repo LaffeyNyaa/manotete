@@ -1,4 +1,4 @@
-#include "import_flow.h"
+#include "manotete/game/editor/import_flow.h"
 
 #include <algorithm>
 #include <array>
@@ -19,8 +19,7 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/editor/import_internal.h"
-
-#include "import_internal_types.h"
+#include "manotete/game/editor/import_internal_types.h"
 
 namespace manotete::game::editor::detail {
 namespace {

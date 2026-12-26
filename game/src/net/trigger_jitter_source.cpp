@@ -1,4 +1,4 @@
-#include "trigger_jitter_source.h"
+#include "manotete/game/net/trigger_jitter_source.h"
 
 #include <cstdint>
 #include <random>

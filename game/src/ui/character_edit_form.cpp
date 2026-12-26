@@ -12,14 +12,13 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/ui/character_edit_fields.h"
 #include "manotete/game/ui/character_edit_layout.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
-
-#include "character_edit_fields.h"
 
 namespace manotete::game::ui {
 namespace {

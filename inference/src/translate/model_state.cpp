@@ -23,8 +23,7 @@
 #include "manotete/inference/ops/tensor_state.h"
 #include "manotete/inference/ops/weights.h"
 #include "manotete/inference/translate/gpu_pipeline_state.h"
-
-#include "model_state_internal_types.h"
+#include "manotete/inference/translate/model_state_internal_types.h"
 
 namespace manotete::inference::translate {
 namespace {

@@ -17,8 +17,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/font_set.h"
 #include "manotete/engine/ui/glyph_key.h"
-
-#include "text_prebaker_internal_types.h"
+#include "manotete/engine/ui/text_prebaker_internal_types.h"
 
 namespace manotete::engine::ui {
 namespace {

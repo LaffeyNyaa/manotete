@@ -1,4 +1,4 @@
-#include "bot_voice_wait_queue.h"
+#include "manotete/game/net/bot_voice_wait_queue.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -6,7 +6,7 @@
 
 #include <SDL3/SDL.h>
 
-#include "trigger_jitter_source.h"
+#include "manotete/game/net/trigger_jitter_source.h"
 
 namespace manotete::game::net::detail {
 void bot_voice_wait_queue::schedule_call(server_bot &bot,

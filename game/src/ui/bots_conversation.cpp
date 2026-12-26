@@ -1,4 +1,4 @@
-#include "bots_conversation.h"
+#include "manotete/game/ui/bots_conversation.h"
 
 #include <algorithm>
 #include <cstddef>

@@ -18,6 +18,7 @@
 #include "manotete/game/ui/character_edit_expressions.h"
 #include "manotete/game/ui/character_edit_form.h"
 #include "manotete/game/ui/character_edit_layout.h"
+#include "manotete/game/ui/character_edit_page.h"
 #include "manotete/game/ui/character_edit_presets.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
@@ -26,8 +27,6 @@
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
-
-#include "character_edit_page.h"
 
 namespace manotete::game::ui {
 namespace {

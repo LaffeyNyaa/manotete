@@ -11,8 +11,7 @@
 #include <curl/curl.h>
 
 #include "manotete/engine/online/curl_runtime.h"
-
-#include "http_internal_types.h"
+#include "manotete/engine/online/http_internal_types.h"
 
 namespace manotete::engine::online {
 namespace {

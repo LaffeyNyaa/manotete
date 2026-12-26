@@ -1,4 +1,4 @@
-#include "script_add_dialog.h"
+#include "manotete/game/ui/script_add_dialog.h"
 
 #include <cstddef>
 #include <ranges>

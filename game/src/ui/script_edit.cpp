@@ -3,6 +3,7 @@
 #include "manotete/game/ui/online_api_dialog.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
+#include "manotete/game/ui/script_edit_actions.h"
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/script_edit_preview.h"
@@ -14,8 +15,6 @@
 #include "manotete/game/ui/script_voice.h"
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "script_edit_actions.h"
 
 namespace manotete::game::ui {
 namespace {

@@ -1,4 +1,4 @@
-#include "stage_image_resolver.h"
+#include "manotete/game/ui/stage_image_resolver.h"
 
 #include <utility>
 

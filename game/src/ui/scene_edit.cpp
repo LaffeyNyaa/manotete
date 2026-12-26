@@ -6,11 +6,10 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/scene_edit_page.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "scene_edit_page.h"
 
 namespace manotete::game::ui {
 using detail::scene_edit_page;

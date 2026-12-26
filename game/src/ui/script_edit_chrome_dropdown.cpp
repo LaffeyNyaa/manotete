@@ -1,4 +1,4 @@
-#include "script_edit_chrome_dropdown.h"
+#include "manotete/game/ui/script_edit_chrome_dropdown.h"
 
 #include <algorithm>
 #include <cstddef>

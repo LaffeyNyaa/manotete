@@ -28,12 +28,11 @@
 #include "manotete/game/play/rules.h"
 #include "manotete/game/ui/card_surface.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/play_panels_internal_types.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
-
-#include "play_panels_internal_types.h"
 
 namespace manotete::game::ui {
 namespace {

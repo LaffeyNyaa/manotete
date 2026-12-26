@@ -10,8 +10,7 @@
 #include <vector>
 
 #include "manotete/engine/core/utf8.h"
-
-#include "moderation_internal_types.h"
+#include "manotete/game/net/moderation_internal_types.h"
 
 namespace manotete::game::net {
 namespace {

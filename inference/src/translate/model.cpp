@@ -12,10 +12,9 @@
 
 #include "manotete/inference/ops/sampler.h"
 #include "manotete/inference/text/tokenizer.h"
+#include "manotete/inference/translate/model_internal_types.h"
 #include "manotete/inference/translate/model_state.h"
 #include "manotete/inference/translate/translator.h"
-
-#include "model_internal_types.h"
 
 namespace manotete::inference::translate {
 namespace {

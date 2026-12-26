@@ -15,13 +15,12 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/play/driver.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/ui/play_history_measure.h"
 #include "manotete/game/ui/play_history_view.h"
+#include "manotete/game/ui/play_history_voice.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/play_view.h"
 #include "manotete/game/ui/screen.h"
-
-#include "play_history_measure.h"
-#include "play_history_voice.h"
 
 namespace manotete::game::ui {
 namespace {

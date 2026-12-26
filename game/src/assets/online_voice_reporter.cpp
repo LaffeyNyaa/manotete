@@ -1,4 +1,4 @@
-#include "online_voice_reporter.h"
+#include "manotete/game/assets/online_voice_reporter.h"
 
 #include "manotete/engine/i18n/locale.h"
 

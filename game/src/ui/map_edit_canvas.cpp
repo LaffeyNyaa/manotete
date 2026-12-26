@@ -18,12 +18,11 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/ui/editor_host.h"
+#include "manotete/game/ui/map_canvas_draw.h"
 #include "manotete/game/ui/map_links.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "map_canvas_draw.h"
 
 namespace manotete::game::ui {
 namespace {

@@ -8,7 +8,7 @@
 #include <ranges>
 #include <vector>
 
-#include "voice_reverb_internal_types.h"
+#include "manotete/engine/media/voice_reverb_internal_types.h"
 
 namespace manotete::engine::media {
 namespace {

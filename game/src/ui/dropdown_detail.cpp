@@ -1,4 +1,4 @@
-#include "dropdown_detail.h"
+#include "manotete/game/ui/dropdown_detail.h"
 
 #include <cstddef>
 #include <functional>

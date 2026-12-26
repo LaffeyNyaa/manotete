@@ -11,9 +11,8 @@
 #include <stdexcept>
 #include <vector>
 
+#include "manotete/inference/ops/attention_internal_types.h"
 #include "manotete/inference/ops/quant.h"
-
-#include "attention_internal_types.h"
 
 namespace manotete::inference::ops {
 namespace {

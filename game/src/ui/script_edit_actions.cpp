@@ -1,4 +1,4 @@
-#include "script_edit_actions.h"
+#include "manotete/game/ui/script_edit_actions.h"
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/game/core/game.h"

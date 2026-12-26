@@ -1,4 +1,4 @@
-#include "role_modal_page.h"
+#include "manotete/game/ui/role_modal_page.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -20,11 +20,10 @@
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/new_game_metrics.h"
+#include "manotete/game/ui/new_game_roles_internal_types.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
-
-#include "new_game_roles_internal_types.h"
 
 namespace manotete::game::ui::detail {
 using engine::ui::button_style;

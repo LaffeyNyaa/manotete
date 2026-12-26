@@ -7,7 +7,7 @@
 #include <iterator>
 #include <span>
 
-#include "rope_internal_types.h"
+#include "manotete/inference/ops/rope_internal_types.h"
 
 namespace manotete::inference::ops {
 namespace {

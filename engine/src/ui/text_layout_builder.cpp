@@ -1,4 +1,4 @@
-#include "text_layout_builder.h"
+#include "manotete/engine/ui/text_layout_builder.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -12,9 +12,8 @@
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/ui/text_engine_state.h"
 #include "manotete/engine/ui/text_layout.h"
+#include "manotete/engine/ui/text_layout_builder_internal_types.h"
 #include "manotete/engine/ui/text_unicode.h"
-
-#include "text_layout_builder_internal_types.h"
 
 namespace manotete::engine::ui::text_detail {
 namespace {

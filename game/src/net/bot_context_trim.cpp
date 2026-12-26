@@ -1,4 +1,4 @@
-#include "bot_context_trim.h"
+#include "manotete/game/net/bot_context_trim.h"
 
 #include <cstddef>
 #include <numeric>

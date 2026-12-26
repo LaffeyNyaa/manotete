@@ -1,4 +1,4 @@
-#include "script_voice_batch.h"
+#include "manotete/game/ui/script_voice_batch.h"
 
 #include <atomic>
 #include <cstddef>

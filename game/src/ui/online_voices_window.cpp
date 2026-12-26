@@ -1,4 +1,4 @@
-#include "online_voices_window.h"
+#include "manotete/game/ui/online_voices_window.h"
 
 #include <algorithm>
 #include <cstddef>

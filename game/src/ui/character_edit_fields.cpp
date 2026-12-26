@@ -1,4 +1,4 @@
-#include "character_edit_fields.h"
+#include "manotete/game/ui/character_edit_fields.h"
 
 #include <algorithm>
 #include <array>

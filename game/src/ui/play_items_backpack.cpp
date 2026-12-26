@@ -25,11 +25,10 @@
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/list_row.h"
+#include "manotete/game/ui/play_items_backpack_internal_types.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/play_view.h"
 #include "manotete/game/ui/screen.h"
-
-#include "play_items_backpack_internal_types.h"
 
 namespace manotete::game::ui {
 namespace {

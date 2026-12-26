@@ -1,4 +1,4 @@
-#include "ogg_reader.h"
+#include "manotete/engine/media/ogg_reader.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -10,10 +10,9 @@
 #include <vector>
 
 #include "manotete/engine/media/audio_codec.h"
+#include "manotete/engine/media/audio_ogg_internal_types.h"
 #include "manotete/engine/media/audio_pcm.h"
-
-#include "audio_ogg_internal_types.h"
-#include "ogg_stream.h"
+#include "manotete/engine/media/ogg_stream.h"
 
 namespace manotete::engine::media::detail {
 namespace {

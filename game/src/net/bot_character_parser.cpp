@@ -1,4 +1,4 @@
-#include "bot_character_parser.h"
+#include "manotete/game/net/bot_character_parser.h"
 
 #include <algorithm>
 #include <cstddef>

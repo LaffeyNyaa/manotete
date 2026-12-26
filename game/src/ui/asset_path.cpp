@@ -6,9 +6,8 @@
 #include <string_view>
 
 #include "manotete/game/core/game.h"
+#include "manotete/game/ui/asset_path_resolver.h"
 #include "manotete/game/ui/screen_host.h"
-
-#include "asset_path_resolver.h"
 
 namespace manotete::game::ui {
 std::size_t path_hash::operator()(std::string_view path) const {

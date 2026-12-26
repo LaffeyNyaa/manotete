@@ -16,9 +16,8 @@
 #include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/play_player_table.h"
 #include "manotete/game/ui/play_shared.h"
+#include "manotete/game/ui/server_panel.h"
 #include "manotete/game/ui/state.h"
-
-#include "server_panel.h"
 
 namespace manotete::game::ui {
 namespace {

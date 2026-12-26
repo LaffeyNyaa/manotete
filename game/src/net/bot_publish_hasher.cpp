@@ -1,4 +1,4 @@
-#include "bot_publish_hasher.h"
+#include "manotete/game/net/bot_publish_hasher.h"
 
 #include <algorithm>
 #include <cstddef>

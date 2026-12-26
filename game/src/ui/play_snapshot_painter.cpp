@@ -1,4 +1,4 @@
-#include "play_snapshot_painter.h"
+#include "manotete/game/ui/play_snapshot_painter.h"
 
 #include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/types.h"

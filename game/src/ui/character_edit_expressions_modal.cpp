@@ -1,4 +1,4 @@
-#include "character_edit_expressions_modal.h"
+#include "manotete/game/ui/character_edit_expressions_modal.h"
 
 #include <algorithm>
 #include <cstdint>

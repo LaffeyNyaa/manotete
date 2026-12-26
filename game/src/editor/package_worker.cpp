@@ -1,4 +1,4 @@
-#include "package_worker.h"
+#include "manotete/game/editor/package_worker.h"
 
 #include <algorithm>
 #include <atomic>

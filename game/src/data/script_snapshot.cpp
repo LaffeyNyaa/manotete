@@ -11,9 +11,8 @@
 
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/data/model_json.h"
+#include "manotete/game/data/snapshot_files.h"
 #include "manotete/game/data/storage_json.h"
-
-#include "snapshot_files.h"
 
 namespace manotete::game::data {
 namespace {

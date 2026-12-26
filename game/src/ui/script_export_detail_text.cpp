@@ -1,4 +1,4 @@
-#include "script_export_detail_text.h"
+#include "manotete/game/ui/script_export_detail_text.h"
 
 #include <cstdint>
 #include <string>

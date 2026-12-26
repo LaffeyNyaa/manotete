@@ -1,4 +1,4 @@
-#include "script_edit_voice_decoders.h"
+#include "manotete/game/ui/script_edit_voice_decoders.h"
 
 #include <memory>
 

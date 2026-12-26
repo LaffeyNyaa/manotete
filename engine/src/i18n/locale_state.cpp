@@ -1,4 +1,4 @@
-#include "locale_state.h"
+#include "manotete/engine/i18n/locale_state.h"
 
 #include <algorithm>
 #include <atomic>

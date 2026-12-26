@@ -1,4 +1,4 @@
-#include "image_resizer.h"
+#include "manotete/engine/media/image_resizer.h"
 
 #include <cassert>
 #include <cstddef>

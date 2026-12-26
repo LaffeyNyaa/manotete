@@ -1,4 +1,4 @@
-#include "activity_identity.h"
+#include "manotete/game/recording/activity_identity.h"
 
 #include "manotete/engine/platform/file.h"
 

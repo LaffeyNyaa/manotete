@@ -1,4 +1,4 @@
-#include "bots_stats_caption.h"
+#include "manotete/game/ui/bots_stats_caption.h"
 
 #include <cstdint>
 #include <memory>

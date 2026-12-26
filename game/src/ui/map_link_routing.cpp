@@ -1,8 +1,7 @@
 #include <vector>
 
+#include "manotete/game/ui/link_row_routing.h"
 #include "manotete/game/ui/map_links.h"
-
-#include "link_row_routing.h"
 
 namespace manotete::game::ui {
 link_route route_link(const link_card &from, const link_card &to, bool faint) {

@@ -1,4 +1,4 @@
-#include "lobby_join_panel.h"
+#include "manotete/game/ui/lobby_join_panel.h"
 
 #include <array>
 #include <optional>
@@ -16,13 +16,12 @@
 #include "manotete/game/net/session.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/lobby_host.h"
+#include "manotete/game/ui/lobby_internal_types.h"
 #include "manotete/game/ui/lobby_panel.h"
 #include "manotete/game/ui/room_count.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
-
-#include "lobby_internal_types.h"
 
 namespace manotete::game::ui::detail {
 namespace {

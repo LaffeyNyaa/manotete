@@ -1,12 +1,14 @@
 # Bot prompts
 
-This document describes the complete prompt structure of the computer players
-(bots): what the host's brain sends to the online chat model on every call, in
-what format, and when a call happens. The single source of truth is the code:
-`game/src/net/bot_brain.cpp` builds the static parts (system prompt,
-situational prompt, tools), `game/src/net/server_bot_brain.cpp` drives the
-calls, and `game/src/net/server_bots_speech.cpp` schedules the triggers. Keep
-this document in sync when those change.
+This document describes the prompt structure of the computer players (bots): what
+the host's brain sends to the online chat model on every call, in what format,
+and when a call happens. The code is the single source of truth:
+`game/src/net/bot_brain.cpp` builds the static parts (system prompt, situational
+prompt and tool definitions) and folds entries; `server_bot_brain*.cpp` drive
+calls, context preparation and reply application; `bot_context_trim.cpp` and
+`bot_reply_transcript.cpp` handle retention and compression; and
+`game/src/net/server_bots_speech.cpp` schedules the triggers. Keep this document
+in sync when those change.
 
 ## One call
 
@@ -14,8 +16,11 @@ Every call is one non-streaming OpenAI-compatible POST:
 `chat_client::complete(options, messages, tools, cancelled)` reads the whole
 answer before it returns. The request body carries `model` and `messages`, an
 always explicit `enable_thinking`, `thinking_budget` only when it is greater
-than zero, and `tools` when the round offers any; it carries neither `stream`
-nor `stream_options`, because a provider rejects a `stream_options` object once
+than zero, and `tools` when the round offers any. `tools` is a separate
+top-level request-body array of function definitions
+(`{"type":"function","function":{"name":"...","description":"...","parameters":{...}}}`),
+never an entry in `messages`. The request carries neither `stream` nor
+`stream_options`, because a provider rejects a `stream_options` object once
 `stream` is false. The messages of one call are:
 
 - a `system` message: the standing instruction plus the character's gender,
@@ -23,8 +28,7 @@ nor `stream_options`, because a provider rejects a `stream_options` object once
 - a `user` message bundling everything the bot experienced since its last
   call: the heard utterances, the observed events, the not-spoken and
   moderation-refused notices, and the situational prompt of this round, one
-  line per entry joined by newlines (a single entry yields that line alone),
-- the tool list of this round.
+  line per entry joined by newlines (a single entry yields that line alone).
 
 The answer is read from `choices[0].message` — `content`,
 `reasoning_content` (or `reasoning`) and `tool_calls` — while
@@ -70,9 +74,10 @@ Your persona is as follows:
 
 The gender is the played character's `Gender` field, written as one fixed
 English word — `female`, `male`, or `other` — so the prompt stays English
-whatever the room's interface language is. `<persona>` is the character's `人设`
-field from the character editor. A character that never saved a persona yields
-an empty section; fill the field for meaningful behavior.
+whatever the room's interface language is. `<persona>` is the character's
+persona field (`persona` in `character.json`; the editor's `Persona` label,
+`人设`, in Chinese). A character that never saved a persona yields an empty
+section; fill the field for meaningful behavior.
 
 When the map carries a background setup, the same prompt ends with one more
 section after the persona, built the same way:
@@ -111,19 +116,17 @@ Your memo: <memo>. This note is yours alone: nobody else can see it, and it stay
 until you change it.
 ```
 
-An optional line appears only when it carries something: a bot standing nowhere
-to walk, a character with no expression, the default tone, no held items, no
-items on the floor and an empty memo each add no line at all, so such a bot
-keeps byte-identical prompts. The item lists are rebuilt from the authoritative
-item state on every call and never pushed as separate change entries, so an item
-picked up, shown, given or dropped appears in the next call's list without
-piling duplicate lines into the context. Each entry is `#<id> <name>` followed
-by ` - <description>` when the item carries one, pairing the numeric id the item
-tools take with the name and the description the model reasons about; a
-description's line breaks and tabs fold to one space so the entry stays on its
-one prompt line, and an item without a description ends at its name. A
-unique-role item belongs to the bot playing that role, while a player item
-belongs to the bot's server-owned identity.
+An optional line appears only when it carries something: no adjacent scene, no
+expression, the default tone, no held or floor items and an empty memo each add
+no line, so such a bot keeps byte-identical prompts. The item lists are rebuilt
+from the authoritative item state on every call and never pushed as change
+entries, so an item picked up, shown, given or dropped appears in the next
+call's list without duplicating lines in the context. Each entry is `#<id>
+<name>` plus ` - <description>` when present, pairing the numeric id the item
+tools take with the name and description the model reasons about; a
+description's line breaks and tabs fold to one space, and an item without a
+description ends at its name. A unique-role item belongs to the bot playing
+that role, while a player item belongs to the bot's server-owned identity.
 
 With nobody perceiving the bot in its scene the company sentence reads
 `Nobody is in this scene, but people nearby can hear you.` when the room
@@ -170,25 +173,25 @@ no line at all, so a bot that never used the tool keeps byte-identical prompts.
 | `drop_item`              | Drop one held item on the current scene floor            | `item` (integer, required)                                                                |
 | `do_nothing`             | Stay put, keep the expression, say nothing               | none                                                                                      |
 
-`move_to_adjacent_scene` disappears entirely when the scene the bot stands in
-has no neighbour, `switch_expression` disappears when the character has no
-expressions, `speak_preset` disappears when the character owns no preset lines,
-and `set_delivery_tone` disappears when the room's speech pipeline
-cannot deliver a tone, because a tool the model can never satisfy only wastes
-the round. `set_memo`, the four item tools and `do_nothing` are always offered:
-what a bot decides to remember is the one thing the room cannot reconstruct for
-it once its context was summarized, and the item tools must stay available so
-the model can act on the held and floor lists in its situation. The tone tool is offered exactly when the room's `room.voice_tone` is
-set: speech synthesis is on and the speech model is one that supports a
-delivery tone. The tone is sticky — it stays in effect for every
-later utterance until the tool changes it again — and calling the tool without
-`tone` clears it back to the default. The descriptions are fixed English
-strings; `switch_expression` appends `Available expressions: <a>, <b>, ...`,
-`set_delivery_tone` appends `Available tones: happy, sad, angry, gentle,
-excited, fearful` and `speak_preset` appends `Available presets: <a>, <b>, ...`,
-listing the character's own preset names in the order the character editor lists
-them. `move_to_adjacent_scene` alone names no scene: its description is one
-fixed sentence, `Walk from the scene you are in to a scene adjacent to it. The
+`move_to_adjacent_scene` disappears when the bot's scene has no neighbour,
+`switch_expression` when the character has no expressions, `speak_preset` when
+the character owns no preset lines, and `set_delivery_tone` when the room's
+speech pipeline cannot deliver a tone, because a tool the model can never
+satisfy only wastes the round. `query_path_to_scene`, `set_memo`, the four item
+tools (`search_item`, `show_item`, `give_item`, `drop_item`) and `do_nothing`
+are always offered: the memo is the one thing the room cannot reconstruct after
+summarization, and the item tools must act on the held and floor lists in the
+situation. The tone tool is offered exactly when `room.voice_tone` is set
+(speech synthesis is on and the speech model supports a delivery tone); the tone
+is sticky until changed again, and calling the tool without `tone` clears it to
+the default. The
+descriptions are fixed English strings; `switch_expression` appends
+`Available expressions: <a>, <b>, ...`, `set_delivery_tone` appends
+`Available tones: happy, sad, angry, gentle, excited, fearful` and
+`speak_preset` appends `Available presets: <a>, <b>, ...`, listing the
+character's own preset names in the order the character editor lists them.
+`move_to_adjacent_scene` alone names no scene: its description is one fixed
+sentence, `Walk from the scene you are in to a scene adjacent to it. The
 adjacent scenes are listed in your current situation.`, because the adjacent
 names are the situational line's job and changing the tool bytes on every move
 would cost the provider its cached prefix. The JSON schemas verbatim:
@@ -345,9 +348,13 @@ sees its computer players prompted from the story's recent part, summarized by t
 compression once the conversation passes the threshold, and the next call's bundle
 stays a promptable size instead of one enormous message.
 
-The admin window reads that same retained copy: a page that starts below the
-oldest retained ordinal comes back empty after trimming, while a fresh window
-still loads the newest retained page.
+The admin window reads that same retained copy: a history request carries
+`20` lines per page (`bot_history_page`), and the window stacks pages behind
+its `View more` control; a page that starts below the oldest retained ordinal
+comes back empty after trimming, while a fresh window still loads the newest
+retained page. The client's own live conversation log keeps at most the newest
+`2000` lines (`bot_log_limit`), dropping the oldest as new ones arrive, and
+removes a bot's lines when that bot is removed.
 
 ## How a reply applies
 
@@ -364,10 +371,6 @@ transcript must remember exactly what the room broadcast. Three rules decide it:
   fixed-length chat field is cut at a code-point boundary, because a client would
   otherwise render the split code point as garbage. The refusal logs one `WARN`
   carrying the valid beginning of the line.
-
-A round whose settled text says nothing and whose call list is empty rests for the
-no-op interval instead of the ordinary heartbeat, so a model stuck producing bodies
-the room cannot speak does not spend one call every 10 s.
 
 A finished normal call then applies its actions in a fixed order:
 
@@ -414,9 +417,10 @@ for another try.
 ## When a call happens
 
 - Heartbeat: 10 s after every finished call. A round whose tool calls include
-  `do_nothing` pushes that base interval to 30 s, so a round that only steps
-  aside does not immediately spend another call; utterance and broadcast
-  triggers can still pull the next call earlier.
+  `do_nothing`, or whose settled text says nothing with no tool calls at all,
+  rests for the `30` s no-op interval instead, so a round that only steps aside
+  or cannot say anything does not spend one call every 10 s; utterance and
+  broadcast triggers can still pull the next call earlier.
 - Audible utterance: any utterance the bot hears (same scene or an adjacent
   scene the room's voice rule lets through) schedules a call at
   `latest of (scene cooldown end, real voice playback end) + 1–3 s jitter`. The
@@ -433,10 +437,9 @@ for another try.
   do. A bot whose call is already running keeps the entry but skips the
   scheduling.
 - Self-trigger: the speaker's own delivered utterance schedules its next
-  round the same way. Combined with the one-sentence-per-reply rule this is
-  how a bot speaks consecutively; a round with an empty reply ends the chain
-  and the heartbeat takes over, at the no-op interval when the round called
-  `do_nothing`.
+  round the same way; combined with the one-sentence-per-reply rule this is how
+  a bot speaks consecutively. A round with an empty reply ends the chain and
+  the heartbeat takes over at its own interval.
 - Broadcast: every bot keeps the broadcast in context, and one bot per scene
   schedules a call at
   `broadcast accepted + scene cooldown remaining + 1–3 s jitter`. The
@@ -450,11 +453,6 @@ for another try.
   published, because it answered a room the script has replaced. A deferred
   move or scheduled answer waits, and the ordinary heartbeat resumes after the
   playback ends. See [PLAY_SCRIPT.md](PLAY_SCRIPT.md).
-- A reply attempted while the scene is still cooling down is dropped, reported
-  to nobody, and rolled back from the bot's context; the tool calls of that
-  same round still apply. A reply the room's moderation blocks is rolled back
-  the same way, except that the model is told its line was refused and never
-  spoken, and no cooldown starts.
 
 ## Compression
 
@@ -530,7 +528,8 @@ whose persona reads:
 ```
 
 The bot spawns in `牢房过道`; the player `橘雪莉` stands there too. The call
-then sends:
+uses `model: "qwen3.8-flash"`, `enable_thinking: true` and
+`thinking_budget: 32000`; its `messages` array is:
 
 ```json
 [
@@ -545,26 +544,22 @@ then sends:
 ]
 ```
 
-with the tools attached — `query_path_to_scene`, `set_memo` and `do_nothing`
-always, plus `move_to_adjacent_scene` when the bot's scene has a neighbour,
-`switch_expression` when the character has expressions, `speak_preset` when the
-character owns preset lines, and `set_delivery_tone` when the room's speech
-model supports a delivery tone. The heard line and the situational prompt share
-the one bundled user message; the prompt's `Adjacent scenes` line lists this
-map's own neighbours of `牢房过道` in map order, `牢房1`–`牢房7` then `楼梯`,
-and its expression line names the first expression the character shows, `正常`
-(the default tone adds no line). The model
-answers `我们得先离开这条过道。`, which the room publishes as
-the bot's utterance once moderation, cooldown and synthesis accept it. That
-delivered utterance then schedules the bot's own next round, so the following
-call bundles the fresh situational prompt as the whole user message and the
-model continues, for example with a tool call:
+The request body's top-level `tools` array follows [Tools](#tools): the
+always-offered set plus whichever of `move_to_adjacent_scene`,
+`switch_expression`, `speak_preset` and `set_delivery_tone` this room qualifies
+for. The heard line and situational prompt share the one bundled `user` message;
+`Adjacent scenes` lists this map's own neighbours of `牢房过道` in map order
+(`牢房1`–`牢房7` then `楼梯`), the expression line names `正常`, and the default
+tone adds no line. The model answers `我们得先离开这条过道。`, which the room
+publishes once moderation, cooldown and synthesis accept it. That delivered
+utterance schedules the bot's own next round, whose user message is the fresh
+situational prompt alone; the model may then call a tool:
 
 ```json
 { "name": "query_path_to_scene", "arguments": { "scene": "图书室" } }
 ```
 
 which folds into a `tool` message `The path is: 审判庭入口过道, 玄关大厅,
-楼梯, 图书室.` the model reads on its next round. A later round could switch
-the expression with `{"name": "switch_expression", "arguments":
-{"expression": "坚决"}}` or stay silent with `do_nothing`.
+楼梯, 图书室.` A later round could switch the expression with
+`{"name": "switch_expression", "arguments": {"expression": "坚决"}}` or stay
+silent with `do_nothing`.

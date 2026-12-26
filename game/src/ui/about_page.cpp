@@ -1,4 +1,4 @@
-#include "about_page.h"
+#include "manotete/game/ui/about_page.h"
 
 #include <algorithm>
 #include <array>
@@ -13,10 +13,9 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/about/document.h"
 #include "manotete/game/ui/about.h"
+#include "manotete/game/ui/about_page_internal_types.h"
 #include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/screen.h"
-
-#include "about_page_internal_types.h"
 
 namespace manotete::game::ui {
 namespace {

@@ -1,4 +1,4 @@
-#include "script_edit_stage_flow.h"
+#include "manotete/game/ui/script_edit_stage_flow.h"
 
 #include <algorithm>
 #include <cmath>

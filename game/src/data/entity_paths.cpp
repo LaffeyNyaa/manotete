@@ -6,9 +6,8 @@
 #include <string_view>
 #include <vector>
 
+#include "manotete/game/data/entity_paths_internal_types.h"
 #include "manotete/game/data/naming.h"
-
-#include "entity_paths_internal_types.h"
 
 namespace manotete::game::data {
 namespace {

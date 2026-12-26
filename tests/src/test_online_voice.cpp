@@ -15,8 +15,7 @@
 #include "manotete/engine/platform/env.h"
 #include "manotete/game/assets/online_voice.h"
 #include "manotete/tests/scoped_env.h"
-
-#include "test_online_voice_internal_types.h"
+#include "manotete/tests/test_online_voice_internal_types.h"
 
 namespace {
 using manotete::tests::scoped_env;

@@ -1,4 +1,4 @@
-#include "snapshot_archive_loader.h"
+#include "manotete/game/net/snapshot_archive_loader.h"
 
 #include <algorithm>
 #include <array>
@@ -22,8 +22,7 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/data/store.h"
-
-#include "script_file_collector.h"
+#include "manotete/game/net/script_file_collector.h"
 
 namespace manotete::game::net::detail {
 namespace {

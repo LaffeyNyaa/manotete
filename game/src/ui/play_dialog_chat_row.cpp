@@ -1,4 +1,4 @@
-#include "play_dialog_chat_row.h"
+#include "manotete/game/ui/play_dialog_chat_row.h"
 
 #include <string>
 #include <string_view>

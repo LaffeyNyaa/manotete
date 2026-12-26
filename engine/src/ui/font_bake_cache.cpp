@@ -7,8 +7,7 @@
 #include <vector>
 
 #include "manotete/engine/core/bytes.h"
-
-#include "font_bake_codec.h"
+#include "manotete/engine/ui/font_bake_codec.h"
 
 namespace manotete::engine::ui {
 std::uint64_t font_bake_fingerprint(const font_set &fonts,

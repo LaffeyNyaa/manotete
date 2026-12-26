@@ -1,0 +1,67 @@
+#ifndef MANOTETE_GAME_UI_CARD_LIST_PAGE_H
+#define MANOTETE_GAME_UI_CARD_LIST_PAGE_H
+
+#include <cstddef>
+#include <vector>
+
+#include "manotete/engine/gpu/renderer.h"
+#include "manotete/game/ui/card_lists_internal_types.h"
+#include "manotete/game/ui/cards_types.h"
+#include "manotete/game/ui/screen_types.h"
+#include "manotete/game/ui/state_edit.h"
+
+namespace manotete::engine::ui {
+class frame;
+}
+
+namespace manotete::game::core {
+class game;
+}
+
+namespace manotete::game::ui::detail {
+/// The character and map list pages, which differ only in the `card_list_spec`
+/// they hand in: the shared page draws the chrome, the grid of cards and the
+/// modal dialogs, then routes the presses back into the game.
+struct card_list_page {
+    /// Draws one whole card list page and applies what the user did on it.
+    /// @throws std::bad_alloc when the page allocates its view or card list.
+    static void draw(core::game &game, const card_list_spec &spec);
+
+    static void enter_character_edit(core::game &game, std::size_t index);
+    static void enter_map_edit(core::game &game, std::size_t index);
+
+    static float image_aspect(core::game &game,
+                              engine::gpu::texture_id texture_id);
+
+    static bool update_modal_fades(core::game &game, engine::ui::frame &frame,
+                                   card_list_state &view);
+
+    static void update_delete_modal(core::game &game, engine::ui::frame &frame,
+                                    card_list_state &view);
+
+    static void update_package_modals(core::game &game,
+                                      engine::ui::frame &frame,
+                                      card_list_state &view);
+
+    static void collect_character_cards(core::game &game,
+                                        std::vector<card_view> &cards);
+
+    static void collect_map_cards(core::game &game,
+                                  std::vector<card_view> &cards);
+
+    static std::size_t create_character_card(core::game &game);
+    static std::size_t create_map_card(core::game &game);
+
+    static void draw_loading(engine::ui::frame &frame, const page_boxes &boxes);
+
+    static void draw_chrome(core::game &game, engine::ui::frame &frame,
+                            const page_boxes &boxes,
+                            const card_list_spec &spec);
+
+    static void draw_grid(core::game &game, engine::ui::frame &frame,
+                          const page_boxes &boxes, const card_list_spec &spec,
+                          const std::vector<card_view> &cards, float reveal);
+};
+} // namespace manotete::game::ui::detail
+
+#endif // MANOTETE_GAME_UI_CARD_LIST_PAGE_H

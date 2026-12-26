@@ -2,9 +2,8 @@
 
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/data/script_parser.h"
 #include "manotete/game/data/storage.h"
-
-#include "script_parser.h"
 
 namespace manotete::game::data {
 void storage_io::load_scripts(store &data) {

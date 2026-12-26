@@ -1,4 +1,4 @@
-#include "voice_completion_queue.h"
+#include "manotete/game/ui/voice_completion_queue.h"
 
 #include <cstddef>
 #include <string_view>

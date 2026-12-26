@@ -12,10 +12,9 @@
 #include <d3d11.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/gpu/d3d11_capture_resources.h"
 #include "manotete/engine/gpu/d3d11_common.h"
 #include "manotete/engine/i18n/locale.h"
-
-#include "d3d11_capture_resources.h"
 
 namespace manotete::engine::gpu::d3d11_detail {
 void capture_surface::release() {

@@ -1,4 +1,4 @@
-#include "ogg_stream.h"
+#include "manotete/engine/media/ogg_stream.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -14,9 +14,8 @@
 #include <vorbis/codec.h>
 #include <vorbis/vorbisfile.h>
 
+#include "manotete/engine/media/audio_ogg_internal_types.h"
 #include "manotete/engine/platform/file.h"
-
-#include "audio_ogg_internal_types.h"
 
 namespace manotete::engine::media::detail {
 namespace {

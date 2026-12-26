@@ -1,4 +1,4 @@
-#include "font_bake_codec.h"
+#include "manotete/engine/ui/font_bake_codec.h"
 
 #include <algorithm>
 #include <bit>
@@ -18,8 +18,7 @@
 #include FT_FREETYPE_H
 
 #include "manotete/engine/core/hash.h"
-
-#include "font_bake_cache_internal_types.h"
+#include "manotete/engine/ui/font_bake_cache_internal_types.h"
 
 namespace manotete::engine::ui::detail {
 namespace {

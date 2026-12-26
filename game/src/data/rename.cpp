@@ -9,10 +9,9 @@
 #include "manotete/game/data/entity_paths.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/naming.h"
+#include "manotete/game/data/rename_transaction.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/data/script_snapshot.h"
-
-#include "rename_transaction.h"
 
 namespace manotete::game::data {
 namespace key = engine::i18n::key;

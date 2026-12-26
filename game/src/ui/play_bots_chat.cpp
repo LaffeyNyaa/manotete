@@ -1,6 +1,5 @@
+#include "manotete/game/ui/bots_conversation.h"
 #include "manotete/game/ui/play_shared.h"
-
-#include "bots_conversation.h"
 
 namespace manotete::game::ui {
 void play_shared_helpers::draw_conversation_empty(frame &frame,

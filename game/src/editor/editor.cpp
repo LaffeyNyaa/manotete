@@ -21,8 +21,7 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/assets/cache.h"
-
-#include "pending_deletion.h"
+#include "manotete/game/editor/pending_deletion.h"
 
 namespace manotete::game::editor {
 void set_message(char *message, std::string_view text) {

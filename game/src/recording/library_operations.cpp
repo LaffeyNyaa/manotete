@@ -5,8 +5,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/recording/library_worker.h"
 #include "manotete/game/recording/package.h"
-
-#include "recording_mutation.h"
+#include "manotete/game/recording/recording_mutation.h"
 
 namespace manotete::game::recording {
 namespace {

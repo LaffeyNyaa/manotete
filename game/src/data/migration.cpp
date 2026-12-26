@@ -5,11 +5,10 @@
 #include <vector>
 
 #include "manotete/engine/i18n/locale.h"
+#include "manotete/game/data/migration_internal_types.h"
+#include "manotete/game/data/migration_renamer.h"
+#include "manotete/game/data/migration_transaction.h"
 #include "manotete/game/data/naming.h"
-
-#include "migration_internal_types.h"
-#include "migration_renamer.h"
-#include "migration_transaction.h"
 
 namespace manotete::game::data {
 namespace {

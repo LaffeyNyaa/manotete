@@ -31,8 +31,7 @@
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
-
-#include "app_internal_types.h"
+#include "manotete/engine/platform/app_internal_types.h"
 
 #ifndef _WIN32
 #include "manotete/engine/media/image.h"

@@ -1,4 +1,4 @@
-#include "wav_decoder.h"
+#include "manotete/engine/media/wav_decoder.h"
 
 #include <bit>
 #include <cstddef>

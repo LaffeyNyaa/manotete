@@ -8,9 +8,8 @@
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/asset_path.h"
+#include "manotete/game/ui/screen_asset_lifecycle.h"
 #include "manotete/game/ui/screen_host.h"
-
-#include "screen_asset_lifecycle.h"
 
 namespace manotete::game::ui {
 bool ui::screen_host::screen_assets_ready(core::screen target) const {

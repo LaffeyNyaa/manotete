@@ -13,11 +13,10 @@
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/map_edit_layout.h"
+#include "manotete/game/ui/map_edit_meta_fields.h"
+#include "manotete/game/ui/map_edit_meta_internal_types.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
-
-#include "map_edit_meta_fields.h"
-#include "map_edit_meta_internal_types.h"
 
 namespace manotete::game::ui {
 namespace {

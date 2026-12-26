@@ -1,4 +1,4 @@
-#include "script_actor_cards.h"
+#include "manotete/game/ui/script_actor_cards.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -20,12 +20,11 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_cast.h"
 #include "manotete/game/ui/script_edit_chrome.h"
+#include "manotete/game/ui/script_edit_columns_actors_internal_types.h"
 #include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/script_edit_speaker_cards.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "script_edit_columns_actors_internal_types.h"
 
 namespace manotete::game::ui::detail {
 namespace {

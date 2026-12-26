@@ -9,14 +9,13 @@
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/script_export_detail_text.h"
 #include "manotete/game/ui/script_export_layout.h"
+#include "manotete/game/ui/script_export_progress_dialog.h"
+#include "manotete/game/ui/script_export_progress_internal_types.h"
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/video/export_job.h"
-
-#include "script_export_detail_text.h"
-#include "script_export_progress_dialog.h"
-#include "script_export_progress_internal_types.h"
 
 namespace manotete::game::ui::script_export {
 namespace {

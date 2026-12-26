@@ -8,7 +8,7 @@
 #include <string>
 #include <system_error>
 
-#include "name_source.h"
+#include "manotete/tests/name_source.h"
 
 namespace manotete::tests {
 namespace {

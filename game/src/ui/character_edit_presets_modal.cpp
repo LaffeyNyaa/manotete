@@ -8,14 +8,13 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/ui/character_edit_presets.h"
+#include "manotete/game/ui/character_edit_presets_modal_internal_types.h"
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/editor_host.h"
+#include "manotete/game/ui/presets_modal_page.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/ui/voice_preview.h"
-
-#include "character_edit_presets_modal_internal_types.h"
-#include "presets_modal_page.h"
 
 namespace manotete::game::ui {
 namespace {

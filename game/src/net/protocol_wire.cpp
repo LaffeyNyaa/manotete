@@ -11,8 +11,7 @@
 
 #include "manotete/engine/core/bytes.h"
 #include "manotete/game/net/protocol.h"
-
-#include "protocol_wire_internal_types.h"
+#include "manotete/game/net/protocol_wire_internal_types.h"
 
 namespace manotete::game::net {
 namespace {

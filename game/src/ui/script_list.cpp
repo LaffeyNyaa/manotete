@@ -20,12 +20,11 @@
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_flow.h"
+#include "manotete/game/ui/script_list_internal_types.h"
 #include "manotete/game/ui/script_list_modals.h"
+#include "manotete/game/ui/script_list_page.h"
 #include "manotete/game/ui/script_modal.h"
 #include "manotete/game/ui/state.h"
-
-#include "script_list_internal_types.h"
-#include "script_list_page.h"
 
 namespace manotete::game::ui {
 namespace {

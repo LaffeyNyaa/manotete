@@ -3,12 +3,11 @@
 #include <string>
 #include <utility>
 
+#include "manotete/game/net/bot_context_trim.h"
 #include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_context.h"
 #include "manotete/game/net/server_bots_internal.h"
-
-#include "bot_context_trim.h"
 
 namespace manotete::game::net {
 /// Copies every context entry the transcript does not hold yet into it, in

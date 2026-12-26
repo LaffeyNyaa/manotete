@@ -23,9 +23,8 @@
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/engine/online/fishaudio.h"
 #include "manotete/engine/online/tokenhub_client.h"
+#include "manotete/game/assets/online_voice_reporter.h"
 #include "manotete/game/core/byte_cast.h"
-
-#include "online_voice_reporter.h"
 
 namespace manotete::game::assets {
 namespace {

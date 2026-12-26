@@ -19,14 +19,13 @@
 #include "manotete/game/ui/menu_background.h"
 #include "manotete/game/ui/menu_background_subtitle.h"
 #include "manotete/game/ui/modal_metrics.h"
+#include "manotete/game/ui/overlay_drawer.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/script_export.h"
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "overlay_drawer.h"
 
 namespace manotete::game::ui {
 bool overlay_blocking(const core::game &game) {

@@ -11,9 +11,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include "manotete/game/recording/event_internal_types.h"
 #include "manotete/game/recording/json_fields.h"
-
-#include "event_internal_types.h"
 
 namespace manotete::game::recording {
 namespace {

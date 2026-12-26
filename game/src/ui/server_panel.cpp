@@ -1,4 +1,4 @@
-#include "server_panel.h"
+#include "manotete/game/ui/server_panel.h"
 
 #include <array>
 #include <string>

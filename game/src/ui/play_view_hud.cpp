@@ -19,12 +19,11 @@
 #include "manotete/game/play/room_driver.h"
 #include "manotete/game/ui/play_layout.h"
 #include "manotete/game/ui/play_shared.h"
+#include "manotete/game/ui/play_timeline_caption.h"
+#include "manotete/game/ui/play_timeline_meter.h"
 #include "manotete/game/ui/play_view.h"
+#include "manotete/game/ui/play_view_hud_internal_types.h"
 #include "manotete/game/ui/text_shadow.h"
-
-#include "play_timeline_caption.h"
-#include "play_timeline_meter.h"
-#include "play_view_hud_internal_types.h"
 
 namespace manotete::game::ui {
 using engine::ui::button_style;

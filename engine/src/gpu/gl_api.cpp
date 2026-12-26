@@ -8,9 +8,8 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/log.h"
+#include "manotete/engine/gpu/gl_api_internal_types.h"
 #include "manotete/engine/i18n/locale.h"
-
-#include "gl_api_internal_types.h"
 
 namespace manotete::engine::gpu::gl {
 namespace {

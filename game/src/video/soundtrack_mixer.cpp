@@ -1,4 +1,4 @@
-#include "soundtrack_mixer.h"
+#include "manotete/game/video/soundtrack_mixer.h"
 
 #include <cstddef>
 #include <exception>
@@ -7,8 +7,7 @@
 
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_codec.h"
-
-#include "export_audio_internal_types.h"
+#include "manotete/game/video/export_audio_internal_types.h"
 
 namespace manotete::game::video::detail {
 /// Decodes the line's voice and switches the looping music track when the line

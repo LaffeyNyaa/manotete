@@ -6,11 +6,10 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/ui/play_notice_stack.h"
 #include "manotete/game/ui/play_notices_view.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/play_view_types.h"
-
-#include "play_notice_stack.h"
 
 namespace manotete::game::ui {
 namespace {

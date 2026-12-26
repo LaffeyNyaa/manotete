@@ -12,9 +12,8 @@
 #include "manotete/game/play/stage_motion.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/play_view.h"
+#include "manotete/game/ui/stage_image_resolver.h"
 #include "manotete/game/ui/stage_sprite_layout_types.h"
-
-#include "stage_image_resolver.h"
 
 namespace manotete::game::ui {
 namespace {

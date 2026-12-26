@@ -1,4 +1,4 @@
-#include "script_stage_actor_sync.h"
+#include "manotete/game/ui/script_stage_actor_sync.h"
 
 #include <algorithm>
 #include <cstddef>

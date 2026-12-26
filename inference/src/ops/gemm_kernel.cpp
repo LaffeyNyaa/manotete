@@ -1,4 +1,4 @@
-#include "gemm_kernel.h"
+#include "manotete/inference/ops/gemm_kernel.h"
 
 #include <algorithm>
 #include <array>

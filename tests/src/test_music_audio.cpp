@@ -13,9 +13,8 @@
 
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/platform/file.h"
+#include "manotete/tests/test_music_audio_internal_types.h"
 #include "manotete/tests/test_temp_dir.h"
-
-#include "test_music_audio_internal_types.h"
 
 namespace {
 using namespace manotete::tests::detail;

@@ -1,11 +1,10 @@
-#include "play_history_voice.h"
+#include "manotete/game/ui/play_history_voice.h"
 
 #include <algorithm>
 
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/ui/interactivity_scope.h"
-
-#include "play_history_measure_internal_types.h"
+#include "manotete/game/ui/play_history_measure_internal_types.h"
 
 namespace manotete::game::ui::detail {
 bool play_history_voice::draw(frame &frame, const rect &body,

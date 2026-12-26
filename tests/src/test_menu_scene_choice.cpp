@@ -9,8 +9,7 @@
 
 #include "manotete/game/play/room.h"
 #include "manotete/game/ui/menu_scene_choice.h"
-
-#include "test_menu_scene_choice_internal_types.h"
+#include "manotete/tests/test_menu_scene_choice_internal_types.h"
 
 namespace {
 using namespace manotete::tests::detail;

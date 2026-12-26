@@ -1,4 +1,4 @@
-#include "screen_asset_lifecycle.h"
+#include "manotete/game/ui/screen_asset_lifecycle.h"
 
 #include <string>
 #include <vector>

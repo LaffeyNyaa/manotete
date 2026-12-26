@@ -10,9 +10,8 @@
 #include <nlohmann/json.hpp>
 
 #include "manotete/game/net/bot_brain.h"
-
-#include "bot_brain_apply_internal_types.h"
-#include "tool_call_applier.h"
+#include "manotete/game/net/bot_brain_apply_internal_types.h"
+#include "manotete/game/net/tool_call_applier.h"
 
 namespace manotete::game::net {
 namespace {

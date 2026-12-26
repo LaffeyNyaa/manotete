@@ -20,9 +20,8 @@
 #include "manotete/engine/media/audio_music.h"
 #include "manotete/engine/media/audio_pcm.h"
 #include "manotete/engine/media/audio_state.h"
+#include "manotete/engine/media/music_player_internal_types.h"
 #include "manotete/engine/media/state_guard.h"
-
-#include "music_player_internal_types.h"
 
 namespace manotete::engine::media {
 namespace {

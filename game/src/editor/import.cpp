@@ -1,9 +1,8 @@
 #include <string_view>
 
 #include "manotete/game/editor/editor.h"
+#include "manotete/game/editor/import_flow.h"
 #include "manotete/game/editor/import_internal.h"
-
-#include "import_flow.h"
 
 namespace manotete::game::core {
 void game::start_import(dialog_kind kind, std::string_view path) {

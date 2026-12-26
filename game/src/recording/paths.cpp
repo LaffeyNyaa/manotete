@@ -17,9 +17,8 @@
 
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/platform/file.h"
-
-#include "activity_identity.h"
-#include "paths_internal_types.h"
+#include "manotete/game/recording/activity_identity.h"
+#include "manotete/game/recording/paths_internal_types.h"
 
 namespace manotete::game::recording {
 using detail::activity_identity;

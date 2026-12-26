@@ -1,4 +1,4 @@
-#include "script_bar_controls.h"
+#include "manotete/game/ui/script_bar_controls.h"
 
 #include <algorithm>
 #include <array>
@@ -14,6 +14,7 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
+#include "manotete/game/ui/bar_readouts.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_edit_chrome.h"
 #include "manotete/game/ui/script_edit_document.h"
@@ -23,8 +24,6 @@
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/video/export_job.h"
-
-#include "bar_readouts.h"
 
 namespace manotete::game::ui::detail {
 namespace {

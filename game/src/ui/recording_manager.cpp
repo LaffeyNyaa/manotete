@@ -13,11 +13,10 @@
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/lobby_host.h"
+#include "manotete/game/ui/recording_manager_flow.h"
 #include "manotete/game/ui/recording_manager_shared.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
-
-#include "recording_manager_flow.h"
 
 namespace manotete::game::ui {
 namespace {

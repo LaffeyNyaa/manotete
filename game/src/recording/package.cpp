@@ -12,11 +12,10 @@
 
 #include "manotete/engine/platform/archive.h"
 #include "manotete/engine/platform/file.h"
+#include "manotete/game/recording/package_archive.h"
+#include "manotete/game/recording/package_internal_types.h"
 #include "manotete/game/recording/recording_io.h"
-
-#include "package_archive.h"
-#include "package_internal_types.h"
-#include "temp_file.h"
+#include "manotete/game/recording/temp_file.h"
 
 namespace manotete::game::recording {
 using detail::package_archive;

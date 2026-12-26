@@ -1,4 +1,4 @@
-#include "package_archive.h"
+#include "manotete/game/recording/package_archive.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -24,9 +24,8 @@
 #include "manotete/game/core/byte_cast.h"
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recording_io.h"
-
-#include "temp_directory.h"
-#include "temp_file.h"
+#include "manotete/game/recording/temp_directory.h"
+#include "manotete/game/recording/temp_file.h"
 
 namespace manotete::game::recording::detail {
 using recorder_detail::recorder_io;

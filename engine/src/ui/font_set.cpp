@@ -3,8 +3,7 @@
 #include <string>
 
 #include "manotete/engine/ui/font.h"
-
-#include "font_blob_reader.h"
+#include "manotete/engine/ui/font_blob_reader.h"
 
 namespace manotete::engine::ui {
 font_set load_font_set() {

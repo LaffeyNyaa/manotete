@@ -21,11 +21,10 @@
 #include "manotete/game/play/room_driver.h"
 #include "manotete/game/play/rules.h"
 #include "manotete/game/ui/form.h"
+#include "manotete/game/ui/play_option_rows.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
-
-#include "play_option_rows.h"
 
 namespace manotete::game::ui {
 namespace {

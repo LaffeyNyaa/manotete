@@ -1,4 +1,4 @@
-#include "recording_recovery.h"
+#include "manotete/game/recording/recording_recovery.h"
 
 #include <cstdint>
 #include <string>

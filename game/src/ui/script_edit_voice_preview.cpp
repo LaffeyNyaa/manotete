@@ -16,11 +16,10 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/play/voice_rules.h"
 #include "manotete/game/ui/script_edit_document.h"
+#include "manotete/game/ui/script_edit_voice_decoders.h"
+#include "manotete/game/ui/script_edit_voice_preview_internal_types.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
-
-#include "script_edit_voice_decoders.h"
-#include "script_edit_voice_preview_internal_types.h"
 
 namespace manotete::game::ui::script_edit {
 namespace {
