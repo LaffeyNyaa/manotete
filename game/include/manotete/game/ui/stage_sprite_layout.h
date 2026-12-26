@@ -8,27 +8,13 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/play/stage_motion.h"
 #include "manotete/game/ui/play_view.h"
+#include "manotete/game/ui/stage_sprite_layout_types.h"
 
 namespace manotete::game::core {
 class game;
 }
 
 namespace manotete::game::ui {
-/// Where one sprite box is centred horizontally and the width/height ratio it
-/// is sized by; bundled because both are floats and swapping one for the other
-/// silently warps the sprite.
-struct sprite_fit {
-    float center_x = 0.0F;
-    float aspect = 1.0F;
-};
-
-/// Where one sprite is painted and how faded; bundled because a column and a
-/// fade are both floats and swapping them just dims a wrong sprite.
-struct sprite_paint {
-    float center_x = 0.0F;
-    float opacity = 1.0F;
-};
-
 /// One standing sprite's box for a viewport: the width follows the image's
 /// width/height ratio, never its pixel dimensions, so two images with the same
 /// ratio always show at the same size. A character marked humanoid keeps the
@@ -37,36 +23,6 @@ struct sprite_paint {
 /// never fills the screen.
 engine::ui::rect stage_sprite_box(const engine::ui::rect &viewport,
                                   const sprite_fit &fit, bool humanoid);
-
-/// The two images one sprite swap animates between, in the form a stage blends:
-/// a side whose image never reached VRAM stays `engine::gpu::texture_none`, and
-/// each side carries its own size and humanoid rule, because an expression can
-/// move the box.
-struct stage_sprite_pair {
-    engine::gpu::texture_id previous = engine::gpu::texture_none;
-    engine::gpu::texture_id current = engine::gpu::texture_none;
-    float previous_width = 0.0F;
-    float previous_height = 0.0F;
-    float current_width = 0.0F;
-    float current_height = 0.0F;
-    sprite_paint paint;
-    bool previous_humanoid = true;
-    bool current_humanoid = true;
-
-    /// How far the change has come, as the share of the incoming image.
-    float fade = 1.0F;
-};
-
-/// A sprite change to build into a blend pair; bundled because the two image
-/// sides and the two humanoid flags would otherwise be interchangeable.
-struct sprite_change {
-    const stage_image *previous = nullptr;
-    const stage_image *current = nullptr;
-    sprite_paint paint;
-    bool previous_humanoid = true;
-    bool current_humanoid = true;
-    float fade = 1.0F;
-};
 
 /// Builds the pair of images one sprite change blends; a side whose image is
 /// null or never reached VRAM stays empty, and a side without an image counts

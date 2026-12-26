@@ -10,16 +10,14 @@
 #include "manotete/engine/i18n/locale.h"
 
 namespace manotete::apps {
-namespace {
-/// The flag and its value of one headless mode; bundled so a call can never
-/// swap the two adjacent texts.
-struct mode_option {
-    std::string_view flag;
-    std::string_view value;
-};
-} // namespace
-
 struct command_line_parser::impl {
+    /// The flag and its value of one headless mode; bundled so a call can never
+    /// swap the two adjacent texts.
+    struct mode_option {
+        std::string_view flag;
+        std::string_view value;
+    };
+
     command_line parsed;
 
     /// Reports the missing value here so the caller can refuse the whole

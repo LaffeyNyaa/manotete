@@ -1,10 +1,10 @@
 #include "manotete/game/data/model_json.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <iterator>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -17,67 +17,7 @@ using json = model_json::json;
 namespace {
 using fields = json_field_reader;
 
-struct model_json_reader {
-    static bool read_float_array(const json &object, std::string_view key,
-                                 std::array<float, 3> &out);
-
-    static bool read_int_array(const json &object, std::string_view key,
-                               std::vector<int> &out);
-
-    static json expressions_to_json(const std::vector<expression> &items);
-};
-
-bool model_json_reader::read_float_array(const json &object,
-                                         std::string_view key,
-                                         std::array<float, 3> &out) {
-    const auto value = object.find(key);
-
-    if (value == object.end()) {
-        return true;
-    }
-
-    if (!value->is_array() || value->size() < out.size()) {
-        return false;
-    }
-
-    for (std::size_t index = 0; index < out.size(); ++index) {
-        if (!(*value).at(index).is_number()) {
-            return false;
-        }
-
-        out.at(index) = static_cast<float>((*value).at(index).get<double>());
-    }
-
-    return true;
-}
-
-bool model_json_reader::read_int_array(const json &object, std::string_view key,
-                                       std::vector<int> &out) {
-    const auto value = object.find(key);
-
-    if (value == object.end()) {
-        return true;
-    }
-
-    if (!value->is_array()) {
-        return false;
-    }
-
-    out.reserve(value->size());
-
-    for (const json &item : *value) {
-        if (!item.is_number_integer()) {
-            return false;
-        }
-
-        out.push_back(fields::clamped_int(item));
-    }
-
-    return true;
-}
-
-json model_json_reader::expressions_to_json(
-    const std::vector<expression> &items) {
+json expressions_to_json(const std::vector<expression> &items) {
     json expressions = json::array();
 
     std::ranges::transform(items, std::back_inserter(expressions),
@@ -129,12 +69,10 @@ bool model_json::scene_from_json(const json &value, scene &out) {
 
     if (!fields::read_string(value, "name", result.name) ||
         !fields::read_string(value, "image", result.image) ||
-        !model_json_reader::read_float_array(value, "position",
-                                             result.position) ||
+        !fields::read_float_array(value, "position", result.position) ||
         !fields::read_number(value, "yaw", result.yaw) ||
         !fields::read_boolean(value, "indoor_echo", result.indoor_echo) ||
-        !model_json_reader::read_int_array(value, "adjacent",
-                                           result.adjacent) ||
+        !fields::read_int_array(value, "adjacent", result.adjacent) ||
         !fields::read_string(value, "music_id", result.music_id)) {
         return false;
     }
@@ -222,7 +160,7 @@ json model_json::character_to_json(const character &value) {
     root.update({
         {
             "expressions",
-            model_json_reader::expressions_to_json(value.expressions),
+            expressions_to_json(value.expressions),
         },
     });
 

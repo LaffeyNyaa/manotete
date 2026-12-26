@@ -8,16 +8,10 @@
 #include <vector>
 
 #include "manotete/engine/gpu/backend_capabilities.h"
+#include "manotete/engine/gpu/backend_types.h"
 #include "manotete/engine/gpu/renderer.h"
 
 namespace manotete::engine::gpu {
-/// One pixel-shader texture binding: the slot it fills and the view handle it
-/// carries.
-struct texture_binding {
-    std::uint32_t slot = 0;
-    std::uintptr_t handle = 0;
-};
-
 /// Platform-specific rendering backend behind the public renderer.
 struct backend {
     backend() = default;

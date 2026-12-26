@@ -22,6 +22,8 @@
 #include "manotete/engine/media/audio_state.h"
 #include "manotete/engine/media/state_guard.h"
 
+#include "music_player_internal_types.h"
+
 namespace manotete::engine::media {
 namespace {
 using audio_detail::music_fade;
@@ -29,77 +31,6 @@ using audio_detail::music_playback;
 using audio_detail::music_request;
 using audio_detail::music_ring;
 using audio_detail::music_ring_frames;
-
-/// One resampled stereo frame from the ring.
-struct ring_stereo_frame {
-    float left = 0.0F;
-    float right = 0.0F;
-};
-
-/// The start, the end and the seconds of one fade; bundled because three
-/// adjacent floats invite passing them in the wrong order.
-struct fade_request {
-    float from_gain = 0.0F;
-    float to_gain = 0.0F;
-    float seconds = 0.0F;
-};
-
-enum class music_action : std::uint8_t { Keep, Resume, Switch };
-
-struct music_helpers {
-    static ring_stereo_frame sample_ring(const music_ring &stream,
-                                         std::uint64_t frame, double fraction,
-                                         std::uint64_t available) {
-        const std::size_t capacity = stream.capacity();
-
-        const auto value = [&stream, capacity](std::uint64_t index,
-                                               std::size_t channel) {
-            const auto slot = static_cast<std::size_t>(index % capacity);
-            return stream.data.at((slot * 2U) + channel);
-        };
-
-        const auto linear = [&value, frame, available,
-                             fraction](std::size_t channel) {
-            const float first = value(frame, channel);
-
-            const float second =
-                frame + 1U < available ? value(frame + 1U, channel) : first;
-
-            const auto weight = static_cast<float>(fraction);
-
-            return (first * (1.0F - weight)) + (second * weight);
-        };
-
-        return ring_stereo_frame{.left = linear(0U), .right = linear(1U)};
-    }
-
-    /// The envelope that moves across exactly `request.seconds`; a zero length
-    /// moves it in one step, so asking for a cut never divides by zero.
-    static music_fade envelope_to(const fade_request &request) {
-        const float distance = std::fabs(request.to_gain - request.from_gain);
-
-        const float step =
-            request.seconds > 0.0F
-                ? distance / (request.seconds *
-                              static_cast<float>(audio_detail::audio_rate))
-                : distance;
-
-        return music_fade{
-            .gain = request.from_gain,
-            .target = request.to_gain,
-            .step = step,
-        };
-    }
-
-    /// True when `track_path` is the recording `path` in the requested looping
-    /// mode.
-    static bool same_track(const std::string &track_path,
-                           const music_ring &ring, const std::string &path,
-                           bool loop) {
-        return track_path == path &&
-               ring.loop.load(std::memory_order_acquire) == loop;
-    }
-};
 } // namespace
 
 namespace audio_detail {
@@ -196,6 +127,22 @@ struct music_player::impl {
     /// frees the stream and the lock, so no decoder outlives what it reads.
     core::background_task_set music_decoders;
 
+    /// Linearly resamples one frame out of the ring at `fraction` between it
+    /// and the next frame.
+    static ring_stereo_frame sample_ring(const music_ring &stream,
+                                         std::uint64_t frame, double fraction,
+                                         std::uint64_t available);
+
+    /// The envelope that moves across exactly `request.seconds`; a zero length
+    /// moves it in one step, so asking for a cut never divides by zero.
+    static music_fade envelope_to(const fade_request &request);
+
+    /// True when `track_path` is the recording `path` in the requested looping
+    /// mode.
+    static bool same_track(const std::string &track_path,
+                           const music_ring &ring, const std::string &path,
+                           bool loop);
+
     void set_fade(float from_gain, float to_gain, float seconds);
     void fade_current_to(float to_gain, float seconds);
     float next_fade_gain();
@@ -228,9 +175,59 @@ struct music_player::impl {
     bool take_failed();
 };
 
+ring_stereo_frame music_player::impl::sample_ring(const music_ring &stream,
+                                                  std::uint64_t frame,
+                                                  double fraction,
+                                                  std::uint64_t available) {
+    const std::size_t capacity = stream.capacity();
+
+    const auto value = [&stream, capacity](std::uint64_t index,
+                                           std::size_t channel) {
+        const auto slot = static_cast<std::size_t>(index % capacity);
+        return stream.data.at((slot * 2U) + channel);
+    };
+
+    const auto linear = [&value, frame, available,
+                         fraction](std::size_t channel) {
+        const float first = value(frame, channel);
+
+        const float second =
+            frame + 1U < available ? value(frame + 1U, channel) : first;
+
+        const auto weight = static_cast<float>(fraction);
+
+        return (first * (1.0F - weight)) + (second * weight);
+    };
+
+    return ring_stereo_frame{.left = linear(0U), .right = linear(1U)};
+}
+
+music_fade music_player::impl::envelope_to(const fade_request &request) {
+    const float distance = std::fabs(request.to_gain - request.from_gain);
+
+    const float step =
+        request.seconds > 0.0F
+            ? distance / (request.seconds *
+                          static_cast<float>(audio_detail::audio_rate))
+            : distance;
+
+    return music_fade{
+        .gain = request.from_gain,
+        .target = request.to_gain,
+        .step = step,
+    };
+}
+
+bool music_player::impl::same_track(const std::string &track_path,
+                                    const music_ring &ring,
+                                    const std::string &path, bool loop) {
+    return track_path == path &&
+           ring.loop.load(std::memory_order_acquire) == loop;
+}
+
 void music_player::impl::set_fade(float from_gain, float to_gain,
                                   float seconds) {
-    music_envelope = music_helpers::envelope_to(fade_request{
+    music_envelope = envelope_to(fade_request{
         .from_gain = from_gain,
         .to_gain = to_gain,
         .seconds = seconds,
@@ -406,8 +403,8 @@ std::size_t music_player::impl::mix_music_block(std::span<float> block) {
             break;
         }
 
-        const ring_stereo_frame value = music_helpers::sample_ring(
-            *ring, source_frame, fraction, available);
+        const ring_stereo_frame value =
+            sample_ring(*ring, source_frame, fraction, available);
 
         const std::span stereo = block.subspan(
             frame * static_cast<std::size_t>(audio_detail::audio_channels), 2);
@@ -477,12 +474,11 @@ void music_player::impl::play(const std::string &path, float gain, bool loop,
 
         const bool matches_current =
             music.stream != nullptr &&
-            music_helpers::same_track(music.path, *music.stream, path, loop);
+            same_track(music.path, *music.stream, path, loop);
 
         const bool matches_next =
             music_next.stream != nullptr &&
-            music_helpers::same_track(music_next.path, *music_next.stream, path,
-                                      loop);
+            same_track(music_next.path, *music_next.stream, path, loop);
 
         const bool interrupted = music_interrupted();
         const bool drained = music.finished;

@@ -89,7 +89,7 @@ if(ANDROID)
 endif()
 
 # The About screen is the license notice every distribution relies on, so its
-# texts — the licenses and the source offer — are compiled in instead of being
+# texts 閳?the licenses and the source offer 閳?are compiled in instead of being
 # read from a path that differs between desktop and Android.
 set(MANOTETE_LICENSE_HEADER
     "${CMAKE_BINARY_DIR}/generated/manotete/game/about/licenses_embedded.h")
@@ -101,8 +101,8 @@ file(GLOB_RECURSE MANOTETE_LICENSE_TEXTS CONFIGURE_DEPENDS
      "${PROJECT_SOURCE_DIR}/licenses/*.txt")
 
 # Compliance scope: the binary embeds only the license texts of components that
-# actually ship inside it, so build-time tools stay out — the test framework and
-# the shader toolchain and package manager that no player binary ever runs — and
+# actually ship inside it, so build-time tools stay out 閳?the test framework and
+# the shader toolchain and package manager that no player binary ever runs 閳?and
 # each TLS layer is embedded only where its platform links it (Mbed TLS ships
 # with Android's libcurl, OpenSSL only with Linux's; Gradle is Android's build
 # layer). The model text only ships with inference, and the mp3 decoder and
@@ -202,6 +202,15 @@ find_package(unofficial-enet CONFIG REQUIRED)
 
 find_package(Vorbis CONFIG REQUIRED)
 find_package(ZLIB REQUIRED)
+find_package(miniz CONFIG REQUIRED)
+find_package(spdlog CONFIG REQUIRED)
+find_package(utf8cpp CONFIG REQUIRED)
+find_package(libyuv CONFIG REQUIRED)
+
+# speexdsp ships no CMake package, only headers and the library itself.
+find_path(MANOTETE_SPEEXDSP_INCLUDE_DIR NAMES speex/speex_resampler.h REQUIRED)
+find_library(MANOTETE_SPEEXDSP_LIBRARY NAMES speexdsp REQUIRED)
+
 find_path(MANOTETE_STB_INCLUDE_DIR stb_image.h REQUIRED)
 find_path(MANOTETE_PICOSHA2_INCLUDE_DIR picosha2.h REQUIRED)
 find_path(MANOTETE_CPP_BASE64_INCLUDE_DIR cpp-base64/base64.h REQUIRED)
@@ -233,7 +242,9 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/core/bytes.cpp
     engine/src/core/digest_memo.cpp
     engine/src/core/hash.cpp
+    engine/src/core/io_stream_closer.cpp
     engine/src/core/log.cpp
+    engine/src/core/log_state.cpp
     engine/src/core/sha256.cpp
     engine/src/core/task_pool.cpp
     engine/src/core/utf8.cpp
@@ -242,12 +253,19 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/platform/archive_reader.cpp
     engine/src/platform/archive_writer.cpp
     engine/src/platform/env.cpp
+    engine/src/platform/env_state.cpp
     engine/src/platform/failure_queue.cpp
     engine/src/platform/file.cpp
+    engine/src/platform/file_api_adapter.cpp
     engine/src/platform/keyboard.cpp
+    engine/src/platform/keyboard_probe.cpp
     engine/src/platform/memory.cpp
+    engine/src/platform/migration_file_ops.cpp
     engine/src/platform/paths.cpp
     engine/src/platform/pref_migration.cpp
+    engine/src/platform/raw_zlib.cpp
+    engine/src/platform/zip_container_reader.cpp
+    engine/src/platform/zip_container_writer.cpp
     engine/src/platform/zip_reader.cpp
     engine/src/platform/zip_writer.cpp
     engine/src/network/host.cpp
@@ -273,16 +291,24 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/media/audio_pcm.cpp
     engine/src/media/clip.cpp
     engine/src/media/image.cpp
+    engine/src/media/image_resizer.cpp
+    engine/src/media/mp3_decoder.cpp
     engine/src/media/music_player.cpp
+    engine/src/media/ogg_encoder.cpp
+    engine/src/media/ogg_reader.cpp
+    engine/src/media/ogg_stream.cpp
+    engine/src/media/resampler_state.cpp
     engine/src/media/state_guard.cpp
     engine/src/media/stereo_clip.cpp
     engine/src/media/voice_mixer.cpp
     engine/src/media/voice_reverb.cpp
     engine/src/media/wav.cpp
+    engine/src/media/wav_decoder.cpp
     engine/src/gpu/renderer.cpp
     engine/src/gpu/renderer_state.cpp
     engine/src/gpu/shader_cache.cpp
     engine/src/i18n/locale.cpp
+    engine/src/i18n/locale_state.cpp
     engine/src/inference/bridge.cpp
     engine/src/inference/log_forward.cpp
     engine/src/inference/module_abi.cpp
@@ -290,15 +316,22 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/ui/color.cpp
     engine/src/ui/context.cpp
     engine/src/ui/deferred_layers.cpp
+    engine/src/ui/distance_transform.cpp
     engine/src/ui/draw_chunk.cpp
     engine/src/ui/draw_list.cpp
     engine/src/ui/dropdown_widget.cpp
     engine/src/ui/focus_state.cpp
     engine/src/ui/font.cpp
     engine/src/ui/font_bake_cache.cpp
+    engine/src/ui/font_bake_codec.cpp
+    engine/src/ui/font_bake_store.cpp
+    engine/src/ui/font_blob_reader.cpp
+    engine/src/ui/font_discovery.cpp
     engine/src/ui/font_set.cpp
     engine/src/ui/frame.cpp
     engine/src/ui/frame_metrics.cpp
+    engine/src/ui/gesture_tracker.cpp
+    engine/src/ui/glyph_cache.cpp
     engine/src/ui/glyph_key.cpp
     engine/src/ui/keyboard_input.cpp
     engine/src/ui/layout_engine.cpp
@@ -324,6 +357,7 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/ui/text_area_key_handler.cpp
     engine/src/ui/text_engine_layout.cpp
     engine/src/ui/text_field_widget.cpp
+    engine/src/ui/text_layout_builder.cpp
     engine/src/ui/text_prebaker.cpp
     engine/src/ui/text_rasterizer.cpp
     engine/src/ui/text_unicode.cpp
@@ -345,7 +379,9 @@ if(WIN32)
         APPEND
         MANOTETE_ENGINE_SOURCES
         engine/src/gpu/backend_d3d11.cpp
+        engine/src/gpu/d3d11_backend.cpp
         engine/src/gpu/d3d11_capture.cpp
+        engine/src/gpu/d3d11_capture_resources.cpp
         engine/src/gpu/d3d11_output.cpp
         engine/src/gpu/d3d11_states.cpp
         engine/src/video/mf_foundation.cpp
@@ -353,9 +389,15 @@ if(WIN32)
         engine/src/video/mf_sample.cpp
         engine/src/video/windows_encoder.cpp)
 else()
-    list(APPEND MANOTETE_ENGINE_SOURCES engine/src/gpu/gl_api.cpp
-         engine/src/gpu/backend_gl.cpp engine/src/gpu/gl_capture.cpp
-         engine/src/gpu/gl_program_cache.cpp)
+    list(
+        APPEND
+        MANOTETE_ENGINE_SOURCES
+        engine/src/gpu/gl_api.cpp
+        engine/src/gpu/backend_gl.cpp
+        engine/src/gpu/gl_backend.cpp
+        engine/src/gpu/gl_capture.cpp
+        engine/src/gpu/gl_capture_resources.cpp
+        engine/src/gpu/gl_program_cache.cpp)
 
     if(ANDROID)
         list(
@@ -382,7 +424,8 @@ target_include_directories(
 target_include_directories(
     manotete_engine SYSTEM
     PRIVATE ${PROJECT_SOURCE_DIR}/third_party ${MANOTETE_PICOSHA2_INCLUDE_DIR}
-            ${MANOTETE_SCOPE_GUARD_INCLUDE_DIR})
+            ${MANOTETE_SCOPE_GUARD_INCLUDE_DIR}
+            ${MANOTETE_SPEEXDSP_INCLUDE_DIR})
 
 target_link_libraries(
     manotete_engine
@@ -394,6 +437,11 @@ target_link_libraries(
             Vorbis::vorbisenc
             CURL::libcurl
             ZLIB::ZLIB
+            miniz::miniz
+            spdlog::spdlog
+            utf8cpp::utf8cpp
+            yuv
+            ${MANOTETE_SPEEXDSP_LIBRARY}
             manotete_cpp_base64
             ${CMAKE_DL_LIBS})
 
@@ -412,16 +460,21 @@ manotete_configure_target(manotete_engine)
 
 set(MANOTETE_GAME_SOURCES
     game/src/about/document.cpp
+    game/src/about/document_format.cpp
+    game/src/about/embedded_documents.cpp
     game/src/assets/cache.cpp
     game/src/assets/online_voice.cpp
+    game/src/assets/online_voice_reporter.cpp
     game/src/assets/voice.cpp
     game/src/assets/voice_pipeline.cpp
+    game/src/assets/voice_stages.cpp
+    game/src/assets/voice_worker_loop.cpp
     game/src/core/byte_cast.cpp
     game/src/core/controller.cpp
     game/src/core/dialog_host.cpp
     game/src/core/game.cpp
     game/src/core/game_core.cpp
-    game/src/core/headless_import.cpp
+    game/src/core/headless_ops.cpp
     game/src/core/headless_server.cpp
     game/src/core/headless_state.cpp
     game/src/core/lobby_form.cpp
@@ -430,6 +483,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/core/recording_flow.cpp
     game/src/core/screen_router.cpp
     game/src/core/settings.cpp
+    game/src/core/settings_defaults.cpp
     game/src/data/character.cpp
     game/src/data/entity_paths.cpp
     game/src/data/json_fields.cpp
@@ -437,24 +491,37 @@ set(MANOTETE_GAME_SOURCES
     game/src/data/library_index.cpp
     game/src/data/model_json.cpp
     game/src/data/migration.cpp
+    game/src/data/migration_renamer.cpp
+    game/src/data/migration_transaction.cpp
     game/src/data/model.cpp
     game/src/data/naming.cpp
     game/src/data/package.cpp
     game/src/data/package_export.cpp
+    game/src/data/package_exporter.cpp
     game/src/data/package_import.cpp
+    game/src/data/package_importer.cpp
     game/src/data/package_shared.cpp
     game/src/data/rename.cpp
+    game/src/data/rename_transaction.cpp
     game/src/data/script.cpp
+    game/src/data/script_asset_collector.cpp
     game/src/data/script_json.cpp
+    game/src/data/script_parser.cpp
     game/src/data/script_snapshot.cpp
     game/src/data/script_storage.cpp
     game/src/data/scene.cpp
+    game/src/data/scene_entry_parser.cpp
+    game/src/data/snapshot_files.cpp
     game/src/data/storage.cpp
     game/src/data/store.cpp
     game/src/editor/editor.cpp
     game/src/editor/import.cpp
+    game/src/editor/import_conversion.cpp
+    game/src/editor/import_flow.cpp
     game/src/editor/import_media.cpp
     game/src/editor/package.cpp
+    game/src/editor/package_worker.cpp
+    game/src/editor/pending_deletion.cpp
     game/src/item/item.cpp
     game/src/item/item_identity.cpp
     game/src/item/item_image.cpp
@@ -462,16 +529,24 @@ set(MANOTETE_GAME_SOURCES
     game/src/net/lobby.cpp
     game/src/net/accept_wait.cpp
     game/src/net/moderation.cpp
+    game/src/net/playback_speaker_list.cpp
     game/src/net/protocol.cpp
     game/src/net/protocol_item.cpp
     game/src/net/protocol_wire.cpp
     game/src/net/bot_brain.cpp
     game/src/net/bot_brain_apply.cpp
+    game/src/net/bot_character_parser.cpp
+    game/src/net/bot_context_trim.cpp
+    game/src/net/bot_item_outcome.cpp
+    game/src/net/bot_publish_hasher.cpp
+    game/src/net/bot_reply_transcript.cpp
+    game/src/net/bot_voice_wait_queue.cpp
     game/src/net/resource_store.cpp
     game/src/net/resource_store_download.cpp
     game/src/net/resource_paths.cpp
     game/src/net/resource_manifest.cpp
     game/src/net/roles.cpp
+    game/src/net/script_file_collector.cpp
     game/src/net/server.cpp
     game/src/net/server_accept.cpp
     game/src/net/server_address.cpp
@@ -532,6 +607,10 @@ set(MANOTETE_GAME_SOURCES
     game/src/net/session_room.cpp
     game/src/net/session_scripts.cpp
     game/src/net/session_voice.cpp
+    game/src/net/snapshot_archive_loader.cpp
+    game/src/net/snapshot_job_runner.cpp
+    game/src/net/tool_call_applier.cpp
+    game/src/net/trigger_jitter_source.cpp
     game/src/net/voice_prep.cpp
     game/src/play/layers.cpp
     game/src/play/music.cpp
@@ -540,44 +619,70 @@ set(MANOTETE_GAME_SOURCES
     game/src/play/replay_driver.cpp
     game/src/play/room.cpp
     game/src/play/room_history.cpp
+    game/src/play/room_history_panel.cpp
     game/src/play/room_items.cpp
     game/src/play/room_notices.cpp
+    game/src/play/room_presence_notices.cpp
+    game/src/play/room_runtime.cpp
     game/src/play/room_view.cpp
+    game/src/recording/activity_identity.cpp
+    game/src/recording/asset_copy_builder.cpp
+    game/src/recording/asset_index.cpp
     game/src/recording/capture_journal.cpp
     game/src/recording/recorder.cpp
     game/src/recording/recorder_assets.cpp
     game/src/recording/recording_io.cpp
+    game/src/recording/recording_mutation.cpp
+    game/src/recording/recording_recovery.cpp
     game/src/recording/recording_text.cpp
     game/src/recording/paths.cpp
     game/src/recording/manifest.cpp
     game/src/recording/definition.cpp
+    game/src/recording/definition_codec.cpp
     game/src/recording/event.cpp
     game/src/recording/journal.cpp
     game/src/recording/json_fields.cpp
     game/src/recording/package.cpp
+    game/src/recording/package_archive.cpp
     game/src/recording/package_json_io.cpp
     game/src/recording/library.cpp
     game/src/recording/library_operations.cpp
     game/src/recording/library_scan.cpp
     game/src/recording/replay_state.cpp
+    game/src/recording/temp_directory.cpp
+    game/src/recording/temp_file.cpp
     game/src/recording/playback.cpp
     game/src/recording/playback_derive.cpp
     game/src/recording/playback_audio.cpp
     game/src/recording/playback_decode.cpp
+    game/src/recording/voice_clip_cache.cpp
     game/src/recording/playback_history.cpp
     game/src/recording/playback_output.cpp
+    game/src/recording/playback_source_loader.cpp
     game/src/recording/playback_timeline.cpp
     game/src/play/rules.cpp
     game/src/play/voice_rules.cpp
     game/src/script/package.cpp
     game/src/script/package_import.cpp
+    game/src/script/package_import_io.cpp
     game/src/script/package_json.cpp
+    game/src/script/package_json_reader.cpp
+    game/src/script/package_tree.cpp
     game/src/script/room_snapshot.cpp
+    game/src/script/snapshot_packer.cpp
     game/src/text/language.cpp
     game/src/text/utf8.cpp
     game/src/ui/about.cpp
+    game/src/ui/about_page.cpp
     game/src/ui/action_group.cpp
     game/src/ui/asset_path.cpp
+    game/src/ui/asset_path_resolver.cpp
+    game/src/ui/bar_readouts.cpp
+    game/src/ui/bots_conversation.cpp
+    game/src/ui/bots_stats_caption.cpp
+    game/src/ui/card_dialog_drawer.cpp
+    game/src/ui/card_grid_drawer.cpp
+    game/src/ui/card_list_page.cpp
     game/src/ui/cards.cpp
     game/src/ui/cards_dialog.cpp
     game/src/ui/card_lists.cpp
@@ -586,49 +691,70 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/character_edit_color.cpp
     game/src/ui/character_edit_dialogs.cpp
     game/src/ui/character_edit_expressions.cpp
+    game/src/ui/character_edit_expressions_modal.cpp
+    game/src/ui/character_edit_fields.cpp
     game/src/ui/character_edit_form.cpp
+    game/src/ui/character_edit_page.cpp
     game/src/ui/character_edit_presets.cpp
+    game/src/ui/character_edit_presets_commit.cpp
     game/src/ui/character_edit_presets_modal.cpp
     game/src/ui/character_edit_presets_modal_detail.cpp
     game/src/ui/character_edit_presets_modal_list.cpp
     game/src/ui/character_edit_terms.cpp
+    game/src/ui/character_edit_terms_modal.cpp
     game/src/ui/character_edit_voice.cpp
     game/src/ui/dialog_window.cpp
     game/src/ui/dialogue.cpp
     game/src/ui/drag_list.cpp
+    game/src/ui/dropdown_detail.cpp
     game/src/ui/editor_host.cpp
     game/src/ui/error_report.cpp
     game/src/ui/export_result.cpp
     game/src/ui/form.cpp
     game/src/ui/input_block.cpp
     game/src/ui/label_cache.cpp
+    game/src/ui/link_detour.cpp
+    game/src/ui/link_row_routing.cpp
     game/src/ui/list_row.cpp
     game/src/ui/lobby.cpp
     game/src/ui/lobby_dialogs.cpp
     game/src/ui/lobby_host.cpp
+    game/src/ui/lobby_join_panel.cpp
     game/src/ui/lobby_list.cpp
     game/src/ui/lobby_panel.cpp
+    game/src/ui/map_canvas_draw.cpp
     game/src/ui/lobby_loading.cpp
+    game/src/ui/lobby_loading_panel.cpp
     game/src/ui/map_edit.cpp
     game/src/ui/map_edit_meta.cpp
+    game/src/ui/map_edit_meta_fields.cpp
     game/src/ui/map_edit_canvas.cpp
+    game/src/ui/map_edit_layout.cpp
     game/src/ui/map_edit_overlays.cpp
+    game/src/ui/map_edit_page.cpp
     game/src/ui/map_link_detour.cpp
     game/src/ui/map_link_raster.cpp
     game/src/ui/map_link_routing.cpp
     game/src/ui/map_links.cpp
     game/src/ui/map_music.cpp
+    game/src/ui/map_music_modal.cpp
+    game/src/ui/map_scene_menu.cpp
     game/src/ui/menu.cpp
     game/src/ui/menu_background.cpp
     game/src/ui/menu_background_stage.cpp
     game/src/ui/menu_background_subtitle.cpp
+    game/src/ui/menu_page.cpp
     game/src/ui/menu_scene_choice.cpp
     game/src/ui/modal_metrics.cpp
     game/src/ui/recording_manager.cpp
     game/src/ui/recording_manager_details.cpp
     game/src/ui/recording_manager_dialogs.cpp
+    game/src/ui/recording_manager_flow.cpp
     game/src/ui/recording_manager_list.cpp
     game/src/ui/recording_manager_shared.cpp
+    game/src/ui/recording_wall_clock.cpp
+    game/src/ui/role_grid_cache.cpp
+    game/src/ui/role_modal_page.cpp
     game/src/ui/new_game.cpp
     game/src/ui/new_game_footer.cpp
     game/src/ui/new_game_host_form.cpp
@@ -641,23 +767,39 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/online_config_voices.cpp
     game/src/ui/online_models.cpp
     game/src/ui/online_config_window.cpp
+    game/src/ui/online_modal_fade.cpp
     game/src/ui/online_voices_window.cpp
     game/src/ui/overlay.cpp
+    game/src/ui/overlay_drawer.cpp
     game/src/ui/panel_block.cpp
     game/src/ui/play.cpp
     game/src/ui/play_dialog.cpp
+    game/src/ui/play_dialog_chat_row.cpp
+    game/src/ui/play_history_measure.cpp
     game/src/ui/play_menus.cpp
+    game/src/ui/play_navigation.cpp
+    game/src/ui/play_notice_stack.cpp
     game/src/ui/play_notices.cpp
     game/src/ui/play_notices_view.cpp
+    game/src/ui/play_option_rows.cpp
     game/src/ui/play_options.cpp
     game/src/ui/play_view_state.cpp
+    game/src/ui/preset_name_list.cpp
+    game/src/ui/preset_voice_row.cpp
+    game/src/ui/presets_modal_page.cpp
+    game/src/ui/recording_details_view.cpp
+    game/src/ui/recording_list_column.cpp
     game/src/ui/play_history_panel.cpp
     game/src/ui/play_history_view.cpp
+    game/src/ui/play_history_voice.cpp
     game/src/ui/play_panels.cpp
     game/src/ui/play_script_dialogs.cpp
+    game/src/ui/play_script_list_row.cpp
     game/src/ui/play_script_panel.cpp
     game/src/ui/play_script_panel_details.cpp
+    game/src/ui/play_script_panel_gate.cpp
     game/src/ui/play_shared.cpp
+    game/src/ui/play_snapshot_painter.cpp
     game/src/ui/play_bots.cpp
     game/src/ui/play_bots_add.cpp
     game/src/ui/play_bots_chat.cpp
@@ -672,53 +814,87 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/play_server_modals.cpp
     game/src/ui/play_stage.cpp
     game/src/ui/play_status.cpp
+    game/src/ui/play_timeline_caption.cpp
+    game/src/ui/play_timeline_meter.cpp
     game/src/ui/play_view.cpp
     game/src/ui/play_view_hud.cpp
     game/src/ui/play_view_script_window.cpp
     game/src/ui/play_view_stage.cpp
     game/src/ui/role_select.cpp
+    game/src/ui/role_select_page.cpp
     game/src/ui/room_count.cpp
     game/src/ui/scene_edit.cpp
     game/src/ui/scene_edit_adjacent.cpp
     game/src/ui/scene_edit_host.cpp
+    game/src/ui/scene_edit_page.cpp
     game/src/ui/scene_adjacency.cpp
+    game/src/ui/scene_adjacent_panel.cpp
     game/src/ui/screen_host.cpp
+    game/src/ui/script_actor_cards.cpp
+    game/src/ui/script_add_dialog.cpp
+    game/src/ui/script_asset_paths.cpp
     game/src/ui/script_assets.cpp
+    game/src/ui/script_bar_controls.cpp
     game/src/ui/script_cast.cpp
     game/src/ui/script_edit.cpp
+    game/src/ui/script_edit_actions.cpp
     game/src/ui/script_edit_panels.cpp
     game/src/ui/script_edit_bars.cpp
     game/src/ui/script_edit_chrome.cpp
+    game/src/ui/script_edit_chrome_dropdown.cpp
     game/src/ui/script_edit_columns.cpp
     game/src/ui/script_edit_columns_actors.cpp
     game/src/ui/script_edit_document.cpp
     game/src/ui/script_edit_dialogue.cpp
     game/src/ui/script_edit_preview.cpp
+    game/src/ui/script_edit_preview_flow.cpp
     game/src/ui/script_edit_preview_line.cpp
     game/src/ui/script_edit_text_area.cpp
     game/src/ui/script_edit_stage.cpp
     game/src/ui/script_edit_stage_draw.cpp
+    game/src/ui/script_edit_stage_flow.cpp
     game/src/ui/script_edit_voice_actions.cpp
+    game/src/ui/script_edit_voice_decoders.cpp
     game/src/ui/script_edit_voice_preview.cpp
     game/src/ui/script_editor_host.cpp
     game/src/ui/script_flow.cpp
     game/src/ui/script_list.cpp
     game/src/ui/script_list_modals.cpp
+    game/src/ui/script_list_page.cpp
     game/src/ui/script_modal.cpp
+    game/src/ui/script_name_dialog.cpp
+    game/src/ui/script_props_column.cpp
+    game/src/ui/script_stage_actor_sync.cpp
     game/src/ui/script_voice.cpp
+    game/src/ui/script_voice_batch.cpp
     game/src/ui/script_voice_worker.cpp
     game/src/ui/script_voice_panel.cpp
+    game/src/ui/script_voice_panel_view.cpp
     game/src/ui/script_voice_rules.cpp
     game/src/ui/script_work_host.cpp
+    game/src/ui/server_address_dialog.cpp
+    game/src/ui/server_list_page.cpp
+    game/src/ui/server_panel.cpp
+    game/src/ui/server_rows.cpp
     game/src/ui/stage_sprite_layout.cpp
     game/src/ui/text_shadow.cpp
     game/src/ui/thumbnail_reveal.cpp
+    game/src/ui/version_badge.cpp
+    game/src/ui/voice_completion_queue.cpp
+    game/src/ui/voice_job_runner.cpp
     game/src/ui/screen.cpp
+    game/src/ui/screen_asset_lifecycle.cpp
     game/src/ui/screen_assets.cpp
     game/src/ui/state.cpp
     game/src/ui/script_export.cpp
+    game/src/ui/script_export_detail_text.cpp
+    game/src/ui/script_export_dialog.cpp
+    game/src/ui/script_export_option_labels.cpp
     game/src/ui/script_export_progress.cpp
+    game/src/ui/script_export_progress_dialog.cpp
     game/src/ui/settings.cpp
+    game/src/ui/settings_page.cpp
+    game/src/ui/stage_image_resolver.cpp
     game/src/ui/voice_preview.cpp
     game/src/video/encoder_worker.cpp
     game/src/video/export_advance.cpp
@@ -730,6 +906,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/video/export_timeline.cpp
     game/src/video/export_timeline_walk.cpp
     game/src/video/pcm_block_reader.cpp
+    game/src/video/soundtrack_mixer.cpp
     game/src/video/view_swap.cpp
     ${MANOTETE_GAME_GENERATED_SOURCES})
 
@@ -818,6 +995,7 @@ if(MANOTETE_BUILD_INFERENCE)
         inference/src/model/weights.cpp
         inference/src/session.cpp
         inference/src/ops/attention.cpp
+        inference/src/ops/gemm_kernel.cpp
         inference/src/ops/matmul.cpp
         inference/src/ops/quant.cpp
         inference/src/ops/rope.cpp
@@ -825,6 +1003,7 @@ if(MANOTETE_BUILD_INFERENCE)
         inference/src/ops/tensor.cpp
         inference/src/ops/weights.cpp
         inference/src/text/bpe_vocab.cpp
+        inference/src/text/chunk_list.cpp
         inference/src/text/pretokenize.cpp
         inference/src/text/tokenizer.cpp
         inference/src/text/unicode.cpp
@@ -837,16 +1016,20 @@ if(MANOTETE_BUILD_INFERENCE)
         inference/src/translate/model_state.cpp)
 
     if(WIN32)
-        list(APPEND MANOTETE_INFERENCE_CORE_SOURCES
-             inference/src/gpu/backend_d3d11.cpp
-             inference/src/gpu/dxgi_common.cpp)
+        list(
+            APPEND
+            MANOTETE_INFERENCE_CORE_SOURCES
+            inference/src/gpu/backend_d3d11.cpp
+            inference/src/gpu/d3d11_backend.cpp
+            inference/src/gpu/dxgi_common.cpp)
     else()
         list(
             APPEND
             MANOTETE_INFERENCE_CORE_SOURCES
             inference/src/gpu/backend_gl.cpp
             inference/src/gpu/egl_display_registry.cpp
-            inference/src/gpu/gl_api.cpp)
+            inference/src/gpu/gl_api.cpp
+            inference/src/gpu/gl_backend.cpp)
     endif()
     add_library(manotete_inference_core STATIC
                 ${MANOTETE_INFERENCE_CORE_SOURCES})

@@ -25,6 +25,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/resource_store.h"
+#include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/server_standing.h"
 

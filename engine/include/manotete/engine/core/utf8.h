@@ -5,6 +5,8 @@
 #include <string>
 #include <string_view>
 
+#include "manotete/engine/core/utf8_types.h"
+
 namespace manotete::engine::core {
 /// @return Byte offset just past the code point at `offset`; a truncated
 /// sequence advances by one byte so callers always make progress.
@@ -17,12 +19,6 @@ std::size_t utf8_previous(std::string_view text, std::size_t offset);
 /// @return Byte length of the code point at the start of `text`; one byte when
 /// truncated or empty.
 std::size_t utf8_step(std::string_view text);
-
-/// One code point decoded from a UTF-8 text; `length` is zero at the end.
-struct utf8_codepoint {
-    char32_t code = 0;
-    std::size_t length = 0;
-};
 
 /// @param offset Byte offset of the code point to decode.
 /// @return The decoded code point and its byte length; malformed or truncated

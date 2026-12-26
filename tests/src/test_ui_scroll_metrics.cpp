@@ -10,7 +10,11 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
 
+#include "test_ui_scroll_metrics_internal_types.h"
+
 namespace {
+using namespace manotete::tests::detail;
+
 using manotete::engine::gpu::texture_none;
 using manotete::engine::ui::draw_list;
 using manotete::engine::ui::frame;
@@ -51,13 +55,6 @@ void attach_recorder(frame &frame, draw_list &draw) {
     draw.begin(texture_none);
     frame.attach({.draw = &draw});
 }
-
-/// The scrollbar and the position it is parked at; bundled because a widened
-/// widget id can convert to a float at the call site.
-struct scroll_placement {
-    widget_id id;
-    float offset;
-};
 
 /// Puts the scrollbar at `offset` with its painted thumb already in step.
 void place_scroll(frame &frame, const scroll_placement &placement) {

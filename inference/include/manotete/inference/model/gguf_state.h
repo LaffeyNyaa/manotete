@@ -1,15 +1,15 @@
 #ifndef MANOTETE_INFERENCE_MODEL_GGUF_STATE_H
 #define MANOTETE_INFERENCE_MODEL_GGUF_STATE_H
 
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <string>
 #include <string_view>
 #include <vector>
 
 #include "manotete/inference/model/gguf.h"
+#include "manotete/inference/model/gguf_state_types.h"
+#include "manotete/inference/model/gguf_types.h"
 
 #ifdef _WIN32
 #define gguf_fseek _fseeki64
@@ -20,11 +20,6 @@
 #endif
 
 namespace manotete::inference::model {
-struct kv_entry {
-    std::string key;
-    gguf_value value;
-};
-
 /// The parsed container behind one gguf handle. The state owns one open
 /// handle and never leaves its own storage, so relocating it cannot run the
 /// index maps' potentially-throwing move on an unrecoverable path.

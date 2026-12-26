@@ -1,5 +1,6 @@
 #include "manotete/inference/model/gguf.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -12,14 +13,11 @@
 
 #include "manotete/inference/model/gguf_state.h"
 
+#include "gguf_internal_types.h"
+
 namespace manotete::inference::model {
 namespace {
 constexpr std::uint64_t ggml_type_count = 43;
-
-struct type_entry {
-    std::uint64_t block_elements;
-    std::uint64_t block_bytes;
-};
 
 // Indexed by ggml_type, in numeric order. Entries whose block size is zero
 // mark types without a known block layout.
@@ -72,45 +70,47 @@ constexpr std::array<type_entry, ggml_type_count> type_table =
 
 static_assert(static_cast<std::size_t>(ggml_type::Q2_0) < ggml_type_count,
               "ggml type table does not cover every declared type");
-
-template <typename value_type>
-std::optional<value_type> read_scalar(const gguf_state &state,
-                                      std::string_view key, gguf_type type) {
-    const gguf_value *value = state.find_value(key);
-
-    if (value == nullptr || value->type != type) {
-        return std::nullopt;
-    }
-
-    value_type out{};
-    memcpy(&out, &value->scalar, sizeof(out));
-    return out;
-}
-
-template <typename value_type>
-std::optional<std::vector<value_type>>
-read_array(const gguf_state &state, std::string_view key, gguf_type elem_type) {
-    const gguf_value *value = state.find_value(key);
-
-    if (value == nullptr || value->type != gguf_type::Array ||
-        value->elem_type != elem_type ||
-        value->packed.size() % sizeof(value_type) != 0) {
-        return std::nullopt;
-    }
-
-    std::vector<value_type> out(value->packed.size() / sizeof(value_type));
-
-    if (!out.empty()) {
-        memcpy(out.data(), value->packed.data(),
-               sizeof(value_type) * out.size());
-    }
-
-    return out;
-}
 } // namespace
 
 struct gguf::impl {
     gguf_state state;
+
+    template <typename value_type>
+    static std::optional<value_type> read_scalar(const gguf_state &container,
+                                                 std::string_view key,
+                                                 gguf_type type) {
+        const gguf_value *value = container.find_value(key);
+
+        if (value == nullptr || value->type != type) {
+            return std::nullopt;
+        }
+
+        value_type out{};
+        memcpy(&out, &value->scalar, sizeof(out));
+        return out;
+    }
+
+    template <typename value_type>
+    static std::optional<std::vector<value_type>>
+    read_array(const gguf_state &container, std::string_view key,
+               gguf_type elem_type) {
+        const gguf_value *value = container.find_value(key);
+
+        if (value == nullptr || value->type != gguf_type::Array ||
+            value->elem_type != elem_type ||
+            value->packed.size() % sizeof(value_type) != 0) {
+            return std::nullopt;
+        }
+
+        std::vector<value_type> out(value->packed.size() / sizeof(value_type));
+
+        if (!out.empty()) {
+            memcpy(out.data(), value->packed.data(),
+                   sizeof(value_type) * out.size());
+        }
+
+        return out;
+    }
 };
 
 gguf::gguf(std::string_view path) : impl_(std::make_unique<impl>()) {
@@ -120,27 +120,29 @@ gguf::gguf(std::string_view path) : impl_(std::make_unique<impl>()) {
 gguf::~gguf() = default;
 
 std::optional<std::uint32_t> gguf::get_u32(std::string_view key) const {
-    return read_scalar<std::uint32_t>(impl_->state, key, gguf_type::Uint32);
+    return impl::read_scalar<std::uint32_t>(impl_->state, key,
+                                            gguf_type::Uint32);
 }
 
 std::optional<std::uint64_t> gguf::get_u64(std::string_view key) const {
-    return read_scalar<std::uint64_t>(impl_->state, key, gguf_type::Uint64);
+    return impl::read_scalar<std::uint64_t>(impl_->state, key,
+                                            gguf_type::Uint64);
 }
 
 std::optional<std::int32_t> gguf::get_i32(std::string_view key) const {
-    return read_scalar<std::int32_t>(impl_->state, key, gguf_type::Int32);
+    return impl::read_scalar<std::int32_t>(impl_->state, key, gguf_type::Int32);
 }
 
 std::optional<std::int64_t> gguf::get_i64(std::string_view key) const {
-    return read_scalar<std::int64_t>(impl_->state, key, gguf_type::Int64);
+    return impl::read_scalar<std::int64_t>(impl_->state, key, gguf_type::Int64);
 }
 
 std::optional<float> gguf::get_f32(std::string_view key) const {
-    return read_scalar<float>(impl_->state, key, gguf_type::Float32);
+    return impl::read_scalar<float>(impl_->state, key, gguf_type::Float32);
 }
 
 std::optional<double> gguf::get_f64(std::string_view key) const {
-    return read_scalar<double>(impl_->state, key, gguf_type::Float64);
+    return impl::read_scalar<double>(impl_->state, key, gguf_type::Float64);
 }
 
 std::optional<bool> gguf::get_bool(std::string_view key) const {
@@ -186,12 +188,12 @@ gguf::get_string_array(std::string_view key) const {
 
 std::optional<std::vector<std::int32_t>>
 gguf::get_i32_array(std::string_view key) const {
-    return read_array<std::int32_t>(impl_->state, key, gguf_type::Int32);
+    return impl::read_array<std::int32_t>(impl_->state, key, gguf_type::Int32);
 }
 
 std::optional<std::vector<float>>
 gguf::get_f32_array(std::string_view key) const {
-    return read_array<float>(impl_->state, key, gguf_type::Float32);
+    return impl::read_array<float>(impl_->state, key, gguf_type::Float32);
 }
 
 /// @throws std::out_of_range on failure.

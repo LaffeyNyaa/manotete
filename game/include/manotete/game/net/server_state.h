@@ -266,6 +266,38 @@ class server_state : public server_state_accessors {
     bool write_resource(server_resource &resource);
     void warn_read_failed(std::string_view path);
 
+    /// Row of the catalog entry named by owner and rel, remembering the hit so
+    /// a burst of offers never rescans a whole library's catalog.
+    /// @param owner Resource owner the row must belong to.
+    /// @param rel Resource path inside that owner's library.
+    /// @return The row index, or an empty value when the room holds no such
+    ///         entry.
+    [[nodiscard]] std::optional<std::size_t>
+    catalog_row(std::uint32_t owner, std::string_view rel) const;
+
+    /// Row of the resource carrying `hash`, remembering the hit like
+    /// `catalog_row` does.
+    /// @param hash Content digest the resource must carry.
+    /// @return The row index, or an empty value when the room holds no such
+    ///         resource.
+    [[nodiscard]] std::optional<std::size_t>
+    resource_row(engine::core::const_byte_span hash) const;
+
+    /// Queues one finished read as a transfer on the peer that asked for it,
+    /// refusing a digest it already receives.
+    /// @param peer Peer whose transfer list may take the job.
+    /// @param job Finished read to serve.
+    static void queue_read_transfer(server_peer &peer,
+                                    const resource_read &job);
+
+    /// Offers one prepared item image into the room's catalog: the digest and
+    /// size must be sane, the rel must be the address the digest derives, and
+    /// an existing row for the same content must still agree with it.
+    /// @param peer Uploading peer, whose id becomes the row's provider.
+    /// @param offer Borrowed upload offer; the caller keeps ownership.
+    void accept_item_image_offer(server_peer &peer,
+                                 const message_upload_offer &offer);
+
     // Peers and room snapshots
     void reject_peer(server_peer &peer, std::string_view reason,
                      bool warning) const;

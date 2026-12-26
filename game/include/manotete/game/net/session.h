@@ -13,6 +13,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "manotete/engine/network/host_types.h"
 #include "manotete/game/data/tone.h"
 #include "manotete/game/net/character_json.h"
 #include "manotete/game/net/resource_store.h"

@@ -6,22 +6,10 @@
 
 #include "manotete/inference/gpu/device.h"
 #include "manotete/inference/translate/gpu_kernel_shapes.h"
-#include "manotete/inference/translate/gpu_pipeline.h"
+#include "manotete/inference/translate/gpu_layer_executor_types.h"
+#include "manotete/inference/translate/gpu_pipeline_types.h"
 
 namespace manotete::inference::translate {
-/// Resident buffers of one token-embedding gather pass.
-struct gather_buffers {
-    gpu::buffer_id token_embd = 0;
-    gpu::buffer_id tokens = 0;
-    gpu::buffer_id out = 0;
-};
-
-/// Resident buffers of the final normalisation and projection stage.
-struct output_buffers {
-    gpu::buffer_id norm = 0;
-    gpu::buffer_id projection = 0;
-};
-
 /// Runs the GPU kernels of one forward pass against the carried pass state.
 class gpu_layer_executor {
   public:

@@ -9,13 +9,11 @@
 
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/i18n/locale.h"
-#include "manotete/engine/online/fishaudio.h"
 #include "manotete/engine/ui/scroll_metrics.h"
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/assets/online_voice.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/play/driver.h"
@@ -25,19 +23,8 @@
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
-#include "manotete/game/ui/text_shadow.h"
 
-namespace manotete::game::ui {
-namespace {
-struct play_dialog_local {
-    static bool tone_available(core::game &game, const play::room &room);
-    static bool preset_available(core::game &game, const play::room &room);
-
-    static void draw_voice_notice(const play::room &room, frame &frame,
-                                  const rect &content, float &text_bottom);
-};
-} // namespace
-} // namespace manotete::game::ui
+#include "play_dialog_chat_row.h"
 
 namespace manotete::game::ui {
 namespace {
@@ -48,7 +35,6 @@ constexpr float dialog_padding_top = 10.0F;
 constexpr float dialog_padding_bottom = 16.0F;
 constexpr float dialog_radius = 14.0F;
 constexpr float speaker_height = 34.0F;
-constexpr float voice_hint_height = 20.0F;
 constexpr float chat_height = 38.0F;
 constexpr float chat_gap = 8.0F;
 constexpr float chat_margin = 10.0F;
@@ -63,104 +49,6 @@ constexpr float send_minimum = 110.0F;
 /// The dialog now floats over the stage, so its input-row buttons keep a
 /// see-through face at a constant share while borders and labels stay solid.
 constexpr float chat_face_alpha = 0.5F;
-
-/// Whether the served speech model accepts a tone prompt for the local player.
-/// The capability belongs to the room because the host checked the configured
-/// model, while the player still needs a voice source that model accepts.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param room Room state providing players, roles and history.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::bad_alloc when allocating state or buffers.
-bool play_dialog_local::tone_available(core::game &game,
-                                       const play::room &room) {
-    const play::driver *driver = game.active_play_driver();
-
-    if (driver == nullptr || driver->observer_mode() || !room.voice_tone) {
-        return false;
-    }
-
-    const play::player *self = room.self();
-
-    if (self == nullptr || self->info.in_game == 0) {
-        return false;
-    }
-
-    const std::string &sample = self->character.voice.empty()
-                                    ? self->character.voice_rel
-                                    : self->character.voice;
-
-    return assets::voice_source_available({
-        .provider = room.voice_fish ? engine::online::fishaudio_provider_id
-                                    : std::string_view{},
-
-        .sample = sample,
-        .reference_id = self->character.fish_audio_voice,
-    });
-}
-
-/// Whether the local player can send a preset: the switch needs a played,
-/// loaded character that carries presets, and a driver that sends room
-/// messages, so observers and replays never show it.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param room Room state providing players, roles and history.
-/// @return True when the operation succeeded; false on refusal or failure.
-bool play_dialog_local::preset_available(core::game &game,
-                                         const play::room &room) {
-    const play::driver *driver = game.active_play_driver();
-
-    if (driver == nullptr || driver->observer_mode()) {
-        return false;
-    }
-
-    const play::player *self = room.self();
-
-    return self != nullptr && self->info.in_game != 0 &&
-           self->character.loaded && !self->character.presets.empty();
-}
-
-/// The AI annotation shrinks the text area so it never covers the line.
-/// @param room Room state providing players, roles and history.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param content Inner content rectangle, excluding panel padding.
-/// @param text_bottom Scalar value in text bottom, in the units of the
-/// surrounding layout.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
-void play_dialog_local::draw_voice_notice(const play::room &room, frame &frame,
-                                          const rect &content,
-                                          float &text_bottom) {
-    if (!(room.dialog_bot || room.dialog_voice) || room.dialog_preset_voiced) {
-        return;
-    }
-
-    const rect hint_box{
-        .x = content.x,
-        .y = text_bottom - voice_hint_height,
-        .w = content.w,
-        .h = voice_hint_height,
-    };
-
-    text_style hint_style;
-    hint_style.size = 15;
-    hint_style.tint = engine::ui::theme::secondary;
-    hint_style.line_height = voice_hint_height;
-
-    std::string_view notice =
-        engine::i18n::tr(engine::i18n::key::playAiVoiceNotice);
-
-    if (room.dialog_bot) {
-        notice = engine::i18n::tr(room.dialog_voice
-                                      ? engine::i18n::key::playAiTextVoiceNotice
-                                      : engine::i18n::key::playAiTextNotice);
-    }
-
-    text_shadow_helpers::draw_text_shadow(frame, notice, hint_box, hint_style,
-                                          dialogue_shadow_alpha_share);
-
-    frame.surfaces().text().draw(frame.surfaces().draw(), notice, hint_box,
-                                 hint_style);
-
-    text_bottom = hint_box.y;
-}
 
 /// Measured chat row boxes and the label widths their elision needs.
 /// Which of the optional chat row buttons the room can show.
@@ -742,8 +630,8 @@ void play_view::draw_play_dialog(core::game &game, frame &frame) {
         room.script.active || driver == nullptr || driver->observer_mode();
 
     const chat_row_controls controls{
-        .tone = play_dialog_local::tone_available(game, room),
-        .preset = play_dialog_local::preset_available(game, room),
+        .tone = detail::play_dialog_chat_row::tone_available(game, room),
+        .preset = detail::play_dialog_chat_row::preset_available(game, room),
     };
 
     if (!controls.tone) {
@@ -778,7 +666,8 @@ void play_view::draw_play_dialog(core::game &game, frame &frame) {
             play_chat_divider);
     }
 
-    play_dialog_local::draw_voice_notice(room, frame, content, text_bottom);
+    detail::play_dialog_chat_row::draw_voice_notice(room, frame, content,
+                                                    text_bottom);
 
     const engine::ui::widget_id scroll_id =
         engine::ui::widget_key("play-dialog-scroll");

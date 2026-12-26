@@ -32,6 +32,8 @@
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 
+#include "app_internal_types.h"
+
 #ifndef _WIN32
 #include "manotete/engine/media/image.h"
 
@@ -60,45 +62,59 @@ struct app::impl {
     /// Brings the cached sizes back in step with the window when an event
     /// marked them dirty, so the frame getters answer off the cache.
     void cache_size();
-};
-
-namespace {
-#ifdef _WIN32
-struct icon_side {
-    int width = 0;
-    int height = 0;
-};
-
-#endif
-
-struct app_helpers {
-#ifdef __ANDROID__
-    static bool configure_gl_attributes();
-#elif !defined(_WIN32)
-    static bool configure_gl_attributes();
-#endif
 
 #ifdef _WIN32
+    /// Records one enumerated icon-group identifier; taskbar and title bar want
+    /// the same multi-size icon the executable's resource already carries, so
+    /// the window is built from it instead of a decoded PNG.
+    /// @throws std::bad_alloc when a container or string grows.
     static BOOL CALLBACK append_icon_group(HMODULE module, LPCWSTR type,
                                            LPWSTR name, LONG_PTR context);
 
+    /// The icon resource frame nearest `side` inside one icon group, baked at
+    /// exactly that size so the shell never resamples it.
     static HICON load_icon_from_group(HMODULE module, int group_id,
                                       icon_side side);
 
+    /// Picks the group whose best frame reaches closest to the wanted size.
+    /// @throws std::bad_alloc when a container or string grows.
     static HICON load_window_icon(icon_side side);
 
+    /// The window icon alone would vanish when the video driver recreates the
+    /// HWND, so the class icons keep it on every future window of this class.
     static void install_window_icon(SDL_Window *window, HICON &big,
                                     HICON &small);
 #endif
 
+#ifndef _WIN32
+    /// Asks SDL for the GL context version and buffers the one backend draws
+    /// through.
+    static bool configure_gl_attributes();
+#endif
+
 #if !defined(_WIN32) && !defined(__ANDROID__)
+    /// @return The DRM vendor id one card reports, or zero when it cannot be
+    /// read.
     static unsigned int drm_vendor(std::string_view name);
+
+    /// Offloads rendering to the discrete card on a hybrid Linux machine, where
+    /// the default device is the integrated one.
     static void prefer_discrete_gpu();
 #endif
 };
 
+#ifdef _WIN32
+namespace {
+/// The RT_ macros route through the narrow mapping in a non-UNICODE
+/// translation unit, so the wide resource calls carry the wide ids.
+const wchar_t *const icon_group_type = MAKEINTRESOURCEW(14);
+
+const wchar_t *const icon_frame_type = MAKEINTRESOURCEW(3);
+} // namespace
+#endif
+
 #ifdef __ANDROID__
-bool app_helpers::configure_gl_attributes() {
+bool app::impl::configure_gl_attributes() {
     return SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
                                SDL_GL_CONTEXT_PROFILE_ES) &&
            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) &&
@@ -106,7 +122,7 @@ bool app_helpers::configure_gl_attributes() {
            SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
 }
 #elif !defined(_WIN32)
-bool app_helpers::configure_gl_attributes() {
+bool app::impl::configure_gl_attributes() {
     return SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4) &&
            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 4) &&
            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
@@ -116,19 +132,9 @@ bool app_helpers::configure_gl_attributes() {
 #endif
 
 #ifdef _WIN32
-/// The RT_ macros route through the narrow mapping in a non-UNICODE
-/// translation unit, so the wide resource calls carry the wide ids.
-const wchar_t *const icon_group_type = MAKEINTRESOURCEW(14);
-
-const wchar_t *const icon_frame_type = MAKEINTRESOURCEW(3);
-
-/// Records one enumerated icon-group identifier; taskbar and title bar want the
-/// same multi-size icon the executable's resource already carries, so the
-/// window is built from it instead of a decoded PNG.
-/// @throws std::bad_alloc when a container or string grows.
-BOOL CALLBACK app_helpers::append_icon_group([[maybe_unused]] HMODULE module,
-                                             [[maybe_unused]] LPCWSTR type,
-                                             LPWSTR name, LONG_PTR context) {
+BOOL CALLBACK app::impl::append_icon_group([[maybe_unused]] HMODULE module,
+                                           [[maybe_unused]] LPCWSTR type,
+                                           LPWSTR name, LONG_PTR context) {
     try {
         auto *groups = std::bit_cast<std::vector<int> *>(context);
 
@@ -142,10 +148,8 @@ BOOL CALLBACK app_helpers::append_icon_group([[maybe_unused]] HMODULE module,
     }
 }
 
-/// The icon resource frame nearest `cx` x `cy` inside one icon group, baked at
-/// exactly that size so the shell never resamples it.
-HICON app_helpers::load_icon_from_group(HMODULE module, int group_id,
-                                        icon_side side) {
+HICON app::impl::load_icon_from_group(HMODULE module, int group_id,
+                                      icon_side side) {
     HRSRC group =
         FindResourceW(module, MAKEINTRESOURCEW(group_id), icon_group_type);
 
@@ -185,9 +189,7 @@ HICON app_helpers::load_icon_from_group(HMODULE module, int group_id,
         0x00030000, side.width, side.height, LR_DEFAULTCOLOR);
 }
 
-/// Picks the group whose best frame reaches closest to the wanted size.
-/// @throws std::bad_alloc when a container or string grows.
-HICON app_helpers::load_window_icon(icon_side side) {
+HICON app::impl::load_window_icon(icon_side side) {
     const HMODULE module = GetModuleHandleW(nullptr);
     std::vector<int> groups;
 
@@ -195,7 +197,7 @@ HICON app_helpers::load_window_icon(icon_side side) {
                        std::bit_cast<LONG_PTR>(&groups));
 
     for (const int group_id : groups) {
-        HICON icon = app_helpers::load_icon_from_group(module, group_id, side);
+        HICON icon = impl::load_icon_from_group(module, group_id, side);
 
         if (icon != nullptr) {
             return icon;
@@ -205,10 +207,8 @@ HICON app_helpers::load_window_icon(icon_side side) {
     return nullptr;
 }
 
-/// The window icon alone would vanish when the video driver recreates the
-/// HWND, so the class icons keep it on every future window of this class.
-void app_helpers::install_window_icon(SDL_Window *window, HICON &big,
-                                      HICON &small) {
+void app::impl::install_window_icon(SDL_Window *window, HICON &big,
+                                    HICON &small) {
     const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
 
     HWND handle = static_cast<HWND>(SDL_GetPointerProperty(
@@ -218,12 +218,12 @@ void app_helpers::install_window_icon(SDL_Window *window, HICON &big,
         return;
     }
 
-    big = app_helpers::load_window_icon({
+    big = impl::load_window_icon({
         .width = GetSystemMetrics(SM_CXICON),
         .height = GetSystemMetrics(SM_CYICON),
     });
 
-    small = app_helpers::load_window_icon({
+    small = impl::load_window_icon({
         .width = GetSystemMetrics(SM_CXSMICON),
         .height = GetSystemMetrics(SM_CYSMICON),
     });
@@ -245,7 +245,7 @@ void app_helpers::install_window_icon(SDL_Window *window, HICON &big,
 #endif
 
 #if !defined(_WIN32) && !defined(__ANDROID__)
-unsigned int app_helpers::drm_vendor(std::string_view name) {
+unsigned int app::impl::drm_vendor(std::string_view name) {
     const std::string path =
         std::format("/sys/class/drm/{}/device/vendor", name);
 
@@ -268,7 +268,7 @@ unsigned int app_helpers::drm_vendor(std::string_view name) {
     return vendor;
 }
 
-void app_helpers::prefer_discrete_gpu() {
+void app::impl::prefer_discrete_gpu() {
     DIR *dir = opendir("/sys/class/drm");
 
     if (dir == nullptr) {
@@ -296,7 +296,7 @@ void app_helpers::prefer_discrete_gpu() {
         }
 
         ++card_count;
-        const unsigned int vendor = app_helpers::drm_vendor(entry->d_name);
+        const unsigned int vendor = impl::drm_vendor(entry->d_name);
 
         if (vendor == 0x10deu) {
             nvidia = true;
@@ -319,11 +319,10 @@ void app_helpers::prefer_discrete_gpu() {
     }
 }
 #endif
-} // namespace
 
 app::app(const config &app_config) : impl_(std::make_unique<impl>()) {
 #if !defined(_WIN32) && !defined(__ANDROID__)
-    app_helpers::prefer_discrete_gpu();
+    impl::prefer_discrete_gpu();
 #endif
 
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
@@ -332,7 +331,7 @@ app::app(const config &app_config) : impl_(std::make_unique<impl>()) {
     }
 
 #ifndef _WIN32
-    if (!app_helpers::configure_gl_attributes()) {
+    if (!impl::configure_gl_attributes()) {
         SDL_Quit();
 
         throw std::runtime_error(
@@ -363,8 +362,8 @@ app::app(const config &app_config) : impl_(std::make_unique<impl>()) {
                           SDL_WINDOWPOS_CENTERED);
 
 #ifdef _WIN32
-    app_helpers::install_window_icon(impl_->window, impl_->icon_big,
-                                     impl_->icon_small);
+    impl::install_window_icon(impl_->window, impl_->icon_big,
+                              impl_->icon_small);
 #else
     std::optional<media::image> icon = media::image::decode(
         static_cast<const std::uint8_t *>(window_256_png), window_256_png_size);

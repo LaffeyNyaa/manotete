@@ -7,7 +7,11 @@
 
 #include "manotete/engine/media/audio_normalize.h"
 
+#include "test_voice_normalize_internal_types.h"
+
 namespace {
+using namespace manotete::tests::detail;
+
 using manotete::engine::media::voice_lock_max_gain;
 using manotete::engine::media::voice_lock_min_gain;
 using manotete::engine::media::voice_lock_peak_ceiling;
@@ -21,12 +25,6 @@ constexpr float full_scale = 32767.0F;
 std::int16_t level_of(float amplitude) {
     return static_cast<std::int16_t>(amplitude * full_scale);
 }
-
-struct block_shape {
-    std::uint32_t milliseconds = 0;
-    float amplitude = 0.0F;
-    bool spike = false;
-};
 
 /// `milliseconds` of a constant 16-bit amplitude, with an optional full-scale
 /// first sample standing in for a plosive onset.

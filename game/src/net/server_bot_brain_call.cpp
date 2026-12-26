@@ -17,6 +17,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/bot_brain.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_call.h"
 #include "manotete/game/net/server_bots_context.h"
@@ -26,8 +27,6 @@ namespace manotete::game::net {
 /// The base heartbeat between two model calls of one bot; a heard utterance
 /// can pull the next call earlier through `next_call_ticks`.
 constexpr std::uint64_t bot_call_interval_ms = 10000;
-
-namespace {}
 
 std::vector<std::string>
 server_state::bot_adjacent_scene_names(const server_bot &bot) const {
@@ -164,7 +163,7 @@ server_state::bot_round_tools(server_bot &bot) {
 
     return bot_tools(!bot_adjacent_scene_names(bot).empty(), bot.expressions,
                      tone_available, bot_preset_names(bot));
-} // namespace
+}
 
 std::vector<std::string> bot_preset_names(const server_bot &bot) {
     std::vector<std::string> names;

@@ -10,6 +10,8 @@
 #include "manotete/engine/gpu/gl_api.h"
 #include "manotete/engine/i18n/locale.h"
 
+#include "gl_capture_resources.h"
+
 namespace manotete::engine::gpu::gl_detail {
 namespace {
 constexpr int max_capture_dimension = 8192;
@@ -30,76 +32,6 @@ void flip_rows(std::span<std::uint8_t> data, int height,
                          bottom);
     }
 }
-
-struct gl_capture_helpers {
-    static void log_create_failed(int pixel_width, int pixel_height) {
-        core::log_error(i18n::key::logTextureCreateNull,
-                        static_cast<unsigned>(pixel_width),
-                        static_cast<unsigned>(pixel_height));
-    }
-
-    static bool create_texture(gl::functions &api, capture_surface &surface,
-                               int pixel_width, int pixel_height) {
-        api.gen_textures(1, &surface.texture);
-
-        if (surface.texture == 0) {
-            gl_capture_helpers::log_create_failed(pixel_width, pixel_height);
-            return false;
-        }
-
-        api.bind_texture(gl::texture_2d, surface.texture);
-        api.pixel_store_i(gl::unpack_alignment, 1);
-        api.tex_parameter_i(gl::texture_2d, gl::texture_min_filter, gl::linear);
-        api.tex_parameter_i(gl::texture_2d, gl::texture_mag_filter, gl::linear);
-
-        api.tex_image_2d(gl::texture_2d, 0, static_cast<int>(gl::rgba8),
-                         pixel_width, pixel_height, 0, gl::rgba,
-                         gl::unsigned_byte, nullptr);
-
-        const std::uint32_t error = api.get_error();
-        api.bind_texture(gl::texture_2d, 0);
-
-        if (error == gl::no_error) {
-            return true;
-        }
-
-        core::log_error(i18n::key::logGlTextureUploadFailed,
-                        static_cast<unsigned>(pixel_width),
-                        static_cast<unsigned>(pixel_height), error);
-
-        return false;
-    }
-
-    static bool create_target(gl::functions &api, capture_surface &surface,
-                              int pixel_width, int pixel_height) {
-        api.gen_framebuffers(1, &surface.framebuffer);
-
-        if (surface.framebuffer == 0) {
-            gl_capture_helpers::log_create_failed(pixel_width, pixel_height);
-            return false;
-        }
-
-        api.bind_framebuffer(gl::framebuffer, surface.framebuffer);
-
-        api.framebuffer_texture_2d(gl::framebuffer, gl::color_attachment0,
-                                   gl::texture_2d, surface.texture, 0);
-
-        const std::uint32_t status =
-            api.check_framebuffer_status(gl::framebuffer);
-
-        api.bind_framebuffer(gl::framebuffer, 0);
-
-        if (status == gl::framebuffer_complete) {
-            return true;
-        }
-
-        core::log_error(i18n::key::logGlTextureUploadFailed,
-                        static_cast<unsigned>(pixel_width),
-                        static_cast<unsigned>(pixel_height), status);
-
-        return false;
-    }
-};
 } // namespace
 
 bool capture_surface::begin(gl::functions &api,
@@ -129,14 +61,14 @@ bool capture_surface::begin(gl::functions &api,
     surface.width = request.width;
     surface.height = request.height;
 
-    if (!gl_capture_helpers::create_texture(api, surface, request.width,
-                                            request.height)) {
+    if (!detail::gl_capture_resources::create_texture(
+            api, surface, request.width, request.height)) {
         release(api);
         return false;
     }
 
-    if (!gl_capture_helpers::create_target(api, surface, request.width,
-                                           request.height)) {
+    if (!detail::gl_capture_resources::create_target(
+            api, surface, request.width, request.height)) {
         release(api);
         return false;
     }

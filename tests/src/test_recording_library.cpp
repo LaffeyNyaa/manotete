@@ -19,20 +19,17 @@
 #include "manotete/tests/test_temp_dir.h"
 #include "manotete/tests/test_wait.h"
 
+#include "test_recording_library_internal_types.h"
+
 namespace {
+using namespace manotete::tests::detail;
+
 namespace recording = manotete::game::recording;
 namespace file = manotete::engine::platform::file;
 namespace keys = manotete::engine::i18n::key;
 using manotete::tests::localized;
 using manotete::tests::sample_manifest;
 using manotete::tests::temp_dir;
-
-/// Where a fixture recording sits on the timeline. Bundled so a start can never
-/// land in the duration's slot.
-struct span_ms {
-    std::int64_t start_ms = 0;
-    std::uint64_t duration_ms = 0;
-};
 
 std::string mk(const std::string &root, const std::string &name,
                const span_ms &span, bool finalized = true, int format = 0) {

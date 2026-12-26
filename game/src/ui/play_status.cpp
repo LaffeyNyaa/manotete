@@ -88,34 +88,37 @@ void play_view::draw_voice_status(core::game &game, frame &frame) {
     screen_helpers::advance_fade(frame, state.voice_status());
 }
 
-/// Frame-drawing and state-mutating helpers for the play status module.
-struct play_status_local {
-    static void draw_voice_label(frame &frame, const play_view &state);
-};
+/// Draws the voice status line just above the dialog box and the moderation
+/// notice over the upper third. The status line never swaps in place: the old
+/// text fades out completely before the new one fades in, so a change from
+/// `Translating` to `Synthesizing` reads as one line replacing another.
+/// @param game Game services supplying state, settings and engine handles.
+/// @param frame Current UI frame whose surface draws the widgets.
+void play_view::draw_play_status(core::game &game, frame &frame) {
+    play_view &state = *this;
+    state.draw_voice_status(game, frame);
 
-void play_status_local::draw_voice_label(frame &frame, const play_view &state) {
-    if (state.voice_status_text().empty() || !state.voice_status().visible()) {
-        return;
+    if (!state.voice_status_text().empty() && state.voice_status().visible()) {
+        text_style style;
+        style.size = voice_label_size;
+
+        const float height = frame.surfaces().text().line_height(style);
+        const rect dialog_box = play_dialogue_box(frame);
+
+        screen_helpers::label(
+            frame,
+            {
+                .x = dialog_box.x,
+                .y = dialog_box.y - play_dialogue_top_gap - height,
+                .w = dialog_box.w,
+                .h = height,
+            },
+            state.voice_status_text(), voice_label_size,
+            engine::ui::theme::secondary.scaled_alpha(
+                state.voice_status().current));
     }
 
-    text_style style;
-    style.size = voice_label_size;
-
-    const float height = frame.surfaces().text().line_height(style);
-
-    const rect dialog_box = play_dialogue_box(frame);
-
-    const rect box{
-        .x = dialog_box.x,
-        .y = dialog_box.y - play_dialogue_top_gap - height,
-        .w = dialog_box.w,
-        .h = height,
-    };
-
-    screen_helpers::label(frame, box, state.voice_status_text(),
-                          voice_label_size,
-                          engine::ui::theme::secondary.scaled_alpha(
-                              state.voice_status().current));
+    state.draw_moderation_notice(game, frame);
 }
 
 void play_view::draw_moderation_notice(core::game &game, frame &frame) {
@@ -159,12 +162,5 @@ void play_view::draw_moderation_notice(core::game &game, frame &frame) {
 
     frame.surfaces().text().draw(frame.surfaces().draw(),
                                  state.moderation_notice_text(), box, style);
-}
-
-void play_view::draw_play_status(core::game &game, frame &frame) {
-    play_view &state = *this;
-    state.draw_voice_status(game, frame);
-    play_status_local::draw_voice_label(frame, state);
-    state.draw_moderation_notice(game, frame);
 }
 } // namespace manotete::game::ui

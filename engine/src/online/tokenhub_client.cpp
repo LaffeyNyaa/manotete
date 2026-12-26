@@ -21,6 +21,8 @@
 #include "manotete/engine/online/request.h"
 #include "manotete/engine/online/response_json.h"
 
+#include "tokenhub_client_internal_types.h"
+
 namespace manotete::engine::online {
 namespace {
 /// The provider's base address and the path of its translation service, as
@@ -29,11 +31,6 @@ constexpr std::string_view base_url = "https://tokenhub.tencentmaas.com";
 
 constexpr std::string_view translation_path = "/v1/api/translations";
 constexpr std::size_t reference_limit = 10;
-
-struct language_code {
-    std::string_view name;
-    std::string_view code;
-};
 
 constexpr std::array<language_code, 11> language_codes = {
     {

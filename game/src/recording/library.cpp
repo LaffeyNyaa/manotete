@@ -32,24 +32,24 @@ bool entries_differ(const std::vector<recording_info> &left,
                    before.meta.recovered == after.meta.recovered;
         });
 }
-
-struct scan_job {
-    std::atomic<bool> finished{false};
-    bool ok = true;
-    std::string root;
-    std::vector<recording_info> entries;
-};
-
-struct queued_operation {
-    operation_kind kind = operation_kind::Scan;
-    std::string directory;
-    std::string name;
-    std::string target;
-    std::vector<std::string> protected_directories;
-};
 } // namespace
 
 struct library::impl {
+    struct scan_job {
+        std::atomic<bool> finished{false};
+        bool ok = true;
+        std::string root;
+        std::vector<recording_info> entries;
+    };
+
+    struct queued_operation {
+        operation_kind kind = operation_kind::Scan;
+        std::string directory;
+        std::string name;
+        std::string target;
+        std::vector<std::string> protected_directories;
+    };
+
     std::string root;
     engine::core::task_pool *workers = nullptr;
     std::vector<recording_info> entries;

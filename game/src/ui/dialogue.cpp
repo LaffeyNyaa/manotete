@@ -8,7 +8,11 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
+#include "manotete/game/ui/dialogue_types.h"
 #include "manotete/game/ui/text_shadow.h"
+#include "manotete/game/ui/typewriter.h"
+
+#include "dialogue_internal_types.h"
 
 namespace manotete::game::ui {
 namespace {
@@ -59,13 +63,6 @@ float draw_speaker(engine::ui::frame &frame, const engine::ui::rect &content,
 
     return std::max(name_height, style.name_height);
 }
-
-/// The fade and caption band of the scrolling body, bundled so the two
-/// adjacent floats cannot trade places at a call site.
-struct text_body_layout {
-    float opacity;
-    float name_height;
-};
 
 /// @param frame Current UI frame whose text surface draws the body.
 /// @param content Inner dialogue box.

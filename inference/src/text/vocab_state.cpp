@@ -18,6 +18,8 @@
 #include "manotete/inference/model/gguf.h"
 #include "manotete/inference/text/tokenizer_state.h"
 
+#include "vocab_state_internal_types.h"
+
 namespace manotete::inference::text {
 namespace {
 constexpr std::string_view kv_tokens = "tokenizer.ggml.tokens";
@@ -53,229 +55,6 @@ std::uint32_t token_type_to_attr(std::int32_t type) {
         return token_attr_undefined;
     }
 }
-
-/// Packed so a token's byte length can never be traded for its id.
-struct token_entry {
-    std::string_view text;
-    std::uint32_t id;
-};
-
-/// Packed so either half of a merge rule can never trade bytes with a rank.
-struct merge_pair {
-    std::string_view left;
-    std::string_view right;
-};
-
-struct symbol {
-    std::uint64_t start;
-    std::uint64_t end;
-    std::int64_t prev;
-    std::int64_t next;
-};
-
-struct bigram {
-    std::uint32_t left;
-    std::uint32_t right;
-    std::uint64_t start;
-    std::uint64_t mid;
-    std::uint64_t end;
-    std::int32_t rank;
-};
-
-/// Work space for one word, kept per thread across calls so merges stop
-/// reallocating.
-struct encode_scratch {
-    /// Returns this thread's workspace so concurrent encodes never share its
-    /// buffers.
-    static encode_scratch &instance() {
-        thread_local encode_scratch scratch;
-        return scratch;
-    }
-
-    std::vector<char> encoded;
-    std::vector<std::uint64_t> symbol_offsets;
-    std::vector<symbol> symbols;
-    std::vector<bigram> heap;
-
-    void push(const bigram &item) {
-        heap.push_back(item);
-        std::uint64_t i = heap.size() - 1;
-
-        while (i > 0) {
-            const std::uint64_t parent = (i - 1) / 2;
-            const bigram &p = heap.at(parent);
-
-            if (p.rank > item.rank ||
-                (p.rank == item.rank && p.left > item.left)) {
-                heap.at(i) = heap.at(parent);
-                heap.at(parent) = item;
-                i = parent;
-            } else {
-                break;
-            }
-        }
-    }
-
-    bigram pop() {
-        const bigram top = heap.at(0);
-        heap.at(0) = heap.back();
-        heap.pop_back();
-        std::uint64_t i = 0;
-
-        while (true) {
-            const std::uint64_t left = (i * 2) + 1;
-            const std::uint64_t right = (i * 2) + 2;
-            std::uint64_t best = i;
-
-            if (left < heap.size()) {
-                const bigram &a = heap.at(left);
-                const bigram &b = heap.at(best);
-
-                if (a.rank < b.rank || (a.rank == b.rank && a.left < b.left)) {
-                    best = left;
-                }
-            }
-
-            if (right < heap.size()) {
-                const bigram &a = heap.at(right);
-                const bigram &b = heap.at(best);
-
-                if (a.rank < b.rank || (a.rank == b.rank && a.left < b.left)) {
-                    best = right;
-                }
-            }
-
-            if (best == i) {
-                break;
-            }
-
-            const bigram swap = heap.at(i);
-            heap.at(i) = heap.at(best);
-            heap.at(best) = swap;
-            i = best;
-        }
-
-        return top;
-    }
-
-    void build_symbols(std::string_view text, const text_window &word) {
-        encoded.resize((word.length * 2) + 2);
-        symbol_offsets.resize(word.length + 1);
-        symbols.resize(word.length);
-        heap.clear();
-        std::uint64_t encoded_length = 0;
-
-        for (std::uint64_t i = 0; i < word.length; i++) {
-            symbol_offsets.at(i) = encoded_length;
-
-            encoded_length += unicode_cpt_to_utf8(
-                unicode_byte_to_cpt(
-                    static_cast<std::uint8_t>(text.at(word.offset + i))),
-                std::next(encoded.data(),
-                          static_cast<std::ptrdiff_t>(encoded_length)));
-        }
-
-        symbol_offsets.at(word.length) = encoded_length;
-
-        for (std::uint64_t i = 0; i < word.length; i++) {
-            symbol &sym = symbols.at(i);
-            sym.start = symbol_offsets.at(i);
-            sym.end = symbol_offsets.at(i + 1);
-            sym.prev = i == 0 ? -1 : static_cast<std::int64_t>(i - 1);
-
-            sym.next =
-                i + 1 == word.length ? -1 : static_cast<std::int64_t>(i + 1);
-        }
-    }
-};
-
-/// Converts one token into output text, escaping code points outside one byte.
-struct piece_decoder {
-    const token_data *token;
-
-    static std::optional<std::uint32_t> hex_digit(char value) {
-        if (value >= '0' && value <= '9') {
-            return static_cast<std::uint32_t>(value - '0');
-        }
-
-        if (value >= 'a' && value <= 'f') {
-            return static_cast<std::uint32_t>(value - 'a' + 10);
-        }
-
-        if (value >= 'A' && value <= 'F') {
-            return static_cast<std::uint32_t>(value - 'A' + 10);
-        }
-
-        return std::nullopt;
-    }
-
-    void append_unknown_byte_escape(const std::array<char, 4> &utf8,
-                                    std::uint64_t utf8_length,
-                                    std::string &out) const {
-        static constexpr std::string_view hex = "0123456789abcdef";
-
-        out.append("[UNK_BYTE_0x");
-
-        for (std::uint64_t i = 0; i < utf8_length; i++) {
-            const auto raw = static_cast<std::uint8_t>(utf8.at(i));
-            out.push_back(hex.at(static_cast<std::uint32_t>(raw) >> 4U));
-            out.push_back(hex.at(raw & 0x0FU));
-        }
-
-        out.append(token->text);
-        out.push_back(']');
-    }
-
-    void append_normal(std::string &out) const {
-        const std::string_view text = token->text;
-        std::uint64_t pos = 0;
-
-        while (pos < text.size()) {
-            std::uint32_t cpt = 0xFFFDU;
-            unicode_cpt_from_utf8(text, &pos, &cpt);
-            std::uint8_t byte = 0;
-
-            if (unicode_cpt_to_byte(cpt, &byte)) {
-                out.push_back(static_cast<char>(byte));
-                continue;
-            }
-
-            std::array<char, 4> utf8{};
-
-            const std::uint64_t utf8_length =
-                unicode_cpt_to_utf8(cpt, utf8.data());
-
-            append_unknown_byte_escape(utf8, utf8_length, out);
-        }
-    }
-
-    /// Turns a `<0xNN>` byte token back into its byte; an undecodable one is
-    /// 0xFF.
-    /// @throws std::bad_alloc when a container or string grows.
-    void append_byte(std::string &out) const {
-        const std::string_view text = token->text;
-
-        if (text.size() < 6 || text.at(0) != '<' || text.at(1) != '0' ||
-            text.at(2) != 'x' || text.at(5) != '>') {
-            return;
-        }
-
-        std::uint32_t value = 0;
-
-        for (int i = 3; i <= 4; i++) {
-            const std::optional<std::uint32_t> digit = hex_digit(text.at(i));
-
-            if (!digit.has_value()) {
-                out.push_back('\xFF');
-                return;
-            }
-
-            value = (value * 16) + *digit;
-        }
-
-        out.push_back(static_cast<char>(value));
-    }
-};
 } // namespace
 
 std::uint64_t vocab_hash_bytes(std::span<const char> bytes) {
@@ -290,6 +69,206 @@ std::uint64_t vocab_hash_bytes(std::span<const char> bytes) {
 }
 
 struct vocab_state::impl {
+    /// Work space for one word, kept per thread across calls so merges stop
+    /// reallocating.
+    struct encode_scratch {
+        /// Returns this thread's workspace so concurrent encodes never share
+        /// its buffers.
+        static encode_scratch &instance() {
+            thread_local encode_scratch scratch;
+            return scratch;
+        }
+
+        std::vector<char> encoded;
+        std::vector<std::uint64_t> symbol_offsets;
+        std::vector<symbol> symbols;
+        std::vector<bigram> heap;
+
+        void push(const bigram &item) {
+            heap.push_back(item);
+            std::uint64_t i = heap.size() - 1;
+
+            while (i > 0) {
+                const std::uint64_t parent = (i - 1) / 2;
+                const bigram &p = heap.at(parent);
+
+                if (p.rank > item.rank ||
+                    (p.rank == item.rank && p.left > item.left)) {
+                    heap.at(i) = heap.at(parent);
+                    heap.at(parent) = item;
+                    i = parent;
+                } else {
+                    break;
+                }
+            }
+        }
+
+        bigram pop() {
+            const bigram top = heap.at(0);
+            heap.at(0) = heap.back();
+            heap.pop_back();
+            std::uint64_t i = 0;
+
+            while (true) {
+                const std::uint64_t left = (i * 2) + 1;
+                const std::uint64_t right = (i * 2) + 2;
+                std::uint64_t best = i;
+
+                if (left < heap.size()) {
+                    const bigram &a = heap.at(left);
+                    const bigram &b = heap.at(best);
+
+                    if (a.rank < b.rank ||
+                        (a.rank == b.rank && a.left < b.left)) {
+                        best = left;
+                    }
+                }
+
+                if (right < heap.size()) {
+                    const bigram &a = heap.at(right);
+                    const bigram &b = heap.at(best);
+
+                    if (a.rank < b.rank ||
+                        (a.rank == b.rank && a.left < b.left)) {
+                        best = right;
+                    }
+                }
+
+                if (best == i) {
+                    break;
+                }
+
+                const bigram swap = heap.at(i);
+                heap.at(i) = heap.at(best);
+                heap.at(best) = swap;
+                i = best;
+            }
+
+            return top;
+        }
+
+        void build_symbols(std::string_view text, const text_window &word) {
+            encoded.resize((word.length * 2) + 2);
+            symbol_offsets.resize(word.length + 1);
+            symbols.resize(word.length);
+            heap.clear();
+            std::uint64_t encoded_length = 0;
+
+            for (std::uint64_t i = 0; i < word.length; i++) {
+                symbol_offsets.at(i) = encoded_length;
+
+                encoded_length += unicode_cpt_to_utf8(
+                    unicode_byte_to_cpt(
+                        static_cast<std::uint8_t>(text.at(word.offset + i))),
+                    std::next(encoded.data(),
+                              static_cast<std::ptrdiff_t>(encoded_length)));
+            }
+
+            symbol_offsets.at(word.length) = encoded_length;
+
+            for (std::uint64_t i = 0; i < word.length; i++) {
+                symbol &sym = symbols.at(i);
+                sym.start = symbol_offsets.at(i);
+                sym.end = symbol_offsets.at(i + 1);
+                sym.prev = i == 0 ? -1 : static_cast<std::int64_t>(i - 1);
+
+                sym.next = i + 1 == word.length
+                               ? -1
+                               : static_cast<std::int64_t>(i + 1);
+            }
+        }
+    };
+
+    /// Converts one token into output text, escaping code points outside one
+    /// byte.
+    struct piece_decoder {
+        const token_data *token;
+
+        static std::optional<std::uint32_t> hex_digit(char value) {
+            if (value >= '0' && value <= '9') {
+                return static_cast<std::uint32_t>(value - '0');
+            }
+
+            if (value >= 'a' && value <= 'f') {
+                return static_cast<std::uint32_t>(value - 'a' + 10);
+            }
+
+            if (value >= 'A' && value <= 'F') {
+                return static_cast<std::uint32_t>(value - 'A' + 10);
+            }
+
+            return std::nullopt;
+        }
+
+        void append_unknown_byte_escape(const std::array<char, 4> &utf8,
+                                        std::uint64_t utf8_length,
+                                        std::string &out) const {
+            static constexpr std::string_view hex = "0123456789abcdef";
+
+            out.append("[UNK_BYTE_0x");
+
+            for (std::uint64_t i = 0; i < utf8_length; i++) {
+                const auto raw = static_cast<std::uint8_t>(utf8.at(i));
+                out.push_back(hex.at(static_cast<std::uint32_t>(raw) >> 4U));
+                out.push_back(hex.at(raw & 0x0FU));
+            }
+
+            out.append(token->text);
+            out.push_back(']');
+        }
+
+        void append_normal(std::string &out) const {
+            const std::string_view text = token->text;
+            std::uint64_t pos = 0;
+
+            while (pos < text.size()) {
+                std::uint32_t cpt = 0xFFFDU;
+                unicode_cpt_from_utf8(text, &pos, &cpt);
+                std::uint8_t byte = 0;
+
+                if (unicode_cpt_to_byte(cpt, &byte)) {
+                    out.push_back(static_cast<char>(byte));
+                    continue;
+                }
+
+                std::array<char, 4> utf8{};
+
+                const std::uint64_t utf8_length =
+                    unicode_cpt_to_utf8(cpt, utf8.data());
+
+                append_unknown_byte_escape(utf8, utf8_length, out);
+            }
+        }
+
+        /// Turns a `<0xNN>` byte token back into its byte; an undecodable one
+        /// is 0xFF.
+        /// @throws std::bad_alloc when a container or string grows.
+        void append_byte(std::string &out) const {
+            const std::string_view text = token->text;
+
+            if (text.size() < 6 || text.at(0) != '<' || text.at(1) != '0' ||
+                text.at(2) != 'x' || text.at(5) != '>') {
+                return;
+            }
+
+            std::uint32_t value = 0;
+
+            for (int i = 3; i <= 4; i++) {
+                const std::optional<std::uint32_t> digit =
+                    hex_digit(text.at(i));
+
+                if (!digit.has_value()) {
+                    out.push_back('\xFF');
+                    return;
+                }
+
+                value = (value * 16) + *digit;
+            }
+
+            out.push_back(static_cast<char>(value));
+        }
+    };
+
     std::uint32_t vocab_size = 0;
     std::vector<token_data> tokens;
     std::vector<vocab_entry> vocab_table;

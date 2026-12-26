@@ -14,13 +14,14 @@
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
-#include "manotete/game/net/protocol.h"
-#include "manotete/game/recording/event.h"
-#include "manotete/game/recording/journal.h"
 #include "manotete/game/recording/library_worker.h"
 #include "manotete/game/recording/manifest.h"
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recorder.h"
+#include "manotete/game/recording/recorder_ops.h"
+
+#include "library_scan_internal_types.h"
+#include "recording_recovery.h"
 
 namespace manotete::game::recording {
 namespace {
@@ -28,6 +29,7 @@ namespace file = engine::platform::file;
 namespace fs = std::filesystem;
 namespace keys = engine::i18n::key;
 constexpr std::uint64_t short_recording_ms = 180000;
+using detail::recording_recovery;
 using file::file_io;
 
 std::uint64_t directory_size(const std::string &directory) {
@@ -56,11 +58,6 @@ std::uint64_t directory_size(const std::string &directory) {
 
     return total;
 }
-
-struct prune_candidate {
-    recording_info info;
-    std::uint64_t size = 0;
-};
 
 bool manifest_has_incompatible_version(const std::string &directory) {
     const std::optional<int> version =
@@ -116,64 +113,6 @@ short_recordings(const std::string &root,
 
     return victims;
 }
-
-struct library_scan_io {
-    static bool fail_text(std::string &error, const std::string &detail,
-                          std::string_view fallback_key) {
-        error = detail.empty() ? localized(fallback_key) : detail;
-        return false;
-    }
-
-    static bool finalize_recording(const std::string &directory,
-                                   std::string_view name,
-                                   const manifest *partial, manifest &out,
-                                   std::string &error) {
-        std::vector<event> events;
-        std::string journal_error;
-
-        if (!journal_io::read_events(
-                file::join({.directory = directory, .name = events_name}),
-                events, journal_error)) {
-            return fail_text(error, journal_error, keys::recordingErrorCorrupt);
-        }
-
-        manifest repaired = partial != nullptr ? *partial : manifest{};
-
-        if (repaired.format_version == 0) {
-            repaired.format_version = format_version;
-        }
-
-        if (repaired.protocol_version == 0) {
-            repaired.protocol_version = static_cast<int>(net::protocol_version);
-        }
-
-        repaired.name = std::string(name);
-        repaired.recovered = true;
-
-        const std::uint64_t duration =
-            events.empty() ? 0 : events.back().time_ms;
-
-        repaired.duration_ms = duration;
-
-        repaired.end_ms =
-            repaired.start_ms + static_cast<std::int64_t>(duration);
-
-        std::string write_error;
-
-        if (!manifest_io::write_manifest(directory, repaired, write_error)) {
-            return fail_text(error, write_error, keys::packageErrorSave);
-        }
-
-        if (!file::file_io::write_text(
-                file::join({.directory = directory, .name = done_name}),
-                std::string_view{})) {
-            return fail_text(error, {}, keys::packageErrorSave);
-        }
-
-        out = std::move(repaired);
-        return true;
-    }
-};
 } // namespace
 
 std::vector<recording_info> library_ops::scan_root(const std::string &root) {
@@ -222,7 +161,7 @@ std::vector<recording_info> library_ops::scan_root(const std::string &root) {
             manifest repaired;
             std::string recover_error;
 
-            if (library_scan_io::finalize_recording(
+            if (recording_recovery::finalize_recording(
                     directory, name, manifest_ok ? &meta : nullptr, repaired,
                     recover_error)) {
                 entry.meta = std::move(repaired);
@@ -369,9 +308,9 @@ void recorder_ops::recover_recordings(const std::string &root) {
         manifest repaired;
         std::string recover_error;
 
-        if (library_scan_io::finalize_recording(directory, name,
-                                                manifest_ok ? &meta : nullptr,
-                                                repaired, recover_error)) {
+        if (recording_recovery::finalize_recording(
+                directory, name, manifest_ok ? &meta : nullptr, repaired,
+                recover_error)) {
             engine::core::log_info(keys::logRecordingRecovered, name.c_str());
         } else {
             engine::core::log_warning(keys::logRecordingFailed,

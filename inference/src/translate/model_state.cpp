@@ -24,6 +24,8 @@
 #include "manotete/inference/ops/weights.h"
 #include "manotete/inference/translate/gpu_pipeline_state.h"
 
+#include "model_state_internal_types.h"
+
 namespace manotete::inference::translate {
 namespace {
 constexpr float repeat_penalty = 1.05F;
@@ -32,11 +34,6 @@ constexpr std::uint32_t seed = 42;
 
 constexpr std::size_t arena_bytes =
     static_cast<std::size_t>(48U) * 1024U * 1024U;
-
-struct weight_entry {
-    std::string_view suffix;
-    ops::packed_weight *weight;
-};
 
 /// @throws std::runtime_error on failure.
 std::uint32_t read_u32(const model::gguf &ctx, std::string_view key) {
@@ -56,39 +53,10 @@ std::uint32_t read_u32_or(const model::gguf &ctx, std::string_view key,
     return value ? *value : fallback;
 }
 
-/// Rows a forward pass needs, all carved from the model arena at once.
-struct forward_scratch {
-    float *x;
-    float *normed;
-    float *q_raw;
-    float *q;
-    float *qn;
-    float *k_raw;
-    float *k;
-    float *kn;
-    float *v_raw;
-    float *v;
-    float *attended;
-    float *merged;
-    float *gate;
-    float *up;
-    float *hidden;
-    float *delta;
-};
-
 float *alloc_rows(ops::arena &memory, std::uint32_t rows, std::uint32_t width) {
     return static_cast<float *>(
         memory.alloc(static_cast<std::size_t>(rows) * width * sizeof(float)));
 }
-
-/// Block inputs that stay the same while every layer runs.
-struct block_inputs {
-    const forward_scratch *scratch;
-    const std::array<std::int32_t, batch_tokens> *positions;
-    std::uint32_t rows;
-    std::uint32_t kv_dim;
-    pass_state *pass;
-};
 } // namespace
 
 struct model_state::impl {

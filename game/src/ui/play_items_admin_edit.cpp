@@ -26,6 +26,8 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
+#include "play_items_admin_edit_internal_types.h"
+
 namespace manotete::game::ui {
 namespace {
 using engine::ui::button_style;
@@ -364,12 +366,6 @@ float message_height(const frame &frame, std::string_view text,
 
     return frame.surfaces().text().measure_height(text, style, width);
 }
-
-/// The message line heights the editor adds below its fields.
-struct editor_notes {
-    float error = 0.0F;
-    float pending = 0.0F;
-};
 
 /// The scrollable height of the editor body: its fixed rows plus the message
 /// lines this frame really shows.

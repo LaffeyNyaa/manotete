@@ -19,6 +19,7 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/online_api_dialog.h"
+#include "manotete/game/ui/online_config_fields_types.h"
 
 namespace manotete::game::ui::online_config_fields {
 /// Width of the online config panel, shared so both screens' modals present the
@@ -96,18 +97,6 @@ inline constexpr std::array bots_tokenhub_model_ids =
 inline constexpr std::array bots_deepseek_model_ids =
     std::to_array<std::string_view>({"deepseek-flash"});
 
-/// The online stages, speech synthesis, machine translation and the computer
-/// players' chat, whose settings the shared form edits.
-enum class stage : std::uint8_t { Tts, Mt, Bots };
-
-/// The localized dropdown labels of the three stages.
-struct labels {
-    std::string *language = nullptr;
-    std::vector<std::string> *tts_providers = nullptr;
-    std::vector<std::string> *mt_providers = nullptr;
-    std::vector<std::string> *bots_providers = nullptr;
-};
-
 /// Rebuilds the dropdown labels when the interface language changed, since
 /// they mix localized text and fixed model ids.
 void sync_labels(labels value);
@@ -147,67 +136,13 @@ int model_index_of(stage which, int provider_index, std::string_view model_id);
 std::string_view provider_id_at(stage which, int provider_index);
 
 /// The model id at a model dropdown position of `which` and its provider.
-/// Indexes of the chosen provider and model, bundled so a call cannot trade
-/// the two dropdown positions by mistake.
-struct model_choice {
-    int provider = 0;
-    int model = 0;
-};
-
 std::string model_id_at(stage which, model_choice choice);
-
-/// The option and key state one form edits; every member points at the
-/// state of the screen drawing it, so neither screen keeps a second copy.
-struct form {
-    bool *provider_open = nullptr;
-    int *provider_index = nullptr;
-    bool *model_open = nullptr;
-    int *model_index = nullptr;
-    std::string *key = nullptr;
-};
-
-/// What the form changed in one frame, so each screen applies its own
-/// persistence and focus rules.
-struct form_result {
-    bool provider_pressed = false;
-    bool model_pressed = false;
-    bool provider_picked = false;
-    bool model_picked = false;
-    bool key_changed = false;
-};
-
-/// Width the model row keeps free for a screen specific button; its own type so
-/// a call cannot trade it for the row's top coordinate or fade.
-struct trailing_space {
-    float value = 0.0F;
-};
 
 /// A model row that reserves no room for a screen specific button.
 inline constexpr trailing_space no_trailing_space{};
 
-/// Where the form stopped, the two value boxes its panels open from and what it
-/// changed; the boxes let the caller block input under an open panel.
-struct form_draw {
-    float bottom = 0.0F;
-    engine::ui::rect provider_box;
-    engine::ui::rect model_box;
-    form_result result;
-};
-
 /// The key field widget id, so a screen can focus it after opening.
 engine::ui::widget_id key_id(stage which);
-
-/// The cloned voice list of the account and the operations still in flight;
-/// `screen` tags the operations of one screen and `session` of one opening of
-/// that screen, so a result never applies to another screen's list or to a
-/// later opening.
-struct voices {
-    std::vector<std::string> *ids = nullptr;
-    std::vector<std::unique_ptr<online_voice_job>> *jobs = nullptr;
-    std::string *api_key = nullptr;
-    std::string_view screen;
-    std::uint64_t session = 0;
-};
 
 bool busy(const voices &value);
 
@@ -222,13 +157,6 @@ float list_height(std::size_t count);
 /// Marks the queued operations unwanted, so a list closed before they finish
 /// never applies their result to a later opening.
 void cancel(voices value);
-
-/// The widget name pair of one cloned voice list; bundled because swapping two
-/// adjacent names silently gives two lists one scroll id.
-struct voice_list_names {
-    std::string_view scroll;
-    std::string_view remove;
-};
 
 struct online_config_fields_helpers {
     /// Draws the provider, model and key rows of one stage from `top` inside

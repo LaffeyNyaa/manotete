@@ -11,52 +11,50 @@
 
 namespace manotete::engine::media {
 namespace {
-struct normalize_helpers {
-    /// The int16 and float voice normalizers share this so their loudness rules
-    /// cannot drift apart.
-    static float limit_voice_sample(float value) {
-        constexpr float headroom = 1.0F - voice_clip_knee;
+/// The int16 and float voice normalizers share this so their loudness rules
+/// cannot drift apart.
+float limit_voice_sample(float value) {
+    constexpr float headroom = 1.0F - voice_clip_knee;
 
-        const float magnitude = std::fabs(value);
+    const float magnitude = std::fabs(value);
 
-        if (magnitude > voice_clip_knee) {
-            const float sign = value < 0.0F ? -1.0F : 1.0F;
-            const float excess = magnitude - voice_clip_knee;
+    if (magnitude > voice_clip_knee) {
+        const float sign = value < 0.0F ? -1.0F : 1.0F;
+        const float excess = magnitude - voice_clip_knee;
 
-            value = sign * (voice_clip_knee +
-                            (headroom * std::tanh(excess / headroom)));
-        }
-
-        return std::clamp(value, -1.0F, 1.0F);
+        value = sign *
+                (voice_clip_knee + (headroom * std::tanh(excess / headroom)));
     }
 
-    /// Samples of `milliseconds` at `sample_rate`, the shortest stretch whose
-    /// RMS represents the utterance rather than one consonant blip.
-    static std::size_t measure_span_samples(std::uint32_t sample_rate,
-                                            std::uint32_t milliseconds) {
-        return static_cast<std::size_t>(sample_rate) * milliseconds / 1000U;
+    return std::clamp(value, -1.0F, 1.0F);
+}
+
+/// Samples of `milliseconds` at `sample_rate`, the shortest stretch whose
+/// RMS represents the utterance rather than one consonant blip.
+std::size_t measure_span_samples(std::uint32_t sample_rate,
+                                 std::uint32_t milliseconds) {
+    return static_cast<std::size_t>(sample_rate) * milliseconds / 1000U;
+}
+
+/// Turns the accumulated measurement into the utterance's one gain: target
+/// over RMS, limited, then lowered so the measured peak stays under the
+/// ceiling, because a locked gain cannot react to a later louder onset by
+/// itself.
+double lock_measured_gain(const voice_loudness_lock &state) {
+    const double rms =
+        std::sqrt(state.sum_squares / static_cast<double>(state.measured));
+
+    double gain = static_cast<double>(voice_target_rms) / rms;
+
+    gain = std::clamp(gain, static_cast<double>(voice_lock_min_gain),
+                      static_cast<double>(voice_lock_max_gain));
+
+    if (state.peak > 0.0 && gain * state.peak > voice_lock_peak_ceiling) {
+        gain = static_cast<double>(voice_lock_peak_ceiling) / state.peak;
     }
 
-    /// Turns the accumulated measurement into the utterance's one gain: target
-    /// over RMS, limited, then lowered so the measured peak stays under the
-    /// ceiling, because a locked gain cannot react to a later louder onset by
-    /// itself.
-    static double lock_measured_gain(const voice_loudness_lock &state) {
-        const double rms =
-            std::sqrt(state.sum_squares / static_cast<double>(state.measured));
-
-        double gain = static_cast<double>(voice_target_rms) / rms;
-
-        gain = std::clamp(gain, static_cast<double>(voice_lock_min_gain),
-                          static_cast<double>(voice_lock_max_gain));
-
-        if (state.peak > 0.0 && gain * state.peak > voice_lock_peak_ceiling) {
-            gain = static_cast<double>(voice_lock_peak_ceiling) / state.peak;
-        }
-
-        return gain;
-    }
-};
+    return gain;
+}
 } // namespace
 
 float voice_loudness_gain(float rms) {
@@ -86,8 +84,8 @@ void voice_normalizer::apply_gain(std::span<std::int16_t> samples, float gain) {
     constexpr float scale = 32767.0F;
 
     for (std::int16_t &sample : samples) {
-        const float value = normalize_helpers::limit_voice_sample(
-            static_cast<float>(sample) / scale * gain);
+        const float value =
+            limit_voice_sample(static_cast<float>(sample) / scale * gain);
 
         sample = static_cast<std::int16_t>(value * scale);
     }
@@ -128,7 +126,7 @@ void voice_normalizer::normalize_clip(float *samples, std::size_t count) {
     const float gain = voice_loudness_gain(rms);
 
     for (float &value : view) {
-        value = normalize_helpers::limit_voice_sample(value * gain);
+        value = limit_voice_sample(value * gain);
     }
 }
 
@@ -168,14 +166,14 @@ float voice_normalizer::normalize_chunk(voice_loudness_lock &lock,
     lock.measured += pcm.size();
     lock.peak = std::max(lock.peak, chunk_peak);
 
-    const std::size_t needed = normalize_helpers::measure_span_samples(
-        sample_rate, voice_lock_measure_ms);
+    const std::size_t needed =
+        measure_span_samples(sample_rate, voice_lock_measure_ms);
 
     if (!closing && lock.measured < needed) {
         return lock.gain;
     }
 
-    lock.gain = static_cast<float>(normalize_helpers::lock_measured_gain(lock));
+    lock.gain = static_cast<float>(lock_measured_gain(lock));
 
     lock.locked = true;
 

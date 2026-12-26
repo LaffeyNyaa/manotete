@@ -4,12 +4,9 @@
 #include <cstddef>
 #include <optional>
 
-namespace manotete::inference::gpu {
-struct vram {
-    std::size_t free_bytes;
-    std::size_t total_bytes;
-};
+#include "manotete/inference/gpu/vram_types.h"
 
+namespace manotete::inference::gpu {
 /// Device bytes kept for the renderer and never claimed by inference.
 inline constexpr std::size_t reserve_bytes =
     static_cast<std::size_t>(256) * 1024 * 1024;

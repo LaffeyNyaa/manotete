@@ -23,15 +23,9 @@
 #include "manotete/game/recording/recorder.h"
 #include "manotete/game/recording/recording_text.h"
 
-namespace manotete::game::core {
-namespace {
-/// The library pair one background prune reads, carried the same way.
-struct prune_job {
-    std::string root;
-    std::string keep_directory;
-};
-} // namespace
+#include "recording_flow_internal_types.h"
 
+namespace manotete::game::core {
 struct recording_flow::impl {
     game *owner;
     std::unique_ptr<recording::library> recordings;

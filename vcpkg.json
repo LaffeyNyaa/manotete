@@ -32,10 +32,18 @@
       "default-features": false,
       "features": ["simd"]
     },
+    "libyuv",
+    "miniz",
     "nlohmann-json",
     "picosha2",
     "scope-guard",
     "sdl3",
+    {
+      "name": "spdlog",
+      "default-features": false
+    },
+    "speexdsp",
+    "utfcpp",
     "zlib",
     {
       "name": "glslang",

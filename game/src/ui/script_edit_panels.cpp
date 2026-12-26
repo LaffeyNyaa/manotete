@@ -15,6 +15,8 @@
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
 
+#include "script_edit_panel_sync.h"
+
 namespace manotete::game::ui::script_edit {
 namespace {
 constexpr float top_height = 64.0F;
@@ -24,21 +26,6 @@ constexpr float columns_top = 180.0F;
 constexpr float columns_padding_x = 20.0F;
 constexpr float columns_padding_y = 16.0F;
 constexpr float chrome_speed = 5.0F;
-
-/// Frame-drawing and state-mutating helpers for the script edit panels module.
-struct script_edit_panels_local {
-    static void sync_line_text(script_state &state, data::script_line *line);
-};
-
-void script_edit_panels_local::sync_line_text(script_state &state,
-                                              data::script_line *line) {
-    if (state.text_scene != state.scene_index ||
-        state.text_line != state.line_index) {
-        state.text_scene = state.scene_index;
-        state.text_line = state.line_index;
-        state.line_text = line == nullptr ? std::string() : line->text;
-    }
-}
 } // namespace
 
 bool script_edit_panels_helpers::close_dropdowns(script_state &state,
@@ -132,6 +119,18 @@ rect editor_right_column(const frame &frame) {
 } // namespace manotete::game::ui::script_edit
 
 namespace manotete::game::ui {
+namespace detail {
+void script_edit_panel_sync::sync_line_text(script_state &state,
+                                            data::script_line *line) {
+    if (state.text_scene != state.scene_index ||
+        state.text_line != state.line_index) {
+        state.text_scene = state.scene_index;
+        state.text_line = state.line_index;
+        state.line_text = line == nullptr ? std::string() : line->text;
+    }
+}
+} // namespace detail
+
 void ui::script_editor_host::reset_column_scroll() const {
     core::game &game = owner();
     using namespace manotete::game::ui::script_edit;
@@ -162,8 +161,8 @@ void ui::script_editor_host::draw_script_edit_panels() const {
         return;
     }
 
-    script_edit_panels_local::sync_line_text(state,
-                                             game.script_ui().selected_line());
+    manotete::game::ui::detail::script_edit_panel_sync::sync_line_text(
+        state, game.script_ui().selected_line());
 
     if (state.saved_hold > 0.0F) {
         state.saved_hold -= frame.metrics().dt();

@@ -35,8 +35,11 @@ using detail::set_log_fn;
 using detail::term_blob;
 using detail::translate_fn;
 using detail::unload_translation_fn;
+} // namespace
 
-struct bridge_helpers {
+struct bridge::impl {
+    /// Resolves one export of the loaded module and reinterprets it as the
+    /// C ABI function type the caller asked for.
     template <typename function_type>
     static function_type load_function(SDL_SharedObject *module,
                                        std::string_view name) {
@@ -51,10 +54,7 @@ struct bridge_helpers {
         // NOLINTNEXTLINE(bugprone-bitwise-pointer-cast)
         return std::bit_cast<function_type>(address);
     }
-};
-} // namespace
 
-struct bridge::impl {
     std::string module_path;
     std::string translation_path;
     SDL_SharedObject *module = nullptr;
@@ -122,28 +122,25 @@ bridge::translation_only(const std::function<bool()> &cancelled) {
 
     state->open_module();
 
-    state->create_translation =
-        bridge_helpers::load_function<create_translation_fn>(
-            state->module, "manotete_inference_create_translation");
+    state->create_translation = impl::load_function<create_translation_fn>(
+        state->module, "manotete_inference_create_translation");
 
-    state->destroy = bridge_helpers::load_function<destroy_fn>(
+    state->destroy = impl::load_function<destroy_fn>(
         state->module, "manotete_inference_destroy");
 
-    state->free_memory = bridge_helpers::load_function<free_fn>(
-        state->module, "manotete_inference_free");
+    state->free_memory =
+        impl::load_function<free_fn>(state->module, "manotete_inference_free");
 
-    state->load_translation =
-        bridge_helpers::load_function<load_translation_fn>(
-            state->module, "manotete_inference_load_translation");
+    state->load_translation = impl::load_function<load_translation_fn>(
+        state->module, "manotete_inference_load_translation");
 
-    state->unload_translation =
-        bridge_helpers::load_function<unload_translation_fn>(
-            state->module, "manotete_inference_unload_translation");
+    state->unload_translation = impl::load_function<unload_translation_fn>(
+        state->module, "manotete_inference_unload_translation");
 
-    state->translate = bridge_helpers::load_function<translate_fn>(
+    state->translate = impl::load_function<translate_fn>(
         state->module, "manotete_inference_translate");
 
-    state->set_log = bridge_helpers::load_function<set_log_fn>(
+    state->set_log = impl::load_function<set_log_fn>(
         state->module, "manotete_inference_set_log");
 
     if (state->create_translation == nullptr || state->destroy == nullptr ||

@@ -21,22 +21,12 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui {
-namespace {
-struct lobby_dialogs_local {
-    static void submit_address(core::game &game, join_state &view);
-
-    static void draw_add_error(frame &frame, const join_state &view,
-                               const rect &box, float opacity);
-};
-} // namespace
-} // namespace manotete::game::ui
+#include "server_address_dialog.h"
 
 namespace manotete::game::ui {
 namespace {
 using engine::ui::frame;
 using engine::ui::rect;
-using engine::ui::text_align;
 using engine::ui::widget_id;
 namespace theme = engine::ui::theme;
 
@@ -49,51 +39,6 @@ float address_dialog_height() {
     return dialog_content_top + row_gap + engine::ui::row_height + field_gap +
            error_height + footer_gap + theme::modal_footer_height +
            dialog_padding + theme::stroke;
-}
-
-void lobby_dialogs_local::draw_add_error(frame &frame, const join_state &view,
-                                         const rect &box, float opacity) {
-    const bool error = !view.add_error.empty();
-
-    const std::string_view text =
-        error ? std::string_view(view.add_error)
-              : engine::i18n::tr(engine::i18n::key::serverAddressHint);
-
-    screen_helpers::label(
-        frame, box, text, theme::small_size,
-        (error ? theme::error : theme::secondary).scaled_alpha(opacity));
-}
-
-void lobby_dialogs_local::submit_address(core::game &game, join_state &view) {
-    switch (game.add_saved_server(view.add_address)) {
-    case net::server_edit::Ok:
-        view.add_modal.sync(false);
-
-        if (!game.settings().lobby_servers.empty()) {
-            view.selected = game.settings().lobby_servers.size() - 1;
-        }
-
-        game.refresh_saved_servers();
-        break;
-
-    case net::server_edit::Invalid:
-        view.add_error.assign(
-            engine::i18n::tr(engine::i18n::key::serverAddressInvalid));
-
-        break;
-
-    case net::server_edit::Duplicate:
-        view.add_error.assign(
-            engine::i18n::tr(engine::i18n::key::serverDuplicate));
-
-        break;
-
-    case net::server_edit::Full:
-        view.add_error.assign(
-            engine::i18n::tr(engine::i18n::key::serverLimitReached));
-
-        break;
-    }
 }
 } // namespace
 
@@ -137,7 +82,7 @@ void ui::lobby_host::draw_server_add_dialog(frame &frame, float opacity,
         view.add_error.clear();
     }
 
-    lobby_dialogs_local::draw_add_error(
+    detail::server_address_dialog::draw_add_error(
         frame, view,
         {
             .x = content.x,
@@ -178,7 +123,7 @@ void ui::lobby_host::draw_server_add_dialog(frame &frame, float opacity,
     if (action == dialog_action::Cancel) {
         view.add_modal.sync(false);
     } else if (action == dialog_action::Confirm) {
-        lobby_dialogs_local::submit_address(game, view);
+        detail::server_address_dialog::submit_address(game, view);
     }
 }
 

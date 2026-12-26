@@ -6,7 +6,7 @@
 #include <span>
 
 #include "manotete/inference/gpu/device.h"
-#include "manotete/inference/translate/gpu_pipeline.h"
+#include "manotete/inference/translate/gpu_pipeline_types.h"
 
 namespace manotete::inference::translate {
 /// Owns the GPU residency and stage transitions of a translation pass.

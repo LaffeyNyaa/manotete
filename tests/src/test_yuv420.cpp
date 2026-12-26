@@ -153,7 +153,7 @@ TEST_CASE("raw YUV 4:2:0 layouts and BT.601 limited-range conversion",
         REQUIRE(yuv::yuv420_layout_bytes(no_stride, true) == 4);
     }
 
-    SECTION("a one-texel-tall picture converts its luma row only") {
+    SECTION("a one-texel-tall picture converts its single luma row") {
         const yuv::yuv420_layout layout{
             .width = 2,
             .height = 1,
@@ -184,15 +184,17 @@ TEST_CASE("raw YUV 4:2:0 layouts and BT.601 limited-range conversion",
         REQUIRE(value_of(light, 5) == 128);
         REQUIRE(value_of(warm, 0) == 82);
         REQUIRE(value_of(warm, 4) == 90);
-        REQUIRE(value_of(warm, 5) == 240);
+        REQUIRE(value_of(warm, 5) == 239);
     }
 
     SECTION("chroma averages the four pixels it covers") {
         const auto target =
             converted({red, black, black, black}, tiny_tight, true);
 
-        // The averaged texel is (64, 0, 0): the + 2 bias rounds the sum down.
-        REQUIRE(value_of(target, 4) == 119);
+        // The averaged texel is (64, 0, 0): the + 2 bias rounds the sum down,
+        // and the chroma bias itself sits on the limited-range anchor without
+        // the half step a hand-written rounding would add on top.
+        REQUIRE(value_of(target, 4) == 118);
         REQUIRE(value_of(target, 5) == 156);
         REQUIRE(value_of(target, 0) == 82);
         REQUIRE(value_of(target, 1) == 16);

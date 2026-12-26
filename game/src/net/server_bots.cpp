@@ -16,6 +16,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/library_character.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots_internal.h"
 #include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/server_standing.h"
@@ -96,15 +97,13 @@ const std::deque<bot_publish_batch> &server_bots::bot_publish_done() const {
     return impl_->bot_publish_done;
 }
 
-namespace {}
-
 void server_state::bot_refuse(std::uint32_t admin_peer,
                               bot_add_reason reason) const {
     message_bot_result result{};
     result.ok = 0;
     result.reason = static_cast<std::uint8_t>(reason);
     send(admin_peer, msg::BotResult, &result, sizeof(result));
-} // namespace
+}
 
 std::string bot_display_name(const server_bot &bot) {
     return std::string(engine::i18n::tr(engine::i18n::key::botsNamePrefix))
@@ -363,8 +362,6 @@ void server_state::bot_update() {
     }
 }
 
-namespace server_detail {}
-
 void server_state::handle_bot_add(server_peer &peer,
                                   const message_claim &claim) {
     if (!holds_slot(peer)) {
@@ -389,7 +386,7 @@ void server_state::handle_bot_history(server_peer &peer,
     }
 
     bot_send_history(peer.id, request);
-} // namespace server_detail
+}
 
 std::uint32_t member_slots(const std::vector<server_peer> &peers,
                            const std::vector<server_bot> &bots) {

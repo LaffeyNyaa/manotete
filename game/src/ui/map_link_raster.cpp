@@ -11,24 +11,11 @@
 
 #include "manotete/game/ui/map_links.h"
 
+#include "map_link_raster_internal_types.h"
+
 namespace manotete::game::ui {
 namespace {
 int rounded(float value) { return static_cast<int>(std::lround(value)); }
-
-/// A half-open integer interval on one axis.
-struct span {
-    int begin = 0;
-    int end = 0;
-};
-
-/// A two-dp axis-aligned leg as a half-open integer rectangle.
-struct leg_rect {
-    int left = 0;
-    int top = 0;
-    int right = 0;
-    int bottom = 0;
-    bool faint = false;
-};
 
 /// Turns an axis-aligned leg into its rectangle, or nothing if it is sloped.
 /// @param from_x Count or index used by from x.
@@ -128,13 +115,11 @@ using run_key = std::tuple<int, int, bool>;
 using row_span = std::pair<int, int>;
 
 /// Merges identical runs across consecutive rows into final rectangles.
-struct map_link_raster_local {
-    static std::vector<link_segment>
-    merge_runs(const std::map<run_key, std::vector<row_span>> &grouped);
-};
-
-std::vector<link_segment> map_link_raster_local::merge_runs(
-    const std::map<run_key, std::vector<row_span>> &grouped) {
+/// @param grouped Runs keyed by their column, width and emphasis tier.
+/// @return The merged rectangles in key order.
+/// @throws std::bad_alloc when allocating state or buffers.
+std::vector<link_segment>
+merge_runs(const std::map<run_key, std::vector<row_span>> &grouped) {
     std::vector<link_segment> segments;
 
     for (const auto &[key, spans] : grouped) {
@@ -236,6 +221,6 @@ build_segments(const std::vector<link_route> &routes) {
         }
     }
 
-    return map_link_raster_local::merge_runs(grouped);
+    return merge_runs(grouped);
 }
 } // namespace manotete::game::ui

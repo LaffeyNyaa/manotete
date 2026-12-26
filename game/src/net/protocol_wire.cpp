@@ -12,28 +12,10 @@
 #include "manotete/engine/core/bytes.h"
 #include "manotete/game/net/protocol.h"
 
+#include "protocol_wire_internal_types.h"
+
 namespace manotete::game::net {
 namespace {
-/// Every bulk packet is a run of tag-length-value fields: one tag byte, the
-/// value's byte count as a little-endian uint16, then the value. A reader that
-/// does not know a tag skips it whole, so fields may be added within one
-/// protocol version. Scalars are little-endian inside their values, so the
-/// layout no longer follows the reader's own word order. The enumerators are
-/// exactly those wire tag bytes; a separate enum keeps a tag from ever being
-/// passed where a length or a value belongs.
-enum class wire_field_tag : std::uint8_t {
-    /// The seed for a cursor's tag: no field on the wire carries tag 0.
-    none = 0,
-    room_name = 1,
-    map_id = 2,
-    map_name = 3,
-    room_capacity = 4,
-    room_flags = 5,
-    global_music = 6,
-    players = 7,
-    batch = 1,
-};
-
 constexpr std::uint8_t room_flag_voice_synthesis = 1U << 0U;
 constexpr std::uint8_t room_flag_voice_translation = 1U << 1U;
 constexpr std::uint8_t room_flag_voice_online = 1U << 2U;
@@ -47,261 +29,266 @@ constexpr std::uint8_t player_flag_synced = 1U << 2U;
 constexpr std::uint8_t player_flag_virtual = 1U << 3U;
 constexpr std::uint8_t player_flag_observer = 1U << 4U;
 constexpr std::uint8_t player_flag_bot = 1U << 5U;
+} // namespace
 
-struct packet_writer {
-    explicit packet_writer(std::vector<std::uint8_t> &packet)
-        : packet(&packet) {}
+struct protocol_wire::codec {
+    struct packet_writer {
+        explicit packet_writer(std::vector<std::uint8_t> &packet)
+            : packet(&packet) {}
 
-    void number(std::uint32_t value) const {
-        for (std::uint32_t shift = 0U; shift < 32U; shift += 8U) {
-            packet->push_back(
-                static_cast<std::uint8_t>((value >> shift) & 0xFFU));
+        void number(std::uint32_t value) const {
+            for (std::uint32_t shift = 0U; shift < 32U; shift += 8U) {
+                packet->push_back(
+                    static_cast<std::uint8_t>((value >> shift) & 0xFFU));
+            }
         }
-    }
 
-    void signed_number(std::int32_t value) const {
-        number(static_cast<std::uint32_t>(value));
-    }
+        void signed_number(std::int32_t value) const {
+            number(static_cast<std::uint32_t>(value));
+        }
 
-    void small(std::uint16_t value) const {
-        packet->push_back(static_cast<std::uint8_t>(value & 0xFFU));
+        void small(std::uint16_t value) const {
+            packet->push_back(static_cast<std::uint8_t>(value & 0xFFU));
 
-        packet->push_back(static_cast<std::uint8_t>(
-            (static_cast<std::uint32_t>(value) >> 8U) & 0xFFU));
-    }
+            packet->push_back(static_cast<std::uint8_t>(
+                (static_cast<std::uint32_t>(value) >> 8U) & 0xFFU));
+        }
 
-    void byte(std::uint8_t value) const { packet->push_back(value); }
+        void byte(std::uint8_t value) const { packet->push_back(value); }
 
-    void raw(std::span<const std::uint8_t> value) const {
-        packet->insert(packet->end(), value.begin(), value.end());
-    }
+        void raw(std::span<const std::uint8_t> value) const {
+            packet->insert(packet->end(), value.begin(), value.end());
+        }
 
-    /// A text inside a record: its length rides ahead of it, because the
-    /// record holds several texts back to back.
-    /// @param value Borrowed UTF-8 value text.
-    void prefixed(std::string_view value) const {
-        byte(static_cast<std::uint8_t>(value.size()));
-        text(value);
-    }
+        /// A text inside a record: its length rides ahead of it, because the
+        /// record holds several texts back to back.
+        /// @param value Borrowed UTF-8 value text.
+        void prefixed(std::string_view value) const {
+            byte(static_cast<std::uint8_t>(value.size()));
+            text(value);
+        }
 
-    /// The same for a field too long for a one-byte prefix.
-    /// @param value Borrowed UTF-8 value text.
-    void prefixed_wide(std::string_view value) const {
-        small(static_cast<std::uint16_t>(value.size()));
-        text(value);
-    }
+        /// The same for a field too long for a one-byte prefix.
+        /// @param value Borrowed UTF-8 value text.
+        void prefixed_wide(std::string_view value) const {
+            small(static_cast<std::uint16_t>(value.size()));
+            text(value);
+        }
 
-    void field(wire_field_tag tag, std::uint8_t value) const {
-        push_head(tag, 1U);
-        byte(value);
-    }
+        void field(wire_field_tag tag, std::uint8_t value) const {
+            push_head(tag, 1U);
+            byte(value);
+        }
 
-    void field(wire_field_tag tag, std::uint32_t value) const {
-        push_head(tag, 4U);
-        number(value);
-    }
+        void field(wire_field_tag tag, std::uint32_t value) const {
+            push_head(tag, 4U);
+            number(value);
+        }
 
-    /// A text field needs no separate prefix: the field length is the string
-    /// length.
-    /// @param tag Wire field tag identifying the decoded value.
-    /// @param value Borrowed UTF-8 value text.
-    void field(wire_field_tag tag, std::string_view value) const {
-        push_head(tag, static_cast<std::uint16_t>(value.size()));
-        text(value);
-    }
+        /// A text field needs no separate prefix: the field length is the
+        /// string length.
+        /// @param tag Wire field tag identifying the decoded value.
+        /// @param value Borrowed UTF-8 value text.
+        void field(wire_field_tag tag, std::string_view value) const {
+            push_head(tag, static_cast<std::uint16_t>(value.size()));
+            text(value);
+        }
 
-    /// A composite field's head; the caller writes the body itself between
-    /// `open_field` and `close_field`.
-    /// @param tag Wire field tag identifying the decoded value.
-    /// @return Computed count or index.
-    [[nodiscard]] std::size_t open_field(wire_field_tag tag) const {
-        const std::size_t length_at = packet->size() + 1U;
-        push_head(tag, 0U);
-        return length_at;
-    }
+        /// A composite field's head; the caller writes the body itself between
+        /// `open_field` and `close_field`.
+        /// @param tag Wire field tag identifying the decoded value.
+        /// @return Computed count or index.
+        [[nodiscard]] std::size_t open_field(wire_field_tag tag) const {
+            const std::size_t length_at = packet->size() + 1U;
+            push_head(tag, 0U);
+            return length_at;
+        }
 
-    struct field_bounds {
-        std::size_t length_at;
-        std::size_t body_start;
+        struct field_bounds {
+            std::size_t length_at;
+            std::size_t body_start;
+        };
+
+        void close_field(const field_bounds &field) const {
+            const auto length =
+                static_cast<std::uint16_t>(packet->size() - field.body_start);
+
+            packet->at(field.length_at) =
+                static_cast<std::uint8_t>(length & 0xFFU);
+
+            packet->at(field.length_at + 1U) = static_cast<std::uint8_t>(
+                (static_cast<unsigned>(length) >> 8U) & 0xFFU);
+        }
+
+        void push_head(wire_field_tag tag, std::uint16_t length) const {
+            byte(static_cast<std::uint8_t>(tag));
+            small(length);
+        }
+
+        void text(std::string_view value) const {
+            if (value.empty()) {
+                return;
+            }
+
+            packet->insert(packet->end(), value.begin(), value.end());
+        }
+
+        std::vector<std::uint8_t> *packet;
     };
 
-    void close_field(const field_bounds &field) const {
-        const auto length =
-            static_cast<std::uint16_t>(packet->size() - field.body_start);
+    /// A cursor over one packet or one field value; a read that would run past
+    /// the buffer raises `failed`, and the message is dropped whole on it.
+    struct value_reader {
+        explicit value_reader(engine::core::const_byte_span bytes)
+            : text(engine::core::bytes_text(bytes)) {}
 
-        packet->at(field.length_at) = static_cast<std::uint8_t>(length & 0xFFU);
+        [[nodiscard]] std::size_t remaining() const { return text.size(); }
 
-        packet->at(field.length_at + 1U) = static_cast<std::uint8_t>(
-            (static_cast<unsigned>(length) >> 8U) & 0xFFU);
-    }
+        bool byte(std::uint8_t &out) {
+            if (remaining() < 1U) {
+                return fail();
+            }
 
-    void push_head(wire_field_tag tag, std::uint16_t length) const {
-        byte(static_cast<std::uint8_t>(tag));
-        small(length);
-    }
+            out = static_cast<std::uint8_t>(text.front());
+            text = text.substr(1);
 
-    void text(std::string_view value) const {
-        if (value.empty()) {
-            return;
+            return true;
         }
 
-        packet->insert(packet->end(), value.begin(), value.end());
-    }
+        bool small(std::uint16_t &out) {
+            if (remaining() < 2U) {
+                return fail();
+            }
 
-    std::vector<std::uint8_t> *packet;
-};
+            out = static_cast<std::uint16_t>(take_le(2));
 
-/// A cursor over one packet or one field value; a read that would run past the
-/// buffer raises `failed`, and the message is dropped whole on it.
-struct value_reader {
-    explicit value_reader(engine::core::const_byte_span bytes)
-        : text(engine::core::bytes_text(bytes)) {}
-
-    [[nodiscard]] std::size_t remaining() const { return text.size(); }
-
-    bool byte(std::uint8_t &out) {
-        if (remaining() < 1U) {
-            return fail();
+            return true;
         }
 
-        out = static_cast<std::uint8_t>(text.front());
-        text = text.substr(1);
+        bool number(std::uint32_t &out) {
+            if (remaining() < 4U) {
+                return fail();
+            }
 
-        return true;
-    }
+            out = take_le(4);
 
-    bool small(std::uint16_t &out) {
-        if (remaining() < 2U) {
-            return fail();
+            return true;
         }
 
-        out = static_cast<std::uint16_t>(take_le(2));
+        bool signed_number(std::int32_t &out) {
+            std::uint32_t value = 0U;
 
-        return true;
-    }
+            if (!number(value)) {
+                return false;
+            }
 
-    bool number(std::uint32_t &out) {
-        if (remaining() < 4U) {
-            return fail();
+            out = static_cast<std::int32_t>(value);
+
+            return true;
         }
 
-        out = take_le(4);
+        bool raw(std::size_t count, std::string_view &out) {
+            if (remaining() < count) {
+                return fail();
+            }
 
-        return true;
-    }
+            out = take(count);
 
-    bool signed_number(std::int32_t &out) {
-        std::uint32_t value = 0U;
+            return true;
+        }
 
-        if (!number(value)) {
+        /// A record's text: a one-byte length, then exactly that many bytes,
+        /// then the fixed field's truncating copy.
+        /// @param field Field name or wire reader supplying the next value.
+        /// @return True when the operation succeeded; false on refusal or
+        /// failure.
+        bool prefixed(std::span<char> field) {
+            std::uint8_t length = 0U;
+            std::string_view bytes{};
+
+            if (!byte(length) || !raw(length, bytes)) {
+                return false;
+            }
+
+            wire_copy(field, bytes);
+
+            return true;
+        }
+
+        /// The same behind a two-byte length.
+        /// @param field Field name or wire reader supplying the next value.
+        /// @return True when the operation succeeded; false on refusal or
+        /// failure.
+        bool prefixed_wide(std::span<char> field) {
+            std::uint16_t length = 0U;
+            std::string_view bytes{};
+
+            if (!small(length) || !raw(length, bytes)) {
+                return false;
+            }
+
+            wire_copy(field, bytes);
+
+            return true;
+        }
+
+        /// A field's whole value is one text.
+        /// @param field Field name or wire reader supplying the next value.
+        /// @return True when the operation succeeded; false on refusal or
+        /// failure.
+        bool whole(std::span<char> field) {
+            std::string_view bytes{};
+
+            if (!raw(remaining(), bytes)) {
+                return false;
+            }
+
+            wire_copy(field, bytes);
+
+            return true;
+        }
+
+        [[nodiscard]] bool failed() const { return failure; }
+
+        bool fail() {
+            failure = true;
             return false;
         }
 
-        out = static_cast<std::int32_t>(value);
-
-        return true;
-    }
-
-    bool raw(std::size_t count, std::string_view &out) {
-        if (remaining() < count) {
-            return fail();
+        /// The next `count` bytes, moving the cursor past them. The caller has
+        /// already checked `remaining`, so a short buffer is a bug, not a case.
+        /// @param count Number of entries or repetitions requested; zero
+        /// produces none.
+        /// @return Borrowed UTF-8 text valid while the underlying state lives.
+        std::string_view take(std::size_t count) {
+            const std::string_view field = text.substr(0, count);
+            text = text.substr(count);
+            return field;
         }
 
-        out = take(count);
+        /// A little-endian integer of `width` bytes off the cursor, so one tag
+        /// decodes the same whatever the reader's own word order is.
+        /// @param width Width in logical pixels.
+        /// @return Computed count or index.
+        std::uint32_t take_le(std::size_t width) {
+            std::uint32_t value = 0U;
+            std::uint32_t shift = 0U;
 
-        return true;
-    }
+            for (const char symbol : take(width)) {
+                value |= static_cast<std::uint32_t>(
+                             static_cast<std::uint8_t>(symbol))
+                         << shift;
 
-    /// A record's text: a one-byte length, then exactly that many bytes, then
-    /// the fixed field's truncating copy.
-    /// @param field Field name or wire reader supplying the next value.
-    /// @return True when the operation succeeded; false on refusal or failure.
-    bool prefixed(std::span<char> field) {
-        std::uint8_t length = 0U;
-        std::string_view bytes{};
+                shift += 8U;
+            }
 
-        if (!byte(length) || !raw(length, bytes)) {
-            return false;
+            return value;
         }
 
-        wire_copy(field, bytes);
+        std::string_view text;
+        bool failure = false;
+    };
 
-        return true;
-    }
-
-    /// The same behind a two-byte length.
-    /// @param field Field name or wire reader supplying the next value.
-    /// @return True when the operation succeeded; false on refusal or failure.
-    bool prefixed_wide(std::span<char> field) {
-        std::uint16_t length = 0U;
-        std::string_view bytes{};
-
-        if (!small(length) || !raw(length, bytes)) {
-            return false;
-        }
-
-        wire_copy(field, bytes);
-
-        return true;
-    }
-
-    /// A field's whole value is one text.
-    /// @param field Field name or wire reader supplying the next value.
-    /// @return True when the operation succeeded; false on refusal or failure.
-    bool whole(std::span<char> field) {
-        std::string_view bytes{};
-
-        if (!raw(remaining(), bytes)) {
-            return false;
-        }
-
-        wire_copy(field, bytes);
-
-        return true;
-    }
-
-    [[nodiscard]] bool failed() const { return failure; }
-
-    bool fail() {
-        failure = true;
-        return false;
-    }
-
-    /// The next `count` bytes, moving the cursor past them. The caller has
-    /// already checked `remaining`, so a short buffer is a bug, not a case.
-    /// @param count Number of entries or repetitions requested; zero produces
-    /// none.
-    /// @return Borrowed UTF-8 text valid while the underlying state lives.
-    std::string_view take(std::size_t count) {
-        const std::string_view field = text.substr(0, count);
-        text = text.substr(count);
-        return field;
-    }
-
-    /// A little-endian integer of `width` bytes off the cursor, so one tag
-    /// decodes the same whatever the reader's own word order is.
-    /// @param width Width in logical pixels.
-    /// @return Computed count or index.
-    std::uint32_t take_le(std::size_t width) {
-        std::uint32_t value = 0U;
-        std::uint32_t shift = 0U;
-
-        for (const char symbol : take(width)) {
-            value |=
-                static_cast<std::uint32_t>(static_cast<std::uint8_t>(symbol))
-                << shift;
-
-            shift += 8U;
-        }
-
-        return value;
-    }
-
-    std::string_view text;
-    bool failure = false;
-};
-
-struct wire_codec {
     static bool next_field(value_reader &scan, wire_field_tag &tag,
                            value_reader &value);
 
@@ -340,8 +327,8 @@ struct wire_codec {
 /// @param tag Wire field tag identifying the decoded value.
 /// @param value Value read from the parsed structure without taking ownership.
 /// @return True when the operation succeeded; false on refusal or failure.
-bool wire_codec::next_field(value_reader &scan, wire_field_tag &tag,
-                            value_reader &value) {
+bool protocol_wire::codec::next_field(value_reader &scan, wire_field_tag &tag,
+                                      value_reader &value) {
     std::uint8_t field_tag = 0U;
     std::uint16_t length = 0U;
 
@@ -365,8 +352,8 @@ bool wire_codec::next_field(value_reader &scan, wire_field_tag &tag,
     return true;
 }
 
-void wire_codec::write_player(packet_writer &writer,
-                              const message_player &player) {
+void protocol_wire::codec::write_player(packet_writer &writer,
+                                        const message_player &player) {
     writer.number(player.id);
     writer.number(player.resource_owner);
     writer.number(player.stand);
@@ -407,7 +394,8 @@ void wire_codec::write_player(packet_writer &writer,
     writer.prefixed(wire_text(player.character_name));
 }
 
-bool wire_codec::read_player(value_reader &reader, message_player &player) {
+bool protocol_wire::codec::read_player(value_reader &reader,
+                                       message_player &player) {
     if (!reader.number(player.id)) {
         return false;
     }
@@ -467,11 +455,10 @@ bool wire_codec::read_player(value_reader &reader, message_player &player) {
 
     return true;
 }
-} // namespace
 
 void protocol_wire::encode_room_state(const message_room_state &room,
                                       std::vector<std::uint8_t> &packet) {
-    packet_writer writer{packet};
+    codec::packet_writer writer{packet};
 
     writer.field(wire_field_tag::room_name, wire_text(room.room_name));
     writer.field(wire_field_tag::map_id, wire_text(room.map_id));
@@ -519,14 +506,14 @@ void protocol_wire::encode_room_state(const message_room_state &room,
     writer.small(static_cast<std::uint16_t>(count));
 
     for (std::uint32_t index = 0U; index < count; ++index) {
-        wire_codec::write_player(writer, room.players.at(index));
+        codec::write_player(writer, room.players.at(index));
     }
 
     writer.close_field({.length_at = length_at, .body_start = body_start});
 }
 
-bool wire_codec::read_room_flags(value_reader &value,
-                                 message_room_state &parsed) {
+bool protocol_wire::codec::read_room_flags(value_reader &value,
+                                           message_room_state &parsed) {
     std::uint8_t flags = 0U;
 
     if (!value.byte(flags)) {
@@ -548,8 +535,8 @@ bool wire_codec::read_room_flags(value_reader &value,
     return true;
 }
 
-bool wire_codec::read_room_players(value_reader &value,
-                                   message_room_state &parsed) {
+bool protocol_wire::codec::read_room_players(value_reader &value,
+                                             message_room_state &parsed) {
     std::uint16_t count = 0U;
 
     if (!value.small(count) || static_cast<std::size_t>(count) > max_players) {
@@ -557,7 +544,7 @@ bool wire_codec::read_room_players(value_reader &value,
     }
 
     for (std::uint16_t index = 0U; index < count; ++index) {
-        if (!wire_codec::read_player(value, parsed.players.at(index))) {
+        if (!codec::read_player(value, parsed.players.at(index))) {
             return false;
         }
     }
@@ -574,8 +561,9 @@ bool wire_codec::read_room_players(value_reader &value,
 /// @param parsed Decoded wire or JSON structure to apply.
 /// @return True when the operation succeeded; false on refusal or failure.
 /// @throws std::bad_alloc when drawing, formatting or allocating state.
-bool wire_codec::apply_room_field(wire_field_tag tag, value_reader &value,
-                                  message_room_state &parsed) {
+bool protocol_wire::codec::apply_room_field(wire_field_tag tag,
+                                            value_reader &value,
+                                            message_room_state &parsed) {
     switch (tag) {
     case wire_field_tag::room_name:
         return value.whole(parsed.room_name);
@@ -590,13 +578,13 @@ bool wire_codec::apply_room_field(wire_field_tag tag, value_reader &value,
         return value.number(parsed.capacity);
 
     case wire_field_tag::room_flags:
-        return wire_codec::read_room_flags(value, parsed);
+        return codec::read_room_flags(value, parsed);
 
     case wire_field_tag::global_music:
         return value.number(parsed.global_music_index);
 
     case wire_field_tag::players:
-        return wire_codec::read_room_players(value, parsed);
+        return codec::read_room_players(value, parsed);
 
     default:
         return true;
@@ -606,14 +594,14 @@ bool wire_codec::apply_room_field(wire_field_tag tag, value_reader &value,
 bool protocol_wire::decode_room_state(engine::core::const_byte_span packet,
                                       message_room_state &room) {
     message_room_state parsed{};
-    value_reader scan{packet};
+    codec::value_reader scan{packet};
 
     while (scan.remaining() > 0U) {
         wire_field_tag tag = {};
-        value_reader value{{}};
+        codec::value_reader value{{}};
 
-        if (!wire_codec::next_field(scan, tag, value) ||
-            !wire_codec::apply_room_field(tag, value, parsed)) {
+        if (!codec::next_field(scan, tag, value) ||
+            !codec::apply_room_field(tag, value, parsed)) {
             return false;
         }
     }
@@ -630,7 +618,7 @@ bool protocol_wire::decode_room_state(engine::core::const_byte_span packet,
 void protocol_wire::encode_catalog_batch(
     std::span<const message_catalog_entry> entries,
     std::vector<std::uint8_t> &packet) {
-    packet_writer writer{packet};
+    codec::packet_writer writer{packet};
 
     const std::size_t length_at = writer.open_field(wire_field_tag::batch);
     const std::size_t body_start = packet.size();
@@ -649,9 +637,8 @@ void protocol_wire::encode_catalog_batch(
     writer.close_field({.length_at = length_at, .body_start = body_start});
 }
 
-namespace {
-bool wire_codec::read_catalog_row(value_reader &value,
-                                  message_catalog_entry &entry) {
+bool protocol_wire::codec::read_catalog_row(value_reader &value,
+                                            message_catalog_entry &entry) {
     std::string_view hash{};
 
     if (!value.raw(entry.hash.size(), hash)) {
@@ -679,7 +666,7 @@ bool wire_codec::read_catalog_row(value_reader &value,
     return value.prefixed_wide(entry.rel);
 }
 
-bool wire_codec::read_catalog_entries(
+bool protocol_wire::codec::read_catalog_entries(
     value_reader &value, std::vector<message_catalog_entry> &rows) {
     std::uint16_t count = 0U;
 
@@ -693,7 +680,7 @@ bool wire_codec::read_catalog_entries(
     for (std::uint16_t index = 0U; index < count; ++index) {
         message_catalog_entry entry{};
 
-        if (!wire_codec::read_catalog_row(value, entry)) {
+        if (!codec::read_catalog_row(value, entry)) {
             return false;
         }
 
@@ -703,8 +690,8 @@ bool wire_codec::read_catalog_entries(
     return true;
 }
 
-bool wire_codec::read_cooldown_rows(value_reader &value,
-                                    std::vector<message_cooldown> &rows) {
+bool protocol_wire::codec::read_cooldown_rows(
+    value_reader &value, std::vector<message_cooldown> &rows) {
     std::uint16_t count = 0U;
 
     if (!value.small(count) || static_cast<std::size_t>(count) > max_scenes) {
@@ -732,19 +719,18 @@ bool wire_codec::read_cooldown_rows(value_reader &value,
 /// land in `rows` directly and are left empty when the packet is refused.
 /// @throws std::bad_alloc when allocating state or buffers.
 template <typename entry>
-bool wire_codec::decode_batch(engine::core::const_byte_span packet,
-                              std::vector<entry> &rows,
-                              bool (*read_rows)(value_reader &,
-                                                std::vector<entry> &)) {
+bool protocol_wire::codec::decode_batch(
+    engine::core::const_byte_span packet, std::vector<entry> &rows,
+    bool (*read_rows)(value_reader &, std::vector<entry> &)) {
     rows.clear();
 
-    value_reader scan{packet};
+    codec::value_reader scan{packet};
 
     while (scan.remaining() > 0U) {
         wire_field_tag tag = {};
-        value_reader value{{}};
+        codec::value_reader value{{}};
 
-        if (!wire_codec::next_field(scan, tag, value)) {
+        if (!codec::next_field(scan, tag, value)) {
             return false;
         }
 
@@ -762,19 +748,17 @@ bool wire_codec::decode_batch(engine::core::const_byte_span packet,
 
     return false;
 }
-} // namespace
 
 bool protocol_wire::decode_catalog_batch(
     engine::core::const_byte_span packet,
     std::vector<message_catalog_entry> &entries) {
-    return wire_codec::decode_batch(packet, entries,
-                                    wire_codec::read_catalog_entries);
+    return codec::decode_batch(packet, entries, codec::read_catalog_entries);
 }
 
 void protocol_wire::encode_cooldown_batch(
     std::span<const message_cooldown> cooldowns,
     std::vector<std::uint8_t> &packet) {
-    packet_writer writer{packet};
+    codec::packet_writer writer{packet};
 
     const std::size_t length_at = writer.open_field(wire_field_tag::batch);
     const std::size_t body_start = packet.size();
@@ -792,8 +776,7 @@ void protocol_wire::encode_cooldown_batch(
 bool protocol_wire::decode_cooldown_batch(
     engine::core::const_byte_span packet,
     std::vector<message_cooldown> &cooldowns) {
-    return wire_codec::decode_batch(packet, cooldowns,
-                                    wire_codec::read_cooldown_rows);
+    return codec::decode_batch(packet, cooldowns, codec::read_cooldown_rows);
 }
 
 void protocol_wire::encode_item_list(

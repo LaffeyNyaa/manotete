@@ -86,6 +86,11 @@ class protocol_wire {
     static bool decode_item_list(engine::core::const_byte_span packet,
                                  message_item_list &header,
                                  std::vector<message_item_record> &records);
+
+  private:
+    /// The tag-length-value writer, reader and field codec these packets share;
+    /// it exists only inside this translation unit.
+    struct codec;
 };
 } // namespace manotete::game::net
 

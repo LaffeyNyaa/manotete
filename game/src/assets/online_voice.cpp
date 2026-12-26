@@ -25,6 +25,8 @@
 #include "manotete/engine/online/tokenhub_client.h"
 #include "manotete/game/core/byte_cast.h"
 
+#include "online_voice_reporter.h"
+
 namespace manotete::game::assets {
 namespace {
 constexpr std::size_t clone_prefix_length = 10;
@@ -78,16 +80,6 @@ std::string tone_tag(data::tts_tone tone) {
 
     return std::string(tone_tags.at(index));
 }
-
-struct online_voice_helpers {
-    static void set_error(std::string *error, std::string_view reason) {
-        if (error == nullptr) {
-            return;
-        }
-
-        *error = engine::i18n::tr(reason);
-    }
-};
 } // namespace
 
 std::string encode_wav_pcm16(std::span<const float> samples,
@@ -112,7 +104,7 @@ std::string online_voice_io::clone_online_voice(
     }
 
     if (config.tts_provider == engine::online::fishaudio_provider_id) {
-        online_voice_helpers::set_error(
+        detail::online_voice_reporter::set_error(
             error, engine::i18n::key::fishAudioVoiceMissing);
 
         return {};
@@ -126,7 +118,7 @@ std::string online_voice_io::clone_online_voice(
                           static_cast<float>(sample.sample_rate);
 
     if (seconds < clone_min_seconds) {
-        online_voice_helpers::set_error(
+        detail::online_voice_reporter::set_error(
             error, engine::i18n::key::voiceCloneShortSample);
 
         return {};
@@ -147,7 +139,7 @@ std::string online_voice_io::clone_online_voice(
 
     if (!config.tts_provider.empty() &&
         config.tts_provider != engine::online::dashscope_provider_id) {
-        online_voice_helpers::set_error(
+        detail::online_voice_reporter::set_error(
             error, engine::i18n::key::voiceProviderUnsupported);
 
         return {};
@@ -207,8 +199,8 @@ std::string online_voice_io::clone_online_voice(
         }
     }
 
-    online_voice_helpers::set_error(error,
-                                    engine::i18n::key::voiceCloneDeployTimeout);
+    detail::online_voice_reporter::set_error(
+        error, engine::i18n::key::voiceCloneDeployTimeout);
 
     return {};
 }
@@ -229,7 +221,7 @@ std::string online_voice_io::ensure_online_voice(
 
     if (config.tts_provider == engine::online::fishaudio_provider_id) {
         if (reference_id.empty()) {
-            online_voice_helpers::set_error(
+            detail::online_voice_reporter::set_error(
                 error, engine::i18n::key::fishAudioVoiceMissing);
         }
 

@@ -48,21 +48,6 @@ const server_probe_status &unknown_status() {
     return status;
 }
 
-/// One saved server's probe while it is queued, connecting or waiting for its
-/// reply. The status outlives a failed probe so its row keeps the last name.
-struct probe_record {
-    std::string host;
-    std::uint16_t port = 0;
-    std::unique_ptr<engine::network::host> client;
-    std::uint32_t token = 0;
-    std::uint32_t peer = 0;
-    std::uint64_t started_ticks = 0;
-    std::uint64_t sent_ticks = 0;
-    bool connected = false;
-    bool finished = false;
-    server_probe_status status;
-};
-
 std::uint32_t next_latency(std::uint64_t now, std::uint64_t sent_ticks) {
     const std::uint64_t elapsed = now >= sent_ticks ? now - sent_ticks : 0;
 
@@ -72,6 +57,22 @@ std::uint32_t next_latency(std::uint64_t now, std::uint64_t sent_ticks) {
 } // namespace
 
 struct server_browser::impl {
+    /// One saved server's probe while it is queued, connecting or waiting for
+    /// its reply. The status outlives a failed probe so its row keeps the last
+    /// name.
+    struct probe_record {
+        std::string host;
+        std::uint16_t port = 0;
+        std::unique_ptr<engine::network::host> client;
+        std::uint32_t token = 0;
+        std::uint32_t peer = 0;
+        std::uint64_t started_ticks = 0;
+        std::uint64_t sent_ticks = 0;
+        bool connected = false;
+        bool finished = false;
+        server_probe_status status;
+    };
+
     std::map<std::string, probe_record> probes;
 
     /// Addresses still waiting for a probe slot; a deque because the queue
@@ -341,7 +342,7 @@ void server_browser::refresh(const std::vector<std::string> &addresses) {
 
     impl_->pending.clear();
 
-    std::map<std::string, probe_record> next;
+    std::map<std::string, impl::probe_record> next;
 
     for (const std::string &address : addresses) {
         const std::string canonical = canonical_server_address(address);
@@ -350,7 +351,7 @@ void server_browser::refresh(const std::vector<std::string> &addresses) {
             continue;
         }
 
-        probe_record record;
+        impl::probe_record record;
 
         if (const auto it = impl_->probes.find(canonical);
             it != impl_->probes.end()) {

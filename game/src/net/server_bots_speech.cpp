@@ -19,73 +19,19 @@
 #include "manotete/game/assets/online_voice.h"
 #include "manotete/game/net/bot_brain.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_internal.h"
 #include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/server_standing.h"
 #include "manotete/game/play/voice_rules.h"
 
+#include "bot_voice_wait_queue.h"
+#include "trigger_jitter_source.h"
+
 namespace manotete::game::net {
 namespace {
-constexpr std::uint64_t bot_trigger_jitter_min_ms = 1000;
-constexpr std::uint64_t bot_trigger_jitter_max_ms = 3000;
 constexpr std::size_t bot_log_preview_bytes = 120;
-
-struct trigger_jitter_source {
-    static trigger_jitter_source &instance() {
-        static trigger_jitter_source instance;
-        return instance;
-    }
-
-    std::uint64_t draw() {
-        return std::uniform_int_distribution<std::uint64_t>(
-            bot_trigger_jitter_min_ms, bot_trigger_jitter_max_ms)(generator);
-    }
-
-    std::mt19937_64 generator{std::random_device{}()};
-};
-
-struct server_bots_speech_io1 {
-    static void bot_schedule_call(server_bot &bot, std::uint64_t trigger_at) {
-        if (bot.next_call_ticks == 0) {
-            bot.next_call_ticks = trigger_at;
-            return;
-        }
-
-        bot.next_call_ticks = std::min(bot.next_call_ticks, trigger_at);
-    }
-
-    static bot_voice_wait &voice_wait_slot(server_bot &bot,
-                                           std::size_t ordinal) {
-        return bot.voice_waits.at((bot.voice_wait_head + ordinal) %
-                                  bot_voice_wait_limit);
-    }
-
-    static void bot_voice_wait_push(server_bot &bot, const bot_voice_wait &wait,
-                                    std::uint64_t cooldown_end) {
-        if (wait.utterance == 0) {
-            const std::uint64_t now = SDL_GetTicks();
-
-            const std::uint64_t remaining =
-                cooldown_end > now ? cooldown_end - now : 0;
-
-            bot_schedule_call(bot,
-                              now + remaining +
-                                  trigger_jitter_source::instance().draw());
-
-            return;
-        }
-
-        if (bot.voice_wait_count >= bot_voice_wait_limit) {
-            bot.voice_wait_head =
-                (bot.voice_wait_head + 1U) % bot_voice_wait_limit;
-
-            --bot.voice_wait_count;
-        }
-
-        voice_wait_slot(bot, bot.voice_wait_count++) = wait;
-    }
-};
 } // namespace
 
 void server_state::bot_resolve_voice_waits(server_bot &bot) {
@@ -98,13 +44,13 @@ void server_state::bot_resolve_voice_waits(server_bot &bot) {
 
     for (std::size_t index = 0; index < bot.voice_wait_count; ++index) {
         const bot_voice_wait wait =
-            server_bots_speech_io1::voice_wait_slot(bot, index);
+            detail::bot_voice_wait_queue::slot(bot, index);
 
         const std::optional<std::uint64_t> finished_at =
             voice_stream_finished_at(wait.utterance);
 
         if (!finished_at.has_value()) {
-            server_bots_speech_io1::voice_wait_slot(bot, kept++) = wait;
+            detail::bot_voice_wait_queue::slot(bot, kept++) = wait;
             continue;
         }
 
@@ -125,8 +71,8 @@ void server_state::bot_resolve_voice_waits(server_bot &bot) {
     }
 
     if (latest != 0) {
-        server_bots_speech_io1::bot_schedule_call(
-            bot, latest + trigger_jitter_source::instance().draw());
+        detail::bot_voice_wait_queue::schedule_call(
+            bot, latest + detail::trigger_jitter_source::instance().draw());
 
         // A heartbeat that was already due may only move back up to the real
         // audio end, never in front of it.
@@ -134,7 +80,7 @@ void server_state::bot_resolve_voice_waits(server_bot &bot) {
     }
 
     bot.voice_wait_after_ticks = 0;
-} // namespace
+}
 
 bool bot_in_room(bot_status status) {
     return status == bot_status::Joined || status == bot_status::Thinking;
@@ -329,12 +275,12 @@ void server_state::bot_hear_chat(const chat_source &source,
             continue;
         }
 
-        server_bots_speech_io1::bot_voice_wait_push(
+        detail::bot_voice_wait_queue::push(
             bot, {.utterance = utterance, .scene = source.scene}, cooldown_end);
     }
 
     if (first_in_scene != nullptr) {
-        server_bots_speech_io1::bot_voice_wait_push(
+        detail::bot_voice_wait_queue::push(
             *first_in_scene, {.utterance = utterance, .scene = source.scene},
             cooldown_end);
     }
@@ -343,7 +289,7 @@ void server_state::bot_hear_chat(const chat_source &source,
     // a heard one does; the heartbeat reset in bot_brain_update deliberately
     // runs before the finish that reaches here, so this shortening survives.
     if (speaker != nullptr && !speaker->call_running) {
-        server_bots_speech_io1::bot_voice_wait_push(
+        detail::bot_voice_wait_queue::push(
             *speaker, {.utterance = utterance, .scene = source.scene},
             cooldown_end);
     }
@@ -569,8 +515,9 @@ void server_state::bot_hear_broadcast(std::string_view text) {
     // A broadcast opens the same cooldown in every scene as soon as it is
     // handled, so an answer scheduled inside that window would be dropped as
     // still cooling down; the reply has to wait the whole cooldown out.
-    const std::uint64_t trigger_at = SDL_GetTicks() + server_chat_cooldown_ms +
-                                     trigger_jitter_source::instance().draw();
+    const std::uint64_t trigger_at =
+        SDL_GetTicks() + server_chat_cooldown_ms +
+        detail::trigger_jitter_source::instance().draw();
 
     std::array<server_bot *, max_scenes> first_in_scene{};
 

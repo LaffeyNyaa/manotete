@@ -2,7 +2,6 @@
 #define MANOTETE_GAME_CORE_HEADLESS_H
 
 #include <memory>
-#include <string>
 #include <string_view>
 
 namespace manotete::game::core {
@@ -19,16 +18,6 @@ using state_handle = std::unique_ptr<game>;
 /// @return The owned game instance.
 /// @throws std::bad_alloc when allocating the instance fails.
 state_handle open_headless_state();
-
-/// Package import entry point for the headless command-line modes.
-class headless_ops {
-  public:
-    /// Imports one map or character package into the user data directory.
-    /// @param package_path Package file to import.
-    /// @return False after logging the already-localized reason when refused.
-    /// @throws std::bad_alloc when allocating import buffers fails.
-    static bool headless_import(const std::string &package_path);
-};
 
 /// A room served from the saved new-game options without a local client, so
 /// this machine only hosts and never plays: no window, renderer, interface or

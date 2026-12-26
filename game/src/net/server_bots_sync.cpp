@@ -20,111 +20,15 @@
 #include "manotete/game/net/local_offer.h"
 #include "manotete/game/net/resource_manifest.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_internal.h"
 #include "manotete/game/net/server_internal.h"
 
+#include "bot_character_parser.h"
+#include "bot_publish_hasher.h"
+
 namespace manotete::game::net {
-namespace {
-struct server_bots_sync_io1 {
-    static bool bot_parse_character(bot_character_data &parsed,
-                                    std::string_view text) {
-        const std::optional<character_json> source = parse_character_json(text);
-
-        if (!source) {
-            return false;
-        }
-
-        play::character &character = parsed.character;
-
-        if (source->name) {
-            character.name = *source->name;
-        }
-
-        if (source->color) {
-            for (std::size_t channel = 0; channel < 3; ++channel) {
-                if (source->color->present.at(channel)) {
-                    character.color.at(channel) =
-                        source->color->value.at(channel);
-                }
-            }
-        }
-
-        if (source->persona) {
-            parsed.persona = *source->persona;
-        }
-
-        if (source->gender) {
-            character.gender = *source->gender;
-        }
-
-        if (source->humanoid) {
-            character.humanoid = *source->humanoid;
-        }
-
-        if (source->speech_language) {
-            character.speech_language = *source->speech_language;
-        }
-
-        if (source->fish_audio_voice) {
-            character.fish_audio_voice = *source->fish_audio_voice;
-        }
-
-        if (source->voice) {
-            character.voice_rel = *source->voice;
-        }
-
-        parsed.sprite_rels.reserve(source->expressions.size());
-
-        std::ranges::transform(
-            source->expressions, std::back_inserter(parsed.sprite_rels),
-            [](const character_expression_json &item) { return item.sprite; });
-
-        const bool legacy_non_humanoid = !character.humanoid;
-
-        std::ranges::transform(
-            source->expressions, std::back_inserter(character.expressions),
-            [legacy_non_humanoid](const character_expression_json &item) {
-                play::expression expression_data;
-                expression_data.name = item.name;
-                expression_data.rel = item.sprite;
-
-                expression_data.non_humanoid =
-                    item.non_humanoid.value_or(legacy_non_humanoid);
-
-                return expression_data;
-            });
-
-        character.terms = source->terms;
-
-        // A bot may only be offered the presets it can name, and the names the
-        // tool lists address this very list, so a preset that arrived without a
-        // name or without any text is skipped rather than kept as an entry
-        // nobody can pick and the admin window would show blank. The cap is the
-        // one the character editor and a client's own load apply, so a bot
-        // never offers a line its room could not have sent by hand.
-        for (const character_preset_json &item : source->presets) {
-            if (!item.name || item.name->empty() || item.text.empty() ||
-                character.presets.size() >= data::max_presets) {
-                continue;
-            }
-
-            play::preset preset_data;
-            preset_data.name = *item.name;
-            preset_data.text = item.text;
-
-            if (item.voice) {
-                preset_data.voice_rel = *item.voice;
-            }
-
-            character.presets.push_back(std::move(preset_data));
-        }
-
-        return true;
-    }
-};
-} // namespace
-
 bool server_state::catalog_rel_available(std::uint32_t owner,
                                          std::string_view rel) {
     const server_catalog_entry *entry = catalog_find(owner, rel);
@@ -174,7 +78,7 @@ std::string_view server_state::catalog_resource_path(std::uint32_t owner,
     }
 
     return std::string_view{resource->path};
-} // namespace
+}
 
 void server_bot_ops::bot_refresh_identity(server_bot &bot) {
     wire_copy(bot.info.character_id, bot.character_id);
@@ -233,42 +137,6 @@ void server_state::bot_take_role(server_bot &bot, server_role &role) {
     roles_broadcast();
 }
 
-namespace {
-struct server_bots_sync_io2 {
-    static void hash_publish_files(std::vector<bot_publish_file> &files) {
-        bool root_ok = true;
-
-        for (bot_publish_file &file : files) {
-            if (!root_ok) {
-                break;
-            }
-
-            try {
-                const std::optional<std::size_t> size =
-                    engine::platform::file::file_io::size(file.path);
-
-                if (size && *size != 0 &&
-                    static_cast<std::uint64_t>(*size) <= max_offer_bytes) {
-                    const engine::core::sha256_digest digest =
-                        engine::core::sha256::sha256_file(file.path);
-
-                    std::ranges::copy(digest, file.digest.begin());
-
-                    file.size = static_cast<std::uint32_t>(*size);
-                    file.ok = true;
-                }
-            } catch (const std::exception &) {
-                file.ok = false;
-            }
-
-            if (file.kind == resource_kind::CharacterJson && !file.ok) {
-                root_ok = false;
-            }
-        }
-    }
-};
-} // namespace
-
 std::vector<bot_publish_file>
 server_state::collect_publish_files(std::string_view character_id) {
     std::vector<bot_publish_file> files;
@@ -299,7 +167,7 @@ server_state::collect_publish_files(std::string_view character_id) {
     }
 
     return files;
-} // namespace
+}
 
 void server_state::bot_publish_character(std::string_view character_id) {
     server_state *room = &*this;
@@ -310,7 +178,7 @@ void server_state::bot_publish_character(std::string_view character_id) {
                     bot_publish_batch batch;
                     batch.files = std::move(files);
 
-                    server_bots_sync_io2::hash_publish_files(batch.files);
+                    detail::bot_publish_hasher::hash(batch.files);
 
                     const std::scoped_lock lock(room->bot_publish_mutex());
                     room->bot_publish_done().push_back(std::move(batch));
@@ -383,7 +251,7 @@ bool server_state::bot_enter(server_bot &bot) {
 
         bot_character_data fresh;
 
-        if (!server_bots_sync_io1::bot_parse_character(fresh, text)) {
+        if (!detail::bot_character_parser::parse(fresh, text)) {
             return false;
         }
 

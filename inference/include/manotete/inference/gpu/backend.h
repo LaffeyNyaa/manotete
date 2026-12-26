@@ -5,37 +5,10 @@
 #include <cstdint>
 #include <span>
 
-#include "manotete/inference/gpu/device.h"
-#include "manotete/inference/gpu/shader.h"
+#include "manotete/inference/gpu/backend_types.h"
+#include "manotete/inference/gpu/device_types.h"
 
 namespace manotete::inference::gpu {
-struct buffer {
-    std::uint32_t id;
-    std::size_t bytes;
-    bool weight;
-    bool arena;
-    bool leased;
-    bool alive;
-    std::uint32_t owner;
-    void *backend;
-};
-
-struct kernel {
-    const struct shader *shader;
-    void *backend;
-    bool from_cache;
-};
-
-struct binding_ref {
-    std::uint32_t slot;
-    struct buffer *buffer;
-};
-
-/// State shared by the public device wrapper and the platform backend.
-struct backend_state {
-    void *platform = nullptr;
-};
-
 /// One implementation of this table is compiled per platform.
 struct backend {
     bool (*create)(backend_state *state);
@@ -77,14 +50,6 @@ struct backend {
 
 /// Defined by the compiled backend translation unit.
 extern const backend backend_ops;
-
-/// The bytes and seed one FNV-1a pass consumes, kept together so a swapped
-/// size and seed can never compile; the hashed byte sequence is unchanged.
-struct hash_input {
-    const void *data;
-    std::size_t size;
-    std::uint64_t seed;
-};
 
 /// FNV-1a over the bytes, seeded so hashes chain. Held here because the
 /// backends fingerprint their adapter with it and the kernel cache keys off

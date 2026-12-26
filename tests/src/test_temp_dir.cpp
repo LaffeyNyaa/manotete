@@ -8,28 +8,13 @@
 #include <string>
 #include <system_error>
 
+#include "name_source.h"
+
 namespace manotete::tests {
 namespace {
+using detail::name_source;
+
 constexpr int temp_dir_attempts = 128;
-
-/// The engine behind the unique directory names, held in a state class so the
-/// suite's shared process keeps one seeded source instead of a bare static.
-struct name_source {
-    static name_source &instance();
-    int next();
-
-    std::mt19937 rng;
-};
-
-name_source &name_source::instance() {
-    static name_source source{std::mt19937{std::random_device{}()}};
-    return source;
-}
-
-int name_source::next() {
-    std::uniform_int_distribution<int> dist(0, 999999);
-    return dist(rng);
-}
 
 std::string create_temp_dir() {
     namespace fs = std::filesystem;

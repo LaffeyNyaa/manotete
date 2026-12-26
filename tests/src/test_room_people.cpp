@@ -7,7 +7,11 @@
 
 #include "manotete/game/play/room.h"
 
+#include "test_room_people_internal_types.h"
+
 namespace {
+using namespace manotete::tests::detail;
+
 using manotete::game::net::message_player;
 using manotete::game::play::listed;
 using manotete::game::play::player;
@@ -21,13 +25,6 @@ using manotete::game::play::standing_leave_anchor;
 
 constexpr std::uint32_t bot_id = 0x40000001U;
 
-/// Wire identity of one fixture player: its id and virtual-role tag, bundled so
-/// the two integers cannot trade places at a call.
-struct member_seed {
-    std::uint32_t id = 0;
-    std::uint8_t virtual_role = 0;
-};
-
 player make_player(const member_seed &seed, bool in_game, bool joined) {
     player member;
     member.info.id = seed.id;
@@ -36,17 +33,6 @@ player make_player(const member_seed &seed, bool in_game, bool joined) {
     member.info.joined = joined ? 1 : 0;
     return member;
 }
-
-/// Standing fixture: one presence's identity, the group pointer it carries, the
-/// scene it stands in, and which presences are on the stage at all.
-struct stand_seed {
-    std::uint32_t id = 0;
-    std::uint32_t stand = 0;
-    std::int32_t scene = 0;
-    bool observer = false;
-    bool in_game = true;
-    bool bot = false;
-};
 
 message_player make_presence(const stand_seed &seed) {
     message_player presence{};

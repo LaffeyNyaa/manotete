@@ -5,7 +5,7 @@
 #include <cstdint>
 
 #include "manotete/inference/gpu/device.h"
-#include "manotete/inference/translate/gpu_pipeline.h"
+#include "manotete/inference/translate/gpu_pipeline_types.h"
 
 namespace manotete::inference::translate {
 /// The stage results `begin`, `layer` and `end` return: continue on the device,

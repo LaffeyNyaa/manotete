@@ -25,6 +25,7 @@
 #include "manotete/game/ui/state_join.h"
 #include "manotete/game/ui/state_script.h"
 #include "manotete/game/ui/state_settings.h"
+#include "manotete/game/ui/state_types.h"
 
 namespace manotete::game::core {
 class game;
@@ -33,20 +34,6 @@ class game;
 namespace manotete::game::ui {
 /// The About page's view state; its fields are defined in `ui/about.h`.
 struct about_state;
-
-/// One error waiting behind the visible dialog, shown once the previous one
-/// has finished fading out.
-struct queued_error {
-    std::string title;
-    std::string message;
-};
-
-/// How many errors may wait behind the visible dialog. The newest beyond it is
-/// dropped, because the failure that arrived first is the one the player still
-/// has to read.
-inline constexpr std::size_t error_queue_capacity = 8;
-
-enum class error_admission : std::uint8_t { Show, Queue, Drop };
 
 /// Decides where a new error goes: the dialog on screen keeps its text until it
 /// is dismissed, an error arriving while it fades out waits in the queue, and
@@ -60,28 +47,6 @@ bool error_dialog_idle(bool open, const fade &error);
 /// Whether a closed dialog has fully faded out, so its snapshot text may be
 /// released without shrinking a panel that is still visible.
 bool dialog_released(const fade &value);
-
-/// The fps hud and the import dialogs drawn over every screen.
-struct overlay_state {
-    fade busy{.current = 0.0F, .target = 0.0F, .speed = 9.0F};
-    fade error{.current = 0.0F, .target = 0.0F, .speed = 9.0F};
-    fade hud_fade{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
-
-    /// The job kind the busy panel is showing, frozen when it opened.
-    bool busy_open = false;
-
-    bool busy_exporting = false;
-
-    /// The texts the error dialog draws, frozen when it opened, so an error
-    /// arriving during the fade-out cannot rewrite a message still on
-    /// screen.
-    std::string error_title;
-
-    std::string error_message;
-
-    /// Errors that arrived while the previous one was still fading out.
-    std::vector<queued_error> error_queue;
-};
 
 struct state_helpers {
     /// Captures the kind the busy dialog reports on the frame it opens, storing

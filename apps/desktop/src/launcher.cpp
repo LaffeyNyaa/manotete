@@ -18,6 +18,7 @@
 #include "manotete/engine/ui/context.h"
 #include "manotete/game/core/controller.h"
 #include "manotete/game/core/headless.h"
+#include "manotete/game/core/headless_ops.h"
 #include "manotete/game/play/voice_rules.h"
 
 namespace manotete::apps {

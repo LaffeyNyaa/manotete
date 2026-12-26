@@ -23,18 +23,12 @@
 #include "manotete/game/play/stage_motion.h"
 #include "manotete/game/play/voice_rules.h"
 
+#include "room_runtime.h"
+
 namespace manotete::game::play {
+using detail::room_runtime;
+
 namespace {
-struct room_runtime_io {
-    static void copy_runtime(player &target,
-                             const std::vector<player> &old_players);
-};
-
-struct room_player_lookup {
-    template <typename players_type>
-    static auto find_player(players_type &players, std::uint32_t id);
-};
-
 bool member_of_shown(const room &target, const player &member) {
     const shown &group = target.shown;
 
@@ -44,38 +38,6 @@ bool member_of_shown(const room &target, const player &member) {
     }
 
     return room::group_key(member) == group.anchor;
-}
-
-/// Carries the animation and character state of an already-known member over
-/// to its updated entry, and starts an expression cross-fade when the room
-/// switched the expression of a member whose sprite can show it.
-/// @param target Destination selected by the current layout or request.
-/// @param old_players Read-only std::vector<player> borrowed for the call.
-/// @throws std::bad_alloc when allocating state or buffers.
-void room_runtime_io::copy_runtime(player &target,
-                                   const std::vector<player> &old_players) {
-    for (const player &old : old_players) {
-        if (old.info.id != target.info.id) {
-            continue;
-        }
-
-        target.character = old.character;
-        target.alpha = old.alpha;
-        target.target_alpha = old.target_alpha;
-        target.x = old.x;
-        target.target_x = old.target_x;
-        target.x_velocity = old.x_velocity;
-        target.expression_fade = old.expression_fade;
-        target.previous_expression = old.previous_expression;
-
-        if (old.info.expression != target.info.expression &&
-            target.character.loaded && !target.character.expressions.empty()) {
-            target.previous_expression = old.info.expression;
-            target.expression_fade = 0.0F;
-        }
-
-        return;
-    }
 }
 
 std::optional<std::int32_t> local_scene_of(const std::vector<player> &members,
@@ -209,19 +171,17 @@ std::uint32_t standing_adopted(const net::message_player &companion,
     return companion.id == adopt ? 0 : adopt;
 }
 
-template <typename players_type>
-auto room_player_lookup::find_player(players_type &players, std::uint32_t id) {
-    return std::ranges::find(
-        players, id, [](const player &member) { return member.info.id; });
-}
-
 player *room::player_by_id(std::uint32_t id) {
-    const auto found = room_player_lookup::find_player(players, id);
+    const auto found = std::ranges::find(
+        players, id, [](const player &member) { return member.info.id; });
+
     return found == players.end() ? nullptr : &*found;
 }
 
 const player *room::player_by_id(std::uint32_t id) const {
-    const auto found = room_player_lookup::find_player(players, id);
+    const auto found = std::ranges::find(
+        players, id, [](const player &member) { return member.info.id; });
+
     return found == players.end() ? nullptr : &*found;
 }
 
@@ -378,7 +338,7 @@ std::vector<player> room::apply_room_state(room &target,
     }
 
     for (player &member : updated) {
-        room_runtime_io::copy_runtime(member, target.players);
+        room_runtime::copy_runtime(member, target.players);
     }
 
     if (playing && !updated.empty()) {

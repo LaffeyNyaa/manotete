@@ -20,24 +20,29 @@ inside each build, together with the written offer of [SOURCE_OFFER.md](SOURCE_O
 
 ## Runtime libraries (shipped)
 
-| Library       | Upstream                                       | License                    | Used for                                             |
-| ------------- | ---------------------------------------------- | -------------------------- | ---------------------------------------------------- |
-| SDL           | https://www.libsdl.org                         | zlib, BSD-3-Clause, SunPro | windowing, input, audio output                       |
-| FreeType      | https://www.freetype.org                       | FTL or GPL-2.0-or-later    | font loading and glyph rasterization                 |
-| zlib          | https://www.zlib.net                           | zlib                       | compression and ZIP containers                       |
-| libWebP       | https://github.com/webmproject/libwebp         | BSD-3-Clause               | character sprite and scene image codec               |
-| dr_mp3        | https://github.com/mackron/dr_libs             | Unlicense                  | MP3 decoding for legacy voices, recordings and music |
-| libvorbis     | https://github.com/xiph/vorbis                 | BSD-3-Clause               | OGG music decoding and encoding                      |
-| libogg        | https://www.xiph.org/ogg                       | BSD-3-Clause               | Ogg container layer (via libvorbis)                  |
-| ENet          | https://github.com/lsalzman/enet               | MIT                        | multiplayer UDP networking                           |
-| libcurl       | https://curl.se                                | curl, ISC                  | HTTPS transport for the online speech APIs           |
-| Mbed TLS      | https://github.com/Mbed-TLS/mbedtls            | Apache-2.0                 | TLS for libcurl on Android                           |
-| OpenSSL       | https://www.openssl.org                        | Apache-2.0                 | TLS for libcurl on Linux                             |
-| nlohmann-json | https://github.com/nlohmann/json               | MIT                        | settings, character/map data, localization           |
-| stb           | https://github.com/nothings/stb                | MIT or Unlicense           | small image and utility helpers                      |
-| PicoSHA2      | https://github.com/okdshin/PicoSHA2            | MIT                        | SHA-256 digests for challenges and file caches       |
-| cpp-base64    | https://github.com/ReneNyffenegger/cpp-base64/ | custom permissive          | base64 for online API payloads                       |
-| scope-guard   | https://github.com/ricab/scope_guard           | Unlicense                  | scope-exit cleanup guards                            |
+| Library       | Upstream                                        | License                    | Used for                                             |
+| ------------- | ----------------------------------------------- | -------------------------- | ---------------------------------------------------- |
+| SDL           | https://www.libsdl.org                          | zlib, BSD-3-Clause, SunPro | windowing, input, audio output                       |
+| FreeType      | https://www.freetype.org                        | FTL or GPL-2.0-or-later    | font loading and glyph rasterization                 |
+| zlib          | https://www.zlib.net                            | zlib                       | ZIP containers and compression streams               |
+| miniz         | https://github.com/richgel999/miniz             | MIT                        | in-memory deflate compression and decompression      |
+| libWebP       | https://github.com/webmproject/libwebp          | BSD-3-Clause               | character sprite and scene image codec               |
+| libyuv        | https://chromium.googlesource.com/libyuv/libyuv | BSD-3-Clause               | YUV conversion and plane scaling                     |
+| dr_mp3        | https://github.com/mackron/dr_libs              | Unlicense                  | MP3 decoding for legacy voices, recordings and music |
+| libvorbis     | https://github.com/xiph/vorbis                  | BSD-3-Clause               | OGG music decoding and encoding                      |
+| libogg        | https://www.xiph.org/ogg                        | BSD-3-Clause               | Ogg container layer (via libvorbis)                  |
+| SpeexDSP      | https://speex.org                               | BSD-3-Clause               | voice sample-rate conversion                         |
+| ENet          | https://github.com/lsalzman/enet                | MIT                        | multiplayer UDP networking                           |
+| libcurl       | https://curl.se                                 | curl, ISC                  | HTTPS transport for the online speech APIs           |
+| Mbed TLS      | https://github.com/Mbed-TLS/mbedtls             | Apache-2.0                 | TLS for libcurl on Android                           |
+| OpenSSL       | https://www.openssl.org                         | Apache-2.0                 | TLS for libcurl on Linux                             |
+| nlohmann-json | https://github.com/nlohmann/json                | MIT                        | settings, character/map data, localization           |
+| stb           | https://github.com/nothings/stb                 | MIT or Unlicense           | small image and utility helpers                      |
+| PicoSHA2      | https://github.com/okdshin/PicoSHA2             | MIT                        | SHA-256 digests for challenges and file caches       |
+| spdlog        | https://github.com/gabime/spdlog                | MIT                        | console and log-file logging                         |
+| cpp-base64    | https://github.com/ReneNyffenegger/cpp-base64/  | custom permissive          | base64 for online API payloads                       |
+| utf8cpp       | https://github.com/nemtrif/utfcpp               | BSL-1.0                    | UTF-8 decoding and validation                        |
+| scope-guard   | https://github.com/ricab/scope_guard            | Unlicense                  | scope-exit cleanup guards                            |
 
 The main menu's repository link uses the official `mark-github-16` Octicon from
 <https://github.com/primer/octicons> (MIT), rasterized to WebP without changing its path.

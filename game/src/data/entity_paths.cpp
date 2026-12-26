@@ -8,15 +8,10 @@
 
 #include "manotete/game/data/naming.h"
 
+#include "entity_paths_internal_types.h"
+
 namespace manotete::game::data {
 namespace {
-/// Where an entity lives: its category folder and the id under it; bundled so
-/// a swapped pair cannot compile.
-struct category_folder {
-    std::string_view category;
-    std::string_view id;
-};
-
 std::string folder_prefix(const category_folder &folder) {
     std::string prefix(folder.category);
     prefix += '/';

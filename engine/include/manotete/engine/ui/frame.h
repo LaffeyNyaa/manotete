@@ -7,6 +7,7 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/focus_state.h"
 #include "manotete/engine/ui/frame_metrics.h"
+#include "manotete/engine/ui/frame_types.h"
 #include "manotete/engine/ui/keyboard_input.h"
 #include "manotete/engine/ui/pointer_input.h"
 #include "manotete/engine/ui/scroll_metrics.h"
@@ -30,22 +31,6 @@ class text_edit_buffer;
 class text_engine;
 class text_field_widget;
 class widget_registry;
-
-/// The render targets a frame draws through; only `frame::attach` and
-/// `surface_painter` read the draw list and text engine directly.
-struct render_targets {
-    gpu::renderer *gpu = nullptr;
-    draw_list *draw = nullptr;
-    text_engine *text = nullptr;
-};
-
-/// Everything a frame resets from the platform input queue.
-struct frame_begin {
-    metrics_values metrics;
-    pointer_values pointer;
-    focus_flags focus;
-    widget_id touch_capture = 0;
-};
 
 /// The per-frame drawing and input state every widget reads and writes. State
 /// is split by responsibility into composable sub-objects.

@@ -18,6 +18,9 @@
 #include "manotete/game/recording/event.h"
 #include "manotete/game/recording/playback_output.h"
 #include "manotete/game/recording/replay_state.h"
+#include "manotete/game/recording/voice_clip_cache.h"
+
+#include "playback_timeline_internal_types.h"
 
 namespace manotete::game::recording::playback_detail {
 namespace {
@@ -36,14 +39,6 @@ std::uint64_t voice_offset_ms(const voice_event &voice, std::uint64_t time_ms) {
 
     return std::min(time_ms - voice.start_ms, voice.duration_ms);
 }
-
-/// Which voice to start and from what playhead time: both are plain counts, so
-/// they travel as one request instead of an adjacent pair a caller could
-/// transpose.
-struct voice_start {
-    std::size_t event = 0;
-    std::uint64_t time_ms = 0;
-};
 } // namespace
 
 struct playback_timeline::impl {

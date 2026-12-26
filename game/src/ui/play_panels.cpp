@@ -23,7 +23,6 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/core/game.h"
-#include "manotete/game/net/protocol.h"
 #include "manotete/game/play/driver.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/play/rules.h"
@@ -34,12 +33,12 @@
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
 
+#include "play_panels_internal_types.h"
+
 namespace manotete::game::ui {
 namespace {
 using engine::ui::text_align;
 using engine::ui::text_style;
-constexpr float overlay_body_gap = 12.0F;
-constexpr float empty_line_height = 28.0F;
 constexpr float character_column_width = 160.0F;
 constexpr float character_column_margin = 12.0F;
 constexpr float character_row_margin = 16.0F;
@@ -60,103 +59,7 @@ int character_columns(float available) {
     return std::max(
         1, static_cast<int>((available + character_column_margin) / pitch_x));
 }
-
-/// Frame-drawing and state-mutating helpers for the play panels module.
-struct play_panels_local {
-    static void draw_dim(frame &frame, float opacity);
-};
-
-void play_panels_local::draw_dim(frame &frame, float opacity) {
-    if (opacity <= 0.0F) {
-        return;
-    }
-
-    frame.surfaces().draw().fill(frame.metrics().viewport(),
-                                 play_overlay_dim.scaled_alpha(opacity));
-}
-
-/// The body of one play panel; every panel receives the view it draws from.
-using modal_draw = void (play_view::*)(core::game &, frame &, bool);
-
-/// One fade-driven overlay of the play screen: the fade that carries its
-/// opacity and the flag that keeps it open, so the frame pass sets one target
-/// and advances one fade per row instead of repeating each pair.
-struct overlay_entry {
-    fade *value;
-    const bool *open;
-};
-
-/// A play panel drawn through `draw_panel`; the rows keep the order the panels
-/// stack in, which decides which one covers the others.
-struct panel_entry {
-    const fade *value;
-    bool *open;
-    std::string_view title;
-    panel_body body;
-};
-
-/// A play modal queued into `frame.popups` while it fades; the flag is copied
-/// as the frame queues it, so a modal opened by a panel that closes on the same
-/// frame still draws with that frame's interactivity.
-struct modal_entry {
-    const fade *value;
-    const bool *open;
-    modal_draw draw;
-};
 } // namespace
-
-/// Draws a panel's empty state; the history panel calls it from another
-/// translation unit, so the body lives here.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param body Inner body rectangle in logical pixels.
-/// @param text Borrowed UTF-8 text; must outlive the call.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @return Computed value in the units of the surrounding layout.
-float play_shared_helpers::draw_empty(frame &frame, const rect &body,
-                                      std::string_view text, float opacity) {
-    screen_helpers::label(
-        frame, {.x = body.x, .y = body.y, .w = body.w, .h = empty_line_height},
-        text, static_cast<int>(engine::ui::theme::small_size),
-        engine::ui::theme::secondary.scaled_alpha(opacity),
-        engine::ui::text_align::Left);
-
-    return body.y + empty_line_height;
-}
-
-std::string_view display_character_name(const play::player &player) {
-    if (play_observer_role(player)) {
-        return engine::i18n::tr(engine::i18n::key::roleObserver);
-    }
-
-    if (player.info.in_game == 0) {
-        return engine::i18n::tr(engine::i18n::key::characterNone);
-    }
-
-    if (!player.character.name.empty()) {
-        return player.character.name;
-    }
-
-    return net::wire_text(player.info.character_name);
-}
-
-std::string_view display_player_name(const play::player &player) {
-    if (play_room_role(player)) {
-        return engine::i18n::tr(engine::i18n::key::roleUnclaimed);
-    }
-
-    return net::wire_text(player.info.nickname);
-}
-
-rect overlay_body(const frame &frame) {
-    const rect area = page_area(frame);
-
-    return {
-        .x = area.x,
-        .y = area.y + header_height + overlay_body_gap,
-        .w = area.w,
-        .h = area.h - header_height - overlay_body_gap,
-    };
-}
 
 void play_view::draw_panel(core::game &game, frame &frame, float opacity,
                            bool &open, std::string_view title,
@@ -168,7 +71,10 @@ void play_view::draw_panel(core::game &game, frame &frame, float opacity,
         guard.emplace(frame);
     }
 
-    play_panels_local::draw_dim(frame, opacity);
+    if (opacity > 0.0F) {
+        frame.surfaces().draw().fill(frame.metrics().viewport(),
+                                     play_overlay_dim.scaled_alpha(opacity));
+    }
 
     if (screen_helpers::page_header(frame, title, true, opacity)) {
         open = false;
@@ -447,17 +353,6 @@ void play_view::reset_login_state(const panel_flags &flags,
 
     state.login_was_open() = flags.login;
 }
-
-/// One scrolling region of the play screen, the fade that carries it and the
-/// flag that keeps it open. The offset lives in the engine's widget state keyed
-/// by id, so a window that closed keeps the position its list was at and opens
-/// again somewhere in the middle of content whose order may no longer mean
-/// anything.
-struct scroll_region {
-    const fade *value;
-    const bool *open;
-    widget_id id;
-};
 
 /// Sends every region whose layer left the screen back to its top. They are
 /// listed in one place because the panels and the modals draw from different

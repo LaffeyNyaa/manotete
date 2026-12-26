@@ -40,31 +40,31 @@ constexpr std::size_t max_pending_bytes = std::size_t{64} * 1024U;
 /// How often one character batch is rewritten before the recording gives up on
 /// it, so a permanently failing disk cannot keep the worker retrying forever.
 constexpr std::size_t max_character_write_attempts = 3;
-
-/// One encoded event line waiting for the next flush.
-struct journal_line {
-    std::uint64_t time_ms = 0;
-    std::string line;
-};
-
-/// Remembers that one queued job settled, so a job the pool drops at shutdown
-/// is neither counted twice nor reported after it already ran.
-struct job_ticket {
-    std::atomic<bool> settled{false};
-};
-
-/// One finished worker job the journal still has to collect.
-struct worker_result {
-    enum class kind : std::uint8_t { Flush, Voice };
-
-    kind type = kind::Flush;
-    bool ok = false;
-    std::uint64_t time_ms = 0;
-    voice_event voice;
-};
 } // namespace
 
 struct capture_journal::impl {
+    /// One encoded event line waiting for the next flush.
+    struct journal_line {
+        std::uint64_t time_ms = 0;
+        std::string line;
+    };
+
+    /// Remembers that one queued job settled, so a job the pool drops at
+    /// shutdown is neither counted twice nor reported after it already ran.
+    struct job_ticket {
+        std::atomic<bool> settled{false};
+    };
+
+    /// One finished worker job the journal still has to collect.
+    struct worker_result {
+        enum class kind : std::uint8_t { Flush, Voice };
+
+        kind type = kind::Flush;
+        bool ok = false;
+        std::uint64_t time_ms = 0;
+        voice_event voice;
+    };
+
     explicit impl(journal_setup setup)
         : directory(std::move(setup.directory)),
           events_path(std::move(setup.events_path)),

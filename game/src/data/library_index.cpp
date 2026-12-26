@@ -20,6 +20,8 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
 
+#include "library_index_internal_types.h"
+
 namespace manotete::game::data {
 namespace {
 std::string memo_directory(const std::string &user_dir) {
@@ -29,29 +31,9 @@ std::string memo_directory(const std::string &user_dir) {
         .name = "library_digests",
     });
 }
+} // namespace
 
-struct walk_state {
-    /// Game-form path of the directory SDL is enumerating right now, so the
-    /// children are rebuilt with `file::join` instead of SDL's native
-    /// separators.
-    std::string enumerating;
-
-    std::vector<std::string> files;
-    std::vector<std::string> pending;
-};
-
-struct library_hit {
-    engine::core::sha256_digest digest;
-    std::string path;
-};
-
-struct library_sink {
-    std::mutex mutex;
-    std::vector<library_hit> done;
-    bool finished = false;
-};
-
-struct library_index_io {
+struct library_index::impl {
     static SDL_EnumerationResult SDLCALL
     walk_entry(void *userdata, [[maybe_unused]] const char *directory,
                const char *const name) {
@@ -95,10 +77,7 @@ struct library_index_io {
         std::ranges::sort(state.files);
         return state.files;
     }
-};
-} // namespace
 
-struct library_index::impl {
     std::string user_dir;
     std::shared_ptr<library_sink> sink = std::make_shared<library_sink>();
     std::unique_ptr<engine::core::task_pool> workers;
@@ -145,7 +124,7 @@ void library_index::start() {
     auto sink = api.sink;
     impl *state = &api;
     std::string user_dir = api.user_dir;
-    std::vector<std::string> files = library_index_io::library_files(user_dir);
+    std::vector<std::string> files = impl::library_files(user_dir);
 
     const bool submitted = api.workers->submit({
         .work =

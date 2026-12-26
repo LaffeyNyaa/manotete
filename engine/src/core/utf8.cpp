@@ -2,15 +2,20 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
 
+#include <utf8.h>
+
 namespace manotete::engine::core {
 namespace {
 constexpr std::string_view ascii_space_chars = " \t\n\r\v\f";
 
+/// Byte length promised by the lead byte alone; a sequence whose tail is
+/// missing or broken falls back to one byte so a caller still advances.
 std::size_t step_view(std::string_view stream) {
     if (stream.empty()) {
         return 1;
@@ -27,14 +32,12 @@ std::size_t step_view(std::string_view stream) {
         length = 2;
     }
 
-    const std::string_view tail = stream.substr(1, length - 1);
-
-    if (tail.size() < length - 1) {
+    if (stream.size() < length) {
         return 1;
     }
 
-    for (const char unit : tail) {
-        if ((static_cast<unsigned char>(unit) & 0xC0U) != 0x80U) {
+    for (std::size_t index = 1; index < length; ++index) {
+        if (!::utf8::internal::is_trail(stream.at(index))) {
             return 1;
         }
     }
@@ -51,7 +54,7 @@ std::size_t utf8_next(std::string_view text, std::size_t offset) {
     ++offset;
 
     while (offset < text.size() &&
-           (static_cast<unsigned char>(text.at(offset)) & 0xC0U) == 0x80U) {
+           ::utf8::internal::is_trail(text.at(offset))) {
         ++offset;
     }
 
@@ -65,8 +68,7 @@ std::size_t utf8_previous(std::string_view text, std::size_t offset) {
 
     --offset;
 
-    while (offset > 0 &&
-           (static_cast<unsigned char>(text.at(offset)) & 0xC0U) == 0x80U) {
+    while (offset > 0 && ::utf8::internal::is_trail(text.at(offset))) {
         --offset;
     }
 
@@ -80,86 +82,29 @@ utf8_codepoint utf8_decode(std::string_view text, std::size_t offset) {
         return {};
     }
 
-    const auto lead = static_cast<unsigned char>(text.at(offset));
-    std::size_t length = 0;
-    char32_t code = 0;
+    auto cursor = text.begin() + static_cast<std::ptrdiff_t>(offset);
+    const auto start = cursor;
 
-    if (lead < 0x80U) {
-        code = lead;
-        length = 1;
-    } else if ((lead & 0xE0U) == 0xC0U) {
-        code = lead & 0x1FU;
-        length = 2;
-    } else if ((lead & 0xF0U) == 0xE0U) {
-        code = lead & 0x0FU;
-        length = 3;
-    } else if ((lead & 0xF8U) == 0xF0U) {
-        code = lead & 0x07U;
-        length = 4;
-    } else {
+    try {
+        const char32_t code = ::utf8::next(cursor, text.end());
+
+        return {
+            .code = code,
+            .length = static_cast<std::size_t>(cursor - start),
+        };
+    } catch (const ::utf8::exception &) {
         return {.code = U'\uFFFD', .length = 1};
     }
-
-    if (offset + length > text.size()) {
-        return {.code = U'\uFFFD', .length = 1};
-    }
-
-    for (std::size_t index = 1; index < length; ++index) {
-        const auto continuation =
-            static_cast<unsigned char>(text.at(offset + index));
-
-        if ((continuation & 0xC0U) != 0x80U) {
-            return {.code = U'\uFFFD', .length = 1};
-        }
-
-        code = (code << 6U) | (continuation & 0x3FU);
-    }
-
-    char32_t minimum = 0x10000U;
-
-    if (length == 2) {
-        minimum = 0x80U;
-    } else if (length == 3) {
-        minimum = 0x800U;
-    }
-
-    if ((length > 1 && code < minimum) || code > 0x10FFFFU ||
-        (code >= 0xD800U && code <= 0xDFFFU)) {
-        return {.code = U'\uFFFD', .length = 1};
-    }
-
-    return {.code = code, .length = length};
 }
 
 void utf8::utf8_append(std::string &text, char32_t code) {
-    if (code < 0x80U) {
-        text.push_back(static_cast<char>(code));
-        return;
-    }
-
     const bool surrogate = code >= 0xD800U && code <= 0xDFFFU;
 
     if (surrogate || code > 0x10FFFFU) {
         code = U'\uFFFD';
     }
 
-    unsigned char lead_mask = 0xE0U;
-    std::size_t extra = 2;
-
-    if (code < 0x800U) {
-        lead_mask = 0xC0U;
-        extra = 1;
-    } else if (code >= 0x10000U) {
-        lead_mask = 0xF0U;
-        extra = 3;
-    }
-
-    text.push_back(static_cast<char>(lead_mask | (code >> (6U * extra))));
-
-    for (std::size_t index = extra; index > 0; --index) {
-        const std::size_t shift = 6U * (index - 1);
-        text.push_back(static_cast<char>(0x80U | ((code >> shift) & 0x3FU)));
-    }
+    ::utf8::unchecked::append(code, std::back_inserter(text));
 }
 
 std::size_t utf8_count(std::string_view text) {

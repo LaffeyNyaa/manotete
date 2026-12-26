@@ -13,7 +13,11 @@
 #include "manotete/tests/test_i18n.h"
 #include "manotete/tests/test_temp_dir.h"
 
+#include "test_data_package_internal_types.h"
+
 namespace {
+using namespace manotete::tests::detail;
+
 namespace file = manotete::engine::platform::file;
 namespace i18n_keys = manotete::engine::i18n::key;
 
@@ -21,14 +25,6 @@ using namespace manotete::game::data;
 using manotete::tests::localized;
 using manotete::tests::temp_dir;
 using manotete::tests::write_file;
-
-/// Which stored map the fixture exports: its store directory and display name.
-/// Bundled because a store path and a map name are plain strings a call could
-/// trade without any type error.
-struct level_ref {
-    std::string directory;
-    std::string name;
-};
 
 std::string export_level(const level_ref &spec, const std::string &package) {
     store source(spec.directory);

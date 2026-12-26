@@ -12,7 +12,6 @@
 #include <ranges>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <unordered_map>
 #include <utility>
 
@@ -22,6 +21,8 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/assets/cache.h"
+
+#include "pending_deletion.h"
 
 namespace manotete::game::editor {
 void set_message(char *message, std::string_view text) {
@@ -105,128 +106,6 @@ std::string_view base_name(std::string_view path) {
 
     return path.substr(base);
 }
-
-struct deletion_context {
-    core::game *owner;
-
-    void drop(const std::string &relative) const {
-        owner->forget_texture(relative);
-    }
-
-    void character() const {
-        const std::size_t index = owner->delete_index();
-
-        if (index >= owner->data()->characters().size()) {
-            return;
-        }
-
-        data::character &character_data = owner->data()->characters().at(index);
-
-        for (const data::expression &expression_data :
-             character_data.expressions) {
-            drop(expression_data.sprite);
-        }
-
-        owner->data()->character_delete(index);
-        owner->character_editor().character_index = 0;
-    }
-
-    void map() const {
-        const std::size_t index = owner->delete_index();
-
-        if (index >= owner->data()->maps().size()) {
-            return;
-        }
-
-        data::map &map_data = owner->data()->maps().at(index);
-        drop(map_data.thumbnail);
-
-        for (const data::scene &scene_data : map_data.scenes) {
-            drop(scene_data.image);
-        }
-
-        owner->map_editor().floor_memory.erase(map_data.id);
-        owner->data()->map_delete(index);
-        owner->map_editor().map_index = 0;
-    }
-
-    void expression() const {
-        data::character *character_data = owner->current_character();
-
-        if (character_data == nullptr ||
-            owner->delete_index() >= character_data->expressions.size()) {
-            return;
-        }
-
-        drop(character_data->expressions.at(owner->delete_index()).sprite);
-
-        data::store::expression_delete(*owner->data(), *character_data,
-                                       owner->delete_index());
-
-        std::ignore = owner->data()->character_save(*character_data);
-    }
-
-    void scene() const {
-        data::map *map_data = owner->current_map();
-
-        if (map_data == nullptr ||
-            owner->delete_index() >= map_data->scenes.size()) {
-            return;
-        }
-
-        const std::size_t index = owner->delete_index();
-        const std::string image = map_data->scenes.at(index).image;
-
-        const auto same_image = std::ranges::count_if(
-            map_data->scenes, [&image](const data::scene &scene_data) {
-                return scene_data.image == image;
-            });
-
-        const bool referenced = same_image > 1;
-
-        const bool removed = owner->data()->map_scene_remove(
-            {.map = owner->map_editor().map_index, .scene = index});
-
-        if (!removed) {
-            return;
-        }
-
-        drop(image);
-
-        if (!image.empty() && !referenced) {
-            engine::platform::file::file_io::remove(owner->data()->path(image));
-        }
-
-        if (index < owner->map_editor().scene_index) {
-            --owner->map_editor().scene_index;
-        }
-
-        if (owner->map_editor().scene_index >= map_data->scenes.size()) {
-            owner->map_editor().scene_index = 0;
-        }
-
-        owner->map_editor().context_scene_index = {};
-    }
-
-    void run() const {
-        switch (owner->delete_type()) {
-        case core::delete_kind::Character:
-            character();
-            break;
-        case core::delete_kind::Map:
-            map();
-            break;
-        case core::delete_kind::Expression:
-            expression();
-            break;
-        case core::delete_kind::Scene:
-            scene();
-            break;
-        case core::delete_kind::None:
-            break;
-        }
-    }
-};
 } // namespace
 
 std::string unique_file(const std::string &directory,
@@ -305,7 +184,7 @@ void game::forget_texture(const std::string &relative) const {
     assets()->drop(absolute_path(relative));
 }
 
-void game::execute_delete() { editor::deletion_context{this}.run(); }
+void game::execute_delete() { editor::detail::pending_deletion{this}.run(); }
 
 void game::enter_character_list() {
     character_editor() = character_editor_state{};

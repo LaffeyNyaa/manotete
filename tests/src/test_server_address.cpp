@@ -8,14 +8,12 @@
 
 #include "manotete/game/net/server_address.h"
 
-namespace {
-using namespace manotete::game::net;
+#include "test_server_address_internal_types.h"
 
-struct parsed_address {
-    std::string host;
-    std::uint16_t port = 0;
-    bool valid = false;
-};
+namespace {
+using namespace manotete::tests::detail;
+
+using namespace manotete::game::net;
 
 parsed_address parse(std::string_view text) {
     std::array<char, server_address_capacity> host{};

@@ -17,6 +17,8 @@
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/screens.h"
 
+#include "new_game_map_panel_internal_types.h"
+
 namespace manotete::game::ui {
 namespace {
 using engine::ui::frame;
@@ -31,17 +33,6 @@ constexpr card_grid_style map_grid_style{
     .width = map_card_size,
     .height = map_card_size,
     .gap = map_card_gap,
-};
-
-struct map_grid {
-    std::size_t columns = 1;
-    float height = 0.0F;
-};
-
-/// What a map grid is asked to fit: how many cards and in how wide a band.
-struct map_grid_request {
-    std::size_t count = 0;
-    float width = 0.0F;
 };
 
 map_grid layout_maps(const map_grid_request &request) {

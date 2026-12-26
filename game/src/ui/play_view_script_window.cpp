@@ -26,15 +26,10 @@
 #include "manotete/game/ui/play_view.h"
 #include "manotete/game/ui/state.h"
 
+#include "play_script_list_row.h"
+#include "play_script_panel_gate.h"
+
 namespace manotete::game::ui {
-/// The add and delete dialog sources live in play_script_dialogs.cpp, so the
-/// @param panel Read-only fade borrowed for the call.
-/// @param open True while the dialog or overlay is open.
-/// @return True when the operation succeeded; false on refusal or failure.
-
-/// readiness check the window and its dialogs share keeps one definition.
-bool script_ready(const fade &panel, bool open);
-
 namespace {
 using engine::ui::button_style;
 using engine::ui::frame;
@@ -118,78 +113,6 @@ selected_script(const std::vector<play::script_entry> &entries,
 
     return found == entries.end() ? nullptr : &*found;
 }
-
-/// The texts of one selectable script row, bundled so a name can never be
-/// drawn in the status slot.
-struct script_row_texts {
-    std::string_view name;
-    std::string_view status;
-};
-
-/// Draws one selectable row with its status on the right, the way the game's
-/// lists paint a row, and reports the click.
-struct play_view_script_window_local {
-    static bool draw_script_row(frame &frame, const widget_id &id,
-                                const rect &box, const script_row_texts &texts,
-                                bool enabled, bool selected, float opacity);
-};
-
-bool play_view_script_window_local::draw_script_row(
-    frame &frame, const widget_id &id, const rect &box,
-    const script_row_texts &texts, bool enabled, bool selected, float opacity) {
-    const std::string_view name = texts.name;
-    const std::string_view status = texts.status;
-
-    const bool pressed = play_shared_helpers::draw_row_face(
-        frame, id, box, enabled, selected, opacity);
-
-    const float blend = frame.state(id).select;
-
-    const engine::ui::color name_tint =
-        engine::ui::mix(theme::body_text, theme::body_text_hover, blend)
-            .scaled_alpha(opacity);
-
-    const engine::ui::color status_tint =
-        engine::ui::mix(theme::secondary, theme::body_text, blend)
-            .scaled_alpha(opacity);
-
-    text_style name_style = engine::ui::make_text_style(
-        theme::body_size, name_tint, text_align::Left, engine::ui::row_height);
-
-    name_style.ellipsis = true;
-
-    text_style status_style =
-        engine::ui::make_text_style(script_status_size, status_tint,
-                                    text_align::Right, engine::ui::row_height);
-
-    status_style.ellipsis = true;
-
-    const float status_width = std::min(
-        box.w * 0.42F, frame.surfaces().text().measure(status, status_style));
-
-    const float padding = theme::stroke + 12.0F;
-
-    frame.surfaces().text().draw(
-        frame.surfaces().draw(), name,
-        {
-            .x = box.x + padding,
-            .y = box.y,
-            .w = box.w - (padding * 2.0F) - status_width,
-            .h = box.h,
-        },
-        name_style);
-
-    frame.surfaces().text().draw(frame.surfaces().draw(), status,
-                                 {
-                                     .x = box.right() - padding - status_width,
-                                     .y = box.y,
-                                     .w = status_width,
-                                     .h = box.h,
-                                 },
-                                 status_style);
-
-    return pressed;
-}
 } // namespace
 
 /// The rows of the left list plus its empty hint, drawn at the scroll offset
@@ -222,7 +145,7 @@ void play_view::draw_script_entries(frame &frame, const rect &list_rows,
 
         const bool chosen = entry.name == state.script_selected();
 
-        if (play_view_script_window_local::draw_script_row(
+        if (detail::play_script_list_row::draw(
                 frame,
                 widget_key({.prefix = "play-script-row", .suffix = entry.name}),
                 row_box,
@@ -461,7 +384,8 @@ void play_view::draw_play_script_window(core::game &game, frame &frame,
         return;
     }
 
-    const bool ready = script_ready(state.script(), open);
+    const bool ready =
+        detail::play_script_panel_gate::ready(state.script(), open);
 
     // A dialog still fading out covers the window, so its controls stay dead
     // until the popup is really gone.

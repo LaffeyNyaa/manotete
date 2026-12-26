@@ -7,15 +7,9 @@
 #include <mfidl.h>
 #include <mfreadwrite.h>
 
-namespace manotete::engine::video::video_detail {
-/// Timing and sink-stream details of one Media Foundation sample.
-struct mf_sample_write {
-    DWORD stream = 0;
-    DWORD byte_count = 0;
-    std::int64_t start = 0;
-    std::int64_t duration = 0;
-};
+#include "manotete/engine/video/mf_sample_types.h"
 
+namespace manotete::engine::video::video_detail {
 /// One locked Media Foundation buffer and the timed sample written from it.
 class mf_sample {
   public:

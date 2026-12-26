@@ -13,9 +13,10 @@
 
 #include "manotete/game/recording/json_fields.h"
 
+#include "event_internal_types.h"
+
 namespace manotete::game::recording {
 namespace {
-using json = nlohmann::ordered_json;
 using fields = json_fields;
 
 constexpr std::string_view kind_room = "room";
@@ -27,51 +28,6 @@ constexpr std::string_view kind_script_state = "scriptState";
 constexpr std::string_view kind_script_line = "scriptLine";
 constexpr std::string_view kind_item = "item";
 constexpr std::string_view kind_unknown = "unknown";
-
-struct event_codec {
-    static bool player_from_json(const json &value, net::message_player &out);
-    static bool room_from_json(const json &root, room_event &out);
-    static bool chat_from_json(const json &root, chat_event &out);
-    static bool voice_from_json(const json &root, voice_event &out);
-
-    static bool voice_status_from_json(const json &root,
-                                       voice_status_event &out);
-
-    static bool decode_room(const json &root, event &out);
-    static bool decode_chat(const json &root, event &out);
-    static bool decode_voice(const json &root, event &out);
-    static bool decode_voice_status(const json &root, event &out);
-    static bool decode_music(const json &root, event &out);
-
-    static bool script_state_from_json(const json &root,
-                                       script_state_event &out);
-
-    static bool script_actor_from_json(const json &value,
-                                       script_actor_event &out);
-
-    static bool script_line_from_json(const json &root, script_line_event &out);
-    static bool item_from_json(const json &root, net::message_item_event &out);
-    static bool decode_script_state(const json &root, event &out);
-    static bool decode_script_line(const json &root, event &out);
-    static bool decode_item(const json &root, event &out);
-    static bool decode_unknown([[maybe_unused]] const json &root, event &out);
-    static void encode_room(const event &value, json &root);
-    static void encode_chat(const event &value, json &root);
-    static void encode_voice(const event &value, json &root);
-    static void encode_voice_status(const event &value, json &root);
-    static void encode_music(const event &value, json &root);
-    static void encode_script_state(const event &value, json &root);
-    static void encode_script_line(const event &value, json &root);
-    static void encode_item(const event &value, json &root);
-
-    static void encode_unknown([[maybe_unused]] const event &value,
-                               [[maybe_unused]] json &root);
-
-    std::string_view name;
-    event_kind kind;
-    bool (*decode)(const json &root, event &out);
-    void (*encode)(const event &value, json &root);
-};
 
 json player_to_json(const net::message_player &player) {
     json item;
@@ -109,8 +65,7 @@ json player_to_json(const net::message_player &player) {
     return item;
 }
 
-bool event_codec::player_from_json(const json &value,
-                                   net::message_player &out) {
+bool player_from_json(const json &value, net::message_player &out) {
     if (!value.is_object()) {
         return false;
     }
@@ -189,7 +144,7 @@ json room_to_json(const room_event &value) {
     return root;
 }
 
-bool event_codec::room_from_json(const json &root, room_event &out) {
+bool room_from_json(const json &root, room_event &out) {
     if (!fields::has_string(root, "room_name") ||
         !fields::has_string(root, "map_id") ||
         !fields::has_string(root, "map_name") ||
@@ -245,8 +200,7 @@ bool event_codec::room_from_json(const json &root, room_event &out) {
     const std::size_t encoded = std::min(array->size(), players);
 
     for (std::size_t index = 0; index < encoded; ++index) {
-        if (!event_codec::player_from_json((*array).at(index),
-                                           state.players.at(index))) {
+        if (!player_from_json((*array).at(index), state.players.at(index))) {
             return false;
         }
     }
@@ -256,7 +210,7 @@ bool event_codec::room_from_json(const json &root, room_event &out) {
     return true;
 }
 
-bool event_codec::chat_from_json(const json &root, chat_event &out) {
+bool chat_from_json(const json &root, chat_event &out) {
     if (!fields::has_integer(root, "speaker") ||
         !fields::has_integer(root, "scene") ||
         !fields::has_string(root, "text")) {
@@ -281,7 +235,7 @@ bool event_codec::chat_from_json(const json &root, chat_event &out) {
     return true;
 }
 
-bool event_codec::voice_from_json(const json &root, voice_event &out) {
+bool voice_from_json(const json &root, voice_event &out) {
     if (!fields::has_integer(root, "speaker") ||
         !fields::has_integer(root, "scene") ||
         !fields::has_integer(root, "utterance") ||
@@ -310,8 +264,7 @@ bool event_codec::voice_from_json(const json &root, voice_event &out) {
     return true;
 }
 
-bool event_codec::voice_status_from_json(const json &root,
-                                         voice_status_event &out) {
+bool voice_status_from_json(const json &root, voice_status_event &out) {
     if (!fields::has_integer(root, "speaker") ||
         !fields::has_integer(root, "scene") ||
         !fields::has_integer(root, "phase")) {
@@ -334,8 +287,8 @@ bool event_codec::voice_status_from_json(const json &root,
     return true;
 }
 
-bool event_codec::decode_room(const json &root, event &out) {
-    if (!event_codec::room_from_json(root, out.room)) {
+bool decode_room(const json &root, event &out) {
+    if (!room_from_json(root, out.room)) {
         return false;
     }
 
@@ -343,8 +296,8 @@ bool event_codec::decode_room(const json &root, event &out) {
     return true;
 }
 
-bool event_codec::decode_chat(const json &root, event &out) {
-    if (!event_codec::chat_from_json(root, out.chat)) {
+bool decode_chat(const json &root, event &out) {
+    if (!chat_from_json(root, out.chat)) {
         return false;
     }
 
@@ -352,8 +305,8 @@ bool event_codec::decode_chat(const json &root, event &out) {
     return true;
 }
 
-bool event_codec::decode_voice(const json &root, event &out) {
-    if (!event_codec::voice_from_json(root, out.voice)) {
+bool decode_voice(const json &root, event &out) {
+    if (!voice_from_json(root, out.voice)) {
         return false;
     }
 
@@ -361,8 +314,8 @@ bool event_codec::decode_voice(const json &root, event &out) {
     return true;
 }
 
-bool event_codec::decode_voice_status(const json &root, event &out) {
-    if (!event_codec::voice_status_from_json(root, out.status)) {
+bool decode_voice_status(const json &root, event &out) {
+    if (!voice_status_from_json(root, out.status)) {
         return false;
     }
 
@@ -370,7 +323,7 @@ bool event_codec::decode_voice_status(const json &root, event &out) {
     return true;
 }
 
-bool event_codec::decode_music(const json &root, event &out) {
+bool decode_music(const json &root, event &out) {
     if (!fields::has_integer(root, "index")) {
         return false;
     }
@@ -380,8 +333,7 @@ bool event_codec::decode_music(const json &root, event &out) {
     return true;
 }
 
-bool event_codec::script_state_from_json(const json &root,
-                                         script_state_event &out) {
+bool script_state_from_json(const json &root, script_state_event &out) {
     if (!fields::has_boolean(root, "active") ||
         !fields::has_string(root, "name") ||
         !fields::has_integer(root, "total_lines")) {
@@ -396,8 +348,7 @@ bool event_codec::script_state_from_json(const json &root,
     return true;
 }
 
-bool event_codec::script_actor_from_json(const json &value,
-                                         script_actor_event &out) {
+bool script_actor_from_json(const json &value, script_actor_event &out) {
     if (!value.is_object() || !fields::has_string(value, "sprite") ||
         !fields::has_integer(value, "position")) {
         return false;
@@ -411,8 +362,7 @@ bool event_codec::script_actor_from_json(const json &value,
     return true;
 }
 
-bool event_codec::script_line_from_json(const json &root,
-                                        script_line_event &out) {
+bool script_line_from_json(const json &root, script_line_event &out) {
     if (!fields::has_integer(root, "line") ||
         !fields::has_integer(root, "total_lines") ||
         !fields::has_integer(root, "utterance") ||
@@ -450,8 +400,7 @@ bool event_codec::script_line_from_json(const json &root,
         for (std::size_t index = 0; index < count; ++index) {
             script_actor_event actor;
 
-            if (!event_codec::script_actor_from_json((*actors).at(index),
-                                                     actor)) {
+            if (!script_actor_from_json((*actors).at(index), actor)) {
                 return false;
             }
 
@@ -463,8 +412,7 @@ bool event_codec::script_line_from_json(const json &root,
     return true;
 }
 
-bool event_codec::item_from_json(const json &root,
-                                 net::message_item_event &out) {
+bool item_from_json(const json &root, net::message_item_event &out) {
     if (!fields::has_integer(root, "actor") ||
         !fields::has_integer(root, "item") ||
         !fields::has_integer(root, "target") ||
@@ -516,8 +464,8 @@ bool event_codec::item_from_json(const json &root,
     return true;
 }
 
-bool event_codec::decode_script_state(const json &root, event &out) {
-    if (!event_codec::script_state_from_json(root, out.script_state)) {
+bool decode_script_state(const json &root, event &out) {
+    if (!script_state_from_json(root, out.script_state)) {
         return false;
     }
 
@@ -525,8 +473,8 @@ bool event_codec::decode_script_state(const json &root, event &out) {
     return true;
 }
 
-bool event_codec::decode_script_line(const json &root, event &out) {
-    if (!event_codec::script_line_from_json(root, out.script_line)) {
+bool decode_script_line(const json &root, event &out) {
+    if (!script_line_from_json(root, out.script_line)) {
         return false;
     }
 
@@ -534,8 +482,8 @@ bool event_codec::decode_script_line(const json &root, event &out) {
     return true;
 }
 
-bool event_codec::decode_item(const json &root, event &out) {
-    if (!event_codec::item_from_json(root, out.item)) {
+bool decode_item(const json &root, event &out) {
+    if (!item_from_json(root, out.item)) {
         return false;
     }
 
@@ -543,17 +491,16 @@ bool event_codec::decode_item(const json &root, event &out) {
     return true;
 }
 
-bool event_codec::decode_unknown([[maybe_unused]] const json &root,
-                                 event &out) {
+bool decode_unknown([[maybe_unused]] const json &root, event &out) {
     out.kind = event_kind::Unknown;
     return true;
 }
 
-void event_codec::encode_room(const event &value, json &root) {
+void encode_room(const event &value, json &root) {
     root.update(room_to_json(value.room));
 }
 
-void event_codec::encode_chat(const event &value, json &root) {
+void encode_chat(const event &value, json &root) {
     root.update({{"speaker", value.chat.speaker}});
 
     // -1 is the journal contract value for "no scene".
@@ -564,7 +511,7 @@ void event_codec::encode_chat(const event &value, json &root) {
     root.update({{"text", value.chat.text}});
 }
 
-void event_codec::encode_voice(const event &value, json &root) {
+void encode_voice(const event &value, json &root) {
     root.update({{"speaker", value.voice.speaker}});
 
     // -1 is the journal contract value for "no scene".
@@ -577,7 +524,7 @@ void event_codec::encode_voice(const event &value, json &root) {
     root.update({{"file", value.voice.file}});
 }
 
-void event_codec::encode_voice_status(const event &value, json &root) {
+void encode_voice_status(const event &value, json &root) {
     root.update({{"speaker", value.status.speaker}});
 
     // -1 is the journal contract value for "no scene".
@@ -587,11 +534,11 @@ void event_codec::encode_voice_status(const event &value, json &root) {
     root.update({{"phase", value.status.phase}});
 }
 
-void event_codec::encode_music(const event &value, json &root) {
+void encode_music(const event &value, json &root) {
     root.update({{"index", value.music.index}});
 }
 
-void event_codec::encode_script_state(const event &value, json &root) {
+void encode_script_state(const event &value, json &root) {
     root.update({{"active", value.script_state.active}});
     root.update({{"name", value.script_state.name}});
     root.update({{"total_lines", value.script_state.total_lines}});
@@ -605,7 +552,7 @@ json script_actor_to_json(const script_actor_event &actor) {
     return item;
 }
 
-void event_codec::encode_script_line(const event &value, json &root) {
+void encode_script_line(const event &value, json &root) {
     const script_line_event &line = value.script_line;
 
     root.update({{"line", line.line}});
@@ -635,7 +582,7 @@ void event_codec::encode_script_line(const event &value, json &root) {
     root.update({{"actors", std::move(actors)}});
 }
 
-void event_codec::encode_item(const event &value, json &root) {
+void encode_item(const event &value, json &root) {
     const net::message_item_event &item = value.item;
 
     root.update({{"actor", item.actor}});
@@ -673,64 +620,64 @@ void event_codec::encode_item(const event &value, json &root) {
     }
 }
 
-void event_codec::encode_unknown([[maybe_unused]] const event &value,
-                                 [[maybe_unused]] json &root) {}
+void encode_unknown([[maybe_unused]] const event &value,
+                    [[maybe_unused]] json &root) {}
 
 constexpr std::array<event_codec, 9> event_codecs{
     {
         {
             .name = kind_room,
             .kind = event_kind::Room,
-            .decode = event_codec::decode_room,
-            .encode = event_codec::encode_room,
+            .decode = decode_room,
+            .encode = encode_room,
         },
         {
             .name = kind_chat,
             .kind = event_kind::Chat,
-            .decode = event_codec::decode_chat,
-            .encode = event_codec::encode_chat,
+            .decode = decode_chat,
+            .encode = encode_chat,
         },
         {
             .name = kind_voice,
             .kind = event_kind::Voice,
-            .decode = event_codec::decode_voice,
-            .encode = event_codec::encode_voice,
+            .decode = decode_voice,
+            .encode = encode_voice,
         },
         {
             .name = kind_voice_status,
             .kind = event_kind::VoiceStatus,
-            .decode = event_codec::decode_voice_status,
-            .encode = event_codec::encode_voice_status,
+            .decode = decode_voice_status,
+            .encode = encode_voice_status,
         },
         {
             .name = kind_music,
             .kind = event_kind::Music,
-            .decode = event_codec::decode_music,
-            .encode = event_codec::encode_music,
+            .decode = decode_music,
+            .encode = encode_music,
         },
         {
             .name = kind_script_state,
             .kind = event_kind::ScriptState,
-            .decode = event_codec::decode_script_state,
-            .encode = event_codec::encode_script_state,
+            .decode = decode_script_state,
+            .encode = encode_script_state,
         },
         {
             .name = kind_script_line,
             .kind = event_kind::ScriptLine,
-            .decode = event_codec::decode_script_line,
-            .encode = event_codec::encode_script_line,
+            .decode = decode_script_line,
+            .encode = encode_script_line,
         },
         {
             .name = kind_item,
             .kind = event_kind::Item,
-            .decode = event_codec::decode_item,
-            .encode = event_codec::encode_item,
+            .decode = decode_item,
+            .encode = encode_item,
         },
         {
             .name = kind_unknown,
             .kind = event_kind::Unknown,
-            .decode = event_codec::decode_unknown,
-            .encode = event_codec::encode_unknown,
+            .decode = decode_unknown,
+            .encode = encode_unknown,
         },
     },
 };

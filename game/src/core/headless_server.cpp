@@ -75,9 +75,21 @@ std::optional<std::size_t> find_map(const game &runtime,
 
     return static_cast<std::size_t>(found - maps.begin());
 }
+} // namespace
 
-struct headless_server_io {
-    static void apply_voice(net::session_config &config, const game &runtime) {
+struct headless_server::impl {
+    state_handle game = open_headless_state();
+    bool ready_logged = false;
+    bool failed = false;
+
+    /// Mirrors the saved online voice settings into the room's session config,
+    /// so a headless host serves exactly the speech stage the desktop one
+    /// would.
+    /// @param config Caller-owned session config the resolved stage fills.
+    /// @param runtime Read-only game whose saved settings are mirrored.
+    /// @throws std::bad_alloc when resolving or logging allocates.
+    static void apply_voice(net::session_config &config,
+                            const class game &runtime) {
         const settings &saved = runtime.settings();
 
         const std::string online_tts_key = engine::online::resolve_api_key({
@@ -123,13 +135,6 @@ struct headless_server_io {
         config.voice_backend.online.mt_key = online_mt_key;
         config.voice_backend.online.mt_model = saved.online_mt_model;
     }
-};
-} // namespace
-
-struct headless_server::impl {
-    state_handle game = open_headless_state();
-    bool ready_logged = false;
-    bool failed = false;
 };
 
 headless_server::headless_server() : impl_(std::make_unique<impl>()) {}
@@ -200,7 +205,7 @@ bool headless_server::open(std::string_view map_query) {
         .key = saved.bots_key,
     });
 
-    headless_server_io::apply_voice(config, runtime);
+    impl::apply_voice(config, runtime);
 
     try {
         runtime.set_session(std::make_unique<net::session>(runtime, config));

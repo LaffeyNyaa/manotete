@@ -14,71 +14,18 @@
 #include "manotete/engine/online/fishaudio.h"
 #include "manotete/engine/platform/env.h"
 #include "manotete/game/assets/online_voice.h"
+#include "manotete/tests/scoped_env.h"
+
+#include "test_online_voice_internal_types.h"
 
 namespace {
+using manotete::tests::scoped_env;
+using namespace manotete::tests::detail;
+
 namespace online = manotete::engine::online;
 using manotete::engine::platform::env;
 using manotete::game::assets::encode_wav_pcm16;
 using manotete::game::assets::tts_supports_tone;
-
-#ifdef _WIN32
-void put_env_value(std::string_view name, std::string_view value) {
-    _putenv((std::string(name) + '=' + std::string(value)).c_str());
-}
-
-void unset_env_value(std::string_view name) {
-    _putenv((std::string(name) + '=').c_str());
-}
-#else
-void put_env_value(std::string_view name, std::string_view value) {
-    setenv(std::string(name).c_str(), std::string(value).c_str(), 1);
-}
-
-void unset_env_value(std::string_view name) {
-    unsetenv(std::string(name).c_str());
-}
-#endif
-
-/// Sets or clears one environment variable for a scope and restores whatever
-/// the process held before, so no case leaks its key into another.
-struct scoped_env {
-    std::string name;
-    std::optional<std::string> previous;
-
-    scoped_env(std::string_view key, std::optional<std::string_view> value)
-        : name(key), previous(env::read_env(key)) {
-        if (value) {
-            put_env_value(name, *value);
-        } else {
-            unset_env_value(name);
-        }
-    }
-
-    ~scoped_env() {
-        try {
-            if (previous) {
-                put_env_value(name, *previous);
-            } else {
-                unset_env_value(name);
-            }
-        } catch (...) {
-            [[maybe_unused]] const std::exception_ptr ignored =
-                std::current_exception();
-        }
-    }
-
-    scoped_env(const scoped_env &) = delete;
-    scoped_env &operator=(const scoped_env &) = delete;
-    scoped_env(scoped_env &&) = delete;
-    scoped_env &operator=(scoped_env &&) = delete;
-};
-
-/// One little-endian integer field of the wav header: where it starts and how
-/// wide it is. Bundled so an offset cannot land in the width's slot.
-struct uint_field {
-    std::size_t offset = 0;
-    int width = 0;
-};
 
 std::uint32_t read_uint(const std::string &bytes, const uint_field &field) {
     std::uint32_t value = 0;

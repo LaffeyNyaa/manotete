@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 
+#include "manotete/engine/ui/text_rasterizer_types.h"
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
@@ -17,22 +18,6 @@ inline constexpr int bake_pixels_per_em = 48;
 /// Distance-field texels carried on each side of a glyph bitmap; the atlas pads
 /// its slots by the same amount.
 inline constexpr int spread_texels = 6;
-
-/// One glyph rasterized at the bake size: its distance field texels plus its
-/// metrics, all in em so any dp size can be laid out from them.
-struct baked_glyph {
-    font_face face = font_face::Body;
-    std::uint32_t codepoint = 0;
-    bool visible = false;
-    float advance = 0.0F;
-    float width = 0.0F;
-    float height = 0.0F;
-    float bearing_x = 0.0F;
-    float bearing_y = 0.0F;
-    int texel_width = 0;
-    int texel_height = 0;
-    std::vector<std::uint8_t> texels;
-};
 
 /// Rasterizes glyphs into distance fields on the calling thread. The font files
 /// are read once and shared, so several rasterizers on several threads cost one

@@ -33,9 +33,9 @@
 - `.h` for headers, `.cpp` for sources.
 - Headers go in `include`, sources in `src`.
 - Wrap third-party headers in angle brackets.
-- Always include project headers as `#include "<project>/<module>/<submodule if any>/<header>.h"`.
+- Always include project headers as `#include "<project>/<module>/<submodule if any>/<header>.h"`; only a header beside its own source under `src` is included as `#include "<header>.h"`.
 - A POD is always a struct with public members; a stateful type with behaviour or invariants is a class with private data and member functions, and only its member functions mutate it.
-- A helper type defined wholly inside a source file is a struct with no access specifiers, because the whole translation unit is already its private part; this exception covers anonymous and POD helpers only, never a class with its own header and source file.
+- A source file defines no type except its own class's `impl`, so every other type lives in a header: a POD or enum in the module's `<name>_types.h` (several may share it), and a helper with behaviour in its own .h/.cpp pair or, when the file already owns an `impl`, nested inside that `impl`.
 - Bundle two or more adjacent same-typed function parameters into a named POD argument, so a swapped call can never compile; only a signature pinned by an external C ABI may stay unpacked, with a `NOLINTNEXTLINE` naming the check it suppresses.
 - One .h/.cpp pair corresponds to one non-POD class, named after that class; multiple PODs may share a header and source file, and a module header of pure free functions and PODs keeps the module name.
 - Class headers expose no private details. Use single-TU Pimpl uniformly: the `impl` struct is defined in exactly one source file, and no `::impl` type appears in the header.

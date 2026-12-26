@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_call.h"
 #include "manotete/game/net/server_bots_internal.h"

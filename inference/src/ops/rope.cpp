@@ -7,14 +7,10 @@
 #include <iterator>
 #include <span>
 
+#include "rope_internal_types.h"
+
 namespace manotete::inference::ops {
 namespace {
-struct rope_shape {
-    int n_head;
-    int seq;
-    int head_dim;
-};
-
 int rope_apply(float *x, std::span<const std::int32_t *const> pos,
                std::span<const int> sections, const rope_shape &shape,
                float freq_base, arena &arena) {

@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 
+#include "manotete/engine/online/fishaudio_types.h"
 #include "manotete/engine/online/http.h"
 #include "manotete/engine/online/online_providers.h"
 
@@ -18,15 +19,6 @@ inline constexpr std::array<std::string_view, 5> fishaudio_tts_model_ids = {
 };
 
 inline constexpr std::uint32_t fishaudio_sample_rate = 44100;
-
-/// One Fish speech request: the key, model, text and speaker reference id,
-/// bundled because four adjacent strings let a model land in the voice slot.
-struct fishaudio_speech {
-    std::string api_key;
-    std::string model;
-    std::string text;
-    std::string voice;
-};
 
 /// Builds the native Fish request, keeping the synthesis model header separate
 /// from the speaker's reference id.

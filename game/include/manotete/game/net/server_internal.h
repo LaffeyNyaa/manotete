@@ -8,13 +8,7 @@
 #include <string_view>
 #include <vector>
 
-#include "manotete/game/data/tone.h"
 #include "manotete/game/net/server.h"
-
-namespace manotete::game::data {
-class store;
-struct script_document;
-} // namespace manotete::game::data
 
 /// Message handlers and helpers shared by the server's translation units. The
 /// room keeps one source file per message group, so the group entry points stay
@@ -34,21 +28,12 @@ std::uint8_t online_flag(bool enabled, bool online);
 /// Whether a snapshot archive rel is one flat ZIP directly under
 /// `room-scripts/snapshots/`; the only place a script upload may live.
 bool script_snapshot_rel_valid(std::string_view rel);
-
-/// Every catalogued file one script document needs from the store it was read
-/// from: its document, the bound map's scene images and music, the sprites its
-/// actors stand in and the recorded voices its lines carry, with absolute
-/// paths in that store.
-std::vector<script_publish_file>
-script_asset_files(const data::store &store,
-                   const data::script_document &script);
 } // namespace manotete::game::net::server_detail
 
 namespace manotete::game::net {
 using server_detail::catalog_message;
 using server_detail::online_flag;
 using server_detail::presence_name;
-using server_detail::script_asset_files;
 using server_detail::script_snapshot_rel_valid;
 
 /// Whether the room may take one more member. Every path into the room,

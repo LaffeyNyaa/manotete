@@ -11,20 +11,10 @@
 
 #include "manotete/engine/core/utf8.h"
 
+#include "moderation_internal_types.h"
+
 namespace manotete::game::net {
 namespace {
-struct moderation_io {
-    static std::uint32_t decode_utf8(std::string_view text,
-                                     std::size_t &index) {
-        const engine::core::utf8_codepoint unit =
-            engine::core::utf8_decode(text, index);
-
-        index += unit.length;
-
-        return unit.length == 1 && unit.code == U'\uFFFD' ? 0 : unit.code;
-    }
-};
-
 constexpr std::array<std::string_view, 125> prohibited_words = {
     "傻逼",    "傻屄",     "煞笔",     "煞筆",     "沙比",         "沙逼",
     "脑残",    "腦殘",     "智障",     "弱智",     "贱人",         "賤人",
@@ -67,6 +57,21 @@ constexpr std::array<std::string_view, 16> link_domains = {
 };
 
 constexpr std::size_t moderation_scan_limit = 8192;
+
+/// Decodes one code point at `index` and reports where the next begins, folding
+/// an undecodable sequence to zero so the scan skips it.
+/// @param text Text being scanned.
+/// @param index Byte offset of the code point to decode.
+/// @return The folded code point and the offset just past its bytes.
+folded_unit decode_unit(std::string_view text, std::size_t index) {
+    const engine::core::utf8_codepoint unit =
+        engine::core::utf8_decode(text, index);
+
+    return {
+        .code = unit.length == 1 && unit.code == U'\uFFFD' ? 0 : unit.code,
+        .next = index + unit.length,
+    };
+}
 
 std::uint32_t fold(std::uint32_t codepoint) {
     if (codepoint >= 0xFF01 && codepoint <= 0xFF5E) {
@@ -142,8 +147,10 @@ std::string loose_form(std::string_view text) {
     std::size_t index = 0;
 
     while (index < text.size()) {
-        const std::uint32_t codepoint =
-            fold(moderation_io::decode_utf8(text, index));
+        const folded_unit unit = decode_unit(text, index);
+        index = unit.next;
+
+        const std::uint32_t codepoint = fold(unit.code);
 
         if (codepoint == 0) {
             continue;
@@ -168,8 +175,10 @@ std::string compact_form(std::string_view text) {
     std::size_t index = 0;
 
     while (index < text.size()) {
-        const std::uint32_t codepoint =
-            fold(moderation_io::decode_utf8(text, index));
+        const folded_unit unit = decode_unit(text, index);
+        index = unit.next;
+
+        const std::uint32_t codepoint = fold(unit.code);
 
         if (codepoint == 0) {
             continue;
@@ -249,14 +258,9 @@ bool contains_term(std::string_view compact, std::string_view collapsed,
     return collapsed.find(term) != std::string_view::npos;
 }
 
-struct word_buckets {
-    std::array<std::vector<std::string_view>, 256> prohibited;
-    std::array<std::vector<std::string_view>, 256> advertisement;
-
-    static const word_buckets &shared();
-};
-
-const word_buckets &word_buckets::shared() {
+/// The bucketed term tables, built once on first use; they never change, so a
+/// scan only reads this shared instance.
+const word_buckets &shared_word_buckets() {
     static const word_buckets instance = [] {
         word_buckets built;
 
@@ -468,7 +472,7 @@ moderation_result review_chat(std::string_view text) {
     const std::string compact = compact_form(scan);
     const std::string collapsed = collapse_repeats(compact);
 
-    const word_buckets &words = word_buckets::shared();
+    const word_buckets &words = shared_word_buckets();
 
     if (matches_any(compact, collapsed, words.prohibited)) {
         result.blocked = true;

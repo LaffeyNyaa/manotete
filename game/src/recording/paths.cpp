@@ -18,7 +18,12 @@
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/platform/file.h"
 
+#include "activity_identity.h"
+#include "paths_internal_types.h"
+
 namespace manotete::game::recording {
+using detail::activity_identity;
+
 namespace {
 namespace file = engine::platform::file;
 namespace fs = std::filesystem;
@@ -47,13 +52,6 @@ bool illegal_file_name_character(unsigned char value) {
         return false;
     }
 }
-
-/// A proposed path component and the stand-in when it sanitizes away; bundled
-/// so a swapped pair cannot compile.
-struct component_text {
-    std::string_view value;
-    std::string_view fallback;
-};
 
 std::string sanitize_component(const component_text &text) {
     std::string result;
@@ -118,19 +116,6 @@ std::vector<std::string> lock_names(const std::string &directory) {
     }
 
     return found;
-}
-
-/// Memoizes this process's lock identity in the small state class the project
-/// uses in place of a bare mutable file-scope static.
-struct activity_identity {
-    static std::string_view token();
-
-    std::string identity_token = file::file_io::random_token(8);
-};
-
-std::string_view activity_identity::token() {
-    static const activity_identity instance;
-    return instance.identity_token;
 }
 } // namespace
 

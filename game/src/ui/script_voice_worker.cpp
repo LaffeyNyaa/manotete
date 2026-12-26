@@ -1,3 +1,5 @@
+#include "script_voice_worker.h"
+
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -41,39 +43,23 @@ std::string_view phase_key(phase value) {
         return engine::i18n::key::scriptVoiceBusy;
     }
 }
+} // namespace manotete::game::ui::script_voice
 
-namespace {
-/// Marks the job with its failure and reports the stage as not done, so a
-/// caller reads `return fail(job, failure::Backend);` instead of restating the
-/// two-step convention at every exit.
-struct script_voice_worker_local {
-    static bool fail(voice_job &job, failure value);
+namespace manotete::game::ui::detail {
+using script_voice::failure;
+using script_voice::job_manager;
+using script_voice::phase;
+using script_voice::script_voice_job_helpers;
+using script_voice::voice_job;
 
-    static void encode_speech(voice_job &job, std::vector<std::int16_t> &pcm,
-                              int sample_rate);
-
-    static bool prepare_local_bridge(job_manager &state, voice_job &job,
-                                     const std::function<bool()> &cancelled);
-
-    static bool translate_speech(job_manager &state, voice_job &job,
-                                 const std::function<bool()> &cancelled,
-                                 std::string &speech);
-
-    static bool synthesize_online(job_manager &state, voice_job &job,
-                                  const std::string &speech,
-                                  const std::function<bool()> &cancelled,
-                                  std::vector<std::int16_t> &pcm,
-                                  int &sample_rate);
-};
-
-bool script_voice_worker_local::fail(voice_job &job, failure value) {
+bool script_voice_worker::fail(voice_job &job, failure value) {
     job.error = value;
     return false;
 }
 
-void script_voice_worker_local::encode_speech(voice_job &job,
-                                              std::vector<std::int16_t> &pcm,
-                                              int sample_rate) {
+void script_voice_worker::encode_speech(voice_job &job,
+                                        std::vector<std::int16_t> &pcm,
+                                        int sample_rate) {
     if (pcm.empty() || sample_rate <= 0) {
         job.error = failure::Backend;
         return;
@@ -112,11 +98,7 @@ void script_voice_worker_local::encode_speech(voice_job &job,
     }
 }
 
-/// Opens the local translation session a job that chose the local backend
-/// needs, or reuses the one an earlier job of this batch already opened, so the
-/// batch pays for the model load once.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
-bool script_voice_worker_local::prepare_local_bridge(
+bool script_voice_worker::prepare_local_bridge(
     job_manager &state, voice_job &job,
     const std::function<bool()> &cancelled) {
     const bool local_translation =
@@ -126,25 +108,21 @@ bool script_voice_worker_local::prepare_local_bridge(
         return true;
     }
 
-    script_voice::script_voice_job_helpers::set_phase(state,
-                                                      phase::LoadTranslation);
+    script_voice_job_helpers::set_phase(state, phase::LoadTranslation);
 
     state.local_bridge = engine::inference::bridge::translation_only(cancelled);
 
     if (state.local_bridge == nullptr) {
-        return script_voice_worker_local::fail(job, failure::Backend);
+        return script_voice_worker::fail(job, failure::Backend);
     }
 
     return true;
 }
 
-/// Translates `job.text` into `speech`; returns false after setting the job's
-/// failure when the backend could not produce a translation.
-/// @throws std::bad_alloc when allocating state or buffers.
-bool script_voice_worker_local::translate_speech(
+bool script_voice_worker::translate_speech(
     job_manager &state, voice_job &job, const std::function<bool()> &cancelled,
     std::string &speech) {
-    script_voice::script_voice_job_helpers::set_phase(state, phase::Translate);
+    script_voice_job_helpers::set_phase(state, phase::Translate);
 
     std::string translated;
 
@@ -153,27 +131,25 @@ bool script_voice_worker_local::translate_speech(
                 *state.online_client, job.online_config, job.text,
                 job.target_language, job.terms.data(), job.terms.size(),
                 cancelled, translated)) {
-            return script_voice_worker_local::fail(job, failure::Backend);
+            return script_voice_worker::fail(job, failure::Backend);
         }
     } else {
         engine::inference::bridge &bridge = *state.local_bridge;
 
         if (!bridge.translation_ready()) {
-            script_voice::script_voice_job_helpers::set_phase(
-                state, phase::LoadTranslation);
+            script_voice_job_helpers::set_phase(state, phase::LoadTranslation);
 
             if (!bridge.load_translation(cancelled)) {
-                return script_voice_worker_local::fail(job, failure::Backend);
+                return script_voice_worker::fail(job, failure::Backend);
             }
 
-            script_voice::script_voice_job_helpers::set_phase(state,
-                                                              phase::Translate);
+            script_voice_job_helpers::set_phase(state, phase::Translate);
         }
 
         if (!bridge.translate(job.text, job.target_language, job.terms.data(),
                               job.terms.size(), cancelled, translated) ||
             translated.empty()) {
-            return script_voice_worker_local::fail(job, failure::Backend);
+            return script_voice_worker::fail(job, failure::Backend);
         }
     }
 
@@ -181,10 +157,7 @@ bool script_voice_worker_local::translate_speech(
     return true;
 }
 
-/// Clones the sample into the configured online voice and streams the speech
-/// back; reports the failure through the job.
-/// @throws std::bad_alloc when allocating, formatting or logging.
-bool script_voice_worker_local::synthesize_online(
+bool script_voice_worker::synthesize_online(
     job_manager &state, voice_job &job, const std::string &speech,
     const std::function<bool()> &cancelled, std::vector<std::int16_t> &pcm,
     int &sample_rate) {
@@ -206,10 +179,10 @@ bool script_voice_worker_local::synthesize_online(
             }
         }
 
-        return script_voice_worker_local::fail(job, failure::Asset);
+        return script_voice_worker::fail(job, failure::Asset);
     }
 
-    script_voice::script_voice_job_helpers::set_phase(state, phase::Synthesize);
+    script_voice_job_helpers::set_phase(state, phase::Synthesize);
 
     assets::online_voice_io::synthesize_online(
         *state.online_client, job.online_config, speech, voice_id,
@@ -225,13 +198,14 @@ bool script_voice_worker_local::synthesize_online(
         });
 
     if (cancelled() || pcm.empty() || sample_rate <= 0) {
-        return script_voice_worker_local::fail(job, failure::Backend);
+        return script_voice_worker::fail(job, failure::Backend);
     }
 
     return true;
 }
-} // namespace
+} // namespace manotete::game::ui::detail
 
+namespace manotete::game::ui::script_voice {
 void script_voice_job_helpers::run_job(job_manager &state, voice_job &job) {
     const auto cancelled = [&job] { return job.cancelled->load(); };
 
@@ -243,8 +217,8 @@ void script_voice_job_helpers::run_job(job_manager &state, voice_job &job) {
         const std::scoped_lock lock(state.backend_mutex);
         const bool translation = !job.target_language.empty();
 
-        if (!script_voice_worker_local::prepare_local_bridge(state, job,
-                                                             cancelled)) {
+        if (!detail::script_voice_worker::prepare_local_bridge(state, job,
+                                                               cancelled)) {
             return;
         }
 
@@ -255,7 +229,7 @@ void script_voice_job_helpers::run_job(job_manager &state, voice_job &job) {
 
         std::string speech = job.text;
 
-        if (translation && !script_voice_worker_local::translate_speech(
+        if (translation && !detail::script_voice_worker::translate_speech(
                                state, job, cancelled, speech)) {
             return;
         }
@@ -266,14 +240,14 @@ void script_voice_job_helpers::run_job(job_manager &state, voice_job &job) {
         std::vector<std::int16_t> pcm;
         int sample_rate = 0;
 
-        if (!script_voice_worker_local::synthesize_online(
+        if (!detail::script_voice_worker::synthesize_online(
                 state, job, speech, cancelled, pcm, sample_rate)) {
             return;
         }
 
         job.spoken_text = std::move(speech);
         script_voice::script_voice_job_helpers::set_phase(state, phase::Encode);
-        script_voice_worker_local::encode_speech(job, pcm, sample_rate);
+        detail::script_voice_worker::encode_speech(job, pcm, sample_rate);
     } catch (const std::exception &error) {
         engine::core::log_error(engine::i18n::key::logVoiceGenerateFailed,
                                 error.what());

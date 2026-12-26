@@ -7,7 +7,11 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/ui/map_links.h"
 
+#include "test_map_links_internal_types.h"
+
 namespace {
+using namespace manotete::tests::detail;
+
 using namespace manotete::game::ui;
 using manotete::game::data::floor_height;
 using manotete::game::data::map;
@@ -16,15 +20,6 @@ constexpr float origin_x = 100.0F;
 constexpr float origin_y = 100.0F;
 constexpr float row_width = 120.0F;
 constexpr float row_height = 80.0F;
-
-/// Where a fixture card sits on the map canvas. Bundled so two coordinates
-/// cannot trade places at a call.
-struct card_place {
-    float x = 0.0F;
-    float y = 0.0F;
-    float width = 160.0F;
-    float height = 96.0F;
-};
 
 link_card card_at(const card_place &place, bool ghost = false) {
     return {

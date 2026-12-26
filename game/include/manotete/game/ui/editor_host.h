@@ -11,6 +11,7 @@
 #include "manotete/game/ui/character_edit_presets.h"
 #include "manotete/game/ui/character_edit_presets_modal_internal.h"
 #include "manotete/game/ui/character_edit_presets_shared.h"
+#include "manotete/game/ui/editor_host_types.h"
 #include "manotete/game/ui/map_edit_actions.h"
 #include "manotete/game/ui/map_edit_canvas.h"
 #include "manotete/game/ui/map_edit_meta.h"
@@ -19,12 +20,6 @@
 #include "manotete/game/ui/stage_sprite_layout.h"
 
 namespace manotete::game::ui {
-/// Horizontal extent and vertical offset of the scene editor's form rows.
-struct scene_field_geometry {
-    float content_w = 0.0F;
-    float origin = 0.0F;
-};
-
 /// UI behaviour for this screen domain, driven through its game owner.
 class editor_host {
   public:

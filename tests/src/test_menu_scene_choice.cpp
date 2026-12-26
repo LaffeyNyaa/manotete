@@ -10,7 +10,11 @@
 #include "manotete/game/play/room.h"
 #include "manotete/game/ui/menu_scene_choice.h"
 
+#include "test_menu_scene_choice_internal_types.h"
+
 namespace {
+using namespace manotete::tests::detail;
+
 using manotete::game::play::player;
 using manotete::game::play::room;
 using manotete::game::ui::choose_scene;
@@ -20,13 +24,6 @@ room make_room(int scenes) {
     state.map.scenes.resize(static_cast<std::size_t>(scenes));
     return state;
 }
-
-/// A fixture player: its id and the scene it stands in, bundled so neither of
-/// the two ints can land in the other's slot.
-struct member_scene {
-    std::uint32_t id = 0;
-    int scene = 0;
-};
 
 void add_player(room &state, const member_scene &seed) {
     player member;

@@ -2,24 +2,13 @@
 #define MANOTETE_GAME_UI_NEW_GAME_ROLES_H
 
 #include <cstddef>
-#include <optional>
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/game/core/game.h"
+#include "manotete/game/ui/new_game_roles_types.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-/// Boxes and metrics shared by the role list modal's rows and footer passes.
-struct role_modal_boxes {
-    engine::ui::rect content;
-    engine::ui::rect list_view;
-    float rows_top = 0.0F;
-    float rows_height = 0.0F;
-    float footer_top = 0.0F;
-    float name_width = 0.0F;
-    float list_width = 0.0F;
-};
-
 struct new_game_roles_helpers {
     /// Starts fading out the role add dialog; its state is released once the
     /// fade ends.

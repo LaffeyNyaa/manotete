@@ -7,14 +7,9 @@
 #include <string_view>
 #include <vector>
 
-namespace manotete::engine::platform {
-/// One directory entry the migration moves out of the nested pre-0.3.3 layout.
-struct migration_entry {
-    std::string name;
-    std::string source;
-    std::string destination;
-};
+#include "manotete/engine/platform/pref_migration_types.h"
 
+namespace manotete::engine::platform {
 /// The sibling `destination` moves aside to when it is already occupied, so
 /// the nested entry with the same name can never overwrite anything.
 std::string migration_backup_name(std::string_view destination);

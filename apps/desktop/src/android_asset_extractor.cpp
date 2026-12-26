@@ -15,15 +15,13 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::apps {
-namespace {
-/// The asset root plus the listed file name to extract.
-struct asset_name {
-    std::string_view base;
-    std::string_view name;
-};
-} // namespace
-
 struct android_asset_extractor::impl {
+    /// The asset root plus the listed file name to extract.
+    struct asset_name {
+        std::string_view base;
+        std::string_view name;
+    };
+
     std::string base;
     std::string version;
 

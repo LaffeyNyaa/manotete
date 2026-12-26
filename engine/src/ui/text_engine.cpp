@@ -27,9 +27,9 @@ using text_detail::text_layout;
 /// Em of slack added above and below a line that may be skipped whole, because
 /// a glyph bitmap can stick out of its line box.
 constexpr float line_band_slack = 2.0F;
+} // namespace
 
-/// TU-local drawing helpers for one baked text line.
-struct paint_line_helpers {
+struct text_engine::impl {
     /// Paints one line of glyphs into a draw list, baking missing glyphs on
     /// demand.
     /// @param out Draw list receiving glyph quads.
@@ -92,10 +92,7 @@ struct paint_line_helpers {
             cursor += decoded.length;
         }
     }
-};
-} // namespace
 
-struct text_engine::impl {
     explicit impl(gpu::renderer &target)
         : state(
               text_detail::text_engine_state::make_text_engine_state(target)) {}
@@ -210,9 +207,9 @@ float text_engine::draw(draw_list &out, std::string_view text, const rect &box,
 
         const float baseline = pen_y + line_ascent;
 
-        paint_line_helpers::paint_line(
-            out, state, face, size, box, style, revealing, clip_area, line,
-            built->line_widths.at(index), revealed, baseline);
+        impl::paint_line(out, state, face, size, box, style, revealing,
+                         clip_area, line, built->line_widths.at(index),
+                         revealed, baseline);
 
         pen_y += line_step;
     }

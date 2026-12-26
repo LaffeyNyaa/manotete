@@ -19,9 +19,12 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/script/package_parts.h"
 
+#include "package_tree.h"
+
 namespace manotete::game::script {
 namespace {
 namespace fs = std::filesystem;
+using detail::package_tree;
 using engine::platform::file::file_io;
 
 bool ensure_parent(const std::string &file_path) {
@@ -32,38 +35,6 @@ bool ensure_parent(const std::string &file_path) {
 
     return !error;
 }
-
-struct tree_walk {
-    std::string directory;
-    std::string base;
-};
-
-struct package_io {
-    static void collect_tree(const tree_walk &walk,
-                             std::vector<std::string> &out) {
-        for (const std::string &entry :
-             engine::platform::file::file_io::entries(
-                 walk.directory, "*",
-                 engine::platform::file::entry_filter::All)) {
-            const std::string child = engine::platform::file::join(
-                {.directory = walk.directory, .name = entry});
-
-            std::string relative = walk.base;
-
-            if (!relative.empty()) {
-                relative += '/';
-            }
-
-            relative += entry;
-
-            if (engine::platform::file::file_io::is_directory(child)) {
-                collect_tree({.directory = child, .base = relative}, out);
-            } else {
-                out.push_back(std::move(relative));
-            }
-        }
-    }
-};
 } // namespace
 
 package_result fail(std::string_view key) {
@@ -108,7 +79,9 @@ script_package_io::export_script(const data::store &data,
     const std::string script_root = data.path("scripts/" + script.id);
 
     std::vector<std::string> relatives;
-    package_io::collect_tree({.directory = script_root, .base = ""}, relatives);
+
+    package_tree::collect_files({.directory = script_root, .base = ""},
+                                relatives);
 
     bool has_document = false;
     std::vector<engine::platform::archive::entry> entries;

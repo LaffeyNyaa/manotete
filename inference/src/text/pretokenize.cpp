@@ -7,17 +7,12 @@
 
 #include "manotete/inference/text/tokenizer_state.h"
 
+#include "chunk_list.h"
+#include "pretokenize_internal_types.h"
+
 namespace manotete::inference::text {
 namespace {
-struct chunk_list {
-    std::vector<std::uint64_t> starts;
-    std::vector<std::uint64_t> ends;
-
-    void push(std::uint64_t start, std::uint64_t end) {
-        starts.push_back(start);
-        ends.push_back(end);
-    }
-};
+using detail::chunk_list;
 
 std::uint16_t cpt_flags_at(std::span<const std::uint32_t> cpts,
                            std::uint64_t pos) {
@@ -40,13 +35,6 @@ std::uint32_t cpt_at(std::span<const std::uint32_t> cpts, std::uint64_t pos) {
 /// Position plus the values read from it. The scanners test the same code point
 /// repeatedly, so the lookups are taken once per step and passed as one block;
 /// bundling them also keeps an index from being exchanged with a flag word.
-struct qwen2_step {
-    std::span<const std::uint32_t> cpts;
-    std::uint64_t pos = 0;
-    std::uint32_t cpt = 0;
-    std::uint16_t flags = 0;
-};
-
 std::uint16_t qwen2_flags_at(const qwen2_step &step, std::uint64_t at) {
     return cpt_flags_at(step.cpts, at);
 }
@@ -217,14 +205,6 @@ bool is_hy_cjk(std::uint32_t cpt) {
 }
 
 /// Position plus the values read from it, as the qwen2 scanner does.
-struct hy_step {
-    std::span<const std::uint32_t> cpts;
-    std::uint64_t end = 0;
-    std::uint64_t pos = 0;
-    std::uint32_t cpt = 0;
-    std::uint16_t flags = 0;
-};
-
 std::uint16_t hy_flags_at(const hy_step &step, std::uint64_t at) {
     return at < step.end ? unicode_cpt_flags(cpt_at(step.cpts, at)) : 0;
 }
@@ -418,9 +398,9 @@ using hy_match_fn = std::uint64_t (*)(std::span<const std::uint32_t> cpts,
 
 void hy_split_pass(chunk_list &out, std::span<const std::uint32_t> cpts,
                    const chunk_list &in, hy_match_fn match) {
-    for (std::uint64_t r = 0; r < in.starts.size(); r++) {
-        const std::uint64_t region_start = in.starts.at(r);
-        const std::uint64_t region_end = in.ends.at(r);
+    for (std::uint64_t r = 0; r < in.count(); r++) {
+        const std::uint64_t region_start = in.start(r);
+        const std::uint64_t region_end = in.end(r);
         std::uint64_t gap = region_start;
         std::uint64_t pos = region_start;
 
@@ -492,13 +472,12 @@ std::vector<text_window> pretokenize(pre mode, std::string_view text,
         hy_split_pass(chunks, cpt_view, pass3, hy_match_main);
     }
 
-    spans.reserve(chunks.starts.size());
+    spans.reserve(chunks.count());
 
-    for (std::size_t i = 0; i < chunks.starts.size(); i++) {
+    for (std::size_t i = 0; i < chunks.count(); i++) {
         spans.push_back(text_window{
-            .offset = offsets.at(chunks.starts.at(i)),
-            .length =
-                offsets.at(chunks.ends.at(i)) - offsets.at(chunks.starts.at(i)),
+            .offset = offsets.at(chunks.start(i)),
+            .length = offsets.at(chunks.end(i)) - offsets.at(chunks.start(i)),
         });
     }
 

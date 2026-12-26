@@ -11,38 +11,12 @@
 #include <vector>
 
 #include "manotete/engine/core/term.h"
+#include "manotete/engine/online/dashscope_types.h"
 #include "manotete/engine/online/http.h"
 #include "manotete/engine/online/online_providers.h"
 #include "manotete/engine/online/translation.h"
 
 namespace manotete::engine::online {
-/// One enrolled voice known to the voice customization service.
-struct dashscope_voice_entry {
-    std::string voice_id;
-    std::string target_model;
-    std::string status;
-};
-
-/// One speech synthesis request: whose key, which model and voice, the text,
-/// and the two optional overrides. All six are plain strings handed in this
-/// order, so a swapped pair is a well-formed request that synthesizes the wrong
-/// utterance or speaks another character's line.
-struct dashscope_speech {
-    std::string api_key;
-    std::string model;
-    std::string text;
-    std::string voice;
-    std::string language_hint;
-    std::string instruction;
-};
-
-/// What an enrollment writes into the voice list: the model the voice will
-/// speak with, and the prefix that groups a character's voices.
-struct voice_enrollment {
-    std::string target_model;
-    std::string prefix;
-};
-
 inline constexpr std::string_view dashscope_tts_flash_model_id =
     "cosyvoice-v3.5-flash";
 
@@ -79,15 +53,6 @@ inline constexpr std::array<std::string_view, 16> dashscope_tts_language_hints =
     {
         "zh", "en", "fr", "de", "ja", "ko", "ru",  "pt",
         "es", "it", "th", "id", "vi", "ms", "fil", "ar",
-};
-
-/// The stored key paired with the provider it belongs to. Bundling the two is
-/// the point: a reversed pair resolves some other vendor's environment variable
-/// and hands a live key to the wrong service rather than failing. Both members
-/// are only ever compared and copied here, so a sliced view stays correct.
-struct api_key_source {
-    std::string_view provider;
-    std::string_view key;
 };
 
 /// Returns the stored key, falling back to the provider's default environment

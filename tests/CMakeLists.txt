@@ -3,6 +3,8 @@ find_package(Catch2 CONFIG REQUIRED)
 add_executable(
     manotete_tests
     src/main.cpp
+    src/name_source.cpp
+    src/scoped_env.cpp
     src/test_about_document.cpp
     src/test_base64.cpp
     src/test_anim.cpp
@@ -84,6 +86,7 @@ add_executable(
     src/test_stage_layout.cpp
     src/test_stage_sprite_box.cpp
     src/test_task.cpp
+    src/test_stream.cpp
     src/test_temp_dir.cpp
     src/test_text.cpp
     src/test_text_area_fixture.cpp
@@ -113,6 +116,7 @@ target_include_directories(
     manotete_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
                            ${PROJECT_SOURCE_DIR}/inference/include)
 
+manotete_silence_crt_deprecation(src/scoped_env.cpp)
 manotete_silence_crt_deprecation(src/test_online_voice.cpp)
 
 target_link_libraries(manotete_tests PRIVATE manotete_engine manotete_game

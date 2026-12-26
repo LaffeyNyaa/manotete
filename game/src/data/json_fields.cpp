@@ -1,10 +1,13 @@
 #include "manotete/game/data/json_fields.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace manotete::game::data {
 using json = json_field_reader::json;
@@ -153,6 +156,55 @@ bool json_field_reader::read_boolean(const json &object, std::string_view key,
     }
 
     out = value->get<bool>();
+    return true;
+}
+
+bool json_field_reader::read_float_array(const json &object,
+                                         std::string_view key,
+                                         std::array<float, 3> &out) {
+    const auto value = object.find(key);
+
+    if (value == object.end()) {
+        return true;
+    }
+
+    if (!value->is_array() || value->size() < out.size()) {
+        return false;
+    }
+
+    for (std::size_t index = 0; index < out.size(); ++index) {
+        if (!(*value).at(index).is_number()) {
+            return false;
+        }
+
+        out.at(index) = static_cast<float>((*value).at(index).get<double>());
+    }
+
+    return true;
+}
+
+bool json_field_reader::read_int_array(const json &object, std::string_view key,
+                                       std::vector<int> &out) {
+    const auto value = object.find(key);
+
+    if (value == object.end()) {
+        return true;
+    }
+
+    if (!value->is_array()) {
+        return false;
+    }
+
+    out.reserve(value->size());
+
+    for (const json &item : *value) {
+        if (!item.is_number_integer()) {
+            return false;
+        }
+
+        out.push_back(json_field_reader::clamped_int(item));
+    }
+
     return true;
 }
 

@@ -17,6 +17,7 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
+#include "manotete/game/ui/screen_types.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::core {
@@ -43,37 +44,11 @@ rect page_area(const frame &frame);
 /// The page area below the header row, with `gap` between the two.
 rect page_body(const frame &frame, float gap);
 
-/// The fixed areas of a page panel: the panel fill, the stroke inset a
-/// scrolling region inside it draws in, and the padding inset the content
-/// lays out in.
-struct page_boxes {
-    rect panel;
-    rect scroll;
-    rect content;
-};
-
-/// Lays out the page body as one inset panel. The gap below the header and the
-/// content padding travel as a struct, so the two distances cannot trade
-/// places at a call site.
-struct page_insets {
-    float gap = 0.0F;
-    float padding = 0.0F;
-};
-
 page_boxes page_panel_boxes(const frame &frame, const page_insets &insets);
 
 /// The box of a right-aligned header action of `width`, kept clear of the frame
 /// rate readout in the corner.
 rect header_action_box(const frame &frame, float width);
-
-/// The font size, box height and text padding of a button. Bundled because the
-/// three numbers are all plain scalars that a positional call could hand over
-/// in the wrong slots; height is ignored when only a width is measured.
-struct button_metrics {
-    int size = engine::ui::theme::body_size;
-    float padding = 12.0F;
-    float height = 36.0F;
-};
 
 /// The width a button needs for `label`, with the metrics' padding between the
 /// text and the border on each side; the script editor passes its narrower
@@ -88,16 +63,6 @@ rect button_box(const frame &frame, engine::ui::point at,
 /// field row, so block rows nudge the caption box down while flex rows do
 /// not.
 inline constexpr float field_caption_shift = 2.0F;
-
-/// An uploaded asset texture together with the size of its image.
-struct image {
-    engine::gpu::texture_id texture = engine::gpu::texture_none;
-    int width = 0;
-    int height = 0;
-
-    /// Width over height of the image; 1 when it has not decoded yet.
-    [[nodiscard]] float aspect() const;
-};
 
 /// The text of a fixed char buffer up to its null terminator. The span is the
 /// bounded read of a widget's own storage, so a caller can never pair a pointer

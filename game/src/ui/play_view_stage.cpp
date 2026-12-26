@@ -28,73 +28,19 @@
 #include "manotete/game/ui/stage_sprite_layout.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui {
-namespace {
-struct play_view_local {
-    static void draw_snapshot(core::game &game, frame &frame,
-                              const play_stage_snapshot &snapshot,
-                              float opacity);
-};
-} // namespace
+#include "play_snapshot_painter.h"
 
+namespace manotete::game::ui {
 namespace {
 using engine::core::anim;
 using engine::gpu::texture_id;
 using engine::gpu::texture_none;
-using engine::ui::image_style;
 using play::stage_motion::scene_fade_seconds;
 using play::stage_motion::sprite_minimum_opacity;
-constexpr color sprite_tint{.r = 255, .g = 255, .b = 255, .a = 255};
 
 /// An actor below this opacity has not appeared yet, so it snaps to its place
 /// instead of sliding from wherever the previous line left it.
 constexpr float script_actor_snap_opacity = 0.05F;
-
-/// Frame-drawing and state-mutating helpers for the play view stage module.
-struct play_view_stage_local {
-    static void draw_sprite(frame &frame, const stage_image &image,
-                            const sprite_paint &paint, bool humanoid);
-};
-
-void play_view_stage_local::draw_sprite(frame &frame, const stage_image &image,
-                                        const sprite_paint &paint,
-                                        bool humanoid) {
-    const rect box = stage_sprite_box(
-        frame.metrics().viewport(),
-        {.center_x = paint.center_x, .aspect = image.width / image.height},
-        humanoid);
-
-    image_style style;
-    style.tint = sprite_tint.scaled_alpha(paint.opacity);
-    style.cover = false;
-
-    frame.surfaces().draw().image(image.texture, box, style, 0.0F);
-}
-
-void play_view_local::draw_snapshot(core::game &game, frame &frame,
-                                    const play_stage_snapshot &snapshot,
-                                    float opacity) {
-    frame.surfaces().draw().fill(frame.metrics().viewport(), play_stage_fill);
-
-    stage_image background;
-
-    if (game.editors_ui().resolve_stage_image(snapshot.background,
-                                              background)) {
-        stage_sprite_layout_helpers::draw_stage_background(
-            &frame.surfaces().draw(), frame.metrics().viewport(), background);
-    }
-
-    for (const play_sprite_snapshot &sprite : snapshot.sprites) {
-        stage_image image;
-
-        if (game.editors_ui().resolve_stage_image(sprite.path, image)) {
-            play_view_stage_local::draw_sprite(
-                frame, image,
-                {.center_x = sprite.x, .opacity = sprite.alpha * opacity},
-                sprite.humanoid);
-        }
-    }
-}
 } // namespace
 
 void play_view::draw_background(core::game &game, frame &frame,
@@ -380,8 +326,9 @@ void play_view::draw_play_stage(core::game &game, frame &frame) {
     }
 
     if (state.transition().phase == play_scene_fade::In) {
-        play_view_local::draw_snapshot(game, frame, state.transition().outgoing,
-                                       1.0F - state.transition().alpha);
+        detail::play_snapshot_painter::draw(game, frame,
+                                            state.transition().outgoing,
+                                            1.0F - state.transition().alpha);
 
         state.transition().alpha += frame.metrics().dt() / scene_fade_seconds;
 

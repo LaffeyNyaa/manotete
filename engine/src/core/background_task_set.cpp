@@ -13,15 +13,13 @@
 #include "manotete/engine/i18n/locale.h"
 
 namespace manotete::engine::core {
-namespace {
-/// Publishes that a job returned, so a later reap can join its thread without
-/// blocking on a job still running.
-struct worker_mark {
-    std::atomic<bool> finished{false};
-};
-} // namespace
-
 struct background_task_set::impl {
+    /// Publishes that a job returned, so a later reap can join its thread
+    /// without blocking on a job still running.
+    struct worker_mark {
+        std::atomic<bool> finished{false};
+    };
+
     struct entry {
         std::thread thread;
         std::shared_ptr<worker_mark> mark;
@@ -40,7 +38,7 @@ bool background_task_set::start(job work) {
         return false;
     }
 
-    auto mark = std::make_shared<worker_mark>();
+    auto mark = std::make_shared<impl::worker_mark>();
 
     const std::scoped_lock lock(impl_->guard);
 

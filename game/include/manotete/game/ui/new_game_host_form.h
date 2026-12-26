@@ -8,35 +8,11 @@
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/game/core/game.h"
+#include "manotete/game/ui/new_game_host_form_types.h"
 #include "manotete/game/ui/new_game_online.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-/// The three texts of one voice row, kept together so a call site cannot mix a
-/// row's label with its button captions.
-struct voice_row_texts {
-    std::string_view label;
-    std::string_view online;
-    std::string_view config;
-};
-
-/// The widget ids of one voice row, bundled for the same reason as its texts.
-struct voice_row_widgets {
-    engine::ui::widget_id main_id;
-    engine::ui::widget_id online_id;
-    engine::ui::widget_id config_id;
-};
-
-/// The checkbox states of one voice row; bundled because five adjacent bools
-/// would pass silently in the wrong order.
-struct voice_row_flags {
-    bool checked = false;
-    bool online_checked = false;
-    bool online_enabled = false;
-    bool config_enabled = false;
-    bool primary_enabled = false;
-};
-
 class new_game_host_form {
   public:
     new_game_host_form();

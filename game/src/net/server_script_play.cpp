@@ -20,6 +20,8 @@
 #include "manotete/game/net/server_internal.h"
 #include "manotete/game/play/music.h"
 
+#include "playback_speaker_list.h"
+
 namespace manotete::game::net {
 namespace {
 constexpr std::uint64_t script_line_gap_ms = 700;
@@ -45,25 +47,6 @@ const data::map *script_map(const data::store &store,
     }
 
     return nullptr;
-}
-
-play::character runtime_speaker(const data::store &store,
-                                const data::character &source) {
-    play::character character;
-
-    character.id = source.id;
-    character.name = source.name;
-    character.color = source.color;
-    character.gender = source.gender;
-    character.humanoid = source.humanoid;
-    character.speech_language = source.speech_language;
-    character.terms = source.terms;
-    character.voice_rel = source.voice;
-    character.voice = store.path(source.voice);
-    character.fish_audio_voice = source.fish_audio_voice;
-    character.loaded = true;
-
-    return character;
 }
 
 using character_cast =
@@ -135,22 +118,6 @@ bool scene_echo(const data::map *bound_map, std::optional<int> map_scene) {
     return bound_map->scenes.at(static_cast<std::size_t>(*map_scene))
         .indoor_echo;
 }
-
-struct server_script_play_io {
-    static std::uint32_t
-    playback_speaker(std::vector<play::character> &speakers,
-                     const data::store &store, const data::character &source) {
-        for (std::size_t index = 0; index < speakers.size(); ++index) {
-            if (speakers.at(index).id == source.id) {
-                return static_cast<std::uint32_t>(index);
-            }
-        }
-
-        speakers.push_back(runtime_speaker(store, source));
-
-        return static_cast<std::uint32_t>(speakers.size() - 1);
-    }
-};
 } // namespace
 
 std::uint32_t
@@ -202,7 +169,7 @@ server_script_line server_state::flatten_line(
         staged.color = speaker->color;
 
         staged.speaker =
-            server_script_play_io::playback_speaker(speakers, store, *speaker);
+            detail::playback_speaker_list::index_of(speakers, store, *speaker);
 
         staged.has_speaker = true;
     }

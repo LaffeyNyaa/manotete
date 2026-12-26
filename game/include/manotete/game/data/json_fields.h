@@ -1,9 +1,11 @@
 #ifndef MANOTETE_GAME_DATA_JSON_FIELDS_H
 #define MANOTETE_GAME_DATA_JSON_FIELDS_H
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <nlohmann/json.hpp>
 
@@ -62,6 +64,30 @@ class json_field_reader {
 
     static bool read_boolean(const json &object, std::string_view key,
                              bool &out);
+
+    /// Reads a stored three-component vector, such as a scene position; a
+    /// missing key leaves `out` untouched and succeeds, a short or non-numeric
+    /// array fails.
+    /// @param object JSON object to inspect.
+    /// @param key Field name to look for.
+    /// @param out Destination, written only when the array is well formed.
+    /// @return True if the key is absent or carries three numbers.
+    /// @throws nlohmann::json::exception, std::bad_alloc on conversion or
+    /// allocation failure.
+    static bool read_float_array(const json &object, std::string_view key,
+                                 std::array<float, 3> &out);
+
+    /// Appends the integer entries of a stored array, such as a scene's
+    /// adjacency; a missing key leaves `out` untouched and succeeds, a
+    /// non-array or a non-integer entry fails.
+    /// @param object JSON object to inspect.
+    /// @param key Field name to look for.
+    /// @param out Destination the entries are appended to.
+    /// @return True if the key is absent or carries only integers.
+    /// @throws nlohmann::json::exception, std::bad_alloc on conversion or
+    /// allocation failure.
+    static bool read_int_array(const json &object, std::string_view key,
+                               std::vector<int> &out);
 
     /// Required-field readers: a missing key is a format error, matching a
     /// manifest that must carry every field.

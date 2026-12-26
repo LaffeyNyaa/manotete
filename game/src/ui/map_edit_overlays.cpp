@@ -27,24 +27,11 @@
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui {
-namespace {
-struct map_edit_overlays_local {
-
-    static void add_scene_from_menu(core::game &game, data::map &target,
-                                    core::map_editor_state &editor);
-
-    static void open_scene_delete(core::game &game,
-                                  core::map_editor_state &editor);
-
-    static bool menu_item(frame &frame, widget_id id, const rect &area,
-                          std::string_view text, float opacity);
-};
-} // namespace
-} // namespace manotete::game::ui
+#include "map_scene_menu.h"
 
 namespace manotete::game::ui {
 namespace {
+using detail::map_scene_menu;
 using engine::i18n::tr;
 using engine::ui::color;
 using engine::ui::corners;
@@ -71,69 +58,6 @@ const color floor_face = rgb(0x0B0B10);
 const color floor_face_press = rgb(0x0D0D12);
 
 constexpr std::string_view glyph_down = "\xE2\x96\xBC";
-
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param id Widget identifier carrying pressed state across frames.
-/// @param area Screen rectangle in logical pixels.
-/// @param text Borrowed UTF-8 text; must outlive the call.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @return True when the operation succeeded; false on refusal or failure.
-bool map_edit_overlays_local::menu_item(frame &frame, widget_id id,
-                                        const rect &area, std::string_view text,
-                                        float opacity) {
-    engine::ui::button_style style;
-    style.alpha = opacity;
-    return frame.buttons().button(id, area, text, style);
-}
-
-/// Appends a scene at the spot the menu was opened on, adopting it as the
-/// spawn while the map still has none.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param target Destination selected by the current layout or request.
-/// @param editor Editor state owning the current selection.
-/// @throws std::bad_alloc when allocating state or buffers.
-void map_edit_overlays_local::add_scene_from_menu(
-    core::game &game, data::map &target, core::map_editor_state &editor) {
-    const int index =
-        target.scene_add(std::string{tr(engine::i18n::key::sceneNew)},
-                         {
-                             .position =
-                                 {
-                                     editor.context_world_x,
-                                     editor.floor_y.value_or(0.0F),
-                                     editor.context_world_z,
-                                 },
-                             .yaw = 0.0F,
-                         });
-
-    if (index >= 0) {
-        std::ignore = game.data()->map_save(target);
-
-        if (!target.spawn_scene.has_value()) {
-            target.spawn_scene = index;
-            std::ignore = game.data()->map_save(target);
-        }
-    }
-
-    editor.context_menu_open = false;
-}
-
-/// Hands the scene deletion over to the shared confirmation dialog.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param editor Editor state owning the current selection.
-void map_edit_overlays_local::open_scene_delete(
-    core::game &game, core::map_editor_state &editor) {
-    if (!editor.context_scene_index) {
-        return;
-    }
-
-    game.delete_confirm_open() = true;
-    game.delete_type() = core::delete_kind::Scene;
-
-    game.delete_index() = static_cast<std::size_t>(*editor.context_scene_index);
-
-    editor.context_menu_open = false;
-}
 } // namespace
 
 void map_edit_actions_helpers::draw_floor_dropdown(
@@ -345,17 +269,16 @@ void ui::editor_host::draw_context_menu(frame &frame,
             engine::ui::uniform_corners(engine::ui::theme::control_radius),
             engine::ui::theme::stroke);
 
-        if (map_edit_overlays_local::menu_item(
-                frame, widget_key("menu-new-scene"), new_item,
-                tr(engine::i18n::key::mapNewScene), opacity)) {
-            map_edit_overlays_local::add_scene_from_menu(game, *target, editor);
+        if (map_scene_menu::item(frame, widget_key("menu-new-scene"), new_item,
+                                 tr(engine::i18n::key::mapNewScene), opacity)) {
+            map_scene_menu::add_scene(game, *target, editor);
         }
 
         if (has_delete &&
-            map_edit_overlays_local::menu_item(
+            map_scene_menu::item(
                 frame, widget_key("menu-delete-scene"), delete_item,
                 tr(engine::i18n::key::mapDeleteScene), opacity)) {
-            map_edit_overlays_local::open_scene_delete(game, editor);
+            map_scene_menu::open_scene_delete(game, editor);
         }
     });
 }

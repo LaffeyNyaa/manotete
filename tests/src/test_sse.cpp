@@ -6,7 +6,11 @@
 
 #include "manotete/engine/online/sse.h"
 
+#include "test_sse_internal_types.h"
+
 namespace {
+using namespace manotete::tests::detail;
+
 using manotete::engine::online::sse_decoder;
 using manotete::engine::online::sse_event;
 
@@ -27,13 +31,6 @@ std::vector<sse_event> feed_byte_by_byte(sse_decoder &decoder,
 
     return events;
 }
-
-/// One SSE frame and the payload expected back. Bundled because two adjacent
-/// string_views could trade places at a call without any type error.
-struct feed_case {
-    std::string_view bytes;
-    std::string_view data;
-};
 
 void check_one(sse_decoder &decoder, const feed_case &expect,
                std::string_view event = {}) {

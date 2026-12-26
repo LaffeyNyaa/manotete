@@ -107,14 +107,6 @@ class recorder {
 /// Prunes the recordings root to the count and size limits, always keeping the
 /// newest recording and never removing `keep_directory`. Runs on a worker.
 void prune_recordings(const std::string &root, std::string_view keep_directory);
-
-/// Recovers unfinished recordings left by a previous run.
-class recorder_ops {
-  public:
-    /// Finalizes recordings left behind by a crashed session, before the
-    /// library is first shown. Runs on a worker.
-    static void recover_recordings(const std::string &root);
-};
 } // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_RECORDER_H

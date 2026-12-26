@@ -10,17 +10,9 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
 
+#include "server_handlers_internal_types.h"
+
 namespace manotete::game::net {
-namespace {
-/// An older hello ends after the protocol number, so a short packet is read
-/// only as far as the version and never as the newer layout.
-struct legacy_hello_version {
-    std::uint32_t version;
-};
-
-static_assert(sizeof(legacy_hello_version) == 4);
-} // namespace
-
 void server_state::handle_query(server_peer &peer, const message_query &query) {
     if (peer.hello || peer.disconnect_at != 0) {
         return;

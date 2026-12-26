@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <iterator>
-#include <memory>
 #include <string_view>
 
 #include "manotete/engine/ui/frame.h"
@@ -11,86 +10,13 @@
 #include "manotete/game/ui/online_config_fields.h"
 #include "manotete/game/ui/online_dialog_shared.h"
 
+#include "online_modal_fade.h"
+
 namespace manotete::game::ui {
 namespace {
 using engine::ui::frame;
 
 namespace fields = online_config_fields;
-
-constexpr float fade_speed = 8.0F;
-
-/// Advances the fade of one modal towards what its open and closing flags ask
-/// for.
-struct online_api_dialog_local {
-    static void advance(frame &frame, online_config_modal &modal);
-    static void advance(frame &frame, online_voices_modal &modal);
-    static void release(online_config_modal &modal);
-    static void cancel_jobs(online_voices_modal &modal);
-    static void release(online_voices_modal &modal);
-};
-
-void online_api_dialog_local::advance(frame &frame,
-                                      online_config_modal &modal) {
-    frame.approach(modal.fade,
-                   engine::ui::glide{
-                       .target = modal.closing || !modal.open ? 0.0F : 1.0F,
-                       .speed = fade_speed,
-                   });
-}
-
-void online_api_dialog_local::advance(frame &frame,
-                                      online_voices_modal &modal) {
-    frame.approach(modal.fade,
-                   engine::ui::glide{
-                       .target = modal.closing || !modal.open ? 0.0F : 1.0F,
-                       .speed = fade_speed,
-                   });
-
-    frame.approach(modal.confirm_fade,
-                   engine::ui::glide{
-                       .target = modal.confirm_open ? 1.0F : 0.0F,
-                       .speed = fade_speed,
-                   });
-}
-
-/// Releases the state a configuration modal held once its fade out ended;
-/// since only this function clears `open`, a finished fade out is detected by
-/// `closing` alone.
-/// @param modal Modal state whose fade and result are advanced.
-void online_api_dialog_local::release(online_config_modal &modal) {
-    modal.open = false;
-    modal.closing = false;
-    modal.fade = 0.0F;
-    modal.provider_open = false;
-    modal.model_open = false;
-    modal.focus_request = false;
-}
-
-/// Marks every queued operation unwanted, so a result that outlives its list
-/// never applies to a later opening.
-/// @param modal Modal state whose fade and result are advanced.
-void online_api_dialog_local::cancel_jobs(online_voices_modal &modal) {
-    for (std::unique_ptr<online_voice_job> &job : modal.jobs) {
-        job->wanted = false;
-    }
-}
-
-/// Releases the state a cloned voice modal held once its fade out ended;
-/// since only this function clears `open`, a finished fade out is detected by
-/// `closing` alone.
-/// @param modal Modal state whose fade and result are advanced.
-void online_api_dialog_local::release(online_voices_modal &modal) {
-    online_api_dialog_local::cancel_jobs(modal);
-
-    modal.open = false;
-    modal.closing = false;
-    modal.fade = 0.0F;
-    modal.confirm_open = false;
-    modal.confirm_fade = 0.0F;
-    modal.api_key.clear();
-    modal.ids.clear();
-    modal.jobs.clear();
-}
 } // namespace
 
 online_config_modal &
@@ -158,7 +84,7 @@ void online_dialog_shared_helpers::begin_close(online_voices_modal &modal) {
 
     modal.closing = true;
     modal.confirm_open = false;
-    online_api_dialog_local::cancel_jobs(modal);
+    detail::online_modal_fade::cancel_jobs(modal);
 }
 
 void online_dialog_shared_helpers::begin_close_config(
@@ -283,10 +209,10 @@ bool online_api_dialog::is_open(const online_api_state &state) {
 void online_api_dialog::online_api_dialog_helpers::cancel(
     online_api_state &state) {
     for (online_config_modal *modal : {&state.tts, &state.mt, &state.bots}) {
-        online_api_dialog_local::release(*modal);
+        detail::online_modal_fade::release(*modal);
     }
 
-    online_api_dialog_local::release(state.voices);
+    detail::online_modal_fade::release(state.voices);
 }
 
 bool online_api_dialog::online_switch_enabled(const core::game &game,
@@ -340,17 +266,17 @@ void ui::lobby_host::draw(online_api_state &state,
         state.voices.open && !state.voices.closing);
 
     for (online_config_modal *modal : {&state.tts, &state.mt, &state.bots}) {
-        online_api_dialog_local::advance(frame, *modal);
+        detail::online_modal_fade::advance(frame, *modal);
 
         if (modal->fade <= 0.0F && modal->closing) {
-            online_api_dialog_local::release(*modal);
+            detail::online_modal_fade::release(*modal);
         }
     }
 
-    online_api_dialog_local::advance(frame, state.voices);
+    detail::online_modal_fade::advance(frame, state.voices);
 
     if (state.voices.fade <= 0.0F && state.voices.closing) {
-        online_api_dialog_local::release(state.voices);
+        detail::online_modal_fade::release(state.voices);
     }
 
     if (state.tts.open) {

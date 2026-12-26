@@ -1,8 +1,6 @@
 #ifndef MANOTETE_INFERENCE_GPU_DXGI_COMMON_H
 #define MANOTETE_INFERENCE_GPU_DXGI_COMMON_H
 
-#include <cstdint>
-
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -12,16 +10,10 @@
 #include <windows.h>
 #endif
 
+#include "manotete/inference/gpu/dxgi_common_types.h"
+
 namespace manotete::inference::gpu {
 #ifdef _WIN32
-/// The DXGI interfaces this module resolves by IID.
-enum class dxgi_interface : std::uint8_t {
-    Device,
-    Adapter1,
-    Factory1,
-    Adapter3,
-};
-
 /// Resolves DXGI interfaces and locates the best dedicated adapter.
 class dxgi_adapter {
   public:

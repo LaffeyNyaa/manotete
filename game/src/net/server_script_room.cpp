@@ -38,36 +38,14 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
 
+#include "snapshot_job_runner.h"
+
 namespace manotete::game::net {
 namespace {
 constexpr std::string_view snapshot_offer_prefix = "room-scripts/snapshots/";
 constexpr std::string_view script_catalog_root = "room-scripts/";
 constexpr std::string_view snapshot_archive_suffix = ".zip";
 constexpr std::uint64_t snapshot_timeout_ms = 60000;
-
-struct server_script_room_io {
-    static void run_snapshot_submission(
-        server_state *room, const script_snapshot_job &job,
-        const std::shared_ptr<script_snapshot_result> &result) {
-        try {
-            *result = server_detail::run_snapshot_job(job);
-        } catch (...) {
-            *result = script_snapshot_result{};
-            result->name = job.name;
-            result->generation = job.generation;
-            result->uploader = job.uploader;
-            result->reason = script_error::StorageFailed;
-        }
-
-        try {
-            const std::scoped_lock lock(room->script_snapshot_mutex());
-            room->script_snapshot_done().push_back(std::move(*result));
-        } catch (...) {
-            [[maybe_unused]] const std::exception_ptr ignored =
-                std::current_exception();
-        }
-    }
-};
 } // namespace
 
 server_script *server_state::find_script(std::string_view name) {
@@ -307,8 +285,7 @@ bool server_state::submit_snapshot_job(server_script &entry,
     const bool submitted = owner()->context().hashes->submit({
         .work =
             [room, job, result] {
-                server_script_room_io::run_snapshot_submission(room, job,
-                                                               result);
+                detail::snapshot_job_runner::run(room, job, result);
             },
         .discard = {},
     });

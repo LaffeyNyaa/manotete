@@ -34,9 +34,10 @@ int yuv420_aligned_dimension(int value);
 /// Bytes needed for one raw frame stored with the layout's own luma row stride
 /// and slice height: the chroma planes start at `stride * slice_height`, NV12
 /// steps its interleaved rows by `stride`, and I420 steps half-stride planes.
-/// The chroma plane is rounded up to whole rows, so the answer stays a size a
-/// caller can actually allocate even for a layout too short to subsample; a
-/// negative count reads as zero rather than wrapping through the cast.
+/// The chroma plane is rounded up to whole rows and whole samples, so the
+/// answer stays a size a caller can actually allocate even for a layout too
+/// short or too narrow to subsample; a negative count reads as zero rather
+/// than wrapping through the cast.
 std::size_t yuv420_layout_bytes(const yuv420_layout &layout, bool semi_planar);
 
 /// Converts tightly packed top-left RGBA8 rows into an 8-bit 4:2:0 frame in
@@ -44,6 +45,14 @@ std::size_t yuv420_layout_bytes(const yuv420_layout &layout, bool semi_planar);
 /// follows `layout`: luma rows step by its stride, chroma starts at
 /// `stride * slice_height`, and any alignment padding stays untouched;
 /// `semi_planar` selects NV12 (interleaved U then V) instead of I420.
+/// @param destination Buffer at least `yuv420_layout_bytes(layout,
+/// semi_planar)` bytes long.
+/// @param rgba Tightly packed RGBA8 rows, `width * height` pixels.
+/// @param layout Frame size together with the stride and slice height the
+/// codec configured.
+/// @param semi_planar Whether to write NV12 instead of I420.
+/// @throws std::bad_alloc When libyuv cannot allocate the temporary chroma row
+/// its semi-planar interleave needs.
 void convert_rgba_to_yuv420(core::byte_span destination,
                             core::const_byte_span rgba,
                             const yuv420_layout &layout, bool semi_planar);

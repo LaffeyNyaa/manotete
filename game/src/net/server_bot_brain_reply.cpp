@@ -19,10 +19,14 @@
 #include "manotete/game/net/bot_brain.h"
 #include "manotete/game/net/protocol_core.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_call.h"
 #include "manotete/game/net/server_bots_context.h"
 #include "manotete/game/net/server_bots_internal.h"
+
+#include "bot_item_outcome.h"
+#include "bot_reply_transcript.h"
 
 namespace manotete::game::net {
 namespace {
@@ -248,346 +252,6 @@ void bot_log_call_failure(const server_bot &bot, std::string_view error) {
         engine::i18n::format(engine::i18n::key::logBotsCallFailed,
                              bot.character_name.c_str(), detail.c_str()));
 }
-
-/// One presence an item action may name as its receiver, paired with the id
-/// that presence resolves to so a name can never travel without its owner.
-struct bot_item_target {
-    std::string_view name;
-    std::uint32_t id = 0;
-};
-
-/// The item half of a bot reply: the tools resolve and execute against the
-/// room's authoritative item state, then rewrite the placeholder feedback the
-/// brain appended into the outcome the model and the admin window read.
-struct bot_item_call_io {
-    static void set_outcome(bot_action &action, const bot_item_call &call,
-                            bot_tool_result_kind kind, std::string text,
-                            std::string param, std::string target) {
-        if (call.result_index >= action.results.size() ||
-            call.result_index >= action.result_kinds.size()) {
-            return;
-        }
-
-        action.results.at(call.result_index) = std::move(text);
-        action.result_kinds.at(call.result_index) = kind;
-
-        if (call.result_index < action.result_params.size()) {
-            action.result_params.at(call.result_index) = std::move(param);
-        }
-
-        if (call.result_index < action.result_targets.size()) {
-            action.result_targets.at(call.result_index) = std::move(target);
-        }
-    }
-
-    /// Turns one refused action into the text the model reads back.
-    static void set_error(bot_action &action, const bot_item_call &call,
-                          item_error error) {
-        switch (error) {
-        case item_error::NotFound:
-            set_outcome(
-                action, call, bot_tool_result_kind::ItemNotFound,
-                "No item has that id. Check the item lists in your current "
-                "situation.",
-                {}, {});
-
-            return;
-
-        case item_error::InvalidLocation:
-            set_outcome(
-                action, call, bot_tool_result_kind::ItemNotHeld,
-                "You do not hold that item. Check the items you hold in your "
-                "current situation.",
-                {}, {});
-
-            return;
-
-        default:
-            set_outcome(action, call, bot_tool_result_kind::ItemFailed,
-                        "The item action could not be completed. Try again.",
-                        {}, {});
-
-            return;
-        }
-    }
-
-    /// The ids of the items lying on `scene`'s floor before a search runs.
-    static std::vector<std::uint32_t>
-    floor_ids(const std::vector<item::definition> &items, std::int32_t scene) {
-        std::vector<std::uint32_t> ids;
-
-        for (const item::definition &entry : items) {
-            if (entry.where.kind == item::location_kind::Scene &&
-                entry.where.scene == scene) {
-                ids.push_back(entry.id);
-            }
-        }
-
-        return ids;
-    }
-
-    static const item::definition *
-    find_definition(const std::vector<item::definition> &items,
-                    std::uint32_t id) {
-        const auto found =
-            std::ranges::find_if(items, [id](const item::definition &entry) {
-                return entry.id == id;
-            });
-
-        return found == items.end() ? nullptr : &*found;
-    }
-
-    /// The item a search picked up: the first floor id that no longer lies on
-    /// the searcher's floor, because the search moved it to the searcher.
-    static const item::definition *
-    found(const std::vector<item::definition> &items,
-          const std::vector<std::uint32_t> &floor_ids, std::int32_t scene) {
-        for (std::uint32_t id : floor_ids) {
-            const item::definition *entry = find_definition(items, id);
-
-            if (entry != nullptr &&
-                (entry->where.kind != item::location_kind::Scene ||
-                 entry->where.scene != scene)) {
-                return entry;
-            }
-        }
-
-        return nullptr;
-    }
-
-    static void set_search_outcome(bot_action &action,
-                                   const bot_item_call &call,
-                                   const item::definition *picked) {
-        if (picked == nullptr) {
-            set_outcome(action, call, bot_tool_result_kind::ItemNothingFound,
-                        "You found nothing.", {}, {});
-
-            return;
-        }
-
-        const std::string label = bot_item_label(*picked);
-
-        set_outcome(action, call, bot_tool_result_kind::ItemFound,
-                    "You found " + label + ".", label, {});
-    }
-
-    /// The same-scene presences one give may name, in the order the room
-    /// resolves them: joined peers, the room's other bots, then unheld unique
-    /// roles.
-    /// @throws std::bad_alloc when collecting the candidates allocates.
-    static std::vector<bot_item_target>
-    targets(const std::vector<server_peer> &peers,
-            const std::vector<server_bot> &bots,
-            const std::vector<server_role> &roles, const server_bot &bot) {
-        std::vector<bot_item_target> candidates;
-
-        for (const server_peer &peer : peers) {
-            const std::string_view name = wire_text(peer.info.character_name);
-
-            if (holds_slot(peer) && peer.ingame && !peer.observer &&
-                peer.info.scene == bot.info.scene && !name.empty()) {
-                candidates.push_back({.name = name, .id = peer.id});
-            }
-        }
-
-        for (const server_bot &other : bots) {
-            if (other.player_id != bot.player_id && bot_in_room(other.status) &&
-                other.info.scene == bot.info.scene &&
-                !other.character_name.empty()) {
-                candidates.push_back(
-                    {.name = other.character_name, .id = other.player_id});
-            }
-        }
-
-        for (const server_role &role : roles) {
-            if (role.unique && role.holder == 0U &&
-                role.info.scene == bot.info.scene && !role.name.empty()) {
-                candidates.push_back(
-                    {.name = role.name, .id = role.virtual_id});
-            }
-        }
-
-        return candidates;
-    }
-
-    /// The receiver one give names: the bot itself when the call folded its own
-    /// name, otherwise the first same-scene presence with that name.
-    /// @throws std::bad_alloc when collecting the candidates allocates.
-    static std::uint32_t resolve_target(const std::vector<server_peer> &peers,
-                                        const std::vector<server_bot> &bots,
-                                        const std::vector<server_role> &roles,
-                                        const server_bot &bot,
-                                        const bot_item_call &call,
-                                        std::string &target_name) {
-        const std::string folded = data::name_folded(call.target);
-
-        if (folded.empty()) {
-            return 0U;
-        }
-
-        if (folded == data::name_folded(bot.character_name)) {
-            return bot.player_id;
-        }
-
-        const std::vector<bot_item_target> candidates =
-            targets(peers, bots, roles, bot);
-
-        for (const bot_item_target &candidate : candidates) {
-            if (data::name_folded(candidate.name) == folded) {
-                target_name.assign(candidate.name);
-                return candidate.id;
-            }
-        }
-
-        return 0U;
-    }
-
-    /// Writes the refusal for a give whose receiver is the bot itself or nobody
-    /// present.
-    /// @return True when the give may run.
-    static bool give_target_ready(bot_action &action, const bot_item_call &call,
-                                  std::uint32_t self_id,
-                                  std::uint32_t target_id) {
-        if (target_id == self_id) {
-            set_outcome(action, call, bot_tool_result_kind::ItemTargetSelf,
-                        "You cannot give an item to yourself.", {}, {});
-
-            return false;
-        }
-
-        if (target_id == 0U) {
-            set_outcome(
-                action, call, bot_tool_result_kind::ItemTargetNotFound,
-                "No one in this scene has that character name. Check the "
-                "present characters in your current situation.",
-                {}, {});
-
-            return false;
-        }
-
-        return true;
-    }
-
-    /// Writes the outcome of a successful targeted action; a give also names
-    /// the receiver in the text the model reads back.
-    static void set_action_outcome(bot_action &action,
-                                   const bot_item_call &call,
-                                   const item::definition *entry,
-                                   std::string_view target_name) {
-        const std::string label =
-            entry != nullptr ? bot_item_label(*entry) : std::string{};
-
-        if (call.kind == item::action_kind::Show) {
-            set_outcome(action, call, bot_tool_result_kind::ItemShown,
-                        "You showed " + label + ".", label, {});
-
-            return;
-        }
-
-        if (call.kind == item::action_kind::Give) {
-            std::string text{"You gave "};
-            text += label;
-            text += " to ";
-            text += target_name;
-            text += '.';
-
-            set_outcome(action, call, bot_tool_result_kind::ItemGiven,
-                        std::move(text), label, std::string(target_name));
-
-            return;
-        }
-
-        set_outcome(action, call, bot_tool_result_kind::ItemDropped,
-                    "You dropped " + label + " here.", label, {});
-    }
-};
-
-struct server_bot_brain_reply_io {
-    static void bot_record_usage(server_bot &bot,
-                                 const engine::online::chat_usage &usage) {
-        bot.context_tokens =
-            usage.prompt_tokens != 0 ? usage.prompt_tokens : usage.total_tokens;
-
-        bot.cache_permille =
-            usage.has_cached_tokens
-                ? static_cast<std::uint32_t>(
-                      static_cast<std::uint64_t>(usage.cached_tokens) * 1000U /
-                      std::max<std::uint32_t>(usage.prompt_tokens, 1U))
-                : 0U;
-    }
-
-    static void bot_release_call_result(bot_call_result &result) {
-        std::string{}.swap(result.result.content);
-        std::string{}.swap(result.result.reasoning);
-        std::string{}.swap(result.result.finish_reason);
-
-        std::vector<engine::online::chat_tool_call>{}.swap(
-            result.result.tool_calls);
-
-        std::string{}.swap(result.error);
-    }
-
-    static std::size_t bot_open_reply(server_bot &bot,
-                                      const bot_call_result &result,
-                                      std::string_view reply_text) {
-        server_bot_ops::bot_fold_entries(bot);
-
-        const std::size_t assistant_index = bot.messages.size();
-
-        engine::online::chat_message assistant;
-        assistant.role = "assistant";
-        assistant.content = reply_text;
-        assistant.tool_calls = result.result.tool_calls;
-
-        bot.messages.push_back(std::move(assistant));
-
-        return assistant_index;
-    }
-
-    static void bot_drop_refused_reply(server_bot &bot,
-                                       std::size_t assistant_index) {
-        if (bot.messages.at(assistant_index).tool_calls.empty()) {
-            bot.messages.erase(bot.messages.begin() +
-                               static_cast<long>(assistant_index));
-        } else {
-            bot.messages.at(assistant_index).content.clear();
-        }
-
-        if (!bot.context.empty() &&
-            bot.context.back().kind == bot_entry_kind::Reply) {
-            bot.context.pop_back();
-        }
-    }
-
-    static void bot_note_compression_failure(server_bot &bot) {
-        ++bot.compression_failures;
-
-        if (bot.compression_failures < 2) {
-            return;
-        }
-
-        engine::online::chat_message system;
-        system.role = "system";
-
-        system.content =
-            bot_system_prompt(bot.character_name, bot.persona,
-                              bot.character.gender, bot.background);
-
-        bot.messages.clear();
-        bot.messages.push_back(std::move(system));
-
-        // The watermark stays where the last fold left it: the lines the bot
-        // experienced while the compression call ran are still unfolded, and
-        // the next fold must hand them to the rebuilt transcript instead of
-        // skipping them.
-        bot.context_tokens = 0;
-
-        bot.compression_failures = 0;
-
-        engine::core::log_warning(engine::i18n::key::logBotsContextDiscarded,
-                                  bot.character_name);
-    }
-};
 } // namespace
 
 void server_state::bot_append_tool_traffic(server_bot &bot,
@@ -633,7 +297,7 @@ void server_state::bot_apply_item_calls(server_bot &bot, bot_action &action) {
     for (const bot_item_call &call : action.item_calls) {
         if (call.kind == item::action_kind::Search) {
             if (!item_search_ready(bot.player_id)) {
-                bot_item_call_io::set_outcome(
+                detail::bot_item_outcome::set_outcome(
                     action, call, bot_tool_result_kind::ItemCooldown,
                     "You searched too recently. Wait a few seconds before "
                     "searching again.",
@@ -643,20 +307,21 @@ void server_state::bot_apply_item_calls(server_bot &bot, bot_action &action) {
             }
 
             const std::vector<std::uint32_t> floors =
-                bot_item_call_io::floor_ids(item_state().items, bot.info.scene);
+                detail::bot_item_outcome::floor_ids(item_state().items,
+                                                    bot.info.scene);
 
             const item_error error = item_action(bot.player_id, call.kind,
                                                  {.item = 0U, .target = 0U});
 
             if (error != item_error::None) {
-                bot_item_call_io::set_error(action, call, error);
+                detail::bot_item_outcome::set_error(action, call, error);
                 continue;
             }
 
-            bot_item_call_io::set_search_outcome(
+            detail::bot_item_outcome::set_search_outcome(
                 action, call,
-                bot_item_call_io::found(item_state().items, floors,
-                                        bot.info.scene));
+                detail::bot_item_outcome::found(item_state().items, floors,
+                                                bot.info.scene));
 
             continue;
         }
@@ -665,34 +330,36 @@ void server_state::bot_apply_item_calls(server_bot &bot, bot_action &action) {
         std::string target_name;
 
         if (call.kind == item::action_kind::Give) {
-            target_id = bot_item_call_io::resolve_target(
+            target_id = detail::bot_item_outcome::resolve_target(
                 peers(), bots(), roles(), bot, call, target_name);
 
-            if (!bot_item_call_io::give_target_ready(
+            if (!detail::bot_item_outcome::give_target_ready(
                     action, call, bot.player_id, target_id)) {
                 continue;
             }
         }
 
         const item::definition *entry =
-            bot_item_call_io::find_definition(item_state().items, call.item);
+            detail::bot_item_outcome::find_definition(item_state().items,
+                                                      call.item);
 
         const item_error error = item_action(
             bot.player_id, call.kind, {.item = call.item, .target = target_id});
 
         if (error != item_error::None) {
-            bot_item_call_io::set_error(action, call,
-                                        error == item_error::InvalidLocation &&
-                                                entry == nullptr
-                                            ? item_error::NotFound
-                                            : error);
+            detail::bot_item_outcome::set_error(
+                action, call,
+                error == item_error::InvalidLocation && entry == nullptr
+                    ? item_error::NotFound
+                    : error);
 
             continue;
         }
 
-        bot_item_call_io::set_action_outcome(
+        detail::bot_item_outcome::set_action_outcome(
             action, call,
-            bot_item_call_io::find_definition(item_state().items, call.item),
+            detail::bot_item_outcome::find_definition(item_state().items,
+                                                      call.item),
             target_name);
     }
 }
@@ -742,7 +409,7 @@ void server_state::bot_finish_normal(server_bot &bot, bot_call_result &result,
     }
 
     const std::size_t assistant_index =
-        server_bot_brain_reply_io::bot_open_reply(bot, result, action.speech);
+        detail::bot_reply_transcript::open_reply(bot, result, action.speech);
 
     bot_apply_item_calls(bot, action);
 
@@ -768,7 +435,7 @@ void server_state::bot_finish_normal(server_bot &bot, bot_call_result &result,
 
     if (outcome == bot_speak_outcome::Cooldown ||
         outcome == bot_speak_outcome::Blocked) {
-        server_bot_brain_reply_io::bot_drop_refused_reply(bot, assistant_index);
+        detail::bot_reply_transcript::drop_refused_reply(bot, assistant_index);
     }
 
     // Only the moderation refusal is reported: the cooldown says nothing to
@@ -791,9 +458,9 @@ void server_state::bot_finish_normal(server_bot &bot, bot_call_result &result,
             outcome == bot_speak_outcome::Delivered ? published_utterance : 0;
     }
 
-    server_bot_brain_reply_io::bot_record_usage(bot, result.result.usage);
+    detail::bot_reply_transcript::record_usage(bot, result.result.usage);
 
-    server_bot_brain_reply_io::bot_release_call_result(result);
+    detail::bot_reply_transcript::release_call_result(result);
 }
 
 void server_state::bot_finish_compression(server_bot &bot,
@@ -805,8 +472,8 @@ void server_state::bot_finish_compression(server_bot &bot,
         engine::core::log_warning(engine::i18n::key::logBotsCompressionEmpty,
                                   bot.character_name);
 
-        server_bot_brain_reply_io::bot_note_compression_failure(bot);
-        server_bot_brain_reply_io::bot_release_call_result(result);
+        detail::bot_reply_transcript::note_compression_failure(bot);
+        detail::bot_reply_transcript::release_call_result(result);
         return;
     }
 
@@ -861,7 +528,7 @@ void server_state::bot_finish_compression(server_bot &bot,
 
     bot.cache_permille = 0;
 
-    server_bot_brain_reply_io::bot_release_call_result(result);
+    detail::bot_reply_transcript::release_call_result(result);
 } // namespace
 
 void server_state::bot_collect_call(server_bot &bot, std::uint64_t now) {
@@ -895,10 +562,10 @@ void server_state::bot_collect_call(server_bot &bot, std::uint64_t now) {
         if (compression) {
             // A transport failure counts like an empty summary: one retry is
             // worth a heartbeat, but twice in a row means it never will.
-            server_bot_brain_reply_io::bot_note_compression_failure(bot);
+            detail::bot_reply_transcript::note_compression_failure(bot);
         }
 
-        server_bot_brain_reply_io::bot_release_call_result(*finished);
+        detail::bot_reply_transcript::release_call_result(*finished);
     } else if (compression) {
         bot_finish_compression(bot, *finished);
     } else {
@@ -919,7 +586,7 @@ void server_state::bot_discard_pending_call(server_bot &bot) {
         return;
     }
 
-    server_bot_brain_reply_io::bot_release_call_result(*bot.pending);
+    detail::bot_reply_transcript::release_call_result(*bot.pending);
 
     bot.pending.reset();
     bot.call_running = false;

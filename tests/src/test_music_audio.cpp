@@ -15,7 +15,11 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/tests/test_temp_dir.h"
 
+#include "test_music_audio_internal_types.h"
+
 namespace {
+using namespace manotete::tests::detail;
+
 namespace file = manotete::engine::platform::file;
 
 using namespace manotete::engine::media;
@@ -24,21 +28,6 @@ using Catch::Approx;
 constexpr int rate = 48000;
 constexpr std::size_t frames = 4096;
 constexpr unsigned int serial = 3;
-
-/// The two tones of the fixture clip, bundled so one channel's frequency
-/// cannot land in the other's slot at a call.
-struct stereo_hz {
-    double left = 0.0;
-    double right = 0.0;
-};
-
-/// One channel of a sample buffer, bundled so a stereo and a mono clip cannot
-/// be traded at a call.
-struct sample_view {
-    std::span<const float> samples;
-    std::size_t step = 1U;
-    std::size_t offset = 0U;
-};
 
 std::vector<float> make_sine(const stereo_hz &hz) {
     std::vector<float> samples(frames * 2U);

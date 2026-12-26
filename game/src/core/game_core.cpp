@@ -38,6 +38,7 @@
 #include "manotete/game/recording/library.h"
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recorder.h"
+#include "manotete/game/recording/recorder_ops.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/lobby_host.h"

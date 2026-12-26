@@ -6,7 +6,6 @@
 #include <string>
 #include <string_view>
 #include <system_error>
-#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -25,15 +24,13 @@
 #include "manotete/game/recording/definition.h"
 #include "manotete/game/recording/paths.h"
 
+#include "asset_copy_builder.h"
+#include "asset_index.h"
+
 namespace manotete::game::recording::recorder_detail {
 namespace {
 namespace file = engine::platform::file;
 namespace keys = engine::i18n::key;
-
-std::string file_name_of(const std::string &path) {
-    const std::size_t slash = path.find_last_of("/\\");
-    return slash == std::string::npos ? path : path.substr(slash + 1);
-}
 
 std::string parent_directory_of(const std::string &path) {
     const std::size_t slash = path.find_last_of("/\\");
@@ -46,106 +43,6 @@ void warn_missing(const std::string &rel) {
     engine::core::log_warning(keys::logFileCopyFailed, rel.c_str(),
                               reason.c_str());
 }
-
-struct asset_index {
-    explicit asset_index(const net::session &session) {
-        if (session.context().resources == nullptr) {
-            return;
-        }
-
-        rel_by_path.reserve(session.context().resources->entries().size() +
-                            session.context().owned.size());
-
-        for (const net::resource_entry &entry :
-             session.context().resources->entries()) {
-            if (entry.available && !entry.rel.empty()) {
-                rel_by_path.emplace(entry.path, entry.rel);
-            }
-        }
-
-        for (const net::owned_resource &owned : session.context().owned) {
-            if (!owned.rel.empty()) {
-                rel_by_path.emplace(owned.path, owned.rel);
-            }
-        }
-    }
-
-    [[nodiscard]] const std::string *find(const std::string &path) const {
-        const auto found = rel_by_path.find(path);
-        return found == rel_by_path.end() ? nullptr : &found->second;
-    }
-
-    std::unordered_map<std::string, std::string> rel_by_path;
-};
-
-std::string stored_rel(const asset_index &index, const std::string &path) {
-    if (path.empty()) {
-        return {};
-    }
-
-    const std::string *rel = index.find(path);
-
-    return rel != nullptr ? *rel : std::string{};
-}
-
-struct recorder_assets_io {
-    static void warn_copy_failed(const std::string &rel) {
-        const std::string detail = SDL_GetError();
-
-        engine::core::log_warning(keys::logFileCopyFailed, rel.c_str(),
-                                  detail.c_str());
-    }
-
-    static void add_copy(std::vector<asset_copy> &copies,
-                         std::unordered_set<std::string> &stored,
-                         const std::string &source, const std::string &rel) {
-        if (source.empty() || rel.empty()) {
-            return;
-        }
-
-        if (!stored.insert(rel).second) {
-            return;
-        }
-
-        copies.push_back(asset_copy{.source = source, .rel = rel});
-    }
-
-    static std::string add_map_asset(const asset_index &index,
-                                     const std::string &map_id,
-                                     const std::string &source,
-                                     std::vector<asset_copy> &copies,
-                                     std::unordered_set<std::string> &stored) {
-        if (source.empty()) {
-            return {};
-        }
-
-        std::string rel = stored_rel(index, source);
-
-        if (rel.empty()) {
-            const std::string name = file_name_of(source);
-
-            if (name.empty() || map_id.empty()) {
-                return {};
-            }
-
-            rel = "maps/" + map_id + "/" + name;
-        }
-
-        add_copy(copies, stored, source, rel);
-        return rel;
-    }
-
-    static void make_directories(const std::string &directory) {
-        if (directory.empty()) {
-            return;
-        }
-
-        std::error_code code;
-
-        std::filesystem::create_directories(
-            engine::platform::file::file_io::native_path(directory), code);
-    }
-};
 } // namespace
 
 net::message_room_state initial_room_state(const net::session &session) {
@@ -228,7 +125,7 @@ map_assets build_map_assets(const net::session &session) {
 
     definition.spawn_scene = room_map.spawn_scene;
 
-    definition.thumbnail = recorder_assets_io::add_map_asset(
+    definition.thumbnail = asset_copy_builder::add_map_asset(
         index, map_id, room_map.thumbnail, result.copies, stored);
 
     definition.scenes.reserve(room_map.scenes.size());
@@ -237,7 +134,7 @@ map_assets build_map_assets(const net::session &session) {
         scene_definition scene;
         scene.name = source.name;
 
-        scene.image = recorder_assets_io::add_map_asset(
+        scene.image = asset_copy_builder::add_map_asset(
             index, map_id, source.image, result.copies, stored);
 
         scene.position = source.position;
@@ -255,7 +152,7 @@ map_assets build_map_assets(const net::session &session) {
         music.id = source.id;
         music.name = source.name;
 
-        music.rel = recorder_assets_io::add_map_asset(
+        music.rel = asset_copy_builder::add_map_asset(
             index, map_id, source.path, result.copies, stored);
 
         music.gain = source.gain;
@@ -270,7 +167,7 @@ map_assets build_map_assets(const net::session &session) {
         if (source.empty()) {
             warn_missing(rel);
         } else {
-            recorder_assets_io::add_copy(result.copies, stored, source, rel);
+            asset_copy_builder::add_copy(result.copies, stored, source, rel);
         }
     }
 
@@ -296,12 +193,13 @@ character_assets build_character_assets(const net::session &session,
         expression.non_humanoid = source.non_humanoid;
 
         if (!source.path.empty()) {
-            expression.rel = !source.rel.empty()
-                                 ? source.rel
-                                 : "characters/" + character.id + "/" +
-                                       file_name_of(source.path);
+            expression.rel =
+                !source.rel.empty()
+                    ? source.rel
+                    : "characters/" + character.id + "/" +
+                          asset_copy_builder::file_name_of(source.path);
 
-            recorder_assets_io::add_copy(result.copies, stored, source.path,
+            asset_copy_builder::add_copy(result.copies, stored, source.path,
                                          expression.rel);
         }
 
@@ -309,12 +207,13 @@ character_assets build_character_assets(const net::session &session,
     }
 
     if (!character.voice.empty()) {
-        const std::string rel = !character.voice_rel.empty()
-                                    ? character.voice_rel
-                                    : "characters/" + character.id + "/" +
-                                          file_name_of(character.voice);
+        const std::string rel =
+            !character.voice_rel.empty()
+                ? character.voice_rel
+                : "characters/" + character.id + "/" +
+                      asset_copy_builder::file_name_of(character.voice);
 
-        recorder_assets_io::add_copy(result.copies, stored, character.voice,
+        asset_copy_builder::add_copy(result.copies, stored, character.voice,
                                      rel);
     }
 
@@ -324,7 +223,7 @@ character_assets build_character_assets(const net::session &session,
     if (source.empty()) {
         warn_missing(rel);
     } else {
-        recorder_assets_io::add_copy(result.copies, stored, source, rel);
+        asset_copy_builder::add_copy(result.copies, stored, source, rel);
     }
 
     return result;
@@ -349,11 +248,11 @@ void copy_asset(const std::string &recording_directory,
     const std::string target =
         definition::asset_path(recording_directory, copy.rel);
 
-    recorder_assets_io::make_directories(parent_directory_of(target));
+    asset_copy_builder::make_directories(parent_directory_of(target));
 
     if (!file::file_io::copy_stream(
             {.source = copy.source, .destination = target})) {
-        recorder_assets_io::warn_copy_failed(copy.rel);
+        asset_copy_builder::warn_copy_failed(copy.rel);
     }
 }
 } // namespace manotete::game::recording::recorder_detail

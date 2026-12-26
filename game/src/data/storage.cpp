@@ -22,6 +22,9 @@
 #include "manotete/game/data/model_json.h"
 #include "manotete/game/data/storage_json.h"
 
+#include "scene_entry_parser.h"
+#include "storage_internal_types.h"
+
 namespace manotete::game::data {
 std::optional<nlohmann::ordered_json>
 storage_detail::read_document(const std::string &directory,
@@ -293,77 +296,6 @@ bool storage_detail::parse_character(const std::string &directory,
     return storage_detail::parse_character_fields(*document, id, out, changed);
 }
 
-/// An edge waits because a scene may name an adjacency to a scene that has
-/// not been parsed yet; the pairs apply once every scene exists.
-struct adjacency_edge {
-    std::size_t scene_index;
-    int other_index;
-};
-
-struct scene_entry_parser {
-    static void parse(const json &item, map &map_data,
-                      std::vector<adjacency_edge> &edges);
-};
-
-void scene_entry_parser::parse(const json &item, map &map_data,
-                               std::vector<adjacency_edge> &edges) {
-    const auto scene_name = item.find("name");
-
-    const int scene_index = map_data.scene_add(
-        scene_name != item.end() && scene_name->is_string()
-            ? scene_name->get<std::string>()
-            : std::string(engine::i18n::tr(engine::i18n::key::labelScene)),
-        {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
-
-    if (scene_index < 0) {
-        return;
-    }
-
-    scene &scene_data =
-        map_data.scenes.at(static_cast<std::size_t>(scene_index));
-
-    fields::read_string(item, "image", scene_data.image);
-
-    if (const auto position = item.find("position"); position != item.end() &&
-                                                     position->is_array() &&
-                                                     position->size() == 3) {
-        for (std::size_t axis = 0; axis < 3; ++axis) {
-            const json &value = (*position).at(axis);
-
-            scene_data.position.at(axis) =
-                value.is_number() ? static_cast<float>(value.get<double>())
-                                  : 0.0F;
-        }
-    }
-
-    fields::read_number(item, "yaw", scene_data.yaw);
-    fields::read_boolean(item, "indoor_echo", scene_data.indoor_echo);
-    fields::read_string(item, "music_id", scene_data.music_id);
-
-    const auto adjacent = item.find("adjacent");
-
-    if (adjacent == item.end() || !adjacent->is_array()) {
-        return;
-    }
-
-    for (const json &value : *adjacent) {
-        if (!value.is_number()) {
-            continue;
-        }
-
-        const int other_index = value.get<int>();
-
-        if (other_index < 0 || other_index == scene_index) {
-            continue;
-        }
-
-        edges.push_back({
-            .scene_index = static_cast<std::size_t>(scene_index),
-            .other_index = other_index,
-        });
-    }
-}
-
 void storage_detail::parse_musics(const json &root, map &out) {
     const auto musics = root.find("musics");
 
@@ -434,7 +366,7 @@ bool storage_detail::parse_map_fields(const json &root, std::string_view id,
     if (scenes != root.end() && scenes->is_array()) {
         for (const json &item : *scenes) {
             if (item.is_object()) {
-                scene_entry_parser::parse(item, map_data, edges);
+                detail::scene_entry_parser::parse(item, map_data, edges);
             }
         }
     }

@@ -5,20 +5,10 @@
 
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/new_game_online.h"
+#include "manotete/game/ui/new_game_view_types.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-/// Derived readiness and selection flags of the new-game page; bundled so
-/// adjacent booleans cannot trade places at a call site.
-struct new_game_page_flags {
-    bool modal_open = false;
-    bool assets_ready = false;
-    bool map_selected = false;
-    bool map_has_scenes = false;
-    bool ready = false;
-    float reveal = 0.0F;
-};
-
 /// Orchestrates the new-game page and composes its form, map picker and footer.
 class new_game_view {
   public:

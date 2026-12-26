@@ -15,8 +15,13 @@ namespace {
 constexpr UINT32 audio_bits_per_sample = 16;
 constexpr UINT32 audio_aac_bytes_per_second = 16'000;
 constexpr UINT32 audio_aac_profile_level = 0x29;
+} // namespace
 
-struct mf_media_type_helpers {
+struct mf_media_type::impl {
+    mf_com_ptr<IMFMediaType> type;
+
+    bool create() { return SUCCEEDED(MFCreateMediaType(type.put())); }
+
     static void fill_video_type(IMFMediaType *type, const GUID &subtype,
                                 const video_mode &mode) {
         type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
@@ -33,13 +38,6 @@ struct mf_media_type_helpers {
         MFSetAttributeRatio(type, MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
     }
 };
-} // namespace
-
-struct mf_media_type::impl {
-    mf_com_ptr<IMFMediaType> type;
-
-    bool create() { return SUCCEEDED(MFCreateMediaType(type.put())); }
-};
 
 mf_media_type::mf_media_type() : impl_(std::make_unique<impl>()) {}
 
@@ -50,7 +48,7 @@ bool mf_media_type::create_video(const GUID &subtype, const video_mode &mode) {
         return false;
     }
 
-    mf_media_type_helpers::fill_video_type(impl_->type.get(), subtype, mode);
+    impl::fill_video_type(impl_->type.get(), subtype, mode);
     return true;
 }
 

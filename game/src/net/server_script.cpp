@@ -30,83 +30,9 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_internal.h"
 
+#include "script_file_collector.h"
+
 namespace manotete::game::net {
-namespace {
-const data::character *store_character(const data::store &store,
-                                       std::string_view id) {
-    for (const data::character &character_data : store.characters()) {
-        if (character_data.id == id) {
-            return &character_data;
-        }
-    }
-
-    return nullptr;
-}
-
-const data::map *store_map(const data::store &store, std::string_view map_id) {
-    if (map_id.empty()) {
-        return nullptr;
-    }
-
-    for (const data::map &map_data : store.maps()) {
-        if (map_data.id == map_id) {
-            return &map_data;
-        }
-    }
-
-    return nullptr;
-}
-
-struct server_script_io {
-    static void append_file(std::vector<script_publish_file> &files,
-                            std::unordered_set<std::string> &seen,
-                            resource_kind kind, std::string_view rel) {
-        if (rel.empty() || !seen.insert(std::string(rel)).second) {
-            return;
-        }
-
-        script_publish_file file;
-        file.kind = kind;
-        file.rel.assign(rel);
-        files.push_back(std::move(file));
-    }
-
-    static void append_actor_sprite(const data::store &store,
-                                    std::vector<script_publish_file> &files,
-                                    std::unordered_set<std::string> &seen,
-                                    const data::script_actor &actor) {
-        const data::character *owner =
-            store_character(store, actor.character_id);
-
-        if (owner == nullptr) {
-            return;
-        }
-
-        for (const data::expression &expression_data : owner->expressions) {
-            if (expression_data.name == actor.expression ||
-                expression_data.sprite == actor.expression) {
-                append_file(files, seen, resource_kind::CharacterSprite,
-                            expression_data.sprite);
-
-                break;
-            }
-        }
-    }
-
-    static void append_script_line_files(
-        const data::store &store, std::vector<script_publish_file> &files,
-        std::unordered_set<std::string> &seen, const data::script_line &line) {
-        if (line.voice_ready) {
-            append_file(files, seen, resource_kind::ScriptVoice, line.voice);
-        }
-
-        for (const data::script_actor &actor : line.actors) {
-            append_actor_sprite(store, files, seen, actor);
-        }
-    }
-};
-} // namespace
-
 const data::script_document *
 server_state::library_script(std::string_view name) {
     if (owner() == nullptr || owner()->context().game == nullptr ||
@@ -132,55 +58,7 @@ server_script *server_state::held_script(std::string_view name) {
     }
 
     return nullptr;
-} // namespace
-
-namespace server_detail {
-/// Every file a script needs on the clients: the document itself, the images
-/// of its bound map's scenes, the music tracks its lines name, the sprites of
-/// the actors it stands and the recorded voices it carries. Character JSON and
-/// its voice sample stay behind, because the host resolves the name, the color
-/// and the synthesis voice of every line itself.
-/// @param store Read-only data::store borrowed for the call.
-/// @param script Script document being edited or exported.
-/// @return The resulting collection, empty when there is nothing to report.
-/// @throws std::bad_alloc when allocating state or buffers.
-std::vector<script_publish_file>
-script_asset_files(const data::store &store,
-                   const data::script_document &script) {
-    std::vector<script_publish_file> files;
-    std::unordered_set<std::string> seen;
-
-    server_script_io::append_file(files, seen, resource_kind::ScriptJson,
-                                  script_json_rel(script.id));
-
-    const data::map *bound_map = store_map(store, script.map_id);
-
-    if (bound_map != nullptr) {
-        for (const data::scene &scene_data : bound_map->scenes) {
-            server_script_io::append_file(files, seen, resource_kind::MapScene,
-                                          scene_data.image);
-        }
-
-        for (const data::music_track &music : bound_map->musics) {
-            server_script_io::append_file(files, seen, resource_kind::MapMusic,
-                                          music.rel);
-        }
-    }
-
-    for (const data::script_scene_entry &entry : script.scenes) {
-        for (const data::script_line &line : entry.lines) {
-            server_script_io::append_script_line_files(store, files, seen,
-                                                       line);
-        }
-    }
-
-    for (script_publish_file &file : files) {
-        file.path = store.path(file.rel);
-    }
-
-    return files;
 }
-} // namespace server_detail
 
 bool server_state::script_add(std::string_view name) {
     if (name.empty() || held_script(name) != nullptr) {
@@ -209,7 +87,8 @@ bool server_state::script_add(std::string_view name) {
     }
 
     std::vector<script_publish_file> files =
-        script_asset_files(*owner()->context().game->data(), *script);
+        detail::script_file_collector::collect(*owner()->context().game->data(),
+                                               *script);
 
     if (files.empty()) {
         return false;
@@ -403,5 +282,5 @@ bool server_state::scripts_ready() const {
            std::ranges::all_of(scripts(), [this](const server_script &script) {
                return script_ready(script);
            });
-} // namespace server_detail
+}
 } // namespace manotete::game::net

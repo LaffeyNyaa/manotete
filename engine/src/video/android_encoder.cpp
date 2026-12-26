@@ -21,6 +21,8 @@
 #include "manotete/engine/video/video_bitrate.h"
 #include "manotete/engine/video/yuv420.h"
 
+#include "android_encoder_internal_types.h"
+
 namespace manotete::engine::video::video_detail {
 namespace {
 constexpr std::int32_t audio_bitrate = 128'000;
@@ -34,13 +36,6 @@ constexpr std::int32_t video_color_format_flexible = 0x7F000789;
 constexpr std::int64_t dequeue_timeout_us = 10'000;
 constexpr std::int64_t input_deadline_ms = 2'000;
 constexpr std::int64_t flush_deadline_ms = 5'000;
-
-/// The frame range one audio write still feeds: the total frame count and the
-/// offset the next chunk starts at.
-struct audio_chunk_range {
-    std::size_t frames = 0;
-    std::size_t offset = 0;
-};
 } // namespace
 
 struct android_encoder::impl {

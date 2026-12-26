@@ -6,6 +6,7 @@
 #include <memory>
 
 #include "manotete/engine/video/encoder.h"
+#include "manotete/engine/video/encoder_base_types.h"
 #include "manotete/engine/video/platform_encoder.h"
 
 namespace manotete::engine::video::video_detail {
@@ -16,13 +17,6 @@ inline constexpr int encoder_audio_rate = 48'000;
 inline constexpr int encoder_audio_channels = 2;
 inline constexpr std::size_t encoder_audio_bytes_per_frame = 4;
 inline constexpr std::size_t encoder_audio_chunk_frames = 16'384;
-
-/// One video frame and its presentation timing in the platform's tick base.
-struct video_frame_request {
-    const std::uint8_t *rgba = nullptr;
-    std::int64_t timestamp = 0;
-    std::int64_t duration = 0;
-};
 
 /// Non-virtual interface for the platform encoders: config validation,
 /// timestamps, audio chunking, lifecycle and first-error latching live here so

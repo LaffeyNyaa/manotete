@@ -10,6 +10,7 @@
 #include <string_view>
 
 #include "manotete/inference/ops/sampler.h"
+#include "manotete/inference/translate/translator_types.h"
 
 namespace manotete::inference {
 namespace gpu {
@@ -22,25 +23,6 @@ class tokenizer;
 } // namespace manotete::inference
 
 namespace manotete::inference::translate {
-struct term_view {
-    std::string_view source;
-    std::string_view target;
-};
-
-/// Packed so a request can never feed the utterance to a language slot.
-struct translation_request {
-    std::string_view text;
-    std::string_view source_language;
-    std::string_view target_language;
-};
-
-/// Packed so a generation call can never trade the vocabulary size for the
-/// context budget.
-struct model_limits {
-    std::uint32_t vocab_size;
-    std::uint32_t context_size;
-};
-
 /// The hunyuan-dense translation model; construction throws std::runtime_error
 /// when loading fails.
 class translator {

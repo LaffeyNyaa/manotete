@@ -19,6 +19,7 @@
 #include "manotete/game/data/migration.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/model_json.h"
+#include "manotete/game/data/naming.h"
 #include "manotete/game/data/script_json.h"
 #include "manotete/game/data/script_snapshot.h"
 #include "manotete/game/data/storage.h"
@@ -26,65 +27,121 @@
 
 namespace manotete::game::data {
 namespace {
-struct store_restore_io {
+/// The hidden holding folder under one library root, mirroring the recording
+/// library's trash: the scan's glob never reaches into it, so a folder parked
+/// there leaves the library at once whatever becomes of its bytes.
+constexpr std::string_view library_trash_name = ".trash";
+} // namespace
+
+struct store::impl {
+    /// A display name claimed for an entity and the id exempt from the clash
+    /// check; bundled so a swapped pair cannot compile.
+    struct name_claim {
+        std::string_view name;
+        std::string_view except_id;
+    };
+
+    /// One library folder to discard: its root, the folder name and the
+    /// resolved directory; bundled so a root and a folder can never trade
+    /// places.
+    struct library_folder {
+        std::string root;
+        std::string name;
+        std::string directory;
+    };
+
+    std::string user_dir;
+    std::vector<character> characters;
+    std::vector<map> maps;
+    std::vector<script_document> scripts;
+    startup_renames load_renames;
+
+    /// @param items Read-only std::vector<entity> borrowed for the call.
+    /// @param claim Read-only name_claim borrowed for the call.
+    /// @return True when another entry already folds to the claimed name.
+    /// @throws std::bad_alloc when a folded name allocates.
+    template <typename entity>
+    static bool name_taken(const std::vector<entity> &items,
+                           const name_claim &claim) {
+        const std::string candidate = name_folded(claim.name);
+
+        if (candidate.empty()) {
+            return false;
+        }
+
+        return std::ranges::any_of(items, [&](const entity &item) {
+            return (claim.except_id.empty() || item.id != claim.except_id) &&
+                   name_folded(item.name) == candidate;
+        });
+    }
+
+    /// The next free name for a new entity: `base`, then `base 2`, `base 3` and
+    /// so on, so repeated creation never writes a duplicate.
+    /// @param items Read-only std::vector<entity> borrowed for the call.
+    /// @param base Base progress or value before this stage is added.
+    /// @return UTF-8 text produced by the call.
+    /// @throws std::bad_alloc when allocating state or buffers.
+    template <typename entity>
+    static std::string free_name(const std::vector<entity> &items,
+                                 const std::string &base) {
+        std::string candidate = base;
+
+        if (!name_taken(items, {.name = candidate, .except_id = {}})) {
+            return candidate;
+        }
+
+        for (std::size_t suffix = 2;; ++suffix) {
+            candidate = base + ' ' + std::to_string(suffix);
+
+            if (!name_taken(items, {.name = candidate, .except_id = {}})) {
+                return candidate;
+            }
+        }
+    }
+
+    /// Replacing the document only after the new one hit the disk keeps an
+    /// interrupted save from truncating the previous copy.
+    /// @param path Game-form path using forward slashes.
+    /// @param root Root JSON object or directory the walk starts from.
+    /// @return True when the operation succeeded; false on refusal or failure.
+    /// @throws std::bad_alloc when a document or path allocates.
+    static bool write_document(const std::string &path,
+                               const nlohmann::ordered_json &root);
+
+    /// Takes a library folder out of the library, silently when another window
+    /// holds it: deleting under a second process is what used to raise a
+    /// file-error dialog while half-emptying the folder, so the folder is
+    /// renamed into the hidden trash first and the tree removed from there on a
+    /// best effort. A rename that fails — the folder itself is held, not just a
+    /// file inside — keeps the library entry untouched, because discarding it
+    /// would resurrect the folder on the next launch; the warning `rename` logs
+    /// is the only trace.
+    /// @param folder Read-only library_folder borrowed for the call.
+    /// @return True when the operation succeeded; false on refusal or failure.
+    /// @throws std::bad_alloc when a path or token allocates.
+    static bool discard_library_folder(const library_folder &folder);
+
+    /// Empties a root's trash; an entry another process still holds is left for
+    /// the next launch, which is what keeps a second window's open files from
+    /// feeding an error dialog at every startup.
+    /// @param root Root JSON object or directory the walk starts from.
+    /// @throws std::bad_alloc when a path or entry name allocates.
+    static void sweep_library_trash(const std::string &root);
+
+    /// Puts the scripts back to their pre-edit snapshot and rewrites every
+    /// affected one, so a failed map edit leaves no half-applied script state.
+    /// @param data Store holding the in-memory library and its documents.
+    /// @param scripts Pre-edit script snapshots used to restore state.
+    /// @param affected Read-only std::vector<std::size_t> borrowed for the
+    /// call.
+    /// @throws std::bad_alloc when allocating state or buffers.
     static void restore_scripts(store &data,
                                 const std::vector<script_document> &scripts,
                                 const std::vector<std::size_t> &affected);
 };
 
-/// A display name claimed for an entity and the id exempt from the clash
-/// check; bundled so a swapped pair cannot compile.
-struct name_claim {
-    std::string_view name;
-    std::string_view except_id;
-};
-
-template <typename entity>
-bool name_taken(const std::vector<entity> &items, const name_claim &claim) {
-    const std::string candidate = name_folded(claim.name);
-
-    if (candidate.empty()) {
-        return false;
-    }
-
-    return std::ranges::any_of(items, [&](const entity &item) {
-        return (claim.except_id.empty() || item.id != claim.except_id) &&
-               name_folded(item.name) == candidate;
-    });
-}
-
-/// The next free name for a new entity: `base`, then `base 2`, `base 3` and so
-/// on, so repeated creation never writes a duplicate.
-/// @param items Read-only std::vector<entity> borrowed for the call.
-/// @param base Base progress or value before this stage is added.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc when allocating state or buffers.
-template <typename entity>
-std::string free_name(const std::vector<entity> &items,
-                      const std::string &base) {
-    std::string candidate = base;
-
-    if (!name_taken(items, {.name = candidate, .except_id = {}})) {
-        return candidate;
-    }
-
-    for (std::size_t suffix = 2;; ++suffix) {
-        candidate = base + ' ' + std::to_string(suffix);
-
-        if (!name_taken(items, {.name = candidate, .except_id = {}})) {
-            return candidate;
-        }
-    }
-}
-
-/// Replacing the document only after the new one hit the disk keeps an
-/// interrupted save from truncating the previous copy.
-/// @param path Game-form path using forward slashes.
-/// @param root Root JSON object or directory the walk starts from.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::exception when file, JSON or text conversion fails.
-bool write_document(const std::string &path,
-                    const nlohmann::ordered_json &root) {
+bool store::impl::write_document(const std::string &path,
+                                 const nlohmann::ordered_json &root) {
     try {
         engine::platform::file::file_io::write_atomic_text(path, root.dump(4));
     } catch (const std::exception &) {
@@ -94,33 +151,7 @@ bool write_document(const std::string &path,
     return true;
 }
 
-/// The hidden holding folder under one library root, mirroring the recording
-/// library's trash: the scan's glob never reaches into it, so a folder parked
-/// there leaves the library at once whatever becomes of its bytes.
-constexpr std::string_view library_trash_name = ".trash";
-
-/// One library folder to discard: its root, the folder name and the resolved
-/// directory; bundled so a root and a folder can never trade places.
-struct library_folder {
-    std::string root;
-    std::string name;
-    std::string directory;
-};
-
-/// Takes a library folder out of the library, silently when another window
-/// holds it: deleting under a second process is what used to raise a
-/// file-error dialog while half-emptying the folder, so the folder is renamed
-/// into the hidden trash first and the tree removed from there on a best
-/// effort. A rename that fails — the folder itself is held, not just a file
-/// inside — keeps the library entry untouched, because discarding it would
-/// resurrect the folder on the next launch; the warning `rename` logs is the
-/// only trace.
-/// @param folder Read-only library_folder borrowed for the call.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::bad_alloc or std::exception when allocating or when file, JSON
-/// or engine operations
-///         fail.
-bool discard_library_folder(const library_folder &folder) {
+bool store::impl::discard_library_folder(const library_folder &folder) {
     if (!engine::platform::file::file_io::is_directory(folder.directory)) {
         return true;
     }
@@ -154,30 +185,7 @@ bool discard_library_folder(const library_folder &folder) {
     return true;
 }
 
-/// Puts the scripts back to their pre-edit snapshot and rewrites every
-/// affected one, so a failed map edit leaves no half-applied script state.
-/// @param data Store holding the in-memory library and its documents.
-/// @param scripts Pre-edit script snapshots used to restore state.
-/// @param affected Read-only std::vector<std::size_t> borrowed for the call.
-/// @throws std::bad_alloc when allocating state or buffers.
-void store_restore_io::restore_scripts(
-    store &data, const std::vector<script_document> &scripts,
-    const std::vector<std::size_t> &affected) {
-    data.scripts() = scripts;
-
-    for (const std::size_t script_index : affected) {
-        std::ignore = data.script_save(data.scripts().at(script_index));
-    }
-}
-
-/// Empties a root's trash; an entry another process still holds is left for
-/// the next launch, which is what keeps a second window's open files from
-/// feeding an error dialog at every startup.
-/// @param root Root JSON object or directory the walk starts from.
-/// @throws std::bad_alloc or std::exception when allocating or when file, JSON
-/// or engine operations
-///         fail.
-void sweep_library_trash(const std::string &root) {
+void store::impl::sweep_library_trash(const std::string &root) {
     const std::string trash = engine::platform::file::join(
         {.directory = root, .name = library_trash_name});
 
@@ -198,26 +206,27 @@ void sweep_library_trash(const std::string &root) {
         }
     }
 }
-} // namespace
 
-struct store::impl {
-    std::string user_dir;
-    std::vector<character> characters;
-    std::vector<map> maps;
-    std::vector<script_document> scripts;
-    startup_renames load_renames;
-};
+void store::impl::restore_scripts(store &data,
+                                  const std::vector<script_document> &scripts,
+                                  const std::vector<std::size_t> &affected) {
+    data.scripts() = scripts;
+
+    for (const std::size_t script_index : affected) {
+        std::ignore = data.script_save(data.scripts().at(script_index));
+    }
+}
 
 store::store(const std::string &user) : impl_(std::make_unique<impl>()) {
     impl_->user_dir = user;
 
-    sweep_library_trash(engine::platform::file::join(
+    impl::sweep_library_trash(engine::platform::file::join(
         {.directory = user, .name = "characters"}));
 
-    sweep_library_trash(
+    impl::sweep_library_trash(
         engine::platform::file::join({.directory = user, .name = "maps"}));
 
-    sweep_library_trash(
+    impl::sweep_library_trash(
         engine::platform::file::join({.directory = user, .name = "scripts"}));
 
     storage_io::load_characters(*this);
@@ -247,7 +256,7 @@ const std::vector<script_document> &store::scripts() const {
 }
 
 character &store::character_create() {
-    const std::string name = free_name(
+    const std::string name = impl::free_name(
         impl_->characters,
         std::string(engine::i18n::tr(engine::i18n::key::characterNew)));
 
@@ -271,7 +280,7 @@ bool store::character_save(const character &character_data) const {
     const std::string path = engine::platform::file::join(
         {.directory = character_dir(character_data), .name = "character.json"});
 
-    return write_document(path, root);
+    return impl::write_document(path, root);
 }
 
 bool store::character_delete(std::size_t index) {
@@ -279,7 +288,7 @@ bool store::character_delete(std::size_t index) {
         return false;
     }
 
-    if (!discard_library_folder({
+    if (!impl::discard_library_folder({
             .root = path("characters"),
             .name = impl_->characters.at(index).id,
             .directory = character_dir(impl_->characters.at(index)),
@@ -294,7 +303,7 @@ bool store::character_delete(std::size_t index) {
 }
 
 map &store::map_create() {
-    const std::string name = free_name(
+    const std::string name = impl::free_name(
         impl_->maps, std::string(engine::i18n::tr(engine::i18n::key::mapNew)));
 
     map &created = impl_->maps.emplace_back();
@@ -314,7 +323,7 @@ bool store::map_save(const map &map_data) const {
     const std::string path = engine::platform::file::join(
         {.directory = map_dir(map_data), .name = "map.json"});
 
-    return write_document(path, root);
+    return impl::write_document(path, root);
 }
 
 bool store::map_delete(std::size_t index) {
@@ -352,16 +361,16 @@ bool store::map_delete(std::size_t index) {
     }
 
     if (!saved) {
-        store_restore_io::restore_scripts(*this, scripts, affected);
+        impl::restore_scripts(*this, scripts, affected);
         return false;
     }
 
-    if (!discard_library_folder({
+    if (!impl::discard_library_folder({
             .root = path("maps"),
             .name = items.at(index).id,
             .directory = map_dir(items.at(index)),
         })) {
-        store_restore_io::restore_scripts(*this, scripts, affected);
+        impl::restore_scripts(*this, scripts, affected);
         return false;
     }
 
@@ -431,20 +440,21 @@ bool store::map_scene_remove(const map_scene_ref &ref) {
 
     items.at(ref.map) = original;
     std::ignore = map_save(original);
-    store_restore_io::restore_scripts(*this, scripts, affected);
+    impl::restore_scripts(*this, scripts, affected);
 
     return false;
 }
 
 bool store::character_name_taken(std::string_view name,
                                  std::string_view except_id) const {
-    return name_taken(impl_->characters,
-                      {.name = name, .except_id = except_id});
+    return impl::name_taken(impl_->characters,
+                            {.name = name, .except_id = except_id});
 }
 
 bool store::map_name_taken(std::string_view name,
                            std::string_view except_id) const {
-    return name_taken(impl_->maps, {.name = name, .except_id = except_id});
+    return impl::name_taken(impl_->maps,
+                            {.name = name, .except_id = except_id});
 }
 
 script_document &store::script_create(const std::string &name) {
@@ -501,7 +511,7 @@ bool store::script_save(const script_document &script_data) const {
     const std::string path = engine::platform::file::join(
         {.directory = directory, .name = "script.json"});
 
-    return write_document(path, root);
+    return impl::write_document(path, root);
 }
 
 bool store::script_delete(std::size_t index) {
@@ -509,7 +519,7 @@ bool store::script_delete(std::size_t index) {
         return false;
     }
 
-    if (!discard_library_folder({
+    if (!impl::discard_library_folder({
             .root = path("scripts"),
             .name = impl_->scripts.at(index).id,
             .directory = script_dir(impl_->scripts.at(index)),

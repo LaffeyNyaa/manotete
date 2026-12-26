@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "manotete/engine/ui/types.h"
+#include "manotete/game/ui/dialog_window_types.h"
 #include "manotete/game/ui/modal_metrics.h"
 
 namespace manotete::engine::ui {
@@ -13,14 +14,6 @@ class frame;
 
 namespace manotete::game::ui {
 using engine::ui::rect;
-
-/// Size and edge clamp a centered modal panel asks for; its own type so a width
-/// and a margin can never trade places at a call site.
-struct dialog_shape {
-    float width = 0.0F;
-    float height = 0.0F;
-    float margin = modal_margin;
-};
 
 /// The centered modal frame every dialog repeats: it dims the backdrop at the
 /// fade's alpha, opens the shared modal input scope under the caller's ready

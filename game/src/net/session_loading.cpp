@@ -56,27 +56,25 @@ std::string_view wait_title(accept_wait reason) {
     }
 }
 
-struct session_loading_io {
-    static void store_line(char *detail, std::size_t capacity,
-                           std::string_view value) {
-        if (detail == nullptr || capacity == 0) {
-            return;
-        }
-
-        // The detail line carries names the room or another machine supplied,
-        // so a truncation steps back off a split sequence instead of handing
-        // the loading screen a dangling lead byte.
-        const std::size_t length =
-            text::utf8_prefix_length(value, capacity - 1);
-
-        const std::span<char> out{detail, capacity};
-
-        std::ranges::copy_n(value.begin(), static_cast<std::ptrdiff_t>(length),
-                            out.begin());
-
-        out.subspan(length, 1).front() = '\0';
+/// Writes one detail line into a fixed buffer, stepping off a split UTF-8
+/// sequence so the loading screen never draws a dangling lead byte.
+void store_line(char *detail, std::size_t capacity, std::string_view value) {
+    if (detail == nullptr || capacity == 0) {
+        return;
     }
-};
+
+    // The detail line carries names the room or another machine supplied,
+    // so a truncation steps back off a split sequence instead of handing
+    // the loading screen a dangling lead byte.
+    const std::size_t length = text::utf8_prefix_length(value, capacity - 1);
+
+    const std::span<char> out{detail, capacity};
+
+    std::ranges::copy_n(value.begin(), static_cast<std::ptrdiff_t>(length),
+                        out.begin());
+
+    out.subspan(length, 1).front() = '\0';
+}
 } // namespace
 
 void session_loading::wait_detail(char *detail, std::size_t capacity) {
@@ -90,10 +88,9 @@ void session_loading::wait_detail(char *detail, std::size_t capacity) {
             const std::string name{wire_text(player->info.nickname)};
 
             if (!name.empty()) {
-                session_loading_io::store_line(
-                    detail, capacity,
-                    engine::i18n::format(engine::i18n::key::netWaitPlayer,
-                                         name));
+                store_line(detail, capacity,
+                           engine::i18n::format(
+                               engine::i18n::key::netWaitPlayer, name));
 
                 return;
             }
@@ -101,10 +98,9 @@ void session_loading::wait_detail(char *detail, std::size_t capacity) {
     }
 
     if (ctx.wait_reason == accept_wait::Resources && ctx.wait_missing > 0) {
-        session_loading_io::store_line(
-            detail, capacity,
-            engine::i18n::format(engine::i18n::key::netWaitMissing,
-                                 ctx.wait_missing));
+        store_line(detail, capacity,
+                   engine::i18n::format(engine::i18n::key::netWaitMissing,
+                                        ctx.wait_missing));
     }
 }
 
@@ -119,10 +115,9 @@ void voice_progress_text(const voice_prep_state &prep, std::string_view &title,
                          char *detail, std::size_t capacity) {
     title = engine::i18n::key::loadingVoiceClone;
 
-    session_loading_io::store_line(
-        detail, capacity,
-        engine::i18n::format(engine::i18n::key::loadingVoiceCloneDetail,
-                             prep.done, prep.total));
+    store_line(detail, capacity,
+               engine::i18n::format(engine::i18n::key::loadingVoiceCloneDetail,
+                                    prep.done, prep.total));
 }
 
 /// Whether a resource transfer is still running, so the wait screen keeps
@@ -191,7 +186,7 @@ void session_loading::format_sync_stats(char *detail,
 
     const std::string label(engine::i18n::tr(session_.sync_asset_label()));
 
-    session_loading_io::store_line(
+    store_line(
         detail, capacity,
         engine::i18n::format(
             engine::i18n::key::netSyncStats, label,

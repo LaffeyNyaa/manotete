@@ -19,16 +19,9 @@ bool scene_has_player(const play::room &state, int scene) {
 
 /// Random scene of the map, never `exclude`; when `require_player` is set only
 /// a scene somebody stands in counts. Empty when nothing matches.
-struct menu_scene_choice_local {
-    static std::optional<int> random_scene(const play::room &state,
-                                           std::optional<int> exclude,
-                                           bool require_player,
-                                           std::mt19937 &random);
-};
-
-std::optional<int> menu_scene_choice_local::random_scene(
-    const play::room &state, std::optional<int> exclude, bool require_player,
-    std::mt19937 &random) {
+std::optional<int> random_scene(const play::room &state,
+                                std::optional<int> exclude, bool require_player,
+                                std::mt19937 &random) {
     std::size_t candidates = 0;
     std::optional<int> chosen;
 
@@ -64,8 +57,8 @@ std::optional<int> choose_scene(const play::room &state,
         return choice.speaking;
     }
 
-    const std::optional<int> occupied = menu_scene_choice_local::random_scene(
-        state, choice.current, true, random);
+    const std::optional<int> occupied =
+        random_scene(state, choice.current, true, random);
 
     if (occupied.has_value()) {
         return occupied;
@@ -76,7 +69,6 @@ std::optional<int> choose_scene(const play::room &state,
         return std::nullopt;
     }
 
-    return menu_scene_choice_local::random_scene(state, choice.current, false,
-                                                 random);
+    return random_scene(state, choice.current, false, random);
 }
 } // namespace manotete::game::ui

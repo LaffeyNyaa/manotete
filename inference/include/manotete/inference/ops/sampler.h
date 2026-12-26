@@ -1,27 +1,13 @@
 #ifndef MANOTETE_INFERENCE_OPS_SAMPLER_H
 #define MANOTETE_INFERENCE_OPS_SAMPLER_H
 
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
 
-namespace manotete::inference::ops {
-/// Configuration of a sampling chain equivalent to the llama.cpp chain of
-/// repetition penalty, top-k, top-p, temperature and dist sampling.
-struct sampler_params {
-    std::uint32_t vocab_size;
-    std::int32_t penalty_last_n;
-    float penalty_repeat;
-    float penalty_freq;
-    float penalty_present;
-    std::int32_t top_k;
-    float top_p;
-    std::size_t top_p_min_keep;
-    float temperature;
-    std::uint32_t seed;
-};
+#include "manotete/inference/ops/sampler_types.h"
 
+namespace manotete::inference::ops {
 /// Applies the llama.cpp stage order: penalties, top-k, top-p, temperature,
 /// dist.
 class sampler {

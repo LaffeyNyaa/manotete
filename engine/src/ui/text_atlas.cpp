@@ -16,16 +16,17 @@ namespace manotete::engine::ui {
 namespace {
 constexpr int glyph_padding = 1;
 constexpr int maximum_pages = 8;
-
-struct atlas_page {
-    gpu::texture_id texture = gpu::texture_none;
-    int cursor_x = 0;
-    int cursor_y = 0;
-    int shelf_height = 0;
-};
 } // namespace
 
 struct text_atlas::impl {
+    /// One atlas texture and the shelf cursor that hands out the next slot.
+    struct atlas_page {
+        gpu::texture_id texture = gpu::texture_none;
+        int cursor_x = 0;
+        int cursor_y = 0;
+        int shelf_height = 0;
+    };
+
     gpu::renderer *gpu = nullptr;
     std::vector<atlas_page> pages;
 
@@ -102,7 +103,7 @@ bool text_atlas::reserve(const texel_extent &extent, atlas_slot &slot) {
     }
 
     for (std::size_t index = 0; index < impl_->pages.size(); ++index) {
-        atlas_page &candidate = impl_->pages.at(index);
+        impl::atlas_page &candidate = impl_->pages.at(index);
 
         if (candidate.cursor_x + needed_width > page_size) {
             candidate.cursor_x = 0;
@@ -143,7 +144,7 @@ bool text_atlas::reserve(const texel_extent &extent, atlas_slot &slot) {
         return false;
     }
 
-    atlas_page &created = impl_->pages.back();
+    impl::atlas_page &created = impl_->pages.back();
 
     slot.x = glyph_padding;
     slot.y = glyph_padding;

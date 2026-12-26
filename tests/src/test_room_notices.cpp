@@ -21,13 +21,10 @@ using manotete::game::play::player;
 using manotete::game::play::room;
 using manotete::tests::message_named;
 
+#include "test_room_notices_internal_types.h"
+
 namespace {
-/// Wire identities of one fixture player: its nickname and the character it
-/// picked. Bundled because both are string_views a call could swap silently.
-struct member_names {
-    std::string_view nickname;
-    std::string_view character;
-};
+using namespace manotete::tests::detail;
 
 player make_player(std::uint32_t id, const member_names &names,
                    std::int32_t scene) {

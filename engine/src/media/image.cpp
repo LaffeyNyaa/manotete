@@ -1,9 +1,7 @@
 #include "manotete/engine/media/image.h"
 
 #include <algorithm>
-#include <array>
 #include <bit>
-#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -11,16 +9,15 @@
 #include <limits>
 #include <memory>
 #include <optional>
-#include <ranges>
 #include <span>
 #include <string>
-#include <utility>
-#include <vector>
 
 #define STB_IMAGE_IMPLEMENTATION
+#define STB_IMAGE_RESIZE_IMPLEMENTATION
 #define STBI_NO_STDIO
 #include <SDL3/SDL.h>
 #include <stb_image.h>
+#include <stb_image_resize2.h>
 #include <webp/decode.h>
 #include <webp/encode.h>
 
@@ -29,20 +26,10 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
 
+#include "image_resizer.h"
+
 namespace manotete::engine::media {
 namespace {
-struct sdl_file_free {
-    void operator()(void *data) const { SDL_free(data); }
-};
-
-struct webp_buffer_free {
-    void operator()(std::uint8_t *pixels) const { WebPFree(pixels); }
-};
-
-struct stbi_buffer_free {
-    void operator()(stbi_uc *pixels) const { stbi_image_free(pixels); }
-};
-
 bool is_webp(const core::const_byte_span bytes) {
     if (bytes.size() < 12) {
         return false;
@@ -76,8 +63,8 @@ std::optional<image> decode_memory(const core::const_byte_span bytes) {
 
         const auto *const raw = decoder_view(bytes);
 
-        const std::unique_ptr<std::uint8_t, webp_buffer_free> pixels(
-            WebPDecodeRGBA(raw, bytes.size(), &width, &height));
+        const std::unique_ptr<std::uint8_t, void (*)(void *)> pixels(
+            WebPDecodeRGBA(raw, bytes.size(), &width, &height), WebPFree);
 
         if (pixels == nullptr || width <= 0 || height <= 0) {
             return std::nullopt;
@@ -100,9 +87,10 @@ std::optional<image> decode_memory(const core::const_byte_span bytes) {
 
     const auto *const raw = decoder_view(bytes);
 
-    const std::unique_ptr<stbi_uc, stbi_buffer_free> pixels(
+    const std::unique_ptr<stbi_uc, void (*)(void *)> pixels(
         stbi_load_from_memory(raw, static_cast<int>(bytes.size()), &width,
-                              &height, &channels, STBI_rgb_alpha));
+                              &height, &channels, STBI_rgb_alpha),
+        stbi_image_free);
 
     if (pixels == nullptr || width <= 0 || height <= 0) {
         return std::nullopt;
@@ -118,179 +106,13 @@ std::optional<image> decode_memory(const core::const_byte_span bytes) {
     out.height = height;
     return out;
 }
-
-/// A pixel area's width and height; one POD because four bare ints in a row
-/// let a caller hand width where height belongs.
-struct image_extent {
-    int width = 0;
-    int height = 0;
-};
-
-/// Where one target index lands on a source axis: the byte offsets of the two
-/// texels it straddles plus the weight of the farther one, so the horizontal
-/// and the vertical walk read the same way and a row offset can never arrive
-/// where a column offset belongs.
-struct axis_sample {
-    std::size_t first = 0;
-    std::size_t second = 0;
-    float weight = 0.0F;
-};
-
-/// One axis of a bilinear lookup: `stride` is the byte step between two
-/// neighbours along that axis. Bundled as a value because the four numbers mean
-/// nothing in any other order.
-struct axis_probe {
-    int index = 0;
-    int size = 0;
-    float scale = 1.0F;
-    std::size_t stride = 0;
-};
-
-axis_sample sample_axis(const axis_probe &probe) {
-    const float source_at =
-        ((static_cast<float>(probe.index) + 0.5F) * probe.scale) - 0.5F;
-
-    const int low = static_cast<int>(std::floor(source_at));
-
-    return axis_sample{
-        .first = static_cast<std::size_t>(SDL_clamp(low, 0, probe.size - 1)) *
-                 probe.stride,
-        .second =
-            static_cast<std::size_t>(SDL_clamp(low + 1, 0, probe.size - 1)) *
-            probe.stride,
-        .weight = source_at - static_cast<float>(low),
-    };
-}
-
-/// One texel of the result: every channel is the weighted sum of the four
-/// texels surrounding the sampled point.
-/// @throws std::bad_alloc when a container or string grows.
-std::array<std::uint8_t, 4>
-blend_texel(const std::vector<std::uint8_t> &source,
-            const std::array<std::size_t, 4> &offsets,
-            const std::array<float, 4> &weights) {
-    std::array<std::uint8_t, 4> texel{};
-
-    for (std::size_t channel = 0; channel < texel.size(); ++channel) {
-        float value = 0.0F;
-
-        for (std::size_t sample = 0; sample < offsets.size(); ++sample) {
-            value +=
-                static_cast<float>(source.at(offsets.at(sample) + channel)) *
-                weights.at(sample);
-        }
-
-        texel.at(channel) =
-            static_cast<std::uint8_t>(SDL_clamp(value, 0.0F, 255.0F));
-    }
-
-    return texel;
-}
-
-std::vector<std::uint8_t> resize_pixels(const std::vector<std::uint8_t> &source,
-                                        const image_extent &source_extent,
-                                        const image_extent &target_extent) {
-    const int source_width = source_extent.width;
-    const int source_height = source_extent.height;
-    const int target_width = target_extent.width;
-    const int target_height = target_extent.height;
-
-    assert(source_width > 0 && source_height > 0 && target_width > 0 &&
-           target_height > 0);
-
-    std::vector<std::uint8_t> target(static_cast<std::size_t>(target_width) *
-                                     static_cast<std::size_t>(target_height) *
-                                     4);
-
-    const float scale_x =
-        static_cast<float>(source_width) / static_cast<float>(target_width);
-
-    const float scale_y =
-        static_cast<float>(source_height) / static_cast<float>(target_height);
-
-    const std::size_t source_stride =
-        static_cast<std::size_t>(source_width) * 4U;
-
-    const std::size_t target_stride =
-        static_cast<std::size_t>(target_width) * 4U;
-
-    const std::span<std::uint8_t> surface{target};
-
-    for (int y = 0; y < target_height; ++y) {
-        const axis_sample rows = sample_axis({
-            .index = y,
-            .size = source_height,
-            .scale = scale_y,
-            .stride = source_stride,
-        });
-
-        for (int x = 0; x < target_width; ++x) {
-            const axis_sample columns = sample_axis({
-                .index = x,
-                .size = source_width,
-                .scale = scale_x,
-                .stride = 4U,
-            });
-
-            const std::array<std::size_t, 4> offsets = {
-                rows.first + columns.first,
-                rows.first + columns.second,
-                rows.second + columns.first,
-                rows.second + columns.second,
-            };
-
-            const std::array<float, 4> weights = {
-                (1.0F - columns.weight) * (1.0F - rows.weight),
-                columns.weight * (1.0F - rows.weight),
-                (1.0F - columns.weight) * rows.weight,
-                columns.weight * rows.weight,
-            };
-
-            const std::size_t slot =
-                (static_cast<std::size_t>(y) * target_stride) +
-                (static_cast<std::size_t>(x) * 4U);
-
-            const std::span<std::uint8_t> destination =
-                surface.subspan(slot, 4);
-
-            std::ranges::copy(blend_texel(source, offsets, weights),
-                              destination.begin());
-        }
-    }
-
-    return target;
-}
-
-struct image_resize_helpers {
-    static bool resize(image &target, const image_extent &extent) {
-        const int width = extent.width;
-        const int height = extent.height;
-
-        if (target.pixels.empty() || width <= 0 || height <= 0) {
-            return false;
-        }
-
-        if (width == target.width && height == target.height) {
-            return true;
-        }
-
-        std::vector<std::uint8_t> resized = resize_pixels(
-            target.pixels, {.width = target.width, .height = target.height},
-            extent);
-
-        target.pixels = std::move(resized);
-        target.width = width;
-        target.height = height;
-        return true;
-    }
-};
 } // namespace
 
 std::optional<image> image::load(const std::string &path) {
     std::size_t size = 0;
 
-    const std::unique_ptr<void, sdl_file_free> data(
-        SDL_LoadFile(path.c_str(), &size));
+    const std::unique_ptr<void, void (*)(void *)> data(
+        SDL_LoadFile(path.c_str(), &size), SDL_free);
 
     if (data == nullptr) {
         core::log_warning(i18n::key::logImageFileReadFailed, path);
@@ -323,7 +145,8 @@ bool image::save_webp(const std::string &path, float quality) const {
     const std::size_t size = WebPEncodeRGBA(pixels.data(), width, height,
                                             width * 4, quality, &encoded);
 
-    const std::unique_ptr<std::uint8_t, webp_buffer_free> buffer(encoded);
+    const std::unique_ptr<std::uint8_t, void (*)(void *)> buffer(encoded,
+                                                                 WebPFree);
 
     if (size == 0 || buffer == nullptr) {
         return false;
@@ -352,7 +175,7 @@ bool image::scale_to_fit(int max_long_edge) {
     const int scaled_height =
         SDL_max(1, static_cast<int>(std::lround(height * scale)));
 
-    return image_resize_helpers::resize(
+    return detail::image_resizer::resize(
         *this, {.width = scaled_width, .height = scaled_height});
 }
 
@@ -361,7 +184,8 @@ bool image::scale_to_square(int size) {
         return false;
     }
 
-    return image_resize_helpers::resize(*this, {.width = size, .height = size});
+    return detail::image_resizer::resize(*this,
+                                         {.width = size, .height = size});
 }
 
 void image::premultiply_alpha() {

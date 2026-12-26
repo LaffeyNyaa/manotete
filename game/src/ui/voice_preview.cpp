@@ -10,17 +10,15 @@
 #include "manotete/engine/media/audio.h"
 
 namespace manotete::game::ui {
-namespace {
-/// One decode in flight; the worker keeps its own reference, so stopping the
-/// preview never frees a job that is still writing its clip.
-struct preview_decode {
-    engine::media::clip clip;
-    bool ok = false;
-    std::atomic<bool> done{false};
-};
-} // namespace
-
 struct voice_preview::impl {
+    /// One decode in flight; the worker keeps its own reference, so stopping
+    /// the preview never frees a job that is still writing its clip.
+    struct preview_decode {
+        engine::media::clip clip;
+        bool ok = false;
+        std::atomic<bool> done{false};
+    };
+
     engine::core::background_task_set decoders;
     std::shared_ptr<preview_decode> decode;
     engine::media::audio *audio = nullptr;
@@ -42,7 +40,7 @@ void voice_preview::play(engine::media::audio *audio, std::string source,
         return;
     }
 
-    auto job = std::make_shared<preview_decode>();
+    auto job = std::make_shared<impl::preview_decode>();
 
     const bool started = impl_->decoders.start([job, path = std::move(path)] {
         try {
@@ -72,7 +70,8 @@ void voice_preview::update(float delta) {
 
     if (impl_->decode != nullptr &&
         impl_->decode->done.load(std::memory_order_acquire)) {
-        const std::shared_ptr<preview_decode> job = std::move(impl_->decode);
+        const std::shared_ptr<impl::preview_decode> job =
+            std::move(impl_->decode);
 
         if (job->ok && impl_->audio != nullptr) {
             impl_->audio->append_dry_voice(job->clip, impl_.get());

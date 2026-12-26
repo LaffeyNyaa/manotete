@@ -12,16 +12,9 @@
 #include "manotete/game/play/stage_motion.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/play_view.h"
+#include "manotete/game/ui/stage_sprite_layout_types.h"
 
-namespace manotete::game::ui {
-namespace {
-struct stage_sprite_layout_local {
-    static bool resolve_texture_image(core::game &game,
-                                      engine::gpu::texture_id texture_id,
-                                      stage_image &stage_image);
-};
-} // namespace
-} // namespace manotete::game::ui
+#include "stage_image_resolver.h"
 
 namespace manotete::game::ui {
 namespace {
@@ -35,33 +28,6 @@ constexpr engine::ui::color sprite_blend_tint{
 bool stage_image_ready(const stage_image &image) {
     return image.texture != engine::gpu::texture_none && image.width > 0.0F &&
            image.height > 0.0F;
-}
-
-bool stage_sprite_layout_local::resolve_texture_image(
-    core::game &game, engine::gpu::texture_id texture, stage_image &image) {
-    if (texture == engine::gpu::texture_none) {
-        image = {};
-        return false;
-    }
-
-    if (image.texture == texture) {
-        return stage_image_ready(image);
-    }
-
-    const std::pair<int, int> size = game.gpu()->texture_size(texture);
-
-    if (size.first <= 0 || size.second <= 0) {
-        image = {};
-        return false;
-    }
-
-    image = {
-        .texture = texture,
-        .width = static_cast<float>(size.first),
-        .height = static_cast<float>(size.second),
-    };
-
-    return true;
 }
 
 /// The ratio a sprite box is sized by; a side with no size yet counts as
@@ -172,8 +138,8 @@ bool ui::editor_host::resolve_stage_image(std::string_view path,
         return false;
     }
 
-    return stage_sprite_layout_local::resolve_texture_image(
-        game, game.assets()->texture(path), image);
+    return detail::stage_image_resolver::resolve(
+        *game.gpu(), game.assets()->texture(path), image);
 }
 
 bool ui::editor_host::resolve_editor_stage_image(std::string_view path,
@@ -185,8 +151,8 @@ bool ui::editor_host::resolve_editor_stage_image(std::string_view path,
         return false;
     }
 
-    return stage_sprite_layout_local::resolve_texture_image(
-        game, game.resolve_texture(path), image);
+    return detail::stage_image_resolver::resolve(
+        *game.gpu(), game.resolve_texture(path), image);
 }
 
 void stage_sprite_layout_helpers::draw_stage_background(

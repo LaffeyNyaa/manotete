@@ -4,7 +4,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "manotete/engine/core/anim.h"
@@ -29,6 +28,8 @@
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/play_view.h"
 #include "manotete/game/ui/screen.h"
+
+#include "play_items_backpack_internal_types.h"
 
 namespace manotete::game::ui {
 namespace {
@@ -70,14 +71,6 @@ constexpr engine::ui::color item_picture_tint{
     .g = 255,
     .b = 255,
     .a = 255,
-};
-
-/// One item image ready to paint: its uploaded texture and the width over
-/// height ratio the GPU reports, which stays zero while the picture is not
-/// local on this machine.
-struct item_picture {
-    engine::gpu::texture_id texture = engine::gpu::texture_none;
-    float aspect = 0.0F;
 };
 
 /// The texture of an item's image, or `texture_none` until it is local.
@@ -204,13 +197,6 @@ std::size_t shown_slot(play_items_backpack &state,
     return target;
 }
 
-/// One frame of the detail cross-fade: the elapsed seconds and the id the strip
-/// has selected, bundled so the two numbers cannot trade places.
-struct detail_step {
-    float delta = 0.0F;
-    std::uint32_t target = 0;
-};
-
 /// Advances the detail cross-fade toward the selected item and swaps the shown
 /// item over only while the pane is fully transparent, so the picture, name,
 /// description and actions never change in view.
@@ -279,14 +265,6 @@ void advance_strip(frame &frame, play_items_backpack &state, const rect &strip,
     state.strip_offset() = std::clamp(state.strip_offset(), 0.0F, maximum);
 }
 
-/// How one thumbnail paints this frame: whether it reads as the selection,
-/// whether the strip takes a press and the panel's own opacity.
-struct thumb_look {
-    bool selected = false;
-    bool enabled = true;
-    float opacity = 1.0F;
-};
-
 /// Draws one held item's square thumbnail as the bare picture and reports
 /// whether it was pressed; the selection shows only in its opacity.
 /// @param frame Current UI frame whose surface draws the widgets.
@@ -321,14 +299,6 @@ bool draw_backpack_thumb(frame &frame, const item::definition &item,
 
     return pressed;
 }
-
-/// The Hold action buttons under the square picture: Show, Give and Drop split
-/// the picture's width evenly, so the row reads as one band under it.
-struct backpack_actions {
-    rect show;
-    rect give;
-    rect drop;
-};
 
 /// Lays the three action buttons out across the picture's width.
 /// @param row Box the action row occupies.

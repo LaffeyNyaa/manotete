@@ -9,18 +9,10 @@
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/game/play/room.h"
+#include "manotete/game/ui/menu_background_stage_types.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-/// The stage textures the backdrop resolved, so an unchanged image is not
-/// measured again every frame. Each sprite keeps the incoming and the outgoing
-/// expression so they can cross-fade.
-struct menu_stage_images {
-    std::string background_path;
-    stage_image background;
-    std::unordered_map<std::uint32_t, std::array<stage_image, 2>> sprites;
-};
-
 struct menu_background_stage_helpers {
     /// Covers the stage with a watched-scene switch mask; a non-positive alpha
     /// draws nothing.

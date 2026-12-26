@@ -25,6 +25,8 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
+#include "play_items_admin_internal_types.h"
+
 namespace manotete::game::ui {
 namespace {
 using engine::ui::button_style;
@@ -94,22 +96,6 @@ engine::gpu::texture_id item_texture(core::game &game,
                         : game.assets()->texture(path);
 }
 
-/// One row's columns, bundled so the rectangle and its two action widgets can
-/// never trade places at the call site.
-struct items_row_boxes {
-    rect thumb;
-    rect name;
-    rect location;
-    rect edit;
-    rect cross;
-};
-
-/// The widths a row reserves for its location column and its Edit button.
-struct items_row_widths {
-    float location;
-    float edit;
-};
-
 items_row_boxes items_row_layout(const rect &row,
                                  const items_row_widths &widths) {
     const float left = row.x + items_row_padding;
@@ -163,12 +149,6 @@ items_row_boxes items_row_layout(const rect &row,
     };
 }
 
-/// The fade opacity and the measured Add width the header row draws with.
-struct items_header_paint {
-    float opacity;
-    float add_width;
-};
-
 /// Draws the item list's header: the newest outcome on the left and the Add
 /// button at the top right.
 /// @param frame Current UI frame whose surface draws the widgets.
@@ -209,15 +189,6 @@ bool draw_items_header(frame &frame, items_admin_state &state,
 
     return ready && add_pressed;
 }
-
-/// The action a row reports back to the list.
-enum class items_row_action : std::uint8_t { None, Edit, Remove };
-
-/// The measured Edit width and the fade opacity a row draws with.
-struct items_row_paint {
-    float edit_width;
-    float opacity;
-};
 
 /// Draws one item row and reports the action the player took on it.
 /// @param game Game services supplying state, settings and engine handles.

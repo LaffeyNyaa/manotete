@@ -2,9 +2,6 @@
 #define MANOTETE_GAME_UI_CARDS_H
 
 #include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -14,56 +11,16 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/ui/card_surface.h"
+#include "manotete/game/ui/cards_types.h"
 #include "manotete/game/ui/state.h"
-
-namespace manotete::game::core {
-class game;
-}
 
 namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
-struct card_view {
-    std::string_view name;
-    engine::gpu::texture_id image = engine::gpu::texture_none;
-    float image_aspect = 1.0F;
-    card_fit fit = card_fit::Fill;
-    engine::ui::color name_tint = engine::ui::theme::body_text;
-    bool selected = false;
-    bool disabled = false;
-    bool deletable = false;
-};
-
-struct card_grid_style {
-    float width = 162.0F;
-    float height = 242.0F;
-    float gap = 12.0F;
-};
-
-/// The grid metrics a screen gets when it does not restyle the cards.
-inline constexpr card_grid_style default_card_grid_style{};
-
-struct card_grid_result {
-    std::optional<std::size_t> pressed;
-    std::optional<std::size_t> deleted;
-    bool plus_pressed = false;
-    std::optional<std::size_t> moved_from;
-    std::optional<std::size_t> moved_to;
-};
-
-struct card_grid_layout {
-    std::size_t columns = 1;
-    std::size_t rows = 0;
-    float height = 0.0F;
-};
-
 card_grid_layout measure_card_grid(const rect &area, std::size_t count,
                                    bool plus,
                                    const card_grid_style &style = {});
-
-enum class card_dialog_action : std::uint8_t { None, Confirm, Cancel };
 
 /// Whether a message modal has fully closed, so its text may be released
 /// without resizing the dialog while it is still fading out.

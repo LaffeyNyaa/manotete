@@ -5,13 +5,9 @@
 #include <string_view>
 #include <vector>
 
-namespace manotete::engine::online {
-/// One complete server-sent event.
-struct sse_event {
-    std::string event;
-    std::string data;
-};
+#include "manotete/engine/online/sse_types.h"
 
+namespace manotete::engine::online {
 /// Incremental state that turns streamed bytes into complete events.
 class sse_decoder {
   public:

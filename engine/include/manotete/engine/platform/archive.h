@@ -7,14 +7,9 @@
 #include <vector>
 
 #include "manotete/engine/core/bytes.h"
+#include "manotete/engine/platform/archive_types.h"
 
 namespace manotete::engine::platform::archive {
-/// One named byte payload stored in a package archive.
-struct entry {
-    std::string name;
-    std::vector<std::uint8_t> bytes;
-};
-
 /// Reads and writes ZIP packages and raw DEFLATE blobs.
 class archive_io {
   public:

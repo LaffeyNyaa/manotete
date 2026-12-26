@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <string>
@@ -39,34 +40,35 @@ std::size_t port_digit_count(std::uint16_t port) {
     return digits;
 }
 
-struct server_address_io {
-    static bool parse_port(std::string_view text, std::uint16_t &port) {
-        if (text.empty()) {
-            return false;
-        }
-
-        std::uint32_t value = 0;
-
-        for (const char digit : text) {
-            if (digit < '0' || digit > '9') {
-                return false;
-            }
-
-            value = (value * 10) + static_cast<std::uint32_t>(digit - '0');
-
-            if (value > 65535) {
-                return false;
-            }
-        }
-
-        if (value == 0) {
-            return false;
-        }
-
-        port = static_cast<std::uint16_t>(value);
-        return true;
+/// Reads a decimal port, rejecting an empty field, a non-digit and anything
+/// outside the 16-bit range or zero.
+/// @param text Digits the address carried after its colon.
+/// @return The parsed port, or an empty value the caller treats as invalid.
+std::optional<std::uint16_t> parse_port(std::string_view text) {
+    if (text.empty()) {
+        return std::nullopt;
     }
-};
+
+    std::uint32_t value = 0;
+
+    for (const char digit : text) {
+        if (digit < '0' || digit > '9') {
+            return std::nullopt;
+        }
+
+        value = (value * 10) + static_cast<std::uint32_t>(digit - '0');
+
+        if (value > 65535) {
+            return std::nullopt;
+        }
+    }
+
+    if (value == 0) {
+        return std::nullopt;
+    }
+
+    return static_cast<std::uint16_t>(value);
+}
 } // namespace
 
 bool parse_server_address(std::string_view text, char *host,
@@ -89,10 +91,14 @@ bool parse_server_address(std::string_view text, char *host,
     if (colon != std::string_view::npos) {
         host_text = trimmed.substr(0, colon);
 
-        if (!server_address_io::parse_port(trimmed.substr(colon + 1),
-                                           parsed_port)) {
+        const std::optional<std::uint16_t> parsed =
+            parse_port(trimmed.substr(colon + 1));
+
+        if (!parsed.has_value()) {
             return false;
         }
+
+        parsed_port = *parsed;
     }
 
     if (host_text.empty() || host_text.size() >= capacity ||

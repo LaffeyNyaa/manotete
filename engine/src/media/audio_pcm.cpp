@@ -12,6 +12,8 @@
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_normalize.h"
 
+#include "resampler_state.h"
+
 namespace manotete::engine::media {
 namespace audio_detail {
 std::vector<float> resample_interleaved(const std::vector<float> &samples,
@@ -31,27 +33,12 @@ std::vector<float> resample_interleaved(const std::vector<float> &samples,
         return {};
     }
 
-    const double step =
-        static_cast<double>(rate) / static_cast<double>(target_rate);
+    detail::resampler_state resampler(
+        {.channels = channels, .rate = rate, .target_rate = target_rate});
 
     std::vector<float> out(count * channels);
 
-    for (std::size_t index = 0; index < count; ++index) {
-        const double source = static_cast<double>(index) * step;
-        const auto first = static_cast<std::size_t>(source);
-
-        const std::size_t second = first + 1 < frames ? first + 1 : first;
-
-        const double fraction = source - static_cast<double>(first);
-
-        for (std::size_t channel = 0; channel < channels; ++channel) {
-            const double before = samples.at((first * channels) + channel);
-            const double after = samples.at((second * channels) + channel);
-
-            out.at((index * channels) + channel) = static_cast<float>(
-                (before * (1.0 - fraction)) + (after * fraction));
-        }
-    }
+    resampler.run(std::span<const float>{samples}, std::span<float>{out});
 
     return out;
 }

@@ -11,6 +11,7 @@
 #include "manotete/engine/media/audio_mixer.h"
 #include "manotete/engine/media/audio_voice.h"
 #include "manotete/game/play/voice_rules.h"
+#include "manotete/tests/test_stream.h"
 
 namespace {
 using manotete::engine::media::audio_mixer;
@@ -23,46 +24,13 @@ using manotete::game::play::compute_voice_gains;
 using manotete::game::play::make_voice_rule;
 using manotete::game::play::pack_voice_context;
 using manotete::game::play::voice_floor_blocked;
+using manotete::tests::test_stream;
 using position = std::array<float, 3>;
 
 /// Equal-power panning splits the source across both channels.
 constexpr float centre = 0.70710678F;
 
 position make_position(float x, float y, float z) { return {x, y, z}; }
-
-/// An unbound SDL_AudioStream for mixer tests: set_stream() queries the device
-/// through SDL, so a bit-cast pointer into the mixer is not a valid stand-in.
-struct test_stream {
-    SDL_AudioStream *handle = nullptr;
-
-    test_stream() {
-        const SDL_AudioSpec spec = {
-            .format = SDL_AUDIO_F32,
-            .channels = 2,
-            .freq = 48000,
-        };
-
-        handle = SDL_CreateAudioStream(&spec, &spec);
-    }
-
-    ~test_stream() {
-        if (handle != nullptr) {
-            SDL_DestroyAudioStream(handle);
-        }
-    }
-
-    /// Hands the stream to a mixer, which owns and destroys it from then on.
-    SDL_AudioStream *release() {
-        SDL_AudioStream *owned = handle;
-        handle = nullptr;
-        return owned;
-    }
-
-    test_stream(const test_stream &) = delete;
-    test_stream &operator=(const test_stream &) = delete;
-    test_stream(test_stream &&) = delete;
-    test_stream &operator=(test_stream &&) = delete;
-};
 } // namespace
 
 TEST_CASE("the voice rule mixes volume, distance, floor and pan",

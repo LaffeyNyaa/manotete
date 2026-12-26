@@ -19,167 +19,19 @@
 #include "manotete/game/play/voice_rules.h"
 #include "manotete/game/video/timeline.h"
 
+#include "export_audio_internal_types.h"
+#include "soundtrack_mixer.h"
+
 namespace manotete::game::video {
+using detail::soundtrack_mixer;
+
 namespace {
-constexpr int export_audio_rate = 48000;
 constexpr std::size_t export_block_frames = 4800U;
 constexpr float export_pcm_scale = 32767.0F;
 
 /// The duration pass decodes every voice up front, so it owns a fixed small
 /// share of the preparation bar and the streaming mix owns the rest.
 constexpr float export_decode_progress_share = 0.30F;
-
-enum class mix_status : std::uint8_t {
-    Finished,
-    Cancelled,
-};
-
-/// One streaming block's worth of decode cursors: which line has begun and how
-/// far its voice and music have advanced.
-struct soundtrack_mixer {
-    std::size_t next_line = 0;
-    std::size_t sample = 0;
-
-    engine::media::clip voice_clip;
-    engine::media::wall_filter voice_filter;
-    engine::media::reverb_send voice_mode = engine::media::reverb_send::Dry;
-    double voice_position = 0.0;
-    double voice_step = 1.0;
-    bool voice_active = false;
-
-    engine::media::stereo_clip music_clip;
-    std::string music_path;
-    float music_gain = 0.0F;
-    std::size_t music_position = 0;
-    bool music_active = false;
-};
-
-/// Decodes the line's voice and switches the looping music track when the line
-/// asks for another one.
-/// @param mixer Mixer holding the live channel gains.
-/// @param plan Precomputed measurements reused by layout.
-/// @param index Zero-based index into the surrounding list.
-/// @throws std::runtime_error when the operation rejects its input or fails.
-void start_line(soundtrack_mixer &mixer, const export_plan &plan,
-                std::size_t index) {
-    const export_line &line = plan.lines.at(index);
-
-    mixer.voice_active = false;
-    mixer.voice_clip = engine::media::clip{};
-    mixer.voice_filter = engine::media::wall_filter{};
-    mixer.voice_mode = engine::media::reverb_send::Dry;
-    mixer.voice_position = 0.0;
-    mixer.voice_step = 1.0;
-
-    if (!line.voice_path.empty()) {
-        try {
-            mixer.voice_clip = engine::media::decode(line.voice_path);
-        } catch (const std::exception &) {
-            throw std::runtime_error("cannot decode voice: " + line.voice_path);
-        }
-
-        if (mixer.voice_clip.sample_rate <= 0) {
-            throw std::runtime_error("cannot decode voice: " + line.voice_path);
-        }
-
-        mixer.voice_active = !mixer.voice_clip.samples.empty();
-
-        mixer.voice_step = static_cast<double>(mixer.voice_clip.sample_rate) /
-                           static_cast<double>(export_audio_rate);
-
-        mixer.voice_mode = line.indoor_echo && line.scene.has_value()
-                               ? engine::media::reverb_send::Indoor
-                               : engine::media::reverb_send::Dry;
-    }
-
-    if (line.music_path != mixer.music_path) {
-        mixer.music_path = line.music_path;
-        mixer.music_active = false;
-        mixer.music_clip = engine::media::stereo_clip{};
-        mixer.music_position = 0;
-
-        if (!mixer.music_path.empty()) {
-            try {
-                mixer.music_clip = engine::media::audio_detail::audio_codec::
-                    decode_music_stereo(mixer.music_path, export_audio_rate);
-            } catch (const std::exception &) {
-                throw std::runtime_error("cannot decode music: " +
-                                         mixer.music_path);
-            }
-
-            mixer.music_gain = engine::media::music_playback_gain(
-                line.music_gain, plan.music_volume);
-
-            mixer.music_active = mixer.music_clip.frame_count() > 0U;
-        }
-    }
-}
-
-/// Adds the current voice's interpolated sample to the frame's levels.
-/// @param mixer Mixer holding the live channel gains.
-/// @param gains Read-only engine::media::voice_gains borrowed for the call.
-/// @param reverb Borrowed engine::media::voice_reverb supplied by the caller.
-/// @param levels Borrowed engine::media::stereo_frame supplied by the caller.
-void mix_voice_frame(soundtrack_mixer &mixer,
-                     const engine::media::voice_gains &gains,
-                     engine::media::voice_reverb &reverb,
-                     engine::media::stereo_frame &levels) {
-    if (!mixer.voice_active) {
-        return;
-    }
-
-    const auto source = static_cast<std::size_t>(mixer.voice_position);
-
-    if (mixer.voice_clip.samples.size() <= source) {
-        mixer.voice_active = false;
-        return;
-    }
-
-    const float first = mixer.voice_clip.samples.at(source);
-
-    const float second = source + 1U < mixer.voice_clip.samples.size()
-                             ? mixer.voice_clip.samples.at(source + 1U)
-                             : first;
-
-    const auto fraction =
-        static_cast<float>(mixer.voice_position - static_cast<double>(source));
-
-    const float value = first + ((second - first) * fraction);
-
-    const float mono_gain = 0.5F * (gains.left + gains.right);
-
-    const float mixed =
-        reverb.send(value, mixer.voice_mode, mixer.voice_filter, mono_gain);
-
-    *levels.left += mixed * gains.left;
-    *levels.right += mixed * gains.right;
-    mixer.voice_position += mixer.voice_step;
-}
-
-/// Adds the looping music track's frame to the levels.
-/// @param mixer Mixer holding the live channel gains.
-/// @param levels Borrowed engine::media::stereo_frame supplied by the caller.
-void mix_music_frame(soundtrack_mixer &mixer,
-                     engine::media::stereo_frame &levels) {
-    if (!mixer.music_active) {
-        return;
-    }
-
-    const std::size_t music_frames = mixer.music_clip.frame_count();
-
-    *levels.left += mixer.music_clip.samples.at(mixer.music_position * 2U) *
-                    mixer.music_gain;
-
-    *levels.right +=
-        mixer.music_clip.samples.at((mixer.music_position * 2U) + 1U) *
-        mixer.music_gain;
-
-    ++mixer.music_position;
-
-    if (mixer.music_position >= music_frames) {
-        mixer.music_position = 0;
-    }
-}
 
 /// Clamps and converts one block of stereo float to pcm16 for writing.
 /// @param mix Read-only std::vector<float> borrowed for the call.
@@ -245,13 +97,13 @@ mix_status mix_soundtrack(const export_plan &plan,
 
     soundtrack_mixer mixer;
 
-    while (mixer.sample < total_frames) {
+    while (mixer.sample() < total_frames) {
         if (cancel.load()) {
             return mix_status::Cancelled;
         }
 
         const std::size_t block_frames =
-            std::min(export_block_frames, total_frames - mixer.sample);
+            std::min(export_block_frames, total_frames - mixer.sample());
 
         const std::size_t block_samples = block_frames * 2U;
 
@@ -260,24 +112,18 @@ mix_status mix_soundtrack(const export_plan &plan,
                   0.0F);
 
         for (std::size_t offset = 0; offset < block_frames; ++offset) {
-            const std::size_t index = mixer.sample + offset;
+            const std::size_t index = mixer.sample() + offset;
 
-            while (mixer.next_line < timeline.lines.size() &&
-                   static_cast<std::size_t>(
-                       timeline.lines.at(mixer.next_line).start_frame) *
-                           frames_per_video_frame <=
-                       index) {
-                start_line(mixer, plan, mixer.next_line);
-                ++mixer.next_line;
-            }
+            mixer.start_due_lines(plan, timeline, frames_per_video_frame,
+                                  index);
 
             float left = 0.0F;
             float right = 0.0F;
 
             engine::media::stereo_frame levels{.left = &left, .right = &right};
 
-            mix_voice_frame(mixer, gains, reverb, levels);
-            mix_music_frame(mixer, levels);
+            mixer.mix_voice(gains, reverb, levels);
+            mixer.mix_music(levels);
 
             reverb.frame(levels);
 
@@ -288,10 +134,10 @@ mix_status mix_soundtrack(const export_plan &plan,
         quantize_block(mix, pcm, block_samples);
         write_block(output, pcm, block_samples, plan.pcm_path, write_failed);
 
-        mixer.sample += block_frames;
+        mixer.advance(block_frames);
 
         progress.store(progress_base + ((1.0F - progress_base) *
-                                        static_cast<float>(mixer.sample) /
+                                        static_cast<float>(mixer.sample()) /
                                         static_cast<float>(total_frames)),
                        std::memory_order_relaxed);
     }

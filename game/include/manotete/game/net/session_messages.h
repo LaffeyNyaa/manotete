@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "manotete/engine/network/host_types.h"
 #include "manotete/game/net/character_json.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server_types.h"

@@ -13,38 +13,13 @@
 
 #include "manotete/inference/ops/quant.h"
 
+#include "attention_internal_types.h"
+
 namespace manotete::inference::ops {
 namespace {
 constexpr int fa_block = 64;
 constexpr float fa_max_offset = 3.0F * std::numbers::ln2_v<float>;
 constexpr float fa_init_max = -1.70141184e38F;
-
-struct attention_qkv_rows {
-    const float *q;
-    const float *k;
-    const float *v;
-};
-
-struct attention_kv_view {
-    std::size_t kv_row_stride;
-    int kv_len;
-    int head_dim;
-};
-
-struct attention_row_writes {
-    float *out;
-    float *scores;
-};
-
-struct attention_fa_writes {
-    float *qs;
-    float *out;
-};
-
-struct attention_query_shape {
-    int n_q_head;
-    int seq_q;
-};
 
 void attention_row(const attention_qkv_rows &rows,
                    const attention_kv_view &view, float scale,
@@ -287,18 +262,6 @@ float *kv_cache::v() { return impl_->v.data(); }
 const float *kv_cache::v() const { return impl_->v.data(); }
 
 namespace {
-/// Cache geometry shared by the causal grouped query attention variants.
-struct attention_kv_plan {
-    int head_dim;
-    float scale;
-    int group;
-    std::size_t head_stride;
-    std::size_t kv_head_stride;
-    int kv_base;
-    std::span<const float> k;
-    std::span<const float> v;
-};
-
 bool attention_kv_shape_valid(const kv_cache &cache, const float *q,
                               const float *out, int n_q_head, int seq_q) {
     return cache.k() != nullptr && q != nullptr && out != nullptr &&

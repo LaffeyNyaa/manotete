@@ -9,34 +9,17 @@
 #include <nlohmann/json.hpp>
 
 #include "manotete/engine/online/http.h"
+#include "manotete/engine/online/request_types.h"
 
 namespace manotete::engine::online::request_detail {
 /// @return True for statuses outside the 2xx range every provider accepts.
 bool status_failed(long status);
-
-/// Where a provider call goes: a path joined onto the provider's own base. The
-/// two halves are plain text that used to sit next to each other in every
-/// request builder, where one swap posts a bearer key to another site, so they
-/// travel as one named value instead.
-struct provider_target {
-    std::string_view base_url;
-    std::string_view path;
-};
 
 /// Builds a JSON POST to `target` carrying the bearer key; `sse` asks DashScope
 /// to stream server-sent events.
 /// @throws nlohmann::json::exception or std::bad_alloc on failure.
 http_request json_request(provider_target target, const std::string &api_key,
                           const nlohmann::json &body, bool sse = false);
-
-/// One JSON POST and its parsed body. `completed` is false for a cancelled
-/// call, a broken transfer, a body that is not JSON and a non-2xx status, so a
-/// provider's own failure payload is checked only once `completed` holds:
-/// DashScope signals it with a top-level `code`, TokenHub with `error`.
-struct json_exchange {
-    bool completed = false;
-    nlohmann::json body;
-};
 
 /// JSON request transport shared by the provider clients.
 class request_exchange {

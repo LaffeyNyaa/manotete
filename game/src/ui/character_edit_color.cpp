@@ -32,28 +32,6 @@ using engine::ui::widget_key;
 constexpr float channel_label_width = 24.0F;
 constexpr float channel_input_width = 76.0F;
 constexpr float channel_gap = 8.0F;
-
-/// Draws centered text that may overflow its narrow column, so it must be
-/// painted after the widgets it overlaps.
-struct character_edit_color_local {
-    static void centered_label(frame &frame, float center_x, const rect &row,
-                               std::string_view text, int size, color tint);
-};
-
-void character_edit_color_local::centered_label(frame &frame, float center_x,
-                                                const rect &row,
-                                                std::string_view text, int size,
-                                                color tint) {
-    const text_style style =
-        engine::ui::make_text_style(size, engine::ui::theme::body_text);
-
-    const float width = frame.surfaces().text().measure(text, style) + 4.0F;
-
-    screen_helpers::label(
-        frame,
-        {.x = center_x - (width * 0.5F), .y = row.y, .w = width, .h = row.h},
-        text, size, tint, text_align::Center);
-}
 } // namespace
 
 void ui::editor_host::draw_color_channels(frame &frame, character_state &view,
@@ -143,16 +121,24 @@ void ui::editor_host::draw_color_channels(frame &frame, character_state &view,
     x = control.x;
 
     for (const auto &channel : channels) {
-        character_edit_color_local::centered_label(
-            frame, x + (channel_label_width * 0.5F),
-            {
-                .x = x,
-                .y = top,
-                .w = channel_label_width,
-                .h = engine::ui::row_height,
-            },
-            engine::i18n::tr(channel.label_key), engine::ui::theme::small_size,
-            engine::ui::theme::secondary);
+        const color tint = engine::ui::theme::secondary;
+        const int size = engine::ui::theme::small_size;
+        const std::string_view text = engine::i18n::tr(channel.label_key);
+
+        const text_style style =
+            engine::ui::make_text_style(size, engine::ui::theme::body_text);
+
+        const float center_x = x + (channel_label_width * 0.5F);
+        const float width = frame.surfaces().text().measure(text, style) + 4.0F;
+
+        screen_helpers::label(frame,
+                              {
+                                  .x = center_x - (width * 0.5F),
+                                  .y = top,
+                                  .w = width,
+                                  .h = engine::ui::row_height,
+                              },
+                              text, size, tint, text_align::Center);
 
         x += channel_label_width + channel_input_width + channel_gap;
     }

@@ -24,6 +24,8 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/image.h"
 
+#include "cache_internal_types.h"
+
 namespace manotete::game::assets {
 namespace {
 constexpr int worker_count = 3;
@@ -33,36 +35,35 @@ constexpr std::uint64_t upload_budget_us = 4000;
 constexpr std::uint8_t max_attempts = 3;
 constexpr std::uint64_t retry_ms = 500;
 
-struct asset_entry {
-    engine::gpu::texture_id texture = engine::gpu::texture_none;
-    std::uint8_t attempts = 0;
-    bool queued = false;
-    std::uint64_t retry_ticks = 0;
-    std::uint32_t serial = 0;
-};
-
-struct path_hash {
-    using is_transparent = void;
-
-    std::size_t operator()(std::string_view path) const {
-        return std::hash<std::string_view>{}(path);
-    }
-};
-
-struct asset_job {
-    std::string path;
-    std::uint32_t serial = 0;
-    engine::media::image image;
-    bool ok = false;
-};
-
-using asset_job_ptr = std::shared_ptr<asset_job>;
-
 bool queued_matches(const asset_entry *entry, const asset_job &job) {
     return entry != nullptr && entry->queued && entry->serial == job.serial;
 }
+} // namespace
 
-struct cache_io {
+std::size_t path_hash::operator()(std::string_view path) const {
+    return std::hash<std::string_view>{}(path);
+}
+
+struct cache::impl {
+    engine::gpu::renderer *gpu = nullptr;
+
+    std::unordered_map<std::string, asset_entry, path_hash, std::equal_to<>>
+        entries;
+
+    std::uint32_t serial_counter = 1;
+    std::deque<asset_job_ptr> waiting;
+    std::uint32_t in_flight = 0;
+    std::mutex done_mutex;
+    std::deque<asset_job_ptr> done;
+
+    /// Paths that failed or were invalidated and may be retried later; pump
+    /// walks only these instead of the whole cache every frame.
+    std::vector<std::string> retry_paths;
+
+    /// Declared last so it is destroyed first: the pool joins its workers while
+    /// the mutex and queue they push into are still alive.
+    std::unique_ptr<engine::core::task_pool> tasks;
+
     static bool retryable(const asset_entry &entry) {
         if (entry.queued || entry.attempts >= max_attempts) {
             return false;
@@ -85,8 +86,9 @@ struct cache_io {
         }
     }
 
-    static void decode_job(std::deque<asset_job_ptr> &done,
-                           std::mutex &done_mutex, const asset_job_ptr &job) {
+    static void decode_job(std::deque<asset_job_ptr> &done_queue,
+                           std::mutex &done_mutex_ref,
+                           const asset_job_ptr &job) {
         try {
             std::optional<engine::media::image> image =
                 engine::media::image::load(job->path);
@@ -102,32 +104,10 @@ struct cache_io {
             job->ok = false;
         }
 
-        std::scoped_lock lock(done_mutex);
+        std::scoped_lock lock(done_mutex_ref);
 
-        done.push_back(job);
+        done_queue.push_back(job);
     }
-};
-} // namespace
-
-struct cache::impl {
-    engine::gpu::renderer *gpu = nullptr;
-
-    std::unordered_map<std::string, asset_entry, path_hash, std::equal_to<>>
-        entries;
-
-    std::uint32_t serial_counter = 1;
-    std::deque<asset_job_ptr> waiting;
-    std::uint32_t in_flight = 0;
-    std::mutex done_mutex;
-    std::deque<asset_job_ptr> done;
-
-    /// Paths that failed or were invalidated and may be retried later; pump
-    /// walks only these instead of the whole cache every frame.
-    std::vector<std::string> retry_paths;
-
-    /// Declared last so it is destroyed first: the pool joins its workers while
-    /// the mutex and queue they push into are still alive.
-    std::unique_ptr<engine::core::task_pool> tasks;
 
     [[nodiscard]] const asset_entry *find(std::string_view path) const {
         const auto found = entries.find(path);
@@ -181,7 +161,7 @@ struct cache::impl {
             }
 
             if (texture == engine::gpu::texture_none) {
-                cache_io::mark_failed(job.path, *entry);
+                mark_failed(job.path, *entry);
                 schedule_retry(job.path);
             } else {
                 if (entry->texture != engine::gpu::texture_none) {
@@ -213,8 +193,8 @@ engine::gpu::texture_id cache::texture(std::string_view path) {
         entry = &impl_->insert(path);
     }
 
-    if (cache_io::retryable(*entry) && !impl_->enqueue(path, *entry)) {
-        cache_io::mark_failed(path, *entry);
+    if (impl::retryable(*entry) && !impl_->enqueue(path, *entry)) {
+        impl::mark_failed(path, *entry);
         impl_->schedule_retry(path);
     }
 
@@ -267,7 +247,7 @@ void cache::pump() {
         const bool submitted = impl_->tasks->submit({
             .work =
                 [this, job] {
-                    cache_io::decode_job(impl_->done, impl_->done_mutex, job);
+                    impl::decode_job(impl_->done, impl_->done_mutex, job);
                 },
             .discard = [] {},
         });
@@ -281,7 +261,7 @@ void cache::pump() {
 
         if (queued_matches(owner, *job)) {
             owner->queued = false;
-            cache_io::mark_failed(job->path, *owner);
+            impl::mark_failed(job->path, *owner);
             impl_->schedule_retry(job->path);
         }
     }
@@ -302,7 +282,7 @@ void cache::pump() {
                       }
 
                       if (!impl_->enqueue(path, *entry)) {
-                          cache_io::mark_failed(path, *entry);
+                          impl::mark_failed(path, *entry);
                           failed_retries.push_back(path);
                       }
 

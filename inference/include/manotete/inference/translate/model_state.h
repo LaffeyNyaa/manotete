@@ -8,7 +8,7 @@
 #include <string_view>
 
 #include "manotete/inference/ops/sampler.h"
-#include "manotete/inference/translate/gpu_pipeline.h"
+#include "manotete/inference/translate/gpu_pipeline_types.h"
 
 namespace manotete::inference::gpu {
 class device;

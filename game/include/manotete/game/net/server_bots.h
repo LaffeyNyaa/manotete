@@ -24,7 +24,6 @@
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/script_host.h"
-#include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_limits.h"
 #include "manotete/game/net/server_types.h"
 #include "manotete/game/net/session.h"
@@ -316,17 +315,6 @@ bool bot_utterance_perceived(
 /// Rebuilds one bot's brain after its character data arrived, so the persona,
 /// the expression list and a held role's history are known before the first
 /// call.
-
-/// Lifecycle and identity operations owned by the computer-player state.
-class server_bot_ops {
-  public:
-    static void bot_brain_prepare(server_bot &bot);
-    static void bot_brain_detach(server_bot &bot);
-    static void bot_fold_entries(server_bot &bot);
-    static void bot_cap_unfolded(server_bot &bot);
-    static void bot_reset_voice_wait(server_bot &bot);
-    static void bot_refresh_identity(server_bot &bot);
-};
 
 /// The computer players and their model calls of a serving room.
 class server_bots {

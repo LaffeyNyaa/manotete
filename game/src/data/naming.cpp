@@ -40,12 +40,6 @@ char repair_char(char value) {
 
     return forbidden.find(value) == std::string_view::npos ? value : '_';
 }
-
-struct naming_io {
-    static void truncate_utf8(std::string &value, std::size_t limit) {
-        value.resize(text::utf8_prefix_length(value, limit));
-    }
-};
 } // namespace
 
 bool name_usable(std::string_view name) {
@@ -87,7 +81,7 @@ std::string name_repair(std::string_view raw, const std::string &fallback) {
         value.insert(dot == std::string::npos ? value.size() : dot, 1, '_');
     }
 
-    naming_io::truncate_utf8(value, name_capacity - 1);
+    value.resize(text::utf8_prefix_length(value, name_capacity - 1));
 
     while (!value.empty() && (value.back() == '.' || value.back() == ' ')) {
         value.pop_back();
@@ -106,7 +100,8 @@ std::string name_fit(std::string_view base, std::size_t extra) {
     if (extra >= name_capacity) {
         value.clear();
     } else {
-        naming_io::truncate_utf8(value, name_capacity - 1 - extra);
+        value.resize(
+            text::utf8_prefix_length(value, name_capacity - 1 - extra));
     }
 
     return value;

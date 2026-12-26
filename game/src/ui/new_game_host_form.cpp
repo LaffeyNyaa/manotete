@@ -24,6 +24,8 @@
 #include "manotete/game/ui/new_game_online.h"
 #include "manotete/game/ui/state.h"
 
+#include "new_game_host_form_internal_types.h"
+
 namespace manotete::game::ui {
 namespace {
 using engine::ui::button_style;
@@ -43,22 +45,14 @@ constexpr float checkbox_inset = 6.0F;
 constexpr float control_gap = 8.0F;
 constexpr int online_label_size = 14;
 constexpr int minimum_fitted_size = 11;
+} // namespace
 
-/// How a label is fitted into its box: the available width, the preferred size
-/// and the horizontal padding, bundled so the floats cannot trade places.
-struct font_fit {
-    float width = 0.0F;
-    int preferred = 0;
-    float padding = 0.0F;
-};
-
-/// Frame-drawing and state-mutating helpers for the new game host form module.
-struct new_game_host_form_local {
+struct new_game_host_form::impl {
     static int fitted_font_size(frame &frame, std::string_view text,
                                 const font_fit &fit);
 };
 
-int new_game_host_form_local::fitted_font_size(frame &frame,
+int new_game_host_form::impl::fitted_font_size(frame &frame,
                                                std::string_view text,
                                                const font_fit &fit) {
     for (int size = fit.preferred; size > minimum_fitted_size; --size) {
@@ -74,9 +68,6 @@ int new_game_host_form_local::fitted_font_size(frame &frame,
 
     return minimum_fitted_size;
 }
-} // namespace
-
-struct new_game_host_form::impl {};
 
 new_game_host_form::new_game_host_form() : impl_(std::make_unique<impl>()) {}
 
@@ -190,13 +181,13 @@ void new_game_host_form::draw_voice_row(
     const float config_available = std::max(0.0F, area.right() - config_x);
     const float config_padding_total = (config_padding + theme::stroke) * 2.0F;
 
-    const int config_size = new_game_host_form_local::fitted_font_size(
-        frame, texts.config,
-        {
-            .width = config_available,
-            .preferred = theme::small_size,
-            .padding = config_padding + theme::stroke,
-        });
+    const int config_size =
+        impl::fitted_font_size(frame, texts.config,
+                               {
+                                   .width = config_available,
+                                   .preferred = theme::small_size,
+                                   .padding = config_padding + theme::stroke,
+                               });
 
     const text_style config_style =
         engine::ui::make_text_style(config_size, theme::body_text,

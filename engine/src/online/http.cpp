@@ -12,66 +12,11 @@
 
 #include "manotete/engine/online/curl_runtime.h"
 
+#include "http_internal_types.h"
+
 namespace manotete::engine::online {
 namespace {
 constexpr long low_speed_limit_bytes_per_second = 1;
-
-/// The single libcurl seam: the options and info APIs are variadic by design,
-/// so every call funnels through these typed wrappers.
-struct curl_helpers {
-    template <typename value_type>
-    static void set_option(CURL *curl, CURLoption option,
-                           const value_type &value) {
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) -- libcurl variadic
-        curl_easy_setopt(curl, option, value);
-    }
-
-    template <typename value_type>
-    static void query_info(CURL *curl, CURLINFO info, value_type *value) {
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) -- libcurl variadic
-        curl_easy_getinfo(curl, info, value);
-    }
-};
-
-struct transfer_context {
-    const std::function<bool()> *cancelled = nullptr;
-    const std::function<void(std::string_view)> *on_bytes = nullptr;
-    const std::function<void(const http_response &)> *on_response = nullptr;
-    CURL *curl = nullptr;
-    bool handler_failed = false;
-};
-
-std::size_t read_header(char *bytes, std::size_t size, std::size_t count,
-                        void *userdata) {
-    auto *context = static_cast<transfer_context *>(userdata);
-    const std::size_t total = size * count;
-
-    try {
-        if (std::string_view(bytes, total) == "\r\n" &&
-            context->on_response != nullptr && *context->on_response) {
-            http_response response;
-
-            curl_helpers::query_info(context->curl, CURLINFO_RESPONSE_CODE,
-                                     &response.status);
-
-            char *content_type = nullptr;
-
-            curl_helpers::query_info(context->curl, CURLINFO_CONTENT_TYPE,
-                                     &content_type);
-
-            if (content_type != nullptr) {
-                response.content_type = content_type;
-            }
-
-            (*context->on_response)(response);
-        }
-    } catch (...) {
-        context->handler_failed = true;
-        return 0;
-    }
-
-    return total;
-}
 
 /// `CURLOPT_XFERINFOFUNCTION` target: libcurl pins this signature, so the four
 /// byte counters stay as adjacent parameters instead of a bundled POD.
@@ -92,39 +37,96 @@ int check_progress(void *userdata, [[maybe_unused]] curl_off_t dltotal,
         return 1;
     }
 }
-
-std::size_t write_body(char *bytes, std::size_t size, std::size_t count,
-                       void *userdata) {
-    auto *context = static_cast<transfer_context *>(userdata);
-    const std::size_t total = size * count;
-
-    try {
-        if (context->cancelled != nullptr && *context->cancelled &&
-            (*context->cancelled)()) {
-            return 0;
-        }
-
-        if (context->on_bytes != nullptr && *context->on_bytes) {
-            (*context->on_bytes)(std::string_view(bytes, total));
-        }
-    } catch (...) {
-        context->handler_failed = true;
-        return 0;
-    }
-
-    return total;
-}
-
-struct easy_handle_deleter {
-    void operator()(CURL *handle) const { curl_easy_cleanup(handle); }
-};
-
-struct header_list_deleter {
-    void operator()(curl_slist *list) const { curl_slist_free_all(list); }
-};
 } // namespace
 
 struct http_client::impl {
+    /// The single libcurl seam: the options and info APIs are variadic by
+    /// design, so every call funnels through these typed wrappers.
+    struct libcurl_api {
+        template <typename value_type>
+        static void set_option(CURL *curl, CURLoption option,
+                               const value_type &value) {
+            // The option API is variadic by libcurl's own design.
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg)
+            curl_easy_setopt(curl, option, value);
+        }
+
+        template <typename value_type>
+        static void query_info(CURL *curl, CURLINFO info, value_type *value) {
+            // The info API is variadic by libcurl's own design.
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg)
+            curl_easy_getinfo(curl, info, value);
+        }
+    };
+
+    /// Frees the easy handle the transfer adopted, so a failed transfer never
+    /// leaks it.
+    struct easy_handle_deleter {
+        void operator()(CURL *handle) const { curl_easy_cleanup(handle); }
+    };
+
+    /// Frees the header list the request built.
+    struct header_list_deleter {
+        void operator()(curl_slist *list) const { curl_slist_free_all(list); }
+    };
+
+    /// `CURLOPT_HEADERFUNCTION` target: reports the response line and its
+    /// content type as soon as the header block ends.
+    static std::size_t read_header(char *bytes, std::size_t size,
+                                   std::size_t count, void *userdata) {
+        auto *context = static_cast<transfer_context *>(userdata);
+        const std::size_t total = size * count;
+
+        try {
+            if (std::string_view(bytes, total) == "\r\n" &&
+                context->on_response != nullptr && *context->on_response) {
+                http_response response;
+
+                libcurl_api::query_info(context->curl, CURLINFO_RESPONSE_CODE,
+                                        &response.status);
+
+                char *content_type = nullptr;
+
+                libcurl_api::query_info(context->curl, CURLINFO_CONTENT_TYPE,
+                                        &content_type);
+
+                if (content_type != nullptr) {
+                    response.content_type = content_type;
+                }
+
+                (*context->on_response)(response);
+            }
+        } catch (...) {
+            context->handler_failed = true;
+            return 0;
+        }
+
+        return total;
+    }
+
+    /// `CURLOPT_WRITEFUNCTION` target: hands one body chunk to the caller.
+    static std::size_t write_body(char *bytes, std::size_t size,
+                                  std::size_t count, void *userdata) {
+        auto *context = static_cast<transfer_context *>(userdata);
+        const std::size_t total = size * count;
+
+        try {
+            if (context->cancelled != nullptr && *context->cancelled &&
+                (*context->cancelled)()) {
+                return 0;
+            }
+
+            if (context->on_bytes != nullptr && *context->on_bytes) {
+                (*context->on_bytes)(std::string_view(bytes, total));
+            }
+        } catch (...) {
+            context->handler_failed = true;
+            return 0;
+        }
+
+        return total;
+    }
+
     /// The client carries the outcome of the process-wide init, so a client
     /// built while curl failed to start never runs an uninitialized transfer.
     bool curl_ready = curl_runtime::instance().initialized();
@@ -152,7 +154,8 @@ http_result http_client::send(
         return result;
     }
 
-    const std::unique_ptr<CURL, easy_handle_deleter> curl(curl_easy_init());
+    const std::unique_ptr<CURL, impl::easy_handle_deleter> curl(
+        curl_easy_init());
 
     if (!curl) {
         result.error = "failed to create a curl handle";
@@ -165,38 +168,45 @@ http_result http_client::send(
     context.on_response = &on_response;
     context.curl = curl.get();
 
-    curl_helpers::set_option(curl.get(), CURLOPT_URL, req.url.c_str());
-    curl_helpers::set_option(curl.get(), CURLOPT_POST, 1L);
-    curl_helpers::set_option(curl.get(), CURLOPT_POSTFIELDS, req.body.data());
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_URL, req.url.c_str());
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_POST, 1L);
 
-    curl_helpers::set_option(curl.get(), CURLOPT_POSTFIELDSIZE_LARGE,
-                             static_cast<curl_off_t>(req.body.size()));
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_POSTFIELDS,
+                                  req.body.data());
 
-    curl_helpers::set_option(curl.get(), CURLOPT_CONNECTTIMEOUT_MS,
-                             static_cast<long>(req.connect_timeout_ms));
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_POSTFIELDSIZE_LARGE,
+                                  static_cast<curl_off_t>(req.body.size()));
 
-    curl_helpers::set_option(curl.get(), CURLOPT_LOW_SPEED_LIMIT,
-                             low_speed_limit_bytes_per_second);
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_CONNECTTIMEOUT_MS,
+                                  static_cast<long>(req.connect_timeout_ms));
 
-    curl_helpers::set_option(curl.get(), CURLOPT_LOW_SPEED_TIME,
-                             static_cast<long>(req.stall_timeout_seconds));
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_LOW_SPEED_LIMIT,
+                                  low_speed_limit_bytes_per_second);
+
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_LOW_SPEED_TIME,
+                                  static_cast<long>(req.stall_timeout_seconds));
 
     if (req.timeout_ms > 0) {
-        curl_helpers::set_option(curl.get(), CURLOPT_TIMEOUT_MS,
-                                 static_cast<long>(req.timeout_ms));
+        impl::libcurl_api::set_option(curl.get(), CURLOPT_TIMEOUT_MS,
+                                      static_cast<long>(req.timeout_ms));
     }
 
-    curl_helpers::set_option(curl.get(), CURLOPT_WRITEFUNCTION, write_body);
-    curl_helpers::set_option(curl.get(), CURLOPT_WRITEDATA, &context);
-    curl_helpers::set_option(curl.get(), CURLOPT_HEADERFUNCTION, read_header);
-    curl_helpers::set_option(curl.get(), CURLOPT_HEADERDATA, &context);
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_WRITEFUNCTION,
+                                  impl::write_body);
 
-    curl_helpers::set_option(curl.get(), CURLOPT_XFERINFOFUNCTION,
-                             check_progress);
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_WRITEDATA, &context);
 
-    curl_helpers::set_option(curl.get(), CURLOPT_XFERINFODATA, &context);
-    curl_helpers::set_option(curl.get(), CURLOPT_NOPROGRESS, 0L);
-    curl_helpers::set_option(curl.get(), CURLOPT_NOSIGNAL, 1L);
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_HEADERFUNCTION,
+                                  impl::read_header);
+
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_HEADERDATA, &context);
+
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_XFERINFOFUNCTION,
+                                  check_progress);
+
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_XFERINFODATA, &context);
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_NOPROGRESS, 0L);
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_NOSIGNAL, 1L);
 
 #ifdef __ANDROID__
     // A cross-built curl detects no CA store: "auto" skips detection when
@@ -205,11 +215,11 @@ http_result http_client::send(
     // unless the system trust directory is named explicitly. The Android
     // system store is a per-file PEM directory, which the mbedtls backend
     // reads through its path parser.
-    curl_helpers::set_option(curl.get(), CURLOPT_CAPATH,
-                             "/system/etc/security/cacerts");
+    impl::libcurl_api::set_option(curl.get(), CURLOPT_CAPATH,
+                                  "/system/etc/security/cacerts");
 #endif
 
-    std::unique_ptr<curl_slist, header_list_deleter> headers;
+    std::unique_ptr<curl_slist, impl::header_list_deleter> headers;
 
     for (const auto &header : req.headers) {
         const std::string line = header.first + ": " + header.second;
@@ -230,7 +240,8 @@ http_result http_client::send(
     }
 
     if (headers) {
-        curl_helpers::set_option(curl.get(), CURLOPT_HTTPHEADER, headers.get());
+        impl::libcurl_api::set_option(curl.get(), CURLOPT_HTTPHEADER,
+                                      headers.get());
     }
 
     const CURLcode code = curl_easy_perform(curl.get());
@@ -239,7 +250,10 @@ http_result http_client::send(
         result.completed = true;
 
         long status = 0;
-        curl_helpers::query_info(curl.get(), CURLINFO_RESPONSE_CODE, &status);
+
+        impl::libcurl_api::query_info(curl.get(), CURLINFO_RESPONSE_CODE,
+                                      &status);
+
         result.status = status;
     } else if (context.handler_failed) {
         result.error = "response handler failed";

@@ -15,6 +15,8 @@
 #include "manotete/game/net/bot_brain_tone.h"
 #include "manotete/game/net/protocol_core.h"
 
+#include "bot_brain_internal_types.h"
+
 namespace manotete::game::net {
 namespace {
 /// The prompt occupancy at which a conversation must be summarized before it
@@ -95,13 +97,6 @@ std::size_t marker_end(std::string_view folded, std::size_t start) {
     const std::size_t end = folded.find('>', start);
     return end == std::string_view::npos ? std::string_view::npos : end + 1;
 }
-
-/// Where a closer scan runs: the first byte it may read and the byte one past
-/// the last a closer may belong to.
-struct closer_bounds {
-    std::size_t from;
-    std::size_t until;
-};
 
 /// The byte just past the last whole closer at or after `from` that precedes
 /// `bounds.until`, or npos when the run holds none. A closer whose `>` never

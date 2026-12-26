@@ -1,78 +1,11 @@
 #include "manotete/engine/ui/touch_input.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <iterator>
-#include <span>
-#include <utility>
+
+#include "gesture_tracker.h"
 
 namespace manotete::engine::ui::touch_detail {
-namespace {
-struct touch_helpers {
-    static float distance(point first, point second) {
-        return std::hypot(first.x - second.x, first.y - second.y);
-    }
-
-    static point midpoint(point first, point second) {
-        return {
-            .x = (first.x + second.x) * 0.5F,
-            .y = (first.y + second.y) * 0.5F,
-        };
-    }
-
-    static std::size_t find_finger(const state &value, std::uint64_t id) {
-        const std::span active(value.fingers.data(), value.count);
-
-        // The span iterator is a class, so the qualified-auto suggestion does
-        // not compile here.
-        // NOLINTNEXTLINE(readability-qualified-auto)
-        const auto found = std::ranges::find_if(
-            active, [id](const finger &entry) { return entry.id == id; });
-
-        return static_cast<std::size_t>(std::distance(active.begin(), found));
-    }
-
-    static void remove_finger(state &value, std::size_t index) {
-        const std::span active(value.fingers.data(), value.count);
-
-        const std::span tail = active.subspan(index);
-
-        std::ranges::rotate(tail, tail.begin() + 1);
-
-        --value.count;
-        value.fingers.at(value.count) = {};
-    }
-
-    static void update_pinch(state &value) {
-        if (value.count < 2) {
-            value.pinching = false;
-            value.pinch_distance = 0.0F;
-            return;
-        }
-
-        const point center = midpoint(value.fingers.at(0).position,
-                                      value.fingers.at(1).position);
-
-        const float separation = distance(value.fingers.at(0).position,
-                                          value.fingers.at(1).position);
-
-        value.zoom_anchor = center;
-
-        if (value.pinching && value.pinch_distance > 0.0F &&
-            separation > 0.0F) {
-            value.zoom_scale *= separation / value.pinch_distance;
-        }
-
-        value.pinch_distance = separation;
-        value.pinching = true;
-        value.suppress_click = true;
-        value.long_press_fired = true;
-    }
-};
-} // namespace
-
 void state::begin_frame(std::uint64_t now_ms, touch_gesture &output) {
     auto &value = *this;
     output = {};
@@ -105,7 +38,7 @@ void state::down(std::uint64_t id, point position, std::uint64_t now_ms) {
     auto &value = *this;
 
     if (value.count == maximum_fingers ||
-        touch_helpers::find_finger(value, id) != value.count) {
+        detail::gesture_tracker::find_finger(value, id) != value.count) {
         return;
     }
 
@@ -121,13 +54,13 @@ void state::down(std::uint64_t id, point position, std::uint64_t now_ms) {
 
     if (value.count >= 2) {
         value.panning = false;
-        touch_helpers::update_pinch(value);
+        detail::gesture_tracker::update_pinch(value);
     }
 }
 
 void state::move(std::uint64_t id, point position) {
     auto &value = *this;
-    const std::size_t index = touch_helpers::find_finger(value, id);
+    const std::size_t index = detail::gesture_tracker::find_finger(value, id);
 
     if (index == value.count) {
         return;
@@ -138,11 +71,12 @@ void state::move(std::uint64_t id, point position) {
     active.position = position;
 
     if (value.count >= 2) {
-        touch_helpers::update_pinch(value);
+        detail::gesture_tracker::update_pinch(value);
         return;
     }
 
-    if (touch_helpers::distance(position, active.start) > drag_threshold) {
+    if (detail::gesture_tracker::distance(position, active.start) >
+        drag_threshold) {
         value.panning = true;
         value.suppress_click = true;
         value.long_press_fired = true;
@@ -156,14 +90,14 @@ void state::move(std::uint64_t id, point position) {
 
 void state::up(std::uint64_t id) {
     auto &value = *this;
-    const std::size_t index = touch_helpers::find_finger(value, id);
+    const std::size_t index = detail::gesture_tracker::find_finger(value, id);
 
     if (index == value.count) {
         return;
     }
 
     const bool was_single = value.count == 1;
-    touch_helpers::remove_finger(value, index);
+    detail::gesture_tracker::remove_finger(value, index);
 
     if (was_single) {
         value.tap_pending = !value.suppress_click;
@@ -175,7 +109,7 @@ void state::up(std::uint64_t id) {
 
     value.suppress_click = true;
     value.tap_pending = false;
-    touch_helpers::update_pinch(value);
+    detail::gesture_tracker::update_pinch(value);
 }
 
 void state::cancel() {

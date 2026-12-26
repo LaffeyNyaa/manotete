@@ -6,16 +6,10 @@
 #include <string>
 #include <vector>
 
+#include "manotete/engine/ui/keyboard_input_types.h"
 #include "manotete/engine/ui/widget_common.h"
 
 namespace manotete::engine::ui {
-/// Key presses and committed and provisional text queued for one frame.
-struct keyboard_values {
-    std::vector<key_event> keys;
-    std::string text_input;
-    std::string composition;
-};
-
 /// Per-frame keyboard events and input-method text.
 class keyboard_input {
   public:

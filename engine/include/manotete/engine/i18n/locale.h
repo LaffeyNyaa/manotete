@@ -8,15 +8,11 @@
 #include <string_view>
 #include <vector>
 
+#include "manotete/engine/i18n/locale_types.h"
+
 #include "locales_embedded.h"
 
 namespace manotete::engine::i18n {
-/// A selectable language: its code and its localized display name.
-struct language_option {
-    std::string code;
-    std::string name;
-};
-
 /// Owns the active language and the embedded text tables.
 class locale {
   public:

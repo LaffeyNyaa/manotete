@@ -4,7 +4,6 @@
 #include <ranges>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "manotete/engine/i18n/locale.h"
@@ -20,12 +19,13 @@
 #include "manotete/game/play/room_driver.h"
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
-#include "manotete/game/ui/label_cache.h"
 #include "manotete/game/ui/play_bots_layout.h"
 #include "manotete/game/ui/play_bots_view.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
+
+#include "bots_stats_caption.h"
 
 namespace manotete::game::ui {
 namespace {
@@ -59,65 +59,6 @@ constexpr float bots_stacked_list_height =
 constexpr float bots_list_actions_gap = 12.0F;
 
 constexpr int bots_status_size = 14;
-
-/// The context token count as the footer reads it: plain below a thousand,
-/// one decimal of K above, and a whole number of K without the decimal, so
-/// 999 stays "999" while 1189 reads "1.2K" and 200000 reads "200K".
-/// @param tokens Count or index used by tokens.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc when allocating state or buffers.
-std::string bots_token_text(std::uint32_t tokens) {
-    if (tokens < 1000U) {
-        return std::to_string(tokens);
-    }
-
-    // Tenths of a K, rounded half up in integers, so the readout never
-    // depends on the floating-point formatting locale.
-    const std::uint32_t tenths = (tokens + 50U) / 100U;
-
-    std::string text = std::to_string(tenths / 10U);
-
-    if (tenths % 10U != 0U) {
-        text += '.';
-        text += static_cast<char>('0' + (tenths % 10U));
-    }
-
-    text += 'K';
-
-    return text;
-}
-
-/// The footer repeats one composed line every frame while the panel stays
-/// open, so the string waits behind the two counters and the language.
-struct bots_stats_caption {
-    static bots_stats_caption &instance() {
-        static bots_stats_caption caption;
-        return caption;
-    }
-
-    const std::string &text(std::uint32_t context_tokens,
-                            std::uint32_t cache_permille) {
-        std::uint64_t key =
-            label_key_text(label_key_seed(), engine::i18n::locale::language());
-
-        key = label_key_value(key, context_tokens);
-        key = label_key_value(key, cache_permille);
-
-        if (!cache.matches(key)) {
-            const std::string permille_text =
-                std::to_string(cache_permille / 10U);
-
-            cache.store(key,
-                        engine::i18n::format(key::botsStats,
-                                             bots_token_text(context_tokens),
-                                             permille_text));
-        }
-
-        return cache.text();
-    }
-
-    label_cache cache;
-};
 
 std::string_view bot_status_label(net::bot_status status) {
     switch (status) {
@@ -318,7 +259,7 @@ void play_view::draw_bots_footer(frame &frame, const net::bot_info *bot,
         return;
     }
 
-    const std::string &stats = bots_stats_caption::instance().text(
+    const std::string &stats = detail::bots_stats_caption::instance().text(
         bot->context_tokens, bot->cache_permille);
 
     text_style stats_style = engine::ui::make_text_style(

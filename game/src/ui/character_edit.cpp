@@ -1,4 +1,4 @@
-#include <cstddef>
+﻿#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -27,28 +27,11 @@
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui {
-namespace {
-struct character_edit_local {
-
-    static void draw_persona_field(core::game &game, frame &frame,
-                                   data::character &entry, const rect &content,
-                                   const edit_metrics &metrics);
-
-    static bool dialog_blocking(core::character_editor_state &editor,
-                                core::game &game, const character_state &view);
-
-    static void handle_edit_escape(frame &frame, character_state &view);
-
-    static void latch_modal_targets(const core::character_editor_state &editor,
-                                    const core::game &game,
-                                    character_state &view);
-};
-} // namespace
-} // namespace manotete::game::ui
+#include "character_edit_page.h"
 
 namespace manotete::game::ui {
 namespace {
+using detail::character_edit_page;
 using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::widget_id;
@@ -62,62 +45,6 @@ constexpr float row_step = 48.0F;
 constexpr float section_margin = 20.0F;
 constexpr float section_gap = 4.0F;
 
-constexpr int persona_box_lines = 7;
-constexpr std::size_t persona_capacity = 8192;
-
-/// The fixed height of the persona editor: exactly `persona_box_lines` wrapped
-/// rows of the body font the shared editor paints, so a text that fits that
-/// many rows needs no scrolling.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @return Computed value in the units of the surrounding layout.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
-float persona_box_height(const frame &frame) {
-    engine::ui::text_style style = engine::ui::make_text_style(
-        engine::ui::theme::body_size, engine::ui::theme::body_text,
-        engine::ui::text_align::Left);
-
-    style.wrap = true;
-
-    const float line = frame.surfaces().text().line_height(style);
-
-    return (2.0F * engine::ui::text_box_padding_y) +
-           (static_cast<float>(persona_box_lines) * line) +
-           (static_cast<float>(persona_box_lines - 1) * style.line_gap);
-}
-
-/// Draws the persona row: the localized label left and the fixed height
-/// editor box bound to the character right, saving on every edit like the
-/// other directly bound fields.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param entry Single element of the caller's collection, read only.
-/// @param content Inner content rectangle, excluding panel padding.
-/// @param metrics Read-only edit_metrics borrowed for the call.
-void character_edit_local::draw_persona_field(core::game &game, frame &frame,
-                                              data::character &entry,
-                                              const rect &content,
-                                              const edit_metrics &metrics) {
-    const row_boxes row = split_row(content, metrics.persona_top);
-
-    screen_helpers::field_label(
-        frame, row.label,
-        engine::i18n::tr(engine::i18n::key::characterPersona));
-
-    const rect box{
-        .x = row.control.x,
-        .y = metrics.persona_top,
-        .w = row.control.w,
-        .h = persona_box_height(frame),
-    };
-
-    if (frame.text_areas()
-            .text_area(widget_key("char-persona"), box, entry.persona,
-                       persona_capacity)
-            .changed) {
-        std::ignore = game.data()->character_save(entry);
-    }
-}
-
 edit_metrics measure_edit(const frame &frame, const page_boxes &boxes,
                           const rect &content, std::size_t expressions,
                           bool has_message) {
@@ -130,8 +57,9 @@ edit_metrics measure_edit(const frame &frame, const page_boxes &boxes,
     metrics.presets_top = metrics.tts_top + row_step;
     metrics.persona_top = metrics.presets_top + row_step;
 
-    metrics.section_top =
-        metrics.persona_top + persona_box_height(frame) + section_margin;
+    metrics.section_top = metrics.persona_top +
+                          character_edit_page::persona_box_height(frame) +
+                          section_margin;
 
     metrics.grid_top = metrics.section_top + section_height + section_gap;
     metrics.grid_height = measure_card_grid(content, expressions, true).height;
@@ -153,63 +81,6 @@ edit_metrics measure_edit(const frame &frame, const page_boxes &boxes,
     }
 
     return metrics;
-}
-
-/// Freezes each dialog's fade target from this frame's open flags.
-/// @param editor Editor state owning the current selection.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param view View state read and updated for this frame.
-void character_edit_local::latch_modal_targets(
-    const core::character_editor_state &editor, const core::game &game,
-    character_state &view) {
-    view.expression_modal.sync(editor.expression_modal_open);
-    view.terms_modal.sync(editor.terms_modal_open);
-    view.presets_modal.sync(editor.presets_modal_open);
-    view.delete_modal.sync(game.delete_confirm_open());
-
-    view.package_message_modal.sync(game.packages().active_modal() ==
-                                    core::package_modal::Message);
-}
-
-/// Whether any dialog still holds this screen's input: open, or fading out.
-/// @param editor Editor state owning the current selection.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param view Read-only view state consulted for this frame.
-/// @return True when the operation succeeded; false on refusal or failure.
-bool character_edit_local::dialog_blocking(core::character_editor_state &editor,
-                                           core::game &game,
-                                           const character_state &view) {
-    const bool fading =
-        view.expression_modal.visible() || view.terms_modal.visible() ||
-        view.presets_modal.visible() || view.delete_modal.visible() ||
-        view.package_message_modal.visible();
-
-    return editor.expression_modal_open || editor.terms_modal_open ||
-           editor.presets_modal_open || game.delete_confirm_open() ||
-           game.packages().active_modal() != core::package_modal::None ||
-           fading;
-}
-
-/// Escape leaves a focused field first, then the open dropdowns.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param view View state read and updated for this frame.
-void character_edit_local::handle_edit_escape(frame &frame,
-                                              character_state &view) {
-    if (!frame.focus().interactive() || !escape_pressed(frame)) {
-        return;
-    }
-
-    if (frame.focus().focus_id() != 0) {
-        screen_helpers::consume_escape(frame);
-        frame.focus().set_focus_id(0);
-        return;
-    }
-
-    if (view.gender_open || view.tts_open) {
-        screen_helpers::consume_escape(frame);
-        view.gender_open = false;
-        view.tts_open = false;
-    }
 }
 } // namespace
 
@@ -233,7 +104,7 @@ void ui::editor_host::prepare_character_edit(
         frame.scrolling().scroll_reset(widget_key("char-edit-scroll"));
     }
 
-    character_edit_local::latch_modal_targets(editor, game, view);
+    character_edit_page::latch_modal_targets(editor, game, view);
 
     screen_helpers::advance_fade(frame, view.expression_modal);
     screen_helpers::advance_fade(frame, view.terms_modal);
@@ -244,7 +115,7 @@ void ui::editor_host::prepare_character_edit(
     const bool overlay = overlay_blocking(game);
 
     const bool blocking =
-        overlay || character_edit_local::dialog_blocking(editor, game, view);
+        overlay || character_edit_page::dialog_blocking(editor, game, view);
 
     if (blocking) {
         view.gender_open = false;
@@ -307,8 +178,8 @@ void ui::editor_host::draw_character_edit_fields(core::game &game, frame &frame,
 
         game.editors_ui().draw_presets_field(frame, content, shifted);
 
-        character_edit_local::draw_persona_field(game, frame, entry, content,
-                                                 shifted);
+        character_edit_page::draw_persona_field(game, frame, entry, content,
+                                                shifted);
 
         game.editors_ui().draw_fish_voice(frame, entry, content, shifted);
 
@@ -377,7 +248,7 @@ void ui::editor_host::draw_character_edit() const {
     const bool overlay = overlay_blocking(game);
 
     const bool blocking =
-        overlay || character_edit_local::dialog_blocking(editor, game, view);
+        overlay || character_edit_page::dialog_blocking(editor, game, view);
 
     std::optional<input_block> guard;
 
@@ -385,7 +256,7 @@ void ui::editor_host::draw_character_edit() const {
         guard.emplace(frame);
     }
 
-    character_edit_local::handle_edit_escape(frame, view);
+    character_edit_page::handle_edit_escape(frame, view);
 
     if (screen_helpers::page_header(
             frame, engine::i18n::tr(engine::i18n::key::characterEdit))) {

@@ -5,14 +5,9 @@
 
 #include <mfidl.h>
 
-namespace manotete::engine::video::video_detail {
-/// Frame geometry and rate an encoder negotiates into a media type.
-struct video_mode {
-    int width = 0;
-    int height = 0;
-    int frame_rate = 0;
-};
+#include "manotete/engine/video/mf_media_type_types.h"
 
+namespace manotete::engine::video::video_detail {
 /// Builds the input and output media types the Media Foundation sink writer
 /// needs for H.264 video and AAC audio.
 class mf_media_type {

@@ -25,15 +25,6 @@
 #include "manotete/game/play/rules.h"
 
 namespace manotete::game::core {
-namespace {
-struct lobby_io {
-    static void show_message(lobby_state &lobby, std::string_view key) {
-        const std::string message(engine::i18n::tr(key));
-        editor::set_message(lobby.message.data(), message);
-    }
-};
-} // namespace
-
 std::vector<net::playable_role> game::playable_roles() const {
     const net::session *active = session();
 
@@ -124,17 +115,25 @@ bool game::start_host() {
     lobby_state &form = lobby().state();
 
     if (!form.map_selected || form.map_index >= data()->maps().size()) {
-        lobby_io::show_message(form, engine::i18n::key::hintSelectMap);
+        editor::set_message(form.message.data(),
+                            engine::i18n::tr(engine::i18n::key::hintSelectMap));
+
         return false;
     }
 
     if (net::wire_text(form.room_name).empty()) {
-        lobby_io::show_message(form, engine::i18n::key::errRoomNameEmpty);
+        editor::set_message(
+            form.message.data(),
+            engine::i18n::tr(engine::i18n::key::errRoomNameEmpty));
+
         return false;
     }
 
     if (form.port < 1 || form.port > 65535) {
-        lobby_io::show_message(form, engine::i18n::key::errPortInvalid);
+        editor::set_message(
+            form.message.data(),
+            engine::i18n::tr(engine::i18n::key::errPortInvalid));
+
         return false;
     }
 
@@ -217,7 +216,10 @@ bool game::start_host() {
     try {
         set_session(std::make_unique<net::session>(*this, config));
     } catch (const std::exception &) {
-        lobby_io::show_message(form, engine::i18n::key::netConnectServerFailed);
+        editor::set_message(
+            form.message.data(),
+            engine::i18n::tr(engine::i18n::key::netConnectServerFailed));
+
         set_session(nullptr);
         return false;
     }
@@ -247,7 +249,10 @@ bool game::start_join() {
     const std::string_view address = net::wire_text(form.join_address);
 
     if (!net::parse_server_address(address, host.data(), host.size(), port)) {
-        lobby_io::show_message(form, engine::i18n::key::netConnectServerFailed);
+        editor::set_message(
+            form.message.data(),
+            engine::i18n::tr(engine::i18n::key::netConnectServerFailed));
+
         return false;
     }
 
@@ -261,7 +266,10 @@ bool game::start_join() {
     try {
         set_session(std::make_unique<net::session>(*this, config));
     } catch (const std::exception &) {
-        lobby_io::show_message(form, engine::i18n::key::netConnectServerFailed);
+        editor::set_message(
+            form.message.data(),
+            engine::i18n::tr(engine::i18n::key::netConnectServerFailed));
+
         return false;
     }
 

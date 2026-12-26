@@ -31,35 +31,42 @@ constexpr std::array<std::string_view, 4> suffixes = {
 constexpr std::array<std::string_view, 6> directories = {
     "characters", "maps", "cache", "cache/blobs", "cache/digests", "session",
 };
+} // namespace
 
-struct path_helpers {
-    static bool directory_exists(const std::string &path) {
-        SDL_PathInfo info;
-
-        return SDL_GetPathInfo(path.c_str(), &info) &&
-               info.type == SDL_PATHTYPE_DIRECTORY;
-    }
+struct paths::impl {
+    static bool directory_exists(const std::string &path);
 
     /// The asset folder under `base`, or empty when none of the suffixes
     /// exists.
-    static std::string find_assets(std::string_view base) {
-        // The ranges algorithm returns a class iterator here, so the
-        // qualified-auto suggestion does not compile.
-        // NOLINTNEXTLINE(readability-qualified-auto)
-        const auto found =
-            std::ranges::find_if(suffixes, [&base](std::string_view suffix) {
-                return directory_exists(
-                    file::join({.directory = base, .name = suffix}));
-            });
+    static std::string find_assets(std::string_view base);
 
-        if (found == std::end(suffixes)) {
-            return {};
-        }
-
-        return file::join({.directory = base, .name = *found});
-    }
+    std::string user;
+    std::string assets;
 };
-} // namespace
+
+bool paths::impl::directory_exists(const std::string &path) {
+    SDL_PathInfo info;
+
+    return SDL_GetPathInfo(path.c_str(), &info) &&
+           info.type == SDL_PATHTYPE_DIRECTORY;
+}
+
+std::string paths::impl::find_assets(std::string_view base) {
+    // The ranges algorithm returns a class iterator here, so the qualified-auto
+    // suggestion does not compile.
+    // NOLINTNEXTLINE(readability-qualified-auto)
+    const auto found =
+        std::ranges::find_if(suffixes, [&base](std::string_view suffix) {
+            return directory_exists(
+                file::join({.directory = base, .name = suffix}));
+        });
+
+    if (found == std::end(suffixes)) {
+        return {};
+    }
+
+    return file::join({.directory = base, .name = *found});
+}
 
 std::string paths::pref_directory() {
     const auto release = [](char *text) { SDL_free(text); };
@@ -80,11 +87,6 @@ std::string paths::pref_directory() {
     return {user.get()};
 }
 
-struct paths::impl {
-    std::string user;
-    std::string assets;
-};
-
 paths::paths() : impl_(std::make_unique<impl>()) {
     impl_->user = paths::pref_directory();
 
@@ -97,7 +99,7 @@ paths::paths() : impl_(std::make_unique<impl>()) {
     const char *raw_base = SDL_GetBasePath();
 
     if (raw_base != nullptr) {
-        impl_->assets = path_helpers::find_assets(std::string_view{raw_base});
+        impl_->assets = impl::find_assets(std::string_view{raw_base});
     }
 
     if (impl_->assets.empty()) {

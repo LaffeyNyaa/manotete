@@ -353,26 +353,24 @@ std::vector<data::term> parse_character_terms(const json &root) {
     return result;
 }
 
-struct session_load_character_io {
-    static character_color_json parse_color_array(const json &color) {
-        character_color_json parsed_color;
+character_color_json parse_color_array(const json &color) {
+    character_color_json parsed_color;
 
-        for (std::size_t channel = 0; channel < 3; ++channel) {
-            const json &value = color.at(channel);
+    for (std::size_t channel = 0; channel < 3; ++channel) {
+        const json &value = color.at(channel);
 
-            if (!value.is_number()) {
-                continue;
-            }
-
-            parsed_color.value.at(channel) = static_cast<std::uint8_t>(
-                SDL_clamp(static_cast<int>(value.get<double>()), 0, 255));
-
-            parsed_color.present.at(channel) = true;
+        if (!value.is_number()) {
+            continue;
         }
 
-        return parsed_color;
+        parsed_color.value.at(channel) = static_cast<std::uint8_t>(
+            SDL_clamp(static_cast<int>(value.get<double>()), 0, 255));
+
+        parsed_color.present.at(channel) = true;
     }
-};
+
+    return parsed_color;
+}
 } // namespace
 
 std::optional<character_json> parse_character_json(std::string_view text) {
@@ -391,7 +389,7 @@ std::optional<character_json> parse_character_json(std::string_view text) {
     const auto color = root.find("color");
 
     if (color != root.end() && color->is_array() && color->size() == 3) {
-        parsed.color = session_load_character_io::parse_color_array(*color);
+        parsed.color = parse_color_array(*color);
     }
 
     int gender = 0;

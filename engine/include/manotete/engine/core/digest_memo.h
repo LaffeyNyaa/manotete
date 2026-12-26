@@ -8,15 +8,10 @@
 #include <string>
 #include <vector>
 
+#include "manotete/engine/core/digest_memo_types.h"
 #include "manotete/engine/core/sha256.h"
 
 namespace manotete::engine::core {
-struct digest_memo_entry {
-    std::uint64_t size = 0;
-    std::int64_t modified = 0;
-    sha256_digest digest{};
-};
-
 std::string digest_memo_file_name(const std::string &path);
 
 std::vector<std::uint8_t> digest_memo_encode(const digest_memo_entry &entry);

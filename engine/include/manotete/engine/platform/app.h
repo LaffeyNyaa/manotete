@@ -7,14 +7,9 @@
 
 #include <SDL3/SDL.h>
 
-namespace manotete::engine::platform {
-struct frame {
-    int width;
-    int height;
-    int pixel_width;
-    int pixel_height;
-};
+#include "manotete/engine/platform/app_types.h"
 
+namespace manotete::engine::platform {
 /// Owns the SDL window and the main loop.
 class app {
   public:

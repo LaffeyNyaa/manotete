@@ -17,11 +17,14 @@
 #include "manotete/game/item/item.h"
 #include "manotete/game/play/driver.h"
 #include "manotete/game/play/room_driver.h"
-#include "manotete/game/ui/label_cache.h"
 #include "manotete/game/ui/play_layout.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/play_view.h"
 #include "manotete/game/ui/text_shadow.h"
+
+#include "play_timeline_caption.h"
+#include "play_timeline_meter.h"
+#include "play_view_hud_internal_types.h"
 
 namespace manotete::game::ui {
 using engine::ui::button_style;
@@ -57,42 +60,37 @@ std::array<bool, 7> hud_action_visibility(bool items_shown) {
     return {true, true, true, items_shown, items_shown, true, true};
 }
 
-/// The two clock readings the timeline caption renders. Bundled so the seconds
-/// can never land in the duration's slot.
-struct timeline_marks {
-    double position = 0.0;
-    double duration = 0.0;
-};
-
-/// The replay clock moves one integer step per second at most, so the formatted
-/// caption waits behind the two integers and the language it renders.
-struct timeline_caption {
-    static timeline_caption &instance() {
-        static timeline_caption caption;
-        return caption;
-    }
-
-    const std::string &text(timeline_marks marks) {
-        const int shown_position = static_cast<int>(marks.position);
-        const int shown_duration = static_cast<int>(marks.duration);
-
-        std::uint64_t key =
-            label_key_text(label_key_seed(), engine::i18n::locale::language());
-
-        key = label_key_value(key, static_cast<std::uint64_t>(shown_position));
-        key = label_key_value(key, static_cast<std::uint64_t>(shown_duration));
-
-        if (!cache.matches(key)) {
-            cache.store(key,
-                        engine::i18n::format(engine::i18n::key::playTimeline,
-                                             shown_position, shown_duration));
-        }
-
-        return cache.text();
-    }
-
-    label_cache cache;
-};
+/// One HUD action button of this room: a replay never offers the items pair and
+/// an observer stands nowhere, so its slot leads to the teleport menu instead.
+std::array<hud_action, 7> hud_action_specs(bool observer, bool items_shown) {
+    return {
+        hud_action{.kind = hud_action_kind::Server,
+                   .id = "play-server",
+                   .key = engine::i18n::key::playButtonServer,},
+        hud_action{.kind = hud_action_kind::Characters,
+                   .id = "play-characters",
+                   .key = engine::i18n::key::playButtonCharacters,},
+        hud_action{.kind = hud_action_kind::History,
+                   .id = "play-history",
+                   .key = engine::i18n::key::playButtonHistory,},
+        hud_action{.kind = hud_action_kind::Search,
+                   .id = "play-search",
+                   .key = engine::i18n::key::playButtonSearch,
+                   .visible = items_shown,},
+        hud_action{.kind = hud_action_kind::Backpack,
+                   .id = "play-backpack",
+                   .key = engine::i18n::key::playButtonBackpack,
+                   .visible = items_shown,},
+        observer ? hud_action{.kind = hud_action_kind::Teleport,
+                              .id = "play-teleport",
+                              .key = engine::i18n::key::playButtonTeleport,}
+                 : hud_action{.kind = hud_action_kind::Stand,
+                              .id = "play-stand",
+                              .key = engine::i18n::key::playButtonStanding,},
+        hud_action{.kind = hud_action_kind::Move,
+                   .id = "play-move",
+                   .key = engine::i18n::key::playButtonMove,},};
+}
 } // namespace
 
 /// Measures the fixed HUD labels once per play session, so the frame pass does
@@ -270,12 +268,6 @@ std::array<float, 7> hud_action_lefts(const play_view &state,
 }
 
 namespace {
-/// Vertical placement and pause-button width of the replay timeline row.
-struct timeline_bounds {
-    float actions_top = 0.0F;
-    float pause_width = 0.0F;
-};
-
 replay_timeline_layout layout_timeline(const rect &dialog_box,
                                        const timeline_bounds &bounds,
                                        double duration, float fraction) {
@@ -307,98 +299,6 @@ replay_timeline_layout layout_timeline(const rect &dialog_box,
         .fraction = fraction,
         .duration = duration,
     };
-}
-
-/// Frame-drawing and state-mutating helpers for the play view hud module.
-struct play_view_hud_local {
-    static engine::ui::color timeline_meter(frame &frame, bool dragging);
-
-    static void fill_meter(frame &frame, const rect &bar, float fraction,
-                           const engine::ui::color &meter);
-};
-
-engine::ui::color play_view_hud_local::timeline_meter(frame &frame,
-                                                      bool dragging) {
-    const widget_id timeline_id = widget_key("play-timeline");
-    engine::ui::widget_state &timeline = frame.state(timeline_id);
-
-    // The seek latch is the bar's pressed state, so its blue lifts toward the
-    // hover step through the widget's own glide instead of swapping on the
-    // frame the grab begins.
-    frame.approach(timeline.press,
-                   engine::ui::glide{
-                       .target = dragging ? 1.0F : 0.0F,
-                       .speed = engine::ui::widget_detail::press_speed,
-                   });
-
-    return engine::ui::mix(engine::ui::theme::blue,
-                           engine::ui::theme::blue_hover,
-                           std::clamp(timeline.press, 0.0F, 1.0F));
-}
-
-void play_view_hud_local::fill_meter(frame &frame, const rect &bar,
-                                     float fraction,
-                                     const engine::ui::color &meter) {
-    if (fraction <= 0.0F) {
-        return;
-    }
-
-    frame.surfaces().draw().fill_rounded(
-        {
-            .x = bar.x,
-            .y = bar.y,
-            .w = std::max(2.0F, bar.w * fraction),
-            .h = bar.h,
-        },
-        meter, engine::ui::uniform_corners(4.0F));
-}
-
-enum class hud_action_kind : std::uint8_t {
-    Server,
-    Characters,
-    History,
-    Search,
-    Backpack,
-    Stand,
-    Teleport,
-    Move,
-};
-
-struct hud_action {
-    hud_action_kind kind;
-    std::string_view id;
-    std::string_view key;
-    bool visible = true;
-};
-
-std::array<hud_action, 7> hud_action_specs(bool observer, bool items_shown) {
-    return {
-        hud_action{.kind = hud_action_kind::Server,
-                   .id = "play-server",
-                   .key = engine::i18n::key::playButtonServer,},
-        hud_action{.kind = hud_action_kind::Characters,
-                   .id = "play-characters",
-                   .key = engine::i18n::key::playButtonCharacters,},
-        hud_action{.kind = hud_action_kind::History,
-                   .id = "play-history",
-                   .key = engine::i18n::key::playButtonHistory,},
-        hud_action{.kind = hud_action_kind::Search,
-                   .id = "play-search",
-                   .key = engine::i18n::key::playButtonSearch,
-                   .visible = items_shown,},
-        hud_action{.kind = hud_action_kind::Backpack,
-                   .id = "play-backpack",
-                   .key = engine::i18n::key::playButtonBackpack,
-                   .visible = items_shown,},
-        observer ? hud_action{.kind = hud_action_kind::Teleport,
-                              .id = "play-teleport",
-                              .key = engine::i18n::key::playButtonTeleport,}
-                 : hud_action{.kind = hud_action_kind::Stand,
-                              .id = "play-stand",
-                              .key = engine::i18n::key::playButtonStanding,},
-        hud_action{.kind = hud_action_kind::Move,
-                   .id = "play-move",
-                   .key = engine::i18n::key::playButtonMove,},};
 }
 } // namespace
 
@@ -433,12 +333,12 @@ void play_view::draw_replay_meter(core::game &game, frame &frame,
     const rect &bar = layout.bar;
 
     const engine::ui::color meter =
-        play_view_hud_local::timeline_meter(frame, state.timeline_dragging());
+        detail::play_timeline_meter::color(frame, state.timeline_dragging());
 
     frame.surfaces().draw().fill_rounded(bar, engine::ui::theme::control,
                                          engine::ui::uniform_corners(4.0F));
 
-    play_view_hud_local::fill_meter(frame, bar, layout.fraction, meter);
+    detail::play_timeline_meter::fill(frame, bar, layout.fraction, meter);
 
     // The painted bar is only 8dp tall, which a fingertip never lands on, so
     // the area that starts a seek is the row's own height while the bar keeps
@@ -473,7 +373,7 @@ void play_view::draw_replay_meter(core::game &game, frame &frame,
         std::clamp((frame.pointer().mouse().x - bar.x) / std::max(1.0F, bar.w),
                    0.0F, 1.0F);
 
-    play_view_hud_local::fill_meter(frame, bar, pointer_fraction, meter);
+    detail::play_timeline_meter::fill(frame, bar, pointer_fraction, meter);
 
     game.request_replay_seek(static_cast<double>(pointer_fraction) *
                              layout.duration);
@@ -496,10 +396,11 @@ void play_view::draw_replay_clock(core::game &game, frame &frame,
     constexpr float time_width = 150.0F;
     const rect &row = layout.row;
 
-    const std::string &time_text = timeline_caption::instance().text({
-        .position = game.recordings().play_position(),
-        .duration = layout.duration,
-    });
+    const std::string &time_text =
+        detail::play_timeline_caption::instance().text({
+            .position = game.recordings().play_position(),
+            .duration = layout.duration,
+        });
 
     text_style time_style;
     time_style.size = engine::ui::theme::small_size;

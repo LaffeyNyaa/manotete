@@ -10,6 +10,7 @@
 
 #include "manotete/engine/core/utf8.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_internal.h"
 
@@ -48,7 +49,7 @@ void server_state::bot_send_entry(const message_bot_entry &message) {
             send(peer.id, msg::BotEntry, &message, sizeof(message));
         }
     }
-} // namespace
+}
 
 message_bot_state bot_state_of(const server_bot &bot) {
     message_bot_state result{};

@@ -19,40 +19,15 @@
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
 
+#include "script_edit_voice_decoders.h"
+#include "script_edit_voice_preview_internal_types.h"
+
 namespace manotete::game::ui::script_edit {
 namespace {
 constexpr std::uint32_t preview_speaker = 0xFFFF0001U;
 
 constexpr char preview_voice_owner = 0;
-
-/// The decoders of `state`, created on first use and destroyed with it, so
-/// closing the editor joins whatever still decodes instead of leaving the
-/// thread detached.
-struct script_edit_voice_preview_local {
-    static engine::core::background_task_set &
-    voice_decoders(script_state &state);
-};
-
-engine::core::background_task_set &
-script_edit_voice_preview_local::voice_decoders(script_state &state) {
-    if (state.voice_decoders == nullptr) {
-        state.voice_decoders =
-            std::make_shared<engine::core::background_task_set>();
-    }
-
-    return *state.voice_decoders;
-}
 } // namespace
-
-/// One in-flight decode shared with its worker; `done` publishes the result.
-/// The path travels inside the job so the worker closure captures only the
-/// shared pointer, which the task pool can copy without a throwing move.
-struct preview_voice_job {
-    std::string path;
-    engine::media::clip clip;
-    bool ok = false;
-    std::atomic<bool> done{false};
-};
 } // namespace manotete::game::ui::script_edit
 
 namespace manotete::game::ui {
@@ -97,7 +72,7 @@ std::uint64_t ui::script_editor_host::request_voice_preview(
     const script_edit::voice_scene &scene) const {
     core::game &game = owner();
     using namespace manotete::game::ui::script_edit;
-    script_edit_voice_preview_local::voice_decoders(state).reap();
+    detail::script_edit_voice_decoders::of(state).reap();
 
     if (relative.empty() || game.audio() == nullptr || game.data() == nullptr) {
         return 0;
@@ -107,7 +82,7 @@ std::uint64_t ui::script_editor_host::request_voice_preview(
     job->path = game.data()->path(relative);
 
     const bool started =
-        script_edit_voice_preview_local::voice_decoders(state).start([job] {
+        detail::script_edit_voice_decoders::of(state).start([job] {
             try {
                 job->clip = engine::media::decode(job->path);
 
@@ -157,7 +132,7 @@ void ui::script_editor_host::update_voice_preview(script_state &state,
                                                   float delta) const {
     core::game &game = owner();
     using namespace manotete::game::ui::script_edit;
-    script_edit_voice_preview_local::voice_decoders(state).reap();
+    detail::script_edit_voice_decoders::of(state).reap();
 
     if (state.export_mode) {
         if (state.voice_mode != voice_preview_mode::Line ||
@@ -239,7 +214,7 @@ namespace manotete::game::ui {
 void ui::script_editor_host::stop_voice_preview(script_state &state) const {
     core::game &game = owner();
     using namespace manotete::game::ui::script_edit;
-    script_edit_voice_preview_local::voice_decoders(state).reap();
+    detail::script_edit_voice_decoders::of(state).reap();
 
     state.voice_job.reset();
     state.voice_pending = false;

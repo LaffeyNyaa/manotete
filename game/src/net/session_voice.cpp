@@ -21,12 +21,25 @@ struct session_voice::impl {
     session *session_;
 
     explicit impl(session &owner) : session_(&owner) {}
+
+    static void cap_retained_voice(retained_voice &entry);
 };
 
 session_voice::session_voice(session &owner)
     : impl_(std::make_unique<impl>(owner)) {}
 
 session_voice::~session_voice() = default;
+
+void session_voice::impl::cap_retained_voice(retained_voice &entry) {
+    if (entry.capped) {
+        return;
+    }
+
+    entry.capped = true;
+
+    engine::core::log_warning(engine::i18n::key::logVoiceBufferCapped,
+                              entry.utterance);
+}
 
 namespace {
 constexpr std::size_t retained_voice_limit = 128;
@@ -44,19 +57,6 @@ bool history_mentions(const play::room &target, std::uint32_t utterance) {
                    line.utterances.end();
         });
 }
-
-struct session_voice_io {
-    static void cap_retained_voice(retained_voice &entry) {
-        if (entry.capped) {
-            return;
-        }
-
-        entry.capped = true;
-
-        engine::core::log_warning(engine::i18n::key::logVoiceBufferCapped,
-                                  entry.utterance);
-    }
-};
 } // namespace
 
 [[nodiscard]] const retained_voice *
@@ -168,7 +168,7 @@ session_voice::retain_voice_chunk(std::uint32_t utterance,
 
     if (!samples.empty() &&
         kept + incoming > retained_voice_utterance_bytes_limit) {
-        session_voice_io::cap_retained_voice(*entry);
+        impl::cap_retained_voice(*entry);
     }
 
     if (!samples.empty() && !entry->capped) {

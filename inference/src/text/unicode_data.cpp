@@ -4,16 +4,11 @@
 
 #include "manotete/inference/text/tokenizer_state.h"
 
-namespace {
-struct unicode_range {
-    std::uint32_t first;
-    std::uint16_t flags;
-};
+#include "unicode_data_internal_types.h"
 
-struct unicode_pair {
-    std::uint32_t first;
-    std::uint32_t second;
-};
+namespace {
+using manotete::inference::text::unicode_pair;
+using manotete::inference::text::unicode_range;
 
 constexpr std::array unicode_ranges = std::to_array<unicode_range>({
     {.first = 0x000000U, .flags = 0x0080U},

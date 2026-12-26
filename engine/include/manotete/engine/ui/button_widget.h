@@ -4,15 +4,10 @@
 #include <memory>
 #include <string_view>
 
+#include "manotete/engine/ui/button_widget_types.h"
 #include "manotete/engine/ui/widget_base.h"
 
 namespace manotete::engine::ui {
-/// The value range a slider thumb maps onto.
-struct slider_range {
-    float minimum = 0.0F;
-    float maximum = 0.0F;
-};
-
 /// Buttons, checkboxes and sliders share one press animation and one face
 /// colour ladder.
 class button_widget : public widget_base {

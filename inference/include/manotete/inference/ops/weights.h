@@ -4,7 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "manotete/inference/ops/tensor.h"
+#include "manotete/inference/ops/tensor_types.h"
+#include "manotete/inference/ops/weights_types.h"
 
 namespace manotete::inference::ops {
 /// A packed weight tensor in its stored form; owns its byte buffer.
@@ -42,12 +43,6 @@ class packed_weight {
 };
 
 std::size_t weight_row_bytes(weight_type type, std::uint64_t row_elems);
-
-/// Packed so a row span's element count and row count cannot be swapped.
-struct weight_row_span {
-    std::uint64_t row_elems;
-    std::uint64_t row_offset;
-};
 
 std::size_t weight_row_offset(weight_type type, const weight_row_span &span);
 } // namespace manotete::inference::ops

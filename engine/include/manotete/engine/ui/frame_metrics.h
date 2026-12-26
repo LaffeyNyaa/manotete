@@ -3,19 +3,10 @@
 
 #include <memory>
 
+#include "manotete/engine/ui/frame_metrics_types.h"
 #include "manotete/engine/ui/types.h"
 
 namespace manotete::engine::ui {
-/// Window size, scale and frame time a frame lays itself out in.
-struct metrics_values {
-    float scale = 1.0F;
-    float dt = 0.0F;
-    int dp_width = 0;
-    int dp_height = 0;
-    int pixel_width = 0;
-    int pixel_height = 0;
-};
-
 /// Geometry and timing shared by every widget in one frame.
 class frame_metrics {
   public:

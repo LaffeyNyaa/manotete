@@ -15,6 +15,8 @@
 #include "manotete/inference/translate/model_state.h"
 #include "manotete/inference/translate/translator.h"
 
+#include "model_internal_types.h"
+
 namespace manotete::inference::translate {
 namespace {
 constexpr std::string_view term_header =
@@ -126,11 +128,6 @@ std::string trim(std::string_view text) {
 
     return std::string(text.substr(begin, end - begin));
 }
-
-struct message {
-    std::string_view role;
-    std::string_view content;
-};
 
 std::string apply_chat_template(const message &entry, bool first) {
     std::string prompt;

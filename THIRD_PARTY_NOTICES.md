@@ -54,16 +54,19 @@ Two display notes, neither of which changes a stored byte:
   page therefore folds those symbols to ASCII while drawing them; the files themselves and
   every other consumer of `licenses/` keep the upstream characters.
 - The About page also re-flows each text into paragraphs for display. The stored files keep
-  the upstream line breaks.
+  the upstream line breaks. The embedder folds CRLF endings to LF when it prepares a text for
+  the binary, so `licenses/miniz.txt` — the one stored file upstream publishes with CRLF — reaches
+  the About page with LF endings. The stored bytes keep their CRLF.
 
 ## Distribution summary
 
 - Linked into the shipped binaries: on Windows the libraries are static (triplet
   `x64-windows-static-md`), on Linux they are static too (`x64-linux-static`), and on Android
   they are dynamic, from a custom triplet. The set is SDL 3,
-  FreeType, zlib, libWebP, dr_mp3 (vendored header), libvorbis, libogg, ENet, libcurl,
-  nlohmann-json, stb, PicoSHA2, cpp-base64, scope-guard (header-only), plus the platform's TLS
-  library — Mbed TLS on Android, OpenSSL outside Windows and Android.
+  FreeType, zlib, miniz, libWebP, libyuv, dr_mp3 (vendored header), libvorbis, libogg, SpeexDSP,
+  ENet, libcurl, nlohmann-json, stb, PicoSHA2, cpp-base64, utf8cpp, spdlog, scope-guard
+  (header-only),
+  plus the platform's TLS library — Mbed TLS on Android, OpenSSL outside Windows and Android.
 - Every one of them has its own text in `licenses/`, and each binary compiles the texts of the components that actually ship inside it on its
   platform — never a build-time tool's, the test framework's, a TLS library another platform links, or a component whose license needs no
   notice in a binary distribution (dr_mp3, scope-guard) — stored deflate-compressed and shown
@@ -159,6 +162,23 @@ Two display notes, neither of which changes a stored byte:
 
   > `(C) 1995-2026 Jean-loup Gailly and Mark Adler`
 
+## miniz 3.1.2 — direct dependency
+
+- Upstream: <https://github.com/richgel999/miniz>
+- SPDX: `MIT`
+- License file: [licenses/miniz.txt](licenses/miniz.txt) — 1184 bytes, SHA-256
+  `0115478D567121238CF6CC1C0C361926CF07A49D9E4C9E66DA97FAC6A01646B3`, from
+  <https://raw.githubusercontent.com/richgel999/miniz/3.1.2/LICENSE> (tag `3.1.2`); identical to
+  the resolved tree in vcpkg's build tree. The file keeps the CRLF line endings upstream stores
+  it with, rather than being normalised.
+- Copyright lines, as they appear in `LICENSE`:
+
+  > `Copyright 2013-2014 RAD Game Tools and Valve Software`
+  > `Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC`
+
+- Used for: in-memory deflate compression and decompression (`tinfl`/`tdefl`), alongside zlib,
+  which keeps serving the ZIP container and the general-purpose streams.
+
 ## libWebP 1.6.0 — direct dependency
 
 - Upstream: <https://github.com/webmproject/libwebp>
@@ -175,6 +195,31 @@ Two display notes, neither of which changes a stored byte:
 - The `PATENTS` text is the additional IP rights grant Google attaches to the WebM codecs; it
   ships next to the license because the port's resolved copyright file carries both.
 - Used for: character sprite, map thumbnail and scene image decoding and encoding in the editors.
+
+## libyuv 1916 — direct dependency
+
+- Upstream: <https://chromium.googlesource.com/libyuv/libyuv>
+- SPDX: `BSD-3-Clause` — the Google-flavoured three-clause text, whose third clause names Google
+  rather than the project. vcpkg's port metadata declares no license at all.
+- License file: [licenses/libyuv.txt](licenses/libyuv.txt) — 1506 bytes, SHA-256
+  `2B2CC1180C7E6988328AD2033B04B80117419DB9C4C584918BBB3CFEC7E9364F`, the `LICENSE` of the
+  revision vcpkg resolves (`d98915a654d3564e4802a0004add46221c4e4348`, the tree whose
+  `include/libyuv/version.h` reads `LIBYUV_VERSION 1916`), fetched from
+  <https://chromium.googlesource.com/libyuv/libyuv/+/d98915a654d3564e4802a0004add46221c4e4348/LICENSE>;
+  identical to the resolved tree in vcpkg's build tree.
+- Copyright line, as it appears in `LICENSE`:
+
+  > `Copyright 2011 The LibYuv Project Authors. All rights reserved.`
+
+- Used for: YUV colour conversion and plane scaling of captured frames, which no longer go
+  through a hand-written conversion path.
+- Transitive JPEG codec, deliberately not carried as a row: vcpkg's port links `JPEG::JPEG` when
+  the triplet provides libjpeg-turbo (3.2.1), and libyuv then compiles its MJPEG decoder against
+  it. That decoder is a separate object file in libyuv's static archive and reaches the binary
+  only if the game calls libyuv's MJPEG entry points, which it does not, so no libjpeg-turbo
+  object is in any shipped binary and no text is stored for it. A build that ever calls those
+  entry points must add `licenses/libjpeg-turbo.txt` (libjpeg-turbo's `LICENSE.md`, SPDX
+  `IJG AND BSD-3-Clause AND Zlib`) and its About row first.
 
 ## dr_mp3 v0.7.4 (vendored) — direct dependency
 
@@ -251,6 +296,29 @@ Two display notes, neither of which changes a stored byte:
   > `Copyright (c) 2002, Xiph.org Foundation`
 
 - Used for: the Ogg container layer that carries the Vorbis audio packets.
+
+## SpeexDSP 1.2.1 — direct dependency
+
+- Upstream: <https://speex.org> / <https://github.com/xiph/speexdsp>
+- SPDX: `BSD-3-Clause`
+- License file: [licenses/speexdsp.txt](licenses/speexdsp.txt) — 1773 bytes, SHA-256
+  `2654A4264B2BFE298DEDC508748D140111840C315CC8EB646A3A68C13FA75B01`, the `COPYING` of
+  SpeexDSP 1.2.1 from
+  <https://raw.githubusercontent.com/xiph/speexdsp/SpeexDSP-1.2.1/COPYING> (tag `SpeexDSP-1.2.1`);
+  identical to the resolved tarball in vcpkg's build tree, whose only patch touches the jitter
+  buffer.
+- Copyright lines, as they appear in `COPYING`:
+
+  > `Copyright 2002-2008 Xiph.org Foundation`
+  > `Copyright 2002-2008 Jean-Marc Valin`
+  > `Copyright 2005-2007 Analog Devices Inc.`
+  > `Copyright 2005-2008 Commonwealth Scientific and Industrial Research Organisation (CSIRO)`
+  > `Copyright 1993, 2002, 2006 David Rowe`
+  > `Copyright 2003 EpicGames`
+  > `Copyright 1992-1994 Jutta Degener, Carsten Bormann`
+
+- Used for: sample-rate conversion of played and exported voice audio, so a decoded utterance
+  reaches the mixer at the device rate without a hand-written resampler.
 
 ## ENet 1.3.18 — direct dependency
 
@@ -341,6 +409,22 @@ Two display notes, neither of which changes a stored byte:
 - Used for: SHA-256 hashing of challenge data and cached model files
   (`engine/src/core/sha256.cpp`, header-only `picosha2.h`).
 
+## spdlog 1.17.0 — direct dependency
+
+- Upstream: <https://github.com/gabime/spdlog>
+- SPDX: `MIT`
+- License file: [licenses/spdlog.txt](licenses/spdlog.txt) — 1323 bytes, SHA-256
+  `d678c20826e1392578508e1c78649a1e3c31bda05ef4388d967dbd654461b140`, from
+  the `LICENSE` of tag `v1.17.0` resolved by vcpkg; identical to the port's
+  `share/spdlog/copyright`.
+- Copyright line, as it appears in `LICENSE`:
+
+  > `Copyright (c) 2016 - present, Gabi Melman and spdlog contributors.`
+
+- Used for: console and log-file records of the engine logger
+  (`engine/src/core/log_state.cpp`), linked without the external `fmt` feature
+  (`SPDLOG_USE_STD_FORMAT`).
+
 ## cpp-base64 V2.rc.08 — direct dependency
 
 - Upstream: <https://github.com/ReneNyffenegger/cpp-base64/>
@@ -356,6 +440,25 @@ Two display notes, neither of which changes a stored byte:
 
 - Used for: base64 encoding and decoding of online API payloads
   (`engine/src/online/base64.cpp`, compiling the port's `base64.cpp`).
+
+## utf8cpp 4.2.1 — direct dependency
+
+- Upstream: <https://github.com/nemtrif/utfcpp>
+- SPDX: `BSL-1.0`
+- License file: [licenses/utfcpp.txt](licenses/utfcpp.txt) — 1338 bytes, SHA-256
+  `C9BFF75738922193E67FA726FA225535870D2AA1059F91452C411736284AD566`, from
+  <https://raw.githubusercontent.com/nemtrif/utfcpp/v4.2.1/LICENSE> (tag `v4.2.1`); identical to
+  the resolved tree in vcpkg's build tree.
+- Copyright: the stored `LICENSE` is the bare Boost Software License text and carries no
+  copyright line; the copyright statement sits in the headers instead, e.g. `utf8.h` opens with
+
+  > `// Copyright 2006 Nemanja Trifunovic`
+
+- Byte-identical to [licenses/catch2.txt](licenses/catch2.txt): both components publish the same
+  Boost Software License 1.0 text, and the two files are kept apart because each names its own
+  component.
+- Used for: UTF-8 decoding, validation and iteration in the text layer, replacing the hand-written
+  code-point walkers.
 
 ## scope-guard 1.1.0 — direct dependency
 

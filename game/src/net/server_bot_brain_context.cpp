@@ -3,43 +3,14 @@
 #include <string>
 #include <utility>
 
+#include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_context.h"
 #include "manotete/game/net/server_bots_internal.h"
 
+#include "bot_context_trim.h"
+
 namespace manotete::game::net {
-namespace {
-std::size_t bot_entry_bytes(const bot_context_entry &entry) {
-    return sizeof(bot_context_entry) + entry.speaker.size() + entry.text.size();
-}
-
-struct server_bot_brain_context_io {
-    static void bot_trim_context(server_bot &bot) {
-        std::size_t bytes = std::accumulate(
-            bot.context.begin(), bot.context.end(), std::size_t{0},
-            [](std::size_t total, const bot_context_entry &entry) {
-                return total + bot_entry_bytes(entry);
-            });
-
-        std::size_t first = 0;
-
-        while (bytes > bot_context_bytes && first < bot.context.size() &&
-               bot.context.at(first).ordinal <= bot.folded_ordinal) {
-            bytes -= bot_entry_bytes(bot.context.at(first));
-            ++first;
-        }
-
-        if (first == 0) {
-            return;
-        }
-
-        bot.context.erase(bot.context.begin(),
-                          bot.context.begin() +
-                              static_cast<std::ptrdiff_t>(first));
-    }
-};
-} // namespace
-
 /// Copies every context entry the transcript does not hold yet into it, in
 /// ordinal order: all lines the bot experienced since the last fold --heard
 /// utterances, observed events, the situational prompt, the not-spoken notice
@@ -135,7 +106,7 @@ void server_bot_ops::bot_fold_entries(server_bot &bot) {
 
     bot.folded_ordinal = bot.next_ordinal - 1;
 
-    server_bot_brain_context_io::bot_trim_context(bot);
+    detail::bot_context_trim::trim(bot);
 }
 
 void server_bot_ops::bot_cap_unfolded(server_bot &bot) {
@@ -150,7 +121,7 @@ void server_bot_ops::bot_cap_unfolded(server_bot &bot) {
         bot.context.begin() + static_cast<std::ptrdiff_t>(unfolded),
         bot.context.end(), std::size_t{0},
         [](std::size_t total, const bot_context_entry &entry) {
-            return total + bot_entry_bytes(entry);
+            return total + detail::bot_context_trim::entry_bytes(entry);
         });
 
     if (bytes <= bot_unfolded_bytes) {

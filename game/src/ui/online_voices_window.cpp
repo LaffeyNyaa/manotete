@@ -1,3 +1,5 @@
+#include "online_voices_window.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <optional>
@@ -15,7 +17,7 @@
 #include "manotete/game/ui/online_config_fields.h"
 #include "manotete/game/ui/online_dialog_shared.h"
 
-namespace manotete::game::ui {
+namespace manotete::game::ui::detail {
 namespace {
 using engine::ui::button_style;
 using engine::ui::frame;
@@ -34,48 +36,9 @@ namespace theme = engine::ui::theme;
 bool delete_all_enabled(const fields::voices &value) {
     return !fields::busy(value) && !value.ids->empty();
 }
+} // namespace
 
-/// The list height and fade of the voices panel, bundled so the two adjacent
-/// floats cannot trade places at a call site.
-struct voice_list_layout {
-    float list_height;
-    float opacity;
-};
-
-/// The outer height and inner list height of the voices popup, bundled so the
-/// two adjacent floats cannot trade places at a call site.
-struct voice_popup_size {
-    float height;
-    float list_height;
-};
-
-/// The confirmation modal of deleting every cloned voice, drawn above the
-/// voice list once its own fade has begun.
-struct online_voices_window_local {
-    static void draw_delete_all_button(frame &frame,
-                                       online_voices_modal &voices,
-                                       const fields::voices &voice_fields,
-                                       const rect &content, float opacity);
-
-    static rect draw_list(frame &frame, core::game &game,
-                          const fields::voices &voice_fields,
-                          const rect &content, const voice_list_layout &layout,
-                          std::string_view screen);
-
-    static void draw_cancel_button(frame &frame, online_voices_modal &voices,
-                                   const rect &footer, float opacity);
-
-    static void draw_popup(frame &frame, core::game &game,
-                           online_api_state &state, std::string_view screen,
-                           const voice_popup_size &size);
-
-    static void draw_delete_all_confirm(frame &frame, core::game &game,
-                                        online_api_state &state,
-                                        std::string_view screen,
-                                        online_voices_modal &voices);
-};
-
-void online_voices_window_local::draw_delete_all_button(
+void online_voices_window::draw_delete_all_button(
     frame &frame, online_voices_modal &voices,
     const fields::voices &voice_fields, const rect &content, float opacity) {
     const std::string_view delete_all_text =
@@ -110,11 +73,11 @@ void online_voices_window_local::draw_delete_all_button(
     }
 }
 
-rect online_voices_window_local::draw_list(frame &frame, core::game &game,
-                                           const fields::voices &voice_fields,
-                                           const rect &content,
-                                           const voice_list_layout &layout,
-                                           std::string_view screen) {
+rect online_voices_window::draw_list(frame &frame, core::game &game,
+                                     const fields::voices &voice_fields,
+                                     const rect &content,
+                                     const voice_list_layout &layout,
+                                     std::string_view screen) {
     // A clamped panel leaves less room between its header and footer, so
     // the list yields to whatever band survives instead of pushing the
     // footer off the panel; the rows scroll inside it either way.
@@ -143,10 +106,10 @@ rect online_voices_window_local::draw_list(frame &frame, core::game &game,
     return list_box;
 }
 
-void online_voices_window_local::draw_cancel_button(frame &frame,
-                                                    online_voices_modal &voices,
-                                                    const rect &footer,
-                                                    float opacity) {
+void online_voices_window::draw_cancel_button(frame &frame,
+                                              online_voices_modal &voices,
+                                              const rect &footer,
+                                              float opacity) {
     const std::string_view cancel_text = i18n::tr(i18n::key::commonCancel);
 
     const engine::ui::text_style cancel_style = engine::ui::make_text_style(
@@ -173,10 +136,10 @@ void online_voices_window_local::draw_cancel_button(frame &frame,
     }
 }
 
-void online_voices_window_local::draw_popup(frame &frame, core::game &game,
-                                            online_api_state &state,
-                                            std::string_view screen,
-                                            const voice_popup_size &size) {
+void online_voices_window::draw_popup(frame &frame, core::game &game,
+                                      online_api_state &state,
+                                      std::string_view screen,
+                                      const voice_popup_size &size) {
     online_voices_modal &voices = state.voices;
 
     if (voices.fade <= 0.0F) {
@@ -220,7 +183,7 @@ void online_voices_window_local::draw_popup(frame &frame, core::game &game,
     draw_delete_all_confirm(frame, game, state, screen, voices);
 }
 
-void online_voices_window_local::draw_delete_all_confirm(
+void online_voices_window::draw_delete_all_confirm(
     frame &frame, core::game &game, online_api_state &state,
     std::string_view screen, online_voices_modal &voices) {
     if (voices.confirm_fade <= 0.0F) {
@@ -250,33 +213,36 @@ void online_voices_window_local::draw_delete_all_confirm(
             online_dialog_shared_helpers::voices_of(state, screen));
     }
 }
-} // namespace
+} // namespace manotete::game::ui::detail
 
+namespace manotete::game::ui {
 void online_dialog_shared_helpers::draw_voices_window(frame &frame,
                                                       core::game &game,
                                                       online_api_state &state,
                                                       std::string_view screen) {
     online_voices_modal &modal = state.voices;
 
-    const fields::voices value =
+    const online_config_fields::voices value =
         online_dialog_shared_helpers::voices_of(state, screen);
 
-    const bool fetching = fields::fetching(value);
+    const bool fetching = online_config_fields::fetching(value);
     const std::size_t rows = modal.ids.size();
-    const float rows_height = fields::list_height(rows);
+    const float rows_height = online_config_fields::list_height(rows);
 
     const float list_height =
-        rows == 0 || fetching ? fields::voice_empty_height
-                              : std::min(fields::voice_list_max, rows_height);
+        rows == 0 || fetching
+            ? online_config_fields::voice_empty_height
+            : std::min(online_config_fields::voice_list_max, rows_height);
 
-    const float height = dialog_content_top + fields::voice_list_gap +
-                         list_height + fields::footer_gap +
-                         theme::modal_footer_height + dialog_padding +
-                         theme::stroke;
+    const float height = dialog_content_top +
+                         online_config_fields::voice_list_gap + list_height +
+                         online_config_fields::footer_gap +
+                         engine::ui::theme::modal_footer_height +
+                         dialog_padding + engine::ui::theme::stroke;
 
     frame.deferred().queue_popup(
         [&frame, &game, &state, height, list_height, screen] {
-            online_voices_window_local::draw_popup(
+            detail::online_voices_window::draw_popup(
                 frame, game, state, screen,
                 {.height = height, .list_height = list_height});
         });

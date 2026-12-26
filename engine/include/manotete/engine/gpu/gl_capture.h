@@ -5,20 +5,13 @@
 #include <vector>
 
 #include "manotete/engine/gpu/gl_api.h"
+#include "manotete/engine/gpu/gl_capture_types.h"
 #include "manotete/engine/gpu/renderer.h"
 
 namespace manotete::engine::gpu::gl_detail {
 /// The offscreen colour target a capture draws into instead of the window: it
 /// exists from `capture_surface_begin` until `capture_surface_release`, and
 /// only the frames drawn while `frame_bound` is set land in it.
-/// The driver texture limit plus the pixel size a capture target is created
-/// for; the limit caps the backend's own ceiling.
-struct capture_request {
-    int max_texture_size = 0;
-    int width = 0;
-    int height = 0;
-};
-
 class capture_surface {
   public:
     std::uint32_t framebuffer = 0;

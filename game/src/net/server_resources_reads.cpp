@@ -47,37 +47,33 @@ void server_state::warn_read_failed(std::string_view path) {
     engine::core::log_warning(engine::i18n::key::logResourceReadFailed, path);
 }
 
-namespace {
-struct server_resources_reads_io2 {
-    static void queue_read_transfer(server_peer &peer,
-                                    const resource_read &job) {
-        const std::uint32_t size = job.size;
-        const std::uint32_t chunks = chunk_count_of(size);
+void server_state::queue_read_transfer(server_peer &peer,
+                                       const resource_read &job) {
+    const std::uint32_t size = job.size;
+    const std::uint32_t chunks = chunk_count_of(size);
 
-        if (chunks == 0 || chunks > max_transfer_chunks) {
-            return;
-        }
-
-        const bool duplicate = std::ranges::any_of(
-            peer.transfers, [&job](const server_transfer &transfer) {
-                return hash_equals(std::as_bytes(std::span(transfer.hash)),
-                                   std::as_bytes(std::span(job.hash)));
-            });
-
-        if (duplicate) {
-            return;
-        }
-
-        server_transfer transfer;
-        transfer.hash = job.hash;
-        transfer.path = job.path;
-        transfer.size = size;
-        transfer.chunk_count = chunks;
-
-        peer.transfers.push_back(std::move(transfer));
+    if (chunks == 0 || chunks > max_transfer_chunks) {
+        return;
     }
-};
-} // namespace
+
+    const bool duplicate = std::ranges::any_of(
+        peer.transfers, [&job](const server_transfer &transfer) {
+            return hash_equals(std::as_bytes(std::span(transfer.hash)),
+                               std::as_bytes(std::span(job.hash)));
+        });
+
+    if (duplicate) {
+        return;
+    }
+
+    server_transfer transfer;
+    transfer.hash = job.hash;
+    transfer.path = job.path;
+    transfer.size = size;
+    transfer.chunk_count = chunks;
+
+    peer.transfers.push_back(std::move(transfer));
+}
 
 void server_state::republish_resource(const resource_read &job) {
     const std::uint32_t size = job.size;
@@ -364,7 +360,7 @@ void server_state::collect_reads() {
             continue;
         }
 
-        server_resources_reads_io2::queue_read_transfer(*peer, *job);
+        queue_read_transfer(*peer, *job);
     }
 }
 } // namespace manotete::game::net

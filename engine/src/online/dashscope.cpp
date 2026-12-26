@@ -152,147 +152,28 @@ bool supported_language_hint(const std::string &hint) {
                dashscope_tts_language_hints.end();
 }
 
-struct dashscope_helpers {
-    /// @throws nlohmann::json::exception on failure.
-    static void assign_string_field(const nlohmann::json &object,
-                                    std::string_view key, std::string &out) {
-        // nlohmann's key lookups take std::string, not a view.
-        const std::string name{key};
+/// @throws nlohmann::json::exception on failure.
+void assign_string_field(const nlohmann::json &object, std::string_view key,
+                         std::string &out) {
+    // nlohmann's key lookups take std::string, not a view.
+    const std::string name{key};
 
-        if (object.contains(name) && object.at(name).is_string()) {
-            out = object.at(name).get<std::string>();
-        }
+    if (object.contains(name) && object.at(name).is_string()) {
+        out = object.at(name).get<std::string>();
     }
-
-    /// @throws std::runtime_error on failure.
-    static nlohmann::json customization_post(const http_client &http,
-                                             const std::string &api_key,
-                                             nlohmann::json input) {
-        nlohmann::json body;
-        body.update({{"model", enrollment_model}});
-        body.update({{"input", std::move(input)}});
-
-        std::string response;
-
-        const http_result result = http.post(
-            request_detail::json_request(
-                {.base_url = base_url, .path = customization_path}, api_key,
-                body),
-            [] { return false; },
-            [&response](std::string_view bytes) { response.append(bytes); });
-
-        if (!result.completed || result.cancelled) {
-            throw std::runtime_error("DashScope request failed: " +
-                                     std::string(result.error.empty()
-                                                     ? "transfer incomplete"
-                                                     : result.error));
-        }
-
-        const nlohmann::json parsed =
-            nlohmann::json::parse(response, nullptr, false);
-
-        if (parsed.is_discarded()) {
-            throw std::runtime_error(
-                "DashScope returned malformed JSON (HTTP " +
-                std::to_string(result.status) + ")");
-        }
-
-        const std::optional<std::string> service_error =
-            service_failure(parsed);
-
-        const std::string message = service_error.value_or(std::string());
-
-        if (request_detail::status_failed(result.status) ||
-            service_error.has_value()) {
-            throw std::runtime_error("DashScope request failed (HTTP " +
-                                     std::to_string(result.status) + ")" +
-                                     (message.empty() ? "" : ": " + message));
-        }
-
-        return parsed;
-    }
-};
+}
 
 /// @throws nlohmann::json::exception on failure.
 dashscope_voice_entry voice_entry_of(const nlohmann::json &item) {
     dashscope_voice_entry entry;
 
-    dashscope_helpers::assign_string_field(item, "voice_id", entry.voice_id);
+    assign_string_field(item, "voice_id", entry.voice_id);
 
-    dashscope_helpers::assign_string_field(item, "target_model",
-                                           entry.target_model);
+    assign_string_field(item, "target_model", entry.target_model);
 
-    dashscope_helpers::assign_string_field(item, "status", entry.status);
+    assign_string_field(item, "status", entry.status);
 
     return entry;
-}
-
-/// Accumulates the decoded PCM of one streamed TTS response across events, so
-/// the per-event branch ladder lives outside the callback that drives it.
-struct tts_relay {
-    std::vector<std::int16_t> samples;
-    std::string decoded;
-    pcm16_state pcm;
-    bool aborted = false;
-    bool any_samples = false;
-
-    void
-    handle_event(const sse_event &event,
-                 const std::function<void(const std::int16_t *, std::size_t,
-                                          std::uint32_t)> &on_chunk);
-};
-
-void tts_relay::handle_event(
-    const sse_event &event,
-    const std::function<void(const std::int16_t *, std::size_t, std::uint32_t)>
-        &on_chunk) {
-    const nlohmann::json parsed =
-        nlohmann::json::parse(event.data, nullptr, false);
-
-    if (parsed.is_discarded()) {
-        aborted = true;
-        return;
-    }
-
-    if (service_failure(parsed).has_value()) {
-        aborted = true;
-        return;
-    }
-
-    if (!parsed.contains("output") || !parsed.at("output").is_object()) {
-        return;
-    }
-
-    const nlohmann::json &output = parsed.at("output");
-
-    if (!output.contains("audio") || !output.at("audio").is_object()) {
-        return;
-    }
-
-    const nlohmann::json &audio = output.at("audio");
-
-    if (!audio.contains("data") || !audio.at("data").is_string()) {
-        return;
-    }
-
-    const auto &audio_data = audio.at("data").get_ref<const std::string &>();
-
-    if (audio_data.empty()) {
-        return;
-    }
-
-    if (!base64::decode(audio_data, decoded)) {
-        aborted = true;
-        return;
-    }
-
-    samples = pcm.feed(decoded);
-
-    if (!samples.empty()) {
-        any_samples = true;
-        on_chunk(samples.data(), samples.size(), tts_sample_rate);
-        samples.clear();
-    }
 }
 
 /// @throws nlohmann::json::exception on failure.
@@ -369,8 +250,127 @@ http_request dashscope_tts_request(const dashscope_speech &speech) {
 }
 
 struct dashscope_client::impl {
+    /// Accumulates the decoded PCM of one streamed TTS response across events,
+    /// so the per-event branch ladder lives outside the callback that drives
+    /// it.
+    struct tts_relay {
+        std::vector<std::int16_t> samples;
+        std::string decoded;
+        pcm16_state pcm;
+        bool aborted = false;
+        bool any_samples = false;
+
+        void
+        handle_event(const sse_event &event,
+                     const std::function<void(const std::int16_t *, std::size_t,
+                                              std::uint32_t)> &on_chunk);
+    };
+
+    /// Posts one voice-customization request and returns the parsed reply.
+    /// @throws std::runtime_error when the transfer fails or the service
+    /// rejects the request.
+    /// @throws nlohmann::json::exception or std::bad_alloc on failure.
+    [[nodiscard]] nlohmann::json
+    post_customization(const std::string &api_key, nlohmann::json input) const {
+        nlohmann::json body;
+        body.update({{"model", enrollment_model}});
+        body.update({{"input", std::move(input)}});
+
+        std::string response;
+
+        const http_result result = http.post(
+            request_detail::json_request(
+                {.base_url = base_url, .path = customization_path}, api_key,
+                body),
+            [] { return false; },
+            [&response](std::string_view bytes) { response.append(bytes); });
+
+        if (!result.completed || result.cancelled) {
+            throw std::runtime_error("DashScope request failed: " +
+                                     std::string(result.error.empty()
+                                                     ? "transfer incomplete"
+                                                     : result.error));
+        }
+
+        const nlohmann::json parsed =
+            nlohmann::json::parse(response, nullptr, false);
+
+        if (parsed.is_discarded()) {
+            throw std::runtime_error(
+                "DashScope returned malformed JSON (HTTP " +
+                std::to_string(result.status) + ")");
+        }
+
+        const std::optional<std::string> service_error =
+            service_failure(parsed);
+
+        const std::string message = service_error.value_or(std::string());
+
+        if (request_detail::status_failed(result.status) ||
+            service_error.has_value()) {
+            throw std::runtime_error("DashScope request failed (HTTP " +
+                                     std::to_string(result.status) + ")" +
+                                     (message.empty() ? "" : ": " + message));
+        }
+
+        return parsed;
+    }
+
     http_client http;
 };
+
+void dashscope_client::impl::tts_relay::handle_event(
+    const sse_event &event,
+    const std::function<void(const std::int16_t *, std::size_t, std::uint32_t)>
+        &on_chunk) {
+    const nlohmann::json parsed =
+        nlohmann::json::parse(event.data, nullptr, false);
+
+    if (parsed.is_discarded()) {
+        aborted = true;
+        return;
+    }
+
+    if (service_failure(parsed).has_value()) {
+        aborted = true;
+        return;
+    }
+
+    if (!parsed.contains("output") || !parsed.at("output").is_object()) {
+        return;
+    }
+
+    const nlohmann::json &output = parsed.at("output");
+
+    if (!output.contains("audio") || !output.at("audio").is_object()) {
+        return;
+    }
+
+    const nlohmann::json &audio = output.at("audio");
+
+    if (!audio.contains("data") || !audio.at("data").is_string()) {
+        return;
+    }
+
+    const auto &audio_data = audio.at("data").get_ref<const std::string &>();
+
+    if (audio_data.empty()) {
+        return;
+    }
+
+    if (!base64::decode(audio_data, decoded)) {
+        aborted = true;
+        return;
+    }
+
+    samples = pcm.feed(decoded);
+
+    if (!samples.empty()) {
+        any_samples = true;
+        on_chunk(samples.data(), samples.size(), tts_sample_rate);
+        samples.clear();
+    }
+}
 
 dashscope_client::dashscope_client() : impl_(std::make_unique<impl>()) {}
 
@@ -383,7 +383,7 @@ bool dashscope_client::tts_stream(
     try {
         sse_decoder decoder;
         std::vector<sse_event> events;
-        tts_relay relay;
+        impl::tts_relay relay;
 
         const auto on_bytes = [&](std::string_view bytes) {
             events.clear();
@@ -496,8 +496,8 @@ std::string dashscope_client::voice_create(const std::string &api_key,
 
     input.update({{"audio", std::move(audio)}});
 
-    const nlohmann::json parsed = dashscope_helpers::customization_post(
-        impl_->http, api_key, std::move(input));
+    const nlohmann::json parsed =
+        impl_->post_customization(api_key, std::move(input));
 
     if (!parsed.contains("output") || !parsed.at("output").is_object() ||
         !parsed.at("output").contains("voice_id") ||
@@ -522,8 +522,8 @@ dashscope_client::voice_list(const std::string &api_key,
         input.update({{"page_size", voice_list_page_size}});
         input.update({{"page_index", page_index}});
 
-        const nlohmann::json parsed = dashscope_helpers::customization_post(
-            impl_->http, api_key, std::move(input));
+        const nlohmann::json parsed =
+            impl_->post_customization(api_key, std::move(input));
 
         if (!parsed.contains("output") || !parsed.at("output").is_object()) {
             throw std::runtime_error(
@@ -567,7 +567,6 @@ void dashscope_client::voice_delete(const std::string &api_key,
     input.update({{"action", "delete_voice"}});
     input.update({{"voice_id", std::string(voice_id)}});
 
-    dashscope_helpers::customization_post(impl_->http, api_key,
-                                          std::move(input));
+    static_cast<void>(impl_->post_customization(api_key, std::move(input)));
 }
 } // namespace manotete::engine::online

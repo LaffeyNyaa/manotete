@@ -19,33 +19,10 @@
 #include "manotete/game/video/export_job_state.h"
 #include "manotete/game/video/view_swap.h"
 
+#include "export_capture_internal_types.h"
+
 namespace manotete::game::video {
 namespace {
-/// The two source pixels and blend weight one output axis samples, clamped at
-/// the edges so no out-of-range tap is ever read.
-struct axis_tap {
-    int first = 0;
-    int second = 0;
-    float blend = 0.0F;
-};
-
-struct axis_position {
-    int coordinate;
-    int extent;
-};
-
-struct channel_quad {
-    std::uint8_t top_left;
-    std::uint8_t top_right;
-    std::uint8_t bottom_left;
-    std::uint8_t bottom_right;
-};
-
-struct channel_blend {
-    float x;
-    float y;
-};
-
 axis_tap sample_axis(const axis_position &position, float ratio) {
     const float source =
         ((static_cast<float>(position.coordinate) + 0.5F) * ratio) - 0.5F;
@@ -80,12 +57,6 @@ std::size_t pixel_offset(int x, int y, int width) {
             static_cast<std::size_t>(x)) *
            4U;
 }
-
-struct downscale_geometry {
-    int source_width;
-    int width;
-    int y;
-};
 
 void downscale_row(const std::vector<std::uint8_t> &source,
                    std::span<std::uint8_t> surface,

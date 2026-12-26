@@ -13,6 +13,7 @@
 #include "manotete/engine/ui/font_bake_cache.h"
 #include "manotete/engine/ui/font_set.h"
 #include "manotete/engine/ui/text_atlas.h"
+#include "manotete/engine/ui/text_engine_state_types.h"
 #include "manotete/engine/ui/text_layout.h"
 #include "manotete/engine/ui/text_prebaker.h"
 #include "manotete/engine/ui/text_rasterizer.h"
@@ -26,14 +27,6 @@ inline constexpr std::uint64_t glyph_pack_budget_microseconds = 800;
 inline constexpr std::array<font_face, 2> baked_faces{
     font_face::Body,
     font_face::Title,
-};
-
-/// One cached layout with the clock reading of its last use. The layout is
-/// shared with callers, so evicting this entry cannot dangle a layout that a
-/// caller still reads.
-struct layout_cache_entry {
-    std::shared_ptr<const text_layout> layout;
-    std::uint64_t used = 0;
 };
 
 /// The live state of one text engine: the glyph cache and atlas, the queued

@@ -23,6 +23,8 @@
 #include "manotete/inference/model/file_closer.h"
 #include "manotete/inference/ops/quant.h"
 
+#include "gguf_state_internal_types.h"
+
 namespace manotete::inference::model {
 namespace {
 constexpr std::string_view alignment_key = "general.alignment";
@@ -42,62 +44,6 @@ constexpr std::uint64_t max_dims = 4;
 constexpr std::uint64_t chunk_size = 1ULL << 20ULL;
 constexpr std::uint64_t tensor_cancel_stride = 64;
 constexpr std::uint64_t chunk_cancel_stride = 8;
-
-/// Bounded view over the open container; every read shrinks `remaining`.
-struct reader {
-    std::FILE *handle = nullptr;
-    std::uint64_t remaining = 0;
-
-    /// @throws std::runtime_error on failure.
-    void read_exact(void *dst, std::uint64_t size) {
-        if (size > remaining) {
-            throw std::runtime_error("gguf: read past end of file");
-        }
-
-        remaining -= size;
-
-        if (size != 0 && fread(dst, 1, static_cast<std::size_t>(size),
-                               handle) != static_cast<std::size_t>(size)) {
-            throw std::runtime_error("gguf: unexpected end of file");
-        }
-    }
-
-    std::uint32_t read_u32() {
-        std::uint32_t value = 0;
-        read_exact(&value, sizeof(value));
-        return value;
-    }
-
-    std::uint64_t read_u64() {
-        std::uint64_t value = 0;
-        read_exact(&value, sizeof(value));
-        return value;
-    }
-
-    /// @throws std::runtime_error on failure.
-    std::string read_string() {
-        const std::uint64_t length = read_u64();
-
-        if (length > max_string_length) {
-            throw std::runtime_error("gguf: string length out of range");
-        }
-
-        if (length > remaining) {
-            throw std::runtime_error("gguf: string extends past end of file");
-        }
-
-        std::string data(static_cast<std::size_t>(length), '\0');
-        read_exact(data.data(), length);
-        return data;
-    }
-};
-
-/// The container window a tensor's data range is checked against, bundled so a
-/// swapped offset and size cannot compile.
-struct tensor_bounds {
-    std::uint64_t data_offset;
-    std::uint64_t file_size;
-};
 
 /// @throws std::runtime_error on failure.
 std::uint64_t tensor_data_start(const tensor_bounds &bounds,
@@ -140,6 +86,56 @@ std::uint64_t gguf_pad_u64(std::uint64_t value, std::uint64_t alignment) {
 }
 
 struct gguf_state::impl {
+    /// Bounded view over the open container; every read shrinks `remaining`.
+    struct reader {
+        std::FILE *handle = nullptr;
+        std::uint64_t remaining = 0;
+
+        /// @throws std::runtime_error on failure.
+        void read_exact(void *dst, std::uint64_t size) {
+            if (size > remaining) {
+                throw std::runtime_error("gguf: read past end of file");
+            }
+
+            remaining -= size;
+
+            if (size != 0 && fread(dst, 1, static_cast<std::size_t>(size),
+                                   handle) != static_cast<std::size_t>(size)) {
+                throw std::runtime_error("gguf: unexpected end of file");
+            }
+        }
+
+        std::uint32_t read_u32() {
+            std::uint32_t value = 0;
+            read_exact(&value, sizeof(value));
+            return value;
+        }
+
+        std::uint64_t read_u64() {
+            std::uint64_t value = 0;
+            read_exact(&value, sizeof(value));
+            return value;
+        }
+
+        /// @throws std::runtime_error on failure.
+        std::string read_string() {
+            const std::uint64_t length = read_u64();
+
+            if (length > max_string_length) {
+                throw std::runtime_error("gguf: string length out of range");
+            }
+
+            if (length > remaining) {
+                throw std::runtime_error(
+                    "gguf: string extends past end of file");
+            }
+
+            std::string data(static_cast<std::size_t>(length), '\0');
+            read_exact(data.data(), length);
+            return data;
+        }
+    };
+
     std::unique_ptr<std::FILE, file_closer> file;
     std::uint64_t file_size = 0;
     std::uint32_t version = 0;

@@ -1,4 +1,5 @@
-#include <algorithm>
+#include "online_config_window.h"
+
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -19,53 +20,7 @@
 #include "manotete/game/ui/online_dialog_shared.h"
 #include "manotete/game/ui/screen.h"
 
-namespace manotete::game::ui {
-namespace {
-namespace fields = online_config_fields;
-
-struct online_config_window_local {
-
-    static void open_voices(core::game &game, online_api_state &state,
-                            const std::string &key, std::string_view screen);
-
-    static void
-
-    draw_voices_button(core::game &game, frame &frame, online_api_state &state,
-                       const online_config_modal &modal, const rect &box,
-                       float opacity, std::string_view screen);
-
-    static bool finish_config(core::game &game, frame &frame,
-                              online_api_state &state,
-                              online_config_modal &online_config_modal,
-                              online_config_dialog online_config_dialog,
-                              dialog_action dialog_action);
-
-    static fields::labels labels_of(online_api_state &state);
-
-    static fields::form form_of(online_api_state &state,
-                                online_config_dialog dialog);
-
-    static rect voices_button_box(frame &frame, const rect &content, float top,
-                                  float &model_trailing);
-
-    static void take_key_focus(frame &frame, online_config_modal &modal,
-                               fields::stage which);
-
-    static dialog_action draw_form_and_footer(
-        frame &frame, core::game &game, online_api_state &state,
-        online_config_modal &modal, online_config_dialog dialog,
-        const fields::labels &options, const fields::form &value,
-        const rect &content, float top, float &model_trailing, float opacity,
-        std::string_view screen);
-
-    static void draw_popup(frame &frame, core::game &game,
-                           online_api_state &state, online_config_dialog dialog,
-                           std::string_view screen, float height, bool tts);
-};
-} // namespace
-} // namespace manotete::game::ui
-
-namespace manotete::game::ui {
+namespace manotete::game::ui::detail {
 namespace {
 using engine::ui::button_style;
 using engine::ui::frame;
@@ -87,80 +42,6 @@ fields::stage stage_of(online_config_dialog dialog) {
     }
 
     return fields::stage::Bots;
-}
-
-fields::labels online_config_window_local::labels_of(online_api_state &state) {
-    return {
-        .language = &state.label_language,
-        .tts_providers = &state.tts_provider_labels,
-        .mt_providers = &state.mt_provider_labels,
-        .bots_providers = &state.bots_provider_labels,
-    };
-}
-
-fields::form online_config_window_local::form_of(online_api_state &state,
-                                                 online_config_dialog dialog) {
-    online_config_modal &modal =
-        online_dialog_shared_helpers::config_modal(state, dialog);
-
-    return {
-        .provider_open = &modal.provider_open,
-        .provider_index = &modal.provider_index,
-        .model_open = &modal.model_open,
-        .model_index = &modal.model_index,
-        .key = &modal.key,
-    };
-}
-
-rect online_config_window_local::voices_button_box(frame &frame,
-                                                   const rect &content,
-                                                   float top,
-                                                   float &model_trailing) {
-    const row_boxes model_row =
-        split_row(content, top + row_gap + engine::ui::row_height);
-
-    const std::string_view voices_text = i18n::tr(i18n::key::roomClonedVoices);
-
-    const engine::ui::text_style style =
-        engine::ui::make_text_style(theme::small_size, theme::body_text,
-                                    text_align::Center, engine::ui::row_height);
-
-    const float width =
-        frame.surfaces().text().measure(voices_text, style) +
-        ((fields::voices_button_padding + theme::stroke) * 2.0F);
-
-    model_trailing = width + fields::voices_button_gap;
-
-    return {
-        .x = model_row.control.right() - width,
-        .y = model_row.control.y,
-        .w = width,
-        .h = engine::ui::row_height,
-    };
-}
-
-void online_config_window_local::open_voices(core::game &game,
-                                             online_api_state &state,
-                                             const std::string &key,
-                                             std::string_view screen) {
-    online_voices_modal &modal = state.voices;
-
-    modal.open = true;
-    modal.closing = false;
-    modal.fade = 0.0F;
-    modal.confirm_open = false;
-    modal.confirm_fade = 0.0F;
-    ++modal.session;
-
-    state.tts.provider_open = false;
-    state.tts.model_open = false;
-    state.mt.provider_open = false;
-    state.mt.model_open = false;
-    state.bots.provider_open = false;
-    state.bots.model_open = false;
-
-    game.lobby_ui().reload(
-        online_dialog_shared_helpers::voices_of(state, screen), key);
 }
 
 /// @param dialog Borrowed online_config_dialog supplied by the caller.
@@ -186,6 +67,79 @@ footer_keys(online_config_dialog dialog) {
         widget_key("online-tts-cancel"),
     };
 }
+} // namespace
+
+fields::labels online_config_window::labels_of(online_api_state &state) {
+    return {
+        .language = &state.label_language,
+        .tts_providers = &state.tts_provider_labels,
+        .mt_providers = &state.mt_provider_labels,
+        .bots_providers = &state.bots_provider_labels,
+    };
+}
+
+fields::form online_config_window::form_of(online_api_state &state,
+                                           online_config_dialog dialog) {
+    online_config_modal &modal =
+        online_dialog_shared_helpers::config_modal(state, dialog);
+
+    return {
+        .provider_open = &modal.provider_open,
+        .provider_index = &modal.provider_index,
+        .model_open = &modal.model_open,
+        .model_index = &modal.model_index,
+        .key = &modal.key,
+    };
+}
+
+rect online_config_window::voices_button_box(frame &frame, const rect &content,
+                                             float top, float &model_trailing) {
+    const row_boxes model_row =
+        split_row(content, top + row_gap + engine::ui::row_height);
+
+    const std::string_view voices_text = i18n::tr(i18n::key::roomClonedVoices);
+
+    const engine::ui::text_style style =
+        engine::ui::make_text_style(theme::small_size, theme::body_text,
+                                    text_align::Center, engine::ui::row_height);
+
+    const float width =
+        frame.surfaces().text().measure(voices_text, style) +
+        ((fields::voices_button_padding + theme::stroke) * 2.0F);
+
+    model_trailing = width + fields::voices_button_gap;
+
+    return {
+        .x = model_row.control.right() - width,
+        .y = model_row.control.y,
+        .w = width,
+        .h = engine::ui::row_height,
+    };
+}
+
+void online_config_window::open_voices(core::game &game,
+                                       online_api_state &state,
+                                       const std::string &key,
+                                       std::string_view screen) {
+    online_voices_modal &modal = state.voices;
+
+    modal.open = true;
+    modal.closing = false;
+    modal.fade = 0.0F;
+    modal.confirm_open = false;
+    modal.confirm_fade = 0.0F;
+    ++modal.session;
+
+    state.tts.provider_open = false;
+    state.tts.model_open = false;
+    state.mt.provider_open = false;
+    state.mt.model_open = false;
+    state.bots.provider_open = false;
+    state.bots.model_open = false;
+
+    game.lobby_ui().reload(
+        online_dialog_shared_helpers::voices_of(state, screen), key);
+}
 
 /// The cloned voices button, active once the configured key resolves.
 /// @param game Game services supplying state, settings and engine handles.
@@ -196,10 +150,11 @@ footer_keys(online_config_dialog dialog) {
 /// @param opacity Clamped fade opacity in 0 to 1.
 /// @param screen Borrowed UTF-8 text; must outlive the call.
 /// @throws std::bad_alloc when drawing, formatting or allocating state.
-void online_config_window_local::draw_voices_button(
-    core::game &game, frame &frame, online_api_state &state,
-    const online_config_modal &modal, const rect &box, float opacity,
-    std::string_view screen) {
+void online_config_window::draw_voices_button(core::game &game, frame &frame,
+                                              online_api_state &state,
+                                              const online_config_modal &modal,
+                                              const rect &box, float opacity,
+                                              std::string_view screen) {
     button_style voices_style;
     voices_style.font_size = theme::small_size;
     voices_style.alpha = opacity;
@@ -215,7 +170,7 @@ void online_config_window_local::draw_voices_button(
     if (frame.buttons().button(widget_key("online-voice-list"), box,
                                i18n::tr(i18n::key::roomClonedVoices),
                                voices_style)) {
-        online_config_window_local::open_voices(game, state, modal.key, screen);
+        online_config_window::open_voices(game, state, modal.key, screen);
     }
 }
 
@@ -223,9 +178,9 @@ void online_config_window_local::draw_voices_button(
 /// @param frame Current UI frame whose surface draws the widgets.
 /// @param modal Modal state whose fade and result are advanced.
 /// @param which Discriminator selecting the measured variant.
-void online_config_window_local::take_key_focus(frame &frame,
-                                                online_config_modal &modal,
-                                                fields::stage which) {
+void online_config_window::take_key_focus(frame &frame,
+                                          online_config_modal &modal,
+                                          fields::stage which) {
     if (modal.focus_request && !frame.pointer().buttons().down) {
         frame.focus().set_focus_id(fields::key_id(which));
         modal.focus_request = false;
@@ -241,11 +196,11 @@ void online_config_window_local::take_key_focus(frame &frame,
 /// @param action Dialog action returned by the modal for the caller to apply.
 /// @return True when the operation succeeded; false on refusal or failure.
 /// @throws std::bad_alloc when allocating state or buffers.
-bool online_config_window_local::finish_config(core::game &game, frame &frame,
-                                               online_api_state &state,
-                                               online_config_modal &modal,
-                                               online_config_dialog dialog,
-                                               dialog_action action) {
+bool online_config_window::finish_config(core::game &game, frame &frame,
+                                         online_api_state &state,
+                                         online_config_modal &modal,
+                                         online_config_dialog dialog,
+                                         dialog_action action) {
     const bool confirmed =
         action == dialog_action::Confirm ||
         (settled(modal) && !state.voices.open && enter_pressed(frame));
@@ -305,9 +260,8 @@ bool online_config_window_local::finish_config(core::game &game, frame &frame,
 
     return true;
 }
-} // namespace
 
-dialog_action online_config_window_local::draw_form_and_footer(
+dialog_action online_config_window::draw_form_and_footer(
     frame &frame, core::game &game, online_api_state &state,
     online_config_modal &modal, online_config_dialog dialog,
     const fields::labels &options, const fields::form &value,
@@ -333,9 +287,6 @@ dialog_action online_config_window_local::draw_form_and_footer(
 
     dialog_action action = dialog_action::None;
 
-    // The dropdown panels an expanded row draws last can reach over the
-    // cloned voice button and the footer, so those controls must not see
-    // the click that picks an option.
     {
         panel_block panels(frame);
 
@@ -383,11 +334,11 @@ dialog_action online_config_window_local::draw_form_and_footer(
     return action;
 }
 
-void online_config_window_local::draw_popup(frame &frame, core::game &game,
-                                            online_api_state &state,
-                                            online_config_dialog dialog,
-                                            std::string_view screen,
-                                            float height, bool tts) {
+void online_config_window::draw_popup(frame &frame, core::game &game,
+                                      online_api_state &state,
+                                      online_config_dialog dialog,
+                                      std::string_view screen, float height,
+                                      bool tts) {
     online_config_modal &modal =
         online_dialog_shared_helpers::config_modal(state, dialog);
 
@@ -430,20 +381,24 @@ void online_config_window_local::draw_popup(frame &frame, core::game &game,
             fields::trailing_space{model_trailing}, opacity);
     }
 }
+} // namespace manotete::game::ui::detail
 
+namespace manotete::game::ui {
 void online_dialog_shared_helpers::draw_config_window(
     frame &frame, core::game &game, online_api_state &state,
     online_config_dialog dialog, std::string_view screen) {
-    const float height = dialog_content_top + row_gap + fields::form_height +
-                         fields::footer_gap + theme::modal_footer_height +
-                         dialog_padding + theme::stroke;
+    const float height = dialog_content_top + row_gap +
+                         online_config_fields::form_height +
+                         online_config_fields::footer_gap +
+                         engine::ui::theme::modal_footer_height +
+                         dialog_padding + engine::ui::theme::stroke;
 
     const bool tts = dialog == online_config_dialog::Tts;
 
     frame.deferred().queue_popup(
         [&frame, &game, &state, dialog, height, tts, screen] {
-            online_config_window_local::draw_popup(frame, game, state, dialog,
-                                                   screen, height, tts);
+            detail::online_config_window::draw_popup(frame, game, state, dialog,
+                                                     screen, height, tts);
         });
 }
 } // namespace manotete::game::ui

@@ -6,6 +6,7 @@
 #include <span>
 
 #include "manotete/engine/media/audio.h"
+#include "manotete/engine/media/audio_normalize_types.h"
 
 namespace manotete::engine::media {
 /// Loudness every voice source is driven toward; aliases the music reference so
@@ -49,19 +50,6 @@ float voice_loudness_gain(float rms);
 /// @return RMS of 16-bit mono PCM on the 0..1 sample scale, or 0 for empty
 /// input.
 float pcm16_rms(const std::int16_t *samples, std::size_t count);
-
-/// Loudness-lock state of one utterance: the gain is measured from its first
-/// enough audio and reused for every later chunk, because a tracking gain
-/// moved between chunks while the listener heard the same sentence, which is
-/// the swell-and-fade the per-chunk AGC produced. Plain data so the streaming
-/// pipeline owns one per request without touching a device or the network.
-struct voice_loudness_lock {
-    double sum_squares = 0.0;
-    double peak = 0.0;
-    std::size_t measured = 0;
-    float gain = 1.0F;
-    bool locked = false;
-};
 
 /// Scales and soft-clips voice samples under a per-utterance loudness lock.
 class voice_normalizer {

@@ -17,6 +17,7 @@
 #include "manotete/game/recording/playback_output.h"
 #include "manotete/game/recording/playback_timeline.h"
 #include "manotete/game/recording/replay_state.h"
+#include "manotete/game/recording/voice_clip_cache.h"
 
 namespace manotete::game::recording {
 struct playback_audio::impl {

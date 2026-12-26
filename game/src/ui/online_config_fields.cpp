@@ -23,6 +23,8 @@
 #include "manotete/game/ui/online_config_voices.h"
 #include "manotete/game/ui/screen.h"
 
+#include "online_config_fields_internal_types.h"
+
 namespace manotete::game::ui::online_config_fields {
 namespace {
 using engine::ui::frame;
@@ -457,13 +459,6 @@ void ui::lobby_host::poll(online_config_fields::voices value,
 } // namespace manotete::game::ui
 
 namespace manotete::game::ui::online_config_fields {
-/// The scroll offset and fade of the voice rows, bundled so the two adjacent
-/// floats cannot trade places at a call site.
-struct voice_row_layout {
-    float offset;
-    float alpha;
-};
-
 void draw_voice_rows(frame &frame, core::game &game, voices value,
                      voice_list_names names, const rect &box,
                      const voice_row_layout &layout) {

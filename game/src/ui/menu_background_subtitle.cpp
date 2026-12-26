@@ -15,6 +15,8 @@
 #include "manotete/game/recording/playback.h"
 #include "manotete/game/ui/text_shadow.h"
 
+#include "menu_background_subtitle_internal_types.h"
+
 namespace manotete::game::ui {
 namespace {
 namespace key = engine::i18n::key;
@@ -38,13 +40,6 @@ constexpr int subtitle_text_size = 24;
 /// The shadow fades with the subtitle but stays dimmer than the text, so it
 /// reads as depth instead of a second line.
 constexpr float subtitle_shadow_alpha_share = 0.65F;
-
-/// The speaker and the line a subtitle shows; bundled because both are
-/// borrowed text and swapping them would print the name in the body's place.
-struct subtitle_line {
-    std::string_view name;
-    std::string_view text;
-};
 
 /// Formats the localized speaker and line; a line with no speaker, such as a
 /// broadcast, shows as bare text instead of an empty name before the
