@@ -14,7 +14,26 @@
 namespace manotete::engine::platform::file {
 class file_io {
   public:
+    /// Converts a UTF-8 path to the platform's native path form, so a narrow
+    /// UTF-8 string never reaches a Windows wide-character API as ANSI.
+    /// @throws std::bad_alloc or std::filesystem::filesystem_error on failure.
     static std::filesystem::path native_path(const std::string &utf8);
+
+    /// Converts a native path back to UTF-8 text, so paths obtained from a
+    /// filesystem operation stay usable with the UTF-8 file APIs.
+    /// @throws std::bad_alloc or std::filesystem::filesystem_error on failure.
+    static std::string utf8_path(const std::filesystem::path &native);
+
+    /// Converts a native path back to UTF-8 text in generic (forward-slash)
+    /// form, suitable for portable names such as archive entry paths.
+    /// @throws std::bad_alloc or std::filesystem::filesystem_error on failure.
+    static std::string generic_utf8_path(const std::filesystem::path &native);
+
+    /// Parent directory of a UTF-8 path, keeping its UTF-8 characters intact
+    /// on Windows where `path::string()` would encode them as ANSI.
+    /// @return The parent directory, or empty when the path has none.
+    /// @throws std::bad_alloc or std::filesystem::filesystem_error on failure.
+    static std::string parent_path(const std::string &utf8);
 
     static bool exists(const std::string &path);
 

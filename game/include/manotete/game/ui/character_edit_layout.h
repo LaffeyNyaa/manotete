@@ -14,6 +14,10 @@ struct edit_metrics {
     float gender_top = 0.0F;
     float tts_top = 0.0F;
 
+    /// Top edge of the voice configuration button row that opens the tone
+    /// dialog.
+    float tone_top = 0.0F;
+
     /// Top edge of the preset field row that opens the preset modal.
     float presets_top = 0.0F;
 
@@ -23,8 +27,7 @@ struct edit_metrics {
     float section_top = 0.0F;
     float grid_top = 0.0F;
     float grid_height = 0.0F;
-    float voice_top = 0.0F;
-    float fish_id_top = 0.0F;
+    float message_top = 0.0F;
     float content_height = 0.0F;
 };
 } // namespace manotete::game::ui

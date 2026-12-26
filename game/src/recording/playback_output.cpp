@@ -63,9 +63,9 @@ void playback_output::append_timeline_voice(engine::media::audio *audio,
         const play::scene &source_scene =
             room.map.scenes.at(static_cast<std::size_t>(*scene));
 
-        // A script line echoes with the map scene its script entry binds,
-        // which only the staged line carries; the listener's own scene says
-        // nothing about the story's room, exactly as live.
+        // A script line echoes with the script's stored snapshot, which only
+        // the staged line carries; the listener's own scene says nothing about
+        // the story's room, exactly as live.
         const bool script_echo =
             room.script.active &&
             voice.utterance == room.script.line.utterance &&

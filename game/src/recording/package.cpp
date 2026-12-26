@@ -28,11 +28,6 @@ namespace fs = std::filesystem;
 using archive_entry = engine::platform::archive::entry;
 using engine::platform::file::file_io;
 
-std::string path_text(const fs::path &path) {
-    const std::u8string text = path.generic_u8string();
-    return {text.begin(), text.end()};
-}
-
 std::string relative_entry_name(const fs::path &path, const fs::path &base) {
     const fs::path relative = path.lexically_relative(base);
 
@@ -40,7 +35,7 @@ std::string relative_entry_name(const fs::path &path, const fs::path &base) {
         return {};
     }
 
-    return path_text(relative);
+    return file_io::generic_utf8_path(relative);
 }
 
 bool write_archive(const std::string &output, std::string_view directory) {

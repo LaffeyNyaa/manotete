@@ -119,8 +119,7 @@ bool package_archive::add_file_entry(std::vector<entry> &entries,
                                      const std::string &name,
                                      const fs::path &path) {
     try {
-        const std::u8string text = path.generic_u8string();
-        const std::string file_path{text.begin(), text.end()};
+        const std::string file_path = file_io::generic_utf8_path(path);
 
         entries.push_back({
             .name = name,

@@ -185,9 +185,9 @@ struct script_line {
     bool voiced = false;
     bool preset_voiced = false;
 
-    /// Whether the line's voice carries the indoor echo of the map scene the
-    /// script entry binds, resolved by the host; the listener's own scene
-    /// never decides it.
+    /// Whether the line's voice carries the script's stored indoor-echo
+    /// snapshot, resolved by the host; the listener's own scene never decides
+    /// it.
     bool echo = false;
 
     std::vector<script_actor> actors;

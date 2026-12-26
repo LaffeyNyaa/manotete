@@ -40,8 +40,8 @@ static_assert(sizeof(message_script_state) == 72);
 /// none. `scene` and `music` are reserved and stay zero: the line's audio is
 /// placed by the voice chunks, which every listener re-scenes to its own
 /// position, and its music switches ride the GlobalMusic broadcast. `echo`
-/// says whether the line's voice carries the indoor echo of the map scene the
-/// script entry binds, which only the server can resolve.
+/// says whether the line's voice carries the script's stored indoor-echo
+/// snapshot, which only the server can resolve.
 struct message_script_line {
     std::uint32_t line = 0;
     std::uint32_t total_lines = 0;

@@ -107,16 +107,6 @@ std::string scene_background(const data::map *bound_map,
 
     return bound_map->scenes.at(static_cast<std::size_t>(*map_scene)).image;
 }
-
-bool scene_echo(const data::map *bound_map, std::optional<int> map_scene) {
-    if (bound_map == nullptr || !map_scene.has_value() ||
-        static_cast<std::size_t>(*map_scene) >= bound_map->scenes.size()) {
-        return false;
-    }
-
-    return bound_map->scenes.at(static_cast<std::size_t>(*map_scene))
-        .indoor_echo;
-}
 } // namespace
 
 std::uint32_t
@@ -212,7 +202,7 @@ std::vector<server_script_line> server_state::flatten_script(
         const std::string background =
             scene_background(bound_map, entry.map_scene);
 
-        const bool echo = scene_echo(bound_map, entry.map_scene);
+        const bool echo = data::script_scene_echo(entry);
 
         for (const data::script_line &line : entry.lines) {
             lines.push_back(flatten_line(store, rel_prefix, same_map, playlist,

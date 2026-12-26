@@ -62,11 +62,12 @@ bool character_edit_page::dialog_blocking(core::character_editor_state &editor,
                                           const character_state &view) {
     const bool fading =
         view.expression_modal.visible() || view.terms_modal.visible() ||
-        view.presets_modal.visible() || view.delete_modal.visible() ||
-        view.package_message_modal.visible();
+        view.presets_modal.visible() || view.tone_modal.visible() ||
+        view.delete_modal.visible() || view.package_message_modal.visible();
 
     return editor.expression_modal_open || editor.terms_modal_open ||
-           editor.presets_modal_open || game.delete_confirm_open() ||
+           editor.presets_modal_open || editor.tone_modal_open ||
+           game.delete_confirm_open() ||
            game.packages().active_modal() != core::package_modal::None ||
            fading;
 }
@@ -96,6 +97,7 @@ void character_edit_page::latch_modal_targets(
     view.expression_modal.sync(editor.expression_modal_open);
     view.terms_modal.sync(editor.terms_modal_open);
     view.presets_modal.sync(editor.presets_modal_open);
+    view.tone_modal.sync(editor.tone_modal_open);
     view.delete_modal.sync(game.delete_confirm_open());
 
     view.package_message_modal.sync(game.packages().active_modal() ==

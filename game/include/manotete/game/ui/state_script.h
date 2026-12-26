@@ -293,6 +293,9 @@ struct script_state {
     /// reverberation matches the played stage.
     std::optional<int> voice_source_scene;
 
+    /// The indoor echo snapshot of that script scene.
+    bool voice_source_echo = false;
+
     voice_preview_mode voice_mode = voice_preview_mode::None;
     float voice_remaining = 0.0F;
     engine::gpu::texture_id background_texture = engine::gpu::texture_none;

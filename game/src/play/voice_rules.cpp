@@ -89,7 +89,7 @@ reverb_send select_reverb(const voice_context &source,
         return source.indoor_echo ? reverb_send::WallIndoor : reverb_send::Wall;
     }
 
-    return listener.indoor_echo ? reverb_send::Indoor : reverb_send::Dry;
+    return source.indoor_echo ? reverb_send::Indoor : reverb_send::Dry;
 }
 
 voice_acoustics voice_acoustics_for(const voice_pose &source,

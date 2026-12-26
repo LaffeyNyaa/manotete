@@ -20,7 +20,13 @@ using manotete::game::play::voice_context;
 
 TEST_CASE("the voice rule chooses a send from two scenes", "[voice_reverb]") {
     SECTION("a voice in its own echoing scene goes indoor") {
-        REQUIRE(select_reverb({0, false}, {0, true}) == reverb_send::Indoor);
+        REQUIRE(select_reverb({0, true}, {0, true}) == reverb_send::Indoor);
+        REQUIRE(select_reverb({0, true}, {0, false}) == reverb_send::Indoor);
+    }
+
+    SECTION("a dry source stays dry even in an echoing listener scene") {
+        REQUIRE(select_reverb({0, false}, {0, true}) == reverb_send::Dry);
+        REQUIRE(select_reverb({0, false}, {0, false}) == reverb_send::Dry);
     }
 
     SECTION("a voice through a wall keeps the speaking scene's echo") {

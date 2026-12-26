@@ -112,6 +112,13 @@ struct character_editor_state {
     std::string preset_voice_target;
 
     std::array<char, message_capacity> presets_message{};
+
+    /// The voice configuration dialog edits the character's sample and Fish
+    /// reference in place, so both values are kept for a cancel rollback.
+    bool tone_modal_open = false;
+
+    std::string tone_voice_snapshot;
+    std::string tone_fish_snapshot;
 };
 
 struct map_editor_state {

@@ -55,7 +55,7 @@ ui::script_editor_host::scene_of(std::size_t scene_index) const {
     context.index = static_cast<int>(scene_index);
 
     context.indoor_echo =
-        map->scenes.at(static_cast<std::size_t>(*map_scene)).indoor_echo;
+        data::script_scene_echo(script->scenes.at(scene_index));
 
     return context;
 }
@@ -111,6 +111,7 @@ std::uint64_t ui::script_editor_host::request_voice_preview(
     game.audio()->set_listener(listener);
 
     state.voice_source_scene = scene.index;
+    state.voice_source_echo = scene.indoor_echo;
 
     state.voice_job = std::move(job);
     ++state.voice_token;
@@ -163,8 +164,10 @@ void ui::script_editor_host::update_voice_preview(script_state &state,
         state.voice_pending = false;
 
         if (job->ok && game.audio() != nullptr) {
-            const std::uint64_t source_context = play::pack_voice_context(
-                {.scene = state.voice_source_scene, .indoor_echo = false});
+            const std::uint64_t source_context = play::pack_voice_context({
+                .scene = state.voice_source_scene,
+                .indoor_echo = state.voice_source_echo,
+            });
 
             const engine::media::voice_pose source = {
                 .context = source_context,
@@ -221,6 +224,7 @@ void ui::script_editor_host::stop_voice_preview(script_state &state) const {
     state.voice_finished = false;
     state.voice_remaining = 0.0F;
     state.voice_source_scene = std::nullopt;
+    state.voice_source_echo = false;
 
     if (game.audio() != nullptr && !state.export_mode) {
         game.audio()->stop_voices(&preview_voice_owner);

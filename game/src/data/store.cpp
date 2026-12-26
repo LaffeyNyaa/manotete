@@ -349,6 +349,7 @@ bool store::map_delete(std::size_t index) {
 
         for (script_scene_entry &entry : script.scenes) {
             entry.map_scene = std::nullopt;
+            entry.indoor_echo = false;
         }
 
         affected.push_back(script_index);
@@ -416,6 +417,7 @@ bool store::map_scene_remove(const map_scene_ref &ref) {
 
             if (*entry.map_scene == removed) {
                 entry.map_scene = std::nullopt;
+                entry.indoor_echo = false;
                 changed = true;
             } else if (*entry.map_scene > removed) {
                 --*entry.map_scene;
@@ -443,6 +445,52 @@ bool store::map_scene_remove(const map_scene_ref &ref) {
     impl::restore_scripts(*this, scripts, affected);
 
     return false;
+}
+
+bool store::map_scene_echo_changed(const map_scene_ref &ref, bool indoor_echo) {
+    if (ref.map >= impl_->maps.size()) {
+        return false;
+    }
+
+    const std::string map_id = impl_->maps.at(ref.map).id;
+    const std::vector<script_document> scripts = impl_->scripts;
+    std::vector<std::size_t> affected;
+
+    for (std::size_t script_index = 0; script_index < impl_->scripts.size();
+         ++script_index) {
+        script_document &script = impl_->scripts.at(script_index);
+
+        if (script.map_id != map_id) {
+            continue;
+        }
+
+        bool changed = false;
+
+        for (script_scene_entry &entry : script.scenes) {
+            if (entry.map_scene.has_value() &&
+                std::cmp_equal(*entry.map_scene, ref.scene) &&
+                entry.indoor_echo != indoor_echo) {
+                entry.indoor_echo = indoor_echo;
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            affected.push_back(script_index);
+        }
+    }
+
+    bool saved = true;
+
+    for (const std::size_t script_index : affected) {
+        saved = script_save(impl_->scripts.at(script_index)) && saved;
+    }
+
+    if (!saved) {
+        impl::restore_scripts(*this, scripts, affected);
+    }
+
+    return saved;
 }
 
 bool store::character_name_taken(std::string_view name,
@@ -487,6 +535,8 @@ bool store::script_save(const script_document &script_data) const {
         // -1 is the stored contract value for "unbound".
         item.update(
             {{"map_scene", entry.map_scene.value_or(no_map_scene_value)}});
+
+        item.update({{"indoor_echo", entry.indoor_echo}});
 
         nlohmann::ordered_json lines = nlohmann::ordered_json::array();
 

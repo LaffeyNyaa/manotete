@@ -99,9 +99,9 @@ struct script_state_event {
 };
 
 /// One staged script line. The background and sprite paths are the
-/// room-relative names the wire carried, and `echo` is the bound map scene's
-/// indoor echo, which only the server could resolve and a replay must not
-/// re-derive from the listener's scene.
+/// room-relative names the wire carried, and `echo` is the script's stored
+/// indoor-echo snapshot, which only the server could resolve and a replay must
+/// not re-derive from the listener's scene.
 struct script_line_event {
     std::uint32_t line = 0;
     std::uint32_t total_lines = 0;

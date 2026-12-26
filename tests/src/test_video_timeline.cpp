@@ -10,6 +10,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "manotete/engine/platform/file.h"
 #include "manotete/game/video/timeline.h"
 #include "manotete/tests/test_temp_dir.h"
 
@@ -94,7 +95,11 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
         render_export_audio(plan, result, run);
         REQUIRE(result.ok);
         std::error_code error;
-        const auto bytes = std::filesystem::file_size(plan.pcm_path, error);
+
+        const auto bytes = std::filesystem::file_size(
+            manotete::engine::platform::file::file_io::native_path(
+                plan.pcm_path),
+            error);
 
         REQUIRE(bytes == static_cast<std::size_t>(150U) * 1600U * 2U *
                              sizeof(std::int16_t));
@@ -106,7 +111,10 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
         render_export_audio(plan, result, cancel);
         REQUIRE_FALSE(result.ok);
         REQUIRE(result.cancelled);
-        REQUIRE_FALSE(std::filesystem::exists(plan.pcm_path));
+
+        REQUIRE_FALSE(std::filesystem::exists(
+            manotete::engine::platform::file::file_io::native_path(
+                plan.pcm_path)));
     }
 
     SECTION("a frame rate dividing no whole frame is refused") {

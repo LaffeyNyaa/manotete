@@ -83,6 +83,7 @@ struct character_state {
     fade expression_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
     fade terms_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
     fade presets_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
+    fade tone_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
     fade delete_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
     fade package_message_modal{.current = 0.0F, .target = 0.0F, .speed = 8.0F};
 

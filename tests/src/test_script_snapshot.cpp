@@ -142,3 +142,37 @@ TEST_CASE("a script snapshot merges the library without losing entries",
             store.path("scripts/Story/snapshot/characters/Yuki/smile.webp")));
     }
 }
+
+TEST_CASE("a Chinese-named script snapshot keeps its UTF-8 paths",
+          "[script][utf8]") {
+    const temp_dir temp;
+    data::store store(temp.path());
+
+    data::character &actor = store.character_create();
+    REQUIRE(data::store::character_rename(store, 0, "橘雪莉").empty());
+
+    actor.voice = "characters/橘雪莉/voice.mp3";
+    REQUIRE(store.character_save(actor));
+    write_file(store.path("characters/橘雪莉/voice.mp3"), "voice");
+
+    data::map &bound_map = store.map_create();
+    REQUIRE(data::store::map_rename(store, 0, "中文地图").empty());
+
+    bound_map.scene_add("hall", {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
+    bound_map.scenes.at(0).image = "maps/中文地图/scene_029.webp";
+    write_file(store.path("maps/中文地图/scene_029.webp"), "scene");
+
+    data::script_document &script = store.script_create("啊啊啊");
+    script.map_id = "中文地图";
+    script.scene_add("hall", 0);
+    script.line_add(0, "你好");
+    script.scenes.at(0).lines.at(0).speaker = "橘雪莉";
+    REQUIRE(store.script_save(script));
+
+    REQUIRE(file::file_io::read_text(store.path(
+                "scripts/啊啊啊/snapshot/map/scene_029.webp")) == "scene");
+
+    REQUIRE(file::file_io::read_text(store.path(
+                "scripts/啊啊啊/snapshot/characters/橘雪莉/voice.mp3")) ==
+            "voice");
+}

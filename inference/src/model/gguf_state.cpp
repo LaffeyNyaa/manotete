@@ -17,6 +17,11 @@
 #include <utility>
 #include <vector>
 
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 #include "manotete/inference/cancel.h"
 #include "manotete/inference/cancel_registry.h"
 #include "manotete/inference/log_sink.h"
@@ -43,6 +48,24 @@ constexpr std::uint64_t max_dims = 4;
 constexpr std::uint64_t chunk_size = 1ULL << 20ULL;
 constexpr std::uint64_t tensor_cancel_stride = 64;
 constexpr std::uint64_t chunk_cancel_stride = 8;
+
+#ifdef _WIN32
+std::wstring gguf_utf16(std::string_view text) {
+    const std::string utf8{text};
+
+    const int length =
+        MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
+
+    if (length <= 0) {
+        return {};
+    }
+
+    std::wstring wide(static_cast<std::size_t>(length), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, wide.data(), length);
+    wide.resize(static_cast<std::size_t>(length) - 1);
+    return wide;
+}
+#endif
 
 /// @throws std::runtime_error on failure.
 std::uint64_t tensor_data_start(const tensor_bounds &bounds,
@@ -356,7 +379,9 @@ struct gguf_state::impl {
         FILE *handle = nullptr;
 
 #ifdef _WIN32
-        if (fopen_s(&handle, file_path.c_str(), "rb") != 0) {
+        const std::wstring wide = gguf_utf16(file_path);
+
+        if (wide.empty() || _wfopen_s(&handle, wide.c_str(), L"rb") != 0) {
             handle = nullptr;
         }
 #else

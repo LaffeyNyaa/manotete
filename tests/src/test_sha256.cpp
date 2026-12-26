@@ -15,6 +15,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "manotete/engine/core/sha256.h"
+#include "manotete/engine/platform/file.h"
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
@@ -84,7 +85,10 @@ TEST_CASE("sha256 matches FIPS 180-2 and keeps its hex format", "[sha256]") {
         const auto path = temp.path() + "/sample.bin";
 
         {
-            std::ofstream stream(path, std::ios::binary);
+            std::ofstream stream(
+                manotete::engine::platform::file::file_io::native_path(path),
+                std::ios::binary);
+
             stream << "abc";
         }
 
@@ -93,10 +97,11 @@ TEST_CASE("sha256 matches FIPS 180-2 and keeps its hex format", "[sha256]") {
         const std::string text(200000, 'x');
 
         {
-            std::ofstream stream(path,
-                                 static_cast<std::ios::openmode>(
-                                     static_cast<unsigned>(std::ios::binary) |
-                                     static_cast<unsigned>(std::ios::trunc)));
+            std::ofstream stream(
+                manotete::engine::platform::file::file_io::native_path(path),
+                static_cast<std::ios::openmode>(
+                    static_cast<unsigned>(std::ios::binary) |
+                    static_cast<unsigned>(std::ios::trunc)));
 
             stream << text;
         }

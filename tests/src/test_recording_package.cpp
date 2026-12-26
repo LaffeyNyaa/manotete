@@ -52,8 +52,8 @@ std::vector<std::string> tree_of(const std::string &root) {
     for (const fs::directory_entry &entry :
          fs::recursive_directory_iterator(base)) {
         if (entry.is_regular_file()) {
-            names.push_back(
-                entry.path().lexically_relative(base).generic_string());
+            names.push_back(file::file_io::generic_utf8_path(
+                entry.path().lexically_relative(base)));
         }
     }
 

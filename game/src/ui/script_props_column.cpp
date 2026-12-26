@@ -369,6 +369,9 @@ void script_props_column::draw_scene_row(core::game &game, frame &frame,
 
             entry->map_scene = index;
 
+            entry->indoor_echo = data::map_scene_echo(
+                game.script_ui().bound_map(), entry->map_scene);
+
             game.script_ui().save_script();
         },
         scene_pickable, true,

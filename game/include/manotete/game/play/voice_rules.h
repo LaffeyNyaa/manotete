@@ -50,10 +50,11 @@ compute_voice_gains(const std::array<float, 3> &source_position,
 
 /// Which reverberation unit carries an utterance between two contexts. A known
 /// pair of different scenes muffles it through a wall and keeps the speaking
-/// scene's echo when that scene echoes; a voice in the listener's own echoing
-/// scene takes the indoor unit; an unknown scene stays dry. Gains are decided
-/// apart from this, so a voice a floor silences still reports the send its
-/// scenes imply.
+/// scene's echo when that scene echoes; a voice whose source and listener share
+/// a scene takes the indoor unit when the source echoes, so a script's stored
+/// echo outranks its listener's live scene. An unknown scene stays dry. Gains
+/// are decided apart from this, so a voice a floor silences still reports the
+/// send its scenes imply.
 engine::media::reverb_send select_reverb(const voice_context &source,
                                          const voice_context &listener);
 

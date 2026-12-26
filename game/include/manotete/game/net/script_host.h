@@ -60,9 +60,9 @@ struct server_script_line {
 
     bool has_speaker = false;
 
-    /// Whether the line's voice carries the indoor echo of the map scene the
-    /// script entry binds; the host resolves it so a client needs neither the
-    /// script nor its bound map.
+    /// Whether the line's voice carries the script's stored indoor-echo
+    /// snapshot; the host resolves it so a client needs neither the script nor
+    /// its bound map.
     bool echo = false;
 
     data::tts_tone tone = data::tts_tone::Default;

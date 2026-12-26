@@ -108,6 +108,7 @@
   "characterNone": "None",
   "characterPersona": "Persona",
   "characterThemeColor": "Theme Color",
+  "characterTone": "Voice",
   "characterTtsLanguage": "Speech Synthesis Target Language",
   "characterVoiceSample": "Voice Sample",
   "cliConflictArgument": "Argument {} conflicts with one already given",

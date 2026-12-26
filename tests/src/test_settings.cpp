@@ -93,6 +93,22 @@ TEST_CASE("settings persist and fall back to their defaults", "[settings]") {
         REQUIRE(bots.bots_model == "hy4-flash");
     }
 
+    SECTION("TokenHub chat models persist and default to hy4-flash") {
+        tests::write_file(path, R"({"bots_provider":"tokenhub-cn-guangzhou",)"
+                                R"("bots_model":"deepseek/deepseek-flash"})");
+
+        settings bots;
+        REQUIRE(settings_io::load(bots, path));
+        REQUIRE(bots.bots_provider == online::tokenhub_provider_id);
+        REQUIRE(bots.bots_model == "deepseek/deepseek-flash");
+
+        REQUIRE(settings_io::save(bots, path));
+
+        settings reloaded;
+        REQUIRE(settings_io::load(reloaded, path));
+        REQUIRE(reloaded.bots_model == "deepseek/deepseek-flash");
+    }
+
     SECTION("malformed lobby servers are dropped and the list is capped") {
         tests::write_file(path, "{\"lobby_servers\":[{\"name\":\"NoAddr\"},"
                                 "{\"address\":5},{\"address\":\"ok:1\","

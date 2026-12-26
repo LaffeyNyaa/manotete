@@ -58,6 +58,9 @@ void package_json_reader::read_scenes(const json &scenes,
         data::script_scene_entry &entry =
             result.scenes.at(static_cast<std::size_t>(scene_index));
 
+        entry.indoor_echo = data::script_json::indoor_echo_from_json(scene_item)
+                                .value_or(false);
+
         const auto lines = scene_item.find("lines");
 
         if (lines == scene_item.end() || !lines->is_array()) {

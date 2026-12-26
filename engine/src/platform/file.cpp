@@ -38,7 +38,7 @@ using adapter = detail::file_api_adapter;
 using stream_ptr = adapter::stream_ptr;
 } // namespace
 
-/// @throws std::filesystem::filesystem_error on failure.
+/// @throws std::bad_alloc or std::filesystem::filesystem_error on failure.
 std::filesystem::path file_io::native_path(const std::string &utf8) {
 #ifdef _WIN32
     const int units =
@@ -55,6 +55,20 @@ std::filesystem::path file_io::native_path(const std::string &utf8) {
 #else
     return {utf8};
 #endif
+}
+
+std::string file_io::utf8_path(const std::filesystem::path &native) {
+    const std::u8string text = native.u8string();
+    return {text.begin(), text.end()};
+}
+
+std::string file_io::generic_utf8_path(const std::filesystem::path &native) {
+    const std::u8string text = native.generic_u8string();
+    return {text.begin(), text.end()};
+}
+
+std::string file_io::parent_path(const std::string &utf8) {
+    return file_io::utf8_path(file_io::native_path(utf8).parent_path());
 }
 
 bool file_io::exists(const std::string &path) {

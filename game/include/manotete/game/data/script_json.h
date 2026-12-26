@@ -23,6 +23,10 @@ std::vector<script_actor> actors_from_json(const json &line_item);
 /// scene, matching the package JSON's `-1` contract.
 std::optional<int> map_scene_from_json(const json &scene_item);
 
+/// The indoor echo snapshot of a scene entry; empty when the field is absent
+/// or mistyped, so a legacy document can fall back to its bound scene.
+std::optional<bool> indoor_echo_from_json(const json &scene_item);
+
 /// Serializes the scalar fields of one line in the stored key order.
 json line_to_json(const script_line &line);
 

@@ -8,6 +8,7 @@
 #include <string>
 #include <system_error>
 
+#include "manotete/engine/platform/file.h"
 #include "manotete/tests/name_source.h"
 
 namespace manotete::tests {
@@ -27,7 +28,7 @@ std::string create_temp_dir() {
         std::error_code error;
 
         if (fs::create_directory(base, error)) {
-            return base.string();
+            return manotete::engine::platform::file::file_io::utf8_path(base);
         }
 
         if (error) {
@@ -62,6 +63,8 @@ std::string make_temp_dir() { return create_temp_dir(); }
 
 void remove_temp_dir(const std::string &path) {
     std::error_code error;
-    std::filesystem::remove_all(path, error);
+
+    std::filesystem::remove_all(
+        manotete::engine::platform::file::file_io::native_path(path), error);
 }
 } // namespace manotete::tests

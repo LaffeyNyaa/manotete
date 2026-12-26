@@ -105,7 +105,8 @@ std::vector<std::string> lock_names(const std::string &directory) {
     const fs::directory_iterator finish;
 
     while (!error && iterator != finish) {
-        const std::string name = entry_name(iterator->path().string());
+        const std::string name =
+            entry_name(file::file_io::utf8_path(iterator->path()));
 
         if (name.starts_with(lock_file_prefix)) {
             found.push_back(name);

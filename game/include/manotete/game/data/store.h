@@ -70,6 +70,10 @@ class store {
     /// scenes shift down. false when the map or a script cannot be written.
     bool map_scene_remove(const map_scene_ref &ref);
 
+    /// Snapshots a map scene's indoor echo into every script scene entry bound
+    /// to it; false when a script cannot be written.
+    bool map_scene_echo_changed(const map_scene_ref &ref, bool indoor_echo);
+
     /// Whether another character already carries this name; `except_id` names
     /// the character itself, which never counts against its own name.
     [[nodiscard]] bool

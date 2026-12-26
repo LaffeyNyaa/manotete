@@ -53,7 +53,8 @@ edit_metrics measure_edit(const frame &frame, const page_boxes &boxes,
     metrics.color_top = metrics.name_top + row_step;
     metrics.gender_top = metrics.color_top + row_step;
     metrics.tts_top = metrics.gender_top + row_step;
-    metrics.presets_top = metrics.tts_top + row_step;
+    metrics.tone_top = metrics.tts_top + row_step;
+    metrics.presets_top = metrics.tone_top + row_step;
     metrics.persona_top = metrics.presets_top + row_step;
 
     metrics.section_top = metrics.persona_top +
@@ -62,8 +63,7 @@ edit_metrics measure_edit(const frame &frame, const page_boxes &boxes,
 
     metrics.grid_top = metrics.section_top + section_height + section_gap;
     metrics.grid_height = measure_card_grid(content, expressions, true).height;
-    metrics.voice_top = metrics.grid_top + metrics.grid_height + body_gap;
-    metrics.fish_id_top = metrics.voice_top + row_step;
+    metrics.message_top = metrics.grid_top + metrics.grid_height + body_gap;
 
     const engine::ui::text_style style = engine::ui::make_text_style(
         engine::ui::theme::body_size, engine::ui::theme::body_text);
@@ -72,8 +72,8 @@ edit_metrics measure_edit(const frame &frame, const page_boxes &boxes,
 
     // The scroll area measures from its own top edge, so the padding above and
     // below the rows is part of the range and the last row stays off the edge.
-    metrics.content_height = metrics.fish_id_top + engine::ui::row_height -
-                             boxes.scroll.y + list_padding;
+    metrics.content_height =
+        metrics.message_top - boxes.scroll.y + list_padding;
 
     if (has_message) {
         metrics.content_height += body_gap + line;
@@ -108,6 +108,7 @@ void ui::editor_host::prepare_character_edit(
     screen_helpers::advance_fade(frame, view.expression_modal);
     screen_helpers::advance_fade(frame, view.terms_modal);
     screen_helpers::advance_fade(frame, view.presets_modal);
+    screen_helpers::advance_fade(frame, view.tone_modal);
     screen_helpers::advance_fade(frame, view.delete_modal);
     screen_helpers::advance_fade(frame, view.package_message_modal);
 
@@ -162,12 +163,12 @@ void ui::editor_host::draw_character_edit_fields(core::game &game, frame &frame,
     shifted.color_top -= scroll_offset;
     shifted.gender_top -= scroll_offset;
     shifted.tts_top -= scroll_offset;
+    shifted.tone_top -= scroll_offset;
     shifted.presets_top -= scroll_offset;
     shifted.persona_top -= scroll_offset;
     shifted.section_top -= scroll_offset;
     shifted.grid_top -= scroll_offset;
-    shifted.voice_top -= scroll_offset;
-    shifted.fish_id_top -= scroll_offset;
+    shifted.message_top -= scroll_offset;
 
     {
         panel_block panel(frame);
@@ -175,17 +176,17 @@ void ui::editor_host::draw_character_edit_fields(core::game &game, frame &frame,
         game.editors_ui().draw_fields(frame, view, entry, content, shifted,
                                       panel);
 
+        game.editors_ui().draw_tone_field(frame, content, shifted);
+
         game.editors_ui().draw_presets_field(frame, content, shifted);
 
         character_edit_page::draw_persona_field(game, frame, entry, content,
                                                 shifted);
 
-        game.editors_ui().draw_fish_voice(frame, entry, content, shifted);
-
         game.editors_ui().draw_expressions(frame, view, entry, content, shifted,
                                            view.expressions_ready);
 
-        game.editors_ui().draw_voice_sample(frame, entry, content, shifted);
+        game.editors_ui().draw_edit_message(frame, content, shifted);
     }
 
     frame.scrolling().scroll_area_end(
@@ -213,6 +214,11 @@ void ui::editor_host::draw_character_edit_modals(
                                                  !overlay);
     }
 
+    if (view.tone_modal.visible()) {
+        game.editors_ui().draw_tone_modal(frame, view.tone_modal.current,
+                                          editor.tone_modal_open && !overlay);
+    }
+
     game.editors_ui().update_dialogs(frame, view);
 }
 
@@ -230,6 +236,7 @@ void ui::editor_host::draw_character_edit() const {
 
     if (entry == nullptr) {
         game.editors_ui().close_presets_modal();
+        game.editors_ui().close_tone_modal();
 
         frame.surfaces().draw().fill(frame.metrics().viewport(),
                                      engine::ui::theme::backdrop);
@@ -261,6 +268,7 @@ void ui::editor_host::draw_character_edit() const {
             frame, engine::i18n::tr(engine::i18n::key::characterEdit))) {
         game.editors_ui().close_presets_modal();
         game.editors_ui().close_terms_modal();
+        game.editors_ui().close_tone_modal();
         game.screens().set_screen(core::screen::CharacterList);
     }
 

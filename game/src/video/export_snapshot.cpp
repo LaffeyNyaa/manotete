@@ -58,10 +58,7 @@ void export_job::snapshot_plan(export_detail::export_job_state &state,
             map != nullptr && scene.map_scene.has_value() &&
             std::cmp_less(*scene.map_scene, map->scenes.size());
 
-        const bool indoor_echo =
-            map_scene_valid &&
-            map->scenes.at(static_cast<std::size_t>(*scene.map_scene))
-                .indoor_echo;
+        const bool indoor_echo = data::script_scene_echo(scene);
 
         for (const data::script_line &line : scene.lines) {
             export_line out;

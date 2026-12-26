@@ -40,6 +40,7 @@ json script_to_json(const data::script_document &script) {
             entry.map_scene.value_or(data::no_map_scene_value);
 
         scene_item.update({{"map_scene", stored_map_scene}});
+        scene_item.update({{"indoor_echo", entry.indoor_echo}});
 
         json lines = json::array();
 

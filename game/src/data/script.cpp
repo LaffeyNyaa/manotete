@@ -13,6 +13,21 @@
 #include "manotete/game/data/script_asset_collector.h"
 
 namespace manotete::game::data {
+bool script_scene_echo(const script_scene_entry &entry) {
+    return entry.map_scene.has_value() && entry.indoor_echo;
+}
+
+bool map_scene_echo(const map *bound_map, std::optional<int> map_scene) {
+    if (bound_map == nullptr || !map_scene.has_value() ||
+        std::cmp_less(*map_scene, 0) ||
+        static_cast<std::size_t>(*map_scene) >= bound_map->scenes.size()) {
+        return false;
+    }
+
+    return bound_map->scenes.at(static_cast<std::size_t>(*map_scene))
+        .indoor_echo;
+}
+
 int script_document::scene_add(std::string scene_name,
                                std::optional<int> map_scene) {
     script_scene_entry entry;

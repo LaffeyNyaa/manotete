@@ -73,6 +73,7 @@ add_executable(
     src/test_sdf_field.cpp
     src/test_scene_adjacency.cpp
     src/test_scene_echo.cpp
+    src/test_script_echo.cpp
     src/test_script_model.cpp
     src/test_script_package.cpp
     src/test_script_snapshot.cpp

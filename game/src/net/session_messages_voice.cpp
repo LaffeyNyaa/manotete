@@ -187,10 +187,9 @@ void session_messages_voice::handle_voice_chunk(const void *data,
     const session_scene &source =
         ctx.room->map.scenes.at(static_cast<std::size_t>(*scene));
 
-    // A script voice echoes with the map scene its script entry binds, which
-    // only the staged line carries; the listener's own scene says nothing
-    // about the story's room, and a chunk whose line has already moved on
-    // echoes nowhere.
+    // A script voice echoes with the script's stored snapshot, which only the
+    // staged line carries; the listener's own scene says nothing about the
+    // story's room, and a chunk whose line has already moved on echoes nowhere.
     const bool script_echo =
         ctx.room->script.active &&
         message->utterance == ctx.room->script.line.utterance &&

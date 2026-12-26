@@ -43,12 +43,19 @@ class editor_host {
     /// Closes the term modal and discards the edits made since it opened.
     void close_terms_modal() const;
 
+    /// Closes the tone dialog and restores the sample and Fish reference from
+    /// its open snapshot.
+    void close_tone_modal() const;
+
     /// Commits the modal's draft list: validates it, drops the voice files
     /// nothing references any more and saves the character.
     void confirm_presets_modal() const;
 
     /// Closes the term modal and stores the edited character.
     void confirm_terms_modal() const;
+
+    /// Commits the tone dialog and stores the character.
+    void confirm_tone_modal() const;
 
     /// Draws the add-adjacent dialog while its fade is visible.
     void draw_adjacent_modal(frame &frame, scene_state &view) const;
@@ -76,6 +83,10 @@ class editor_host {
                            map_state &view, data::map &map_data,
                            const map_layout &layout) const;
 
+    /// Draws the inline edit message below the expression cards.
+    void draw_edit_message(frame &frame, const rect &content,
+                           const edit_metrics &metrics) const;
+
     void draw_expression_modal(frame &frame, float opacity,
                                bool interactive) const;
 
@@ -86,11 +97,6 @@ class editor_host {
     void draw_fields(frame &frame, character_state &view,
                      data::character &entry, const rect &content,
                      const edit_metrics &metrics, panel_block &panel) const;
-
-    /// Binds an externally created Fish voice by its manually entered id.
-    void draw_fish_voice(frame &frame, data::character &entry,
-                         const rect &content,
-                         const edit_metrics &metrics) const;
 
     void draw_map_edit() const;
 
@@ -129,11 +135,16 @@ class editor_host {
 
     void draw_terms_modal(frame &frame, float opacity, bool interactive) const;
 
-    /// Draws the voice sample row and the edit message below the expression
-    /// cards.
-    void draw_voice_sample(frame &frame, const data::character &entry,
-                           const rect &content,
-                           const edit_metrics &metrics) const;
+    /// Draws the button that opens the voice configuration dialog.
+    void draw_tone_field(frame &frame, const rect &content,
+                         const edit_metrics &metrics) const;
+
+    /// Draws the voice configuration dialog holding the sound sample and the
+    /// Fish Audio voice id.
+    void draw_tone_modal(frame &frame, float opacity, bool interactive) const;
+
+    /// Opens the tone dialog and captures the rollback snapshot.
+    void open_tone_modal() const;
 
     /// The same resolution for a stored asset path, which joins the user
     /// directory before it reaches the cache.

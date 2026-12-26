@@ -77,7 +77,7 @@ TEST_CASE("online config model menus list every model and round-trip",
                 },
                 {
                     "tokenhub-cn-guangzhou",
-                    {"hy4-flash", "hy4", "deepseek-v4.1-flash-1017"},
+                    {"hy4-flash", "deepseek/deepseek-flash"},
                 },
                 {"deepseek", {"deepseek-flash"}},
         };
@@ -96,5 +96,26 @@ TEST_CASE("online config model menus list every model and round-trip",
                                             {provider, index}) == id);
             }
         }
+    }
+
+    SECTION("TokenHub chat models contain only the two supported ids") {
+        const int provider = fields::provider_index_of(fields::stage::Bots,
+                                                       "tokenhub-cn-guangzhou");
+
+        REQUIRE(
+            fields::bots_model_ids(provider) ==
+            std::vector<std::string>{"hy4-flash", "deepseek/deepseek-flash"});
+
+        REQUIRE(fields::model_index_of(fields::stage::Bots, provider,
+                                       "hy4-flash") == 0);
+
+        REQUIRE(fields::model_index_of(fields::stage::Bots, provider,
+                                       "deepseek/deepseek-flash") == 1);
+
+        REQUIRE(fields::model_index_of(fields::stage::Bots, provider,
+                                       "hy4.1-flash") == 0);
+
+        REQUIRE(fields::model_id_at(fields::stage::Bots, {provider, 1}) ==
+                "deepseek/deepseek-flash");
     }
 }

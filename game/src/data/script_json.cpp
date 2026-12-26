@@ -92,6 +92,16 @@ std::optional<int> map_scene_from_json(const json &scene_item) {
     return std::nullopt;
 }
 
+std::optional<bool> indoor_echo_from_json(const json &scene_item) {
+    const auto echo = scene_item.find("indoor_echo");
+
+    if (echo == scene_item.end() || !echo->is_boolean()) {
+        return std::nullopt;
+    }
+
+    return echo->get<bool>();
+}
+
 json line_to_json(const script_line &line) {
     json line_item;
     line_item.update({{"text", line.text}});

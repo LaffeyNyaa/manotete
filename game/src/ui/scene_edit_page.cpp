@@ -311,6 +311,13 @@ void scene_edit_page::draw_echo_row(core::game &game, frame &frame,
 
     item.indoor_echo = !item.indoor_echo;
     std::ignore = game.data()->map_save(map_data);
+
+    std::ignore = game.data()->map_scene_echo_changed(
+        {
+            .map = game.map_editor().map_index,
+            .scene = game.map_editor().scene_index,
+        },
+        item.indoor_echo);
 }
 
 void scene_edit_page::draw_name_row(core::game &game, frame &frame,

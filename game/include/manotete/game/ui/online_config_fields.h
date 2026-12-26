@@ -90,8 +90,7 @@ inline constexpr std::array bots_dashscope_model_ids =
 
 /// Chat model ids of the TokenHub provider in dropdown order.
 inline constexpr std::array bots_tokenhub_model_ids =
-    std::to_array<std::string_view>(
-        {"hy4-flash", "hy4", "deepseek-v4.1-flash-1017"});
+    std::to_array<std::string_view>({"hy4-flash", "deepseek/deepseek-flash"});
 
 /// Chat model ids of the DeepSeek provider in dropdown order.
 inline constexpr std::array bots_deepseek_model_ids =

@@ -1,5 +1,6 @@
 #include "manotete/game/data/script_parser.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -40,7 +41,8 @@ struct script_parser::impl {
                                   script_scene_entry &entry, int scene_index);
 
     static void parse_script_scene(const json &scene_item,
-                                   script_document &script_data);
+                                   script_document &script_data,
+                                   const map *echo_map, bool &legacy_echo);
 };
 
 bool script_parser::parse_script(store &data, const std::string &directory,
@@ -61,16 +63,32 @@ bool script_parser::parse_script(store &data, const std::string &directory,
     fields::read_string(root, "name", script_data.name);
     fields::read_string(root, "map_id", script_data.map_id);
 
-    if (const auto scenes = root.find("scenes");
-        scenes != root.end() && scenes->is_array()) {
-        for (const json &scene_item : *scenes) {
-            impl::parse_script_scene(scene_item, script_data);
+    script_snapshot_io::script_snapshot_load(data, script_data);
+
+    const map *echo_map = script_data.snapshot.bound_map.has_value()
+                              ? &*script_data.snapshot.bound_map
+                              : nullptr;
+
+    if (echo_map == nullptr && !script_data.map_id.empty()) {
+        const auto found =
+            std::ranges::find(data.maps(), script_data.map_id, &map::id);
+
+        if (found != data.maps().end()) {
+            echo_map = &*found;
         }
     }
 
-    script_snapshot_io::script_snapshot_load(data, script_data);
+    bool legacy_echo = false;
 
-    if (!stored_id.empty() && stored_id != name) {
+    if (const auto scenes = root.find("scenes");
+        scenes != root.end() && scenes->is_array()) {
+        for (const json &scene_item : *scenes) {
+            impl::parse_script_scene(scene_item, script_data, echo_map,
+                                     legacy_echo);
+        }
+    }
+
+    if (legacy_echo || (!stored_id.empty() && stored_id != name)) {
         entity_paths::rewrite_script_voice_paths(
             script_data, {stored_id, std::string(name)});
 
@@ -111,7 +129,9 @@ void script_parser::impl::parse_script_line(const json &line_item,
 }
 
 void script_parser::impl::parse_script_scene(const json &scene_item,
-                                             script_document &script_data) {
+                                             script_document &script_data,
+                                             const map *echo_map,
+                                             bool &legacy_echo) {
     if (!scene_item.is_object()) {
         return;
     }
@@ -127,6 +147,16 @@ void script_parser::impl::parse_script_scene(const json &scene_item,
 
     script_scene_entry &entry =
         script_data.scenes.at(static_cast<std::size_t>(scene_index));
+
+    const std::optional<bool> stored_echo =
+        script_json::indoor_echo_from_json(scene_item);
+
+    if (!stored_echo.has_value()) {
+        legacy_echo = true;
+    }
+
+    entry.indoor_echo =
+        stored_echo.value_or(map_scene_echo(echo_map, entry.map_scene));
 
     const auto lines = scene_item.find("lines");
 

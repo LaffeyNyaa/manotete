@@ -13,6 +13,7 @@
 
 namespace manotete::game::data {
 class store;
+struct map;
 
 /// The character and map state a script captured when it last saved. A
 /// receiving device plays the script from this snapshot even without the
@@ -67,8 +68,19 @@ struct script_scene_entry {
     /// The bound map scene; empty while the entry binds no map scene.
     std::optional<int> map_scene;
 
+    /// The bound scene's indoor echo captured when this entry was bound or the
+    /// scene's echo switch changed. Playback reads only this snapshot.
+    bool indoor_echo = false;
+
     std::vector<script_line> lines;
 };
+
+/// The authoritative indoor echo for one script scene entry: only its stored
+/// snapshot counts, and an unbound entry never echoes.
+bool script_scene_echo(const script_scene_entry &entry);
+
+/// The indoor echo of a bound map scene, used to capture a script's snapshot.
+bool map_scene_echo(const map *bound_map, std::optional<int> map_scene);
 
 /// One line addressed through its scene. A struct because two indices in a
 /// row compile even when the caller swaps them.

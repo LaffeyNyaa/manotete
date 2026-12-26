@@ -164,8 +164,7 @@ character *snapshot_files::find_character(std::vector<character> &items,
 /// @throws std::bad_alloc when allocating a path or buffer.
 bool snapshot_files::write_document_file(const std::string &path,
                                          std::string_view text) {
-    const std::string parent =
-        file::file_io::native_path(path).parent_path().string();
+    const std::string parent = file::file_io::parent_path(path);
 
     if (!parent.empty() && !file::file_io::make_dir(parent)) {
         return false;
@@ -211,8 +210,7 @@ void snapshot_files::impl::copy_snapshot_file(const store &data,
         return;
     }
 
-    const std::string parent =
-        file::file_io::native_path(to).parent_path().string();
+    const std::string parent = file::file_io::parent_path(to);
 
     if (!parent.empty() && !file::file_io::make_dir(parent)) {
         return;
