@@ -1,9 +1,11 @@
 #ifndef MANOTETE_GAME_SCRIPT_PACKAGE_IMPORT_IO_H
 #define MANOTETE_GAME_SCRIPT_PACKAGE_IMPORT_IO_H
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -11,14 +13,36 @@
 #include "manotete/engine/platform/archive.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/script/package.h"
-#include "manotete/game/script/package_import_internal_types.h"
 #include "manotete/game/script/package_parts.h"
 
-namespace manotete::game::script::detail {
+namespace manotete::game::script {
 /// Reads a script package into the library: it validates the manifest, rewrites
 /// the imported ids and every asset path to the name this library stores, and
 /// stages the files so a failure midway restores what it replaced.
 struct package_import_io {
+    /// One staged file: the path it lands at inside the script folder and the
+    /// bytes it carries.
+    using package_payload = std::pair<std::string, std::vector<std::uint8_t>>;
+
+    /// The sub-objects a script package manifest is built from. They travel as
+    /// one value because three output `json &` in a row assign a map document
+    /// into the script slot without any type error; a v2 manifest fills only
+    /// the script.
+    struct manifest_parts {
+        int version = 0;
+        nlohmann::ordered_json script;
+        nlohmann::ordered_json map;
+        nlohmann::ordered_json assets;
+    };
+
+    /// The map id the script was packaged with, and the map name the package
+    /// wants the import to move it to; both stay empty when the manifest omits
+    /// them.
+    struct imported_map_ids {
+        std::string old_id;
+        std::string new_id;
+    };
+
     /// Restores every file a half-finished commit replaced, in reverse order so
     /// a restore never lands a file this commit had already overwritten.
     /// @param writes Caller-owned rollback copies the commit recorded.
@@ -155,6 +179,6 @@ struct package_import_io {
                               const std::vector<package_payload> &payloads,
                               const std::string &destination);
 };
-} // namespace manotete::game::script::detail
+} // namespace manotete::game::script
 
 #endif // MANOTETE_GAME_SCRIPT_PACKAGE_IMPORT_IO_H

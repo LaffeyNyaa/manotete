@@ -24,7 +24,7 @@ constexpr int capture_width_at_min = 1280;
 constexpr int capture_height_at_min = 720;
 } // namespace
 
-void export_job::start_finishing(export_detail::export_job_state &state) {
+void export_job::start_finishing(export_job_state &state) {
     if (std::cmp_greater_equal(state.pushed, state.frame_count)) {
         state.progress = 0.99F;
     } else {
@@ -40,8 +40,7 @@ void export_job::start_finishing(export_detail::export_job_state &state) {
 /// An unavailable encoder is a different user error than a mid-job encode
 /// failure, but both end the job the same way.
 /// @param state Read-only state consulted for this frame.
-export_error
-export_job::encoder_failure(const export_detail::export_job_state &state) {
+export_error export_job::encoder_failure(const export_job_state &state) {
     return state.encoder->unsupported() ? export_error::EncoderUnavailable
                                         : export_error::EncodeFailed;
 }
@@ -53,8 +52,7 @@ export_job::encoder_failure(const export_detail::export_job_state &state) {
 /// @param game Game services supplying state, settings and engine handles.
 /// @return True when the operation succeeded; false on refusal or failure.
 /// @throws std::bad_alloc when allocating state or buffers.
-bool export_job::start_rendering(export_detail::export_job_state &state,
-                                 core::game &game) {
+bool export_job::start_rendering(export_job_state &state, core::game &game) {
     if (state.audio.timeline.frame_count <= 0) {
         export_job::fail_job(state, game, export_error::Empty);
         return false;
@@ -117,9 +115,8 @@ bool export_job::start_rendering(export_detail::export_job_state &state,
 /// @param state Mutable state updated during the call.
 /// @param game Game services supplying state, settings and engine handles.
 /// @throws std::exception when a called operation fails or allocates.
-export_phase
-export_job::advance_preparing(export_detail::export_job_state &state,
-                              core::game &game) {
+export_phase export_job::advance_preparing(export_job_state &state,
+                                           core::game &game) {
     if (!state.audio_finished.load()) {
         return state.phase;
     }
@@ -164,8 +161,7 @@ export_job::advance_preparing(export_detail::export_job_state &state,
 /// @param game Game services supplying state, settings and engine handles.
 /// @return True when the operation succeeded; false on refusal or failure.
 /// @throws std::bad_alloc when drawing, formatting or allocating state.
-bool export_job::capture_push_frame(export_detail::export_job_state &state,
-                                    core::game &game) {
+bool export_job::capture_push_frame(export_job_state &state, core::game &game) {
     if (!export_job::render_frame(state, game)) {
         export_job::fail_job(state, game, export_error::EncodeFailed);
         return false;
@@ -195,7 +191,7 @@ bool export_job::capture_push_frame(export_detail::export_job_state &state,
 }
 
 export_phase export_job::advance_rendering(
-    export_detail::export_job_state &state, core::game &game,
+    export_job_state &state, core::game &game,
     const std::chrono::steady_clock::time_point &started) {
     if (state.encoder->failed()) {
         export_job::fail_job(state, game, export_job::encoder_failure(state));
@@ -217,9 +213,8 @@ export_phase export_job::advance_rendering(
     return state.phase;
 }
 
-export_phase
-export_job::advance_finishing(export_detail::export_job_state &state,
-                              core::game &game) {
+export_phase export_job::advance_finishing(export_job_state &state,
+                                           core::game &game) {
     if (!state.encoder->finished()) {
         const float drained =
             static_cast<float>(state.encoder->encoded()) /
@@ -241,8 +236,7 @@ export_job::advance_finishing(export_detail::export_job_state &state,
     return state.phase;
 }
 
-export_phase export_job::advance(export_detail::export_job_state &state,
-                                 core::game &game) {
+export_phase export_job::advance(export_job_state &state, core::game &game) {
     if (state.cancel_requested.load() && state.phase != export_phase::Idle &&
         state.phase != export_phase::Cancelled &&
         state.phase != export_phase::Failed &&

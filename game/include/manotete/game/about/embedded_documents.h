@@ -4,7 +4,7 @@
 #include <memory>
 #include <string_view>
 
-namespace manotete::game::about::detail {
+namespace manotete::game::about {
 /// The About documents arrive as one raw DEFLATE arena so the binary carries
 /// their compressed bytes; the arena inflates on the first text request, which
 /// is exactly when the pane first builds a document, and then lives for the
@@ -40,6 +40,6 @@ class embedded_documents {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::game::about::detail
+} // namespace manotete::game::about
 
 #endif // MANOTETE_GAME_ABOUT_EMBEDDED_DOCUMENTS_H

@@ -26,7 +26,6 @@
 
 namespace manotete::game::ui {
 namespace {
-using detail::map_canvas_draw;
 using engine::i18n::tr;
 using engine::ui::frame;
 using engine::ui::text_align;

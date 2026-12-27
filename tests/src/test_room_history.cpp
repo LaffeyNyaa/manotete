@@ -10,10 +10,14 @@
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/play/room.h"
-#include "manotete/tests/test_room_history_internal_types.h"
 
 namespace {
-using namespace manotete::tests::detail;
+/// Who spoke one wire history line and what they said. Bundled because a name
+/// and its text are both string_views a call could trade silently.
+struct line_words {
+    std::string_view name;
+    std::string_view text;
+};
 
 using manotete::game::net::message_history_line;
 using manotete::game::net::wire_copy;

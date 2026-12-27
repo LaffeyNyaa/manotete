@@ -21,12 +21,6 @@
 #include "manotete/engine/ui/widget_common.h"
 
 namespace manotete::engine::ui {
-using namespace widget_detail;
-using text_detail::text_layout;
-using text_detail::text_offset_at;
-using text_detail::text_row_at;
-using text_detail::text_row_position;
-
 struct text_area_key_handler::impl {
     text_area_editor *editor;
     class frame *target;
@@ -252,8 +246,7 @@ struct text_area_key_handler::impl {
             return;
         }
 
-        insert_typed_text(
-            widget_detail::strip_carriage_returns(*pasted_source));
+        insert_typed_text(strip_carriage_returns(*pasted_source));
     }
 
     void key_undo() const {
@@ -306,23 +299,23 @@ struct text_area_key_handler::impl {
     }
 
     void apply_command(const key_event &key) const {
-        switch (widget_detail::edit_command_of(key)) {
-        case widget_detail::edit_command::SelectAll:
+        switch (edit_command_of(key)) {
+        case edit_command::SelectAll:
             key_select_all();
             break;
-        case widget_detail::edit_command::Copy:
+        case edit_command::Copy:
             key_copy_or_cut(false);
             break;
-        case widget_detail::edit_command::Cut:
+        case edit_command::Cut:
             key_copy_or_cut(true);
             break;
-        case widget_detail::edit_command::Paste:
+        case edit_command::Paste:
             key_paste();
             break;
-        case widget_detail::edit_command::Undo:
+        case edit_command::Undo:
             key_undo();
             break;
-        case widget_detail::edit_command::Redo:
+        case edit_command::Redo:
             key_redo();
             break;
         default:
@@ -374,8 +367,8 @@ struct text_area_key_handler::impl {
         // duration of the composition would lose a candidate confirmed in the
         // same frame the next one began.
         if (!target->keys().text_input().empty()) {
-            const std::string incoming = widget_detail::strip_carriage_returns(
-                target->keys().text_input());
+            const std::string incoming =
+                strip_carriage_returns(target->keys().text_input());
 
             target->keys().clear_text_input();
             insert_typed_text(incoming);

@@ -16,7 +16,7 @@ namespace manotete::game::data {
 class store;
 } // namespace manotete::game::data
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 /// Turns one admin snapshot archive into the extracted library and the file
 /// list the room must catalog for it, validating every entry and the manifest
 /// before a single byte is written.
@@ -76,6 +76,6 @@ class snapshot_archive_loader {
                                      const data::script_document &document,
                                      std::vector<script_publish_file> &files);
 };
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_SNAPSHOT_ARCHIVE_LOADER_H

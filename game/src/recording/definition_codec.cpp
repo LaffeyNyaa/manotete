@@ -10,7 +10,7 @@
 #include "manotete/game/data/model_json.h"
 #include "manotete/game/recording/json_fields.h"
 
-namespace manotete::game::recording::detail {
+namespace manotete::game::recording {
 namespace {
 using json = nlohmann::ordered_json;
 using fields = json_fields;
@@ -126,4 +126,4 @@ bool definition_codec::character_from_line(std::string_view line,
     out = std::move(result);
     return true;
 }
-} // namespace manotete::game::recording::detail
+} // namespace manotete::game::recording

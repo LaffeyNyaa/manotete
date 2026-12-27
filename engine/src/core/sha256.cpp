@@ -44,7 +44,7 @@ sha256_digest sha256(const void *data, std::size_t size) {
 }
 
 sha256_digest sha256::sha256_file(const std::string &path) {
-    std::unique_ptr<SDL_IOStream, detail::io_stream_closer> stream(
+    std::unique_ptr<SDL_IOStream, io_stream_closer> stream(
         SDL_IOFromFile(path.c_str(), "rb"));
 
     if (!stream) {

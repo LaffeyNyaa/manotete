@@ -9,7 +9,6 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/ui/character_edit_layout.h"
-#include "manotete/game/ui/character_edit_terms_internal_types.h"
 #include "manotete/game/ui/character_edit_terms_modal.h"
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/editor_host.h"
@@ -19,7 +18,6 @@
 
 namespace manotete::game::ui {
 namespace {
-using detail::character_edit_terms_modal;
 using engine::ui::frame;
 using engine::ui::rect;
 
@@ -35,7 +33,7 @@ void ui::editor_host::draw_terms_modal(frame &frame, float opacity,
         return;
     }
 
-    const terms_layout metrics =
+    const character_edit_terms_modal::terms_layout metrics =
         character_edit_terms_modal::measure(frame, entry->terms.size());
 
     const dialog_window shell(frame,

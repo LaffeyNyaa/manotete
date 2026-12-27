@@ -20,19 +20,29 @@
 #include "manotete/engine/media/audio_music.h"
 #include "manotete/engine/media/audio_pcm.h"
 #include "manotete/engine/media/audio_state.h"
-#include "manotete/engine/media/music_player_internal_types.h"
 #include "manotete/engine/media/state_guard.h"
 
 namespace manotete::engine::media {
 namespace {
-using audio_detail::music_fade;
-using audio_detail::music_playback;
-using audio_detail::music_request;
-using audio_detail::music_ring;
-using audio_detail::music_ring_frames;
+/// One resampled stereo frame from the ring.
+struct ring_stereo_frame {
+    float left = 0.0F;
+    float right = 0.0F;
+};
+
+/// The start, the end and the seconds of one fade; bundled because three
+/// adjacent floats invite passing them in the wrong order.
+struct fade_request {
+    float from_gain = 0.0F;
+    float to_gain = 0.0F;
+    float seconds = 0.0F;
+};
+
+/// What one `play` call settled on: keep the track that plays or waits, resume
+/// the interrupted one, or switch to a freshly decoded ring.
+enum class music_action : std::uint8_t { Keep, Resume, Switch };
 } // namespace
 
-namespace audio_detail {
 std::uint64_t
 audio_codec::write_music_frames(const std::shared_ptr<music_ring> &stream,
                                 std::span<const float> interleaved,
@@ -108,7 +118,6 @@ void audio_codec::resample_stereo_to(std::vector<float> &samples, int &rate,
         rate = target_rate;
     }
 }
-} // namespace audio_detail
 
 struct music_player::impl {
     explicit impl(SDL_Mutex *mutex) : lock(mutex) {}
@@ -206,8 +215,7 @@ music_fade music_player::impl::envelope_to(const fade_request &request) {
 
     const float step =
         request.seconds > 0.0F
-            ? distance / (request.seconds *
-                          static_cast<float>(audio_detail::audio_rate))
+            ? distance / (request.seconds * static_cast<float>(audio_rate))
             : distance;
 
     return music_fade{
@@ -271,9 +279,9 @@ void music_player::impl::start_music_decoder(
 
     if (music_decoders.start([ring = stream, source, mp3] {
             if (mp3) {
-                audio_detail::audio_codec::stream_mp3_music(ring, *source);
+                audio_codec::stream_mp3_music(ring, *source);
             } else {
-                audio_detail::audio_codec::stream_ogg_music(ring, *source);
+                audio_codec::stream_ogg_music(ring, *source);
             }
         })) {
         return;
@@ -376,8 +384,8 @@ std::size_t music_player::impl::mix_music_block(std::span<float> block) {
 
     const float base_gain = music_playback_gain(music.source_gain, volume);
 
-    const double ratio = static_cast<double>(source_rate) /
-                         static_cast<double>(audio_detail::audio_rate);
+    const double ratio =
+        static_cast<double>(source_rate) / static_cast<double>(audio_rate);
 
     const std::uint64_t first = ring->read.load(std::memory_order_acquire);
 
@@ -385,7 +393,7 @@ std::size_t music_player::impl::mix_music_block(std::span<float> block) {
     std::size_t frame = 0;
 
     const std::size_t count =
-        block.size() / static_cast<std::size_t>(audio_detail::audio_channels);
+        block.size() / static_cast<std::size_t>(audio_channels);
 
     while (frame < count) {
         const auto source_frame = static_cast<std::uint64_t>(music.position);
@@ -405,8 +413,8 @@ std::size_t music_player::impl::mix_music_block(std::span<float> block) {
         const ring_stereo_frame value =
             sample_ring(*ring, source_frame, fraction, available);
 
-        const std::span stereo = block.subspan(
-            frame * static_cast<std::size_t>(audio_detail::audio_channels), 2);
+        const std::span stereo =
+            block.subspan(frame * static_cast<std::size_t>(audio_channels), 2);
 
         const float gain = base_gain * next_fade_gain();
 
@@ -589,8 +597,7 @@ void music_player::impl::set_volume(float value) {
 void music_player::impl::mix(float *buffer, std::size_t frames) {
     std::size_t offset = 0;
 
-    const auto channels =
-        static_cast<std::size_t>(audio_detail::audio_channels);
+    const auto channels = static_cast<std::size_t>(audio_channels);
 
     while (offset < frames) {
         offset +=

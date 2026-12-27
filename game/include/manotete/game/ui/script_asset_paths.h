@@ -15,7 +15,7 @@ struct script_document;
 struct script_scene_entry;
 } // namespace manotete::game::data
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// Collects the asset paths the script editor's stage preview needs, so the
 /// preview and its prefetch walk one list built by one recipe.
 struct script_asset_paths {
@@ -55,6 +55,6 @@ struct script_asset_paths {
     /// @throws std::bad_alloc when allocating state or buffers.
     static void dedupe(std::vector<std::string> &paths);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCRIPT_ASSET_PATHS_H

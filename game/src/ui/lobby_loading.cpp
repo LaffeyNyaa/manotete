@@ -53,10 +53,10 @@ void ui::lobby_host::draw_loading() const {
     }
 
     if (current->context().current_stage == net::stage::Closed) {
-        detail::lobby_loading_panel::draw_closed(frame, *current);
+        lobby_loading_panel::draw_closed(frame, *current);
         return;
     }
 
-    detail::lobby_loading_panel::draw_progress(frame, *current);
+    lobby_loading_panel::draw_progress(frame, *current);
 }
 } // namespace manotete::game::ui

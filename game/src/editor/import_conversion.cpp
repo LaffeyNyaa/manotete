@@ -15,7 +15,7 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/editor/editor.h"
 
-namespace manotete::game::editor::detail {
+namespace manotete::game::editor {
 namespace {
 constexpr int import_sprite_edge = 1920;
 constexpr int import_thumbnail_edge = 640;
@@ -189,8 +189,7 @@ void import_conversion::import_music(import_job &job) {
     engine::media::stereo_clip clip;
 
     try {
-        clip = engine::media::audio_detail::audio_codec::decode_music_stereo(
-            job.source, 0);
+        clip = engine::media::audio_codec::decode_music_stereo(job.source, 0);
     } catch (const std::exception &) {
         job.failure = engine::i18n::key::errMusicSpec;
         return;
@@ -234,4 +233,4 @@ void import_conversion::run(import_job &job) {
         import_image(job);
     }
 }
-} // namespace manotete::game::editor::detail
+} // namespace manotete::game::editor

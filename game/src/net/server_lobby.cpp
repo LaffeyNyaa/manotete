@@ -9,7 +9,6 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/net/roles.h"
 #include "manotete/game/net/server.h"
-#include "manotete/game/net/server_internal.h"
 
 namespace manotete::game::net {
 namespace {}
@@ -69,8 +68,6 @@ bool server_state::claim_room_role(server_peer &peer,
     roles_hold(*role, peer);
     return true;
 } // namespace
-
-namespace server_detail {}
 
 void server_state::handle_hello(server_peer &peer, const message_hello &hello) {
     // A peer that has already been told to leave cannot claim a place while
@@ -227,5 +224,5 @@ void server_state::handle_enter(server_peer &peer, const message_claim &claim) {
     broadcast_room();
     roles_broadcast();
     try_accept();
-} // namespace server_detail
+}
 } // namespace manotete::game::net

@@ -33,7 +33,7 @@
 
 namespace manotete::engine::platform::file {
 namespace {
-using adapter = detail::file_api_adapter;
+using adapter = file_api_adapter;
 
 using stream_ptr = adapter::stream_ptr;
 } // namespace

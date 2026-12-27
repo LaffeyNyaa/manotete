@@ -5,7 +5,7 @@
 
 #include "manotete/game/editor/editor.h"
 
-namespace manotete::game::editor::detail {
+namespace manotete::game::editor {
 /// Carries out the delete action the editor's confirmation dialog approved: it
 /// drops the textures the removed asset owned, deletes it from the store and
 /// repairs the selection, in that order, so no screen repeats the sequence.
@@ -28,6 +28,6 @@ class pending_deletion {
 
     core::game *owner_;
 };
-} // namespace manotete::game::editor::detail
+} // namespace manotete::game::editor
 
 #endif // MANOTETE_GAME_EDITOR_PENDING_DELETION_H

@@ -3,7 +3,7 @@
 
 #include <string>
 
-namespace manotete::game::recording::detail {
+namespace manotete::game::recording {
 /// One staged directory a scope owns: the path it still holds is its deletion
 /// claim, so only the destructor removes the tree and only a commit step hands
 /// the path over before that.
@@ -26,6 +26,6 @@ class temp_directory {
   private:
     std::string dir_path_;
 };
-} // namespace manotete::game::recording::detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_TEMP_DIRECTORY_H

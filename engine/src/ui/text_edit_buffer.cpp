@@ -82,8 +82,7 @@ bool text_edit_buffer::erase_selected_text(std::string &text,
         return false;
     }
 
-    const widget_detail::text_selection span =
-        widget_detail::selection_span(caret, anchor);
+    const text_selection span = selection_span(caret, anchor);
 
     text.erase(span.begin, span.end - span.begin);
     caret = span.begin;
@@ -126,8 +125,7 @@ bool text_edit_buffer::copy_selection(std::string_view text, std::size_t caret,
         return false;
     }
 
-    const widget_detail::text_selection span =
-        widget_detail::selection_span(caret, anchor);
+    const text_selection span = selection_span(caret, anchor);
 
     const std::string copied(text.substr(span.begin, span.end - span.begin));
 

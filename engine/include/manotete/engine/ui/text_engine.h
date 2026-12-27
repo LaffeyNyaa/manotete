@@ -16,9 +16,7 @@ namespace manotete::engine::ui {
 /// Which end of an overlong single line `text_engine::elide` keeps.
 enum class elide_side : std::uint8_t { End, Start };
 
-namespace text_detail {
 struct text_layout;
-} // namespace text_detail
 
 /// Lays out and paints text from the system fonts: it bakes glyphs into a
 /// distance-field atlas once, breaks lines for the CJK and Latin scripts the
@@ -58,7 +56,7 @@ class text_engine {
     /// with each row's source start, so a multi-line editor maps its caret and
     /// selection through the same rows it draws. The shared owner keeps the
     /// layout alive even after the cache evicts its entry.
-    [[nodiscard]] std::shared_ptr<const text_detail::text_layout>
+    [[nodiscard]] std::shared_ptr<const text_layout>
     layout(std::string_view text, const text_style &style, float width) const;
 
     /// @return Height the text occupied, in dp.

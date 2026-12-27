@@ -35,7 +35,7 @@
 
 #include "locales_embedded.h"
 
-namespace manotete::engine::core::detail {
+namespace manotete::engine::core {
 namespace {
 constexpr std::size_t max_log_files = 8;
 
@@ -114,7 +114,7 @@ struct log_state::impl {
             {.directory = base, .name = log_subdirectory});
     }
 
-    static std::string log_file_name(const calendar &stamp) {
+    static std::string log_file_name(const log_state::calendar &stamp) {
         // The token keeps two windows launched in the same second apart: both
         // would otherwise append to one file and interleave their lines. The
         // timestamp stays the fixed-width prefix, so the newest-first name sort
@@ -322,7 +322,7 @@ struct log_state::impl {
         SDL_FlushIO(stream);
     }
 
-    bool open_file(const calendar &stamp) {
+    bool open_file(const log_state::calendar &stamp) {
         if (closed) {
             return false;
         }
@@ -479,7 +479,7 @@ log_state &log_state::instance() {
     return sink;
 }
 
-calendar log_state::now_calendar() {
+log_state::calendar log_state::now_calendar() {
     const auto instant = std::chrono::system_clock::now();
 
     const std::time_t seconds = std::chrono::system_clock::to_time_t(instant);
@@ -524,4 +524,4 @@ void log_state::write(log_level level, std::string_view text) {
 }
 
 void log_state::close() { impl_->close(); }
-} // namespace manotete::engine::core::detail
+} // namespace manotete::engine::core

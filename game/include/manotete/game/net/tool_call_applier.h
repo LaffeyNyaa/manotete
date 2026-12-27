@@ -9,7 +9,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/bot_brain.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 /// Turns the tool calls of one reply into room actions against the scene the
 /// bot stood in when it replied, so no call can move it somewhere the room
 /// would refuse. Scene names resolve the way a peer's move does, an unparsable
@@ -42,6 +42,6 @@ class tool_call_applier {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_TOOL_CALL_APPLIER_H

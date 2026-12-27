@@ -5,7 +5,7 @@
 
 #include "manotete/game/net/server_bots.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 /// The host-side copy of one bot's conversation and the budget it is kept
 /// within: only entries the transcript already folded are ever dropped, so a
 /// line the model has not read yet always survives until the next fold.
@@ -22,6 +22,6 @@ class bot_context_trim {
     /// @param bot Bot player state and its configured behaviour.
     static void trim(server_bot &bot);
 };
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_BOT_CONTEXT_TRIM_H

@@ -16,11 +16,11 @@ struct boot_hash_slot {
 struct boot_digests {
     std::unordered_map<std::string, engine::core::sha256_digest> by_path;
 
+    /// @param path Borrowed path to look up.
+    /// @return The digest recorded for `path`, or null when no boot slot
+    /// carries it.
     [[nodiscard]] const engine::core::sha256_digest *
-    find(const std::string &path) const {
-        const auto entry = by_path.find(path);
-        return entry != by_path.end() ? &entry->second : nullptr;
-    }
+    find(const std::string &path) const;
 };
 } // namespace manotete::game::net
 

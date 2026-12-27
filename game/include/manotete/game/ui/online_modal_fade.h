@@ -4,7 +4,7 @@
 #include "manotete/engine/ui/frame.h"
 #include "manotete/game/ui/online_api_dialog_types.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 
 /// Keeps the fades of the online configuration and cloned voice dialogs, and
@@ -39,6 +39,6 @@ struct online_modal_fade {
     /// @param modal Modal state whose fade and result are advanced.
     static void release(online_voices_modal &modal);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_ONLINE_MODAL_FADE_H

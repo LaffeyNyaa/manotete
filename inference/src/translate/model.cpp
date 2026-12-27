@@ -12,12 +12,18 @@
 
 #include "manotete/inference/ops/sampler.h"
 #include "manotete/inference/text/tokenizer.h"
-#include "manotete/inference/translate/model_internal_types.h"
 #include "manotete/inference/translate/model_state.h"
 #include "manotete/inference/translate/translator.h"
 
 namespace manotete::inference::translate {
 namespace {
+/// One turn handed to the chat template, holding both strings as views so a
+/// message never copies the prompt it renders.
+struct message {
+    std::string_view role;
+    std::string_view content;
+};
+
 constexpr std::string_view term_header =
     "Reference the following translations:\n";
 

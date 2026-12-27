@@ -12,7 +12,7 @@
 #include "manotete/game/net/protocol_core.h"
 #include "manotete/game/net/server_ops.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 void bot_item_outcome::set_outcome(bot_action &action,
                                    const bot_item_call &call,
                                    bot_tool_result_kind kind, std::string text,
@@ -233,4 +233,4 @@ void bot_item_outcome::set_action_outcome(bot_action &action,
     set_outcome(action, call, bot_tool_result_kind::ItemDropped,
                 "You dropped " + label + " here.", label, {});
 }
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net

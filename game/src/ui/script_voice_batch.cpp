@@ -25,7 +25,7 @@
 #include "manotete/game/ui/script_voice_plan.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using script_voice::failure;
 using script_voice::job_manager;
 using script_voice::phase;
@@ -299,4 +299,4 @@ void script_voice_batch::collect_finished(
 
     view.voice_status = std::string(engine::i18n::tr(result_status_key(state)));
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

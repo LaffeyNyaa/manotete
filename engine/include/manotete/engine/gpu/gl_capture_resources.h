@@ -4,7 +4,7 @@
 #include "manotete/engine/gpu/gl_api.h"
 #include "manotete/engine/gpu/gl_capture.h"
 
-namespace manotete::engine::gpu::detail {
+namespace manotete::engine::gpu {
 /// Allocates the OpenGL resources a capture surface is made of: the RGBA8
 /// texture it draws into and the framebuffer that texture is attached to.
 struct gl_capture_resources {
@@ -19,8 +19,7 @@ struct gl_capture_resources {
     /// @param pixel_width Texture width in pixels; must be positive.
     /// @param pixel_height Texture height in pixels; must be positive.
     /// @return False when the driver reports no texture or an upload error.
-    static bool create_texture(gl::functions &api,
-                               gl_detail::capture_surface &surface,
+    static bool create_texture(gl::functions &api, capture_surface &surface,
                                int pixel_width, int pixel_height);
 
     /// Creates the surface's framebuffer and attaches its texture as the colour
@@ -32,10 +31,9 @@ struct gl_capture_resources {
     /// @param pixel_height Height reported with an incomplete target.
     /// @return False when the driver reports no framebuffer or an incomplete
     /// one.
-    static bool create_target(gl::functions &api,
-                              gl_detail::capture_surface &surface,
+    static bool create_target(gl::functions &api, capture_surface &surface,
                               int pixel_width, int pixel_height);
 };
-} // namespace manotete::engine::gpu::detail
+} // namespace manotete::engine::gpu
 
 #endif // MANOTETE_ENGINE_GPU_GL_CAPTURE_RESOURCES_H

@@ -4,7 +4,7 @@
 
 #include "manotete/engine/platform/file.h"
 
-namespace manotete::game::recording::detail {
+namespace manotete::game::recording {
 temp_file::temp_file(std::string path) : file_path_(std::move(path)) {}
 
 temp_file::~temp_file() {
@@ -18,4 +18,4 @@ void temp_file::set(std::string path) { file_path_ = std::move(path); }
 void temp_file::release() { file_path_.clear(); }
 
 const std::string &temp_file::path() const { return file_path_; }
-} // namespace manotete::game::recording::detail
+} // namespace manotete::game::recording

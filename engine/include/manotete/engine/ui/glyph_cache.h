@@ -6,7 +6,7 @@
 
 #include "manotete/engine/ui/text_engine_state.h"
 
-namespace manotete::engine::ui::text_detail {
+namespace manotete::engine::ui {
 /// The lifetime rules of the text engine's glyph cache: which use stamp each
 /// entry carries, when the cache is trimmed to its budget, and how a finished
 /// bake reaches it. It exists so the cache can track the working set instead of
@@ -68,6 +68,6 @@ class glyph_cache {
                                          const baked_glyph &baked,
                                          baked_glyph *steal);
 };
-} // namespace manotete::engine::ui::text_detail
+} // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_GLYPH_CACHE_H

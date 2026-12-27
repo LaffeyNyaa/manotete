@@ -13,7 +13,7 @@
 #include "manotete/game/ui/map_links.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::color;
 using engine::ui::frame;
 using engine::ui::rect;
@@ -80,6 +80,6 @@ struct map_canvas_draw {
                                 const canvas_camera &camera, float opacity,
                                 const engine::ui::widget_state &interaction);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_MAP_CANVAS_DRAW_H

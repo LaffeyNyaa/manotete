@@ -11,7 +11,7 @@ namespace manotete::engine::platform::archive {
 struct entry;
 }
 
-namespace manotete::engine::platform::archive::detail {
+namespace manotete::engine::platform::archive {
 /// Bounded random-access reader over one ZIP file on disk.
 class zip_reader {
   public:
@@ -38,6 +38,6 @@ class zip_reader {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::platform::archive::detail
+} // namespace manotete::engine::platform::archive
 
 #endif // MANOTETE_ENGINE_PLATFORM_ZIP_READER_H

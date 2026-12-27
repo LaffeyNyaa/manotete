@@ -17,14 +17,21 @@
 #include "manotete/game/recording/definition.h"
 #include "manotete/game/recording/event.h"
 #include "manotete/game/recording/playback_output.h"
-#include "manotete/game/recording/playback_timeline_internal_types.h"
 #include "manotete/game/recording/replay_state.h"
 #include "manotete/game/recording/voice_clip_cache.h"
 
-namespace manotete::game::recording::playback_detail {
+namespace manotete::game::recording {
 namespace {
 /// How far ahead of the playhead a voice is decoded, so it starts on time.
 constexpr std::uint64_t voice_preload_ms = 2000;
+
+/// Which voice to start and from what playhead time: both are plain counts, so
+/// they travel as one request instead of an adjacent pair a caller could
+/// transpose.
+struct voice_start {
+    std::size_t event = 0;
+    std::uint64_t time_ms = 0;
+};
 
 /// How far the playhead already is inside a voice's recorded window; the clip
 /// is trimmed by this much so its end stays on the recorded timeline.
@@ -395,4 +402,4 @@ bool playback_timeline::active(std::uint64_t time_ms) const {
         return time_ms < end;
     });
 }
-} // namespace manotete::game::recording::playback_detail
+} // namespace manotete::game::recording

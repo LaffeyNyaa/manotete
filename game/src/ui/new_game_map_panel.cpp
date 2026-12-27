@@ -12,7 +12,6 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/form.h"
-#include "manotete/game/ui/new_game_map_panel_internal_types.h"
 #include "manotete/game/ui/new_game_metrics.h"
 #include "manotete/game/ui/screen_assets.h"
 #include "manotete/game/ui/screen_host.h"
@@ -20,6 +19,18 @@
 
 namespace manotete::game::ui {
 namespace {
+/// One settled map grid: how many columns it uses and the band height it needs.
+struct map_grid {
+    std::size_t columns = 1;
+    float height = 0.0F;
+};
+
+/// What a map grid is asked to fit: how many cards and in how wide a band.
+struct map_grid_request {
+    std::size_t count = 0;
+    float width = 0.0F;
+};
+
 using engine::ui::frame;
 using engine::ui::rect;
 namespace i18n = engine::i18n;
@@ -79,16 +90,14 @@ void new_game_map_panel::draw(frame &frame, core::game &game, const rect &panel,
 
     // Only a scrolling grid repays the bar's gutter; a grid that fits keeps
     // the full width and its measured column count.
-    if (engine::ui::widget_detail::scrolls(interior, content_height)) {
-        grid_width =
-            std::max(1.0F, base.w - engine::ui::widget_detail::scroll_gutter);
-
+    if (engine::ui::scrolls(interior, content_height)) {
+        grid_width = std::max(1.0F, base.w - engine::ui::scroll_gutter);
         grid = layout_maps({.count = maps.size(), .width = grid_width});
         content_height = maps_content_height(grid);
     }
 
-    const float usable_width = engine::ui::widget_detail::scroll_content_width(
-        interior, content_height);
+    const float usable_width =
+        engine::ui::scroll_content_width(interior, content_height);
 
     const rect inner{
         .x = base.x,

@@ -11,17 +11,15 @@
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/inference/bridge.h"
-#include "manotete/game/assets/voice_internal_types.h"
 #include "manotete/game/assets/voice_pipeline.h"
 
-namespace manotete::game::assets::detail {
-bool voice_worker_loop::holds(voice_detail::voice_runtime &runtime,
-                              const std::string &path) {
+namespace manotete::game::assets {
+bool voice_worker_loop::holds(voice_runtime &runtime, const std::string &path) {
     const std::scoped_lock lock(runtime.mutex);
     return std::ranges::find(runtime.settled, path) != runtime.settled.end();
 }
 
-void voice_worker_loop::run_loader(voice_detail::voice_runtime &runtime) {
+void voice_worker_loop::run_loader(voice_runtime &runtime) {
     std::unique_ptr<engine::inference::bridge> loaded;
 
     {
@@ -67,8 +65,8 @@ void voice_worker_loop::run_loader(voice_detail::voice_runtime &runtime) {
     runtime.condition.notify_all();
 }
 
-worker_unit voice_worker_loop::take_unit(voice_detail::voice_runtime &runtime,
-                                         bool needs_local) {
+voice_worker_loop::worker_unit
+voice_worker_loop::take_unit(voice_runtime &runtime, bool needs_local) {
     std::unique_lock<std::mutex> lock(runtime.mutex);
 
     runtime.condition.wait(lock, [&runtime, needs_local] {
@@ -102,7 +100,7 @@ worker_unit voice_worker_loop::take_unit(voice_detail::voice_runtime &runtime,
     return unit;
 }
 
-void voice_worker_loop::run_worker(voice_detail::voice_runtime &runtime) {
+void voice_worker_loop::run_worker(voice_runtime &runtime) {
     const bool needs_local = runtime.local_needed();
 
     for (;;) {
@@ -114,23 +112,21 @@ void voice_worker_loop::run_worker(voice_detail::voice_runtime &runtime) {
 
         try {
             if (unit.prepare) {
-                voice_detail::voice_pipeline::ensure_cloned(runtime,
-                                                            unit.speaker_path);
+                voice_pipeline::ensure_cloned(runtime, unit.speaker_path);
             } else {
-                voice_detail::voice_pipeline::run_request(runtime, unit.model,
-                                                          unit.request);
+                voice_pipeline::run_request(runtime, unit.model, unit.request);
             }
         } catch (const std::exception &error) {
             if (unit.prepare && !runtime.is_cancelled()) {
-                voice_detail::voice_pipeline::record_failure(
-                    runtime, unit.speaker_path, error.what());
+                voice_pipeline::record_failure(runtime, unit.speaker_path,
+                                               error.what());
             } else {
                 engine::core::log_error(engine::i18n::key::logUnexpectedError,
                                         error.what());
             }
         } catch (...) {
             if (unit.prepare && !runtime.is_cancelled()) {
-                voice_detail::voice_pipeline::record_failure(
+                voice_pipeline::record_failure(
                     runtime, unit.speaker_path,
                     std::string(engine::i18n::tr(
                         engine::i18n::key::logUnexpectedErrorUnknown)));
@@ -144,9 +140,9 @@ void voice_worker_loop::run_worker(voice_detail::voice_runtime &runtime) {
             const std::scoped_lock lock(runtime.mutex);
             runtime.preparing = false;
         } else {
-            voice_detail::voice_pipeline::emit_status(runtime, unit.request,
-                                                      voice_status::Clear);
+            voice_pipeline::emit_status(runtime, unit.request,
+                                        voice_status::Clear);
         }
     }
 }
-} // namespace manotete::game::assets::detail
+} // namespace manotete::game::assets

@@ -3,8 +3,8 @@
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/ui/script_export_progress_internal_types.h"
 #include "manotete/game/ui/state.h"
+#include "manotete/game/video/export_job.h"
 
 namespace manotete::game::ui::script_export {
 /// The bar of the progress dialog with its fade; the engine bar owns the track,
@@ -12,6 +12,20 @@ namespace manotete::game::ui::script_export {
 /// localized percentage the export dialog shows.
 class script_export_progress_dialog {
   public:
+    /// How far the export has filled the bar and how visible the bar is; one
+    /// struct so the two floats cannot trade places.
+    struct bar_fade {
+        float fraction = 0.0F;
+        float opacity = 0.0F;
+    };
+
+    /// The phase the job reports and whether it is one the dialog lingers on
+    /// before it fades out.
+    struct progress_state {
+        video::export_phase phase;
+        bool terminal;
+    };
+
     /// Draws the bar at one fraction and opacity.
     /// @param frame Current UI frame whose surface draws the widgets.
     /// @param box Bar rectangle the track and the fill occupy.

@@ -11,10 +11,28 @@
 
 #include "manotete/engine/core/bytes.h"
 #include "manotete/game/net/protocol.h"
-#include "manotete/game/net/protocol_wire_internal_types.h"
 
 namespace manotete::game::net {
 namespace {
+/// Every bulk packet is a run of tag-length-value fields: one tag byte, the
+/// value's byte count as a little-endian uint16, then the value. A reader that
+/// does not know a tag skips it whole, so fields may be added within one
+/// protocol version. The enumerators are exactly those wire tag bytes; a
+/// separate enum keeps a tag from ever being passed where a length or a value
+/// belongs.
+enum class wire_field_tag : std::uint8_t {
+    /// The seed for a cursor's tag: no field on the wire carries tag 0.
+    none = 0,
+    room_name = 1,
+    map_id = 2,
+    map_name = 3,
+    room_capacity = 4,
+    room_flags = 5,
+    global_music = 6,
+    players = 7,
+    batch = 1,
+};
+
 constexpr std::uint8_t room_flag_voice_synthesis = 1U << 0U;
 constexpr std::uint8_t room_flag_voice_translation = 1U << 1U;
 constexpr std::uint8_t room_flag_voice_online = 1U << 2U;

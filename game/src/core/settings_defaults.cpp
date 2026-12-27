@@ -16,7 +16,7 @@
 #include "manotete/game/core/settings.h"
 #include "manotete/game/data/json_fields.h"
 
-namespace manotete::game::core::detail {
+namespace manotete::game::core {
 namespace {
 using json = nlohmann::ordered_json;
 using fields = data::json_field_reader;
@@ -50,9 +50,9 @@ void settings_defaults::reset_unknown_provider(
         return;
     }
 
-    const std::string detail = std::string(reset.field) + ": " + provider;
+    const std::string message = std::string(reset.field) + ": " + provider;
 
-    engine::core::log_warning(i18n::key::logUnexpectedError, detail.c_str());
+    engine::core::log_warning(i18n::key::logUnexpectedError, message.c_str());
 
     provider.assign(reset.fallback);
 }
@@ -183,4 +183,4 @@ void settings_defaults::load_lobby_servers(const json &root, settings &target) {
         target.lobby_servers.push_back(std::move(entry));
     }
 }
-} // namespace manotete::game::core::detail
+} // namespace manotete::game::core

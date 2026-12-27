@@ -11,7 +11,7 @@
 
 #include "manotete/engine/video/mf_com_ptr.h"
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 struct mf_sample::impl {
     mf_com_ptr<IMFMediaBuffer> buffer;
     mf_com_ptr<IMFSample> sample;
@@ -55,4 +55,4 @@ bool mf_sample::write(IMFSinkWriter *writer, const mf_sample_write &request) {
            SUCCEEDED(impl_->sample->SetSampleDuration(request.duration)) &&
            SUCCEEDED(writer->WriteSample(request.stream, impl_->sample.get()));
 }
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video

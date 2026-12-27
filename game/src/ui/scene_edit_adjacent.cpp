@@ -31,7 +31,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-using detail::scene_adjacent_panel;
 using engine::i18n::tr;
 using engine::ui::color;
 using engine::ui::text_style;
@@ -53,12 +52,15 @@ float scene_edit_adjacent_helpers::adjacent_panel_height(
     const float rows_height =
         adjacent_count > 0
             ? ((static_cast<float>(adjacent_count) - 1.0F) *
-               (adjacent_height + adjacent_gap)) +
-                  adjacent_height
+               (scene_adjacent_panel::adjacent_height +
+                scene_adjacent_panel::adjacent_gap)) +
+                  scene_adjacent_panel::adjacent_height
             : scene_adjacent_panel::empty_rows_height(frame, width);
 
-    return section_height + std::max(section_after, adjacent_gap) +
-           adjacent_height + adjacent_gap + rows_height;
+    return section_height +
+           std::max(section_after, scene_adjacent_panel::adjacent_gap) +
+           scene_adjacent_panel::adjacent_height +
+           scene_adjacent_panel::adjacent_gap + rows_height;
 }
 
 std::vector<rect> drag_slot_boxes(const scene_state &view, const rect &area,
@@ -76,9 +78,10 @@ std::vector<rect> drag_slot_boxes(const scene_state &view, const rect &area,
             return rect{
                 .x = area.x,
                 .y = rows_top + (static_cast<float>(slot) *
-                                 (adjacent_height + adjacent_gap)),
+                                 (scene_adjacent_panel::adjacent_height +
+                                  scene_adjacent_panel::adjacent_gap)),
                 .w = area.w,
-                .h = adjacent_height,
+                .h = scene_adjacent_panel::adjacent_height,
             };
         });
 
@@ -95,7 +98,7 @@ void ui::editor_host::draw_adjacent_panel(frame &frame, scene_state &view,
     form_helpers::section_title(frame, area, top,
                                 tr(engine::i18n::key::sceneAdjacent));
 
-    const adjacent_panel_layout layout =
+    const scene_adjacent_panel::adjacent_panel_layout layout =
         scene_adjacent_panel::measure_panel(frame, area, top);
 
     scene_adjacent_panel::draw_add_controls(frame, editor, view, map_data,
@@ -132,23 +135,27 @@ void ui::editor_host::draw_adjacent_modal(frame &frame,
 
     const bool ready = editor.adjacent_add_open && opacity >= 1.0F;
 
-    const float body = dialog_row_gap + engine::ui::row_height +
-                       dialog_footer_gap +
+    const float body = scene_adjacent_panel::dialog_row_gap +
+                       engine::ui::row_height +
+                       scene_adjacent_panel::dialog_footer_gap +
                        engine::ui::theme::modal_footer_height;
 
     const float height =
         dialog_content_top + body + dialog_padding + engine::ui::theme::stroke;
 
-    const dialog_window shell{
-        frame,
-        {.width = dialog_width, .height = height, .margin = dialog_margin},
-        tr(engine::i18n::key::sceneAddAdjacent),
-        opacity,
-        ready};
+    const dialog_window shell{frame,
+                              {
+                                  .width = scene_adjacent_panel::dialog_width,
+                                  .height = height,
+                                  .margin = scene_adjacent_panel::dialog_margin,
+                              },
+                              tr(engine::i18n::key::sceneAddAdjacent),
+                              opacity,
+                              ready};
 
     const rect content = shell.content();
 
-    const float row_top = content.y + dialog_row_gap;
+    const float row_top = content.y + scene_adjacent_panel::dialog_row_gap;
     const row_boxes row = split_row(content, row_top);
 
     screen_helpers::field_label(frame, row.label,
@@ -185,8 +192,8 @@ void ui::editor_host::draw_adjacent_modal(frame &frame,
 
     view.adjacent_open = state.open;
 
-    const float footer_top =
-        row_top + engine::ui::row_height + dialog_footer_gap;
+    const float footer_top = row_top + engine::ui::row_height +
+                             scene_adjacent_panel::dialog_footer_gap;
 
     const dialog_action action = form_helpers::dialog_footer(
         frame,

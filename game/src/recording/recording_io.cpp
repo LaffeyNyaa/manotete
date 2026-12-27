@@ -14,7 +14,7 @@
 
 #include "manotete/engine/platform/file.h"
 
-namespace manotete::game::recording::recorder_detail {
+namespace manotete::game::recording {
 bool recorder_io::fail(std::string &error, std::string_view key) {
     error = localized(key);
     return false;
@@ -101,4 +101,4 @@ bool recorder_io::append_line(const std::string &path, std::string_view line) {
     const std::vector<std::string> lines{std::string(line)};
     return recorder_io::append_lines(path, lines);
 }
-} // namespace manotete::game::recording::recorder_detail
+} // namespace manotete::game::recording

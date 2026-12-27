@@ -11,7 +11,7 @@
 
 #include "manotete/engine/gpu/backend.h"
 
-namespace manotete::engine::gpu::detail {
+namespace manotete::engine::gpu {
 /// The OpenGL backend: the one ui program with its stream buffers and uniform
 /// blocks, and the offscreen capture target the ui draws into.
 class gl_backend final : public backend {
@@ -91,6 +91,6 @@ class gl_backend final : public backend {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::gpu::detail
+} // namespace manotete::engine::gpu
 
 #endif // MANOTETE_ENGINE_GPU_GL_BACKEND_H

@@ -16,7 +16,7 @@
 #include "manotete/engine/gpu/d3d11_common.h"
 #include "manotete/engine/i18n/locale.h"
 
-namespace manotete::engine::gpu::d3d11_detail {
+namespace manotete::engine::gpu {
 void capture_surface::release() {
     auto &surface = *this;
     d3d11_helpers::release(surface.target);
@@ -43,10 +43,9 @@ bool capture_surface::begin(ID3D11Device *device, ID3D11DeviceContext *context,
     surface.width = size.width;
     surface.height = size.height;
 
-    if (!detail::d3d11_capture_resources::create_color(device, surface) ||
-        !detail::d3d11_capture_resources::create_depth_stencil(device,
-                                                               surface) ||
-        !detail::d3d11_capture_resources::create_staging(device, surface)) {
+    if (!d3d11_capture_resources::create_color(device, surface) ||
+        !d3d11_capture_resources::create_depth_stencil(device, surface) ||
+        !d3d11_capture_resources::create_staging(device, surface)) {
         release();
         return false;
     }
@@ -120,4 +119,4 @@ bool capture_surface::read(ID3D11DeviceContext *context,
     size.height = surface.height;
     return true;
 }
-} // namespace manotete::engine::gpu::d3d11_detail
+} // namespace manotete::engine::gpu

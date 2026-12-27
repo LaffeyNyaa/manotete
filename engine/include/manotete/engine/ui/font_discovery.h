@@ -3,7 +3,7 @@
 
 #include <string>
 
-namespace manotete::engine::ui::detail {
+namespace manotete::engine::ui {
 /// Locates the font files the interface renders with: the known system names
 /// first, and otherwise a scan of the platform's font folders that keeps the
 /// face covering the most of the scripts an interface needs.
@@ -30,6 +30,6 @@ class font_discovery {
   private:
     struct impl;
 };
-} // namespace manotete::engine::ui::detail
+} // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_FONT_DISCOVERY_H

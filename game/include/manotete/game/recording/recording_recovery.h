@@ -6,7 +6,7 @@
 
 #include "manotete/game/recording/manifest.h"
 
-namespace manotete::game::recording::detail {
+namespace manotete::game::recording {
 /// Finishes a recording an interrupted session left behind: rebuilds its
 /// manifest from the journal and writes the done marker.
 class recording_recovery {
@@ -34,6 +34,6 @@ class recording_recovery {
     static bool fail_text(std::string &error, const std::string &detail,
                           std::string_view fallback_key);
 };
-} // namespace manotete::game::recording::detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_RECORDING_RECOVERY_H

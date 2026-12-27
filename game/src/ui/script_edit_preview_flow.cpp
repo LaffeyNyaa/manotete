@@ -7,7 +7,7 @@
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 void script_edit_preview_flow::begin_preview_closing(core::game &game,
                                                      script_state &state) {
     if (state.black.closing) {
@@ -51,4 +51,4 @@ void script_edit_preview_flow::finish_preview_content(core::game &game,
         game.audio()->stop_music();
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

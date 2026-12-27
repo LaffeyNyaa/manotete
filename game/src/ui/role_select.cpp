@@ -7,7 +7,6 @@
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/rules.h"
 #include "manotete/game/ui/lobby_host.h"
-#include "manotete/game/ui/role_select_internal_types.h"
 #include "manotete/game/ui/role_select_page.h"
 #include "manotete/game/ui/room_count.h"
 #include "manotete/game/ui/screen.h"
@@ -65,26 +64,32 @@ void ui::lobby_host::draw_role_select() const {
     }
 
     const rect body = page_area(frame);
-    const float summary_top = body.y + header_height + role_summary_gap;
 
-    detail::role_select_page::draw_summary(frame, *current,
-                                           {.x = body.x, .y = summary_top});
+    const float summary_top =
+        body.y + header_height + role_select_page::role_summary_gap;
+
+    role_select_page::draw_summary(frame, *current,
+                                   {.x = body.x, .y = summary_top});
 
     const rect scroll{
         .x = body.x,
-        .y = summary_top + role_summary_line + role_scroll_gap,
+        .y = summary_top + role_select_page::role_summary_line +
+             role_select_page::role_scroll_gap,
         .w = body.w,
-        .h = body.bottom() - summary_top - role_summary_line - role_scroll_gap -
-             role_observer_button_height - role_observer_button_gap,
+        .h = body.bottom() - summary_top - role_select_page::role_summary_line -
+             role_select_page::role_scroll_gap -
+             role_select_page::role_observer_button_height -
+             role_select_page::role_observer_button_gap,
     };
 
-    frame.surfaces().panel_surface(scroll, {
-                                               .face = theme::panel,
-                                               .line = theme::border,
-                                               .radius = role_scroll_radius,
-                                           });
+    frame.surfaces().panel_surface(
+        scroll, {
+                    .face = theme::panel,
+                    .line = theme::border,
+                    .radius = role_select_page::role_scroll_radius,
+                });
 
-    detail::role_select_page::draw_role_select_cards(
+    role_select_page::draw_role_select_cards(
         game, frame, {.scroll = scroll, .body = body}, leaving);
 }
 } // namespace manotete::game::ui

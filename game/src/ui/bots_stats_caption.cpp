@@ -7,7 +7,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/ui/label_cache.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 namespace key = engine::i18n::key;
 
@@ -71,4 +71,4 @@ const std::string &bots_stats_caption::text(std::uint32_t context_tokens,
 
     return impl_->cache.text();
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

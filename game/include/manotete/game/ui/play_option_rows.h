@@ -10,7 +10,7 @@ namespace manotete::game::ui {
 class play_view;
 }
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// Builds the rows of one play option menu: the labels are copied out of the
 /// room the moment the menu opens, so a scene change under a fading menu cannot
 /// swap the options the player is aiming at.
@@ -64,6 +64,6 @@ class play_option_rows {
     static void build_tone(const play_view &state,
                            std::vector<menu_option_row> &rows);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_PLAY_OPTION_ROWS_H

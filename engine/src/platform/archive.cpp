@@ -56,12 +56,12 @@ bool rejected_segment(std::string_view part) {
 
 bool archive_io::archive_io::read(const std::string &path,
                                   std::vector<entry> &entries) {
-    return detail::zip_reader::read_zip(path, entries);
+    return zip_reader::read_zip(path, entries);
 }
 
 bool archive_io::archive_io::write(const std::string &path,
                                    const std::vector<entry> &entries) {
-    return detail::zip_writer::write_zip(path, entries);
+    return zip_writer::write_zip(path, entries);
 }
 
 bool archive_io::archive_io::safe_relative(const std::string &value) {

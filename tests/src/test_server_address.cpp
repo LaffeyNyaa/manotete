@@ -7,10 +7,14 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/game/net/server_address.h"
-#include "manotete/tests/test_server_address_internal_types.h"
 
 namespace {
-using namespace manotete::tests::detail;
+/// One parsed join address: the host, its port and whether the text held one.
+struct parsed_address {
+    std::string host;
+    std::uint16_t port = 0;
+    bool valid = false;
+};
 
 using namespace manotete::game::net;
 

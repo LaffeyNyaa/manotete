@@ -9,7 +9,7 @@
 #include "manotete/game/ui/play_layout.h"
 #include "manotete/game/ui/play_view.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The square the server panel's map thumbnail fills; the player table below it
 /// starts under this box, so the two blocks line up on every window size.
 inline constexpr float server_thumb_size = 202.0F;
@@ -84,6 +84,6 @@ class server_panel {
                                             const admin_column_metrics &metrics,
                                             float next_y);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SERVER_PANEL_H

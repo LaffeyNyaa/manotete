@@ -18,7 +18,7 @@
 #include "manotete/engine/ui/text_prebaker.h"
 #include "manotete/engine/ui/text_rasterizer.h"
 
-namespace manotete::engine::ui::text_detail {
+namespace manotete::engine::ui {
 inline constexpr std::size_t pack_batch_size = 32;
 inline constexpr std::uint64_t glyph_pack_budget_microseconds = 800;
 
@@ -86,6 +86,6 @@ class text_engine_state {
                                                   float width, bool wrap,
                                                   bool ellipsis);
 };
-} // namespace manotete::engine::ui::text_detail
+} // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_TEXT_ENGINE_STATE_H

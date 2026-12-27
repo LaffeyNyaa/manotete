@@ -13,7 +13,7 @@
 
 namespace manotete::tests {
 namespace {
-using detail::name_source;
+using manotete::tests::name_source;
 
 constexpr int temp_dir_attempts = 128;
 

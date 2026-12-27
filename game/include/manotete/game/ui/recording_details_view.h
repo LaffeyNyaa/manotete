@@ -8,7 +8,7 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/recording/library.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
@@ -35,6 +35,6 @@ struct recording_details_view {
                              const recording::recording_info &entry,
                              float opacity);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_RECORDING_DETAILS_VIEW_H

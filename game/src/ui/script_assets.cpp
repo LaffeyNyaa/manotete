@@ -14,10 +14,6 @@
 #include "manotete/game/ui/script_editor_host.h"
 
 namespace manotete::game::ui {
-namespace {
-using detail::script_asset_paths;
-} // namespace
-
 std::vector<std::string>
 ui::script_editor_host::scene_paths(std::size_t scene) const {
     core::game &game = owner();

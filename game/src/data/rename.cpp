@@ -64,7 +64,7 @@ std::string_view store::character_rename(store &data, std::size_t index,
         return key::errRenameFailed;
     }
 
-    return detail::rename_transaction::commit_rename(
+    return rename_transaction::commit_rename(
         data, target, original, scripts,
         {.old_id = old_id, .new_id = value, .moved = moved, .cascades = true},
         [](character &item, const id_pair &rename) {
@@ -72,8 +72,7 @@ std::string_view store::character_rename(store &data, std::size_t index,
         },
         [&data](const character &item) { return data.character_save(item); },
         [&data](const id_pair &rename) {
-            return detail::rename_transaction::save_script_renames(data, rename,
-                                                                   true);
+            return rename_transaction::save_script_renames(data, rename, true);
         },
         [&data, &old_id, &value] {
             rename_directory(data.path("characters/" + value),
@@ -115,7 +114,7 @@ std::string_view store::map_rename(store &data, std::size_t index,
         return key::errRenameFailed;
     }
 
-    return detail::rename_transaction::commit_rename(
+    return rename_transaction::commit_rename(
         data, target, original, scripts,
         {.old_id = old_id, .new_id = value, .moved = moved, .cascades = true},
         [](map &item, const id_pair &rename) {
@@ -123,8 +122,7 @@ std::string_view store::map_rename(store &data, std::size_t index,
         },
         [&data](const map &item) { return data.map_save(item); },
         [&data](const id_pair &rename) {
-            return detail::rename_transaction::save_script_renames(data, rename,
-                                                                   false);
+            return rename_transaction::save_script_renames(data, rename, false);
         },
         [&data, &old_id, &value] {
             rename_directory(data.path("maps/" + value),
@@ -166,7 +164,7 @@ std::string_view store::script_rename(store &data, std::size_t index,
         return key::errRenameFailed;
     }
 
-    return detail::rename_transaction::commit_rename(
+    return rename_transaction::commit_rename(
         data, target, original, scripts,
         {.old_id = old_id, .new_id = value, .moved = moved, .cascades = false},
         [](script_document &item, const id_pair &rename) {

@@ -8,10 +8,15 @@
 #include <ranges>
 #include <vector>
 
-#include "manotete/engine/media/voice_reverb_internal_types.h"
-
 namespace manotete::engine::media {
 namespace {
+/// The two gains one comb pass mixes its delayed tap with; bundled because two
+/// adjacent floats invite passing feedback as damping.
+struct comb_tuning {
+    float feedback = 0.0F;
+    float damping = 0.0F;
+};
+
 constexpr std::size_t wall_comb_count = 4;
 constexpr std::size_t wall_allpass_count = 2;
 constexpr std::size_t indoor_comb_count = 3;

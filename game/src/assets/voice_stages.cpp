@@ -14,7 +14,7 @@
 #include "manotete/game/assets/online_voice.h"
 #include "manotete/game/assets/voice_pipeline.h"
 
-namespace manotete::game::assets::voice_detail {
+namespace manotete::game::assets {
 void voice_stages::mark_settled(voice_runtime &runtime,
                                 const std::string &path) {
     std::scoped_lock lock(runtime.mutex);
@@ -126,4 +126,4 @@ std::uint32_t voice_stages::synthesize_stage(
 
     return sample_rate;
 }
-} // namespace manotete::game::assets::voice_detail
+} // namespace manotete::game::assets

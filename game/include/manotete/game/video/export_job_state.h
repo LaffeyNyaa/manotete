@@ -15,7 +15,7 @@
 #include "manotete/game/video/export_job.h"
 #include "manotete/game/video/timeline.h"
 
-namespace manotete::game::video::export_detail {
+namespace manotete::game::video {
 /// Everything one running export owns; the free functions that drive it are
 /// split across the module's sources.
 struct export_job_state {
@@ -46,6 +46,6 @@ struct export_job_state {
     bool preview_ended = false;
     bool pcm_removed = false;
 };
-} // namespace manotete::game::video::export_detail
+} // namespace manotete::game::video
 
 #endif // MANOTETE_GAME_VIDEO_EXPORT_JOB_STATE_H

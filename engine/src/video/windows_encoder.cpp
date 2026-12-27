@@ -24,9 +24,11 @@
 #include "manotete/engine/video/mf_sample.h"
 #include "manotete/engine/video/video_bitrate.h"
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
+namespace {
 /// Media Foundation sample times are 100 ns ticks.
 constexpr std::int64_t encoder_time_base = 10'000'000;
+} // namespace
 
 struct windows_encoder::impl {
     mf_com_ptr<IMFSinkWriter> writer;
@@ -301,4 +303,4 @@ std::unique_ptr<platform_encoder> create_platform_encoder() {
 }
 
 bool platform_encoder_available() { return true; }
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video

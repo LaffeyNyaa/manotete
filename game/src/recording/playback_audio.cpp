@@ -23,9 +23,9 @@ namespace manotete::game::recording {
 struct playback_audio::impl {
     engine::media::audio *audio = nullptr;
     std::shared_ptr<const replay_source> source;
-    std::shared_ptr<playback_detail::voice_decode_sink> sink;
-    std::unique_ptr<playback_detail::playback_timeline> timeline;
-    std::unique_ptr<playback_detail::playback_history> history;
+    std::shared_ptr<voice_decode_sink> sink;
+    std::unique_ptr<playback_timeline> timeline;
+    std::unique_ptr<playback_history> history;
 
     void collect(const play::room &room, std::uint64_t time_ms) const;
 
@@ -34,11 +34,10 @@ struct playback_audio::impl {
 
 void playback_audio::impl::collect(const play::room &room,
                                    std::uint64_t time_ms) const {
-    std::deque<std::shared_ptr<playback_detail::voice_decode_result>> results =
-        playback_detail::take_decode_results(sink);
+    std::deque<std::shared_ptr<voice_decode_result>> results =
+        playback_decode::take_decode_results(sink);
 
-    for (const std::shared_ptr<playback_detail::voice_decode_result> &result :
-         results) {
+    for (const std::shared_ptr<voice_decode_result> &result : results) {
         if (result->history) {
             history->accept(*result);
         } else {
@@ -48,13 +47,12 @@ void playback_audio::impl::collect(const play::room &room,
 }
 
 void playback_audio::impl::drain_history() const {
-    std::deque<std::shared_ptr<playback_detail::voice_decode_result>> results =
-        playback_detail::take_decode_results(sink);
+    std::deque<std::shared_ptr<voice_decode_result>> results =
+        playback_decode::take_decode_results(sink);
 
-    std::deque<std::shared_ptr<playback_detail::voice_decode_result>> leftovers;
+    std::deque<std::shared_ptr<voice_decode_result>> leftovers;
 
-    for (const std::shared_ptr<playback_detail::voice_decode_result> &result :
-         results) {
+    for (const std::shared_ptr<voice_decode_result> &result : results) {
         if (result->history) {
             history->accept(*result);
         } else {
@@ -62,7 +60,7 @@ void playback_audio::impl::drain_history() const {
         }
     }
 
-    playback_detail::append_decode_results(sink, leftovers);
+    playback_decode::append_decode_results(sink, leftovers);
 }
 
 playback_audio::playback_audio(engine::core::task_pool &workers,
@@ -70,13 +68,13 @@ playback_audio::playback_audio(engine::core::task_pool &workers,
                                std::string directory)
     : impl_(std::make_unique<impl>()) {
     impl_->audio = audio;
-    impl_->sink = std::make_shared<playback_detail::voice_decode_sink>();
-    impl_->sink->cache = std::make_shared<playback_detail::voice_clip_cache>();
+    impl_->sink = std::make_shared<voice_decode_sink>();
+    impl_->sink->cache = std::make_shared<voice_clip_cache>();
 
-    impl_->timeline = std::make_unique<playback_detail::playback_timeline>(
+    impl_->timeline = std::make_unique<playback_timeline>(
         workers, audio, directory, impl_->sink, impl_.get());
 
-    impl_->history = std::make_unique<playback_detail::playback_history>(
+    impl_->history = std::make_unique<playback_history>(
         workers, audio, std::move(directory), impl_->sink);
 }
 
@@ -84,9 +82,7 @@ playback_audio::playback_audio(engine::core::task_pool &workers,
 /// backdrop that took the audio over keep sounding.
 playback_audio::~playback_audio() {
     stop_history();
-
-    playback_detail::playback_output::stop_owner_voices(impl_->audio,
-                                                        impl_.get());
+    playback_output::stop_owner_voices(impl_->audio, impl_.get());
 }
 
 void playback_audio::attach(std::shared_ptr<const replay_source> source) {
@@ -119,10 +115,7 @@ void playback_audio::resume(const play::room &room, std::uint64_t time_ms,
 
 void playback_audio::stop() {
     impl_->history->stop();
-
-    playback_detail::playback_output::stop_owner_voices(impl_->audio,
-                                                        impl_.get());
-
+    playback_output::stop_owner_voices(impl_->audio, impl_.get());
     impl_->timeline->stop();
 }
 

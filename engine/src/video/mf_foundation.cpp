@@ -6,7 +6,7 @@
 #include <mfapi.h>
 #include <windows.h>
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 struct mf_foundation::impl {
     /// Media Foundation needs COM on the calling thread, which is a worker
     /// thread the game creates and the encoder does not own.
@@ -66,4 +66,4 @@ bool mf_foundation::com_ready() {
 }
 
 bool mf_foundation::ready() const { return com_ready() && impl_->ready(); }
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video

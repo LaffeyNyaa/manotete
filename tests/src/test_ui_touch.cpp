@@ -4,12 +4,12 @@
 
 namespace {
 using manotete::engine::ui::touch_gesture;
-using manotete::engine::ui::touch_detail::state;
+using manotete::engine::ui::touch_state;
 } // namespace
 
 TEST_CASE("touch input separates taps, drags and long presses", "[ui][touch]") {
     SECTION("a tap below the threshold is not a drag") {
-        state value;
+        touch_state value;
         touch_gesture output;
         value.down(1, {.x = 100.0F, .y = 100.0F}, 0);
         value.move(1, {.x = 104.0F, .y = 102.0F});
@@ -21,7 +21,7 @@ TEST_CASE("touch input separates taps, drags and long presses", "[ui][touch]") {
     }
 
     SECTION("a drag pans by the travelled delta and suppresses the click") {
-        state value;
+        touch_state value;
         touch_gesture output;
         value.down(1, {.x = 100.0F, .y = 100.0F}, 0);
         value.move(1, {.x = 130.0F, .y = 120.0F});
@@ -34,7 +34,7 @@ TEST_CASE("touch input separates taps, drags and long presses", "[ui][touch]") {
     }
 
     SECTION("a long press fires once and movement cancels it") {
-        state value;
+        touch_state value;
         touch_gesture output;
         value.down(1, {.x = 100.0F, .y = 100.0F}, 0);
         value.begin_frame(500, output);

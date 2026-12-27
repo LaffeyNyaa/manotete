@@ -17,7 +17,7 @@
 #include "manotete/game/assets/voice.h"
 #include "manotete/game/assets/voice_pipeline_types.h"
 
-namespace manotete::game::assets::voice_detail {
+namespace manotete::game::assets {
 /// Everything the loader thread, the worker thread and the public API share;
 /// the voice class owns exactly one.
 struct voice_runtime {
@@ -54,10 +54,10 @@ struct voice_runtime {
     std::uint32_t next_utterance = 1;
     bool preparing = false;
 
-    bool is_cancelled() const { return cancelled.load(); }
+    bool is_cancelled() const;
 
-    bool local_needed() const { return load_translation && !mt_online; }
+    bool local_needed() const;
 };
-} // namespace manotete::game::assets::voice_detail
+} // namespace manotete::game::assets
 
 #endif // MANOTETE_GAME_ASSETS_VOICE_RUNTIME_H

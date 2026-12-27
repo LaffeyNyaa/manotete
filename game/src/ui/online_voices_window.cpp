@@ -17,7 +17,7 @@
 #include "manotete/game/ui/online_config_fields.h"
 #include "manotete/game/ui/online_dialog_shared.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::button_style;
 using engine::ui::frame;
@@ -73,11 +73,10 @@ void online_voices_window::draw_delete_all_button(
     }
 }
 
-rect online_voices_window::draw_list(frame &frame, core::game &game,
-                                     const fields::voices &voice_fields,
-                                     const rect &content,
-                                     const voice_list_layout &layout,
-                                     std::string_view screen) {
+rect online_voices_window::draw_list(
+    frame &frame, core::game &game, const fields::voices &voice_fields,
+    const rect &content, const online_voices_window::voice_list_layout &layout,
+    std::string_view screen) {
     // A clamped panel leaves less room between its header and footer, so
     // the list yields to whatever band survives instead of pushing the
     // footer off the panel; the rows scroll inside it either way.
@@ -136,10 +135,10 @@ void online_voices_window::draw_cancel_button(frame &frame,
     }
 }
 
-void online_voices_window::draw_popup(frame &frame, core::game &game,
-                                      online_api_state &state,
-                                      std::string_view screen,
-                                      const voice_popup_size &size) {
+void online_voices_window::draw_popup(
+    frame &frame, core::game &game, online_api_state &state,
+    std::string_view screen,
+    const online_voices_window::voice_popup_size &size) {
     online_voices_modal &voices = state.voices;
 
     if (voices.fade <= 0.0F) {
@@ -213,7 +212,7 @@ void online_voices_window::draw_delete_all_confirm(
             online_dialog_shared_helpers::voices_of(state, screen));
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 namespace manotete::game::ui {
 void online_dialog_shared_helpers::draw_voices_window(frame &frame,
@@ -242,7 +241,7 @@ void online_dialog_shared_helpers::draw_voices_window(frame &frame,
 
     frame.deferred().queue_popup(
         [&frame, &game, &state, height, list_height, screen] {
-            detail::online_voices_window::draw_popup(
+            online_voices_window::draw_popup(
                 frame, game, state, screen,
                 {.height = height, .list_height = list_height});
         });

@@ -59,26 +59,26 @@ std::string package_export_filename(const std::string &name,
 }
 
 void package_flow::close_modal() {
-    detail::package_worker{this, &owner()}.close_modal();
+    package_worker{this, &owner()}.close_modal();
 }
 
 void package_flow::confirm_overwrite() {
-    detail::package_worker{this, &owner()}.confirm_overwrite();
+    package_worker{this, &owner()}.confirm_overwrite();
 }
 
 void package_flow::start_import(const std::string &path, dialog_kind kind) {
-    detail::package_worker{this, &owner()}.start_import(path, kind);
+    package_worker{this, &owner()}.start_import(path, kind);
 }
 
 void package_flow::poll_import() {
-    detail::package_worker{this, &owner()}.poll_import();
+    package_worker{this, &owner()}.poll_import();
 }
 
 void package_flow::poll_export() {
-    detail::package_worker{this, &owner()}.poll_export();
+    package_worker{this, &owner()}.poll_export();
 }
 
 void package_flow::export_package(const std::string &path, dialog_kind kind) {
-    detail::package_worker{this, &owner()}.export_package(path, kind);
+    package_worker{this, &owner()}.export_package(path, kind);
 }
 } // namespace manotete::game::core

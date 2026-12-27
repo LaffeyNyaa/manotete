@@ -8,7 +8,7 @@
 #include "manotete/game/data/store.h"
 #include "manotete/game/play/room.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 /// The speaker list one flattened script playback draws from: each character
 /// appears once, so two lines of the same speaker share one staged runtime
 /// character and its voice.
@@ -24,6 +24,6 @@ class playback_speaker_list {
     index_of(std::vector<play::character> &speakers, const data::store &store,
              const data::character &source);
 };
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_PLAYBACK_SPEAKER_LIST_H

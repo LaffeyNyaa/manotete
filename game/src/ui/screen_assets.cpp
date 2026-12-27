@@ -16,7 +16,7 @@ bool ui::screen_host::screen_assets_ready(core::screen target) const {
     core::game &game = owner();
 
     const std::vector<std::string> paths =
-        detail::screen_asset_lifecycle::screen_textures(game, target);
+        screen_asset_lifecycle::screen_textures(game, target);
 
     return game.screens_ui().screen_paths_ready(paths);
 }
@@ -27,7 +27,7 @@ bool ui::screen_host::screen_assets_ready(core::screen target,
     core::game &game = owner();
 
     if (revision != game.packages().revision() || paths.empty()) {
-        paths = detail::screen_asset_lifecycle::screen_textures(game, target);
+        paths = screen_asset_lifecycle::screen_textures(game, target);
         revision = game.packages().revision();
     }
 
@@ -60,11 +60,11 @@ void ui::screen_host::release_screen_assets(core::screen from) const {
     // cached while the session runs; leaving the session drops it.
     if (from != core::screen::JoinGame || game.session() == nullptr) {
         for (const std::string &relative :
-             detail::screen_asset_lifecycle::screen_textures(game, from)) {
+             screen_asset_lifecycle::screen_textures(game, from)) {
             game.assets()->drop(game.screens_ui().screen_asset_path(relative));
         }
     }
 
-    detail::screen_asset_lifecycle::reset_screen_view(game, from);
+    screen_asset_lifecycle::reset_screen_view(game, from);
 }
 } // namespace manotete::game::ui

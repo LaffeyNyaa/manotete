@@ -24,8 +24,6 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
-#include "manotete/game/net/server_bots_internal.h"
-#include "manotete/game/net/server_internal.h"
 
 namespace manotete::game::net {
 bool server_state::catalog_rel_available(std::uint32_t owner,
@@ -184,7 +182,7 @@ void server_state::bot_publish_character(std::string_view character_id) {
                     bot_publish_batch batch;
                     batch.files = std::move(files);
 
-                    detail::bot_publish_hasher::hash(batch.files);
+                    bot_publish_hasher::hash(batch.files);
 
                     const std::scoped_lock lock(room->bot_publish_mutex());
                     room->bot_publish_done().push_back(std::move(batch));
@@ -257,7 +255,7 @@ bool server_state::bot_enter(server_bot &bot) {
 
         bot_character_data fresh;
 
-        if (!detail::bot_character_parser::parse(fresh, text)) {
+        if (!bot_character_parser::parse(fresh, text)) {
             return false;
         }
 

@@ -167,12 +167,12 @@ void ui::script_editor_host::end_script_preview() const {
     }
 
     if (state.export_mode) {
-        detail::script_edit_preview_flow::finish_preview_content(game, state);
+        script_edit_preview_flow::finish_preview_content(game, state);
         state.black = preview_black{};
         return;
     }
 
-    detail::script_edit_preview_flow::begin_preview_closing(game, state);
+    script_edit_preview_flow::begin_preview_closing(game, state);
 }
 } // namespace manotete::game::ui
 
@@ -269,8 +269,7 @@ void ui::script_editor_host::update_preview_black(script_state &state,
         black.held = 0.0F;
 
         if (black.closing) {
-            detail::script_edit_preview_flow::finish_preview_content(game,
-                                                                     state);
+            script_edit_preview_flow::finish_preview_content(game, state);
         }
 
         break;

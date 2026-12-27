@@ -21,7 +21,6 @@
 
 namespace manotete::game::ui {
 namespace {
-using detail::preset_name_list;
 using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::widget_key;
@@ -94,7 +93,7 @@ std::optional<std::size_t> ui::editor_host::draw_preset_names(
     std::optional<std::size_t> pressed;
 
     const float row_width =
-        engine::ui::widget_detail::scroll_content_width(list_box, rows_height);
+        engine::ui::scroll_content_width(list_box, rows_height);
 
     for (std::size_t index = 0; index < count; ++index) {
         const rect row{

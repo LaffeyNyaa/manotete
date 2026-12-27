@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <random>
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 namespace {
 /// The window every bot trigger delay falls in.
 constexpr std::uint64_t trigger_jitter_min_ms = 1000;
@@ -29,4 +29,4 @@ trigger_jitter_source::~trigger_jitter_source() = default;
     return std::uniform_int_distribution<std::uint64_t>(
         trigger_jitter_min_ms, trigger_jitter_max_ms)(impl_->generator);
 }
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net

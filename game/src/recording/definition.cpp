@@ -24,8 +24,6 @@
 
 namespace manotete::game::recording {
 namespace {
-using detail::definition_codec;
-using recorder_detail::recorder_io;
 using json = nlohmann::ordered_json;
 using fields = json_fields;
 } // namespace

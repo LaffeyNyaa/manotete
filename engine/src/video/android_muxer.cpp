@@ -13,7 +13,7 @@
 #include "manotete/engine/video/pending_samples.h"
 #include "manotete/engine/video/temp_name_counter.h"
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 namespace {
 constexpr std::size_t max_pending_bytes = std::size_t{32} * 1024 * 1024;
 
@@ -217,4 +217,4 @@ void android_muxer::abort() {
         impl_->temp.clear();
     }
 }
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video

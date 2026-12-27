@@ -9,7 +9,7 @@ namespace manotete::game::core {
 class game;
 }
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The script editor's stage press and its modal dismissal, so the screen's
 /// frame function only decides when either runs.
 struct script_edit_actions {
@@ -22,6 +22,6 @@ struct script_edit_actions {
     /// @param game Game services supplying state, settings and engine handles.
     static void close_modal(core::game &game);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCRIPT_EDIT_ACTIONS_H

@@ -10,7 +10,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
@@ -47,6 +47,6 @@ struct preset_name_list {
                          std::string_view name, bool selected, float alpha,
                          bool ready);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_PRESET_NAME_LIST_H

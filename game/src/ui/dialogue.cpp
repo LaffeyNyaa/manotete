@@ -8,13 +8,19 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/ui/dialogue_internal_types.h"
 #include "manotete/game/ui/dialogue_types.h"
 #include "manotete/game/ui/text_shadow.h"
 #include "manotete/game/ui/typewriter.h"
 
 namespace manotete::game::ui {
 namespace {
+/// The fade and caption band of the scrolling body, bundled so the two
+/// adjacent floats cannot trade places at a call site.
+struct text_body_layout {
+    float opacity;
+    float name_height;
+};
+
 float style_opacity(const dialogue_style &style) {
     return std::clamp(style.opacity, 0.0F, 1.0F);
 }
@@ -101,7 +107,7 @@ void draw_text_body(engine::ui::frame &frame, const engine::ui::rect &content,
     float text_height =
         frame.surfaces().text().measure_height(text, body_style, text_width);
 
-    if (engine::ui::widget_detail::scrolls(body, text_height)) {
+    if (engine::ui::scrolls(body, text_height)) {
         text_width = std::max(1.0F, content.w - style.scroll_gutter);
 
         text_height = frame.surfaces().text().measure_height(text, body_style,

@@ -13,8 +13,6 @@
 #include "manotete/engine/ui/theme.h"
 
 namespace manotete::engine::ui {
-using namespace widget_detail;
-
 struct scroll_widget::impl {
     class frame *frame;
     surface_painter *painter;
@@ -124,15 +122,15 @@ struct scroll_widget::impl {
         state.scroll = std::clamp(state.scroll, 0.0F, maximum);
         state.scroll_shown = std::clamp(state.scroll_shown, 0.0F, maximum);
 
-        if (follow_pointer || std::fabs(state.scroll_shown - state.scroll) <
-                                  widget_detail::scroll_snap) {
+        if (follow_pointer ||
+            std::fabs(state.scroll_shown - state.scroll) < scroll_snap) {
             state.scroll_shown = state.scroll;
         } else {
             state.scroll_shown = engine::core::ease(
                 state.scroll_shown, {
                                         .target = state.scroll,
                                         .delta_time = frame->metrics().dt(),
-                                        .rate = widget_detail::scroll_rate,
+                                        .rate = scroll_rate,
                                     });
         }
 
@@ -273,8 +271,7 @@ float scroll_widget::update_scroll(widget_id id, const rect &area,
 
 void scroll_widget::draw_scrollbar(widget_state &state,
                                    const scroll_metrics &metrics,
-                                   const widget_detail::scrollbar_view &view,
-                                   bool enabled) {
+                                   const scrollbar_view &view, bool enabled) {
     painter_.draw_scrollbar(state, metrics, view,
                             frame_.scrollbar_hot(metrics, enabled),
                             state.dragging);

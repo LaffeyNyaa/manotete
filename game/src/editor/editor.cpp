@@ -183,7 +183,7 @@ void game::forget_texture(const std::string &relative) const {
     assets()->drop(absolute_path(relative));
 }
 
-void game::execute_delete() { editor::detail::pending_deletion{this}.run(); }
+void game::execute_delete() { editor::pending_deletion{this}.run(); }
 
 void game::enter_character_list() {
     character_editor() = character_editor_state{};

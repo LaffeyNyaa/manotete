@@ -10,7 +10,7 @@
 #include "manotete/game/ui/lobby_panel.h"
 #include "manotete/game/ui/screen.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::frame;
 using engine::ui::rect;
@@ -120,4 +120,4 @@ void lobby_loading_panel::draw_closed(frame &frame,
         frame, {.x = center.x, .y = top, .w = center.w, .h = line_height}, text,
         theme::body_size, theme::error, text_align::Center);
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

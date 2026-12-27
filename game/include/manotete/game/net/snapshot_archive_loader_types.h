@@ -7,7 +7,7 @@
 
 #include "manotete/engine/platform/archive.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 /// One `data/` member of an admin snapshot archive, borrowing the bytes the
 /// archive read left alive until extraction finishes.
 struct snapshot_member {
@@ -22,6 +22,6 @@ struct snapshot_archive_scan {
     std::vector<snapshot_member> data_files;
     std::string script_id;
 };
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_SNAPSHOT_ARCHIVE_LOADER_TYPES_H

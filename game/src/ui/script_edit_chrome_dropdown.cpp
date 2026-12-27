@@ -13,13 +13,13 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/ui/form.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::color;
 using engine::ui::corners;
 using engine::ui::text_align;
 using engine::ui::widget_state;
-using engine::ui::widget_detail::with_state;
+using engine::ui::with_state;
 
 constexpr float arrow_width = 30.0F;
 } // namespace
@@ -129,9 +129,11 @@ void script_edit_chrome_dropdown::chrome_dropdown_body(
 template <typename options_type>
 void script_edit_chrome_dropdown::chrome_dropdown_impl(
     frame &frame, widget_id id, const rect &box, const options_type &options,
-    std::string_view shown, const dropdown_selection &selection, bool &open,
-    float alpha, const std::function<void(int)> &on_pick, bool enabled,
-    bool centered, const dropdown_insets &insets, rect *panel_area) {
+    std::string_view shown,
+    const script_edit_chrome_dropdown::dropdown_selection &selection,
+    bool &open, float alpha, const std::function<void(int)> &on_pick,
+    bool enabled, bool centered, const dropdown_insets &insets,
+    rect *panel_area) {
     script_edit_chrome_dropdown::chrome_dropdown_body(
         frame, id, box, shown, selection.count, selection.count == 0, open,
         alpha, enabled, centered, insets, panel_area,
@@ -154,14 +156,15 @@ void script_edit_chrome_dropdown::chrome_dropdown_impl(
 template void
 script_edit_chrome_dropdown::chrome_dropdown_impl<std::vector<std::string>>(
     frame &, widget_id, const rect &, const std::vector<std::string> &,
-    std::string_view, const dropdown_selection &, bool &, float,
-    const std::function<void(int)> &, bool, bool, const dropdown_insets &,
-    rect *);
+    std::string_view, const script_edit_chrome_dropdown::dropdown_selection &,
+    bool &, float, const std::function<void(int)> &, bool, bool,
+    const dropdown_insets &, rect *);
 
 template void script_edit_chrome_dropdown::chrome_dropdown_impl<
     std::shared_ptr<const std::vector<std::string>>>(
     frame &, widget_id, const rect &,
     const std::shared_ptr<const std::vector<std::string>> &, std::string_view,
-    const dropdown_selection &, bool &, float, const std::function<void(int)> &,
-    bool, bool, const dropdown_insets &, rect *);
-} // namespace manotete::game::ui::detail
+    const script_edit_chrome_dropdown::dropdown_selection &, bool &, float,
+    const std::function<void(int)> &, bool, bool, const dropdown_insets &,
+    rect *);
+} // namespace manotete::game::ui

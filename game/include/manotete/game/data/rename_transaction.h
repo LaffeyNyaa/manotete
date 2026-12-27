@@ -13,7 +13,7 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/data/script_snapshot.h"
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 /// The transaction every entity rename shares: it re-points and saves the
 /// target, cascades into the scripts when the folder moved, and on any failed
 /// save puts the folder, the entity and every script back where they were.
@@ -100,6 +100,6 @@ class rename_transaction {
         return engine::i18n::key::errRenameFailed;
     }
 };
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data
 
 #endif // MANOTETE_GAME_DATA_RENAME_TRANSACTION_H

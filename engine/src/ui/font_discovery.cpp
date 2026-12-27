@@ -15,7 +15,7 @@
 #include "manotete/engine/platform/env.h"
 #include "manotete/engine/platform/file.h"
 
-namespace manotete::engine::ui::detail {
+namespace manotete::engine::ui {
 namespace {
 /// The font files tried for the body text, best first. Views because a file
 /// name is only ever joined onto a directory.
@@ -323,4 +323,4 @@ std::string font_discovery::find_fallback() {
     FT_Done_FreeType(library);
     return path;
 }
-} // namespace manotete::engine::ui::detail
+} // namespace manotete::engine::ui

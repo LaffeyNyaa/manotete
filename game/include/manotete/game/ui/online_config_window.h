@@ -13,7 +13,7 @@ namespace manotete::game::core {
 class game;
 }
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The online configuration dialog: the provider/model/key form, the cloned
 /// voice button, and the result it writes back into the settings.
 class online_config_window {
@@ -74,6 +74,6 @@ class online_config_window {
         const engine::ui::rect &content, float top, float &model_trailing,
         float opacity, std::string_view screen);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_ONLINE_CONFIG_WINDOW_H

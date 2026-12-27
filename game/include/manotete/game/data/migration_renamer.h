@@ -11,7 +11,7 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/data/store.h"
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 /// Applies the renames one launch migration plans: it claims a collision-free
 /// name per entity, queues the folder moves behind a journal, and repoints
 /// every stored path, reference and snapshot a moved id touched.
@@ -125,6 +125,6 @@ class migration_renamer {
                               const std::vector<id_pair> &characters,
                               const std::vector<id_pair> &maps);
 };
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data
 
 #endif // MANOTETE_GAME_DATA_MIGRATION_RENAMER_H

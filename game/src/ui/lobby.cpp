@@ -9,7 +9,6 @@
 #include "manotete/game/net/session.h"
 #include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/lobby_host.h"
-#include "manotete/game/ui/lobby_internal_types.h"
 #include "manotete/game/ui/lobby_join_panel.h"
 #include "manotete/game/ui/lobby_list.h"
 #include "manotete/game/ui/screen.h"
@@ -22,22 +21,22 @@ using engine::ui::frame;
 
 namespace theme = engine::ui::theme;
 
-join_variant desired_variant(const core::game &game) {
+lobby_join_panel::join_variant desired_variant(const core::game &game) {
     const net::session *current = game.session();
 
     if (current == nullptr) {
-        return join_variant::Form;
+        return lobby_join_panel::join_variant::Form;
     }
 
     switch (current->context().current_stage) {
     case net::stage::Preview:
-        return join_variant::Preview;
+        return lobby_join_panel::join_variant::Preview;
 
     case net::stage::Closed:
-        return join_variant::Failed;
+        return lobby_join_panel::join_variant::Failed;
 
     default:
-        return join_variant::Connecting;
+        return lobby_join_panel::join_variant::Connecting;
     }
 }
 } // namespace
@@ -76,15 +75,17 @@ void ui::lobby_host::draw_join() const {
 
     const int wanted = static_cast<int>(desired_variant(game));
 
-    detail::lobby_join_panel::advance_join_view(game, frame, view, wanted);
+    lobby_join_panel::advance_join_view(game, frame, view, wanted);
 
-    const auto shown = static_cast<join_variant>(view.variant);
+    const auto shown =
+        static_cast<lobby_join_panel::join_variant>(view.variant);
+
     const float opacity = view.fade.alpha();
 
     const bool ready = !dialog_open && !view.leave_pending &&
                        view.variant == wanted && view.fade.current >= 1.0F;
 
-    if (shown == join_variant::Form && !view.refreshed) {
+    if (shown == lobby_join_panel::join_variant::Form && !view.refreshed) {
         view.refreshed = true;
         game.refresh_saved_servers();
     }
@@ -96,15 +97,15 @@ void ui::lobby_host::draw_join() const {
             guard.emplace(frame);
         }
 
-        if (shown == join_variant::Form) {
+        if (shown == lobby_join_panel::join_variant::Form) {
             game.lobby_ui().draw_server_list(opacity, ready);
         } else {
-            detail::lobby_join_panel::draw_joined_panel(game, view, frame,
-                                                        shown, opacity);
+            lobby_join_panel::draw_joined_panel(game, view, frame, shown,
+                                                opacity);
         }
     }
 
-    detail::lobby_join_panel::draw_server_dialogs(game, frame, view);
+    lobby_join_panel::draw_server_dialogs(game, frame, view);
 
     screen_helpers::advance_fade(frame, view.add_modal);
     screen_helpers::advance_fade(frame, view.delete_modal);

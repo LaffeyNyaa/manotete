@@ -30,20 +30,20 @@ using engine::platform::file::file_io;
 bool valid_id(const std::string &id) { return id_usable(id); }
 } // namespace
 
-package_result package_detail::fail(std::string_view key) {
+package_result package_io::fail(std::string_view key) {
     package_result result;
     result.error = std::string(engine::i18n::tr(key));
     return result;
 }
 
-package_result package_detail::fail_named(std::string_view key,
-                                          const std::string &name) {
+package_result package_io::fail_named(std::string_view key,
+                                      const std::string &name) {
     package_result result;
     result.error = engine::i18n::format(key, name.c_str());
     return result;
 }
 
-bool package_detail::ensure_parent(const std::string &file_path) {
+bool package_io::ensure_parent(const std::string &file_path) {
     const fs::path path = file_io::native_path(file_path);
 
     const fs::path parent =
@@ -54,7 +54,7 @@ bool package_detail::ensure_parent(const std::string &file_path) {
     return !error;
 }
 
-std::string package_detail::temporary_path(std::string_view prefix) {
+std::string package_io::temporary_path(std::string_view prefix) {
     return engine::platform::file::join({
         .directory = engine::platform::paths::pref_directory(),
         .name = std::string(prefix) +
@@ -62,14 +62,14 @@ std::string package_detail::temporary_path(std::string_view prefix) {
     });
 }
 
-std::string package_detail::load_package(const std::string &package_path,
-                                         std::vector<archive_entry> &entries,
-                                         json &manifest, package_info &info) {
+std::string package_io::load_package(const std::string &package_path,
+                                     std::vector<archive_entry> &entries,
+                                     json &manifest, package_info &info) {
     std::string local = package_path;
     std::string temporary;
 
     if (engine::platform::file::file_io::is_content_uri(package_path)) {
-        temporary = package_detail::temporary_path(".manotete_uri_read_");
+        temporary = package_io::temporary_path(".manotete_uri_read_");
 
         if (!engine::platform::file::file_io::copy_stream(
                 {.source = package_path, .destination = temporary})) {
@@ -181,7 +181,7 @@ package_ops::probe_package(const std::string &package_path) {
     package_info info;
 
     const std::string error =
-        package_detail::load_package(package_path, entries, manifest, info);
+        package_io::load_package(package_path, entries, manifest, info);
 
     package_probe_result result;
 

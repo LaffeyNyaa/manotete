@@ -15,7 +15,7 @@
 #include "manotete/game/ui/state.h"
 #include "manotete/game/ui/voice_preview.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::button_style;
 using engine::ui::text_style;
@@ -49,9 +49,9 @@ float preset_voice_row::label_share(frame &frame, const rect &pane) {
     return std::clamp((widest + label_gap) / pane.w, 0.0F, label_max_share);
 }
 
-preset_voice_boxes preset_voice_row::measure_boxes(frame &frame,
-                                                   const rect &control,
-                                                   float voice_top) {
+preset_voice_row::preset_voice_boxes
+preset_voice_row::measure_boxes(frame &frame, const rect &control,
+                                float voice_top) {
     const float import_width =
         button_width(frame, engine::i18n::tr(engine::i18n::key::commonImport)) +
         presets_side_button_extra;
@@ -143,11 +143,10 @@ void preset_voice_row::draw_display(frame &frame, const rect &display_box,
     frame.surfaces().draw().pop_clip();
 }
 
-void preset_voice_row::draw_buttons(core::game &game, frame &frame,
-                                    data::preset &item,
-                                    const preset_voice_boxes &boxes,
-                                    const std::string &identity, float alpha,
-                                    bool ready) {
+void preset_voice_row::draw_buttons(
+    core::game &game, frame &frame, data::preset &item,
+    const preset_voice_row::preset_voice_boxes &boxes,
+    const std::string &identity, float alpha, bool ready) {
     core::character_editor_state &editor = game.character_editor();
     voice_preview *preview = game.preset_voice_preview();
 
@@ -210,4 +209,4 @@ std::string preset_voice_row::preview_key(const data::character &entry,
 
     return std::to_string(index) + '\n' + entry.presets.at(index).voice;
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

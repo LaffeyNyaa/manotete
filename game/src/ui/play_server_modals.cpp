@@ -273,8 +273,8 @@ void play_view::draw_kick_modal(core::game &game, frame &frame, bool open) {
         .h = layout.modal.list_height,
     };
 
-    layout.content_width = engine::ui::widget_detail::scroll_content_width(
-        layout.list_box, layout.rows_height);
+    layout.content_width =
+        engine::ui::scroll_content_width(layout.list_box, layout.rows_height);
 
     // The action column never shrinks under the button it holds: a narrow
     // panel pays for it out of the text columns, which elide.

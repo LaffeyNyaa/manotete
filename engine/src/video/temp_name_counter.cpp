@@ -6,7 +6,7 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/engine/platform/paths.h"
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 temp_name_counter &temp_name_counter::instance() {
     static temp_name_counter counter;
     return counter;
@@ -29,4 +29,4 @@ std::string temp_name_counter::make_temp_path() {
 
     return platform::file::join({.directory = directory, .name = name});
 }
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video

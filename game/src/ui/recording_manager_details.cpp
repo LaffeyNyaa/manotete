@@ -17,7 +17,6 @@
 
 namespace manotete::game::ui {
 namespace {
-using detail::recording_details_view;
 using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::widget_key;

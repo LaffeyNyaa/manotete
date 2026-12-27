@@ -103,7 +103,7 @@ std::string online_voice_io::clone_online_voice(
     }
 
     if (config.tts_provider == engine::online::fishaudio_provider_id) {
-        detail::online_voice_reporter::set_error(
+        online_voice_reporter::set_error(
             error, engine::i18n::key::fishAudioVoiceMissing);
 
         return {};
@@ -117,7 +117,7 @@ std::string online_voice_io::clone_online_voice(
                           static_cast<float>(sample.sample_rate);
 
     if (seconds < clone_min_seconds) {
-        detail::online_voice_reporter::set_error(
+        online_voice_reporter::set_error(
             error, engine::i18n::key::voiceCloneShortSample);
 
         return {};
@@ -138,7 +138,7 @@ std::string online_voice_io::clone_online_voice(
 
     if (!config.tts_provider.empty() &&
         config.tts_provider != engine::online::dashscope_provider_id) {
-        detail::online_voice_reporter::set_error(
+        online_voice_reporter::set_error(
             error, engine::i18n::key::voiceProviderUnsupported);
 
         return {};
@@ -198,7 +198,7 @@ std::string online_voice_io::clone_online_voice(
         }
     }
 
-    detail::online_voice_reporter::set_error(
+    online_voice_reporter::set_error(
         error, engine::i18n::key::voiceCloneDeployTimeout);
 
     return {};
@@ -220,7 +220,7 @@ std::string online_voice_io::ensure_online_voice(
 
     if (config.tts_provider == engine::online::fishaudio_provider_id) {
         if (reference_id.empty()) {
-            detail::online_voice_reporter::set_error(
+            online_voice_reporter::set_error(
                 error, engine::i18n::key::fishAudioVoiceMissing);
         }
 

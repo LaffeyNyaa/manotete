@@ -20,7 +20,7 @@
 
 namespace manotete::game::assets {
 struct voice::impl {
-    voice_detail::voice_runtime runtime;
+    voice_runtime runtime;
 };
 
 voice::voice() : impl_(std::make_unique<impl>()) {}
@@ -41,7 +41,7 @@ voice::~voice() {
 }
 
 void voice::start(bool translation, const voice_backend &backend) {
-    voice_detail::voice_runtime &runtime = impl_->runtime;
+    voice_runtime &runtime = impl_->runtime;
 
     std::scoped_lock lock(runtime.mutex);
 
@@ -74,12 +74,12 @@ void voice::start(bool translation, const voice_backend &backend) {
             runtime.local_loading = true;
 
             runtime.loader = std::thread([impl = impl_.get()] {
-                detail::voice_worker_loop::run_loader(impl->runtime);
+                voice_worker_loop::run_loader(impl->runtime);
             });
         }
 
         runtime.worker = std::thread([impl = impl_.get()] {
-            detail::voice_worker_loop::run_worker(impl->runtime);
+            voice_worker_loop::run_worker(impl->runtime);
         });
     } catch (const std::exception &) {
         engine::core::log_warning(engine::i18n::key::logVoiceThreadFailed);
@@ -91,7 +91,7 @@ void voice::start(bool translation, const voice_backend &backend) {
 }
 
 void voice::stop() {
-    voice_detail::voice_runtime &runtime = impl_->runtime;
+    voice_runtime &runtime = impl_->runtime;
 
     runtime.cancelled.store(true);
 
@@ -132,7 +132,7 @@ std::uint32_t voice::enqueue(const voice_submission &submission) {
 
     const bool translate = !submission.target_language.empty();
 
-    voice_detail::voice_runtime &runtime = impl_->runtime;
+    voice_runtime &runtime = impl_->runtime;
 
     std::scoped_lock lock(runtime.mutex);
 
@@ -145,11 +145,11 @@ std::uint32_t voice::enqueue(const voice_submission &submission) {
     }
 
     if (runtime.stopping || runtime.state != voice_state::Ready ||
-        runtime.requests.size() >= voice_detail::request_capacity) {
+        runtime.requests.size() >= request_capacity) {
         return 0;
     }
 
-    voice_detail::voice_request request;
+    voice_request request;
     request.speaker = submission.speaker;
     request.scene = submission.scene;
 
@@ -192,7 +192,7 @@ void voice::prepare(const std::string &speaker_path) {
         return;
     }
 
-    voice_detail::voice_runtime &runtime = impl_->runtime;
+    voice_runtime &runtime = impl_->runtime;
 
     std::scoped_lock lock(runtime.mutex);
 
@@ -210,7 +210,7 @@ void voice::prepare(const std::string &speaker_path) {
 }
 
 std::size_t voice::prepare_pending() const {
-    voice_detail::voice_runtime &runtime = impl_->runtime;
+    voice_runtime &runtime = impl_->runtime;
     std::scoped_lock lock(runtime.mutex);
     return runtime.prepares.size() + (runtime.preparing ? 1U : 0U);
 }
@@ -225,7 +225,7 @@ bool voice::prepared(const std::string &speaker_path) const {
         }
     }
 
-    return detail::voice_worker_loop::holds(impl_->runtime, speaker_path);
+    return voice_worker_loop::holds(impl_->runtime, speaker_path);
 }
 
 std::string voice::failure() const {
@@ -239,7 +239,7 @@ std::size_t voice::failure_count() const {
 }
 
 bool voice::poll(voice_chunk &out) {
-    voice_detail::voice_runtime &runtime = impl_->runtime;
+    voice_runtime &runtime = impl_->runtime;
 
     std::scoped_lock lock(runtime.mutex);
 
@@ -253,7 +253,7 @@ bool voice::poll(voice_chunk &out) {
 }
 
 bool voice::poll_status(voice_status_event &out) {
-    voice_detail::voice_runtime &runtime = impl_->runtime;
+    voice_runtime &runtime = impl_->runtime;
 
     std::scoped_lock lock(runtime.mutex);
 

@@ -10,7 +10,7 @@ namespace manotete::game::data {
 class store;
 } // namespace manotete::game::data
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 /// Imports one entity package: it stages the assets beside the library,
 /// rewrites the entity document to the display name it lands under, and swaps
 /// the staged folder in only once every file is in place.
@@ -41,6 +41,6 @@ class package_importer {
   private:
     struct impl;
 };
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data
 
 #endif // MANOTETE_GAME_DATA_PACKAGE_IMPORTER_H

@@ -6,7 +6,7 @@
 
 #include "manotete/game/net/server_bots.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 /// The ring of utterances one bot is still waiting on, and the single call
 /// timer that wait feeds: an utterance is readable once its stream finished, so
 /// a bot answers only after it actually heard the line, and a wait that carries
@@ -36,6 +36,6 @@ class bot_voice_wait_queue {
     static void push(server_bot &bot, const bot_voice_wait &wait,
                      std::uint64_t cooldown_end);
 };
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_BOT_VOICE_WAIT_QUEUE_H

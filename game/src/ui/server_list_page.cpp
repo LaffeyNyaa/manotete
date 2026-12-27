@@ -21,7 +21,7 @@
 #include "manotete/game/ui/server_rows.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::frame;
 using engine::ui::point;
@@ -271,4 +271,4 @@ void server_list_page::draw_toolbar(core::game &game, const rect &area,
         }
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

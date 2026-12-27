@@ -10,7 +10,7 @@
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::frame;
 } // namespace
@@ -55,4 +55,4 @@ void script_edit_actions::close_modal(core::game &game) {
 
     script_modal_helpers::close_script_dialogs(state);
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

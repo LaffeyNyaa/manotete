@@ -2,16 +2,44 @@
 #define MANOTETE_GAME_UI_LINK_ROW_ROUTING_H
 
 #include <cstddef>
+#include <map>
+#include <utility>
 #include <vector>
 
-#include "manotete/game/ui/map_link_routing_internal_types.h"
 #include "manotete/game/ui/map_links.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The row-aware link routing: cards sharing a visual row are merged into one
 /// row, a request between two rows leaves through the trunk its neighbours
 /// share, and a same-row request stays straight under the cards drawn over it.
 struct link_row_routing {
+    /// One visual row of cards, as the union-find node that merges cards
+    /// sharing a row and carries the merged extent once the sets settle.
+    struct row_state {
+        int parent = 0;
+        float top = 0.0F;
+        float bottom = 0.0F;
+        float centre = 0.0F;
+    };
+
+    /// The rows a layout settled on, plus the row each card ended up on, or
+    /// `-1` for a card no request draws.
+    struct row_layout {
+        std::vector<row_state> rows;
+        std::vector<int> card_rows;
+    };
+
+    /// A pair of rows, ordered from the upper row to the lower one.
+    using row_pair = std::pair<int, int>;
+
+    /// The per-row-pair counters and trunk levels the cross-row routes need.
+    struct pair_stats {
+        std::map<row_pair, int> counts;
+        std::map<row_pair, int> vertical;
+        std::map<std::pair<std::size_t, int>, int> branches;
+        std::map<row_pair, float> trunks;
+    };
+
     /// The root of the set one card's row was merged into, path-compressed so
     /// the whole layout settles in nearly linear time.
     /// @param rows Union-find nodes of the rows being merged.
@@ -68,6 +96,6 @@ struct link_row_routing {
     route_all(const std::vector<link_card> &cards,
               const std::vector<link_request> &requests);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_LINK_ROW_ROUTING_H

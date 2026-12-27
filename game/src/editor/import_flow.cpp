@@ -18,10 +18,8 @@
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/editor/editor.h"
-#include "manotete/game/editor/import_internal.h"
-#include "manotete/game/editor/import_internal_types.h"
 
-namespace manotete::game::editor::detail {
+namespace manotete::game::editor {
 namespace {
 std::string file_name(const std::string &path) {
     const std::size_t slash = path.find_last_of("/\\");
@@ -54,7 +52,8 @@ std::string import_flow::import_target(const std::string &directory,
 
 /// Every kind imported from a file dialog, listed once so target resolution and
 /// owner resolution can never drift apart.
-const import_kind_entry *import_flow::entry_for(core::dialog_kind kind) {
+const import_flow::import_kind_entry *
+import_flow::entry_for(core::dialog_kind kind) {
     static constexpr std::array<import_kind_entry, 7> import_kinds{
         {
             {
@@ -546,4 +545,4 @@ void import_flow::poll() {
     std::unique_ptr<import_job> job = owner_->take_import_job();
     apply_import(*job);
 }
-} // namespace manotete::game::editor::detail
+} // namespace manotete::game::editor

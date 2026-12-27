@@ -9,7 +9,7 @@ namespace manotete::game::net {
 class session;
 } // namespace manotete::game::net
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The centered panel of the lobby loading screen: the title, progress track
 /// and the status lines of the session it shows.
 class lobby_loading_panel {
@@ -28,6 +28,6 @@ class lobby_loading_panel {
     static void draw_closed(engine::ui::frame &frame,
                             const net::session &current);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_LOBBY_LOADING_PANEL_H

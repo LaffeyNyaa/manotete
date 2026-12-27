@@ -31,7 +31,7 @@
 #include "manotete/game/ui/state.h"
 #include "manotete/game/ui/thumbnail_reveal.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::i18n::tr;
 using engine::ui::rect;
@@ -201,10 +201,10 @@ void map_edit_page::draw_header(core::game &game, frame &frame,
     }
 }
 
-canvas_hover map_edit_page::canvas_target(frame &frame,
-                                          const map_layout &layout,
-                                          const canvas_boxes &boxes,
-                                          bool assets_ready) {
+map_edit_page::canvas_hover
+map_edit_page::canvas_target(frame &frame, const map_layout &layout,
+                             const map_edit_page::canvas_boxes &boxes,
+                             bool assets_ready) {
     const bool area = frame.focus().interactive() && !frame.focus().blocked() &&
                       assets_ready &&
                       layout.canvas_hot.contains(frame.pointer().mouse());
@@ -224,7 +224,7 @@ canvas_hover map_edit_page::canvas_target(frame &frame,
 /// @param hover True while the pointer is over the widget.
 void map_edit_page::apply_zoom(frame &frame, core::map_editor_state &editor,
                                const map_layout &layout,
-                               const canvas_hover &hover) {
+                               const map_edit_page::canvas_hover &hover) {
     const float previous_zoom = editor.zoom_shown;
 
     if (hover.area && !editor.context_menu_open &&
@@ -289,7 +289,7 @@ void map_edit_page::apply_zoom(frame &frame, core::map_editor_state &editor,
 /// @param editor Editor state owning the current selection.
 /// @param hover True while the pointer is over the widget.
 void map_edit_page::apply_pan(frame &frame, core::map_editor_state &editor,
-                              const canvas_hover &hover) {
+                              const map_edit_page::canvas_hover &hover) {
     if (hover.pointing && !editor.context_menu_open &&
         frame.pointer().buttons().middle_pressed) {
         editor.panning = true;
@@ -328,7 +328,7 @@ void map_edit_page::open_scene_menu(frame &frame, const map_state &view,
                                     core::map_editor_state &editor,
                                     const map_layout &layout, float unit,
                                     const engine::ui::point &layout_mouse,
-                                    const canvas_hover &hover) {
+                                    const map_edit_page::canvas_hover &hover) {
     if (!hover.pointing || editor.context_menu_open ||
         !frame.pointer().buttons().right_pressed) {
         return;
@@ -361,9 +361,11 @@ void map_edit_page::open_scene_menu(frame &frame, const map_state &view,
 /// @param layout Precomputed boxes and metrics for this frame.
 /// @param unit Text fragment repeated to build the test input.
 /// @param hover True while the pointer is over the widget.
-canvas_pointer map_edit_page::apply_canvas_input(
-    frame &frame, const map_state &view, core::map_editor_state &editor,
-    const map_layout &layout, float unit, const canvas_hover &hover) {
+map_edit_page::canvas_pointer
+map_edit_page::apply_canvas_input(frame &frame, const map_state &view,
+                                  core::map_editor_state &editor,
+                                  const map_layout &layout, float unit,
+                                  const map_edit_page::canvas_hover &hover) {
     map_edit_page::apply_zoom(frame, editor, layout, hover);
     map_edit_page::apply_pan(frame, editor, hover);
 
@@ -442,4 +444,4 @@ void map_edit_page::open_scene_at(core::game &game, frame &frame,
     game.editors_ui().stop_music_preview();
     game.screens().set_screen(core::screen::SceneEdit);
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

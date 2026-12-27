@@ -5,7 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/game/net/protocol.h"
-#include "manotete/game/play/room_history_internal.h"
+#include "manotete/game/play/presentation.h"
 #include "manotete/tests/test_text.h"
 
 namespace {

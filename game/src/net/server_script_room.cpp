@@ -36,7 +36,6 @@
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/script_host.h"
 #include "manotete/game/net/server.h"
-#include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/snapshot_job_runner.h"
 
 namespace manotete::game::net {
@@ -282,10 +281,8 @@ bool server_state::submit_snapshot_job(server_script &entry,
     entry.snapshot_ticks = now;
 
     const bool submitted = owner()->context().hashes->submit({
-        .work =
-            [room, job, result] {
-                detail::snapshot_job_runner::run(room, job, result);
-            },
+        .work = [room, job,
+                 result] { snapshot_job_runner::run(room, job, result); },
         .discard = {},
     });
 
@@ -338,7 +335,6 @@ bool server_state::advance_snapshot_entry(std::uint32_t generation) {
     return true;
 }
 
-namespace server_detail {
 bool script_snapshot_rel_valid(std::string_view rel) {
     if (rel.empty() || rel.find('\\') != std::string_view::npos ||
         rel.find(':') != std::string_view::npos) {
@@ -358,7 +354,6 @@ bool script_snapshot_rel_valid(std::string_view rel) {
            name.find('/') == std::string_view::npos &&
            name.ends_with(snapshot_archive_suffix);
 }
-} // namespace server_detail
 
 void server_state::send_script_result(std::uint32_t peer, script_action action,
                                       script_error reason,
@@ -584,5 +579,5 @@ void server_state::script_uploader_left(std::uint32_t uploader) {
     if (changed) {
         script_refresh_list();
     }
-} // namespace server_detail
+}
 } // namespace manotete::game::net

@@ -7,7 +7,7 @@
 
 #include "manotete/engine/video/mf_media_type_types.h"
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 /// Builds the input and output media types the Media Foundation sink writer
 /// needs for H.264 video and AAC audio.
 class mf_media_type {
@@ -34,6 +34,6 @@ class mf_media_type {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video
 
 #endif // MANOTETE_ENGINE_VIDEO_MF_MEDIA_TYPE_H

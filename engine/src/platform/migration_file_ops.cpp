@@ -6,7 +6,7 @@
 
 #include "manotete/engine/platform/file_io.h"
 
-namespace manotete::engine::platform::detail {
+namespace manotete::engine::platform {
 bool migration_file_ops::rename_entry(const file::path_pair &paths) {
     // SDL's C path API needs NUL-terminated text, and the pair's views only
     // borrow, so the rename copies each side into an owning buffer.
@@ -18,4 +18,4 @@ bool migration_file_ops::rename_entry(const file::path_pair &paths) {
 bool migration_file_ops::path_taken(const std::string &path) {
     return file::file_io::exists(path) || file::file_io::is_directory(path);
 }
-} // namespace manotete::engine::platform::detail
+} // namespace manotete::engine::platform

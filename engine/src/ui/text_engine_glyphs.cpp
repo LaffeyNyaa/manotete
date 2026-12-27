@@ -18,7 +18,7 @@
 #include "manotete/engine/ui/glyph_key.h"
 #include "manotete/engine/ui/text_engine_state.h"
 
-namespace manotete::engine::ui::text_detail {
+namespace manotete::engine::ui {
 namespace {
 /// Symbols the interface can print besides the localized text itself.
 constexpr std::string_view interface_symbols =
@@ -39,7 +39,7 @@ text_engine_state::make_text_engine_state(gpu::renderer &target) {
         .rasterizer = text_rasterizer(fonts),
         .atlas = text_atlas(target),
         .prebaker = text_prebaker(workers, fonts),
-        .bake_cache = detail::font_bake_store::make_cache(*fonts),
+        .bake_cache = font_bake_store::make_cache(*fonts),
         .glyphs = {},
         .glyph_used = {},
         .glyph_clock = 0,
@@ -269,4 +269,4 @@ void text_engine_state::rebuild_atlas() {
         ++state.prebake_total;
     }
 }
-} // namespace manotete::engine::ui::text_detail
+} // namespace manotete::engine::ui

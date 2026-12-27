@@ -18,9 +18,7 @@ struct script_line;
 
 namespace manotete::game::ui {
 struct script_state;
-}
 
-namespace manotete::game::ui::detail {
 using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::text_style;
@@ -28,6 +26,15 @@ using engine::ui::text_style;
 /// The props block of the script editor's left column: the cached dropdown
 /// labels and the rows that draw and edit the selected line.
 struct script_props_column {
+    /// The label and dropdown boxes of one props row.
+    struct props_row {
+        engine::ui::rect label;
+        engine::ui::rect box;
+    };
+
+    /// Top margin of the props block, shared with the column that places it.
+    static constexpr float props_margin_top = 6.0F;
+
     static float left_content_height(core::game &game);
     static int music_selected(core::game &game, const data::script_line *line);
     static int scene_selected(core::game &game);
@@ -70,6 +77,6 @@ struct script_props_column {
     static std::shared_ptr<const std::vector<std::string>>
     cached_speaker_options(script_state &view, core::game &game);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCRIPT_PROPS_COLUMN_H

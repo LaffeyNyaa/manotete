@@ -7,7 +7,6 @@
 #include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_context.h"
-#include "manotete/game/net/server_bots_internal.h"
 
 namespace manotete::game::net {
 /// Copies every context entry the transcript does not hold yet into it, in
@@ -105,7 +104,7 @@ void server_bot_ops::bot_fold_entries(server_bot &bot) {
 
     bot.folded_ordinal = bot.next_ordinal - 1;
 
-    detail::bot_context_trim::trim(bot);
+    bot_context_trim::trim(bot);
 }
 
 void server_bot_ops::bot_cap_unfolded(server_bot &bot) {
@@ -120,7 +119,7 @@ void server_bot_ops::bot_cap_unfolded(server_bot &bot) {
         bot.context.begin() + static_cast<std::ptrdiff_t>(unfolded),
         bot.context.end(), std::size_t{0},
         [](std::size_t total, const bot_context_entry &entry) {
-            return total + detail::bot_context_trim::entry_bytes(entry);
+            return total + bot_context_trim::entry_bytes(entry);
         });
 
     if (bytes <= bot_unfolded_bytes) {

@@ -17,7 +17,7 @@
 #include "manotete/game/play/room.h"
 #include "manotete/game/play/room_driver.h"
 #include "manotete/game/ui/form.h"
-#include "manotete/game/ui/play_script_panel_internal.h"
+#include "manotete/game/ui/play_script_panel.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
@@ -104,7 +104,7 @@ float play_view::draw_script_details_lines(frame &frame,
         {.x = details.x, .y = top, .w = details.w, .h = section_height},
         name_style);
 
-    float next = top + section_height + script_row_gap;
+    float next = top + section_height + play_script_panel::script_row_gap;
 
     if (selected == nullptr) {
         return next;
@@ -125,18 +125,20 @@ float play_view::draw_script_details_lines(frame &frame,
                                  },
                                  counts_style);
 
-    next += engine::ui::row_height + script_row_gap;
+    next += engine::ui::row_height + play_script_panel::script_row_gap;
 
-    const std::string_view status = script_status(*selected, playing);
+    const std::string_view status =
+        play_script_panel::script_status(*selected, playing);
 
     const engine::ui::color status_tint =
         playing.empty() && selected->synced && selected->published
             ? theme::body_text_hover
             : theme::secondary;
 
-    text_style status_style = engine::ui::make_text_style(
-        script_status_size, status_tint.scaled_alpha(opacity), text_align::Left,
-        engine::ui::row_height);
+    text_style status_style =
+        engine::ui::make_text_style(play_script_panel::script_status_size,
+                                    status_tint.scaled_alpha(opacity),
+                                    text_align::Left, engine::ui::row_height);
 
     frame.surfaces().text().draw(frame.surfaces().draw(), status,
                                  {
@@ -147,7 +149,7 @@ float play_view::draw_script_details_lines(frame &frame,
                                  },
                                  status_style);
 
-    return next + engine::ui::row_height + script_pane_gap;
+    return next + engine::ui::row_height + play_script_panel::script_pane_gap;
 }
 
 /// The teleport target dropdown: the scene everybody moves to once the playback
@@ -308,7 +310,7 @@ void play_view::draw_script_details_pane(frame &frame,
         .x = pane_body.x,
         .y = pane_body.y,
         .w = pane_body.w,
-        .h = action_box.y - script_pane_gap - pane_body.y,
+        .h = action_box.y - play_script_panel::script_pane_gap - pane_body.y,
     };
 
     const float details_top =

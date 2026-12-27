@@ -18,10 +18,16 @@
 
 #include "manotete/engine/platform/file.h"
 #include "manotete/engine/platform/paths.h"
-#include "manotete/engine/ui/font_bake_store_internal_types.h"
 
-namespace manotete::engine::ui::detail {
+namespace manotete::engine::ui {
 namespace {
+/// One cache file the prune may remove, with the touch time that decides
+/// whether it survives. Bundled so the sort key cannot drift from its name.
+struct stale_file {
+    std::string name;
+    std::int64_t modified = 0;
+};
+
 constexpr std::string_view bake_file_pattern = "fontbake-*.bin";
 
 /// A file larger than a whole startup bake could ever produce is not ours, and
@@ -196,4 +202,4 @@ font_bake_cache font_bake_store::make_cache(const font_set &fonts) {
         .saver = {},
     };
 }
-} // namespace manotete::engine::ui::detail
+} // namespace manotete::engine::ui

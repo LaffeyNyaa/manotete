@@ -10,7 +10,7 @@
 
 #include "manotete/engine/ui/types.h"
 
-namespace manotete::engine::ui::text_detail {
+namespace manotete::engine::ui {
 class text_engine_state;
 
 inline constexpr int maximum_cache_entries = 1024;
@@ -73,6 +73,6 @@ text_row_position text_row_at(const text_layout &layout, std::string_view text,
 /// end.
 std::size_t text_offset_at(const text_layout &layout, std::string_view text,
                            const text_row_position &position);
-} // namespace manotete::engine::ui::text_detail
+} // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_TEXT_LAYOUT_H

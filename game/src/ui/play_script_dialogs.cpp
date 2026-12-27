@@ -56,8 +56,7 @@ void play_view::draw_script_add_modal(core::game &game, frame &frame,
         return;
     }
 
-    const bool ready =
-        detail::play_script_panel_gate::ready(state.script_add(), open);
+    const bool ready = play_script_panel_gate::ready(state.script_add(), open);
 
     const dialog_window shell{frame,
                               {
@@ -70,7 +69,7 @@ void play_view::draw_script_add_modal(core::game &game, frame &frame,
                               ready};
 
     const rect area = shell.content();
-    detail::script_add_dialog::refresh_library_options(state, *driver);
+    script_add_dialog::refresh_library_options(state, *driver);
 
     const rect dropdown_row{
         .x = area.x,
@@ -79,8 +78,8 @@ void play_view::draw_script_add_modal(core::game &game, frame &frame,
         .h = engine::ui::row_height,
     };
 
-    detail::script_add_dialog::draw_library_row(frame, state, dropdown_row,
-                                                ready, opacity);
+    script_add_dialog::draw_library_row(frame, state, dropdown_row, ready,
+                                        opacity);
 
     const rect footer{
         .x = area.x,
@@ -106,8 +105,8 @@ void play_view::draw_script_add_modal(core::game &game, frame &frame,
         widget_key("play-script-add-confirm"),
         widget_key("play-script-add-cancel"));
 
-    detail::script_add_dialog::apply_add_result(frame, state, *driver, action,
-                                                ready, addable);
+    script_add_dialog::apply_add_result(frame, state, *driver, action, ready,
+                                        addable);
 }
 
 void play_view::draw_script_delete_modal(core::game &game, frame &frame,
@@ -129,7 +128,7 @@ void play_view::draw_script_delete_modal(core::game &game, frame &frame,
     }
 
     const bool ready =
-        detail::play_script_panel_gate::ready(state.script_delete(), open);
+        play_script_panel_gate::ready(state.script_delete(), open);
 
     const dialog_window shell{frame,
                               {

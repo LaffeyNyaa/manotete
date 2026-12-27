@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The list rows and the detail panel repeat the same handful of stamps every
 /// frame, so a finished string waits behind the instant it describes instead of
 /// being formatted again.
@@ -33,6 +33,6 @@ class recording_wall_clock {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_RECORDING_WALL_CLOCK_H

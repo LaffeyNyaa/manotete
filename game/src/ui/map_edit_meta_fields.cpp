@@ -23,7 +23,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::rgb;
 using engine::ui::text_align;
@@ -107,11 +107,10 @@ void map_edit_meta_fields::commit_map_background(core::game &game,
     std::ignore = game.data()->map_save(map_data);
 }
 
-meta_heights map_edit_meta_fields::measure_meta(frame &frame,
-                                                const data::map &map_data,
-                                                std::string_view message,
-                                                const rect &area,
-                                                float muted_height) {
+map_edit_meta_fields::meta_heights
+map_edit_meta_fields::measure_meta(frame &frame, const data::map &map_data,
+                                   std::string_view message, const rect &area,
+                                   float muted_height) {
     // The box wraps `meta_background_lines` lines of the body font, so its
     // height depends on the line height the current font bakes.
     text_style background_style = engine::ui::make_text_style(
@@ -392,4 +391,4 @@ void map_edit_meta_fields::draw_background_block(
         map_edit_meta_fields::commit_map_background(game, view, map_data);
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

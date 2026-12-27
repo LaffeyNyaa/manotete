@@ -8,7 +8,7 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 bar_readouts &bar_readouts::instance() {
     static bar_readouts readouts;
     return readouts;
@@ -61,4 +61,4 @@ const std::string &bar_readouts::readout(const script_state &state,
 
     return instance().text(scene_row, index, total);
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

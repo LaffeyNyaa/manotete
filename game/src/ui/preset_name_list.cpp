@@ -9,13 +9,13 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/ui/character_edit_presets_modal_internal.h"
+#include "manotete/game/ui/character_edit_presets_modal_helpers.h"
 #include "manotete/game/ui/character_edit_presets_shared.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/screen.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::button_style;
 using engine::ui::widget_id;
@@ -53,9 +53,7 @@ rect preset_name_list::draw_buttons(core::game &game, frame &frame,
         entry.preset_add() != nullptr) {
         view.preset_index = entry.presets.size() - 1;
         editor.presets_message.at(0) = '\0';
-
-        character_edit_presets_modal_internal_helpers::reset_preset_editors(
-            frame);
+        character_edit_presets_modal_helpers::reset_preset_editors(frame);
     }
 
     const float delete_width =
@@ -79,9 +77,7 @@ rect preset_name_list::draw_buttons(core::game &game, frame &frame,
         view.preset_index < count) {
         entry.preset_remove(view.preset_index);
         editor.presets_message.at(0) = '\0';
-
-        character_edit_presets_modal_internal_helpers::reset_preset_editors(
-            frame);
+        character_edit_presets_modal_helpers::reset_preset_editors(frame);
     }
 
     return delete_box;
@@ -114,4 +110,4 @@ bool preset_name_list::draw_row(frame &frame, const rect &row,
 
     return paint.pressed;
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

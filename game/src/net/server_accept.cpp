@@ -12,7 +12,6 @@
 #include "manotete/game/net/accept_wait.h"
 #include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/server.h"
-#include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/voice_prep.h"
 
 namespace manotete::game::net {
@@ -209,7 +208,7 @@ bool server_state::accept_ready_peer(std::int32_t spawn, server_peer &peer,
     // cannot perceive it and its entry is not announced to them.
     if (!peer.observer) {
         item_remember_scene(peer);
-        bot_observe_join(server_detail::presence_name(peer.info));
+        bot_observe_join(presence_name(peer.info));
     }
 
     return true;

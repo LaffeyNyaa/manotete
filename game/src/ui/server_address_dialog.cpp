@@ -9,7 +9,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 namespace theme = engine::ui::theme;
 } // namespace
@@ -58,4 +58,4 @@ void server_address_dialog::submit_address(core::game &game, join_state &view) {
         break;
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

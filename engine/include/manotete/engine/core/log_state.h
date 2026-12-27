@@ -6,9 +6,8 @@
 #include <string_view>
 
 #include "manotete/engine/core/log.h"
-#include "manotete/engine/core/log_internal_types.h"
 
-namespace manotete::engine::core::detail {
+namespace manotete::engine::core {
 /// The one sink every record reaches: it routes SDL's own logging, keeps the
 /// open log file and decides when that file is flushed.
 class log_state {
@@ -22,6 +21,17 @@ class log_state {
     log_state &operator=(log_state &&) = delete;
 
     ~log_state();
+
+    /// One record's wall-clock time, split into the fields the log head prints.
+    struct calendar {
+        int year = 1970;
+        int month = 1;
+        int day = 1;
+        int hour = 0;
+        int minute = 0;
+        int second = 0;
+        int millisecond = 0;
+    };
 
     /// @return The current wall-clock time split into calendar fields.
     static calendar now_calendar();
@@ -42,6 +52,6 @@ class log_state {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::core::detail
+} // namespace manotete::engine::core
 
 #endif // MANOTETE_ENGINE_CORE_LOG_STATE_H

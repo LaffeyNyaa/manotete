@@ -11,7 +11,7 @@
 #include "manotete/game/data/naming.h"
 #include "manotete/game/data/script_snapshot.h"
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 namespace {
 bool folded_taken(const std::vector<std::string> &taken,
                   const std::string &folded) {
@@ -120,4 +120,4 @@ bool migration_renamer::rename_script(store &data, script_document &item,
     const script_document &stored = item;
     return data.script_save(stored);
 }
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data

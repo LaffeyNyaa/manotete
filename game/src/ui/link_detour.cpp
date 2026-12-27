@@ -10,7 +10,7 @@
 #include <span>
 #include <vector>
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 constexpr float link_gap = 14.0F;
 
@@ -462,4 +462,4 @@ void link_detour::avoid_cards(link_route &route,
         link_detour::append_anchor(route, end);
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

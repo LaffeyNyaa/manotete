@@ -21,7 +21,7 @@ using engine::ui::text_align;
 using engine::ui::text_style;
 using engine::ui::widget_id;
 using engine::ui::widget_state;
-using engine::ui::widget_detail::with_state;
+using engine::ui::with_state;
 
 namespace theme = engine::ui::theme;
 

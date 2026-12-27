@@ -5,7 +5,7 @@
 #include "manotete/engine/core/background_task_set.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 engine::core::background_task_set &
 script_edit_voice_decoders::of(script_state &state) {
     if (state.voice_decoders == nullptr) {
@@ -15,4 +15,4 @@ script_edit_voice_decoders::of(script_state &state) {
 
     return *state.voice_decoders;
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

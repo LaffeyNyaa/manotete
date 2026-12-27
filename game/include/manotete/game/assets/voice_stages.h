@@ -8,7 +8,7 @@
 #include "manotete/engine/media/audio_normalize.h"
 #include "manotete/game/assets/voice_pipeline.h"
 
-namespace manotete::game::assets::voice_detail {
+namespace manotete::game::assets {
 /// The stages one utterance passes through, each reporting into the runtime
 /// the voice class owns.
 class voice_stages {
@@ -53,6 +53,6 @@ class voice_stages {
                      engine::media::voice_loudness_lock &loudness,
                      const std::string &speech, const std::string &voice_id);
 };
-} // namespace manotete::game::assets::voice_detail
+} // namespace manotete::game::assets
 
 #endif // MANOTETE_GAME_ASSETS_VOICE_STAGES_H

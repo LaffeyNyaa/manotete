@@ -18,13 +18,13 @@ row_paint list_row_helpers::list_row(frame &frame, const widget_id &id,
     const float blend =
         frame.buttons().approach_select(widget, look.selected && look.enabled);
 
-    const engine::ui::widget_detail::state_shares shares{
+    const engine::ui::state_shares shares{
         .hover = widget.hover,
         .select = blend,
         .press = widget.press,
     };
 
-    const engine::ui::color face = engine::ui::widget_detail::face_color(
+    const engine::ui::color face = engine::ui::face_color(
         {
             .rest = theme::control,
             .hover = theme::control_hover,
@@ -33,7 +33,7 @@ row_paint list_row_helpers::list_row(frame &frame, const widget_id &id,
         },
         shares);
 
-    const engine::ui::color line = engine::ui::widget_detail::face_color(
+    const engine::ui::color line = engine::ui::face_color(
         {
             .rest = theme::border,
             .hover = theme::border_hover,

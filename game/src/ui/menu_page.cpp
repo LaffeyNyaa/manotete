@@ -22,7 +22,6 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/github_icon_embedded.h"
 #include "manotete/game/ui/lobby_host.h"
-#include "manotete/game/ui/menu_internal_types.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
@@ -62,11 +61,10 @@ constexpr std::string_view repository_url =
     "https://github.com/LaffeyNyaa/manotete";
 } // namespace
 
-namespace detail {
 /// @param height Height in logical pixels.
 /// @return Computed value in the units of the surrounding layout.
 float menu_page::version_top(float height) {
-    return height - menu_column_margin - menu_version_height;
+    return height - column_margin - version_height;
 }
 
 void menu_page::enter_settings(core::game &game) {
@@ -122,8 +120,7 @@ void menu_page::draw_column(core::game &game, engine::ui::widget_id id,
     const float offset =
         frame.scrolling().scroll_area(id, view, content_height);
 
-    const float width =
-        engine::ui::widget_detail::scroll_content_width(view, content_height);
+    const float width = engine::ui::scroll_content_width(view, content_height);
 
     float row_offset = 0.0F;
 
@@ -178,7 +175,7 @@ void menu_page::draw_repository_link(core::game &game, std::string_view version,
     frame &frame = game.ui()->frame();
 
     const float right =
-        static_cast<float>(frame.metrics().dp_width()) - menu_column_margin;
+        static_cast<float>(frame.metrics().dp_width()) - column_margin;
 
     const float version_top =
         menu_page::version_top(static_cast<float>(frame.metrics().dp_height()));
@@ -186,7 +183,7 @@ void menu_page::draw_repository_link(core::game &game, std::string_view version,
     const rect box{
         .x = right - frame.surfaces().text().measure(version, style) -
              icon_gap - icon_size,
-        .y = version_top + ((menu_version_height - icon_size) * 0.5F),
+        .y = version_top + ((version_height - icon_size) * 0.5F),
         .w = icon_size,
         .h = icon_size,
     };
@@ -217,5 +214,4 @@ void menu_page::draw_repository_link(core::game &game, std::string_view version,
                                   SDL_GetError());
     }
 }
-} // namespace detail
 } // namespace manotete::game::ui

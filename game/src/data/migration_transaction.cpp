@@ -8,7 +8,7 @@
 
 #include "manotete/engine/platform/file.h"
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 migration_transaction::migration_transaction(store &data)
     : characters_(data.characters()), maps_(data.maps()),
       scripts_(data.scripts()) {}
@@ -75,4 +75,4 @@ void migration_transaction::rollback_folders() {
 
     items_.clear();
 }
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data

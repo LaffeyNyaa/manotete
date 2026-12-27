@@ -8,19 +8,45 @@
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/theme.h"
 #include "manotete/game/core/game.h"
-#include "manotete/game/ui/script_edit_bars_internal_types.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::text_style;
-using script_edit::bar_row_layout;
-using script_edit::top_bar_geometry;
-using script_edit::top_bar_layout;
 
 /// Measurement and drawing of the script editor's operation bars and top bar,
 /// so the host only decides when either bar is painted.
 struct script_bar_controls {
+    /// Pure horizontal measurements of one script edit bar row.
+    struct bar_row_layout {
+        float nav_width = 0.0F;
+        float readout_width = 0.0F;
+        float x = 0.0F;
+        std::array<float, 6> op_widths{};
+    };
+
+    /// Pure horizontal measurements of the top bar buttons and saved readout.
+    struct top_bar_layout {
+        float saved_width = 0.0F;
+        float saved_left = 0.0F;
+        float preview_width = 0.0F;
+        float stop_width = 0.0F;
+        float buttons_left = 0.0F;
+        bool export_supported = false;
+        bool preview = false;
+        bool export_ready = false;
+        bool preview_scene_ready = false;
+        bool preview_script_ready = false;
+    };
+
+    /// The three horizontal anchors the top bar layout measures against,
+    /// bundled so adjacent floats cannot trade places at a call site.
+    struct top_bar_geometry {
+        float right_edge;
+        float saved_width;
+        float width;
+    };
+
     static bar_row_layout measure_bar_row(const frame &frame,
                                           const text_style &readout_style,
                                           std::string_view readout);
@@ -51,6 +77,6 @@ struct script_bar_controls {
                              script_state &state, float alpha, float y,
                              bool scene_row);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCRIPT_BAR_CONTROLS_H

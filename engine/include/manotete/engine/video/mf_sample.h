@@ -9,7 +9,7 @@
 
 #include "manotete/engine/video/mf_sample_types.h"
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 /// One locked Media Foundation buffer and the timed sample written from it.
 class mf_sample {
   public:
@@ -39,6 +39,6 @@ class mf_sample {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video
 
 #endif // MANOTETE_ENGINE_VIDEO_MF_SAMPLE_H

@@ -20,23 +20,6 @@
 #include "manotete/inference/api.h"
 
 namespace manotete::engine::inference {
-namespace {
-using detail::cancel_trampoline;
-using detail::create_translation_fn;
-using detail::destroy_fn;
-using detail::free_fn;
-using detail::inference_gpu_layers;
-using detail::inference_module;
-using detail::inference_translation;
-using detail::load_translation_fn;
-using detail::log_trampoline;
-using detail::module_abi;
-using detail::set_log_fn;
-using detail::term_blob;
-using detail::translate_fn;
-using detail::unload_translation_fn;
-} // namespace
-
 struct bridge::impl {
     /// Resolves one export of the loaded module and reinterprets it as the
     /// C ABI function type the caller asked for.
@@ -150,14 +133,14 @@ bridge::translation_only(const std::function<bool()> &cancelled) {
     }
 
     if (state->set_log != nullptr) {
-        state->set_log(log_trampoline, nullptr);
+        state->set_log(module_abi::log_trampoline, nullptr);
     }
 
     std::function<bool()> gate = cancelled;
 
     state->handle = state->create_translation(
         state->translation_path.c_str(), inference_gpu_layers,
-        cancel_trampoline, module_abi::cancel_userdata(gate));
+        module_abi::cancel_trampoline, module_abi::cancel_userdata(gate));
 
     if (state->handle == nullptr) {
         throw std::runtime_error("failed to create a translation session");
@@ -187,7 +170,7 @@ bool bridge::load_translation(const std::function<bool()> &cancelled) {
 
     api.translation_loaded = api.load_translation(
         api.handle, api.translation_path.c_str(), inference_gpu_layers,
-        cancel_trampoline, module_abi::cancel_userdata(gate));
+        module_abi::cancel_trampoline, module_abi::cancel_userdata(gate));
 
     return api.translation_loaded;
 }
@@ -226,7 +209,8 @@ bool bridge::translate(const std::string &text,
     std::function<bool()> gate = cancelled;
 
     if (!api.translate(api.handle, text.c_str(), target_language.c_str(),
-                       abi_terms.data(), abi_terms.size(), cancel_trampoline,
+                       abi_terms.data(), abi_terms.size(),
+                       module_abi::cancel_trampoline,
                        module_abi::cancel_userdata(gate), &result)) {
         return false;
     }

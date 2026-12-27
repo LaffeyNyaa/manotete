@@ -7,7 +7,6 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/editor/import_conversion.h"
-#include "manotete/game/editor/import_internal.h"
 
 namespace manotete::game::editor {
 std::string random_music_id() {
@@ -24,7 +23,7 @@ std::string random_music_id() {
 
 void import_job::run_import_job() {
     try {
-        detail::import_conversion::run(*this);
+        import_conversion::run(*this);
     } catch (const std::exception &) {
         ok = false;
         failure = engine::i18n::key::errImportFailed;

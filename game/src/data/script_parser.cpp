@@ -19,7 +19,7 @@
 #include "manotete/game/data/script_snapshot.h"
 #include "manotete/game/data/storage_json.h"
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 namespace {
 using json = nlohmann::ordered_json;
 using fields = json_field_reader;
@@ -48,7 +48,7 @@ struct script_parser::impl {
 bool script_parser::parse_script(store &data, const std::string &directory,
                                  std::string_view name) {
     const std::optional<json> document =
-        storage_detail::read_document(directory, "script.json");
+        storage_json::read_document(directory, "script.json");
 
     if (!document) {
         return false;
@@ -168,4 +168,4 @@ void script_parser::impl::parse_script_scene(const json &scene_item,
         parse_script_line(line_item, script_data, entry, scene_index);
     }
 }
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data

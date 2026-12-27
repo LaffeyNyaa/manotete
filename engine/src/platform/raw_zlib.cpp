@@ -9,7 +9,7 @@
 
 #include <zlib.h>
 
-namespace manotete::engine::platform::archive::detail {
+namespace manotete::engine::platform::archive {
 namespace {
 constexpr std::size_t raw_chunk = 16384;
 
@@ -107,4 +107,4 @@ std::span<const std::uint8_t> raw_zlib::produced(std::size_t count) const {
 bool raw_zlib::wants_more_input() const {
     return impl_->stream.avail_in == 0 && impl_->stream.avail_out > 0;
 }
-} // namespace manotete::engine::platform::archive::detail
+} // namespace manotete::engine::platform::archive

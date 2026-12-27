@@ -5,21 +5,21 @@
 #include <utility>
 #include <vector>
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 voice_completion_queue &voice_completion_queue::instance() {
     static voice_completion_queue queue;
     return queue;
 }
 
 void voice_completion_queue::post(
-    online_config_fields::voices_detail::voice_completion completion) {
+    online_config_fields::voice_completion completion) {
     const std::scoped_lock lock(mutex);
     completions.push_back(std::move(completion));
 }
 
-std::vector<online_config_fields::voices_detail::voice_completion>
+std::vector<online_config_fields::voice_completion>
 voice_completion_queue::take(std::string_view screen) {
-    std::vector<online_config_fields::voices_detail::voice_completion> taken;
+    std::vector<online_config_fields::voice_completion> taken;
 
     const std::scoped_lock lock(mutex);
 
@@ -36,4 +36,4 @@ voice_completion_queue::take(std::string_view screen) {
 
     return taken;
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

@@ -12,7 +12,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-using detail::scene_edit_page;
 using engine::i18n::tr;
 using engine::ui::frame;
 using engine::ui::rect;

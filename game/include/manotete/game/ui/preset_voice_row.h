@@ -9,9 +9,8 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
-#include "manotete/game/ui/character_edit_presets_modal_detail_internal_types.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
@@ -19,6 +18,17 @@ using engine::ui::rect;
 /// the three buttons and the file name they share the row with, and the key
 /// that ties a running preview to the preset it belongs to.
 struct preset_voice_row {
+    /// The four controls of the voice row plus the block height they need: the
+    /// three buttons keep their measured widths right-aligned and the file name
+    /// takes the rest, dropping the buttons to a second row when one is narrow.
+    struct preset_voice_boxes {
+        engine::ui::rect play;
+        engine::ui::rect import;
+        engine::ui::rect remove;
+        engine::ui::rect display;
+        float block_height = 0.0F;
+    };
+
     /// The share the detail rows give their label, measured from the widest of
     /// their labels so the name and voice controls line up while the voice row
     /// still leaves room for its buttons.
@@ -70,6 +80,6 @@ struct preset_voice_row {
     static std::string preview_key(const data::character &entry,
                                    std::size_t index);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_PRESET_VOICE_ROW_H

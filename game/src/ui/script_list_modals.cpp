@@ -16,7 +16,6 @@
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_editor_host.h"
-#include "manotete/game/ui/script_list_modals_internal_types.h"
 #include "manotete/game/ui/script_name_dialog.h"
 #include "manotete/game/ui/state.h"
 
@@ -38,20 +37,20 @@ void script_editor_host::draw_create(frame &frame, script_state &state,
 
     const std::vector<data::map> &maps = game.data()->maps();
 
-    const std::string error =
-        maps.empty() ? detail::script_name_dialog::localized_message(
-                           engine::i18n::key::hintCreateMapFirst)
-                     : state.create_error;
+    const std::string error = maps.empty()
+                                  ? script_name_dialog::localized_message(
+                                        engine::i18n::key::hintCreateMapFirst)
+                                  : state.create_error;
 
     const float alpha = engine::ui::modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0F;
 
-    const float height = detail::script_name_dialog::height(
+    const float height = script_name_dialog::height(
         {.has_error = !error.empty(), .has_map_row = true});
 
     const dialog_window shell{
         frame,
-        {.width = script_list::script_dialog_width, .height = height},
+        {.width = script_name_dialog::script_dialog_width, .height = height},
         engine::i18n::tr(engine::i18n::key::scriptCreateTitle),
         alpha,
         ready};
@@ -60,11 +59,11 @@ void script_editor_host::draw_create(frame &frame, script_state &state,
     engine::ui::text_input_result name_result;
     float error_top = 0.0F;
 
-    detail::script_name_dialog::draw_rows(game, frame, state, content, alpha,
-                                          ready, name_result, error_top);
+    script_name_dialog::draw_rows(game, frame, state, content, alpha, ready,
+                                  name_result, error_top);
 
-    detail::script_name_dialog::draw_name_error(frame, error, content.x,
-                                                error_top, content.w, alpha);
+    script_name_dialog::draw_name_error(frame, error, content.x, error_top,
+                                        content.w, alpha);
 
     const dialog_action action = form_helpers::dialog_footer(
         frame, shell.footer_box(),
@@ -79,9 +78,9 @@ void script_editor_host::draw_create(frame &frame, script_state &state,
         },
         widget_key("map-dialog-confirm"), widget_key("map-dialog-cancel"));
 
-    detail::script_name_dialog::apply_create_result(
-        frame, game, state, action, ready, name_result.submitted,
-        !maps.empty());
+    script_name_dialog::apply_create_result(frame, game, state, action, ready,
+                                            name_result.submitted,
+                                            !maps.empty());
 }
 } // namespace manotete::game::ui
 
@@ -155,12 +154,12 @@ void script_editor_host::draw_rename(frame &frame, script_state &state,
     const float alpha = engine::ui::modal_alpha(opacity);
     const bool ready = interactive && alpha >= 1.0F;
 
-    const float height = detail::script_name_dialog::height(
+    const float height = script_name_dialog::height(
         {.has_error = !state.rename_error.empty(), .has_map_row = false});
 
     const dialog_window shell{
         frame,
-        {.width = script_list::script_dialog_width, .height = height},
+        {.width = script_name_dialog::script_dialog_width, .height = height},
         engine::i18n::tr(engine::i18n::key::scriptRenameTitle),
         alpha,
         ready};
@@ -188,9 +187,9 @@ void script_editor_host::draw_rename(frame &frame, script_state &state,
         state.rename_error.clear();
     }
 
-    detail::script_name_dialog::draw_name_error(
+    script_name_dialog::draw_name_error(
         frame, state.rename_error, content.x,
-        name_row.control.bottom() + script_list::script_dialog_field_gap,
+        name_row.control.bottom() + script_name_dialog::script_dialog_field_gap,
         content.w, alpha);
 
     const rect footer = shell.footer_box();
@@ -220,7 +219,7 @@ void script_editor_host::draw_rename(frame &frame, script_state &state,
     if (action == dialog_action::Cancel) {
         state.rename_modal.sync(false);
     } else if (action == dialog_action::Confirm) {
-        detail::script_name_dialog::confirm_rename(game, state);
+        script_name_dialog::confirm_rename(game, state);
     }
 }
 } // namespace manotete::game::ui

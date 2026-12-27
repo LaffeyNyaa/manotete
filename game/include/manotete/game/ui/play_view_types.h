@@ -295,4 +295,4 @@ struct history_layout_view {
 };
 } // namespace manotete::game::ui
 
-#endif
+#endif // MANOTETE_GAME_UI_PLAY_VIEW_TYPES_H

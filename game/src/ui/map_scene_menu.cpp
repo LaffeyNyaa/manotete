@@ -7,7 +7,7 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/editor/editor.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 bool map_scene_menu::item(frame &frame, widget_id id, const rect &area,
                           std::string_view text, float opacity) {
     engine::ui::button_style style;
@@ -54,4 +54,4 @@ void map_scene_menu::open_scene_delete(core::game &game,
 
     editor.context_menu_open = false;
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

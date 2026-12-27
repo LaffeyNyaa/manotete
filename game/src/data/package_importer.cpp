@@ -24,7 +24,7 @@
 #include "manotete/game/data/package.h"
 #include "manotete/game/data/package_shared.h"
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 struct package_importer::impl {
     using json = nlohmann::ordered_json;
 
@@ -136,7 +136,7 @@ void package_importer::impl::remove_silently(const std::string &path) {
 
 bool package_importer::impl::write_bytes(const std::string &path,
                                          engine::core::const_byte_span bytes) {
-    if (!package_detail::ensure_parent(path)) {
+    if (!package_io::ensure_parent(path)) {
         return false;
     }
 
@@ -175,16 +175,16 @@ bool package_importer::impl::entries_in_plan(
     return std::ranges::all_of(
         entries, [&originals](const engine::platform::archive::entry &entry) {
             if (entry.name.empty() || entry.name.back() == '/' ||
-                entry.name == package_detail::manifest_name) {
+                entry.name == package_io::manifest_name) {
                 return true;
             }
 
-            if (!entry.name.starts_with(package_detail::asset_prefix)) {
+            if (!entry.name.starts_with(package_io::asset_prefix)) {
                 return false;
             }
 
             const std::string relative =
-                entry.name.substr(package_detail::asset_prefix.size());
+                entry.name.substr(package_io::asset_prefix.size());
 
             return std::ranges::find(originals, relative) != originals.end();
         });
@@ -254,7 +254,7 @@ std::optional<package_result> package_importer::impl::validate_import_target(
                                 : data.character_name_taken(info.id, info.id);
 
     if (name_clash) {
-        return package_detail::fail_named(
+        return package_io::fail_named(
             expected == package_kind::Map
                 ? engine::i18n::key::errNameDuplicateMap
                 : engine::i18n::key::errNameDuplicateCharacter,
@@ -262,7 +262,7 @@ std::optional<package_result> package_importer::impl::validate_import_target(
     }
 
     if (entity_present(data, expected, info.id) && !overwrite) {
-        return package_detail::fail(engine::i18n::key::packageErrorConflict);
+        return package_io::fail(engine::i18n::key::packageErrorConflict);
     }
 
     return std::nullopt;
@@ -325,7 +325,7 @@ bool package_importer::impl::rewrite_field(json &container,
     // outside the library or names a file the package does not carry; letting
     // it through would publish whatever the path resolves to on this machine.
     if (!rewritten.empty() &&
-        !package_detail::is_entity_asset(rewritten, std::string(prefixes.to))) {
+        !package_io::is_entity_asset(rewritten, std::string(prefixes.to))) {
         return false;
     }
 
@@ -398,7 +398,7 @@ bool package_importer::impl::stage_asset_plan(
     for (const json &item : assets_json) {
         const std::string relative = item.get<std::string>();
 
-        if (!package_detail::is_entity_asset(relative, plan.from_root)) {
+        if (!package_io::is_entity_asset(relative, plan.from_root)) {
             return false;
         }
 
@@ -408,7 +408,7 @@ bool package_importer::impl::stage_asset_plan(
         }
 
         const std::string entry_name =
-            std::string(package_detail::asset_prefix) + relative;
+            std::string(package_io::asset_prefix) + relative;
 
         const auto asset = std::ranges::find_if(
             entries, [&entry_name](const engine::platform::archive::entry &e) {
@@ -481,7 +481,7 @@ package_result package_importer::import_entity(
     package_info info;
 
     const std::string error =
-        package_detail::load_package(package_path, entries, manifest, info);
+        package_io::load_package(package_path, entries, manifest, info);
 
     if (!error.empty()) {
         package_result result;
@@ -490,7 +490,7 @@ package_result package_importer::import_entity(
     }
 
     if (info.kind != expected) {
-        return package_detail::fail(engine::i18n::key::packageErrorType);
+        return package_io::fail(engine::i18n::key::packageErrorType);
     }
 
     const std::string from_root =
@@ -511,16 +511,16 @@ package_result package_importer::import_entity(
     const path_prefix_pair prefixes{.from = from_root, .to = to_root};
 
     if (!impl::stage_asset_plan(entries, assets_json, plan)) {
-        return package_detail::fail(engine::i18n::key::packageErrorAsset);
+        return package_io::fail(engine::i18n::key::packageErrorAsset);
     }
 
     if (std::ranges::find(plan.originals, entity_relative) ==
         plan.originals.end()) {
-        return package_detail::fail(engine::i18n::key::packageErrorFormat);
+        return package_io::fail(engine::i18n::key::packageErrorFormat);
     }
 
     if (!impl::entries_in_plan(entries, plan.originals)) {
-        return package_detail::fail(engine::i18n::key::packageErrorFormat);
+        return package_io::fail(engine::i18n::key::packageErrorFormat);
     }
 
     std::vector<std::vector<std::uint8_t>> written;
@@ -532,7 +532,7 @@ package_result package_importer::import_entity(
                 .entity_file = std::string{target.entity_file},
             },
             written)) {
-        return package_detail::fail(engine::i18n::key::packageErrorFormat);
+        return package_io::fail(engine::i18n::key::packageErrorFormat);
     }
 
     if (std::optional<package_result> refused =
@@ -548,7 +548,7 @@ package_result package_importer::import_entity(
     impl::remove_silently(dirs.temporary_root);
 
     if (!committed) {
-        return package_detail::fail(engine::i18n::key::packageErrorImport);
+        return package_io::fail(engine::i18n::key::packageErrorImport);
     }
 
     imported_id = info.id;
@@ -557,4 +557,4 @@ package_result package_importer::import_entity(
     result.ok = true;
     return result;
 }
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data

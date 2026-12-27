@@ -48,28 +48,25 @@ class audio_mixer {
     void set_rule(voice_rule rule);
     void set_listener(const voice_listener &listener);
 
-    void append_voice(const audio_detail::voice_identity &identity,
-                      const clip &chunk, const voice_pose &source, bool last,
-                      const void *owner);
+    void append_voice(const voice_identity &identity, const clip &chunk,
+                      const voice_pose &source, bool last, const void *owner);
 
     void append_dry_voice(const clip &chunk, const void *owner);
     void stop_voices(const void *owner);
 
-    [[nodiscard]] const std::deque<audio_detail::voice_channel> &
-    voice_channels() const;
+    [[nodiscard]] const std::deque<voice_channel> &voice_channels() const;
+
+    /// Signature is pinned by SDL_AudioStreamCallback: the adjacent int pair is
+    /// part of the C ABI, so bundling it would break the registration.
+    static void SDLCALL
+    mix_audio(void *userdata, SDL_AudioStream *stream,
+              // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
+              int additional_amount, int total_amount);
 
   private:
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
-namespace audio_detail {
-/// Signature is pinned by SDL_AudioStreamCallback: the adjacent int pair is
-/// part of the C ABI, so bundling it would break the registration.
-void SDLCALL mix_audio(void *userdata, SDL_AudioStream *stream,
-                       // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
-                       int additional_amount, int total_amount);
-} // namespace audio_detail
 } // namespace manotete::engine::media
 
 #endif // MANOTETE_ENGINE_MEDIA_AUDIO_MIXER_H

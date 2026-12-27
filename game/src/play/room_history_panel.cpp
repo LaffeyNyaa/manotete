@@ -8,7 +8,7 @@
 
 #include "manotete/game/net/protocol.h"
 
-namespace manotete::game::play::detail {
+namespace manotete::game::play {
 namespace {
 /// Memory-only cap on the local history panel: it trims only the oldest
 /// lines and is never synced whole, so it may run wider than what the server
@@ -53,4 +53,4 @@ void room_history_panel::push_history_entry(room &target, history_line entry) {
 
     room_history_panel::bump_history_revision(target);
 }
-} // namespace manotete::game::play::detail
+} // namespace manotete::game::play

@@ -70,7 +70,7 @@ void script_editor_host::draw_script_dialogue(engine::ui::frame &frame,
     style.name_height = 34.0F;
     style.text_size = engine::ui::theme::section_size;
     style.text_line_height = 30.0F;
-    style.scroll_gutter = engine::ui::widget_detail::scroll_gutter;
+    style.scroll_gutter = engine::ui::scroll_gutter;
     style.fill = engine::ui::theme::dialog.with_alpha(0xEE);
     style.border = engine::ui::theme::border_strong;
     style.speaker_tint = character_tint(speaker);

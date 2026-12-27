@@ -19,7 +19,7 @@
 #include "manotete/game/ui/state.h"
 #include "manotete/game/video/timeline.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 constexpr float preview_auto_delay =
     static_cast<float>(video::export_line_delay_seconds);
@@ -31,7 +31,7 @@ int pacing_frames(double seconds, int frame_rate) {
 
 bool script_edit_stage_flow::flat_line_location(
     const data::script_document &script, std::size_t index,
-    script_edit::flat_place &place) {
+    script_edit_stage_flow::flat_place &place) {
     for (std::size_t current = 0; current < script.scenes.size(); ++current) {
         const std::size_t count = script.scenes.at(current).lines.size();
 
@@ -60,9 +60,9 @@ script_edit_stage_flow::line_at(const data::script_document &script,
 
 void script_edit_stage_flow::sync_preview_target(
     const data::script_document &script, const script_state &state,
-    bool preview, script_edit::stage_target &target) {
+    bool preview, script_edit_stage_flow::stage_target &target) {
     if (preview && state.preview_line < state.preview_end) {
-        script_edit::flat_place place;
+        script_edit_stage_flow::flat_place place;
 
         if (script_edit_stage_flow::flat_line_location(
                 script, state.preview_line, place)) {
@@ -83,7 +83,8 @@ void script_edit_stage_flow::sync_preview_target(
 }
 
 void script_edit_stage_flow::begin_stage_fade_if_changed(
-    script_state &state, bool preview, const script_edit::stage_target &target,
+    script_state &state, bool preview,
+    const script_edit_stage_flow::stage_target &target,
     std::string_view background) {
     if (state.stage_fade.phase != stage_fade_phase::None) {
         return;
@@ -184,7 +185,8 @@ void script_edit_stage_flow::advance_stage_fade(script_state &state, float dt) {
 }
 
 void script_edit_stage_flow::commit_shown_stage(
-    script_state &state, bool preview, const script_edit::stage_target &target,
+    script_state &state, bool preview,
+    const script_edit_stage_flow::stage_target &target,
     std::string_view background) {
     if (preview) {
         state.preview_shown_scene = target.scene;
@@ -200,7 +202,7 @@ void script_edit_stage_flow::commit_shown_stage(
 
 void script_edit_stage_flow::reset_dialogue_scroll(
     frame &frame, script_state &state, bool fade_active,
-    const script_edit::stage_target &target) {
+    const script_edit_stage_flow::stage_target &target) {
     if (fade_active) {
         return;
     }
@@ -218,7 +220,7 @@ void script_edit_stage_flow::reset_dialogue_scroll(
 }
 
 void script_edit_stage_flow::advance_preview_typing(
-    script_state &state, const script_edit::stage_target &target) {
+    script_state &state, const script_edit_stage_flow::stage_target &target) {
     if (!state.export_mode) {
         return;
     }
@@ -242,7 +244,7 @@ void script_edit_stage_flow::advance_preview_typing(
 
 void script_edit_stage_flow::run_preview_flow(
     core::game &game, frame &frame, script_state &state, const data::map *map,
-    const script_edit::stage_target &target) {
+    const script_edit_stage_flow::stage_target &target) {
     if (state.preview_line < state.preview_end &&
         state.played_token != state.preview_line) {
         state.played_token = state.preview_line;
@@ -287,4 +289,4 @@ void script_edit_stage_flow::run_preview_flow(
         game.script_ui().advance_script_preview();
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

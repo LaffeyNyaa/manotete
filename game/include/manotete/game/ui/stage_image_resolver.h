@@ -4,7 +4,7 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/game/ui/play_view.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// Fills one stage image from the texture it resolved to, so the editors and
 /// the played stage size a sprite from its real pixel dimensions.
 struct stage_image_resolver {
@@ -14,6 +14,6 @@ struct stage_image_resolver {
     static bool resolve(engine::gpu::renderer &gpu,
                         engine::gpu::texture_id texture, stage_image &image);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_STAGE_IMAGE_RESOLVER_H

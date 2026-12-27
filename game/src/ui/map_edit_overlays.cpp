@@ -30,7 +30,6 @@
 
 namespace manotete::game::ui {
 namespace {
-using detail::map_scene_menu;
 using engine::i18n::tr;
 using engine::ui::color;
 using engine::ui::corners;
@@ -80,11 +79,11 @@ void map_edit_actions_helpers::draw_floor_dropdown(
     // The pressed stroke joins the toolkit's border_press step: the old copy
     // kept the hover line under a press, which left the trigger with no press
     // rung at all once both shares reached their ends.
-    const color face = engine::ui::widget_detail::with_state(
-        floor_face, engine::ui::theme::control_hover, floor_face_press,
-        state.hover, state.press);
+    const color face =
+        engine::ui::with_state(floor_face, engine::ui::theme::control_hover,
+                               floor_face_press, state.hover, state.press);
 
-    const color line = engine::ui::widget_detail::with_state(
+    const color line = engine::ui::with_state(
         engine::ui::theme::border_strong, engine::ui::theme::border_hover,
         engine::ui::theme::border_press, state.hover, state.press);
 

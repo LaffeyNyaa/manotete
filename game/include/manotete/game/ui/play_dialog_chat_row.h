@@ -12,7 +12,7 @@ namespace manotete::game::play {
 struct room;
 }
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
@@ -49,6 +49,6 @@ class play_dialog_chat_row {
     static void draw_voice_notice(const play::room &room, frame &frame,
                                   const rect &content, float &text_bottom);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_PLAY_DIALOG_CHAT_ROW_H

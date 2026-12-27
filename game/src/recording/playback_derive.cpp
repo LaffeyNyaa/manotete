@@ -22,8 +22,6 @@
 #include "manotete/game/recording/replay_state.h"
 
 namespace manotete::game::recording {
-using detail::playback_source_loader;
-
 namespace {
 void push_result(const std::shared_ptr<replay_derive_sink> &sink,
                  std::shared_ptr<replay_derive_result> result) {

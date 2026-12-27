@@ -1,9 +1,11 @@
 #ifndef MANOTETE_GAME_UI_SETTINGS_PAGE_H
 #define MANOTETE_GAME_UI_SETTINGS_PAGE_H
 
+#include <string>
+#include <vector>
+
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/ui/panel_block.h"
-#include "manotete/game/ui/settings_page_internal_types.h"
 
 namespace manotete::engine::ui {
 class frame;
@@ -16,7 +18,6 @@ class game;
 namespace manotete::game::ui {
 struct settings_state;
 
-namespace detail {
 /// The settings page's tab strip and its video, audio and game tabs, plus the
 /// cached dropdown labels the two dropdowns read every frame.
 class settings_page {
@@ -33,6 +34,15 @@ class settings_page {
     static void draw(core::game &game, settings_state &state, bool settled);
 
   private:
+    /// Localized dropdown labels. The dropdown panel takes string vectors, so
+    /// the names are cached and rebuilt only when the language changes; the
+    /// option sets themselves are fixed.
+    struct localized_labels {
+        std::string language;
+        std::vector<std::string> display_modes;
+        std::vector<std::string> languages;
+    };
+
     /// Holds the cached labels because both dropdowns read them on every frame.
     class dropdown_label_cache {
       public:
@@ -58,7 +68,6 @@ class settings_page {
     static void advance_tab_fade(engine::ui::frame &frame,
                                  settings_state &state);
 };
-} // namespace detail
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SETTINGS_PAGE_H

@@ -3,7 +3,7 @@
 
 #include <guiddef.h>
 
-namespace manotete::engine::gpu::d3d11_detail {
+namespace manotete::engine::gpu {
 /// COM pointer helpers shared by the D3D11 translation units.
 struct d3d11_helpers {
     /// Releases a COM-style resource and clears the pointer, so a second
@@ -40,6 +40,6 @@ template <typename interface_type> const IID &iid_of() {
 #pragma clang diagnostic pop
 #endif
 }
-} // namespace manotete::engine::gpu::d3d11_detail
+} // namespace manotete::engine::gpu
 
 #endif // MANOTETE_ENGINE_GPU_D3D11_COMMON_H

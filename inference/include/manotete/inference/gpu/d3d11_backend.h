@@ -7,7 +7,7 @@
 
 #include "manotete/inference/gpu/backend.h"
 
-namespace manotete::inference::gpu::detail {
+namespace manotete::inference::gpu {
 /// The Direct3D 11 backend: the device with its immediate context, the shared
 /// parameter and staging buffers, and the per-buffer views a dispatch binds.
 /// Its static functions are the entries of the ops table this platform
@@ -57,6 +57,6 @@ class d3d11_backend final {
   private:
     struct impl;
 };
-} // namespace manotete::inference::gpu::detail
+} // namespace manotete::inference::gpu
 
 #endif // MANOTETE_INFERENCE_GPU_D3D11_BACKEND_H

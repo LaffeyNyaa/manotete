@@ -7,10 +7,16 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/engine/media/audio_normalize.h"
-#include "manotete/tests/test_voice_normalize_internal_types.h"
 
 namespace {
-using namespace manotete::tests::detail;
+/// One synthesized block: its length, amplitude, DC offset and whether a spike
+/// opens it; bundled so the numbers cannot land in the wrong slot.
+struct block_shape {
+    std::uint32_t milliseconds = 0;
+    float amplitude = 0.0F;
+    float offset = 0.0F;
+    bool spike = false;
+};
 
 using manotete::engine::media::voice_lock_max_gain;
 using manotete::engine::media::voice_lock_min_gain;

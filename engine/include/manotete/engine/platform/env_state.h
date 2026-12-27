@@ -3,7 +3,7 @@
 
 #include <mutex>
 
-namespace manotete::engine::platform::detail {
+namespace manotete::engine::platform {
 /// `std::getenv` is not thread-safe, so every lookup serializes on one gate;
 /// the gate is process-wide state and lives here rather than as a bare static.
 class env_state {
@@ -17,6 +17,6 @@ class env_state {
     env_state() = default;
     std::mutex gate_lock_;
 };
-} // namespace manotete::engine::platform::detail
+} // namespace manotete::engine::platform
 
 #endif // MANOTETE_ENGINE_PLATFORM_ENV_STATE_H

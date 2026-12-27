@@ -13,10 +13,26 @@
 #include <SDL3/SDL.h>
 
 #include "manotete/engine/core/log.h"
-#include "manotete/engine/core/task_pool_internal_types.h"
 #include "manotete/engine/i18n/locale.h"
 
 namespace manotete::engine::core {
+namespace {
+/// One queued job together with the handler that runs when the pool is torn
+/// down before the job started.
+struct task_node {
+    task_pool::job work;
+    task_pool::job discard;
+};
+
+/// One job's two failure lines: the key that carries the exception text and
+/// the key kept for anything that is not an exception. Bundled so the pair can
+/// never be handed over in the wrong order.
+struct guard_keys {
+    std::string_view failed;
+    std::string_view unknown;
+};
+} // namespace
+
 struct task_pool::impl {
     static void run_guarded(guard_keys keys, const task_pool::job &job) {
         if (!job) {

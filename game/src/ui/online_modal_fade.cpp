@@ -2,7 +2,7 @@
 
 #include <memory>
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 constexpr float fade_speed = 8.0F;
 } // namespace
@@ -56,4 +56,4 @@ void online_modal_fade::release(online_voices_modal &modal) {
     modal.ids.clear();
     modal.jobs.clear();
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

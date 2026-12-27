@@ -10,6 +10,7 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/ui/label_cache.h"
+#include "manotete/game/ui/script_export_layout.h"
 
 namespace manotete::game::ui::script_export {
 namespace {
@@ -21,7 +22,8 @@ script_export_option_labels &script_export_option_labels::instance() {
     return cache;
 }
 
-const export_option_labels &script_export_option_labels::labels() {
+const script_export_option_labels::export_option_labels &
+script_export_option_labels::labels() {
     script_export_option_labels &cache = instance();
 
     const std::uint64_t key =

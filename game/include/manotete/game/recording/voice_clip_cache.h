@@ -8,7 +8,7 @@ namespace manotete::engine::media {
 struct clip;
 } // namespace manotete::engine::media
 
-namespace manotete::game::recording::playback_detail {
+namespace manotete::game::recording {
 /// Decoded voice clips by file path, bounded so a replay never holds every
 /// utterance of a long recording in memory.
 class voice_clip_cache {
@@ -30,6 +30,6 @@ class voice_clip_cache {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::game::recording::playback_detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_VOICE_CLIP_CACHE_H

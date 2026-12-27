@@ -10,7 +10,6 @@
 #include <span>
 
 #include "manotete/inference/ops/gemm_kernel.h"
-#include "manotete/inference/ops/matmul_internal_types.h"
 #include "manotete/inference/ops/quant.h"
 #include "manotete/inference/ops/tensor_state.h"
 
@@ -78,7 +77,7 @@ int weight_dequant_rows(const void *weights, weight_type type,
     }
     case weight_type::Q4K:
     case weight_type::Q6K: {
-        const std::size_t block_bytes = detail::gemm_kernel::block_bytes(type);
+        const std::size_t block_bytes = gemm_kernel::block_bytes(type);
         const std::uint64_t first_block = start / quant_group_size;
         const std::uint64_t last_block = (end - 1) / quant_group_size;
         const auto *const blocks = static_cast<const std::uint8_t *>(weights);
@@ -115,15 +114,19 @@ int weight_dequant_rows(const void *weights, weight_type type,
 
 int linear(const float *x, const void *weights, weight_type type, int seq,
            int in_dim, int out_dim, float *out, arena &arena) {
-    const linear_shape shape{.seq = seq, .in_dim = in_dim, .out_dim = out_dim};
+    const gemm_kernel::linear_shape shape{
+        .seq = seq,
+        .in_dim = in_dim,
+        .out_dim = out_dim,
+    };
 
-    if (!detail::gemm_kernel::args_valid(x, weights, out, type, shape)) {
+    if (!gemm_kernel::args_valid(x, weights, out, type, shape)) {
         return -1;
     }
 
     if ((type == weight_type::Q4K || type == weight_type::Q6K) &&
         in_dim % quant_group_size == 0) {
-        return detail::gemm_kernel::quantized(
+        return gemm_kernel::quantized(
             std::span<const float>{x, static_cast<std::size_t>(seq) *
                                           static_cast<std::size_t>(in_dim)},
             weights, type, shape,
@@ -137,9 +140,13 @@ int linear(const float *x, const void *weights, weight_type type, int seq,
 
 int linear_f16(const float *x, const void *weights, weight_type type, int seq,
                int in_dim, int out_dim, float *out, arena &arena) {
-    const linear_shape shape{.seq = seq, .in_dim = in_dim, .out_dim = out_dim};
+    const gemm_kernel::linear_shape shape{
+        .seq = seq,
+        .in_dim = in_dim,
+        .out_dim = out_dim,
+    };
 
-    if (!detail::gemm_kernel::args_valid(x, weights, out, type, shape)) {
+    if (!gemm_kernel::args_valid(x, weights, out, type, shape)) {
         return -1;
     }
 
@@ -150,9 +157,9 @@ int linear_f16(const float *x, const void *weights, weight_type type, int seq,
     // The cooperative fp16 GEMM multiplies fp16 activations, so F16 and
     // quantized weights round the input; quantized blocks also round after
     // dequantizing so both operands match that GEMM bit for bit.
-    return detail::gemm_kernel::blocked(
+    return gemm_kernel::blocked(
         x, weights, type, shape, out, arena,
-        linear_options{
+        gemm_kernel::linear_options{
             .round_input = quantized || type == weight_type::F16,
             .round_weights = quantized,
         });
@@ -160,16 +167,20 @@ int linear_f16(const float *x, const void *weights, weight_type type, int seq,
 
 int linear_f32(const float *x, const void *weights, weight_type type, int seq,
                int in_dim, int out_dim, float *out, arena &arena) {
-    const linear_shape shape{.seq = seq, .in_dim = in_dim, .out_dim = out_dim};
+    const gemm_kernel::linear_shape shape{
+        .seq = seq,
+        .in_dim = in_dim,
+        .out_dim = out_dim,
+    };
 
-    if (!detail::gemm_kernel::args_valid(x, weights, out, type, shape)) {
+    if (!gemm_kernel::args_valid(x, weights, out, type, shape)) {
         return -1;
     }
 
-    return detail::gemm_kernel::blocked(x, weights, type, shape, out, arena,
-                                        linear_options{
-                                            .round_input = false,
-                                            .round_weights = false,
-                                        });
+    return gemm_kernel::blocked(x, weights, type, shape, out, arena,
+                                gemm_kernel::linear_options{
+                                    .round_input = false,
+                                    .round_weights = false,
+                                });
 }
 } // namespace manotete::inference::ops

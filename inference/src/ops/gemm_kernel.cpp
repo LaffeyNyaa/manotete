@@ -14,8 +14,31 @@
 #include "manotete/inference/ops/quant.h"
 #include "manotete/inference/ops/tensor_state.h"
 
-namespace manotete::inference::ops::detail {
+namespace manotete::inference::ops {
 namespace {
+/// One Q8_K activation block the quantized dot products consume.
+struct q8_k_block {
+    float d;
+    std::array<std::int8_t, quant_group_size> qs;
+    std::array<std::int16_t, quant_group_size / 16> bsums;
+};
+
+struct gemm_inputs {
+    std::span<const float> x;
+    std::span<const float> w;
+};
+
+struct gemm_shape {
+    int seq;
+    int in_dim;
+    int row_count;
+};
+
+struct dot_targets {
+    float *acc;
+    float *acc_min;
+};
+
 constexpr int matmul_block_floats = 16384;
 constexpr int matmul_block_max_rows = 64;
 
@@ -397,4 +420,4 @@ int gemm_kernel::blocked(const float *x, const void *weights, weight_type type,
 
     return 0;
 }
-} // namespace manotete::inference::ops::detail
+} // namespace manotete::inference::ops

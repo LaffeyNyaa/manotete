@@ -8,7 +8,7 @@
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_limits.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 [[nodiscard]] std::size_t
 bot_context_trim::entry_bytes(const bot_context_entry &entry) {
     return sizeof(bot_context_entry) + entry.speaker.size() + entry.text.size();
@@ -36,4 +36,4 @@ void bot_context_trim::trim(server_bot &bot) {
     bot.context.erase(bot.context.begin(),
                       bot.context.begin() + static_cast<std::ptrdiff_t>(first));
 }
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net

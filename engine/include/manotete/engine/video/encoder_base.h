@@ -9,7 +9,7 @@
 #include "manotete/engine/video/encoder_base_types.h"
 #include "manotete/engine/video/platform_encoder.h"
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 /// Shared audio format of both platform encoders: 48 kHz stereo 16-bit PCM,
 /// fed in chunks of at most this many frames per sample.
 inline constexpr int encoder_audio_rate = 48'000;
@@ -67,6 +67,6 @@ class encoder_base : public platform_encoder {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video
 
 #endif // MANOTETE_ENGINE_VIDEO_ENCODER_BASE_H

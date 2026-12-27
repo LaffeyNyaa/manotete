@@ -8,7 +8,7 @@
 #include "manotete/engine/platform/zip_container_writer.h"
 #include "manotete/engine/platform/zip_writer.h"
 
-namespace manotete::engine::platform::archive::detail {
+namespace manotete::engine::platform::archive {
 bool zip_writer::write_zip(const std::string &path,
                            const std::vector<entry> &entries) {
     if (entries.size() > max_written_entries) {
@@ -67,4 +67,4 @@ bool zip_writer::write_zip(const std::string &path,
 
     return true;
 }
-} // namespace manotete::engine::platform::archive::detail
+} // namespace manotete::engine::platform::archive

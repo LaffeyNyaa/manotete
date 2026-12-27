@@ -7,7 +7,7 @@
 
 #include "manotete/game/core/game.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 asset_path_resolver &asset_path_resolver::instance() {
     static asset_path_resolver resolver;
     return resolver;
@@ -36,4 +36,4 @@ const std::string &asset_path_resolver::resolve(core::game &game,
 
     return entries.emplace(std::string(relative), joined).first->second;
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

@@ -18,7 +18,6 @@ class game;
 namespace manotete::game::ui {
 struct video_export_session;
 
-namespace detail {
 using engine::ui::frame;
 using engine::ui::rect;
 
@@ -123,7 +122,6 @@ class script_export_dialog {
                               const rect &control,
                               video_export_session &session, float opacity);
 };
-} // namespace detail
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCRIPT_EXPORT_DIALOG_H

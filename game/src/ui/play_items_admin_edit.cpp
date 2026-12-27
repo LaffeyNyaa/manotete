@@ -22,7 +22,6 @@
 #include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/play_items_admin.h"
-#include "manotete/game/ui/play_items_admin_edit_internal_types.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
@@ -38,6 +37,12 @@ using engine::ui::widget_id;
 using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
+
+/// The message line heights the editor adds below its fields.
+struct editor_notes {
+    float error = 0.0F;
+    float pending = 0.0F;
+};
 
 constexpr float editor_window_width = 560.0F;
 constexpr float editor_window_height = 620.0F;
@@ -547,7 +552,7 @@ void play_view::draw_items_editor(core::game &game, frame &frame, bool open) {
         frame.scrolling().scroll_area(scroll_id, body, content_height);
 
     const float row_width =
-        engine::ui::widget_detail::scroll_content_width(body, content_height);
+        engine::ui::scroll_content_width(body, content_height);
 
     float y = body.y - offset;
 

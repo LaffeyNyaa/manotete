@@ -26,11 +26,17 @@
 #include "manotete/inference/cancel_registry.h"
 #include "manotete/inference/log_sink.h"
 #include "manotete/inference/model/file_closer.h"
-#include "manotete/inference/model/gguf_state_internal_types.h"
 #include "manotete/inference/ops/quant.h"
 
 namespace manotete::inference::model {
 namespace {
+/// The container window a tensor's data range is checked against, bundled so a
+/// swapped offset and size cannot compile.
+struct tensor_bounds {
+    std::uint64_t data_offset;
+    std::uint64_t file_size;
+};
+
 constexpr std::string_view alignment_key = "general.alignment";
 constexpr std::uint64_t default_alignment = 32;
 constexpr std::array<char, 4> magic = {'G', 'G', 'U', 'F'};

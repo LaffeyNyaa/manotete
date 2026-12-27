@@ -3,7 +3,7 @@
 
 #include "manotete/game/ui/fade.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The readiness check the add and delete dialogs and the script window share,
 /// so its one definition keeps the controls of all three gated alike.
 class play_script_panel_gate {
@@ -14,6 +14,6 @@ class play_script_panel_gate {
     /// @return True while the panel is open and fully revealed.
     static bool ready(const fade &panel, bool open);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_PLAY_SCRIPT_PANEL_GATE_H

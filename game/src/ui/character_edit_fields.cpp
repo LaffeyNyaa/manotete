@@ -21,7 +21,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::text_style;
 using engine::ui::widget_key;
@@ -312,4 +312,4 @@ void character_edit_fields::draw_tts_and_terms(core::game &game, frame &frame,
         view.tts_open = false;
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

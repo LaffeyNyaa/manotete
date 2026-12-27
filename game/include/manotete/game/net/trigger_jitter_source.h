@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <memory>
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 /// The one random delay every bot trigger draws, so a heard utterance, a
 /// finished voice and an administration broadcast all wake their bot after the
 /// same 1-3 s window instead of the instant the event happened. Reachable
@@ -36,6 +36,6 @@ class trigger_jitter_source {
 
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_TRIGGER_JITTER_SOURCE_H

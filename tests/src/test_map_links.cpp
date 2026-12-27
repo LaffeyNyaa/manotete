@@ -6,10 +6,16 @@
 
 #include "manotete/game/data/model.h"
 #include "manotete/game/ui/map_links.h"
-#include "manotete/tests/test_map_links_internal_types.h"
 
 namespace {
-using namespace manotete::tests::detail;
+/// Where a fixture card sits on the map canvas. Bundled so two coordinates
+/// cannot trade places at a call.
+struct card_place {
+    float x = 0.0F;
+    float y = 0.0F;
+    float width = 160.0F;
+    float height = 96.0F;
+};
 
 using namespace manotete::game::ui;
 using manotete::game::data::floor_height;

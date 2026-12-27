@@ -12,7 +12,7 @@ namespace manotete::game::core {
 class game;
 }
 
-namespace manotete::game::ui::online_config_fields::voices_detail {
+namespace manotete::game::ui::online_config_fields {
 /// Result of one finished voice operation, handed back to the opening of the
 /// screen that queued it.
 struct voice_completion {
@@ -25,6 +25,6 @@ struct voice_completion {
 
 /// Collects the finished operations queued by `screen`.
 std::vector<voice_completion> take_completions(std::string_view screen);
-} // namespace manotete::game::ui::online_config_fields::voices_detail
+} // namespace manotete::game::ui::online_config_fields
 
 #endif // MANOTETE_GAME_UI_ONLINE_CONFIG_VOICES_H

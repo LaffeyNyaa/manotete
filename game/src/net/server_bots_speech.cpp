@@ -22,8 +22,6 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
-#include "manotete/game/net/server_bots_internal.h"
-#include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/server_standing.h"
 #include "manotete/game/net/trigger_jitter_source.h"
 #include "manotete/game/play/voice_rules.h"
@@ -42,14 +40,13 @@ void server_state::bot_resolve_voice_waits(server_bot &bot) {
     std::size_t kept = 0;
 
     for (std::size_t index = 0; index < bot.voice_wait_count; ++index) {
-        const bot_voice_wait wait =
-            detail::bot_voice_wait_queue::slot(bot, index);
+        const bot_voice_wait wait = bot_voice_wait_queue::slot(bot, index);
 
         const std::optional<std::uint64_t> finished_at =
             voice_stream_finished_at(wait.utterance);
 
         if (!finished_at.has_value()) {
-            detail::bot_voice_wait_queue::slot(bot, kept++) = wait;
+            bot_voice_wait_queue::slot(bot, kept++) = wait;
             continue;
         }
 
@@ -70,8 +67,8 @@ void server_state::bot_resolve_voice_waits(server_bot &bot) {
     }
 
     if (latest != 0) {
-        detail::bot_voice_wait_queue::schedule_call(
-            bot, latest + detail::trigger_jitter_source::instance().draw());
+        bot_voice_wait_queue::schedule_call(
+            bot, latest + trigger_jitter_source::instance().draw());
 
         // A heartbeat that was already due may only move back up to the real
         // audio end, never in front of it.
@@ -177,7 +174,7 @@ std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
         if (holds_slot(peer) && peer.ingame && !peer.observer) {
             presences.push_back({
                 .scene = peer.info.scene,
-                .name = server_detail::presence_name(peer.info),
+                .name = presence_name(peer.info),
                 .gender = peer_gender(state, peer.id),
                 .perceives = true,
             });
@@ -200,7 +197,7 @@ std::vector<bot_presence> bot_presences(const std::vector<server_peer> &peers,
             continue;
         }
 
-        std::string name = server_detail::presence_name(role.info);
+        std::string name = presence_name(role.info);
 
         if (name.empty()) {
             continue;
@@ -274,12 +271,12 @@ void server_state::bot_hear_chat(const chat_source &source,
             continue;
         }
 
-        detail::bot_voice_wait_queue::push(
+        bot_voice_wait_queue::push(
             bot, {.utterance = utterance, .scene = source.scene}, cooldown_end);
     }
 
     if (first_in_scene != nullptr) {
-        detail::bot_voice_wait_queue::push(
+        bot_voice_wait_queue::push(
             *first_in_scene, {.utterance = utterance, .scene = source.scene},
             cooldown_end);
     }
@@ -288,7 +285,7 @@ void server_state::bot_hear_chat(const chat_source &source,
     // a heard one does; the heartbeat reset in bot_brain_update deliberately
     // runs before the finish that reaches here, so this shortening survives.
     if (speaker != nullptr && !speaker->call_running) {
-        detail::bot_voice_wait_queue::push(
+        bot_voice_wait_queue::push(
             *speaker, {.utterance = utterance, .scene = source.scene},
             cooldown_end);
     }
@@ -410,7 +407,7 @@ server_state::bot_speak(server_bot &bot, std::string_view text,
 
     std::uint32_t utterance = 0;
 
-    const server_detail::chat_pipeline outcome =
+    const chat_pipeline outcome =
         chat_publish(bot.player_id, bot.info, bot.info.scene, spoken, bot.tone,
                      &bot.character, preset,
                      preset != nullptr && preset_index.has_value()
@@ -418,11 +415,11 @@ server_state::bot_speak(server_bot &bot, std::string_view text,
                          : std::uint8_t{0},
                      &utterance);
 
-    if (outcome == server_detail::chat_pipeline::Cooldown) {
+    if (outcome == chat_pipeline::Cooldown) {
         return bot_speak_outcome::Cooldown;
     }
 
-    if (outcome == server_detail::chat_pipeline::Blocked) {
+    if (outcome == chat_pipeline::Blocked) {
         return bot_speak_outcome::Blocked;
     }
 
@@ -514,9 +511,8 @@ void server_state::bot_hear_broadcast(std::string_view text) {
     // A broadcast opens the same cooldown in every scene as soon as it is
     // handled, so an answer scheduled inside that window would be dropped as
     // still cooling down; the reply has to wait the whole cooldown out.
-    const std::uint64_t trigger_at =
-        SDL_GetTicks() + server_chat_cooldown_ms +
-        detail::trigger_jitter_source::instance().draw();
+    const std::uint64_t trigger_at = SDL_GetTicks() + server_chat_cooldown_ms +
+                                     trigger_jitter_source::instance().draw();
 
     std::array<server_bot *, max_scenes> first_in_scene{};
 

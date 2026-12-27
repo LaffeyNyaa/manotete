@@ -21,13 +21,12 @@
 #include "manotete/game/data/json_fields.h"
 #include "manotete/game/data/model_json.h"
 #include "manotete/game/data/scene_entry_parser.h"
-#include "manotete/game/data/storage_internal_types.h"
 #include "manotete/game/data/storage_json.h"
 
 namespace manotete::game::data {
 std::optional<nlohmann::ordered_json>
-storage_detail::read_document(const std::string &directory,
-                              std::string_view file_name) {
+storage_json::read_document(const std::string &directory,
+                            std::string_view file_name) {
     const std::string path = engine::platform::file::join(
         {.directory = directory, .name = file_name});
 
@@ -78,7 +77,7 @@ map reset_map(std::string_view id) {
 }
 } // namespace
 
-void storage_detail::parse_color(const json &root, character &out) {
+void storage_json::parse_color(const json &root, character &out) {
     const auto it = root.find("color");
 
     if (it == root.end() || !it->is_array() || it->size() != 3) {
@@ -105,7 +104,7 @@ void storage_detail::parse_color(const json &root, character &out) {
 /// @param out Caller-owned result filled on success.
 /// @return True when the operation succeeded; false on refusal or failure.
 /// @throws std::bad_alloc when allocating state or buffers.
-bool storage_detail::parse_expressions(const json &root, character &out) {
+bool storage_json::parse_expressions(const json &root, character &out) {
     const auto it = root.find("expressions");
     bool legacy = false;
 
@@ -142,7 +141,7 @@ bool storage_detail::parse_expressions(const json &root, character &out) {
     return legacy;
 }
 
-void storage_detail::parse_terms(const json &root, character &out) {
+void storage_json::parse_terms(const json &root, character &out) {
     const auto it = root.find("terms");
 
     if (it == root.end() || !it->is_array()) {
@@ -173,7 +172,7 @@ void storage_detail::parse_terms(const json &root, character &out) {
     }
 }
 
-void storage_detail::parse_presets(const json &root, character &out) {
+void storage_json::parse_presets(const json &root, character &out) {
     const auto it = root.find("presets");
 
     if (it == root.end() || !it->is_array()) {
@@ -224,9 +223,8 @@ void storage_detail::parse_presets(const json &root, character &out) {
 /// @param changed True to enable changed; false to leave it off.
 /// @return True when the operation succeeded; false on refusal or failure.
 /// @throws std::bad_alloc when allocating state or buffers.
-bool storage_detail::parse_character_fields(const json &root,
-                                            std::string_view id, character &out,
-                                            bool &changed) {
+bool storage_json::parse_character_fields(const json &root, std::string_view id,
+                                          character &out, bool &changed) {
     if (!root.is_object()) {
         return false;
     }
@@ -240,7 +238,7 @@ bool storage_detail::parse_character_fields(const json &root,
     std::string stored_id;
     fields::read_string(root, "id", stored_id);
     fields::read_string(root, "name", character_data.name);
-    storage_detail::parse_color(root, character_data);
+    storage_json::parse_color(root, character_data);
 
     if (const auto it = root.find("gender");
         it != root.end() && it->is_number()) {
@@ -264,10 +262,10 @@ bool storage_detail::parse_character_fields(const json &root,
     fields::read_string(root, "persona", character_data.persona);
 
     const bool legacy_expressions =
-        storage_detail::parse_expressions(root, character_data);
+        storage_json::parse_expressions(root, character_data);
 
-    storage_detail::parse_terms(root, character_data);
-    storage_detail::parse_presets(root, character_data);
+    storage_json::parse_terms(root, character_data);
+    storage_json::parse_presets(root, character_data);
 
     if (!stored_id.empty() && stored_id != id) {
         const id_pair rename{stored_id, std::string(id)};
@@ -282,20 +280,20 @@ bool storage_detail::parse_character_fields(const json &root,
     return true;
 }
 
-bool storage_detail::parse_character(const std::string &directory,
-                                     std::string_view id, character &out,
-                                     bool &changed) {
+bool storage_json::parse_character(const std::string &directory,
+                                   std::string_view id, character &out,
+                                   bool &changed) {
     const std::optional<json> document =
-        storage_detail::read_document(directory, "character.json");
+        storage_json::read_document(directory, "character.json");
 
     if (!document) {
         return false;
     }
 
-    return storage_detail::parse_character_fields(*document, id, out, changed);
+    return storage_json::parse_character_fields(*document, id, out, changed);
 }
 
-void storage_detail::parse_musics(const json &root, map &out) {
+void storage_json::parse_musics(const json &root, map &out) {
     const auto musics = root.find("musics");
 
     if (musics == root.end() || !musics->is_array()) {
@@ -335,8 +333,8 @@ void storage_detail::parse_musics(const json &root, map &out) {
     }
 }
 
-bool storage_detail::parse_map_fields(const json &root, std::string_view id,
-                                      map &out, bool &changed) {
+bool storage_json::parse_map_fields(const json &root, std::string_view id,
+                                    map &out, bool &changed) {
     if (!root.is_object()) {
         return false;
     }
@@ -359,23 +357,23 @@ bool storage_detail::parse_map_fields(const json &root, std::string_view id,
         map_data.spawn_scene = stored_spawn;
     }
 
-    std::vector<adjacency_edge> edges;
+    std::vector<scene_entry_parser::adjacency_edge> edges;
     const auto scenes = root.find("scenes");
 
     if (scenes != root.end() && scenes->is_array()) {
         for (const json &item : *scenes) {
             if (item.is_object()) {
-                detail::scene_entry_parser::parse(item, map_data, edges);
+                scene_entry_parser::parse(item, map_data, edges);
             }
         }
     }
 
-    for (const adjacency_edge &edge : edges) {
+    for (const scene_entry_parser::adjacency_edge &edge : edges) {
         map_data.scene_add_adjacent(edge.scene_index,
                                     static_cast<std::size_t>(edge.other_index));
     }
 
-    storage_detail::parse_musics(root, map_data);
+    storage_json::parse_musics(root, map_data);
 
     if (!map_data.spawn_scene.has_value() && !map_data.scenes.empty()) {
         map_data.spawn_scene = 0;
@@ -400,16 +398,16 @@ bool storage_detail::parse_map_fields(const json &root, std::string_view id,
     return true;
 }
 
-bool storage_detail::parse_map(const std::string &directory,
-                               std::string_view id, map &out, bool &changed) {
+bool storage_json::parse_map(const std::string &directory, std::string_view id,
+                             map &out, bool &changed) {
     const std::optional<json> document =
-        storage_detail::read_document(directory, "map.json");
+        storage_json::read_document(directory, "map.json");
 
     if (!document) {
         return false;
     }
 
-    return storage_detail::parse_map_fields(*document, id, out, changed);
+    return storage_json::parse_map_fields(*document, id, out, changed);
 }
 
 void storage_io::load_characters(store &data) {
@@ -425,8 +423,8 @@ void storage_io::load_characters(store &data) {
         character parsed;
         bool repaired = false;
 
-        if (storage_detail::parse_character(entry_path, entry, parsed,
-                                            repaired)) {
+        if (storage_json::parse_character(entry_path, entry, parsed,
+                                          repaired)) {
             if (repaired) {
                 std::ignore = data.character_save(parsed);
             }
@@ -449,7 +447,7 @@ void storage_io::load_maps(store &data) {
         map parsed;
         bool repaired = false;
 
-        if (storage_detail::parse_map(entry_path, entry, parsed, repaired)) {
+        if (storage_json::parse_map(entry_path, entry, parsed, repaired)) {
             if (repaired) {
                 std::ignore = data.map_save(parsed);
             }
@@ -463,8 +461,8 @@ std::optional<std::size_t> store::character_reload(const std::string &id) {
     character parsed;
     bool repaired = false;
 
-    if (!storage_detail::parse_character(path("characters/" + id), id, parsed,
-                                         repaired)) {
+    if (!storage_json::parse_character(path("characters/" + id), id, parsed,
+                                       repaired)) {
         return {};
     }
 
@@ -489,7 +487,7 @@ std::optional<std::size_t> store::map_reload(const std::string &id) {
     map parsed;
     bool repaired = false;
 
-    if (!storage_detail::parse_map(path("maps/" + id), id, parsed, repaired)) {
+    if (!storage_json::parse_map(path("maps/" + id), id, parsed, repaired)) {
         return {};
     }
 
@@ -510,19 +508,19 @@ std::optional<std::size_t> store::map_reload(const std::string &id) {
     return items.size() - 1;
 }
 
-bool storage_detail::character_from_json(const json &root, std::string_view id,
-                                         character &out) {
+bool storage_json::character_from_json(const json &root, std::string_view id,
+                                       character &out) {
     bool repaired = false;
-    return storage_detail::parse_character_fields(root, id, out, repaired);
+    return storage_json::parse_character_fields(root, id, out, repaired);
 }
 
-bool storage_detail::map_from_json(const json &root, std::string_view id,
-                                   map &out) {
+bool storage_json::map_from_json(const json &root, std::string_view id,
+                                 map &out) {
     bool repaired = false;
-    return storage_detail::parse_map_fields(root, id, out, repaired);
+    return storage_json::parse_map_fields(root, id, out, repaired);
 }
 
-json storage_detail::map_document_to_json(const map &map_data) {
+json storage_json::map_document_to_json(const map &map_data) {
     json root;
     root.update({{"id", map_data.id}});
     root.update({{"name", map_data.name}});

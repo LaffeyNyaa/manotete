@@ -16,7 +16,7 @@
 #include "manotete/inference/gpu/egl_display_registry.h"
 #include "manotete/inference/gpu/gl_api.h"
 
-namespace manotete::inference::gpu::detail {
+namespace manotete::inference::gpu {
 #ifndef EGL_PLATFORM_SURFACELESS_MESA
 #define EGL_PLATFORM_SURFACELESS_MESA 0x31DD
 #endif
@@ -644,4 +644,4 @@ bool gl_backend::dispatch(backend_state *state, void *kernel, std::uint32_t gx,
 
     return gl_api::get_error() == gl_no_error;
 }
-} // namespace manotete::inference::gpu::detail
+} // namespace manotete::inference::gpu

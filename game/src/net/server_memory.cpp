@@ -16,7 +16,6 @@
 #include "manotete/engine/platform/memory.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server.h"
-#include "manotete/game/net/server_internal.h"
 
 namespace manotete::game::net {
 namespace {

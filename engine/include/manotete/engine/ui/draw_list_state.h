@@ -10,7 +10,7 @@
 #include "manotete/engine/ui/draw_list_state_types.h"
 #include "manotete/engine/ui/types.h"
 
-namespace manotete::engine::ui::draw_detail {
+namespace manotete::engine::ui {
 inline constexpr uvs default_uv{};
 
 /// Everything a draw list records between begin() and submit(): the vertices,
@@ -77,6 +77,6 @@ class draw_list_state {
                     const corners &radius, gpu::texture_id texture,
                     const uvs &uv, float stroke);
 };
-} // namespace manotete::engine::ui::draw_detail
+} // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_DRAW_LIST_STATE_H

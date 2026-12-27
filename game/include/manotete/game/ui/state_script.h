@@ -50,9 +50,7 @@ struct preview_black {
     bool closing = false;
 
     /// Whether the mask still covers the screen, which also blocks input.
-    [[nodiscard]] bool blocking() const {
-        return phase != preview_black_phase::None;
-    }
+    [[nodiscard]] bool blocking() const;
 };
 
 /// A stage-only black fade shown while the editor switches scenes.

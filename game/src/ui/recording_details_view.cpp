@@ -24,7 +24,7 @@
 #include "manotete/game/ui/recording_manager_shared.h"
 #include "manotete/game/ui/screen.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::frame;
 using engine::ui::rect;
@@ -112,8 +112,7 @@ void recording_details_view::draw_details(
     const float offset =
         frame.scrolling().scroll_area(scroll_id, area, content_height);
 
-    const float width =
-        engine::ui::widget_detail::scroll_content_width(area, content_height);
+    const float width = engine::ui::scroll_content_width(area, content_height);
 
     for (std::size_t index = 0; index < labels.size(); ++index) {
         const float top = area.y - offset + (static_cast<float>(index) * step);
@@ -160,4 +159,4 @@ void recording_details_view::draw_details(
         scroll_id, area, {.content_height = content_height, .offset = offset},
         alpha);
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

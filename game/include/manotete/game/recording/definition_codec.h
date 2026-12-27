@@ -10,7 +10,7 @@
 
 #include "manotete/game/recording/definition.h"
 
-namespace manotete::game::recording::detail {
+namespace manotete::game::recording {
 /// Converts one map or character definition from the JSON stored inside a
 /// recording package, and back, so a package is read and written in exactly one
 /// place.
@@ -89,6 +89,6 @@ class definition_codec {
         return true;
     }
 };
-} // namespace manotete::game::recording::detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_DEFINITION_CODEC_H

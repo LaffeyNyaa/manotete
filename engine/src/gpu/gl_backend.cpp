@@ -22,7 +22,7 @@
 
 #include "shaders_embedded.h"
 
-namespace manotete::engine::gpu::detail {
+namespace manotete::engine::gpu {
 namespace {
 constexpr std::array<float, 4> clear_color = {0.086F, 0.071F, 0.122F, 1.0F};
 
@@ -86,7 +86,7 @@ struct gl_backend::impl {
 
     int pixel_height = 0;
 
-    gl_detail::capture_surface capture;
+    gpu::capture_surface capture;
 
     /// The fragment block's seven vec4s: the clip rectangle, the text
     /// parameters and the five the cross-fade path reads.
@@ -579,4 +579,4 @@ bool gl_backend::compile_programs() {
 
     return true;
 }
-} // namespace manotete::engine::gpu::detail
+} // namespace manotete::engine::gpu

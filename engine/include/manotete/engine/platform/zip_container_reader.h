@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-namespace manotete::engine::platform::archive::detail {
+namespace manotete::engine::platform::archive {
 class zip_reader;
 
 /// Streams one on-disk archive through miniz, so entry data is read chunk by
@@ -83,6 +83,6 @@ class zip_container_reader {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::platform::archive::detail
+} // namespace manotete::engine::platform::archive
 
 #endif // MANOTETE_ENGINE_PLATFORM_ZIP_CONTAINER_READER_H

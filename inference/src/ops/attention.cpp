@@ -11,11 +11,50 @@
 #include <stdexcept>
 #include <vector>
 
-#include "manotete/inference/ops/attention_internal_types.h"
 #include "manotete/inference/ops/quant.h"
 
 namespace manotete::inference::ops {
 namespace {
+/// The three per-row planes one attention row reads.
+struct attention_qkv_rows {
+    const float *q;
+    const float *k;
+    const float *v;
+};
+
+struct attention_kv_view {
+    std::size_t kv_row_stride;
+    int kv_len;
+    int head_dim;
+};
+
+struct attention_row_writes {
+    float *out;
+    float *scores;
+};
+
+struct attention_fa_writes {
+    float *qs;
+    float *out;
+};
+
+struct attention_query_shape {
+    int n_q_head;
+    int seq_q;
+};
+
+/// Cache geometry shared by the causal grouped query attention variants.
+struct attention_kv_plan {
+    int head_dim;
+    float scale;
+    int group;
+    std::size_t head_stride;
+    std::size_t kv_head_stride;
+    int kv_base;
+    std::span<const float> k;
+    std::span<const float> v;
+};
+
 constexpr int fa_block = 64;
 constexpr float fa_max_offset = 3.0F * std::numbers::ln2_v<float>;
 constexpr float fa_init_max = -1.70141184e38F;

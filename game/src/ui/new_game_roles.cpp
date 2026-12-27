@@ -15,7 +15,6 @@
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/new_game_metrics.h"
-#include "manotete/game/ui/new_game_roles_internal_types.h"
 #include "manotete/game/ui/role_modal_page.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
@@ -31,12 +30,13 @@ namespace i18n = engine::i18n;
 namespace theme = engine::ui::theme;
 
 float role_panel_height(std::size_t rows) {
-    const float rows_height = rows == 0
-                                  ? role_empty_height
-                                  : static_cast<float>(rows) * role_row_pitch;
+    const float rows_height =
+        rows == 0 ? role_modal_page::role_empty_height
+                  : static_cast<float>(rows) * role_modal_page::role_row_pitch;
 
-    return dialog_content_top + role_first_gap + role_header_height +
-           rows_height + footer_gap + theme::modal_footer_height +
+    return dialog_content_top + role_modal_page::role_first_gap +
+           role_modal_page::role_header_height + rows_height +
+           role_modal_page::footer_gap + theme::modal_footer_height +
            dialog_padding + theme::stroke;
 }
 } // namespace
@@ -46,7 +46,7 @@ void ui::lobby_host::prune_missing_roles() const {
 
     std::erase_if(game.lobby().state().prepared_roles,
                   [&game](const core::host_role &entry) {
-                      return detail::role_modal_page::find_character(
+                      return role_modal_page::find_character(
                                  game, entry.character_id) == nullptr;
                   });
 }
@@ -72,7 +72,7 @@ void new_game_roles_helpers::close_role_add_modal(new_game_state &state) {
         return;
     }
 
-    detail::role_modal_page::begin_close_role_add_modal(state);
+    role_modal_page::begin_close_role_add_modal(state);
 }
 
 void lobby_host::draw_role_modal(frame &frame, new_game_state &state) const {
@@ -89,7 +89,7 @@ void lobby_host::draw_role_modal(frame &frame, new_game_state &state) const {
 
     if (opacity <= 0.0F) {
         if (state.role_list_modal.target <= 0.0F) {
-            detail::role_modal_page::release_role_list_modal(game, state);
+            role_modal_page::release_role_list_modal(game, state);
         }
 
         return;
@@ -105,22 +105,24 @@ void lobby_host::draw_role_modal(frame &frame, new_game_state &state) const {
 
         // The add dialog draws above this one, so the list must not take the
         // clicks meant for it.
-        const dialog_window shell(frame,
-                                  {
-                                      .width = role_panel_width,
-                                      .height = role_panel_height(roles.size()),
-                                      .margin = page_padding_y,
-                                  },
-                                  i18n::tr(i18n::key::roleListTitle), opacity,
-                                  ready && !state.role_add_open);
+        const dialog_window shell(
+            frame,
+            {
+                .width = role_modal_page::role_panel_width,
+                .height = role_panel_height(roles.size()),
+                .margin = page_padding_y,
+            },
+            i18n::tr(i18n::key::roleListTitle), opacity,
+            ready && !state.role_add_open);
 
         const rect content = shell.content();
-        const float header_top = content.y + role_first_gap;
-        const float rows_top = header_top + role_header_height;
+        const float header_top = content.y + role_modal_page::role_first_gap;
+        const float rows_top = header_top + role_modal_page::role_header_height;
 
-        const float rows_height =
-            roles.empty() ? role_empty_height
-                          : static_cast<float>(roles.size()) * role_row_pitch;
+        const float rows_height = roles.empty()
+                                      ? role_modal_page::role_empty_height
+                                      : static_cast<float>(roles.size()) *
+                                            role_modal_page::role_row_pitch;
 
         const float footer_top = content.bottom() - theme::modal_footer_height;
 
@@ -128,12 +130,12 @@ void lobby_host::draw_role_modal(frame &frame, new_game_state &state) const {
             .x = content.x,
             .y = rows_top,
             .w = content.w,
-            .h = std::max(0.0F, footer_top - footer_gap - rows_top),
+            .h = std::max(0.0F,
+                          footer_top - role_modal_page::footer_gap - rows_top),
         };
 
         const float list_width =
-            engine::ui::widget_detail::scroll_content_width(list_view,
-                                                            rows_height);
+            engine::ui::scroll_content_width(list_view, rows_height);
 
         const role_modal_boxes boxes{
             .content = content,
@@ -141,14 +143,15 @@ void lobby_host::draw_role_modal(frame &frame, new_game_state &state) const {
             .rows_top = rows_top,
             .rows_height = rows_height,
             .footer_top = footer_top,
-            .name_width = (list_width - role_action_width) * 0.5F,
+            .name_width =
+                (list_width - role_modal_page::role_action_width) * 0.5F,
             .list_width = list_width,
         };
 
-        detail::role_modal_page::draw_role_list_header(
+        role_modal_page::draw_role_list_header(
             frame, game, state, content, header_top, boxes.name_width, opacity);
 
-        detail::role_modal_page::apply_role_modal_result(
+        role_modal_page::apply_role_modal_result(
             game, ready, draw_role_modal_rows(frame, state, boxes),
             draw_role_modal_footer(frame, boxes, opacity));
     });
@@ -174,21 +177,21 @@ lobby_host::draw_role_modal_rows(frame &frame, new_game_state &state,
                                         .x = boxes.content.x,
                                         .y = boxes.rows_top - offset,
                                         .w = boxes.list_width,
-                                        .h = role_empty_height,
+                                        .h = role_modal_page::role_empty_height,
                                     },
                                     i18n::tr(i18n::key::roleListEmpty),
                                     opacity);
     } else {
         for (std::size_t index = 0; index < roles.size(); ++index) {
-            const role_row_layout layout{
+            const role_modal_page::role_row_layout layout{
                 .name_width = boxes.name_width,
                 .rows_top = boxes.rows_top - offset,
                 .width = boxes.list_width,
                 .opacity = opacity,
             };
 
-            if (detail::role_modal_page::draw_role_row(
-                    game, frame, boxes.content, layout, index)) {
+            if (role_modal_page::draw_role_row(game, frame, boxes.content,
+                                               layout, index)) {
                 removed = index;
             }
         }
@@ -239,15 +242,15 @@ void new_game_roles_helpers::draw_role_add_modal(frame &frame, core::game &game,
 
     if (opacity <= 0.0F) {
         if (state.role_add_modal.target <= 0.0F) {
-            detail::role_modal_page::release_role_add_modal(state);
+            role_modal_page::release_role_add_modal(state);
         }
 
         return;
     }
 
     frame.deferred().queue_popup([&frame, &game, &state, opacity, ready] {
-        detail::role_modal_page::draw_role_add_popup(frame, game, state,
-                                                     opacity, ready);
+        role_modal_page::draw_role_add_popup(frame, game, state, opacity,
+                                             ready);
     });
 }
 
@@ -274,7 +277,7 @@ void ui::lobby_host::cancel_role_modal() const {
     }
 
     state->role_list_cancelled = true;
-    detail::role_modal_page::begin_close_role_add_modal(*state);
+    role_modal_page::begin_close_role_add_modal(*state);
     state->role_list_modal.sync(false);
 }
 
@@ -289,7 +292,7 @@ void ui::lobby_host::confirm_role_modal() const {
     }
 
     if (new_game_state *state = game.new_view(); state != nullptr) {
-        detail::role_modal_page::begin_close_role_add_modal(*state);
+        role_modal_page::begin_close_role_add_modal(*state);
         state->role_list_modal.sync(false);
     } else {
         lobby.role_list_open = false;

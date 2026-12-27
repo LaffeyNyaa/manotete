@@ -7,7 +7,7 @@
 
 #include "manotete/inference/gpu/backend.h"
 
-namespace manotete::inference::gpu::detail {
+namespace manotete::inference::gpu {
 /// The OpenGL backend: the EGL display with its context and shared surface,
 /// the vertex array and the uniform and storage buffers a dispatch binds. Its
 /// static functions are the entries of the ops table this platform compiles,
@@ -65,6 +65,6 @@ class gl_backend final {
   private:
     struct impl;
 };
-} // namespace manotete::inference::gpu::detail
+} // namespace manotete::inference::gpu
 
 #endif // MANOTETE_INFERENCE_GPU_GL_BACKEND_H

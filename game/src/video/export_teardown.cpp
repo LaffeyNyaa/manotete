@@ -20,14 +20,14 @@ std::string export_job::make_pcm_path() {
         }));
 }
 
-void export_job::remove_pcm(export_detail::export_job_state &state) {
+void export_job::remove_pcm(export_job_state &state) {
     if (!state.pcm_removed && !state.plan.pcm_path.empty()) {
         engine::platform::file::file_io::remove(state.plan.pcm_path);
         state.pcm_removed = true;
     }
 }
 
-void export_job::release_capture(export_detail::export_job_state &state) {
+void export_job::release_capture(export_job_state &state) {
     if (state.capture_active && state.gpu != nullptr) {
         state.gpu->capture_end();
     }
@@ -43,8 +43,8 @@ void export_job::release_capture(export_detail::export_job_state &state) {
 /// @param steps Read-only teardown_steps borrowed for the call.
 /// @return True when the operation succeeded; false on refusal or failure.
 /// @throws std::bad_alloc when drawing, formatting or allocating state.
-bool export_job::teardown(export_detail::export_job_state &state,
-                          core::game *game, const teardown_steps &steps) {
+bool export_job::teardown(export_job_state &state, core::game *game,
+                          const teardown_steps &steps) {
     release_capture(state);
 
     if (steps.end_preview && game != nullptr) {
@@ -71,24 +71,21 @@ bool export_job::teardown(export_detail::export_job_state &state,
     return true;
 }
 
-void export_job::end_preview(export_detail::export_job_state &state,
-                             core::game &game) {
+void export_job::end_preview(export_job_state &state, core::game &game) {
     if (state.preview == nullptr || !state.preview->preview_active) {
         return;
     }
 
-    export_detail::view_swap swap(game, state.preview);
+    view_swap swap(game, state.preview);
     game.script_ui().end_script_preview();
 }
 
-void export_job::release_job(export_detail::export_job_state &state,
-                             core::game &game) {
+void export_job::release_job(export_job_state &state, core::game &game) {
     static_cast<void>(teardown(state, &game, {.end_preview = true}));
 }
 
-void export_job::fail_job(export_detail::export_job_state &state,
-                          core::game &game, export_error cause,
-                          std::string detail) {
+void export_job::fail_job(export_job_state &state, core::game &game,
+                          export_error cause, std::string detail) {
     state.cancel_requested.store(true);
 
     teardown(
@@ -108,8 +105,7 @@ void export_job::fail_job(export_detail::export_job_state &state,
     state.phase = export_phase::Failed;
 }
 
-bool export_job::cancel_job(export_detail::export_job_state &state,
-                            core::game &game) {
+bool export_job::cancel_job(export_job_state &state, core::game &game) {
     state.cancel_requested.store(true);
 
     if (!teardown(state, &game,
@@ -126,7 +122,7 @@ bool export_job::cancel_job(export_detail::export_job_state &state,
     return true;
 }
 
-void export_job::abandon_job(export_detail::export_job_state &state) {
+void export_job::abandon_job(export_job_state &state) {
     state.cancel_requested.store(true);
     static_cast<void>(teardown(state, nullptr, {.cancel_encoder = true}));
 }

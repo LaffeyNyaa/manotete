@@ -15,7 +15,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/ui/character_edit_presets_commit.h"
-#include "manotete/game/ui/character_edit_presets_modal_internal.h"
+#include "manotete/game/ui/character_edit_presets_modal_helpers.h"
 #include "manotete/game/ui/character_edit_presets_shared.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
@@ -25,7 +25,6 @@
 
 namespace manotete::game::ui {
 namespace {
-using detail::character_edit_presets_commit;
 using engine::ui::widget_key;
 } // namespace
 
@@ -37,8 +36,7 @@ void ui::editor_host::set_presets_message(std::string_view key) const {
                         message);
 }
 
-void character_edit_presets_modal_internal_helpers::reset_preset_editors(
-    frame &frame) {
+void character_edit_presets_modal_helpers::reset_preset_editors(frame &frame) {
     frame.scrolling().text_reset(engine::ui::widget_key("preset-name"));
     frame.scrolling().text_reset(engine::ui::widget_key("preset-speech"));
 }

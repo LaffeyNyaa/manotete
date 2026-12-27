@@ -30,7 +30,6 @@
 
 namespace manotete::game::ui {
 namespace {
-using detail::character_edit_page;
 using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::widget_id;
@@ -140,8 +139,8 @@ void ui::editor_host::draw_character_edit_fields(core::game &game, frame &frame,
     rect content{
         .x = boxes.content.x,
         .y = boxes.content.y,
-        .w = engine::ui::widget_detail::scroll_content_width(
-                 boxes.scroll, metrics.content_height) -
+        .w = engine::ui::scroll_content_width(boxes.scroll,
+                                              metrics.content_height) -
              (list_padding * 2.0F),
         .h = boxes.content.h,
     };

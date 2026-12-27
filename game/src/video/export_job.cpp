@@ -23,7 +23,7 @@ namespace key = engine::i18n::key;
 } // namespace
 
 struct export_job::impl {
-    export_detail::export_job_state state;
+    export_job_state state;
 
     impl() = default;
     ~impl();
@@ -68,7 +68,7 @@ export_job::~export_job() = default;
 bool export_job::supported() { return engine::video::encoder_available(); }
 
 void export_job::start(core::game &game, const settings &chosen) {
-    export_detail::export_job_state &job = impl_->state;
+    export_job_state &job = impl_->state;
 
     if (job.phase != export_phase::Idle) {
         return;
@@ -112,7 +112,7 @@ void export_job::start(core::game &game, const settings &chosen) {
     job.progress = 0.0F;
 
     {
-        export_detail::view_swap swap(game, job.preview);
+        view_swap swap(game, job.preview);
         game.script_ui().begin_script_preview(false);
     }
 
@@ -131,7 +131,7 @@ void export_job::start(core::game &game, const settings &chosen) {
 }
 
 export_phase export_job::update(core::game &game) {
-    export_detail::export_job_state &job = impl_->state;
+    export_job_state &job = impl_->state;
 
     if (job.phase == export_phase::Idle || job.phase == export_phase::Done ||
         job.phase == export_phase::Failed ||
@@ -147,7 +147,7 @@ void export_job::cancel() { impl_->state.cancel_requested.store(true); }
 export_phase export_job::phase() const { return impl_->state.phase; }
 
 float export_job::audio_progress() const {
-    const export_detail::export_job_state &job = impl_->state;
+    const export_job_state &job = impl_->state;
 
     if (job.phase != export_phase::Preparing) {
         return 1.0F;

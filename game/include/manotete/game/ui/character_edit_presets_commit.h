@@ -8,7 +8,7 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 
 /// Commitment of the preset modal: it validates the draft list, opens the modal
@@ -45,6 +45,6 @@ struct character_edit_presets_commit {
     /// @param frame Current UI frame whose surface draws the widgets.
     static void open_presets_modal(core::game &game, frame &frame);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_CHARACTER_EDIT_PRESETS_COMMIT_H

@@ -10,13 +10,26 @@
 #include <vector>
 
 #include "manotete/engine/media/audio_codec.h"
-#include "manotete/engine/media/audio_ogg_internal_types.h"
 #include "manotete/engine/media/audio_pcm.h"
+#include "manotete/engine/media/audio_voice.h"
 #include "manotete/engine/media/ogg_stream.h"
 
-namespace manotete::engine::media::detail {
+namespace manotete::engine::media {
 namespace {
 constexpr std::size_t max_ogg_reserve_frames = 1U << 23U;
+
+/// What one OGG file decodes to: its native rate and its decoded length.
+struct ogg_stream_info {
+    int rate = 0;
+    std::size_t frames = 0;
+};
+
+/// One decoded stereo block's channel planes; bundled so a consumer can never
+/// receive the two same-typed plane pointers swapped.
+struct ogg_planes {
+    const float *left = nullptr;
+    const float *right = nullptr;
+};
 
 /// @throws std::runtime_error on failure.
 template <typename consumer_type>
@@ -101,12 +114,12 @@ stereo_clip ogg_reader::decode_stereo(const std::string &path,
 
             const std::span<const float> right{planes.right, count};
 
-            audio_detail::append_interleaved_stereo(samples, left, right);
+            audio_codec::append_interleaved_stereo(samples, left, right);
         });
 
     int rate = stream.rate;
 
-    audio_detail::audio_codec::resample_stereo_to(samples, rate, sample_rate);
+    audio_codec::resample_stereo_to(samples, rate, sample_rate);
 
     stereo_clip result;
     result.samples = std::move(samples);
@@ -133,7 +146,6 @@ float ogg_reader::loudness_gain(const std::string &path) {
             count += frames * 2U;
         });
 
-    return audio_detail::gain_from_mean_square(sum /
-                                               static_cast<double>(count));
+    return gain_from_mean_square(sum / static_cast<double>(count));
 }
-} // namespace manotete::engine::media::detail
+} // namespace manotete::engine::media

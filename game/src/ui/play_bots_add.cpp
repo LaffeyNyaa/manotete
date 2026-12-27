@@ -114,7 +114,7 @@ void play_view::draw_role_rows(frame &frame,
     // The bar's band comes off the rows only while the list scrolls: a library
     // of two roles spends every dp on their names.
     const float row_width =
-        engine::ui::widget_detail::scroll_content_width(inner, list_content);
+        engine::ui::scroll_content_width(inner, list_content);
 
     const widget_id list_scroll = widget_key("play-bots-add-scroll");
 
@@ -139,8 +139,11 @@ void play_view::draw_role_rows(frame &frame,
                                !state.bots_add_pending() &&
                                !(role.unique && role.taken);
 
-        if (play_shared_helpers::draw_row_face(frame, row_id, row_box,
-                                               choosable, false, opacity)) {
+        const bool pressed = play_shared_helpers::draw_row_face(
+            frame, row_id, row_box, choosable, false, opacity);
+
+        if (pressed && ready && driver != nullptr &&
+            !state.bots_add_pending() && !(role.unique && role.taken)) {
             state.bots_denial() = net::bot_add_reason::None;
             state.bots_add_pending() = true;
             driver->submit_bot_add(role);

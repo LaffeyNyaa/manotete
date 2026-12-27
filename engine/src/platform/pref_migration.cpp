@@ -10,7 +10,6 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/engine/platform/migration_file_ops.h"
 #include "manotete/engine/platform/paths.h"
-#include "manotete/engine/platform/pref_migration_internal_types.h"
 
 namespace manotete::engine::platform {
 namespace {
@@ -23,6 +22,18 @@ constexpr std::string_view legacy_directory = "Manotete";
 // move, which would make that move conflict with the fresh folder forever on
 // Windows. The migration therefore renames through SDL directly and defers
 // every warning to the summary, which runs once the nested folder is gone.
+
+/// What the launch's migration did; a state class because the loading screen
+/// reads the outcome long after the migration object is gone.
+struct launch_record {
+    bool needed = false;
+};
+
+/// One destination moved aside and the sibling it now lives under.
+struct moved_aside {
+    std::string name;
+    std::string backup;
+};
 
 /// The name after the last separator, for warning lines that stay short.
 std::string final_segment(const std::string &path) {
@@ -54,7 +65,7 @@ std::string migration_backup_name(std::string_view destination) {
     std::string backup{destination};
     backup += ".migrated-backup";
 
-    if (detail::migration_file_ops::path_taken(backup)) {
+    if (migration_file_ops::path_taken(backup)) {
         backup = std::string{destination};
         backup += ".migrated-backup-";
         backup += file::file_io::random_token(6);
@@ -104,10 +115,10 @@ void pref_migration::advance() {
 
     ++impl_->step;
 
-    if (detail::migration_file_ops::path_taken(entry.destination)) {
+    if (migration_file_ops::path_taken(entry.destination)) {
         const std::string backup = migration_backup_name(entry.destination);
 
-        if (!detail::migration_file_ops::rename_entry(
+        if (!migration_file_ops::rename_entry(
                 {.source = entry.destination, .destination = backup})) {
             impl_->failed.push_back(entry.name);
             return;
@@ -119,7 +130,7 @@ void pref_migration::advance() {
         });
     }
 
-    if (!detail::migration_file_ops::rename_entry(
+    if (!migration_file_ops::rename_entry(
             {.source = entry.source, .destination = entry.destination})) {
         impl_->failed.push_back(entry.name);
     }

@@ -11,8 +11,6 @@
 #include "manotete/engine/ui/theme.h"
 
 namespace manotete::engine::ui {
-using namespace widget_detail;
-
 struct button_widget::impl {
     class frame *frame;
     surface_painter *painter;
@@ -21,7 +19,7 @@ struct button_widget::impl {
         : frame(&target), painter(&surface) {}
 
     [[nodiscard]] static color neutral_face(const widget_state &state) {
-        return widget_detail::face_color(
+        return face_color(
             {
                 .rest = theme::control,
                 .hover = theme::control_hover,
@@ -32,7 +30,7 @@ struct button_widget::impl {
     }
 
     [[nodiscard]] static color neutral_line(const widget_state &state) {
-        return widget_detail::face_color(
+        return face_color(
             {
                 .rest = theme::border,
                 .hover = theme::border_hover,
@@ -43,7 +41,7 @@ struct button_widget::impl {
     }
 
     [[nodiscard]] static color primary_face(const widget_state &state) {
-        return widget_detail::face_color(
+        return face_color(
             {
                 .rest = theme::primary,
                 .hover = theme::primary_hover,
@@ -54,7 +52,7 @@ struct button_widget::impl {
     }
 
     [[nodiscard]] static color primary_line(const widget_state &state) {
-        return widget_detail::face_color(
+        return face_color(
             {
                 .rest = theme::border_strong,
                 .hover = theme::border_primary_hover,
@@ -65,7 +63,7 @@ struct button_widget::impl {
     }
 
     [[nodiscard]] static color danger_face(const widget_state &state) {
-        return widget_detail::face_color(
+        return face_color(
             {
                 .rest = theme::danger,
                 .hover = theme::danger_hover,
@@ -121,7 +119,7 @@ struct button_widget::impl {
                       const slider_range &range, float &value) const {
         frame->approach(state.hover, {
                                          .target = hot ? 1.0F : 0.0F,
-                                         .speed = widget_detail::hover_speed,
+                                         .speed = hover_speed,
                                      });
 
         const auto buttons = frame->pointer().buttons();
@@ -138,7 +136,7 @@ struct button_widget::impl {
 
         frame->approach(state.press, {
                                          .target = state.dragging ? 1.0F : 0.0F,
-                                         .speed = widget_detail::press_speed,
+                                         .speed = press_speed,
                                      });
 
         bool changed = false;
@@ -178,12 +176,12 @@ struct button_widget::impl {
         const color track_hover = theme::border_strong;
         const color track_press = theme::control_press;
 
-        const color track_color = widget_detail::with_state(
+        const color track_color = with_state(
             track_rest, track_hover, track_press, state.hover, state.press);
 
-        const color filled = widget_detail::with_state(
-            theme::blue, theme::blue_hover, theme::blue_press, state.hover,
-            state.press);
+        const color filled =
+            with_state(theme::blue, theme::blue_hover, theme::blue_press,
+                       state.hover, state.press);
 
         painter->draw().fill_rounded(
             geometry.track, track_color,
@@ -205,8 +203,8 @@ struct button_widget::impl {
                 .w = geometry.thumb_size,
                 .h = geometry.thumb_size,
             },
-            widget_detail::with_state(rgb(0xF0F2F7), rgb(0xFFFFFF),
-                                      rgb(0xC9CEDA), state.hover, state.press),
+            with_state(rgb(0xF0F2F7), rgb(0xFFFFFF), rgb(0xC9CEDA), state.hover,
+                       state.press),
             uniform_corners(geometry.thumb_size * 0.5F));
     }
 };

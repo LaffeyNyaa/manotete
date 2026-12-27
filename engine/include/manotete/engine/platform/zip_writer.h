@@ -11,7 +11,7 @@ namespace manotete::engine::platform::archive {
 struct entry;
 }
 
-namespace manotete::engine::platform::archive::detail {
+namespace manotete::engine::platform::archive {
 /// Sequential writer over one ZIP file on disk, tracking the byte offset each
 /// local header and data block starts at.
 class zip_writer {
@@ -38,6 +38,6 @@ class zip_writer {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::platform::archive::detail
+} // namespace manotete::engine::platform::archive
 
 #endif // MANOTETE_ENGINE_PLATFORM_ZIP_WRITER_H

@@ -12,12 +12,9 @@ struct interactivity_scope {
     engine::ui::frame &frame;
     bool restore;
 
-    interactivity_scope(engine::ui::frame &target, bool value)
-        : frame(target), restore(target.focus().interactive()) {
-        frame.focus().set_interactive(value);
-    }
+    interactivity_scope(engine::ui::frame &target, bool value);
 
-    ~interactivity_scope() { frame.focus().set_interactive(restore); }
+    ~interactivity_scope();
 
     interactivity_scope(const interactivity_scope &) = delete;
     interactivity_scope &operator=(const interactivity_scope &) = delete;

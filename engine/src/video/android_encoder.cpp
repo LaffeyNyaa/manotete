@@ -16,14 +16,20 @@
 #include <sys/types.h>
 
 #include "manotete/engine/core/bytes.h"
-#include "manotete/engine/video/android_encoder_internal_types.h"
 #include "manotete/engine/video/android_muxer.h"
 #include "manotete/engine/video/codec_input_layout.h"
 #include "manotete/engine/video/video_bitrate.h"
 #include "manotete/engine/video/yuv420.h"
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 namespace {
+/// The frame range one audio write still feeds: the total frame count and the
+/// offset the next chunk starts at.
+struct audio_chunk_range {
+    std::size_t frames = 0;
+    std::size_t offset = 0;
+};
+
 constexpr std::int32_t audio_bitrate = 128'000;
 constexpr std::int32_t audio_max_input_size = 16'384;
 constexpr std::int32_t aac_profile_lc = 2;
@@ -632,4 +638,4 @@ std::unique_ptr<platform_encoder> create_platform_encoder() {
 }
 
 bool platform_encoder_available() { return true; }
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video

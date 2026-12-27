@@ -16,9 +16,9 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/action_group.h"
 #include "manotete/game/ui/lobby_host.h"
-#include "manotete/game/ui/lobby_list_internal_types.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/server_list_page.h"
+#include "manotete/game/ui/server_list_types.h"
 #include "manotete/game/ui/server_rows.h"
 #include "manotete/game/ui/state.h"
 
@@ -37,8 +37,7 @@ void ui::lobby_host::draw_server_rows(core::game &game, frame &frame,
     const std::vector<core::lobby_server> &servers =
         game.settings().lobby_servers;
 
-    const std::vector<std::size_t> &order =
-        detail::server_rows::instance().order(game);
+    const std::vector<std::size_t> &order = server_rows::instance().order(game);
 
     const float step = server_list_row_height + server_list_row_gap;
 
@@ -53,7 +52,7 @@ void ui::lobby_host::draw_server_rows(core::game &game, frame &frame,
     // A visible bar owns the strip at the view's right edge, so rows stop
     // short of it instead of painting under the thumb.
     const float row_width =
-        engine::ui::widget_detail::scroll_content_width(list_area, list_height);
+        engine::ui::scroll_content_width(list_area, list_height);
 
     for (std::size_t position = 0; position < order.size(); ++position) {
         const std::size_t index = order.at(position);
@@ -73,12 +72,12 @@ void ui::lobby_host::draw_server_rows(core::game &game, frame &frame,
         const core::lobby_server &entry = servers.at(index);
 
         const server_row_labels row_labels =
-            detail::server_rows::instance().labels(game, index, entry);
+            server_rows::instance().labels(game, index, entry);
 
-        const bool pressed = detail::server_list_page::row_pressed(
+        const bool pressed = server_list_page::row_pressed(
             frame, widget_key("join-server", index), row, row_labels,
-            view.selected == index,
-            detail::server_rows::instance().incompatible(index), opacity);
+            view.selected == index, server_rows::instance().incompatible(index),
+            opacity);
 
         if (!pressed || !interactive) {
             continue;
@@ -86,7 +85,7 @@ void ui::lobby_host::draw_server_rows(core::game &game, frame &frame,
 
         if (view.click_timer > 0.0F && view.click_index == index) {
             view.click_timer = 0.0F;
-            detail::server_list_page::join_selected(game, view);
+            server_list_page::join_selected(game, view);
         } else {
             view.selected = index;
             view.click_index = index;
@@ -107,7 +106,7 @@ void ui::lobby_host::draw_server_list(float opacity, bool interactive) const {
     const rect area = page_area(frame);
 
     const std::array<std::string_view, 4> labels =
-        detail::server_list_page::toolbar_labels();
+        server_list_page::toolbar_labels();
 
     const action_group group = measure_action_group(
         frame, area, labels, button_metrics{.size = theme::body_size},
@@ -164,8 +163,7 @@ void ui::lobby_host::draw_server_list(float opacity, bool interactive) const {
         draw_server_rows(game, frame, list_area, opacity, interactive);
     }
 
-    detail::server_list_page::draw_toolbar(game, area, group, opacity,
-                                           interactive);
+    server_list_page::draw_toolbar(game, area, group, opacity, interactive);
 
     view.click_timer = std::max(0.0F, view.click_timer - frame.metrics().dt());
 }

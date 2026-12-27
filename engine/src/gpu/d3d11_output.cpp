@@ -33,9 +33,6 @@
 
 namespace manotete::engine::gpu {
 namespace {
-using d3d11_detail::d3d11_helpers;
-using d3d11_detail::iid_of;
-
 /// Marks the cached shaders as belonging to this backend; a view because the
 /// fingerprint hashes it without copying.
 constexpr std::string_view shader_cache_format = "manoteted3d11";
@@ -68,7 +65,7 @@ struct d3d11_output::impl {
     ID3D11RenderTargetView *target = nullptr;
     ID3D11Texture2D *depth_stencil_texture = nullptr;
     ID3D11DepthStencilView *depth_stencil_view = nullptr;
-    d3d11_detail::capture_surface capture;
+    gpu::capture_surface capture;
 
     bool vsync = false;
     int swapchain_width = 0;
@@ -539,7 +536,7 @@ bool d3d11_output::capture_begin(pixel_size surface) {
 }
 
 bool d3d11_output::capture_frame_begin() {
-    d3d11_detail::capture_surface &capture = impl_->capture;
+    gpu::capture_surface &capture = impl_->capture;
 
     if (!capture.active || capture.target == nullptr) {
         return false;

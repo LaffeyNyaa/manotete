@@ -13,7 +13,7 @@ namespace manotete::engine::core {
 class task_pool;
 }
 
-namespace manotete::game::recording::playback_detail {
+namespace manotete::game::recording {
 class playback_decode {
   public:
     /// Queues one decode on the worker pool; false when the pool already shut
@@ -25,17 +25,17 @@ class playback_decode {
                         std::string path, bool for_seek,
                         std::uint64_t offset_ms, bool history = false,
                         std::uint32_t utterance = 0);
+
+    /// Takes every finished decode at once, so the caller dispatches them
+    /// without holding the sink lock.
+    static std::deque<std::shared_ptr<voice_decode_result>>
+    take_decode_results(const std::shared_ptr<voice_decode_sink> &sink);
+
+    /// Puts decodes the caller did not consume back into the sink.
+    static void append_decode_results(
+        const std::shared_ptr<voice_decode_sink> &sink,
+        const std::deque<std::shared_ptr<voice_decode_result>> &results);
 };
-
-/// Takes every finished decode at once, so the caller dispatches them without
-/// holding the sink lock.
-std::deque<std::shared_ptr<voice_decode_result>>
-take_decode_results(const std::shared_ptr<voice_decode_sink> &sink);
-
-/// Puts decodes the caller did not consume back into the sink.
-void append_decode_results(
-    const std::shared_ptr<voice_decode_sink> &sink,
-    const std::deque<std::shared_ptr<voice_decode_result>> &results);
-} // namespace manotete::game::recording::playback_detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_PLAYBACK_DECODE_H

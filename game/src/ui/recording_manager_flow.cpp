@@ -16,7 +16,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 namespace key = engine::i18n::key;
 } // namespace
@@ -139,4 +139,4 @@ void recording_manager_flow::sync_details_thumbnail(
         state.thumbnail_fade.sync(true);
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

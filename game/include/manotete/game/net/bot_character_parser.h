@@ -5,7 +5,7 @@
 
 #include "manotete/game/net/server_bots.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 /// Turns a published `character.json` into the data one bot needs before it may
 /// enter the room: the playable character with its sprites and preset lines,
 /// plus the persona and the sprite rels the room checks for availability. A
@@ -23,6 +23,6 @@ class bot_character_parser {
     [[nodiscard]] static bool parse(bot_character_data &parsed,
                                     std::string_view text);
 };
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_BOT_CHARACTER_PARSER_H

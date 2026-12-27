@@ -30,13 +30,13 @@ int layout_engine::scroll_depth() const { return impl_->scroll_depth; }
 
 rect layout_engine::panel_box(const frame_metrics &metrics,
                               const panel_request &request) {
-    return widget_detail::panel_box(metrics.viewport(), request);
+    return manotete::engine::ui::panel_box(metrics.viewport(), request);
 }
 
 rect layout_engine::dropdown_panel_box(const frame_metrics &metrics,
                                        const rect &value_box,
                                        std::size_t option_count, float reveal) {
-    return widget_detail::dropdown_panel_box(metrics.viewport(), value_box,
-                                             option_count, reveal);
+    return manotete::engine::ui::dropdown_panel_box(
+        metrics.viewport(), value_box, option_count, reveal);
 }
 } // namespace manotete::engine::ui

@@ -13,7 +13,7 @@
 #include "manotete/game/recording/event.h"
 #include "manotete/game/recording/replay_state.h"
 
-namespace manotete::game::recording::playback_detail {
+namespace manotete::game::recording {
 namespace {
 /// A jump shorter than this is inaudible, so the whole clip is appended and
 /// needs no copy.
@@ -107,4 +107,4 @@ void playback_output::stop_owner_voices(engine::media::audio *audio,
         audio->stop_voices(owner);
     }
 }
-} // namespace manotete::game::recording::playback_detail
+} // namespace manotete::game::recording

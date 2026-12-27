@@ -11,7 +11,7 @@ namespace manotete::game::ui {
 struct play_stage_snapshot;
 }
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 
 /// Paints a frozen stage snapshot — its fill, background and sprites — exactly
@@ -27,6 +27,6 @@ class play_snapshot_painter {
     static void draw(core::game &game, frame &frame,
                      const play_stage_snapshot &snapshot, float opacity);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_PLAY_SNAPSHOT_PAINTER_H

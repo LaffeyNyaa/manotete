@@ -14,7 +14,7 @@
 #include "manotete/engine/inference/log_forward.h"
 #include "manotete/engine/platform/file.h"
 
-namespace manotete::engine::inference::detail {
+namespace manotete::engine::inference {
 void module_abi::copy_term_text(std::span<char> destination,
                                 const std::string &text) {
     const std::size_t length = std::min(text.size(), destination.size() - 1);
@@ -22,16 +22,18 @@ void module_abi::copy_term_text(std::span<char> destination,
     destination.subspan(length, 1).front() = '\0';
 }
 
-void log_trampoline([[maybe_unused]] void *userdata, manotete_log_level level,
-                    manotete_log_stage stage, std::int64_t first,
-                    std::int64_t second, std::int64_t third, const char *text) {
+void module_abi::log_trampoline([[maybe_unused]] void *userdata,
+                                manotete_log_level level,
+                                manotete_log_stage stage, std::int64_t first,
+                                std::int64_t second, std::int64_t third,
+                                const char *text) {
     const std::string_view message =
         text != nullptr ? std::string_view{text} : std::string_view{};
 
     forward_log(level, stage, first, second, third, message);
 }
 
-bool cancel_trampoline(void *userdata) {
+bool module_abi::cancel_trampoline(void *userdata) {
     const auto *cancelled =
         static_cast<const std::function<bool()> *>(userdata);
 
@@ -66,4 +68,4 @@ std::string module_abi::locate(std::string_view relative) {
 
     return candidate;
 }
-} // namespace manotete::engine::inference::detail
+} // namespace manotete::engine::inference

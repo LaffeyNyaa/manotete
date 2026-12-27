@@ -66,9 +66,8 @@ class frame {
 
     /// Whether the pointer sits in a scrollbar's hit band of a surface that
     /// takes input this frame.
-    [[nodiscard]] bool
-    scrollbar_hot(const widget_detail::scroll_metrics &metrics,
-                  bool enabled = true) const;
+    [[nodiscard]] bool scrollbar_hot(const scroll_metrics &metrics,
+                                     bool enabled = true) const;
 
     widget_state &state(widget_id id);
 

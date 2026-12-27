@@ -10,7 +10,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::widget_key;
 
@@ -103,4 +103,4 @@ void character_edit_page::latch_modal_targets(
     view.package_message_modal.sync(game.packages().active_modal() ==
                                     core::package_modal::Message);
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

@@ -137,8 +137,8 @@ bool ui::editor_host::resolve_stage_image(std::string_view path,
         return false;
     }
 
-    return detail::stage_image_resolver::resolve(
-        *game.gpu(), game.assets()->texture(path), image);
+    return stage_image_resolver::resolve(*game.gpu(),
+                                         game.assets()->texture(path), image);
 }
 
 bool ui::editor_host::resolve_editor_stage_image(std::string_view path,
@@ -150,8 +150,8 @@ bool ui::editor_host::resolve_editor_stage_image(std::string_view path,
         return false;
     }
 
-    return detail::stage_image_resolver::resolve(
-        *game.gpu(), game.resolve_texture(path), image);
+    return stage_image_resolver::resolve(*game.gpu(),
+                                         game.resolve_texture(path), image);
 }
 
 void stage_sprite_layout_helpers::draw_stage_background(

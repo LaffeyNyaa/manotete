@@ -9,7 +9,7 @@
 
 #include "manotete/engine/core/io_stream_closer.h"
 
-namespace manotete::engine::media::detail {
+namespace manotete::engine::media {
 /// Decodes a whole WAV blob into mono floats by averaging every channel of each
 /// frame, so the caller divides by nothing.
 struct wav_decoder {
@@ -28,6 +28,6 @@ struct wav_decoder {
     static std::vector<float> decode(const void *data, std::size_t size,
                                      int *out_rate);
 };
-} // namespace manotete::engine::media::detail
+} // namespace manotete::engine::media
 
 #endif // MANOTETE_ENGINE_MEDIA_WAV_DECODER_H

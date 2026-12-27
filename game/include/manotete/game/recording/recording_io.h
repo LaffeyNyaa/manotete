@@ -14,7 +14,7 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/recording/recording_text.h"
 
-namespace manotete::game::recording::recorder_detail {
+namespace manotete::game::recording {
 /// Line-level helpers shared by the recording journal and manifest writers.
 class recorder_io {
   public:
@@ -42,6 +42,6 @@ class recorder_io {
     /// Appends one encoded log line; `line` must be terminated by the caller.
     static bool append_line(const std::string &path, std::string_view line);
 };
-} // namespace manotete::game::recording::recorder_detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_RECORDING_IO_H

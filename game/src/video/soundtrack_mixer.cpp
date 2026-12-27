@@ -7,9 +7,8 @@
 
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_codec.h"
-#include "manotete/game/video/export_audio_internal_types.h"
 
-namespace manotete::game::video::detail {
+namespace manotete::game::video {
 /// Decodes the line's voice and switches the looping music track when the line
 /// asks for another one.
 /// @param plan Precomputed measurements reused by layout.
@@ -54,8 +53,8 @@ void soundtrack_mixer::start_line(const export_plan &plan, std::size_t index) {
 
         if (!music_path_.empty()) {
             try {
-                music_clip_ = engine::media::audio_detail::audio_codec::
-                    decode_music_stereo(music_path_, export_audio_rate);
+                music_clip_ = engine::media::audio_codec::decode_music_stereo(
+                    music_path_, export_audio_rate);
             } catch (const std::exception &) {
                 throw std::runtime_error("cannot decode music: " + music_path_);
             }
@@ -154,4 +153,4 @@ std::size_t soundtrack_mixer::sample() const { return sample_; }
 /// Counts the block just mixed.
 /// @param frames Output frames written by the block.
 void soundtrack_mixer::advance(std::size_t frames) { sample_ += frames; }
-} // namespace manotete::game::video::detail
+} // namespace manotete::game::video

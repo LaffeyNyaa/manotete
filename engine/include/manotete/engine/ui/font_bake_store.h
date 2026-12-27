@@ -10,16 +10,20 @@
 #include "manotete/engine/ui/font_bake_cache.h"
 #include "manotete/engine/ui/font_set.h"
 
-namespace manotete::engine::ui::detail {
-struct bake_save_job;
-struct prune_request;
-
+namespace manotete::engine::ui {
 /// The disk side of the startup bake cache: the file naming and reading, the
 /// pruning of stale fingerprints, and the one background save. It exists so a
 /// launched game reuses an earlier bake instead of paying FreeType again while
 /// never letting the cache folder grow a file per version forever.
 class font_bake_store {
   public:
+    /// One prune pass: the cache directory to clean and the file the save just
+    /// wrote, which must survive it. Bundled so the two can never be swapped.
+    struct prune_request {
+        std::string directory;
+        std::string keep;
+    };
+
     /// @param fingerprint The value naming this bake's cache file.
     /// @return The file name of that fingerprint's cache.
     /// @throws std::bad_alloc when the string grows.
@@ -65,10 +69,19 @@ class font_bake_store {
     static font_bake_cache make_cache(const font_set &fonts);
 
   private:
+    /// The four values one bake save carries; heap-allocated so the worker's
+    /// task copy of the job can never throw.
+    struct bake_save_job {
+        std::unordered_map<std::uint64_t, baked_glyph> entries;
+        std::string path;
+        std::string directory;
+        std::uint64_t fingerprint = 0;
+    };
+
     /// @param job What one save writes: the entries, the file they belong in,
     /// its directory and the fingerprint the header carries.
     static void run_bake_save(const bake_save_job &job) noexcept;
 };
-} // namespace manotete::engine::ui::detail
+} // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_FONT_BAKE_STORE_H

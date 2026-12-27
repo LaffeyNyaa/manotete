@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-namespace manotete::game::recording::detail {
+namespace manotete::game::recording {
 /// This process's lock identity, created once: every activity lock is named
 /// after it, so two instances sharing one recordings folder never believe they
 /// hold each other's recording.
@@ -18,6 +18,6 @@ class activity_identity {
     activity_identity();
     std::string identity_token_;
 };
-} // namespace manotete::game::recording::detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_ACTIVITY_IDENTITY_H

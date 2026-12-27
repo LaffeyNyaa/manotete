@@ -21,7 +21,6 @@
 #include "manotete/game/ui/script_actor_cards.h"
 #include "manotete/game/ui/script_cast.h"
 #include "manotete/game/ui/script_edit_chrome.h"
-#include "manotete/game/ui/script_edit_columns_actors_internal_types.h"
 #include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/script_edit_speaker_cards.h"
 #include "manotete/game/ui/script_editor_host.h"
@@ -66,13 +65,14 @@ using engine::ui::widget_key;
 } // namespace
 
 float actor_card_band_height() {
-    return detail::script_actor_cards::actor_card_height() +
-           speaker_card_margin_bottom;
+    return script_actor_cards::actor_card_height() +
+           script_actor_cards::speaker_card_margin_bottom;
 }
 
 float add_actor_band_height() {
-    return speaker_add_button_margin_top + speaker_add_button_height +
-           speaker_left_padding_bottom;
+    return script_actor_cards::speaker_add_button_margin_top +
+           script_actor_cards::speaker_add_button_height +
+           script_actor_cards::speaker_left_padding_bottom;
 }
 } // namespace manotete::game::ui::script_edit
 
@@ -100,20 +100,19 @@ void script_editor_host::draw_actors(frame &frame, const rect &view,
 
     const std::size_t actors = line == nullptr ? 0 : line->actors.size();
 
-    if (actors == 1 &&
-        line->actors.front().position !=
-            manotete::game::ui::script_edit::speaker_lone_actor_position) {
+    if (actors == 1 && line->actors.front().position !=
+                           script_actor_cards::speaker_lone_actor_position) {
         line->actors.front().position =
-            manotete::game::ui::script_edit::speaker_lone_actor_position;
+            script_actor_cards::speaker_lone_actor_position;
 
         game.script_ui().save_script();
     }
 
     const std::vector<std::string> &character_options =
-        detail::script_actor_cards::character_options(state, game);
+        script_actor_cards::character_options(state, game);
 
     const std::vector<std::string> &position_options =
-        detail::script_actor_cards::position_options(state, actors);
+        script_actor_cards::position_options(state, actors);
 
     std::array<std::string_view, actor_fields> field_labels{
         engine::i18n::tr(engine::i18n::key::scriptSpeakerCharacter),
@@ -123,9 +122,9 @@ void script_editor_host::draw_actors(frame &frame, const rect &view,
 
     std::array<float, actor_fields> field_label_widths{};
 
-    const text_style field_label_style =
-        make_text_style(14, engine::ui::theme::secondary.scaled_alpha(alpha),
-                        text_align::Left, speaker_card_field_height);
+    const text_style field_label_style = make_text_style(
+        14, engine::ui::theme::secondary.scaled_alpha(alpha), text_align::Left,
+        script_actor_cards::speaker_card_field_height);
 
     if (actors > 0) {
         std::ranges::transform(
@@ -139,7 +138,7 @@ void script_editor_host::draw_actors(frame &frame, const rect &view,
     const std::string_view remove_label =
         engine::i18n::tr(engine::i18n::key::commonDelete);
 
-    const speaker_card_style style{
+    const script_actor_cards::speaker_card_style style{
         .field_labels = field_labels,
         .field_label_widths = field_label_widths,
         .character_options = &character_options,
@@ -148,7 +147,8 @@ void script_editor_host::draw_actors(frame &frame, const rect &view,
         .title_style = make_text_style(
             engine::ui::theme::small_size,
             engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
-            speaker_card_header_height, engine::ui::font_face::Title),
+            script_actor_cards::speaker_card_header_height,
+            engine::ui::font_face::Title),
         .remove_label = remove_label,
         .remove_width = button_width(
             frame, remove_label,
@@ -158,8 +158,8 @@ void script_editor_host::draw_actors(frame &frame, const rect &view,
     };
 
     if (actors > 0) {
-        detail::script_actor_cards::draw_speaker_cards(
-            game, frame, state, *line, actors, style, content, y);
+        script_actor_cards::draw_speaker_cards(game, frame, state, *line,
+                                               actors, style, content, y);
     }
 }
 } // namespace manotete::game::ui
@@ -183,18 +183,19 @@ void script_editor_host::draw_add_actor(
     const std::string_view label =
         engine::i18n::tr(engine::i18n::key::scriptSpeakerAdd);
 
-    const float add_width =
-        button_width(frame, label,
-                     {
-                         .size = engine::ui::theme::body_size,
-                         .padding = speaker_add_button_padding,
-                     });
+    const float add_width = button_width(
+        frame, label,
+        {
+            .size = engine::ui::theme::body_size,
+            .padding = script_actor_cards::speaker_add_button_padding,
+        });
 
     const rect box{
         .x = x,
-        .y = bottom - speaker_left_padding_bottom - speaker_add_button_height,
+        .y = bottom - script_actor_cards::speaker_left_padding_bottom -
+             script_actor_cards::speaker_add_button_height,
         .w = std::min(add_width, width),
-        .h = speaker_add_button_height,
+        .h = script_actor_cards::speaker_add_button_height,
     };
 
     if (script_edit::script_edit_chrome_helpers::chrome_button(

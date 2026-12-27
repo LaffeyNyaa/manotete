@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-namespace manotete::game::assets::detail {
+namespace manotete::game::assets {
 /// Stores a localized failure reason into the optional recipient the online
 /// voice API takes, so a caller that only wants the voice id can pass null.
 class online_voice_reporter {
@@ -16,6 +16,6 @@ class online_voice_reporter {
     /// @throws std::bad_alloc when the localized text cannot be stored.
     static void set_error(std::string *error, std::string_view reason);
 };
-} // namespace manotete::game::assets::detail
+} // namespace manotete::game::assets
 
 #endif // MANOTETE_GAME_ASSETS_ONLINE_VOICE_REPORTER_H

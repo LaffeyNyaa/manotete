@@ -20,7 +20,6 @@
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_flow.h"
-#include "manotete/game/ui/script_list_internal_types.h"
 #include "manotete/game/ui/script_list_modals.h"
 #include "manotete/game/ui/script_list_page.h"
 #include "manotete/game/ui/script_modal.h"
@@ -28,8 +27,8 @@
 
 namespace manotete::game::ui {
 namespace {
+using engine::ui::scroll_content_width;
 using engine::ui::text_align;
-using engine::ui::widget_detail::scroll_content_width;
 namespace theme = engine::ui::theme;
 } // namespace
 
@@ -46,19 +45,20 @@ void ui::script_editor_host::draw_script_list_rows(core::game &game,
                 .x = content.x,
                 .y = content.y,
                 .w = content.w,
-                .h = script_list_empty_line,
+                .h = script_list_page::script_list_empty_line,
             },
-            engine::ui::make_text_style(theme::body_size, theme::secondary,
-                                        text_align::Left,
-                                        script_list_empty_line));
+            engine::ui::make_text_style(
+                theme::body_size, theme::secondary, text_align::Left,
+                script_list_page::script_list_empty_line));
 
         return;
     }
 
-    const float step = script_list_row_height + script_list_row_gap;
+    const float step = script_list_page::script_list_row_height +
+                       script_list_page::script_list_row_gap;
 
-    const float content_height =
-        (static_cast<float>(scripts.size()) * step) - script_list_row_gap;
+    const float content_height = (static_cast<float>(scripts.size()) * step) -
+                                 script_list_page::script_list_row_gap;
 
     // The bar draws inside the region it scrolls, so a row card keeps its
     // right edge clear of it and its own name truncates to the same width.
@@ -72,7 +72,7 @@ void ui::script_editor_host::draw_script_list_rows(core::game &game,
             .x = content.x,
             .y = content.y + 1.0F - offset + (static_cast<float>(index) * step),
             .w = rows_width,
-            .h = script_list_row_height,
+            .h = script_list_page::script_list_row_height,
         };
 
         if (row.bottom() < content.y || row.y > content.bottom()) {
@@ -81,7 +81,7 @@ void ui::script_editor_host::draw_script_list_rows(core::game &game,
 
         const bool selected = index == game.script_editor().script_index;
 
-        if (detail::script_list_page::draw_script_row(
+        if (script_list_page::draw_script_row(
                 frame, widget_key("script-row", index), row,
                 scripts.at(index).name, selected)) {
             game.script_editor().script_index = index;
@@ -152,15 +152,19 @@ void ui::script_editor_host::draw_script_list() const {
         (void)game.script_ui().escape();
     }
 
-    rect panel = page_body(frame, script_list_panel_gap);
-    panel.h -= script_list_actions_height + script_list_actions_gap;
+    rect panel = page_body(frame, script_list_page::script_list_panel_gap);
+
+    panel.h -= script_list_page::script_list_actions_height +
+               script_list_page::script_list_actions_gap;
 
     frame.surfaces().panel_surface(
         panel, {.face = theme::panel, .line = theme::border});
 
-    draw_script_list_rows(game, frame, panel.inset(script_list_panel_padding));
-    detail::script_list_page::clamp_selection(game);
-    detail::script_list_page::draw_actions(game, frame, state);
+    draw_script_list_rows(
+        game, frame, panel.inset(script_list_page::script_list_panel_padding));
+
+    script_list_page::clamp_selection(game);
+    script_list_page::draw_actions(game, frame, state);
 
     guard.reset();
     draw_script_list_modals(game, frame, state);

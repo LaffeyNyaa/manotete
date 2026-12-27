@@ -27,7 +27,7 @@ namespace recording = manotete::game::recording;
 namespace tests = manotete::tests;
 
 void append_text(const std::string &path, std::string_view text) {
-    manotete::game::data::package_detail::ensure_parent(path);
+    manotete::game::data::package_io::ensure_parent(path);
 
     std::ofstream stream(file::file_io::native_path(path),
                          static_cast<std::ios::openmode>(

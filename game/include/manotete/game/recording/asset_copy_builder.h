@@ -7,7 +7,7 @@
 
 #include "manotete/game/recording/recorder_assets.h"
 
-namespace manotete::game::recording::recorder_detail {
+namespace manotete::game::recording {
 class asset_index;
 
 /// Collects the files one recording has to copy, so a definition never lists a
@@ -52,6 +52,6 @@ class asset_copy_builder {
     static std::string stored_rel(const asset_index &index,
                                   const std::string &path);
 };
-} // namespace manotete::game::recording::recorder_detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_ASSET_COPY_BUILDER_H

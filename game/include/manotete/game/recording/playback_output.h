@@ -16,7 +16,7 @@ namespace manotete::game::recording {
 struct voice_event;
 }
 
-namespace manotete::game::recording::playback_detail {
+namespace manotete::game::recording {
 class playback_output {
   public:
     /// Queues one timeline voice at its recorded position, trimmed to the
@@ -39,6 +39,6 @@ class playback_output {
     static void stop_owner_voices(engine::media::audio *audio,
                                   const void *owner);
 };
-} // namespace manotete::game::recording::playback_detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_PLAYBACK_OUTPUT_H

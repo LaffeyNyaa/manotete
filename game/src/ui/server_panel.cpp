@@ -14,7 +14,7 @@
 #include "manotete/game/ui/room_count.h"
 #include "manotete/game/ui/screen.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::button_style;
 using engine::ui::text_align;
@@ -243,4 +243,4 @@ void server_panel::draw_optional_admin_buttons(
         }
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

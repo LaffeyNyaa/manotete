@@ -4,10 +4,9 @@
 #include <vector>
 
 #include "manotete/engine/ui/frame.h"
-#include "manotete/game/ui/play_notices_internal_types.h"
 #include "manotete/game/ui/play_view_types.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 
 /// The top-screen notice stack: it advances each row through its fade in, hold
@@ -16,6 +15,15 @@ using engine::ui::frame;
 /// survivors from the top margin down.
 class play_notice_stack {
   public:
+    /// A notice's box, measured before any of them is placed: the stack can
+    /// only be trimmed against heights that are already known.
+    struct notice_measure {
+        float inner_width = 0.0F;
+        float text_height = 0.0F;
+        float box_width = 0.0F;
+        float box_height = 0.0F;
+    };
+
     /// Moves one notice through its phases: fading in to full opacity, holding
     /// for three seconds, then fading out until it may be dropped.
     /// @param notice Notice to advance in place.
@@ -63,6 +71,6 @@ class play_notice_stack {
     /// @return The measured box.
     static notice_measure measure_one(frame &frame, const play_notice &notice);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_PLAY_NOTICE_STACK_H

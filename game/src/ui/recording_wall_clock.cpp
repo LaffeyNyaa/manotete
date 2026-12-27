@@ -7,7 +7,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 /// Formats one instant in the machine's local time, falling back to UTC when
 /// the local conversion is refused.
@@ -67,4 +67,4 @@ std::string recording_wall_clock::text(std::int64_t epoch_ms) {
 
     return stamp;
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

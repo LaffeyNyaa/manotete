@@ -28,17 +28,6 @@
 #include "manotete/engine/ui/theme.h"
 
 namespace manotete::engine::ui {
-using namespace widget_detail;
-using text_detail::caret_spot;
-using text_detail::row_byte_span;
-using text_detail::row_byte_spans;
-using text_detail::text_area_mapping;
-using text_detail::text_layout;
-using text_detail::text_offset_at;
-using text_detail::text_row_at;
-using text_detail::text_row_position;
-using text_detail::word_at;
-
 struct text_area_editor::impl {
     static constexpr std::size_t undo_limit = 50;
     static constexpr float double_click_window = 0.35F;
@@ -198,7 +187,7 @@ struct text_area_editor::impl {
 
         text_edit_buffer::drop_idle_selection(state, session->focused);
 
-        session->content = widget_detail::text_content_box(session->box);
+        session->content = text_content_box(session->box);
         session->line = painter->text().line_height(session->style);
         session->row_step = session->line + session->style.line_gap;
     }
@@ -378,15 +367,14 @@ struct text_area_editor::impl {
         state.scroll = std::clamp(state.scroll, 0.0F, maximum);
         state.scroll_shown = std::clamp(state.scroll_shown, 0.0F, maximum);
 
-        if (std::fabs(state.scroll_shown - state.scroll) <
-            widget_detail::scroll_snap) {
+        if (std::fabs(state.scroll_shown - state.scroll) < scroll_snap) {
             state.scroll_shown = state.scroll;
         } else {
             state.scroll_shown = engine::core::ease(
                 state.scroll_shown, {
                                         .target = state.scroll,
                                         .delta_time = frame->metrics().dt(),
-                                        .rate = widget_detail::scroll_rate,
+                                        .rate = scroll_rate,
                                     });
         }
     }
@@ -398,13 +386,13 @@ struct text_area_editor::impl {
     }
 
     void draw_rows(const std::shared_ptr<const text_layout> &current_layout,
-                   const widget_detail::caret_paint &paint) const {
+                   const caret_paint &paint) const {
         widget_state &state = *session->state;
         const rect &content = session->content;
 
         if (paint.selecting) {
-            const widget_detail::text_selection span =
-                widget_detail::selection_span(state.caret, state.anchor);
+            const text_selection span =
+                selection_span(state.caret, state.anchor);
 
             const std::size_t begin = span.begin;
             const std::size_t end = span.end;
@@ -474,7 +462,7 @@ struct text_area_editor::impl {
     }
 
     void draw_overlay(const std::shared_ptr<const text_layout> &current_layout,
-                      const widget_detail::caret_paint &paint) const {
+                      const caret_paint &paint) const {
         const widget_state &state = *session->state;
         const rect &content = session->content;
 
@@ -533,7 +521,7 @@ struct text_area_editor::impl {
 
         handle_scroll(current_layout);
 
-        const widget_detail::caret_paint paint = fields->caret_paint_of(
+        const caret_paint paint = fields->caret_paint_of(
             state, session->focused, session->clicked, session->typed);
 
         fields->text_field_frame(session->box, state, session->focused,
@@ -550,7 +538,7 @@ struct text_area_editor::impl {
             scroll_metrics_for(session->content, current_layout->height);
 
         if (bar.maximum > 0.0F) {
-            const widget_detail::scrollbar_view shown{
+            const scrollbar_view shown{
                 .offset = state.scroll_shown,
                 .alpha = session->alpha,
             };
@@ -588,8 +576,7 @@ void text_area_editor::bind(text_area_session &session) {
 
 text_input_result text_area_editor::run() { return impl_->run(); }
 
-std::shared_ptr<const text_detail::text_layout>
-text_area_editor::layout() const {
+std::shared_ptr<const text_layout> text_area_editor::layout() const {
     return impl_->layout();
 }
 

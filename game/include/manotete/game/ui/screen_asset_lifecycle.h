@@ -10,7 +10,7 @@ namespace manotete::game::core {
 class game;
 }
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The textures a screen needs before it may fade in, and the view state to
 /// clear when a screen is left so its assets load again on the next entry.
 class screen_asset_lifecycle {
@@ -34,6 +34,6 @@ class screen_asset_lifecycle {
     static void append_texture(std::vector<std::string> &paths,
                                const std::string &relative);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCREEN_ASSET_LIFECYCLE_H

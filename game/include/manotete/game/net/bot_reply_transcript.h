@@ -7,7 +7,7 @@
 #include "manotete/game/net/bot_brain.h"
 #include "manotete/game/net/server_bots.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 /// The transcript bookkeeping of one finished bot call: the reported usage is
 /// recorded, the assistant turn is opened before its tools run, and a turn the
 /// room refused is dropped again so the model never reads a line that was
@@ -46,6 +46,6 @@ class bot_reply_transcript {
     /// @param bot Bot player state whose compression streak is advanced.
     static void note_compression_failure(server_bot &bot);
 };
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_BOT_REPLY_TRANSCRIPT_H

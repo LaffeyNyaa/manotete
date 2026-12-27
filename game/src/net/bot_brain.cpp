@@ -12,12 +12,18 @@
 #include <vector>
 
 #include "manotete/engine/core/utf8.h"
-#include "manotete/game/net/bot_brain_internal_types.h"
 #include "manotete/game/net/bot_brain_tone.h"
 #include "manotete/game/net/protocol_core.h"
 
 namespace manotete::game::net {
 namespace {
+/// Where a closer scan runs: the first byte it may read and the byte one past
+/// the last a closer may belong to.
+struct closer_bounds {
+    std::size_t from;
+    std::size_t until;
+};
+
 /// The prompt occupancy at which a conversation must be summarized before it
 /// is sent again: a prompt that reaches the provider's 200K-token window
 /// fails the call instead of answering, so the room compresses at half that

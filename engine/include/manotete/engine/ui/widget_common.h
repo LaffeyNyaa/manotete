@@ -148,9 +148,9 @@ struct widget_state {
     /// The source span of every visual row of the multi-line area's selection,
     /// rebuilt only when the layout it was measured on changes, so a selection
     /// that merely stays put does not rescan the run every frame.
-    std::shared_ptr<const text_detail::text_layout> row_spans_layout;
+    std::shared_ptr<const text_layout> row_spans_layout;
 
-    std::vector<text_detail::row_byte_span> row_spans;
+    std::vector<row_byte_span> row_spans;
 };
 
 /// The destination and the rate of one eased animation, handed to `approach`
@@ -235,7 +235,6 @@ enum class scroll_scope : std::uint8_t { Region, Popup };
 /// backdrop and every widget of the dialog fade together.
 [[nodiscard]] float modal_alpha(float opacity);
 
-namespace widget_detail {
 inline constexpr float hover_speed = 8.0F;
 inline constexpr float press_speed = 14.0F;
 inline constexpr float enable_speed = 6.5F;
@@ -354,7 +353,6 @@ enum class edit_command : std::uint8_t {
                                       const rect &value_box,
                                       std::size_t option_count,
                                       float reveal = 1.0F);
-} // namespace widget_detail
 } // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_WIDGET_COMMON_H

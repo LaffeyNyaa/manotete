@@ -67,7 +67,8 @@ void play_view::draw_history_block(frame &frame, const rect &body,
                                  line_style);
 
     if (!block.notice.empty()) {
-        const float notice_y = piece_y + block.text_height + history_notice_gap;
+        const float notice_y = piece_y + block.text_height +
+                               play_history_measure::history_notice_gap;
 
         frame.surfaces().text().draw(
             frame.surfaces().draw(), block.notice,
@@ -75,7 +76,8 @@ void play_view::draw_history_block(frame &frame, const rect &body,
                 .x = body.x,
                 .y = notice_y,
                 .w = paint.text_width,
-                .h = block.height - block.text_height - history_notice_gap,
+                .h = block.height - block.text_height -
+                     play_history_measure::history_notice_gap,
             },
             paint.small_style);
     }
@@ -91,13 +93,15 @@ void play_view::draw_history_block(frame &frame, const rect &body,
         playing ? paint.stop_label : paint.play_label;
 
     const float label_width =
-        button_width(frame, label, {.size = history_voice_button_size});
+        button_width(frame, label,
+                     {.size = play_history_measure::history_voice_button_size});
 
-    const float button_height =
-        std::min(history_voice_button_height, block.height);
+    const float button_height = std::min(
+        play_history_measure::history_voice_button_height, block.height);
 
     const rect box{
-        .x = body.x + paint.text_width + history_voice_column_gap +
+        .x = body.x + paint.text_width +
+             play_history_measure::history_voice_column_gap +
              (paint.column_width - label_width),
         .y = piece_y + std::max(0.0F, (block.height - button_height) * 0.5F),
         .w = label_width,
@@ -106,8 +110,8 @@ void play_view::draw_history_block(frame &frame, const rect &body,
 
     const widget_id id = widget_key("play-history-voice", block.utterance);
 
-    if (!detail::play_history_voice::draw(frame, body, id, box, label, enabled,
-                                          paint.opacity)) {
+    if (!play_history_voice::draw(frame, body, id, box, label, enabled,
+                                  paint.opacity)) {
         return;
     }
 
@@ -144,7 +148,8 @@ void play_view::draw_history_row(frame &frame, const rect &body,
         return;
     }
 
-    const float name_height = entry.name.empty() ? 0.0F : history_name_height;
+    const float name_height =
+        entry.name.empty() ? 0.0F : play_history_measure::history_name_height;
 
     const engine::ui::color name_tint =
         entry.distant
@@ -158,20 +163,22 @@ void play_view::draw_history_row(frame &frame, const rect &body,
 
                   .scaled_alpha(paint.opacity);
 
-    text_style name_style = engine::ui::make_text_style(
-        22, name_tint, text_align::Left, history_name_height);
+    text_style name_style =
+        engine::ui::make_text_style(22, name_tint, text_align::Left,
+                                    play_history_measure::history_name_height);
 
     name_style.face = engine::ui::font_face::Title;
     name_style.ellipsis = true;
 
-    frame.surfaces().text().draw(frame.surfaces().draw(), entry.name,
-                                 {
-                                     .x = body.x,
-                                     .y = y,
-                                     .w = paint.text_width,
-                                     .h = history_name_height,
-                                 },
-                                 name_style);
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(), entry.name,
+        {
+            .x = body.x,
+            .y = y,
+            .w = paint.text_width,
+            .h = play_history_measure::history_name_height,
+        },
+        name_style);
 
     const float record_top = y + name_height;
 
@@ -179,8 +186,7 @@ void play_view::draw_history_row(frame &frame, const rect &body,
         state.draw_history_block(frame, body, paint, entry, block, record_top);
     }
 
-    detail::play_history_voice::draw_restored(frame, body, paint, entry,
-                                              measured, y);
+    play_history_voice::draw_restored(frame, body, paint, entry, measured, y);
 }
 
 void play_view::stop_stale_history_voice(core::game &game) {
@@ -238,16 +244,18 @@ float play_view::prepare_history_layout(core::game &game, frame &frame,
         engine::i18n::tr(engine::i18n::key::playHistoryStop);
 
     const float play_width =
-        button_width(frame, play_label, {.size = history_voice_button_size});
+        button_width(frame, play_label,
+                     {.size = play_history_measure::history_voice_button_size});
 
     const float stop_width =
-        button_width(frame, stop_label, {.size = history_voice_button_size});
+        button_width(frame, stop_label,
+                     {.size = play_history_measure::history_voice_button_size});
 
     const float column_width = std::max(play_width, stop_width);
 
     const float text_width =
-        std::max(1.0F, body.w - engine::ui::widget_detail::scroll_gutter -
-                           column_width - history_voice_column_gap);
+        std::max(1.0F, body.w - engine::ui::scroll_gutter - column_width -
+                           play_history_measure::history_voice_column_gap);
 
     // The measured list survives between frames: the room's history revision
     // says whether any line changed, its source hash decides which one, and a
@@ -255,14 +263,13 @@ float play_view::prepare_history_layout(core::game &game, frame &frame,
     // moves the wrap and the localized annotations.
     history_layout_view &layout = state.history_layout();
 
-    detail::play_history_measure::refresh(room, frame, layout, body_style,
-                                          small_style, text_width,
-                                          engine::i18n::locale::language(),
-                                          {
-                                              .text = text_notice,
-                                              .voice = voice_notice,
-                                              .text_voice = text_voice_notice,
-                                          });
+    play_history_measure::refresh(room, frame, layout, body_style, small_style,
+                                  text_width, engine::i18n::locale::language(),
+                                  {
+                                      .text = text_notice,
+                                      .voice = voice_notice,
+                                      .text_voice = text_voice_notice,
+                                  });
 
     paint = {
         .driver = game.active_play_driver(),

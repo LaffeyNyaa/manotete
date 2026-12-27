@@ -16,7 +16,6 @@
 #include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bots.h"
-#include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/server_standing.h"
 
 namespace manotete::game::net {
@@ -34,8 +33,6 @@ std::string_view moderation_category_name(moderation_category category) {
     }
 }
 } // namespace
-
-namespace server_detail {}
 
 chat_pipeline server_state::chat_publish(
     std::uint32_t speaker_id, const message_player &info, std::int32_t scene,
@@ -399,5 +396,5 @@ void server_state::handle_pong(server_peer &peer, const message_ping &pong) {
 
     peer.ping_sent = 0;
     request_room_refresh();
-} // namespace server_detail
+}
 } // namespace manotete::game::net

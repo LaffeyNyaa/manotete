@@ -20,12 +20,18 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/lobby_host.h"
-#include "manotete/game/ui/online_config_fields_internal_types.h"
 #include "manotete/game/ui/online_config_voices.h"
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui::online_config_fields {
 namespace {
+/// The scroll offset and fade of the voice rows, bundled so the two adjacent
+/// floats cannot trade places at a call site.
+struct voice_row_layout {
+    float offset;
+    float alpha;
+};
+
 using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -417,10 +423,10 @@ void ui::lobby_host::poll(online_config_fields::voices value,
     while (pool != nullptr && pool->poll()) {
     }
 
-    const std::vector<voices_detail::voice_completion> finished =
-        voices_detail::take_completions(value.screen);
+    const std::vector<voice_completion> finished =
+        take_completions(value.screen);
 
-    for (const voices_detail::voice_completion &completion : finished) {
+    for (const voice_completion &completion : finished) {
         if (completion.session != value.session) {
             continue;
         }
@@ -478,8 +484,7 @@ void draw_voice_rows(frame &frame, core::game &game, voices value,
         theme::small_size, theme::secondary.scaled_alpha(alpha),
         text_align::Left, voice_row_height);
 
-    const float row_width =
-        engine::ui::widget_detail::scroll_content_width(box, rows_height);
+    const float row_width = engine::ui::scroll_content_width(box, rows_height);
 
     engine::ui::button_style style;
     style.disabled = busy(value);
@@ -502,11 +507,10 @@ void draw_voice_rows(frame &frame, core::game &game, voices value,
         engine::ui::widget_state &band =
             frame.state(widget_key("voice-row", index));
 
-        frame.approach(band.hover,
-                       engine::ui::glide{
-                           .target = frame.hot(row) ? 1.0F : 0.0F,
-                           .speed = engine::ui::widget_detail::hover_speed,
-                       });
+        frame.approach(band.hover, engine::ui::glide{
+                                       .target = frame.hot(row) ? 1.0F : 0.0F,
+                                       .speed = engine::ui::hover_speed,
+                                   });
 
         if (band.hover > 0.004F) {
             frame.surfaces().draw().fill(

@@ -10,7 +10,7 @@
 #include "manotete/game/ui/stage_sprite_layout.h"
 #include "manotete/game/ui/stage_sprite_layout_types.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::image_style;
 constexpr color sprite_tint{.r = 255, .g = 255, .b = 255, .a = 255};
@@ -54,4 +54,4 @@ void play_snapshot_painter::draw(core::game &game, frame &frame,
         }
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

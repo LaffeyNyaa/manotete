@@ -70,6 +70,10 @@ std::string unique_file(const std::string &directory,
 std::string relative_path(std::string_view category, std::string_view id,
                           std::string_view absolute);
 
+/// Short random id used as the stored stem of an imported music file.
+/// @throws std::bad_alloc when formatting the id allocates.
+std::string random_music_id();
+
 /// A file conversion carried out off the main thread.
 struct import_job {
     core::dialog_kind kind = core::dialog_kind::None;

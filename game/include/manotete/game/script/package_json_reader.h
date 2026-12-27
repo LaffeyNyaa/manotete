@@ -5,7 +5,7 @@
 
 #include "manotete/game/data/script.h"
 
-namespace manotete::game::script::detail {
+namespace manotete::game::script {
 /// Builds a script document out of the scenes a package's manifest carries,
 /// adding each scene and line through the document's own helpers so the import
 /// keeps the same defaults a stored script gets.
@@ -29,6 +29,6 @@ struct package_json_reader {
     static void read_scenes(const nlohmann::ordered_json &scenes,
                             data::script_document &result);
 };
-} // namespace manotete::game::script::detail
+} // namespace manotete::game::script
 
 #endif // MANOTETE_GAME_SCRIPT_PACKAGE_JSON_READER_H

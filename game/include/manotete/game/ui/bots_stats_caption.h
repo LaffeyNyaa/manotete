@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The footer repeats one composed line every frame while the panel stays
 /// open, so the string waits behind the two counters and the language: one
 /// caption serves every open panel, and it is rebuilt only when the key it
@@ -38,6 +38,6 @@ class bots_stats_caption {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_BOTS_STATS_CAPTION_H

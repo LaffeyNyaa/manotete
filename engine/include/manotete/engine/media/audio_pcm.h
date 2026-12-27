@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace manotete::engine::media::audio_detail {
+namespace manotete::engine::media {
 /// Resamples interleaved samples that hold `channels` channels from `rate` to
 /// `target_rate`, keeping the interleaving.
 /// @throws std::bad_alloc when a container or string grows.
@@ -18,6 +18,6 @@ std::vector<float> downmix_stereo(const std::vector<float> &samples);
 /// @return Gain toward audio_reference_rms clamped to [voice_min_gain,
 /// voice_max_gain], or 1.0 for silence.
 float gain_from_mean_square(double mean);
-} // namespace manotete::engine::media::audio_detail
+} // namespace manotete::engine::media
 
 #endif // MANOTETE_ENGINE_MEDIA_AUDIO_PCM_H

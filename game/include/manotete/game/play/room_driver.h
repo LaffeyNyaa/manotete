@@ -134,11 +134,9 @@ struct room_driver : public driver {
     /// The localized text of the newest item outcome, empty before the first.
     [[nodiscard]] virtual std::string item_feedback_text() const = 0;
 
-    [[nodiscard]] room_driver *as_room_driver() final { return this; }
+    [[nodiscard]] room_driver *as_room_driver() final;
 
-    [[nodiscard]] const room_driver *as_room_driver() const final {
-        return this;
-    }
+    [[nodiscard]] const room_driver *as_room_driver() const final;
 };
 } // namespace manotete::game::play
 

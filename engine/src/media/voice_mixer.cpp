@@ -18,9 +18,6 @@
 
 namespace manotete::engine::media {
 namespace {
-using audio_detail::voice_gain_smoothing;
-using audio_detail::voice_utterance;
-
 /// What one utterance should sound like this mix frame. The rule answers with
 /// gains at unit volume, so the mixer applies its own Voice volume here and a
 /// volume change never reruns the rule. With no rule installed the mixer cannot
@@ -53,18 +50,17 @@ struct voice_mixer::impl {
     explicit impl(SDL_Mutex *mutex) : lock(mutex) {}
 
     SDL_Mutex *lock;
-    std::deque<audio_detail::voice_channel> channels;
+    std::deque<voice_channel> channels;
     voice_listener listener;
     voice_rule rule;
     float volume = 1.0F;
     voice_reverb reverb;
 
-    bool render_voice_frame(audio_detail::voice_channel &channel,
+    bool render_voice_frame(voice_channel &channel,
                             std::span<float> destination);
 
-    void append_voice(const audio_detail::voice_identity &identity,
-                      const clip &chunk, const voice_pose &source, bool last,
-                      const void *owner);
+    void append_voice(const voice_identity &identity, const clip &chunk,
+                      const voice_pose &source, bool last, const void *owner);
 
     void append_dry_voice(const clip &chunk, const void *owner);
     void stop_voices(const void *owner);
@@ -74,7 +70,7 @@ struct voice_mixer::impl {
     void mix(float *buffer, std::size_t frames);
 };
 
-bool voice_mixer::impl::render_voice_frame(audio_detail::voice_channel &channel,
+bool voice_mixer::impl::render_voice_frame(voice_channel &channel,
                                            std::span<float> destination) {
     while (!channel.utterances.empty()) {
         voice_utterance &utterance = channel.utterances.front();
@@ -100,7 +96,7 @@ bool voice_mixer::impl::render_voice_frame(audio_detail::voice_channel &channel,
             voice_gain_smoothing;
 
         const double ratio = static_cast<double>(utterance.sample_rate) /
-                             static_cast<double>(audio_detail::audio_rate);
+                             static_cast<double>(audio_rate);
 
         float sample = 0.0F;
         bool closing = false;
@@ -158,9 +154,10 @@ bool voice_mixer::impl::render_voice_frame(audio_detail::voice_channel &channel,
     return false;
 }
 
-void voice_mixer::impl::append_voice(
-    const audio_detail::voice_identity &identity, const clip &chunk,
-    const voice_pose &source, bool last, const void *owner) {
+void voice_mixer::impl::append_voice(const voice_identity &identity,
+                                     const clip &chunk,
+                                     const voice_pose &source, bool last,
+                                     const void *owner) {
     if ((!chunk.samples.empty() && chunk.sample_rate <= 0) ||
         (chunk.samples.empty() && !last)) {
         return;
@@ -169,14 +166,12 @@ void voice_mixer::impl::append_voice(
     const state_guard guard{lock};
 
     const auto found = std::ranges::find_if(
-        channels,
-        [identity, owner](const audio_detail::voice_channel &candidate) {
+        channels, [identity, owner](const voice_channel &candidate) {
             return candidate.speaker == identity.speaker &&
                    candidate.owner == owner;
         });
 
-    audio_detail::voice_channel *channel =
-        found != channels.end() ? &*found : nullptr;
+    voice_channel *channel = found != channels.end() ? &*found : nullptr;
 
     if (chunk.samples.empty()) {
         if (channel != nullptr) {
@@ -250,13 +245,12 @@ void voice_mixer::impl::append_dry_voice(const clip &chunk, const void *owner) {
     created.gain_left = gain;
     created.gain_right = gain;
 
-    const auto found = std::ranges::find_if(
-        channels, [owner](const audio_detail::voice_channel &candidate) {
+    const auto found =
+        std::ranges::find_if(channels, [owner](const voice_channel &candidate) {
             return candidate.speaker == 0 && candidate.owner == owner;
         });
 
-    audio_detail::voice_channel *channel =
-        found != channels.end() ? &*found : nullptr;
+    voice_channel *channel = found != channels.end() ? &*found : nullptr;
 
     if (channel == nullptr) {
         channels.emplace_back();
@@ -276,10 +270,9 @@ void voice_mixer::impl::stop_voices(const void *owner) {
         return;
     }
 
-    std::erase_if(channels,
-                  [owner](const audio_detail::voice_channel &channel) {
-                      return channel.owner == owner;
-                  });
+    std::erase_if(channels, [owner](const voice_channel &channel) {
+        return channel.owner == owner;
+    });
 
     if (channels.empty()) {
         reverb.reset();
@@ -304,7 +297,7 @@ void voice_mixer::impl::set_volume(float value) {
 void voice_mixer::impl::mix(float *buffer, std::size_t frames) {
     const voice_listener snapshot = listener;
 
-    for (audio_detail::voice_channel &channel : channels) {
+    for (voice_channel &channel : channels) {
         for (voice_utterance &utterance : channel.utterances) {
             if (utterance.dry) {
                 const float gain = std::sqrt(0.5F) * volume;
@@ -326,16 +319,15 @@ void voice_mixer::impl::mix(float *buffer, std::size_t frames) {
     }
 
     const std::span<float> cells{
-        buffer,
-        frames * static_cast<std::size_t>(audio_detail::audio_channels)};
+        buffer, frames * static_cast<std::size_t>(audio_channels)};
 
-    const auto stride = static_cast<std::size_t>(audio_detail::audio_channels);
+    const auto stride = static_cast<std::size_t>(audio_channels);
 
     for (std::size_t frame = 0; frame < frames; ++frame) {
         const std::span<float> destination =
             cells.subspan(frame * stride, stride);
 
-        for (audio_detail::voice_channel &channel : channels) {
+        for (voice_channel &channel : channels) {
             render_voice_frame(channel, destination);
         }
 
@@ -351,7 +343,7 @@ voice_mixer::voice_mixer(SDL_Mutex *lock)
 
 voice_mixer::~voice_mixer() = default;
 
-void voice_mixer::append_voice(const audio_detail::voice_identity &identity,
+void voice_mixer::append_voice(const voice_identity &identity,
                                const clip &chunk, const voice_pose &source,
                                bool last, const void *owner) {
     impl_->append_voice(identity, chunk, source, last, owner);
@@ -377,7 +369,7 @@ void voice_mixer::mix(float *buffer, std::size_t frames) {
     impl_->mix(buffer, frames);
 }
 
-const std::deque<audio_detail::voice_channel> &voice_mixer::channels() const {
+const std::deque<voice_channel> &voice_mixer::channels() const {
     return impl_->channels;
 }
 } // namespace manotete::engine::media

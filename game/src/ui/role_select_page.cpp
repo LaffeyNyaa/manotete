@@ -23,7 +23,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::frame;
 using engine::ui::rect;
@@ -35,7 +35,7 @@ namespace theme = engine::ui::theme;
 engine::ui::text_style summary_style() {
     return engine::ui::make_text_style(theme::body_size, theme::secondary,
                                        engine::ui::text_align::Left,
-                                       role_summary_line);
+                                       role_select_page::role_summary_line);
 }
 } // namespace
 
@@ -65,10 +65,16 @@ void role_select_page::draw_summary(frame &frame, const net::session &current,
 
         frame.surfaces().text().draw(
             frame.surfaces().draw(), value,
-            {.x = x, .y = at.y, .w = right - x, .h = role_summary_line}, style);
+            {
+                .x = x,
+                .y = at.y,
+                .w = right - x,
+                .h = role_select_page::role_summary_line,
+            },
+            style);
 
         x += frame.surfaces().text().measure(value, style) +
-             role_summary_spacing;
+             role_select_page::role_summary_spacing;
     }
 }
 
@@ -81,10 +87,13 @@ void role_select_page::claim(core::game &game, const net::playable_role &role) {
     game.screens().set_screen(core::screen::Loading);
 }
 
-void role_select_page::draw_role_grid(core::game &game, frame &frame,
-                                      const role_select_boxes &boxes) {
+void role_select_page::draw_role_grid(
+    core::game &game, frame &frame,
+    const role_select_page::role_select_boxes &boxes) {
     const rect &scroll = boxes.scroll;
-    const float frame_inset = theme::stroke + role_scroll_padding;
+
+    const float frame_inset =
+        theme::stroke + role_select_page::role_scroll_padding;
 
     const std::vector<net::playable_role> &roles =
         role_grid_cache::instance().synced_roles(game);
@@ -92,9 +101,9 @@ void role_select_page::draw_role_grid(core::game &game, frame &frame,
     const float full_width = scroll.w - (frame_inset * 2.0F);
 
     const card_grid_style style{
-        .width = role_card_width + (theme::stroke * 2.0F),
-        .height = role_card_height + (theme::stroke * 2.0F),
-        .gap = role_card_margin,
+        .width = role_select_page::role_card_width + (theme::stroke * 2.0F),
+        .height = role_select_page::role_card_height + (theme::stroke * 2.0F),
+        .gap = role_select_page::role_card_margin,
     };
 
     const card_grid_layout probe =
@@ -104,7 +113,7 @@ void role_select_page::draw_role_grid(core::game &game, frame &frame,
     // The scrollbar paints inside the panel, so a grid that scrolls is measured
     // again at the gutter-free width.
     const float grid_width =
-        engine::ui::widget_detail::scroll_content_width(scroll, probe.height) -
+        engine::ui::scroll_content_width(scroll, probe.height) -
         (frame_inset * 2.0F);
 
     const card_grid_layout layout =
@@ -145,9 +154,10 @@ void role_select_page::draw_role_grid(core::game &game, frame &frame,
             frame,
             {
                 .x = content.x,
-                .y = content.y + static_cast<float>(role_empty_gap),
+                .y = content.y +
+                     static_cast<float>(role_select_page::role_empty_gap),
                 .w = content.w,
-                .h = role_summary_line,
+                .h = role_select_page::role_summary_line,
             },
             engine::i18n::tr(engine::i18n::key::roleSelectEmpty),
             theme::body_size, theme::secondary, text_align::Center);
@@ -157,9 +167,9 @@ void role_select_page::draw_role_grid(core::game &game, frame &frame,
         scroll_id, scroll, {.content_height = layout.height, .offset = offset});
 }
 
-void role_select_page::draw_observer_button(core::game &game, frame &frame,
-                                            const role_select_boxes &boxes,
-                                            bool leaving) {
+void role_select_page::draw_observer_button(
+    core::game &game, frame &frame,
+    const role_select_page::role_select_boxes &boxes, bool leaving) {
     const rect &body = boxes.body;
 
     const std::string_view observer_label =
@@ -171,9 +181,9 @@ void role_select_page::draw_observer_button(core::game &game, frame &frame,
 
     const rect observer_box{
         .x = body.right() - observer_width,
-        .y = body.bottom() - role_observer_button_height,
+        .y = body.bottom() - role_select_page::role_observer_button_height,
         .w = observer_width,
-        .h = role_observer_button_height,
+        .h = role_select_page::role_observer_button_height,
     };
 
     engine::ui::button_style observer_style;
@@ -188,10 +198,10 @@ void role_select_page::draw_observer_button(core::game &game, frame &frame,
     }
 }
 
-void role_select_page::draw_role_select_cards(core::game &game, frame &frame,
-                                              const role_select_boxes &boxes,
-                                              bool leaving) {
+void role_select_page::draw_role_select_cards(
+    core::game &game, frame &frame,
+    const role_select_page::role_select_boxes &boxes, bool leaving) {
     draw_role_grid(game, frame, boxes);
     draw_observer_button(game, frame, boxes, leaving);
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

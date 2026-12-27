@@ -389,9 +389,7 @@ enum class join_admission : std::uint8_t { Joined = 0, AlreadyMember, Full };
 /// The whole cast indexed by id, resolved once per playback.
 using character_cast =
     std::unordered_map<std::string_view, const data::character *>;
-} // namespace manotete::game::net
 
-namespace manotete::game::net::server_detail {
 /// Which stage of the shared utterance pipeline stopped an utterance; only
 /// `Published` reached the room.
 enum class chat_pipeline : std::uint8_t { Published = 0, Cooldown, Blocked };
@@ -412,6 +410,6 @@ struct voice_chunk_shape {
     std::uint32_t frame_count = 0;
     bool last = false;
 };
-} // namespace manotete::game::net::server_detail
+} // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_SERVER_TYPES_H

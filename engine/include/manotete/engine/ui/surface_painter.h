@@ -49,14 +49,11 @@ class surface_painter {
 
     /// Paints a surface's scrollbar through the one shared path so a dropdown,
     /// a scroll region and the text area's own bar never drift apart.
-    void draw_scrollbar(widget_state &state,
-                        const widget_detail::scroll_metrics &metrics,
-                        const widget_detail::scrollbar_view &view, bool hot,
-                        bool dragging);
+    void draw_scrollbar(widget_state &state, const scroll_metrics &metrics,
+                        const scrollbar_view &view, bool hot, bool dragging);
 
-    void paint_scrollbar(const widget_detail::scroll_metrics &metrics,
-                         const widget_detail::scrollbar_view &view, float hover,
-                         float drag);
+    void paint_scrollbar(const scroll_metrics &metrics,
+                         const scrollbar_view &view, float hover, float drag);
 
     /// @param blink Blink phase; a fully faded caret draws nothing.
     void draw_caret(const rect &caret_box, float blink, float alpha);

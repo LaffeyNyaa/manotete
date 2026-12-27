@@ -13,7 +13,7 @@ void storage_io::load_scripts(store &data) {
     for (const std::string &entry : engine::platform::file::file_io::entries(
              directory, "*",
              engine::platform::file::entry_filter::Directories)) {
-        detail::script_parser::parse_script(
+        script_parser::parse_script(
             data,
             engine::platform::file::join(
                 {.directory = directory, .name = entry}),

@@ -81,7 +81,7 @@ void ui::lobby_host::draw_server_add_dialog(frame &frame, float opacity,
         view.add_error.clear();
     }
 
-    detail::server_address_dialog::draw_add_error(
+    server_address_dialog::draw_add_error(
         frame, view,
         {
             .x = content.x,
@@ -122,7 +122,7 @@ void ui::lobby_host::draw_server_add_dialog(frame &frame, float opacity,
     if (action == dialog_action::Cancel) {
         view.add_modal.sync(false);
     } else if (action == dialog_action::Confirm) {
-        detail::server_address_dialog::submit_address(game, view);
+        server_address_dialog::submit_address(game, view);
     }
 }
 

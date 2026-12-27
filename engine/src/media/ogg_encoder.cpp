@@ -13,7 +13,7 @@
 #include <vorbis/codec.h>
 #include <vorbis/vorbisenc.h>
 
-namespace manotete::engine::media::detail {
+namespace manotete::engine::media {
 struct ogg_encoder::impl {
     /// Brings up a stereo VBR encoder for this clip, throwing with the stage
     /// that refused.
@@ -281,4 +281,4 @@ void ogg_encoder::write_pcm(const stereo_clip &source,
 void ogg_encoder::finish(std::vector<unsigned char> &output) {
     impl_->finish(output);
 }
-} // namespace manotete::engine::media::detail
+} // namespace manotete::engine::media

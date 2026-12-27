@@ -8,7 +8,7 @@ namespace manotete::game::data {
 class store;
 } // namespace manotete::game::data
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 /// Reads one stored script into the library: its script.json, then the snapshot
 /// sidecars, repairing the voice paths an older folder name left behind.
 class script_parser {
@@ -26,6 +26,6 @@ class script_parser {
   private:
     struct impl;
 };
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data
 
 #endif // MANOTETE_GAME_DATA_SCRIPT_PARSER_H

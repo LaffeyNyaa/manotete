@@ -10,7 +10,7 @@
 #include "manotete/game/ui/play_layout.h"
 #include "manotete/game/ui/play_view_types.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
@@ -48,6 +48,6 @@ class play_history_voice {
                               const play::history_line &entry,
                               const history_layout_entry &measured, float y);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_PLAY_HISTORY_VOICE_H

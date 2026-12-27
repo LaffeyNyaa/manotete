@@ -10,11 +10,9 @@ namespace manotete::game::core {
 class game;
 }
 
-namespace manotete::game::video::export_detail {
-struct export_job_state;
-}
-
 namespace manotete::game::video {
+struct export_job_state;
+
 /// Why an export stopped; the editor maps this to localized text.
 enum class export_error : std::uint8_t {
     None,
@@ -117,57 +115,48 @@ class export_job {
         bool reset_encoder = false;
     };
 
-    static void snapshot_plan(export_detail::export_job_state &state,
-                              core::game &game);
+    static void snapshot_plan(export_job_state &state, core::game &game);
 
-    static bool render_frame(export_detail::export_job_state &state,
-                             core::game &game);
+    static bool render_frame(export_job_state &state, core::game &game);
 
-    static void release_capture(export_detail::export_job_state &state);
+    static void release_capture(export_job_state &state);
 
-    static void end_preview(export_detail::export_job_state &state,
-                            core::game &game);
+    static void end_preview(export_job_state &state, core::game &game);
 
-    static void remove_pcm(export_detail::export_job_state &state);
+    static void remove_pcm(export_job_state &state);
 
-    static bool teardown(export_detail::export_job_state &state,
-                         core::game *game, const teardown_steps &steps);
+    static bool teardown(export_job_state &state, core::game *game,
+                         const teardown_steps &steps);
 
-    static void release_job(export_detail::export_job_state &state,
-                            core::game &game);
+    static void release_job(export_job_state &state, core::game &game);
 
-    static void fail_job(export_detail::export_job_state &state,
-                         core::game &game, export_error cause,
-                         std::string detail = {});
+    static void fail_job(export_job_state &state, core::game &game,
+                         export_error cause, std::string detail = {});
 
-    static bool cancel_job(export_detail::export_job_state &state,
-                           core::game &game);
+    static bool cancel_job(export_job_state &state, core::game &game);
 
-    static void abandon_job(export_detail::export_job_state &state);
+    static void abandon_job(export_job_state &state);
 
-    static export_phase advance(export_detail::export_job_state &state,
-                                core::game &game);
+    static export_phase advance(export_job_state &state, core::game &game);
 
-    static void start_finishing(export_detail::export_job_state &state);
+    static void start_finishing(export_job_state &state);
 
     [[nodiscard]] static export_error
-    encoder_failure(const export_detail::export_job_state &state);
+    encoder_failure(const export_job_state &state);
 
-    static bool start_rendering(export_detail::export_job_state &state,
-                                core::game &game);
+    static bool start_rendering(export_job_state &state, core::game &game);
 
-    static export_phase
-    advance_preparing(export_detail::export_job_state &state, core::game &game);
+    static export_phase advance_preparing(export_job_state &state,
+                                          core::game &game);
 
-    static bool capture_push_frame(export_detail::export_job_state &state,
-                                   core::game &game);
+    static bool capture_push_frame(export_job_state &state, core::game &game);
 
     static export_phase
-    advance_rendering(export_detail::export_job_state &state, core::game &game,
+    advance_rendering(export_job_state &state, core::game &game,
                       const std::chrono::steady_clock::time_point &started);
 
-    static export_phase
-    advance_finishing(export_detail::export_job_state &state, core::game &game);
+    static export_phase advance_finishing(export_job_state &state,
+                                          core::game &game);
 };
 } // namespace manotete::game::video
 

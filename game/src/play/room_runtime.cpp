@@ -2,7 +2,7 @@
 
 #include <vector>
 
-namespace manotete::game::play::detail {
+namespace manotete::game::play {
 /// Carries the animation and character state of an already-known member over
 /// to its updated entry, and starts an expression cross-fade when the room
 /// switched the expression of a member whose sprite can show it.
@@ -34,4 +34,4 @@ void room_runtime::copy_runtime(player &target,
         return;
     }
 }
-} // namespace manotete::game::play::detail
+} // namespace manotete::game::play

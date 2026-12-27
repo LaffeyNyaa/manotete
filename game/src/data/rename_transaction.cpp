@@ -12,7 +12,7 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/data/script_snapshot.h"
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 bool rename_transaction::save_script_renames(store &data, const id_pair &rename,
                                              bool characters) {
     const std::vector<id_pair> renames{rename};
@@ -74,4 +74,4 @@ void rename_transaction::restore_scripts(
         std::ignore = data.script_save(script);
     }
 }
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data

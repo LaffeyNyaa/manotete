@@ -17,7 +17,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/package_shared.h"
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 struct package_exporter::impl {
     /// The manifest identity of the package being written; bundled so a kind,
     /// an id and a name can never trade places.
@@ -74,11 +74,11 @@ package_result package_exporter::impl::write_package(
         try {
             bytes = engine::platform::file::file_io::read(data.path(relative));
         } catch (const std::exception &) {
-            return package_detail::fail(engine::i18n::key::packageErrorAsset);
+            return package_io::fail(engine::i18n::key::packageErrorAsset);
         }
 
         entries.push_back({
-            .name = std::string(package_detail::asset_prefix) + relative,
+            .name = std::string(package_io::asset_prefix) + relative,
             .bytes = std::move(bytes),
         });
 
@@ -86,7 +86,7 @@ package_result package_exporter::impl::write_package(
     }
 
     nlohmann::ordered_json manifest;
-    manifest.update({{"version", package_detail::version}});
+    manifest.update({{"version", package_io::version}});
     manifest.update({{"kind", who.kind_text}});
     manifest.update({{"id", who.id}});
     manifest.update({{"name", who.name}});
@@ -94,13 +94,13 @@ package_result package_exporter::impl::write_package(
 
     entries.insert(entries.begin(),
                    {
-                       .name = std::string(package_detail::manifest_name),
+                       .name = std::string(package_io::manifest_name),
                        .bytes = to_bytes(manifest.dump(4)),
                    });
 
     if (engine::platform::file::file_io::is_content_uri(output_path)) {
         const std::string temporary =
-            package_detail::temporary_path(".manotete_uri_write_");
+            package_io::temporary_path(".manotete_uri_write_");
 
         const bool written =
             engine::platform::archive::archive_io::write(temporary, entries) &&
@@ -109,13 +109,12 @@ package_result package_exporter::impl::write_package(
 
         engine::platform::file::file_io::remove(temporary);
 
-        return written
-                   ? success()
-                   : package_detail::fail(engine::i18n::key::packageErrorSave);
+        return written ? success()
+                       : package_io::fail(engine::i18n::key::packageErrorSave);
     }
 
-    if (!package_detail::ensure_parent(output_path)) {
-        return package_detail::fail(engine::i18n::key::packageErrorSave);
+    if (!package_io::ensure_parent(output_path)) {
+        return package_io::fail(engine::i18n::key::packageErrorSave);
     }
 
     const std::string temporary =
@@ -123,13 +122,13 @@ package_result package_exporter::impl::write_package(
 
     if (!engine::platform::archive::archive_io::write(temporary, entries)) {
         engine::platform::file::file_io::remove(temporary);
-        return package_detail::fail(engine::i18n::key::packageErrorSave);
+        return package_io::fail(engine::i18n::key::packageErrorSave);
     }
 
     if (!engine::platform::file::file_io::rename(
             {.source = temporary, .destination = output_path})) {
         engine::platform::file::file_io::remove(temporary);
-        return package_detail::fail(engine::i18n::key::packageErrorSave);
+        return package_io::fail(engine::i18n::key::packageErrorSave);
     }
 
     return success();
@@ -148,8 +147,8 @@ package_result package_exporter::write_entity(
             continue;
         }
 
-        if (!package_detail::is_entity_asset(relative, root)) {
-            return package_detail::fail(engine::i18n::key::packageErrorAsset);
+        if (!package_io::is_entity_asset(relative, root)) {
+            return package_io::fail(engine::i18n::key::packageErrorAsset);
         }
 
         impl::add_asset(asset_paths, relative);
@@ -160,4 +159,4 @@ package_result package_exporter::write_entity(
         {.kind_text = std::string(kind_text), .id = id, .name = name},
         asset_paths, data);
 }
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data

@@ -15,7 +15,7 @@
 #include "manotete/game/ui/scene_edit_layout.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
@@ -182,6 +182,6 @@ struct scene_edit_page {
                                     core::map_editor_state &editor,
                                     scene_state &view, bool blocking);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCENE_EDIT_PAGE_H

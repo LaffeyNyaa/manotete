@@ -33,10 +33,6 @@
 #include "manotete/game/play/room.h"
 
 namespace manotete::game::net {
-using server_detail::chat_pipeline;
-using server_detail::voice_chunk_shape;
-using server_detail::voice_stream_id;
-
 class server_catalog;
 class server_peers;
 class server_roles;

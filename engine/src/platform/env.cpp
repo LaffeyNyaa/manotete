@@ -10,7 +10,7 @@
 
 namespace manotete::engine::platform {
 std::optional<std::string> env::read_env(std::string_view name) {
-    const std::scoped_lock lock(detail::env_state::instance().gate());
+    const std::scoped_lock lock(env_state::instance().gate());
 
     const std::string key(name);
 

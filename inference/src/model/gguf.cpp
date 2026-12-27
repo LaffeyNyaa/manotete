@@ -11,11 +11,16 @@
 #include <string_view>
 #include <vector>
 
-#include "manotete/inference/model/gguf_internal_types.h"
 #include "manotete/inference/model/gguf_state.h"
 
 namespace manotete::inference::model {
 namespace {
+/// Block layout of one GGML type, as the container's index table records it.
+struct type_entry {
+    std::uint64_t block_elements;
+    std::uint64_t block_bytes;
+};
+
 constexpr std::uint64_t ggml_type_count = 43;
 
 // Indexed by ggml_type, in numeric order. Entries whose block size is zero

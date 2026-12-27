@@ -5,7 +5,7 @@
 
 #include "manotete/game/play/room.h"
 
-namespace manotete::game::play::detail {
+namespace manotete::game::play {
 /// Carries the state of an already-known member over to its updated entry, so a
 /// room snapshot never resets an animation or restarts a cross-fade it did not
 /// actually change.
@@ -18,6 +18,6 @@ struct room_runtime {
     static void copy_runtime(player &target,
                              const std::vector<player> &old_players);
 };
-} // namespace manotete::game::play::detail
+} // namespace manotete::game::play
 
 #endif // MANOTETE_GAME_PLAY_ROOM_RUNTIME_H

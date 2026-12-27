@@ -6,18 +6,33 @@
 
 #include "manotete/engine/gpu/renderer_types.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/ui/menu_internal_types.h"
 
 namespace manotete::game::core {
 class game;
 } // namespace manotete::game::core
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The main menu's two button columns and the repository link under them: each
 /// row runs its own navigation action, and every column hangs from the frame's
 /// own height rather than a reference layout.
 class menu_page {
   public:
+    /// One row of a menu column: its widget id, its localized label key and the
+    /// navigation action a press runs.
+    struct menu_entry {
+        std::string_view id;
+        std::string_view key;
+        void (*action)(core::game &);
+    };
+
+    /// Where the version badge sits: the last dp row above the bottom margin,
+    /// from which both button columns and the repository link hang. Shared
+    /// because the page lays the columns out and the columns measure their own
+    /// bottom against the same badge.
+    static constexpr float column_margin = 20.0F;
+
+    static constexpr float version_height = 19.0F;
+
     /// The top of the version badge for a frame `height` dp tall, from which
     /// both columns and the repository link hang.
     /// @param height Height in logical pixels.
@@ -64,6 +79,6 @@ class menu_page {
   private:
     static engine::gpu::texture_id repository_icon(core::game &game);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_MENU_PAGE_H

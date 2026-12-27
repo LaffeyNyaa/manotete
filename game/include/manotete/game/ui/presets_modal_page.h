@@ -1,16 +1,16 @@
 #ifndef MANOTETE_GAME_UI_PRESETS_MODAL_PAGE_H
 #define MANOTETE_GAME_UI_PRESETS_MODAL_PAGE_H
 
+#include <cstddef>
 #include <string_view>
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
-#include "manotete/game/ui/character_edit_presets_modal_internal_types.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
@@ -18,6 +18,41 @@ using engine::ui::rect;
 /// preset inside the list, the measured heights of the two columns, and the
 /// confirm and cancel that leave it.
 struct presets_modal_page {
+    /// Width of the presets modal, fixed so its two columns never change share.
+    static constexpr float presets_panel_width = 760.0F;
+
+    /// The share of the modal body the name list takes, the detail pane keeping
+    /// the rest.
+    static constexpr float presets_list_share = 0.34F;
+
+    /// The gap between the name list and the detail pane.
+    static constexpr float presets_column_gap = 20.0F;
+
+    /// The rows the speech editor prefers, and the fewest it shrinks to before
+    /// the dialog itself starts giving way.
+    static constexpr std::size_t presets_speech_lines = 8;
+
+    static constexpr std::size_t presets_speech_min_lines = 3;
+
+    /// The gap between the dialog's content edge and the modal body.
+    static constexpr float presets_body_gap = 14.0F;
+
+    /// The heights the presets modal's body is laid out from; the speech box
+    /// shrinks before the dialog itself does, so the footer never leaves the
+    /// screen.
+    struct presets_modal_metrics {
+        float line = 0.0F;
+        float height = 0.0F;
+        float detail_min = 0.0F;
+    };
+
+    /// Where the footer sits and where its optional message line sits above it.
+    struct preset_footer_place {
+        float top = 0.0F;
+        float message_top = 0.0F;
+        float line = 0.0F;
+    };
+
     /// Keeps the selected preset inside the list, which the rows themselves can
     /// shrink below the stored selection.
     /// @param entry Single element of the caller's collection, read only.
@@ -64,6 +99,6 @@ struct presets_modal_page {
                             const preset_footer_place &place, float alpha,
                             bool ready);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_PRESETS_MODAL_PAGE_H

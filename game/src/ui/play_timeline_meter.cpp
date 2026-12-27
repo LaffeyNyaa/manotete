@@ -6,7 +6,7 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widget_common.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::widget_id;
 using engine::ui::widget_key;
@@ -19,11 +19,10 @@ engine::ui::color play_timeline_meter::color(frame &frame, bool dragging) {
     // The seek latch is the bar's pressed state, so its blue lifts toward the
     // hover step through the widget's own glide instead of swapping on the
     // frame the grab begins.
-    frame.approach(timeline.press,
-                   engine::ui::glide{
-                       .target = dragging ? 1.0F : 0.0F,
-                       .speed = engine::ui::widget_detail::press_speed,
-                   });
+    frame.approach(timeline.press, engine::ui::glide{
+                                       .target = dragging ? 1.0F : 0.0F,
+                                       .speed = engine::ui::press_speed,
+                                   });
 
     return engine::ui::mix(engine::ui::theme::blue,
                            engine::ui::theme::blue_hover,
@@ -45,4 +44,4 @@ void play_timeline_meter::fill(frame &frame, const rect &bar, float fraction,
         },
         meter, engine::ui::uniform_corners(4.0F));
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

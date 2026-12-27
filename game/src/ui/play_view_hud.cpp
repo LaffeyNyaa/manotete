@@ -22,13 +22,39 @@
 #include "manotete/game/ui/play_timeline_caption.h"
 #include "manotete/game/ui/play_timeline_meter.h"
 #include "manotete/game/ui/play_view.h"
-#include "manotete/game/ui/play_view_hud_internal_types.h"
 #include "manotete/game/ui/text_shadow.h"
 
 namespace manotete::game::ui {
 using engine::ui::button_style;
 
 namespace {
+/// Vertical placement and pause-button width of the replay timeline row.
+struct timeline_bounds {
+    float actions_top = 0.0F;
+    float pause_width = 0.0F;
+};
+
+/// What one HUD action button does when pressed.
+enum class hud_action_kind : std::uint8_t {
+    Server,
+    Characters,
+    History,
+    Search,
+    Backpack,
+    Stand,
+    Teleport,
+    Move,
+};
+
+/// One HUD action button: what it does, the widget id it keeps and the label
+/// key it draws, plus whether this room shows it at all.
+struct hud_action {
+    hud_action_kind kind;
+    std::string_view id;
+    std::string_view key;
+    bool visible = true;
+};
+
 constexpr float hud_side = 24.0F;
 constexpr float hud_top = 18.0F;
 constexpr float hud_height = 34.0F;
@@ -332,12 +358,12 @@ void play_view::draw_replay_meter(core::game &game, frame &frame,
     const rect &bar = layout.bar;
 
     const engine::ui::color meter =
-        detail::play_timeline_meter::color(frame, state.timeline_dragging());
+        play_timeline_meter::color(frame, state.timeline_dragging());
 
     frame.surfaces().draw().fill_rounded(bar, engine::ui::theme::control,
                                          engine::ui::uniform_corners(4.0F));
 
-    detail::play_timeline_meter::fill(frame, bar, layout.fraction, meter);
+    play_timeline_meter::fill(frame, bar, layout.fraction, meter);
 
     // The painted bar is only 8dp tall, which a fingertip never lands on, so
     // the area that starts a seek is the row's own height while the bar keeps
@@ -372,7 +398,7 @@ void play_view::draw_replay_meter(core::game &game, frame &frame,
         std::clamp((frame.pointer().mouse().x - bar.x) / std::max(1.0F, bar.w),
                    0.0F, 1.0F);
 
-    detail::play_timeline_meter::fill(frame, bar, pointer_fraction, meter);
+    play_timeline_meter::fill(frame, bar, pointer_fraction, meter);
 
     game.request_replay_seek(static_cast<double>(pointer_fraction) *
                              layout.duration);
@@ -395,11 +421,10 @@ void play_view::draw_replay_clock(core::game &game, frame &frame,
     constexpr float time_width = 150.0F;
     const rect &row = layout.row;
 
-    const std::string &time_text =
-        detail::play_timeline_caption::instance().text({
-            .position = game.recordings().play_position(),
-            .duration = layout.duration,
-        });
+    const std::string &time_text = play_timeline_caption::instance().text({
+        .position = game.recordings().play_position(),
+        .duration = layout.duration,
+    });
 
     text_style time_style;
     time_style.size = engine::ui::theme::small_size;

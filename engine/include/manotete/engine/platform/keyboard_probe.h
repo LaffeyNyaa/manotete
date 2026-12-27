@@ -3,7 +3,7 @@
 
 #include <memory>
 
-namespace manotete::engine::platform::detail {
+namespace manotete::engine::platform {
 /// Caches the on-screen keyboard height because reading it crosses into the
 /// activity's Java layer, which is too expensive to repeat every frame. The
 /// probe is process-wide state, so it lives in a small state class reached
@@ -30,6 +30,6 @@ class keyboard_probe {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::platform::detail
+} // namespace manotete::engine::platform
 
 #endif // MANOTETE_ENGINE_PLATFORM_KEYBOARD_PROBE_H

@@ -8,7 +8,7 @@
 #include "manotete/engine/gpu/gl_capture_types.h"
 #include "manotete/engine/gpu/renderer.h"
 
-namespace manotete::engine::gpu::gl_detail {
+namespace manotete::engine::gpu {
 /// The offscreen colour target a capture draws into instead of the window: it
 /// exists from `capture_surface_begin` until `capture_surface_release`, and
 /// only the frames drawn while `frame_bound` is set land in it.
@@ -38,6 +38,6 @@ class capture_surface {
     bool read(gl::functions &api, std::vector<std::uint8_t> &pixels,
               pixel_size &reported);
 };
-} // namespace manotete::engine::gpu::gl_detail
+} // namespace manotete::engine::gpu
 
 #endif // MANOTETE_ENGINE_GPU_GL_CAPTURE_H

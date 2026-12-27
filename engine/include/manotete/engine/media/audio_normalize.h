@@ -92,13 +92,14 @@ class voice_normalizer {
                             const normalize_params &params);
 
     struct clip_fn {
-        float operator()(std::int16_t *samples, std::size_t count) const {
-            return normalize_clip(samples, count);
-        }
+        /// @param samples Signed 16-bit voice samples to normalize in place.
+        /// @param count Number of samples.
+        /// @return Applied gain.
+        float operator()(std::int16_t *samples, std::size_t count) const;
 
-        void operator()(float *samples, std::size_t count) const {
-            normalize_clip(samples, count);
-        }
+        /// @param samples Float voice samples to normalize in place.
+        /// @param count Number of samples.
+        void operator()(float *samples, std::size_t count) const;
     };
 };
 

@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace manotete::engine::ui::detail {
+namespace manotete::engine::ui {
 void distance_transform::transform_line(std::vector<float> &values,
                                         const line_stride &line,
                                         edit_scratch &state) {
@@ -96,4 +96,4 @@ void distance_transform::transform_plane(std::vector<float> &values, int width,
             state);
     }
 }
-} // namespace manotete::engine::ui::detail
+} // namespace manotete::engine::ui

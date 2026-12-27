@@ -156,7 +156,7 @@ void ramp_and_apply(voice_loudness_lock &lock, std::span<std::int16_t> pcm,
 
 float voice_loudness_gain(float rms) {
     const double mean = static_cast<double>(rms) * static_cast<double>(rms);
-    return audio_detail::gain_from_mean_square(mean);
+    return gain_from_mean_square(mean);
 }
 
 float pcm16_rms(const std::int16_t *samples, std::size_t count) {
@@ -264,5 +264,15 @@ void voice_normalizer::apply_chunk(voice_loudness_lock &lock,
     }
 
     ramp_and_apply(lock, pcm, params);
+}
+
+float voice_normalizer::clip_fn::operator()(std::int16_t *samples,
+                                            std::size_t count) const {
+    return normalize_clip(samples, count);
+}
+
+void voice_normalizer::clip_fn::operator()(float *samples,
+                                           std::size_t count) const {
+    normalize_clip(samples, count);
 }
 } // namespace manotete::engine::media

@@ -8,15 +8,22 @@
 #include <nlohmann/json.hpp>
 
 #include "manotete/game/core/settings.h"
-#include "manotete/game/core/settings_internal_types.h"
 
-namespace manotete::game::core::detail {
+namespace manotete::game::core {
 /// Reads and repairs the stored settings document: each scalar keeps its
 /// current value when the key is missing or its type moved, and every online
 /// provider the file names is checked against the ones this build serves.
 /// A stored provider id is only a hint, so an unknown one falls back instead of
 /// reaching an endpoint that would throw from inside a computer player's turn.
 struct settings_defaults {
+    /// Names the setting a bad provider id came from and the id it falls back
+    /// to. One struct because both are views: swapped, the log would blame the
+    /// value it is about to write.
+    struct provider_reset {
+        std::string_view field;
+        std::string_view fallback;
+    };
+
     /// Resets a provider id nobody serves to the fallback it came from.
     /// @param provider Caller-owned id the load wrote into, reset in place.
     /// @param allowed Borrowed provider ids this build serves; all are views.
@@ -85,6 +92,6 @@ struct settings_defaults {
     static void load_lobby_servers(const nlohmann::ordered_json &root,
                                    settings &target);
 };
-} // namespace manotete::game::core::detail
+} // namespace manotete::game::core
 
 #endif // MANOTETE_GAME_CORE_SETTINGS_DEFAULTS_H

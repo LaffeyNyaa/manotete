@@ -18,7 +18,7 @@
 #include "manotete/game/data/naming.h"
 #include "manotete/game/data/script.h"
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 namespace {
 namespace file = engine::platform::file;
 
@@ -362,4 +362,4 @@ bool snapshot_files::merge_snapshot_map(script_snapshot &merged,
 
     return changed;
 }
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data

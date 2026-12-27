@@ -17,7 +17,7 @@ std::size_t path_hash::operator()(std::string_view path) const {
 const std::string &
 ui::screen_host::resolve_asset_path(std::string_view relative) const {
     core::game &game = owner();
-    return detail::asset_path_resolver::instance().resolve(game, relative);
+    return asset_path_resolver::instance().resolve(game, relative);
 }
 
 bool is_absolute_asset_path(std::string_view path) {

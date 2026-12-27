@@ -8,10 +8,10 @@
 #include "manotete/tests/test_text_layout.h"
 
 namespace {
-using manotete::engine::ui::text_detail::row_at_y;
-using manotete::engine::ui::text_detail::row_grid;
-using manotete::engine::ui::text_detail::text_layout;
-using manotete::engine::ui::text_detail::word_at;
+using manotete::engine::ui::row_at_y;
+using manotete::engine::ui::row_grid;
+using manotete::engine::ui::text_layout;
+using manotete::engine::ui::word_at;
 using manotete::tests::make_layout;
 
 void check_word(const text_layout &layout, std::string_view run,

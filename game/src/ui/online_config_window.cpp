@@ -20,7 +20,7 @@
 #include "manotete/game/ui/online_dialog_shared.h"
 #include "manotete/game/ui/screen.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::button_style;
 using engine::ui::frame;
@@ -381,7 +381,7 @@ void online_config_window::draw_popup(frame &frame, core::game &game,
             fields::trailing_space{model_trailing}, opacity);
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 namespace manotete::game::ui {
 void online_dialog_shared_helpers::draw_config_window(
@@ -397,8 +397,8 @@ void online_dialog_shared_helpers::draw_config_window(
 
     frame.deferred().queue_popup(
         [&frame, &game, &state, dialog, height, tts, screen] {
-            detail::online_config_window::draw_popup(frame, game, state, dialog,
-                                                     screen, height, tts);
+            online_config_window::draw_popup(frame, game, state, dialog, screen,
+                                             height, tts);
         });
 }
 } // namespace manotete::game::ui

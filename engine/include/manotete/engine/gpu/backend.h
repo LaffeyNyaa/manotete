@@ -87,10 +87,7 @@ struct backend {
     /// Leaves the cross-fade path off and its slot reading `fallback_handle`:
     /// the ui shader references both samplers whether or not a batch blends.
     /// @param fallback_handle Transparent fallback texture handle to bind.
-    virtual void clear_crossfade(std::uintptr_t fallback_handle) {
-        bind_texture({.slot = crossfade_slot, .handle = fallback_handle});
-        set_crossfade({});
-    }
+    virtual void clear_crossfade(std::uintptr_t fallback_handle);
 
     virtual void bind_texture(const texture_binding &binding) = 0;
 

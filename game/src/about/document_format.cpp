@@ -9,7 +9,7 @@
 
 #include "manotete/engine/core/utf8.h"
 
-namespace manotete::game::about::detail {
+namespace manotete::game::about {
 struct document_format::impl {
     /// Printed where the device font has no glyph for a typographic symbol: the
     /// rasterizer substitutes a question mark, so folding keeps legal prose
@@ -386,4 +386,4 @@ std::string document_format::format_markdown(std::string_view text) {
 
     return reflowed;
 }
-} // namespace manotete::game::about::detail
+} // namespace manotete::game::about

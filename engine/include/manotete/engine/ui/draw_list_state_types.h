@@ -7,7 +7,7 @@
 #include "manotete/engine/gpu/renderer_types.h"
 #include "manotete/engine/ui/types.h"
 
-namespace manotete::engine::ui::draw_detail {
+namespace manotete::engine::ui {
 /// A quad's texture rectangle; one value keeps the four coordinates out of the
 /// same argument group as a texture handle or a scalar.
 struct uvs {
@@ -50,6 +50,6 @@ struct chunk_part {
     std::size_t first = 0;
     std::size_t count = 0;
 };
-} // namespace manotete::engine::ui::draw_detail
+} // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_DRAW_LIST_STATE_TYPES_H

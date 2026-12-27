@@ -8,7 +8,7 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::widget_id;
@@ -41,6 +41,6 @@ struct map_scene_menu {
     static void open_scene_delete(core::game &game,
                                   core::map_editor_state &editor);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_MAP_SCENE_MENU_H

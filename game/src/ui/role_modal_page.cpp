@@ -20,12 +20,11 @@
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/new_game_metrics.h"
-#include "manotete/game/ui/new_game_roles_internal_types.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::button_style;
 using engine::ui::color;
 using engine::ui::text_align;
@@ -121,10 +120,9 @@ void role_modal_page::open_role_add(new_game_state &state) {
 /// @param index Zero-based index into the surrounding list.
 /// @return True when the operation succeeded; false on refusal or failure.
 /// @throws std::bad_alloc when allocating state or buffers.
-bool role_modal_page::draw_role_row(core::game &game, frame &frame,
-                                    const rect &content,
-                                    const role_row_layout &layout,
-                                    std::size_t index) {
+bool role_modal_page::draw_role_row(
+    core::game &game, frame &frame, const rect &content,
+    const role_modal_page::role_row_layout &layout, std::size_t index) {
     const std::vector<core::host_role> &roles =
         game.lobby().state().prepared_roles;
 
@@ -133,21 +131,20 @@ bool role_modal_page::draw_role_row(core::game &game, frame &frame,
 
     const rect row{
         .x = content.x,
-        .y = layout.rows_top + role_first_gap +
-             (role_row_pitch * static_cast<float>(index)),
+        .y = layout.rows_top + role_modal_page::role_first_gap +
+             (role_modal_page::role_row_pitch * static_cast<float>(index)),
         .w = layout.width,
-        .h = role_row_height,
+        .h = role_modal_page::role_row_height,
     };
 
     // The role row lights as a band though no widget owns the whole row, so the
     // share eases on its own state slot like every other lit band.
     engine::ui::widget_state &band = frame.state(widget_key("role-row", index));
 
-    frame.approach(band.hover,
-                   engine::ui::glide{
-                       .target = frame.hot(row) ? 1.0F : 0.0F,
-                       .speed = engine::ui::widget_detail::hover_speed,
-                   });
+    frame.approach(band.hover, engine::ui::glide{
+                                   .target = frame.hot(row) ? 1.0F : 0.0F,
+                                   .speed = engine::ui::hover_speed,
+                               });
 
     if (band.hover > 0.004F) {
         frame.surfaces().draw().fill(
@@ -171,16 +168,17 @@ bool role_modal_page::draw_role_row(core::game &game, frame &frame,
                 .x = row.x,
                 .y = row.y,
                 .w = name_width,
-                .h = role_row_height,
+                .h = role_modal_page::role_row_height,
             },
-            engine::ui::make_text_style(theme::small_size,
-                                        tint.scaled_alpha(opacity),
-                                        text_align::Left, role_row_height));
+            engine::ui::make_text_style(
+                theme::small_size, tint.scaled_alpha(opacity), text_align::Left,
+                role_modal_page::role_row_height));
     }
 
     const rect unique_box{
         .x = content.x + name_width + ((name_width - checkbox_size) * 0.5F),
-        .y = row.y + ((role_row_height - checkbox_size) * 0.5F),
+        .y =
+            row.y + ((role_modal_page::role_row_height - checkbox_size) * 0.5F),
         .w = checkbox_size,
         .h = checkbox_size,
     };
@@ -201,10 +199,12 @@ bool role_modal_page::draw_role_row(core::game &game, frame &frame,
     return frame.buttons().button(
         widget_key("role-drop", index),
         {
-            .x = row.right() - role_drop_width,
-            .y = row.y + ((role_row_height - role_drop_height) * 0.5F),
-            .w = role_drop_width,
-            .h = role_drop_height,
+            .x = row.right() - role_modal_page::role_drop_width,
+            .y = row.y + ((role_modal_page::role_row_height -
+                           role_modal_page::role_drop_height) *
+                          0.5F),
+            .w = role_modal_page::role_drop_width,
+            .h = role_modal_page::role_drop_height,
         },
         "\xC3\x97", drop_style);
 }
@@ -266,11 +266,11 @@ void role_modal_page::draw_role_list_header(frame &frame, core::game &game,
             .x = content.x,
             .y = header_top,
             .w = name_width,
-            .h = role_header_height,
+            .h = role_modal_page::role_header_height,
         },
-        engine::ui::make_text_style(theme::small_size,
-                                    theme::secondary.scaled_alpha(opacity),
-                                    text_align::Left, role_header_height));
+        engine::ui::make_text_style(
+            theme::small_size, theme::secondary.scaled_alpha(opacity),
+            text_align::Left, role_modal_page::role_header_height));
 
     frame.surfaces().text().draw(
         frame.surfaces().draw(), i18n::tr(i18n::key::roleListUnique),
@@ -278,15 +278,15 @@ void role_modal_page::draw_role_list_header(frame &frame, core::game &game,
             .x = content.x + name_width,
             .y = header_top,
             .w = name_width,
-            .h = role_header_height,
+            .h = role_modal_page::role_header_height,
         },
-        engine::ui::make_text_style(theme::small_size,
-                                    theme::secondary.scaled_alpha(opacity),
-                                    text_align::Center, role_header_height));
+        engine::ui::make_text_style(
+            theme::small_size, theme::secondary.scaled_alpha(opacity),
+            text_align::Center, role_modal_page::role_header_height));
 
-    const text_style add_text =
-        engine::ui::make_text_style(theme::small_size, theme::body_text,
-                                    text_align::Center, role_header_height);
+    const text_style add_text = engine::ui::make_text_style(
+        theme::small_size, theme::body_text, text_align::Center,
+        role_modal_page::role_header_height);
 
     const float add_width = frame.surfaces().text().measure(
                                 i18n::tr(i18n::key::commonAdd), add_text) +
@@ -302,7 +302,7 @@ void role_modal_page::draw_role_list_header(frame &frame, core::game &game,
                                    .x = content.right() - add_width,
                                    .y = header_top,
                                    .w = add_width,
-                                   .h = role_header_height,
+                                   .h = role_modal_page::role_header_height,
                                },
                                i18n::tr(i18n::key::commonAdd), add_style)) {
         role_modal_page::open_role_add(state);
@@ -364,13 +364,18 @@ void role_modal_page::draw_role_add_popup(frame &frame, core::game &game,
     const std::vector<data::character> &characters = game.data()->characters();
 
     const float height = dialog_content_top + row_gap + engine::ui::row_height +
-                         footer_gap + theme::modal_footer_height +
-                         dialog_padding + theme::stroke;
+                         role_modal_page::footer_gap +
+                         theme::modal_footer_height + dialog_padding +
+                         theme::stroke;
 
-    const dialog_window shell(
-        frame,
-        {.width = role_add_width, .height = height, .margin = page_padding_y},
-        i18n::tr(i18n::key::roleListAddTitle), opacity, ready);
+    const dialog_window shell(frame,
+                              {
+                                  .width = role_modal_page::role_add_width,
+                                  .height = height,
+                                  .margin = page_padding_y,
+                              },
+                              i18n::tr(i18n::key::roleListAddTitle), opacity,
+                              ready);
 
     const rect content = shell.content();
     const float row_top = content.y + row_gap;
@@ -424,4 +429,4 @@ void role_modal_page::draw_role_add_popup(frame &frame, core::game &game,
         return;
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

@@ -10,10 +10,9 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
-#include "manotete/game/ui/scene_edit_adjacent_internal_types.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
@@ -21,6 +20,59 @@ using engine::ui::rect;
 /// the draggable rows that remove one neighbour, and the commit that writes the
 /// reordered list back.
 struct scene_adjacent_panel {
+    /// Vertical gap between two adjacency rows, shared by the panel and by the
+    /// slot boxes a drag paints.
+    static constexpr float adjacent_gap = 8.0F;
+
+    /// Height of one adjacency row, shared by the panel and by the slot boxes a
+    /// drag paints.
+    static constexpr float adjacent_height = 36.0F;
+
+    /// Width of the add-adjacent dialog.
+    static constexpr float dialog_width = 460.0F;
+
+    /// Gap between the dialog's dropdown row and its footer.
+    static constexpr float dialog_row_gap = 8.0F;
+
+    /// Gap above the dialog's footer buttons.
+    static constexpr float dialog_footer_gap = 16.0F;
+
+    /// The margin the dialog keeps from every edge of the window, so a window
+    /// narrower than the dialog clamps its dropdown instead of pushing the
+    /// footer buttons off screen.
+    static constexpr float dialog_margin = 12.0F;
+
+    /// Pure measurements of the adjacent list panel and its control boxes.
+    struct adjacent_panel_layout {
+        float add_top = 0.0F;
+        float remove_width = 0.0F;
+        float name_width = 0.0F;
+        float rows_top = 0.0F;
+        rect add_box;
+    };
+
+    /// The eased hover and press shares every face of one adjacency row paints
+    /// with, so a state change interpolates instead of swapping colors.
+    struct adjacent_face {
+        float name_hover = 0.0F;
+        float name_press = 0.0F;
+        float remove_hover = 0.0F;
+        float remove_press = 0.0F;
+    };
+
+    /// What one adjacency row reported this frame.
+    struct adjacent_row_result {
+        bool pressed = false;
+        bool removed = false;
+    };
+
+    /// The column widths of one adjacency row; bundled because two adjacent
+    /// floats would pass silently in the wrong order.
+    struct adjacent_row_widths {
+        float name = 0.0F;
+        float remove = 0.0F;
+    };
+
     /// Adds the scene the dialog picked to the list and closes the dialog.
     /// @param game Game services supplying state, settings and engine handles.
     /// @param view View state read and updated for this frame.
@@ -135,6 +187,6 @@ struct scene_adjacent_panel {
                               const data::scene &item, const rect &area,
                               const adjacent_panel_layout &layout);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCENE_ADJACENT_PANEL_H

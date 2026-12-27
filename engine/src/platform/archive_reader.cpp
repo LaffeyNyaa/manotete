@@ -16,7 +16,7 @@
 #include "manotete/engine/platform/zip_container_reader.h"
 #include "manotete/engine/platform/zip_reader.h"
 
-namespace manotete::engine::platform::archive::detail {
+namespace manotete::engine::platform::archive {
 namespace {
 /// Rejects malformed names before they reach the game's path handling; a real
 /// U+FFFD is three bytes and decodes to the same code point, so only the
@@ -112,7 +112,7 @@ bool zip_reader::read_zip(const std::string &path,
 
     return true;
 }
-} // namespace manotete::engine::platform::archive::detail
+} // namespace manotete::engine::platform::archive
 
 namespace manotete::engine::platform::archive {
 bool archive_io::raw_inflate(core::const_byte_span source,
@@ -125,7 +125,7 @@ bool archive_io::raw_inflate(core::const_byte_span source,
     }
 
     out.reserve(expected_size);
-    detail::raw_zlib pump;
+    raw_zlib pump;
 
     if (!pump.start_inflate(source)) {
         return false;
@@ -162,7 +162,7 @@ bool archive_io::raw_inflate(core::const_byte_span source,
 bool archive_io::raw_deflate(core::const_byte_span source,
                              std::vector<std::uint8_t> &out) {
     out.clear();
-    detail::raw_zlib pump;
+    raw_zlib pump;
 
     if (!pump.start_deflate(source)) {
         return false;

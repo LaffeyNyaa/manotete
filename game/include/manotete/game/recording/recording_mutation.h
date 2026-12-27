@@ -6,7 +6,7 @@
 
 #include "manotete/game/recording/library_worker.h"
 
-namespace manotete::game::recording::detail {
+namespace manotete::game::recording {
 /// Runs the filesystem side of one library mutation — rename, import or remove
 /// — against the recording library root, recording any failure on the job.
 class recording_mutation {
@@ -58,6 +58,6 @@ class recording_mutation {
     static bool name_taken(const std::string &root, const std::string &name,
                            const std::string &own_directory);
 };
-} // namespace manotete::game::recording::detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_RECORDING_MUTATION_H

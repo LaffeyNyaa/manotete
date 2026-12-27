@@ -6,7 +6,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/ui/label_cache.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 struct play_timeline_caption::impl {
     label_cache cache;
 };
@@ -39,4 +39,4 @@ const std::string &play_timeline_caption::text(timeline_marks marks) {
 
     return impl_->cache.text();
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

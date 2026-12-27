@@ -43,7 +43,7 @@ http_request fishaudio_tts_request(const fishaudio_speech &speech) {
     // quickly once it starts, so a total timeout bounds a dead endpoint without
     // cutting the clip short; the watchdog alone never sees a nonzero rate to
     // compare against while the provider is still generating.
-    request.timeout_ms = request_detail::request_timeout_ms;
+    request.timeout_ms = request_timeout_ms;
     return request;
 }
 
@@ -121,9 +121,9 @@ bool fishaudio_client::tts_stream(
                 audio = fishaudio_audio_response(response);
             });
     } catch (const std::exception &error) {
-        request_detail::log_unexpected(error);
+        request_exchange::log_unexpected(error);
     } catch (...) {
-        request_detail::log_unexpected();
+        request_exchange::log_unexpected();
     }
 
     return delivered;

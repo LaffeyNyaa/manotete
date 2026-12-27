@@ -19,8 +19,6 @@
 
 namespace manotete::game::core {
 namespace {
-using detail::settings_defaults;
-
 using json = nlohmann::ordered_json;
 
 using engine::online::dashscope_provider_id;
@@ -45,7 +43,7 @@ settings defaults() {
     result.language = i18n::locale::detect();
     i18n::locale::set_language(result.language);
     result.nickname = std::string{i18n::tr(i18n::key::defaultNickname)};
-    detail::settings_defaults::fill_online_defaults(result);
+    settings_defaults::fill_online_defaults(result);
     return result;
 }
 

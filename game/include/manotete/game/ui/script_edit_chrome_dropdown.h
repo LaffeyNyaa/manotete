@@ -8,18 +8,24 @@
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/ui/script_edit_chrome.h"
-#include "manotete/game/ui/script_edit_chrome_internal_types.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::widget_id;
 using script_edit::dropdown_insets;
-using script_edit::dropdown_selection;
 
 /// The chrome's own dropdown skin, wrapped around the shared animated panel so
 /// the option rows stay one implementation.
 struct script_edit_chrome_dropdown {
+    /// How many options a chrome dropdown holds and which one it shows;
+    /// bundled so the count and the selected index cannot trade places at a
+    /// call site.
+    struct dropdown_selection {
+        std::size_t count;
+        int selected;
+    };
+
     /// Draws the trigger and its option panel, reporting the panel area while
     /// it is visible or still fading out.
     /// @param frame Current UI frame whose surface draws the widgets.
@@ -72,6 +78,6 @@ struct script_edit_chrome_dropdown {
                          bool enabled, bool centered,
                          const dropdown_insets &insets, rect *panel_area);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCRIPT_EDIT_CHROME_DROPDOWN_H

@@ -127,22 +127,22 @@ void play_view::capture_rows(core::game &game, frame &frame,
 
     switch (kind) {
     case menu_option_kind::Move:
-        detail::play_option_rows::build_move(room, state.menu_rows());
+        play_option_rows::build_move(room, state.menu_rows());
         break;
     case menu_option_kind::Stand:
-        detail::play_option_rows::build_stand(room, state.menu_rows());
+        play_option_rows::build_stand(room, state.menu_rows());
         break;
     case menu_option_kind::Expression:
-        detail::play_option_rows::build_expression(room, state.menu_rows());
+        play_option_rows::build_expression(room, state.menu_rows());
         break;
     case menu_option_kind::Tone:
-        detail::play_option_rows::build_tone(state, state.menu_rows());
+        play_option_rows::build_tone(state, state.menu_rows());
         break;
     case menu_option_kind::Preset:
-        detail::play_option_rows::build_preset(room, state.menu_rows());
+        play_option_rows::build_preset(room, state.menu_rows());
         break;
     case menu_option_kind::Teleport:
-        detail::play_option_rows::build_teleport(room, state.menu_rows());
+        play_option_rows::build_teleport(room, state.menu_rows());
         break;
     case menu_option_kind::None:
         break;
@@ -285,8 +285,8 @@ void play_view::draw_options(core::game &game, frame &frame) {
     // The rows keep only the width the bar leaves when the panel really
     // scrolls, so its thumb never sits over the right end of a button that
     // fills the panel, and a short list spends every dp on its labels.
-    const float row_width = engine::ui::widget_detail::scroll_content_width(
-        container, content_height);
+    const float row_width =
+        engine::ui::scroll_content_width(container, content_height);
 
     state.draw_option_rows(
         game, frame, container,

@@ -8,12 +8,12 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/ui/character_edit_presets_modal_internal.h"
+#include "manotete/game/ui/character_edit_presets_modal_helpers.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/ui/voice_preview.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::widget_key;
 } // namespace
@@ -128,6 +128,6 @@ void character_edit_presets_commit::open_presets_modal(core::game &game,
     }
 
     frame.scrolling().scroll_reset(widget_key("presets-scroll"));
-    character_edit_presets_modal_internal_helpers::reset_preset_editors(frame);
+    character_edit_presets_modal_helpers::reset_preset_editors(frame);
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

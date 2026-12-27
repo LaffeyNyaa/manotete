@@ -22,8 +22,6 @@
 #include "manotete/engine/ui/widget_registry.h"
 
 namespace manotete::engine::ui {
-using namespace widget_detail;
-
 struct frame::impl {
     render_targets targets;
     frame_metrics metrics;

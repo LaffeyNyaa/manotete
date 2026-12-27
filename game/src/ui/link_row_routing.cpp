@@ -11,7 +11,7 @@
 
 #include "manotete/game/ui/map_link_detour.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 float centre_y(const link_card &card) { return card.y + (card.height * 0.5F); }
 
@@ -64,15 +64,16 @@ link_route trunk_route(const link_card &upper, const link_card &lower,
 /// @param first Count or index used by first.
 /// @param second Count or index used by second.
 /// @return The pair, upper row first.
-row_pair oriented_pair(const std::vector<row_state> &rows, int first,
-                       int second) {
+link_row_routing::row_pair
+oriented_pair(const std::vector<link_row_routing::row_state> &rows, int first,
+              int second) {
     return rows.at(first).centre <= rows.at(second).centre
-               ? row_pair{first, second}
-               : row_pair{second, first};
+               ? link_row_routing::row_pair{first, second}
+               : link_row_routing::row_pair{second, first};
 }
 
-bool immediately_above(const std::vector<row_state> &rows, int candidate,
-                       int upper) {
+bool immediately_above(const std::vector<link_row_routing::row_state> &rows,
+                       int candidate, int upper) {
     const float candidate_centre = rows.at(candidate).centre;
     const float upper_centre = rows.at(upper).centre;
 
@@ -118,7 +119,7 @@ int link_row_routing::find_row(std::vector<row_state> &rows, int index) {
     return root;
 }
 
-row_layout
+link_row_routing::row_layout
 link_row_routing::build_rows(const std::vector<link_card> &cards,
                              const std::vector<bool> &participating) {
     std::vector<int> indices;
@@ -410,4 +411,4 @@ link_row_routing::route_all(const std::vector<link_card> &cards,
 
     return routes;
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

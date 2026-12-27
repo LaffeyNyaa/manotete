@@ -15,7 +15,7 @@ namespace manotete::game::core {
 class game;
 }
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The hud readout, the busy progress dialog and the error dialog the game
 /// draws over every screen, all from the one overlay state.
 struct overlay_drawer {
@@ -40,6 +40,6 @@ struct overlay_drawer {
                                   const engine::ui::rect &content,
                                   bool interactive, float alpha);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_OVERLAY_DRAWER_H

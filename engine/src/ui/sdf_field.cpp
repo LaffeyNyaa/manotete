@@ -36,12 +36,12 @@ build_distance_field(const std::span<const std::uint8_t> coverage,
 
     for (std::size_t index = 0; index < count; ++index) {
         const bool covered = coverage.subspan(index, 1).front() >= 128U;
-        to_covered.at(index) = covered ? 0.0F : detail::far_away;
-        to_uncovered.at(index) = covered ? detail::far_away : 0.0F;
+        to_covered.at(index) = covered ? 0.0F : far_away;
+        to_uncovered.at(index) = covered ? far_away : 0.0F;
     }
 
-    detail::distance_transform::transform_plane(to_covered, width, height);
-    detail::distance_transform::transform_plane(to_uncovered, width, height);
+    distance_transform::transform_plane(to_covered, width, height);
+    distance_transform::transform_plane(to_uncovered, width, height);
 
     const float unit = 127.0F / static_cast<float>(spread);
 

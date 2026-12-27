@@ -17,7 +17,7 @@
 
 #include "manotete/inference/gpu/dxgi_common.h"
 
-namespace manotete::inference::gpu::detail {
+namespace manotete::inference::gpu {
 namespace {
 constexpr std::array<D3D_FEATURE_LEVEL, 1> feature_levels = {
     D3D_FEATURE_LEVEL_11_1,
@@ -550,4 +550,4 @@ void d3d11_backend::fingerprint(const backend_state *state,
         .seed = *out_hash,
     });
 }
-} // namespace manotete::inference::gpu::detail
+} // namespace manotete::inference::gpu

@@ -5,8 +5,8 @@
 
 #include "manotete/engine/ui/gesture_tracker.h"
 
-namespace manotete::engine::ui::touch_detail {
-void state::begin_frame(std::uint64_t now_ms, touch_gesture &output) {
+namespace manotete::engine::ui {
+void touch_state::begin_frame(std::uint64_t now_ms, touch_gesture &output) {
     auto &value = *this;
     output = {};
     output.pan_delta = value.pan_delta;
@@ -34,11 +34,11 @@ void state::begin_frame(std::uint64_t now_ms, touch_gesture &output) {
     }
 }
 
-void state::down(std::uint64_t id, point position, std::uint64_t now_ms) {
+void touch_state::down(std::uint64_t id, point position, std::uint64_t now_ms) {
     auto &value = *this;
 
     if (value.count == maximum_fingers ||
-        detail::gesture_tracker::find_finger(value, id) != value.count) {
+        gesture_tracker::find_finger(value, id) != value.count) {
         return;
     }
 
@@ -54,13 +54,13 @@ void state::down(std::uint64_t id, point position, std::uint64_t now_ms) {
 
     if (value.count >= 2) {
         value.panning = false;
-        detail::gesture_tracker::update_pinch(value);
+        gesture_tracker::update_pinch(value);
     }
 }
 
-void state::move(std::uint64_t id, point position) {
+void touch_state::move(std::uint64_t id, point position) {
     auto &value = *this;
-    const std::size_t index = detail::gesture_tracker::find_finger(value, id);
+    const std::size_t index = gesture_tracker::find_finger(value, id);
 
     if (index == value.count) {
         return;
@@ -71,12 +71,12 @@ void state::move(std::uint64_t id, point position) {
     active.position = position;
 
     if (value.count >= 2) {
-        detail::gesture_tracker::update_pinch(value);
+        gesture_tracker::update_pinch(value);
         return;
     }
 
-    if (detail::gesture_tracker::distance(position, active.start) >
-        drag_threshold) {
+    if (gesture_tracker::distance(position, active.start) >
+        touch_drag_threshold) {
         value.panning = true;
         value.suppress_click = true;
         value.long_press_fired = true;
@@ -88,16 +88,16 @@ void state::move(std::uint64_t id, point position) {
     }
 }
 
-void state::up(std::uint64_t id) {
+void touch_state::up(std::uint64_t id) {
     auto &value = *this;
-    const std::size_t index = detail::gesture_tracker::find_finger(value, id);
+    const std::size_t index = gesture_tracker::find_finger(value, id);
 
     if (index == value.count) {
         return;
     }
 
     const bool was_single = value.count == 1;
-    detail::gesture_tracker::remove_finger(value, index);
+    gesture_tracker::remove_finger(value, index);
 
     if (was_single) {
         value.tap_pending = !value.suppress_click;
@@ -109,13 +109,13 @@ void state::up(std::uint64_t id) {
 
     value.suppress_click = true;
     value.tap_pending = false;
-    detail::gesture_tracker::update_pinch(value);
+    gesture_tracker::update_pinch(value);
 }
 
-void state::cancel() {
+void touch_state::cancel() {
     auto &value = *this;
     value = {};
     value.suppress_click = true;
     value.released = true;
 }
-} // namespace manotete::engine::ui::touch_detail
+} // namespace manotete::engine::ui

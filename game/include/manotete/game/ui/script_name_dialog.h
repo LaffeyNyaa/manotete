@@ -8,18 +8,29 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/game/ui/form_types.h"
-#include "manotete/game/ui/script_list_modals_internal_types.h"
 #include "manotete/game/ui/state_script.h"
 
 namespace manotete::game::core {
 class game;
 } // namespace manotete::game::core
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The script list's create and rename dialogs: the name field, the map picker,
 /// the height both dialogs share and the confirmations that write the store.
 class script_name_dialog {
   public:
+    static constexpr float script_dialog_width = 460.0F;
+    static constexpr float script_dialog_error_height = 22.0F;
+    static constexpr float script_dialog_field_gap = 10.0F;
+    static constexpr float script_dialog_footer_gap = 16.0F;
+
+    /// What the name dialog's height depends on; bundled because both are
+    /// plain bools a call could swap.
+    struct name_dialog_options {
+        bool has_error = false;
+        bool has_map_row = false;
+    };
+
     /// The localized message for a key; its `{}` takes `name` when present.
     /// @param key Localization key of the message.
     /// @param name Text put into the key's placeholder, when it has one.
@@ -31,7 +42,7 @@ class script_name_dialog {
     /// The height the name dialog needs for `options`.
     /// @param options What the dialog shows beyond its name row.
     /// @return Height in logical pixels.
-    static float height(const script_list::name_dialog_options &options);
+    static float height(const name_dialog_options &options);
 
     /// Draws the name field and the map picker of the create dialog.
     /// @param game Game services supplying state, settings and engine handles.
@@ -86,6 +97,6 @@ class script_name_dialog {
     /// @throws std::bad_alloc when creating the script allocates.
     static void confirm_create(core::game &game, script_state &state);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCRIPT_NAME_DIALOG_H

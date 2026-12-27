@@ -14,7 +14,7 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -49,12 +49,14 @@ text_style notice_style(float alpha) {
 
 /// The oldest notice still inside the band, counted from the newest down: the
 /// newest one always keeps a place, or a single long line would say nothing.
-/// @param measures Read-only std::vector<notice_measure> borrowed for the call.
+/// @param measures Read-only std::vector<play_notice_stack::notice_measure>
+/// borrowed for the call.
 /// @param budget Scalar value in budget, in the units of the surrounding
 /// layout.
 /// @return Computed count or index.
-std::size_t first_notice_kept(const std::vector<notice_measure> &measures,
-                              float budget) {
+std::size_t first_notice_kept(
+    const std::vector<play_notice_stack::notice_measure> &measures,
+    float budget) {
     if (measures.empty()) {
         return 0;
     }
@@ -126,8 +128,8 @@ void play_notice_stack::limit(std::vector<play_notice> &notices) {
     }
 }
 
-notice_measure play_notice_stack::measure_one(frame &frame,
-                                              const play_notice &notice) {
+play_notice_stack::notice_measure
+play_notice_stack::measure_one(frame &frame, const play_notice &notice) {
     const text_style style = notice_style(notice.alpha);
 
     const float text_width =
@@ -150,10 +152,10 @@ notice_measure play_notice_stack::measure_one(frame &frame,
     return measure;
 }
 
-std::vector<notice_measure>
+std::vector<play_notice_stack::notice_measure>
 play_notice_stack::measure(frame &frame,
                            const std::vector<play_notice> &notices) {
-    std::vector<notice_measure> measures;
+    std::vector<play_notice_stack::notice_measure> measures;
     measures.reserve(notices.size());
 
     std::ranges::transform(notices, std::back_inserter(measures),
@@ -223,4 +225,4 @@ void play_notice_stack::layout(frame &frame, play_notice &notice,
     frame.surfaces().text().draw(frame.surfaces().draw(), notice.text,
                                  inner_box, style);
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

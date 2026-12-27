@@ -26,7 +26,7 @@ widget_base::widget_base(frame &target, surface_painter &painter)
 void widget_base::approach_hover(widget_state &state, bool hot) const {
     frame_.approach(state.hover, {
                                      .target = hot ? 1.0F : 0.0F,
-                                     .speed = widget_detail::hover_speed,
+                                     .speed = hover_speed,
                                  });
 }
 
@@ -47,7 +47,7 @@ bool widget_base::pressable(widget_id id, const rect &box, widget_state &state,
 
     frame_.approach(state.enabled, {
                                        .target = enabled ? 1.0F : 0.0F,
-                                       .speed = widget_detail::enable_speed,
+                                       .speed = enable_speed,
                                    });
 
     const bool hot = frame_.hot(box) && enabled;
@@ -66,7 +66,7 @@ bool widget_base::pressable(widget_id id, const rect &box, widget_state &state,
 
     frame_.approach(state.press, {
                                      .target = held && enabled ? 1.0F : 0.0F,
-                                     .speed = widget_detail::press_speed,
+                                     .speed = press_speed,
                                  });
 
     if (buttons.released && frame_.focus().pressed_id() == id) {
@@ -121,10 +121,8 @@ float widget_base::caret_opacity(widget_state &state, bool focused,
     return frame_.buffer().caret_opacity(state, focused, selecting, restart);
 }
 
-widget_detail::caret_paint widget_base::caret_paint_of(widget_state &state,
-                                                       bool focused,
-                                                       bool clicked,
-                                                       bool typed) {
+caret_paint widget_base::caret_paint_of(widget_state &state, bool focused,
+                                        bool clicked, bool typed) {
     const bool selecting = focused && state.caret != state.anchor;
 
     const float blink = caret_opacity(

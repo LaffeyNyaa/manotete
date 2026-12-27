@@ -9,17 +9,38 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/ui/input_block.h"
-#include "manotete/game/ui/map_edit_internal_types.h"
 #include "manotete/game/ui/map_edit_layout.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
+using engine::ui::rect;
 
 /// The map editor page: the canvas asset fade, the modal latch and escape
 /// order, the header, and the gestures that zoom, pan and open the context
 /// menu on the scene under the pointer.
 struct map_edit_page {
+    /// The two overlay boxes the canvas draws above the map itself.
+    struct canvas_boxes {
+        rect floor;
+        rect coordinates;
+    };
+
+    /// Whether the pointer is over the canvas at all, and whether it is over
+    /// the map itself rather than over a dropdown or the zoom readout.
+    struct canvas_hover {
+        bool area = false;
+        bool pointing = false;
+    };
+
+    /// The pointer in map layout coordinates, reported together with the zoom
+    /// ratio the camera and the scene cards are placed with.
+    struct canvas_pointer {
+        float x;
+        float y;
+        float ratio;
+    };
+
     /// Whether the map's art is in VRAM; the fade waits for it so the canvas
     /// does not pop in after the transition.
     /// @param game Game services supplying state, settings and engine handles.
@@ -154,6 +175,6 @@ struct map_edit_page {
                        core::map_editor_state &editor, const map_layout &layout,
                        float unit, const canvas_hover &hover);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_MAP_EDIT_PAGE_H

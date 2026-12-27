@@ -16,7 +16,7 @@
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::color;
 using engine::ui::text_align;
@@ -99,10 +99,10 @@ void character_edit_expressions_modal::apply(core::game &game) {
     character_edit_expressions_modal::close(game);
 }
 
-expression_modal_layout
+character_edit_expressions_modal::expression_modal_layout
 character_edit_expressions_modal::measure(const frame &frame,
                                           bool has_message) {
-    expression_modal_layout metrics;
+    character_edit_expressions_modal::expression_modal_layout metrics;
 
     const engine::ui::text_style message_style = engine::ui::make_text_style(
         engine::ui::theme::body_size, engine::ui::theme::body_text);
@@ -112,10 +112,11 @@ character_edit_expressions_modal::measure(const frame &frame,
     const float message_block =
         has_message ? body_gap + metrics.message_line : 0.0F;
 
-    const float body_content = 8.0F + engine::ui::row_height + body_gap +
-                               expression_preview_height + body_gap +
-                               engine::ui::row_height + body_gap +
-                               engine::ui::row_height + message_block;
+    const float body_content =
+        8.0F + engine::ui::row_height + body_gap +
+        character_edit_expressions_modal::expression_preview_height + body_gap +
+        engine::ui::row_height + body_gap + engine::ui::row_height +
+        message_block;
 
     metrics.list = list_layout({
         .dialog_overhead =
@@ -131,8 +132,8 @@ character_edit_expressions_modal::measure(const frame &frame,
 
 void character_edit_expressions_modal::draw_name_and_preview(
     core::game &game, frame &frame, const rect &content,
-    const name_preview_row &row_geometry, float alpha,
-    core::character_editor_state &editor) {
+    const character_edit_expressions_modal::name_preview_row &row_geometry,
+    float alpha, core::character_editor_state &editor) {
     const float track_width = row_geometry.track_width;
     const float row_top = row_geometry.row_top;
 
@@ -152,7 +153,7 @@ void character_edit_expressions_modal::draw_name_and_preview(
         .x = content.x,
         .y = row_top + engine::ui::row_height + body_gap,
         .w = track_width,
-        .h = expression_preview_height,
+        .h = character_edit_expressions_modal::expression_preview_height,
     };
 
     if (editor.expression_sprite.at(0) == '\0') {
@@ -191,8 +192,9 @@ void character_edit_expressions_modal::draw_name_and_preview(
 
 void character_edit_expressions_modal::draw_controls(
     core::game &game, frame &frame, const rect &content, float track_width,
-    float preview_bottom, const expression_modal_layout &metrics, float alpha,
-    core::character_editor_state &editor) {
+    float preview_bottom,
+    const character_edit_expressions_modal::expression_modal_layout &metrics,
+    float alpha, core::character_editor_state &editor) {
     const rect track{
         .x = content.x,
         .y = content.y,
@@ -283,4 +285,4 @@ void character_edit_expressions_modal::draw_footer(frame &frame,
         character_edit_expressions_modal::close(game);
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

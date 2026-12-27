@@ -8,7 +8,7 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/text_layout.h"
 
-namespace manotete::engine::ui::text_detail {
+namespace manotete::engine::ui {
 /// The painted row band a click or a caret maps through: the first row's top
 /// and the step between rows travel as one value, so neither can be swapped
 /// for the other or for a raw y coordinate.
@@ -57,6 +57,6 @@ class text_area_mapping {
 std::pair<std::size_t, std::size_t> word_at(const text_layout &layout,
                                             std::string_view run,
                                             const text_row_position &position);
-} // namespace manotete::engine::ui::text_detail
+} // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_TEXT_AREA_MAPPING_H

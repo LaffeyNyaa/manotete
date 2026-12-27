@@ -22,9 +22,8 @@ class voice_mixer {
     voice_mixer(voice_mixer &&) = delete;
     voice_mixer &operator=(voice_mixer &&) = delete;
 
-    void append_voice(const audio_detail::voice_identity &identity,
-                      const clip &chunk, const voice_pose &source, bool last,
-                      const void *owner);
+    void append_voice(const voice_identity &identity, const clip &chunk,
+                      const voice_pose &source, bool last, const void *owner);
 
     void append_dry_voice(const clip &chunk, const void *owner);
     void stop_voices(const void *owner);
@@ -35,8 +34,7 @@ class voice_mixer {
     /// Mixes the queued voices while the caller holds the audio lock.
     void mix(float *buffer, std::size_t frames);
 
-    [[nodiscard]] const std::deque<audio_detail::voice_channel> &
-    channels() const;
+    [[nodiscard]] const std::deque<voice_channel> &channels() const;
 
   private:
     struct impl;

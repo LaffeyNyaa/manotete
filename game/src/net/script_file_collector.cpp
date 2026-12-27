@@ -11,7 +11,7 @@
 #include "manotete/game/data/store.h"
 #include "manotete/game/net/resource_manifest.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 namespace {
 const data::character *store_character(const data::store &store,
                                        std::string_view id) {
@@ -125,4 +125,4 @@ script_file_collector::collect(const data::store &store,
 
     return files;
 }
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net

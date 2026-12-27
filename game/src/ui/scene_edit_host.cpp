@@ -75,8 +75,8 @@ void ui::editor_host::draw_scene_edit() const {
 
     // The rows clear the scrollbar gutter only while the bar actually exists,
     // so a list that fits keeps its full width instead of a dead right band.
-    const float gutter = engine::ui::widget_detail::scroll_gutter_for(
-        layout.scroll, initial_height);
+    const float gutter =
+        engine::ui::scroll_gutter_for(layout.scroll, initial_height);
 
     const float content_w = content_full - gutter;
 

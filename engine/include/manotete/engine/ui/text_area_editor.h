@@ -27,8 +27,7 @@ class text_area_editor {
     /// The layout of this frame's text at the area's width, read through the
     /// text engine's cache so the painter and the hit test see identical rows.
     /// @throws std::bad_alloc when a container grows.
-    [[nodiscard]] std::shared_ptr<const text_detail::text_layout>
-    layout() const;
+    [[nodiscard]] std::shared_ptr<const text_layout> layout() const;
 
     /// Snapshots at most one undo step per frame however many edits the frame
     /// lands, and drops the history of a buffer the screen swapped underneath

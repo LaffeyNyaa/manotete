@@ -8,7 +8,7 @@
 
 #include "manotete/engine/core/bytes.h"
 
-namespace manotete::engine::platform::archive::detail {
+namespace manotete::engine::platform::archive {
 /// One raw zlib transfer: the stream, its single output window and the input
 /// wiring both directions share, so inflate and deflate keep the same chunk
 /// size and zlib always shuts down through the destructor.
@@ -48,6 +48,6 @@ class raw_zlib {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::platform::archive::detail
+} // namespace manotete::engine::platform::archive
 
 #endif // MANOTETE_ENGINE_PLATFORM_RAW_ZLIB_H

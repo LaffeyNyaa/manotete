@@ -10,7 +10,6 @@
 namespace manotete::game::data {
 class store;
 
-namespace detail {
 /// Journals one launch migration: it keeps the library as it was and moves
 /// every changed folder through a temporary name, so two entities that swap
 /// names, or change only case, never collide on an existing folder and a
@@ -63,7 +62,6 @@ class migration_transaction {
     std::vector<script_document> scripts_;
     std::vector<entry> items_;
 };
-} // namespace detail
 } // namespace manotete::game::data
 
 #endif // MANOTETE_GAME_DATA_MIGRATION_TRANSACTION_H

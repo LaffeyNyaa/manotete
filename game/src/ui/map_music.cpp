@@ -17,14 +17,12 @@
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/map_edit_actions.h"
-#include "manotete/game/ui/map_music_internal_types.h"
 #include "manotete/game/ui/map_music_modal.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
 namespace {
-using detail::map_music_modal;
 using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::widget_key;
@@ -40,8 +38,8 @@ void ui::editor_host::stop_music_preview() const {
     game.map_editor().music_preview_index = std::nullopt;
 
     if (game.audio() != nullptr) {
-        game.music_arbitrator()->release_music(*game.audio(),
-                                               &music_preview_owner);
+        game.music_arbitrator()->release_music(
+            *game.audio(), &map_music_modal::music_preview_owner);
     }
 }
 
@@ -56,7 +54,7 @@ void ui::editor_host::draw_map_music_modal(frame &frame,
 
     map_music_modal::sync_preview(game);
 
-    music_modal_layout layout =
+    map_music_modal::music_modal_layout layout =
         map_music_modal::measure_modal(map_data->musics.size());
 
     const float opacity = engine::ui::modal_alpha(view.music_modal.current);
@@ -64,9 +62,9 @@ void ui::editor_host::draw_map_music_modal(frame &frame,
 
     const dialog_window shell(frame,
                               {
-                                  .width = music_panel_width,
+                                  .width = map_music_modal::music_panel_width,
                                   .height = layout.shell_height,
-                                  .margin = music_modal_margin,
+                                  .margin = map_music_modal::music_modal_margin,
                               },
                               engine::i18n::tr(engine::i18n::key::mapMusic),
                               view.music_modal.current, ready);
@@ -76,22 +74,22 @@ void ui::editor_host::draw_map_music_modal(frame &frame,
 
     layout.list_box = {
         .x = content.x,
-        .y = content.y + music_list_top,
+        .y = content.y + map_music_modal::music_list_top,
         .w = content.w,
         .h = layout.list_height,
     };
 
-    layout.rows_width = engine::ui::widget_detail::scroll_content_width(
-        layout.list_box, layout.rows_height);
+    layout.rows_width =
+        engine::ui::scroll_content_width(layout.list_box, layout.rows_height);
 
     const float add_width =
         button_width(frame, engine::i18n::tr(engine::i18n::key::musicAdd));
 
     layout.add_box = {
         .x = content.right() - add_width,
-        .y = content.y + music_header_top,
+        .y = content.y + map_music_modal::music_header_top,
         .w = add_width,
-        .h = music_bar_header_height,
+        .h = map_music_modal::music_bar_header_height,
     };
 
     engine::ui::button_style add_style;

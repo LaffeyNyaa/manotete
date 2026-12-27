@@ -6,7 +6,7 @@
 
 #include "manotete/engine/media/stereo_clip.h"
 
-namespace manotete::engine::media::detail {
+namespace manotete::engine::media {
 /// The writing half of the OGG codec: it brings up one stereo VBR encode,
 /// feeds a clip through it and appends the pages it produces, releasing the
 /// codec objects in the reverse order they came up.
@@ -41,6 +41,6 @@ class ogg_encoder {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::media::detail
+} // namespace manotete::engine::media
 
 #endif // MANOTETE_ENGINE_MEDIA_OGG_ENCODER_H

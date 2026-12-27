@@ -28,7 +28,7 @@ struct dialogue_style {
     /// Line box height of the speaker name; zero derives it from the font.
     float name_line_height = 0.0F;
 
-    float scroll_gutter = engine::ui::widget_detail::scroll_gutter;
+    float scroll_gutter = engine::ui::scroll_gutter;
     engine::ui::color fill{};
     engine::ui::color border{};
     engine::ui::color speaker_tint{};

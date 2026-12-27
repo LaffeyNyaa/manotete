@@ -1,8 +1,9 @@
 #ifndef MANOTETE_GAME_UI_LOBBY_JOIN_PANEL_H
 #define MANOTETE_GAME_UI_LOBBY_JOIN_PANEL_H
 
+#include <cstdint>
+
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/ui/lobby_internal_types.h"
 #include "manotete/game/ui/screen_types.h"
 
 namespace manotete::engine::ui {
@@ -20,11 +21,24 @@ class session;
 namespace manotete::game::ui {
 struct join_state;
 
-namespace detail {
 /// The pending-session panel of the join screen: the connecting, room preview
 /// and failure views, the fades between them and the server dialogs above.
-class lobby_join_panel {
-  public:
+struct lobby_join_panel {
+    /// The join screen shows the server list or a panel over a pending session.
+    enum class join_variant : std::uint8_t {
+        Form = 0,
+        Connecting,
+        Preview,
+        Failed,
+    };
+
+    /// Two side-by-side button boxes, bundled because two adjacent rects can
+    /// silently trade places at a call site.
+    struct button_pair {
+        engine::ui::rect first;
+        engine::ui::rect second;
+    };
+
     /// Falls a stale join view back to the list. The view outlives the session,
     /// because the screen keeps drawing its panel through the fade out and the
     /// session is released only once the cover reaches the next screen; a
@@ -105,7 +119,6 @@ class lobby_join_panel {
                              const net::session &current,
                              const engine::ui::rect &content, float opacity);
 };
-} // namespace detail
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_LOBBY_JOIN_PANEL_H

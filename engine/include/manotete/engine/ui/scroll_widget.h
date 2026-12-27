@@ -42,14 +42,11 @@ class scroll_widget : public widget_base {
 
     /// Advances one scrollable surface and returns the offset it paints.
     float update_scroll(widget_id id, const rect &area,
-                        const widget_detail::scroll_metrics &metrics,
-                        scroll_scope scope);
+                        const scroll_metrics &metrics, scroll_scope scope);
 
     /// Eases the thumb's hover and drag tints and paints the surface's bar.
-    void draw_scrollbar(widget_state &state,
-                        const widget_detail::scroll_metrics &metrics,
-                        const widget_detail::scrollbar_view &view,
-                        bool enabled = true);
+    void draw_scrollbar(widget_state &state, const scroll_metrics &metrics,
+                        const scrollbar_view &view, bool enabled = true);
 
   private:
     struct impl;

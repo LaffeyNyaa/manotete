@@ -11,7 +11,6 @@
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/script_edit_document.h"
-#include "manotete/game/ui/script_edit_stage_draw_internal_types.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_stage_actor_sync.h"
 #include "manotete/game/ui/stage_sprite_layout.h"
@@ -72,15 +71,14 @@ void script_editor_host::draw_stage_sprites(engine::ui::frame &frame,
     using namespace manotete::game::ui::script_edit;
     using engine::gpu::texture_none;
 
-    const std::vector<stage_draw_target> targets =
-        detail::script_stage_actor_sync::collect_stage_targets(game, state,
-                                                               line);
+    const std::vector<script_stage_actor_sync::stage_draw_target> targets =
+        script_stage_actor_sync::collect_stage_targets(game, state, line);
 
-    detail::script_stage_actor_sync::reconcile_stage_actors(state.stage_actors,
-                                                            targets);
+    script_stage_actor_sync::reconcile_stage_actors(state.stage_actors,
+                                                    targets);
 
-    detail::script_stage_actor_sync::advance_stage_actors(state.stage_actors,
-                                                          frame.metrics().dt());
+    script_stage_actor_sync::advance_stage_actors(state.stage_actors,
+                                                  frame.metrics().dt());
 
     for (const script_stage_actor &actor : state.stage_actors) {
         const stage_image current{

@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 namespace {
 play::character runtime_speaker(const data::store &store,
                                 const data::character &source) {
@@ -41,4 +41,4 @@ playback_speaker_list::index_of(std::vector<play::character> &speakers,
 
     return static_cast<std::uint32_t>(speakers.size() - 1);
 }
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net

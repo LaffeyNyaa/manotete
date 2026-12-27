@@ -23,7 +23,6 @@
 namespace manotete::game::script {
 namespace {
 namespace fs = std::filesystem;
-using detail::package_tree;
 using engine::platform::file::file_io;
 
 bool ensure_parent(const std::string &file_path) {

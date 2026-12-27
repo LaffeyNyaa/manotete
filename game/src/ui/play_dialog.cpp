@@ -569,7 +569,7 @@ dialogue_style play_dialogue_style(const play::room &room) {
     style.name_line_height = speaker_height;
     style.text_size = 20;
     style.text_line_height = 26.0F;
-    style.scroll_gutter = engine::ui::widget_detail::scroll_gutter;
+    style.scroll_gutter = engine::ui::scroll_gutter;
 
     const engine::ui::color speaker_tint{
         .r = room.dialog_color.at(0),
@@ -629,8 +629,8 @@ void play_view::draw_play_dialog(core::game &game, frame &frame) {
         room.script.active || driver == nullptr || driver->observer_mode();
 
     const chat_row_controls controls{
-        .tone = detail::play_dialog_chat_row::tone_available(game, room),
-        .preset = detail::play_dialog_chat_row::preset_available(game, room),
+        .tone = play_dialog_chat_row::tone_available(game, room),
+        .preset = play_dialog_chat_row::preset_available(game, room),
     };
 
     if (!controls.tone) {
@@ -665,8 +665,7 @@ void play_view::draw_play_dialog(core::game &game, frame &frame) {
             play_chat_divider);
     }
 
-    detail::play_dialog_chat_row::draw_voice_notice(room, frame, content,
-                                                    text_bottom);
+    play_dialog_chat_row::draw_voice_notice(room, frame, content, text_bottom);
 
     const engine::ui::widget_id scroll_id =
         engine::ui::widget_key("play-dialog-scroll");

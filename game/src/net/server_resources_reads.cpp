@@ -24,7 +24,6 @@
 #include "manotete/game/net/protocol_core.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server.h"
-#include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/server_resource_read.h"
 
 namespace manotete::game::net {
@@ -100,8 +99,7 @@ void server_state::republish_resource(const resource_read &job) {
         const server_resource *resource =
             resource_find(std::as_bytes(std::span(entry.hash)));
 
-        const message_catalog_entry message =
-            server_detail::catalog_message(entry, resource);
+        const message_catalog_entry message = catalog_message(entry, resource);
 
         broadcast_catalog_entries({&message, 1});
     }

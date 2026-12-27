@@ -13,7 +13,7 @@ namespace manotete::game::data {
 class store;
 } // namespace manotete::game::data
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 /// The catalogued files one script document needs from the store it was read
 /// from, collected once so a script's publish and its snapshot agree on what
 /// the room must offer.
@@ -44,6 +44,6 @@ class script_file_collector {
         const data::store &store, std::vector<script_publish_file> &files,
         std::unordered_set<std::string> &seen, const data::script_line &line);
 };
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_SCRIPT_FILE_COLLECTOR_H

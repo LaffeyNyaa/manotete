@@ -10,7 +10,7 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 
-namespace manotete::engine::ui::widget_detail {
+namespace manotete::engine::ui {
 void progress_draw::draw_progress_bar(draw_list &draw, text_engine &text,
                                       const rect &box, float fraction,
                                       const progress_bar_style &style) {
@@ -49,4 +49,4 @@ void progress_draw::draw_progress_bar(draw_list &draw, text_engine &text,
     label.line_height = box.h - (style.label_inset * 2.0F);
     text.draw(draw, caption, box.inset(style.label_inset), label);
 }
-} // namespace manotete::engine::ui::widget_detail
+} // namespace manotete::engine::ui

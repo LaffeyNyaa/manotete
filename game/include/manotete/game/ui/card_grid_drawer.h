@@ -17,30 +17,32 @@ namespace manotete::engine::ui {
 class frame;
 }
 
-namespace manotete::game::ui::detail {
-/// The widgets of one card that keep their own hover and press state.
-enum class card_widget : std::uint8_t { Body, Delete, Plus, Count };
-
-/// Keys one card widget by list family and index, so the grid does not build a
-/// temporary name string for every visible card each frame.
-/// @param family Card family name selecting the displayed collection.
-/// @param index Zero-based index into the surrounding list.
-/// @param part Borrowed card_widget supplied by the caller.
-engine::ui::widget_id card_widget_key(std::string_view family,
-                                      std::size_t index, card_widget part);
-
-/// The box the card at `index` occupies inside a grid laid out over `area`.
-/// @param area Screen rectangle in logical pixels.
-/// @param index Zero-based index into the surrounding list.
-/// @param columns Count or index used by columns.
-/// @param style Visual style constants applied to the drawn widget.
-engine::ui::rect card_slot(const engine::ui::rect &area, std::size_t index,
-                           std::size_t columns, const card_grid_style &style);
-
+namespace manotete::game::ui {
 /// Paints one card through the shared card surface — face, image, feedback,
 /// name bar and, for the add card, the plus mark — all from one geometry so
 /// the parts can never land on different rects again.
 struct card_grid_drawer {
+    /// The widgets of one card that keep their own hover and press state.
+    enum class card_widget : std::uint8_t { Body, Delete, Plus, Count };
+
+    /// Keys one card widget by list family and index, so the grid does not
+    /// build a temporary name string for every visible card each frame.
+    /// @param family Card family name selecting the displayed collection.
+    /// @param index Zero-based index into the surrounding list.
+    /// @param part Borrowed card_widget supplied by the caller.
+    static engine::ui::widget_id card_widget_key(std::string_view family,
+                                                 std::size_t index,
+                                                 card_widget part);
+
+    /// The box the card at `index` occupies inside a grid laid out over `area`.
+    /// @param area Screen rectangle in logical pixels.
+    /// @param index Zero-based index into the surrounding list.
+    /// @param columns Count or index used by columns.
+    /// @param style Visual style constants applied to the drawn widget.
+    static engine::ui::rect card_slot(const engine::ui::rect &area,
+                                      std::size_t index, std::size_t columns,
+                                      const card_grid_style &style);
+
     static void draw_card_frame(engine::ui::frame &frame,
                                 const card_geometry &geometry,
                                 const card_view &card,
@@ -103,6 +105,6 @@ struct card_grid_drawer {
                                   const std::vector<card_view> &cards,
                                   card_grid_result &result);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_CARD_GRID_DRAWER_H

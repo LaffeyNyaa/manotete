@@ -7,7 +7,7 @@
 
 #include "manotete/game/ui/map_links.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The routing that bends a link around the cards it would cross, keeping every
 /// endpoint port where it was; the caller decides when a same-row link may stay
 /// straight.
@@ -71,6 +71,6 @@ struct link_detour {
                             const std::vector<link_card> &cards,
                             std::size_t from, std::size_t to);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_LINK_DETOUR_H

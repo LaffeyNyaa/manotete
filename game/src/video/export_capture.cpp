@@ -15,13 +15,47 @@
 #include "manotete/game/ui/script_edit_preview.h"
 #include "manotete/game/ui/script_edit_stage.h"
 #include "manotete/game/ui/script_editor_host.h"
-#include "manotete/game/video/export_capture_internal_types.h"
 #include "manotete/game/video/export_job.h"
 #include "manotete/game/video/export_job_state.h"
 #include "manotete/game/video/view_swap.h"
 
 namespace manotete::game::video {
 namespace {
+/// The two source pixels and blend weight one output axis samples, clamped at
+/// the edges so no out-of-range tap is ever read.
+struct axis_tap {
+    int first = 0;
+    int second = 0;
+    float blend = 0.0F;
+};
+
+/// One output axis's coordinate and the source extent it samples from.
+struct axis_position {
+    int coordinate;
+    int extent;
+};
+
+/// The four source pixels one output pixel blends from.
+struct channel_quad {
+    std::uint8_t top_left;
+    std::uint8_t top_right;
+    std::uint8_t bottom_left;
+    std::uint8_t bottom_right;
+};
+
+/// The horizontal and vertical weight between the two taps of each axis.
+struct channel_blend {
+    float x;
+    float y;
+};
+
+/// One output row of the downscale and the source row width it reads through.
+struct downscale_geometry {
+    int source_width;
+    int width;
+    int y;
+};
+
 axis_tap sample_axis(const axis_position &position, float ratio) {
     const float source =
         ((static_cast<float>(position.coordinate) + 0.5F) * ratio) - 0.5F;
@@ -132,8 +166,7 @@ std::vector<std::uint8_t> downscale(const std::vector<std::uint8_t> &source,
 }
 } // namespace
 
-bool export_job::render_frame(export_detail::export_job_state &state,
-                              core::game &game) {
+bool export_job::render_frame(export_job_state &state, core::game &game) {
     if (!game.gpu()->capture_frame_begin()) {
         return false;
     }
@@ -142,7 +175,7 @@ bool export_job::render_frame(export_detail::export_job_state &state,
 
     try {
         {
-            export_detail::view_swap swap(game, state.preview);
+            view_swap swap(game, state.preview);
 
             engine::ui::context &ui = *game.ui();
             const float delta = 1.0F / static_cast<float>(state.frame_rate);

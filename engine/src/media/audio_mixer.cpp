@@ -49,15 +49,13 @@ void audio_mixer::impl::reserve_mix_buffer() {
 
     if (!SDL_GetAudioDeviceFormat(device, &format, &frames) || frames <= 0) {
         frames = fallback_mix_frames;
-    } else if (format.freq > 0 && format.freq != audio_detail::audio_rate) {
-        frames = static_cast<int>((static_cast<long long>(frames) *
-                                   audio_detail::audio_rate / format.freq) +
-                                  1);
+    } else if (format.freq > 0 && format.freq != audio_rate) {
+        frames = static_cast<int>(
+            (static_cast<long long>(frames) * audio_rate / format.freq) + 1);
     }
 
     try {
-        mix_buffer.assign(static_cast<std::size_t>(frames) *
-                              audio_detail::audio_channels,
+        mix_buffer.assign(static_cast<std::size_t>(frames) * audio_channels,
                           0.0F);
     } catch (...) {
         mix_buffer.clear();
@@ -74,8 +72,7 @@ void audio_mixer::impl::on_device_callback(SDL_AudioStream *device,
         }
 
         const std::size_t frame_bytes =
-            sizeof(float) *
-            static_cast<std::size_t>(audio_detail::audio_channels);
+            sizeof(float) * static_cast<std::size_t>(audio_channels);
 
         const std::size_t frames =
             static_cast<std::size_t>(additional_amount) / frame_bytes;
@@ -87,8 +84,7 @@ void audio_mixer::impl::on_device_callback(SDL_AudioStream *device,
         float *buffer = mix_buffer.data();
 
         const std::size_t capacity =
-            mix_buffer.size() /
-            static_cast<std::size_t>(audio_detail::audio_channels);
+            mix_buffer.size() / static_cast<std::size_t>(audio_channels);
 
         if (capacity == 0) {
             return;
@@ -97,10 +93,8 @@ void audio_mixer::impl::on_device_callback(SDL_AudioStream *device,
         while (mixed < frames) {
             const std::size_t chunk = std::min(frames - mixed, capacity);
 
-            std::fill_n(
-                buffer,
-                chunk * static_cast<std::size_t>(audio_detail::audio_channels),
-                0.0F);
+            std::fill_n(buffer,
+                        chunk * static_cast<std::size_t>(audio_channels), 0.0F);
 
             {
                 const state_guard guard{lock};
@@ -109,8 +103,7 @@ void audio_mixer::impl::on_device_callback(SDL_AudioStream *device,
             }
 
             const std::span<float> channels{
-                buffer,
-                chunk * static_cast<std::size_t>(audio_detail::audio_channels)};
+                buffer, chunk * static_cast<std::size_t>(audio_channels)};
 
             for (float &sample : channels) {
                 sample = SDL_clamp(sample, -1.0F, 1.0F);
@@ -123,8 +116,7 @@ void audio_mixer::impl::on_device_callback(SDL_AudioStream *device,
         }
     } catch (...) {
         constexpr std::size_t frame_bytes =
-            sizeof(float) *
-            static_cast<std::size_t>(audio_detail::audio_channels);
+            sizeof(float) * static_cast<std::size_t>(audio_channels);
 
         const std::size_t total =
             additional_amount > 0
@@ -168,13 +160,12 @@ void audio_mixer::open() {
 
     const SDL_AudioSpec spec = {
         .format = SDL_AUDIO_F32,
-        .channels = audio_detail::audio_channels,
-        .freq = audio_detail::audio_rate,
+        .channels = audio_channels,
+        .freq = audio_rate,
     };
 
-    SDL_AudioStream *device =
-        SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec,
-                                  audio_detail::mix_audio, this);
+    SDL_AudioStream *device = SDL_OpenAudioDeviceStream(
+        SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, audio_mixer::mix_audio, this);
 
     if (device == nullptr) {
         core::log_warning(i18n::key::logAudioNoDevice, SDL_GetError());
@@ -191,8 +182,7 @@ void audio_mixer::open() {
     const std::string_view name =
         raw_name != nullptr ? std::string_view{raw_name} : std::string_view{};
 
-    core::log_info(i18n::key::logAudioDevice, name, audio_detail::audio_rate,
-                   audio_detail::audio_channels);
+    core::log_info(i18n::key::logAudioDevice, name, audio_rate, audio_channels);
 }
 
 void audio_mixer::close() {
@@ -272,7 +262,7 @@ void audio_mixer::set_listener(const voice_listener &listener) {
     impl_->voices.set_listener(listener);
 }
 
-void audio_mixer::append_voice(const audio_detail::voice_identity &identity,
+void audio_mixer::append_voice(const voice_identity &identity,
                                const clip &chunk, const voice_pose &source,
                                bool last, const void *owner) {
     if (impl_->stream == nullptr) {
@@ -294,8 +284,7 @@ void audio_mixer::stop_voices(const void *owner) {
     impl_->voices.stop_voices(owner);
 }
 
-const std::deque<audio_detail::voice_channel> &
-audio_mixer::voice_channels() const {
+const std::deque<voice_channel> &audio_mixer::voice_channels() const {
     return impl_->voices.channels();
 }
 } // namespace manotete::engine::media

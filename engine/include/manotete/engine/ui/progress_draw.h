@@ -7,7 +7,7 @@
 #include "manotete/engine/ui/text_engine.h"
 #include "manotete/engine/ui/types.h"
 
-namespace manotete::engine::ui::widget_detail {
+namespace manotete::engine::ui {
 /// The look of a progress bar, so the loading splash and the generic widget
 /// paint the same track, fill and percentage label.
 struct progress_bar_style {
@@ -42,6 +42,6 @@ class progress_draw {
                                   const rect &box, float fraction,
                                   const progress_bar_style &style);
 };
-} // namespace manotete::engine::ui::widget_detail
+} // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_PROGRESS_DRAW_H

@@ -88,6 +88,13 @@ float tab_row_count(const settings_state &state) {
     }
 }
 
+/// The three rows of the game tab, measured once per frame.
+struct game_rows {
+    row_boxes nickname;
+    row_boxes fps;
+    row_boxes language;
+};
+
 game_rows game_layout(const rect &content) {
     game_rows rows;
 
@@ -101,14 +108,14 @@ game_rows game_layout(const rect &content) {
 }
 } // namespace
 
-namespace detail {
 settings_page::dropdown_label_cache &
 settings_page::dropdown_label_cache::instance() {
     static dropdown_label_cache cache_holder;
     return cache_holder;
 }
 
-const localized_labels &settings_page::dropdown_label_cache::labels() {
+const settings_page::localized_labels &
+settings_page::dropdown_label_cache::labels() {
     const std::string_view language = engine::i18n::locale::language();
 
     if (cache.language == language) {
@@ -363,8 +370,7 @@ void settings_page::draw(core::game &game, settings_state &state,
     const rect page{
         .x = content.x,
         .y = content.y - offset,
-        .w = engine::ui::widget_detail::scroll_content_width(content,
-                                                             page_height),
+        .w = engine::ui::scroll_content_width(content, page_height),
         .h = content.h,
     };
 
@@ -392,5 +398,4 @@ void settings_page::draw(core::game &game, settings_state &state,
                          (1.0F - state.tab_fade) * 255.0F)));
     }
 }
-} // namespace detail
 } // namespace manotete::game::ui

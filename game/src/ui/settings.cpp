@@ -27,7 +27,7 @@ void ui::screen_host::draw_settings() const {
 
     settings_state &state = *game.settings_view();
 
-    const bool settled = detail::settings_page::settled(state);
+    const bool settled = settings_page::settled(state);
 
     if (settled && escape_pressed(frame)) {
         if (frame.focus().focus_id() != 0) {
@@ -48,6 +48,6 @@ void ui::screen_host::draw_settings() const {
         game.screens().set_screen(core::screen::Menu);
     }
 
-    detail::settings_page::draw(game, state, settled);
+    settings_page::draw(game, state, settled);
 }
 } // namespace manotete::game::ui

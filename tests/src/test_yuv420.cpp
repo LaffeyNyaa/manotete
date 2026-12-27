@@ -9,7 +9,7 @@
 #include "manotete/engine/video/yuv420.h"
 
 namespace {
-namespace yuv = manotete::engine::video::video_detail;
+namespace yuv = manotete::engine::video;
 
 constexpr std::array<std::uint8_t, 3> black{0, 0, 0};
 constexpr std::array<std::uint8_t, 3> white{255, 255, 255};

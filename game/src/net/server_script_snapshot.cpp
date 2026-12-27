@@ -26,14 +26,13 @@
 #include "manotete/game/data/store.h"
 #include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/script_host.h"
-#include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/snapshot_archive_loader.h"
 
 namespace manotete::game::net {
 namespace {
 script_error
 extract_snapshot_files(const script_snapshot_job &job,
-                       std::span<const detail::snapshot_member> data_files) {
+                       std::span<const snapshot_member> data_files) {
     if (engine::platform::file::file_io::is_directory(job.root)) {
         engine::platform::file::file_io::remove_tree_quiet(job.root);
     }
@@ -42,7 +41,7 @@ extract_snapshot_files(const script_snapshot_job &job,
         return script_error::StorageFailed;
     }
 
-    for (const detail::snapshot_member &member : data_files) {
+    for (const snapshot_member &member : data_files) {
         const std::string path = engine::platform::file::join(
             {.directory = job.root, .name = member.rel});
 
@@ -75,9 +74,9 @@ script_snapshot_result run_snapshot_job_impl(const script_snapshot_job &job) {
     result.reason = script_error::SnapshotInvalid;
 
     try {
-        detail::snapshot_archive_scan scan;
+        snapshot_archive_scan scan;
 
-        script_error reason = detail::snapshot_archive_loader::scan(job, scan);
+        script_error reason = snapshot_archive_loader::scan(job, scan);
 
         if (reason == script_error::None) {
             reason = extract_snapshot_files(job, scan.data_files);
@@ -88,15 +87,15 @@ script_snapshot_result run_snapshot_job_impl(const script_snapshot_job &job) {
         std::uint32_t lines = 0;
 
         if (reason == script_error::None) {
-            reason = detail::snapshot_archive_loader::load_documents(
+            reason = snapshot_archive_loader::load_documents(
                 job.root, store, document, lines, scan.script_id);
         }
 
         std::vector<script_publish_file> files;
 
         if (reason == script_error::None) {
-            reason = detail::snapshot_archive_loader::derive_files(
-                *store, *document, files);
+            reason =
+                snapshot_archive_loader::derive_files(*store, *document, files);
         }
 
         if (reason != script_error::None) {
@@ -129,9 +128,7 @@ script_snapshot_result run_snapshot_job_impl(const script_snapshot_job &job) {
 }
 } // namespace
 
-namespace server_detail {
 script_snapshot_result run_snapshot_job(const script_snapshot_job &job) {
     return run_snapshot_job_impl(job);
 }
-} // namespace server_detail
 } // namespace manotete::game::net

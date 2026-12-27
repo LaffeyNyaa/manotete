@@ -11,7 +11,7 @@ namespace manotete::game::data {
 class store;
 } // namespace manotete::game::data
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 /// Writes one entity package: its manifest plus every asset file the manifest
 /// lists, staged through a temporary file so a failed write leaves the previous
 /// package standing.
@@ -40,6 +40,6 @@ class package_exporter {
   private:
     struct impl;
 };
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data
 
 #endif // MANOTETE_GAME_DATA_PACKAGE_EXPORTER_H

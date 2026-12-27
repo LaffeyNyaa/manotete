@@ -34,29 +34,29 @@ void play_view::draw_play_notices(core::game &game, frame &frame) {
     state.refresh_notices(game);
 
     for (play_notice &notice : state.notices()) {
-        detail::play_notice_stack::advance(notice, frame.metrics().dt());
+        play_notice_stack::advance(notice, frame.metrics().dt());
     }
 
-    detail::play_notice_stack::limit(state.notices());
+    play_notice_stack::limit(state.notices());
 
     std::erase_if(state.notices(), [](const play_notice &notice) {
         return notice.current_phase == notice_phase::Done;
     });
 
-    const std::vector<notice_measure> measures =
-        detail::play_notice_stack::measure(frame, state.notices());
+    const std::vector<play_notice_stack::notice_measure> measures =
+        play_notice_stack::measure(frame, state.notices());
 
     // Both limits hand their lines to the fade out from the top: how many the
     // screen keeps, and how much of it their text may take.
-    detail::play_notice_stack::trim(
-        state.notices(), measures,
-        static_cast<float>(frame.metrics().dp_height()) * notice_height_share);
+    play_notice_stack::trim(state.notices(), measures,
+                            static_cast<float>(frame.metrics().dp_height()) *
+                                notice_height_share);
 
     float next_y = notice_top_margin;
 
     for (std::size_t index = 0; index < state.notices().size(); ++index) {
-        detail::play_notice_stack::layout(frame, state.notices().at(index),
-                                          measures.at(index), next_y);
+        play_notice_stack::layout(frame, state.notices().at(index),
+                                  measures.at(index), next_y);
     }
 }
 } // namespace manotete::game::ui

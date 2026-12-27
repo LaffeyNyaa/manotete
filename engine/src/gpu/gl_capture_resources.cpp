@@ -7,7 +7,7 @@
 #include "manotete/engine/gpu/gl_capture.h"
 #include "manotete/engine/i18n/locale.h"
 
-namespace manotete::engine::gpu::detail {
+namespace manotete::engine::gpu {
 void gl_capture_resources::log_create_failed(int pixel_width,
                                              int pixel_height) {
     core::log_error(i18n::key::logTextureCreateNull,
@@ -16,7 +16,7 @@ void gl_capture_resources::log_create_failed(int pixel_width,
 }
 
 bool gl_capture_resources::create_texture(gl::functions &api,
-                                          gl_detail::capture_surface &surface,
+                                          capture_surface &surface,
                                           int pixel_width, int pixel_height) {
     api.gen_textures(1, &surface.texture);
 
@@ -49,7 +49,7 @@ bool gl_capture_resources::create_texture(gl::functions &api,
 }
 
 bool gl_capture_resources::create_target(gl::functions &api,
-                                         gl_detail::capture_surface &surface,
+                                         capture_surface &surface,
                                          int pixel_width, int pixel_height) {
     api.gen_framebuffers(1, &surface.framebuffer);
 
@@ -77,4 +77,4 @@ bool gl_capture_resources::create_target(gl::functions &api,
 
     return false;
 }
-} // namespace manotete::engine::gpu::detail
+} // namespace manotete::engine::gpu

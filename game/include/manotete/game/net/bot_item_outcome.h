@@ -12,7 +12,7 @@
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_types.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 /// The item half of a bot reply: the tools resolve and execute against the
 /// room's authoritative item state, then rewrite the placeholder feedback the
 /// brain appended into the outcome the model and the admin window read.
@@ -123,6 +123,6 @@ class bot_item_outcome {
                                    const item::definition *entry,
                                    std::string_view target_name);
 };
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_BOT_ITEM_OUTCOME_H

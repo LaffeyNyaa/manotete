@@ -26,7 +26,6 @@
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_call.h"
 #include "manotete/game/net/server_bots_context.h"
-#include "manotete/game/net/server_bots_internal.h"
 
 namespace manotete::game::net {
 namespace {
@@ -301,7 +300,7 @@ void server_state::bot_apply_item_calls(server_bot &bot, bot_action &action) {
     for (const bot_item_call &call : action.item_calls) {
         if (call.kind == item::action_kind::Search) {
             if (!item_search_ready(bot.player_id)) {
-                detail::bot_item_outcome::set_outcome(
+                bot_item_outcome::set_outcome(
                     action, call, bot_tool_result_kind::ItemCooldown,
                     "You searched too recently. Wait a few seconds before "
                     "searching again.",
@@ -311,21 +310,20 @@ void server_state::bot_apply_item_calls(server_bot &bot, bot_action &action) {
             }
 
             const std::vector<std::uint32_t> floors =
-                detail::bot_item_outcome::floor_ids(item_state().items,
-                                                    bot.info.scene);
+                bot_item_outcome::floor_ids(item_state().items, bot.info.scene);
 
             const item_error error = item_action(bot.player_id, call.kind,
                                                  {.item = 0U, .target = 0U});
 
             if (error != item_error::None) {
-                detail::bot_item_outcome::set_error(action, call, error);
+                bot_item_outcome::set_error(action, call, error);
                 continue;
             }
 
-            detail::bot_item_outcome::set_search_outcome(
+            bot_item_outcome::set_search_outcome(
                 action, call,
-                detail::bot_item_outcome::found(item_state().items, floors,
-                                                bot.info.scene));
+                bot_item_outcome::found(item_state().items, floors,
+                                        bot.info.scene));
 
             continue;
         }
@@ -334,36 +332,34 @@ void server_state::bot_apply_item_calls(server_bot &bot, bot_action &action) {
         std::string target_name;
 
         if (call.kind == item::action_kind::Give) {
-            target_id = detail::bot_item_outcome::resolve_target(
+            target_id = bot_item_outcome::resolve_target(
                 peers(), bots(), roles(), bot, call, target_name);
 
-            if (!detail::bot_item_outcome::give_target_ready(
+            if (!bot_item_outcome::give_target_ready(
                     action, call, bot.player_id, target_id)) {
                 continue;
             }
         }
 
         const item::definition *entry =
-            detail::bot_item_outcome::find_definition(item_state().items,
-                                                      call.item);
+            bot_item_outcome::find_definition(item_state().items, call.item);
 
         const item_error error = item_action(
             bot.player_id, call.kind, {.item = call.item, .target = target_id});
 
         if (error != item_error::None) {
-            detail::bot_item_outcome::set_error(
-                action, call,
-                error == item_error::InvalidLocation && entry == nullptr
-                    ? item_error::NotFound
-                    : error);
+            bot_item_outcome::set_error(action, call,
+                                        error == item_error::InvalidLocation &&
+                                                entry == nullptr
+                                            ? item_error::NotFound
+                                            : error);
 
             continue;
         }
 
-        detail::bot_item_outcome::set_action_outcome(
+        bot_item_outcome::set_action_outcome(
             action, call,
-            detail::bot_item_outcome::find_definition(item_state().items,
-                                                      call.item),
+            bot_item_outcome::find_definition(item_state().items, call.item),
             target_name);
     }
 }
@@ -413,7 +409,7 @@ void server_state::bot_finish_normal(server_bot &bot, bot_call_result &result,
     }
 
     const std::size_t assistant_index =
-        detail::bot_reply_transcript::open_reply(bot, result, action.speech);
+        bot_reply_transcript::open_reply(bot, result, action.speech);
 
     bot_apply_item_calls(bot, action);
 
@@ -439,7 +435,7 @@ void server_state::bot_finish_normal(server_bot &bot, bot_call_result &result,
 
     if (outcome == bot_speak_outcome::Cooldown ||
         outcome == bot_speak_outcome::Blocked) {
-        detail::bot_reply_transcript::drop_refused_reply(bot, assistant_index);
+        bot_reply_transcript::drop_refused_reply(bot, assistant_index);
     }
 
     // Only the moderation refusal is reported: the cooldown says nothing to
@@ -462,9 +458,9 @@ void server_state::bot_finish_normal(server_bot &bot, bot_call_result &result,
             outcome == bot_speak_outcome::Delivered ? published_utterance : 0;
     }
 
-    detail::bot_reply_transcript::record_usage(bot, result.result.usage);
+    bot_reply_transcript::record_usage(bot, result.result.usage);
 
-    detail::bot_reply_transcript::release_call_result(result);
+    bot_reply_transcript::release_call_result(result);
 }
 
 void server_state::bot_finish_compression(server_bot &bot,
@@ -476,8 +472,8 @@ void server_state::bot_finish_compression(server_bot &bot,
         engine::core::log_warning(engine::i18n::key::logBotsCompressionEmpty,
                                   bot.character_name);
 
-        detail::bot_reply_transcript::note_compression_failure(bot);
-        detail::bot_reply_transcript::release_call_result(result);
+        bot_reply_transcript::note_compression_failure(bot);
+        bot_reply_transcript::release_call_result(result);
         return;
     }
 
@@ -532,7 +528,7 @@ void server_state::bot_finish_compression(server_bot &bot,
 
     bot.cache_permille = 0;
 
-    detail::bot_reply_transcript::release_call_result(result);
+    bot_reply_transcript::release_call_result(result);
 } // namespace
 
 void server_state::bot_collect_call(server_bot &bot, std::uint64_t now) {
@@ -566,10 +562,10 @@ void server_state::bot_collect_call(server_bot &bot, std::uint64_t now) {
         if (compression) {
             // A transport failure counts like an empty summary: one retry is
             // worth a heartbeat, but twice in a row means it never will.
-            detail::bot_reply_transcript::note_compression_failure(bot);
+            bot_reply_transcript::note_compression_failure(bot);
         }
 
-        detail::bot_reply_transcript::release_call_result(*finished);
+        bot_reply_transcript::release_call_result(*finished);
     } else if (compression) {
         bot_finish_compression(bot, *finished);
     } else {
@@ -590,7 +586,7 @@ void server_state::bot_discard_pending_call(server_bot &bot) {
         return;
     }
 
-    detail::bot_reply_transcript::release_call_result(*bot.pending);
+    bot_reply_transcript::release_call_result(*bot.pending);
 
     bot.pending.reset();
     bot.call_running = false;

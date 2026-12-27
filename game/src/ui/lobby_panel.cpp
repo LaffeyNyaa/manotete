@@ -32,7 +32,8 @@ rect lobby_panel_content(const rect &panel, float padding) {
     };
 }
 
-rect lobby_panel_box(const frame &frame, const panel_measure &measure) {
+rect lobby_panel_box(const frame &frame,
+                     const lobby_panel_helpers::panel_measure &measure) {
     const rect center = lobby_center_area(frame);
     const float inset = measure.padding + engine::ui::theme::stroke;
 

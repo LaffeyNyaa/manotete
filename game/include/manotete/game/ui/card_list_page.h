@@ -2,10 +2,14 @@
 #define MANOTETE_GAME_UI_CARD_LIST_PAGE_H
 
 #include <cstddef>
+#include <string_view>
 #include <vector>
 
 #include "manotete/engine/gpu/renderer.h"
-#include "manotete/game/ui/card_lists_internal_types.h"
+#include "manotete/engine/ui/widgets.h"
+#include "manotete/game/core/dialog_host.h"
+#include "manotete/game/core/game.h"
+#include "manotete/game/core/screen_router.h"
 #include "manotete/game/ui/cards_types.h"
 #include "manotete/game/ui/screen_types.h"
 #include "manotete/game/ui/state_edit.h"
@@ -18,11 +22,30 @@ namespace manotete::game::core {
 class game;
 }
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The character and map list pages, which differ only in the `card_list_spec`
 /// they hand in: the shared page draws the chrome, the grid of cards and the
 /// modal dialogs, then routes the presses back into the game.
 struct card_list_page {
+    /// One card list's labels, widget ids and callbacks, so the character and
+    /// map pages share one draw path.
+    struct card_list_spec {
+        core::screen screen = core::screen::CharacterList;
+        std::string_view title;
+        std::string_view plus_label;
+        core::dialog_kind import_kind = core::dialog_kind::None;
+        std::string_view import_filter;
+        std::string_view import_extension;
+        engine::ui::widget_id import_id = 0;
+        std::string_view card_family;
+        engine::ui::widget_id scroll_id = 0;
+        card_grid_style style;
+        core::delete_kind delete_kind = core::delete_kind::None;
+        void (*collect)(core::game &, std::vector<card_view> &) = nullptr;
+        std::size_t (*create)(core::game &) = nullptr;
+        void (*open_edit)(core::game &, std::size_t) = nullptr;
+    };
+
     /// Draws one whole card list page and applies what the user did on it.
     /// @throws std::bad_alloc when the page allocates its view or card list.
     static void draw(core::game &game, const card_list_spec &spec);
@@ -62,6 +85,6 @@ struct card_list_page {
                           const page_boxes &boxes, const card_list_spec &spec,
                           const std::vector<card_view> &cards, float reveal);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_CARD_LIST_PAGE_H

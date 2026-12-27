@@ -11,7 +11,7 @@
 
 #include "manotete/engine/gpu/backend.h"
 
-namespace manotete::engine::gpu::detail {
+namespace manotete::engine::gpu {
 /// The Direct3D11 backend: the device and framebuffers, and the render state
 /// that draws the UI onto them.
 class d3d11_backend final : public backend {
@@ -81,6 +81,6 @@ class d3d11_backend final : public backend {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::gpu::detail
+} // namespace manotete::engine::gpu
 
 #endif // MANOTETE_ENGINE_GPU_D3D11_BACKEND_H

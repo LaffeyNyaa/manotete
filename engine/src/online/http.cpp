@@ -11,10 +11,21 @@
 #include <curl/curl.h>
 
 #include "manotete/engine/online/curl_runtime.h"
-#include "manotete/engine/online/http_internal_types.h"
 
 namespace manotete::engine::online {
 namespace {
+/// The state one libcurl transfer shares with its callbacks: who to ask before
+/// consuming a chunk, where to deliver bytes and headers, and the handle whose
+/// response code the header callback reads. libcurl hands the callbacks a bare
+/// void pointer, so this is the one shape both sides agree on.
+struct transfer_context {
+    const std::function<bool()> *cancelled = nullptr;
+    const std::function<void(std::string_view)> *on_bytes = nullptr;
+    const std::function<void(const http_response &)> *on_response = nullptr;
+    CURL *curl = nullptr;
+    bool handler_failed = false;
+};
+
 // A streamed speech response trickles a few bytes per event, so the watchdog
 // measures real throughput rather than any single byte: a speech stream that
 // stays under 100 bytes per second for the request's stall window is dead,

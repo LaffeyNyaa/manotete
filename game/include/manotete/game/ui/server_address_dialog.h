@@ -12,7 +12,7 @@ namespace manotete::game::core {
 class game;
 }
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The add-server dialog's address form: its hint or error line and the submit
 /// that saves the typed address.
 class server_address_dialog {
@@ -33,6 +33,6 @@ class server_address_dialog {
     /// @throws std::bad_alloc when saving allocates.
     static void submit_address(core::game &game, join_state &view);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SERVER_ADDRESS_DIALOG_H

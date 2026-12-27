@@ -11,7 +11,6 @@
 
 namespace manotete::game::ui {
 namespace {
-using detail::script_bar_controls;
 using engine::ui::make_text_style;
 using engine::ui::row_height;
 } // namespace
@@ -43,9 +42,13 @@ void script_editor_host::draw_top_bar(frame &frame, script_state &state,
     const float saved_width =
         frame.surfaces().text().measure(saved, saved_style);
 
-    const top_bar_layout layout = script_bar_controls::measure_top_bar(
-        frame, game, state,
-        {.right_edge = right_edge, .saved_width = saved_width, .width = bar.w});
+    const script_bar_controls::top_bar_layout layout =
+        script_bar_controls::measure_top_bar(frame, game, state,
+                                             {
+                                                 .right_edge = right_edge,
+                                                 .saved_width = saved_width,
+                                                 .width = bar.w,
+                                             });
 
     script_bar_controls::draw_top_buttons(game, frame, alpha, layout);
 

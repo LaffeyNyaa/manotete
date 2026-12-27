@@ -19,7 +19,7 @@
 #include "manotete/game/data/package.h"
 #include "manotete/game/editor/editor.h"
 
-namespace manotete::game::core::detail {
+namespace manotete::game::core {
 package_worker::package_worker(package_flow *flow, game *owner)
     : flow_(flow), owner_(owner) {}
 
@@ -367,7 +367,7 @@ void package_worker::poll_export() const {
     show_export_result(std::move(error));
 }
 
-std::shared_ptr<const export_snapshot>
+std::shared_ptr<const package_worker::export_snapshot>
 package_worker::capture_export_snapshot(bool is_map) const {
     auto snapshot = std::make_shared<export_snapshot>();
     snapshot->is_map = is_map;
@@ -484,4 +484,4 @@ void package_worker::confirm_overwrite() const {
     flow_->set_active_modal(package_modal::None);
     submit_import();
 }
-} // namespace manotete::game::core::detail
+} // namespace manotete::game::core

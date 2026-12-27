@@ -20,9 +20,9 @@ package_result package_ops::export_map(const store &data, const map &target,
         assets.push_back(item.rel);
     }
 
-    return detail::package_exporter::write_entity(data, root, "map.json", "map",
-                                                  target.id, target.name,
-                                                  assets, output_path);
+    return package_exporter::write_entity(data, root, "map.json", "map",
+                                          target.id, target.name, assets,
+                                          output_path);
 }
 
 package_result package_ops::export_character(const store &data,
@@ -40,8 +40,8 @@ package_result package_ops::export_character(const store &data,
         assets.push_back(item.voice);
     }
 
-    return detail::package_exporter::write_entity(
-        data, root, "character.json", "character", target.id, target.name,
-        assets, output_path);
+    return package_exporter::write_entity(data, root, "character.json",
+                                          "character", target.id, target.name,
+                                          assets, output_path);
 }
 } // namespace manotete::game::data

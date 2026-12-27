@@ -22,7 +22,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::widget_id;
@@ -43,11 +43,11 @@ std::string script_name_dialog::localized_message(std::string_view key,
 }
 
 float script_name_dialog::height(
-    const script_list::name_dialog_options &options) {
-    const float error_block = options.has_error
-                                  ? script_list::script_dialog_error_height +
-                                        script_list::script_dialog_field_gap
-                                  : 0.0F;
+    const script_name_dialog::name_dialog_options &options) {
+    const float error_block =
+        options.has_error ? script_name_dialog::script_dialog_error_height +
+                                script_name_dialog::script_dialog_field_gap
+                          : 0.0F;
 
     const float rows =
         engine::ui::row_height * (options.has_map_row ? 2.0F : 1.0F);
@@ -55,8 +55,8 @@ float script_name_dialog::height(
     const float row_spacing = row_gap * (options.has_map_row ? 2.0F : 1.0F);
 
     return dialog_content_top + row_spacing + rows + error_block +
-           script_list::script_dialog_footer_gap + theme::modal_footer_height +
-           dialog_padding + theme::stroke;
+           script_name_dialog::script_dialog_footer_gap +
+           theme::modal_footer_height + dialog_padding + theme::stroke;
 }
 
 void script_name_dialog::confirm_create(core::game &game, script_state &state) {
@@ -192,7 +192,8 @@ void script_name_dialog::draw_rows(core::game &game, frame &frame,
     state.create_map_index =
         static_cast<int>(map_dropdown.selected.value_or(0));
 
-    error_top = map_row.control.bottom() + script_list::script_dialog_field_gap;
+    error_top =
+        map_row.control.bottom() + script_name_dialog::script_dialog_field_gap;
 }
 
 void script_name_dialog::apply_create_result(frame &frame, core::game &game,
@@ -237,10 +238,10 @@ void script_name_dialog::draw_name_error(frame &frame, std::string_view error,
             .x = left,
             .y = top,
             .w = width,
-            .h = script_list::script_dialog_error_height,
+            .h = script_name_dialog::script_dialog_error_height,
         },
         engine::ui::make_text_style(
             theme::small_size, theme::error.scaled_alpha(opacity),
-            text_align::Left, script_list::script_dialog_error_height));
+            text_align::Left, script_name_dialog::script_dialog_error_height));
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

@@ -11,7 +11,6 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/core/dialog_host.h"
 #include "manotete/game/core/game.h"
-#include "manotete/game/core/recording_flow_internal_types.h"
 #include "manotete/game/core/screen_router.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/driver.h"
@@ -25,6 +24,14 @@
 #include "manotete/game/recording/recording_text.h"
 
 namespace manotete::game::core {
+namespace {
+/// The library pair one background prune reads, carried the same way.
+struct prune_job {
+    std::string root;
+    std::string keep_directory;
+};
+} // namespace
+
 struct recording_flow::impl {
     game *owner;
     std::unique_ptr<recording::library> recordings;

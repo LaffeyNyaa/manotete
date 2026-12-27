@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-namespace manotete::engine::media::detail {
+namespace manotete::engine::media {
 /// Owns one decoded OGG file so the open, format lookup and close cannot drift
 /// apart between the length query and the two decoders.
 class ogg_stream {
@@ -51,6 +51,6 @@ class ogg_stream {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::media::detail
+} // namespace manotete::engine::media
 
 #endif // MANOTETE_ENGINE_MEDIA_OGG_STREAM_H

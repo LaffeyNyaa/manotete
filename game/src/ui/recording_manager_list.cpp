@@ -48,7 +48,7 @@ void ui::lobby_host::draw_list_column(frame &frame,
     const bool scanning = game.recordings().library()->scanning();
 
     const std::array<std::string_view, 4> labels =
-        detail::recording_list_column::action_labels();
+        recording_list_column::action_labels();
 
     const button_metrics metrics;
 
@@ -95,8 +95,8 @@ void ui::lobby_host::draw_list_column(frame &frame,
 
         state.list_scroll = offset;
 
-        const float row_width = engine::ui::widget_detail::scroll_content_width(
-            list_box, content_height);
+        const float row_width =
+            engine::ui::scroll_content_width(list_box, content_height);
 
         for (std::size_t index = 0; index < count; ++index) {
             const rect row{
@@ -110,7 +110,7 @@ void ui::lobby_host::draw_list_column(frame &frame,
                 continue;
             }
 
-            if (detail::recording_list_column::draw_list_row(
+            if (recording_list_column::draw_list_row(
                     frame, widget_key("recording-row", index), row,
                     entries.at(index), index == state.selected)) {
                 state.selected = index;
@@ -122,7 +122,7 @@ void ui::lobby_host::draw_list_column(frame &frame,
             {.content_height = content_height, .offset = offset}, 1.0F);
     }
 
-    detail::recording_list_column::draw_actions(game, frame, state, group,
-                                                actions_origin, 1.0F);
+    recording_list_column::draw_actions(game, frame, state, group,
+                                        actions_origin, 1.0F);
 }
 } // namespace manotete::game::ui

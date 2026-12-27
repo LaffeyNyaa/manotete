@@ -3,7 +3,7 @@
 
 #include <random>
 
-namespace manotete::tests::detail {
+namespace manotete::tests {
 /// The engine behind the unique directory names, held in a state class so the
 /// suite's shared process keeps one seeded source instead of a bare static.
 class name_source {
@@ -15,6 +15,6 @@ class name_source {
     name_source();
     std::mt19937 rng_;
 };
-} // namespace manotete::tests::detail
+} // namespace manotete::tests
 
 #endif // MANOTETE_TESTS_NAME_SOURCE_H

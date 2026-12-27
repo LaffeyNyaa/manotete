@@ -3,7 +3,7 @@
 
 #include <string>
 
-namespace manotete::game::recording::detail {
+namespace manotete::game::recording {
 /// One staged file a scope owns: the path it still holds is its deletion
 /// claim, so only the destructor removes the file and only a commit step hands
 /// the path over before that.
@@ -34,6 +34,6 @@ class temp_file {
   private:
     std::string file_path_;
 };
-} // namespace manotete::game::recording::detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_TEMP_FILE_H

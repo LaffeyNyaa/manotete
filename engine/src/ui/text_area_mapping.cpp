@@ -12,7 +12,7 @@
 #include "manotete/engine/ui/text_layout.h"
 #include "manotete/engine/ui/text_unicode.h"
 
-namespace manotete::engine::ui::text_detail {
+namespace manotete::engine::ui {
 using core::utf8_codepoint;
 using core::utf8_codepoints_before;
 using core::utf8_decode;
@@ -179,4 +179,4 @@ text_area_mapping::caret_spot_of(text_engine &engine, const text_layout &layout,
 
     return {.row = position.row, .column = position.column, .x = x, .top = top};
 }
-} // namespace manotete::engine::ui::text_detail
+} // namespace manotete::engine::ui

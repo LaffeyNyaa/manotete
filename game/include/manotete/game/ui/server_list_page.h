@@ -7,7 +7,7 @@
 
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/ui/action_group.h"
-#include "manotete/game/ui/lobby_list_internal_types.h"
+#include "manotete/game/ui/server_list_types.h"
 #include "manotete/game/ui/state_join.h"
 
 namespace manotete::engine::ui {
@@ -18,7 +18,7 @@ namespace manotete::game::core {
 class game;
 }
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The join screen's saved-server list: its toolbar actions, the add and delete
 /// dialogs they open, and one row's paint.
 class server_list_page {
@@ -69,6 +69,6 @@ class server_list_page {
                             const server_row_labels &labels, bool selected,
                             bool incompatible, float opacity);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SERVER_LIST_PAGE_H

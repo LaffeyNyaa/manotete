@@ -160,8 +160,8 @@ void ui::editor_host::draw_tone_modal(frame &frame, float opacity,
     const float offset = frame.scrolling().scroll_area(
         widget_key("tone-scroll"), body, layout.list_height);
 
-    const float track_width = engine::ui::widget_detail::scroll_content_width(
-        body, layout.list_height);
+    const float track_width =
+        engine::ui::scroll_content_width(body, layout.list_height);
 
     const rect track{
         .x = body.x,

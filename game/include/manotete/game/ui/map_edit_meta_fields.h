@@ -8,10 +8,9 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/ui/form.h"
-#include "manotete/game/ui/map_edit_meta_internal_types.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
@@ -19,6 +18,16 @@ using engine::ui::rect;
 /// with the commits that write them, and the thumbnail, music and spawn blocks
 /// stacked under them.
 struct map_edit_meta_fields {
+    /// The heights the metadata column lays its rows out from, all measured
+    /// from the fonts the current bake provides.
+    struct meta_heights {
+        float background_box_height;
+        float background_top;
+        float content_height;
+        float message_top;
+        float message_height;
+    };
+
     /// Commits the name field once it loses focus or its edit is submitted; the
     /// rename moves the folder and follows into every reference, or changes
     /// nothing, puts the stored name back and reports why in the error dialog.
@@ -125,6 +134,6 @@ struct map_edit_meta_fields {
                                       const rect &area, float top,
                                       float background_top, float box_height);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_MAP_EDIT_META_FIELDS_H

@@ -36,8 +36,7 @@ bool script_snapshot_io::script_snapshot_rename_character_folder(
     const store &data, std::string_view script_id, const id_pair &rename) {
     const std::string base = "scripts/" + std::string(script_id) + "/" +
                              std::string(script_snapshot_folder) + "/" +
-                             std::string(detail::snapshot_characters_folder) +
-                             "/";
+                             std::string(snapshot_characters_folder) + "/";
 
     const std::string from = data.path(base + rename.first);
 
@@ -52,30 +51,29 @@ void script_snapshot_io::script_snapshot_load(const store &data,
                                               script_document &script) {
     script.snapshot = {};
 
-    const std::string root = data.path(detail::snapshot_files::root(script));
+    const std::string root = data.path(snapshot_files::root(script));
 
     if (!script.map_id.empty()) {
-        const std::optional<json> document = storage_detail::read_document(
-            file::join(
-                {.directory = root, .name = detail::snapshot_map_folder}),
+        const std::optional<json> document = storage_json::read_document(
+            file::join({.directory = root, .name = snapshot_map_folder}),
             "map.json");
 
         if (document.has_value()) {
             map captured;
 
-            if (storage_detail::map_from_json(*document, script.map_id,
-                                              captured)) {
+            if (storage_json::map_from_json(*document, script.map_id,
+                                            captured)) {
                 script.snapshot.bound_map = std::move(captured);
             }
         }
     }
 
-    const std::string characters_dir = file::join(
-        {.directory = root, .name = detail::snapshot_characters_folder});
+    const std::string characters_dir =
+        file::join({.directory = root, .name = snapshot_characters_folder});
 
     for (const std::string &entry : file::file_io::entries(
              characters_dir, "*", file::entry_filter::Directories)) {
-        const std::optional<json> document = storage_detail::read_document(
+        const std::optional<json> document = storage_json::read_document(
             file::join({.directory = characters_dir, .name = entry}),
             "character.json");
 
@@ -85,7 +83,7 @@ void script_snapshot_io::script_snapshot_load(const store &data,
 
         character captured;
 
-        if (storage_detail::character_from_json(*document, entry, captured)) {
+        if (storage_json::character_from_json(*document, entry, captured)) {
             script.snapshot.characters.push_back(std::move(captured));
         }
     }
@@ -96,23 +94,21 @@ bool script_snapshot_io::script_snapshot_sync(store &data,
     script_snapshot merged = script.snapshot;
 
     const std::string character_prefix =
-        detail::snapshot_files::root(script) + "/" +
-        std::string(detail::snapshot_characters_folder) + "/";
+        snapshot_files::root(script) + "/" +
+        std::string(snapshot_characters_folder) + "/";
 
-    const std::string map_prefix = detail::snapshot_files::root(script) + "/" +
-                                   std::string(detail::snapshot_map_folder) +
-                                   "/";
+    const std::string map_prefix = snapshot_files::root(script) + "/" +
+                                   std::string(snapshot_map_folder) + "/";
 
     const map *local_map =
         script.map_id.empty() ? nullptr : find_map(data.maps(), script.map_id);
 
     // Both merges run unconditionally: a short-circuit here would leave a
     // fresh map binding uncaptured just because the cast also changed.
-    const bool characters_changed =
-        detail::snapshot_files::merge_snapshot_characters(
-            merged, data.characters(), script, character_prefix);
+    const bool characters_changed = snapshot_files::merge_snapshot_characters(
+        merged, data.characters(), script, character_prefix);
 
-    const bool map_changed = detail::snapshot_files::merge_snapshot_map(
+    const bool map_changed = snapshot_files::merge_snapshot_map(
         merged, script, local_map, map_prefix);
 
     const bool changed = characters_changed || map_changed;
@@ -124,17 +120,17 @@ bool script_snapshot_io::script_snapshot_sync(store &data,
     script.snapshot = std::move(merged);
 
     for (const character &captured : script.snapshot.characters) {
-        const character *local = detail::snapshot_files::find_character(
-            data.characters(), captured.id);
+        const character *local =
+            snapshot_files::find_character(data.characters(), captured.id);
 
         if (local != nullptr) {
-            detail::snapshot_files::copy_character_files(
+            snapshot_files::copy_character_files(
                 data, *local, character_prefix + captured.id + "/");
         }
     }
 
     if (local_map != nullptr && script.snapshot.bound_map.has_value()) {
-        detail::snapshot_files::copy_map_files(data, *local_map, map_prefix);
+        snapshot_files::copy_map_files(data, *local_map, map_prefix);
     }
 
     return script_snapshot_io::script_snapshot_write(data, script);
@@ -142,16 +138,16 @@ bool script_snapshot_io::script_snapshot_sync(store &data,
 
 bool script_snapshot_io::script_snapshot_write(const store &data,
                                                const script_document &script) {
-    const std::string root = detail::snapshot_files::root(script);
+    const std::string root = snapshot_files::root(script);
 
     bool written = true;
 
     for (const character &captured : script.snapshot.characters) {
-        const std::string path = data.path(
-            root + "/" + std::string(detail::snapshot_characters_folder) + "/" +
-            captured.id + "/character.json");
+        const std::string path =
+            data.path(root + "/" + std::string(snapshot_characters_folder) +
+                      "/" + captured.id + "/character.json");
 
-        written = detail::snapshot_files::write_document_file(
+        written = snapshot_files::write_document_file(
                       path, model_json::character_to_json(captured).dump(4)) &&
                   written;
     }
@@ -159,22 +155,20 @@ bool script_snapshot_io::script_snapshot_write(const store &data,
     if (script.map_id.empty()) {
         // The document no longer binds a map, so a leftover captured map.json
         // would resurrect it on the next load.
-        std::ignore = file::file_io::remove(
-            data.path(root + "/" + std::string(detail::snapshot_map_folder) +
-                      "/map.json"));
+        std::ignore = file::file_io::remove(data.path(
+            root + "/" + std::string(snapshot_map_folder) + "/map.json"));
 
         return written;
     }
 
     if (script.snapshot.bound_map.has_value()) {
-        const std::string path =
-            data.path(root + "/" + std::string(detail::snapshot_map_folder) +
-                      "/map.json");
+        const std::string path = data.path(
+            root + "/" + std::string(snapshot_map_folder) + "/map.json");
 
         written =
-            detail::snapshot_files::write_document_file(
+            snapshot_files::write_document_file(
                 path,
-                storage_detail::map_document_to_json(*script.snapshot.bound_map)
+                storage_json::map_document_to_json(*script.snapshot.bound_map)
                     .dump(4)) &&
             written;
     }
@@ -184,7 +178,7 @@ bool script_snapshot_io::script_snapshot_write(const store &data,
 
 void script_snapshot_io::script_snapshot_rename_character(
     script_document &script, const id_pair &rename) {
-    character *captured = detail::snapshot_files::find_character(
+    character *captured = snapshot_files::find_character(
         script.snapshot.characters, rename.first);
 
     if (captured == nullptr) {
@@ -192,10 +186,10 @@ void script_snapshot_io::script_snapshot_rename_character(
     }
 
     const std::string from =
-        detail::snapshot_files::character_prefix(script, rename.first);
+        snapshot_files::character_prefix(script, rename.first);
 
     const std::string to =
-        detail::snapshot_files::character_prefix(script, rename.second);
+        snapshot_files::character_prefix(script, rename.second);
 
     const path_prefix_pair prefixes{.from = from, .to = to};
 
@@ -215,7 +209,7 @@ bool script_snapshot_io::script_snapshot_rewrite_character_json(
     json &root, std::string_view id, const path_prefix_pair &prefixes) {
     character captured;
 
-    if (!storage_detail::character_from_json(root, id, captured)) {
+    if (!storage_json::character_from_json(root, id, captured)) {
         return false;
     }
 
@@ -235,12 +229,12 @@ bool script_snapshot_io::script_snapshot_rewrite_map_json(
 
     map captured;
 
-    if (!storage_detail::map_from_json(root, stored_id, captured)) {
+    if (!storage_json::map_from_json(root, stored_id, captured)) {
         return false;
     }
 
     entity_paths::rewrite_map_paths(captured, prefixes);
-    root = storage_detail::map_document_to_json(captured);
+    root = storage_json::map_document_to_json(captured);
     return true;
 }
 } // namespace manotete::game::data

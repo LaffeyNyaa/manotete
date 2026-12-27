@@ -14,7 +14,7 @@
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 constexpr float return_confirmation_speed = 5.0F;
 
@@ -140,4 +140,4 @@ void play_navigation::handle_keys(core::game &game, frame &frame,
         }
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

@@ -18,11 +18,8 @@
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/recording/activity_identity.h"
-#include "manotete/game/recording/paths_internal_types.h"
 
 namespace manotete::game::recording {
-using detail::activity_identity;
-
 namespace {
 namespace file = engine::platform::file;
 namespace fs = std::filesystem;
@@ -30,6 +27,13 @@ namespace fs = std::filesystem;
 constexpr int year_width = 4;
 constexpr int component_width = 2;
 constexpr int millisecond_width = 3;
+
+/// A proposed path component and the stand-in when it sanitizes away; bundled
+/// so a swapped pair cannot compile.
+struct component_text {
+    std::string_view value;
+    std::string_view fallback;
+};
 
 bool illegal_file_name_character(unsigned char value) {
     if (value < 0x20 || value == 0x7f) {

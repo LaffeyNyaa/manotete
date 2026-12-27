@@ -6,7 +6,7 @@
 
 #include "manotete/engine/ui/font_set.h"
 
-namespace manotete::engine::ui::detail {
+namespace manotete::engine::ui {
 /// Reads one font file into the shared blob every rasterizer opens its faces
 /// on, so two roles that name the same file read those bytes once.
 class font_blob_reader {
@@ -20,6 +20,6 @@ class font_blob_reader {
     static std::shared_ptr<const font_blob> read(const std::string &path,
                                                  bool required);
 };
-} // namespace manotete::engine::ui::detail
+} // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_FONT_BLOB_READER_H

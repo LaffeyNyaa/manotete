@@ -8,7 +8,7 @@
 
 #include "manotete/game/net/trigger_jitter_source.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 void bot_voice_wait_queue::schedule_call(server_bot &bot,
                                          std::uint64_t trigger_at) {
     if (bot.next_call_ticks == 0) {
@@ -46,4 +46,4 @@ void bot_voice_wait_queue::push(server_bot &bot, const bot_voice_wait &wait,
 
     slot(bot, bot.voice_wait_count++) = wait;
 }
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net

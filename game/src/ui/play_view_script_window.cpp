@@ -23,7 +23,6 @@
 #include "manotete/game/ui/play_script_list_row.h"
 #include "manotete/game/ui/play_script_panel.h"
 #include "manotete/game/ui/play_script_panel_gate.h"
-#include "manotete/game/ui/play_script_panel_internal.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/play_view.h"
 #include "manotete/game/ui/state.h"
@@ -80,9 +79,10 @@ script_window_boxes script_boxes_for(const rect &area) {
     };
 
     const rect pane{
-        .x = list_box.right() + script_pane_gap,
+        .x = list_box.right() + play_script_panel::script_pane_gap,
         .y = body.y,
-        .w = body.right() - list_box.right() - script_pane_gap,
+        .w = body.right() - list_box.right() -
+             play_script_panel::script_pane_gap,
         .h = body.h,
     };
 
@@ -129,8 +129,8 @@ void play_view::draw_script_entries(frame &frame, const rect &list_rows,
 
     // The band the bar owns comes off the rows only while the list scrolls: a
     // script library of two entries spends the whole width on their names.
-    const float row_width = engine::ui::widget_detail::scroll_content_width(
-        list_rows, geometry.content);
+    const float row_width =
+        engine::ui::scroll_content_width(list_rows, geometry.content);
 
     float y = list_rows.y - geometry.offset;
 
@@ -144,13 +144,14 @@ void play_view::draw_script_entries(frame &frame, const rect &list_rows,
 
         const bool chosen = entry.name == state.script_selected();
 
-        if (detail::play_script_list_row::draw(
+        if (play_script_list_row::draw(
                 frame,
                 widget_key({.prefix = "play-script-row", .suffix = entry.name}),
                 row_box,
                 {
                     .name = entry.name,
-                    .status = script_status(entry, state.script_playing_name()),
+                    .status = play_script_panel::script_status(
+                        entry, state.script_playing_name()),
                 },
                 ready, chosen, opacity) &&
             ready) {
@@ -209,7 +210,11 @@ void play_view::draw_script_list_buttons(frame &frame, const rect &list_box,
     const std::string_view delete_label = engine::i18n::tr(key::commonDelete);
 
     const rect delete_box = button_box(
-        frame, {.x = add_box.right() + script_row_gap, .y = buttons_y},
+        frame,
+        {
+            .x = add_box.right() + play_script_panel::script_row_gap,
+            .y = buttons_y,
+        },
         delete_label,
         {.size = theme::body_size, .height = engine::ui::row_height});
 
@@ -259,7 +264,8 @@ void play_view::draw_script_list_pane(frame &frame,
         .h = list_inner.bottom() - section_height - row_gap - list_inner.y,
     };
 
-    const float stride = engine::ui::row_height + script_row_gap;
+    const float stride =
+        engine::ui::row_height + play_script_panel::script_row_gap;
 
     const float list_content =
         stride * static_cast<float>(state.script_entries().size());
@@ -344,8 +350,9 @@ void play_view::draw_script_close_button(frame &frame, const rect &footer,
 /// @param entry Single element of the caller's collection, read only.
 /// @param playing True while playback or a recording is active.
 /// @return Borrowed UTF-8 text valid while the underlying state lives.
-std::string_view script_status(const play::script_entry &entry,
-                               std::string_view playing) {
+std::string_view
+play_script_panel::script_status(const play::script_entry &entry,
+                                 std::string_view playing) {
     if (!playing.empty() && entry.name == playing) {
         return engine::i18n::tr(engine::i18n::key::playScriptPlaying);
     }
@@ -383,8 +390,7 @@ void play_view::draw_play_script_window(core::game &game, frame &frame,
         return;
     }
 
-    const bool ready =
-        detail::play_script_panel_gate::ready(state.script(), open);
+    const bool ready = play_script_panel_gate::ready(state.script(), open);
 
     // A dialog still fading out covers the window, so its controls stay dead
     // until the popup is really gone.

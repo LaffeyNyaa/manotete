@@ -12,7 +12,7 @@
 #include "manotete/engine/ui/text_layout.h"
 #include "manotete/engine/ui/text_layout_builder.h"
 
-namespace manotete::engine::ui::text_detail {
+namespace manotete::engine::ui {
 namespace {
 using core::utf8_byte_at;
 using core::utf8_codepoints_before;
@@ -108,4 +108,4 @@ std::size_t text_offset_at(const text_layout &layout, std::string_view text,
 
     return std::min(utf8_byte_at(text, index), text.size());
 }
-} // namespace manotete::engine::ui::text_detail
+} // namespace manotete::engine::ui

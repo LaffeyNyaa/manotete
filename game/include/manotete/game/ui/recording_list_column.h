@@ -20,7 +20,7 @@ namespace manotete::game::ui {
 struct recording_manager_state;
 } // namespace manotete::game::ui
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The recording manager's library column: one entry's paint and the action
 /// band under the list, whose four buttons share one width and fold together.
 class recording_list_column {
@@ -59,6 +59,6 @@ class recording_list_column {
                              const action_group &group,
                              const engine::ui::point &origin, float opacity);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_RECORDING_LIST_COLUMN_H

@@ -54,7 +54,7 @@ void ui::screen_host::draw_overlays() const {
     frame &frame = game.ui()->frame();
 
     frame.deferred().queue_readout(
-        [&game, &state] { detail::overlay_drawer::draw_hud(game, state); });
+        [&game, &state] { overlay_drawer::draw_hud(game, state); });
 
     if (game.backdrop().current() != nullptr &&
         game.screens().current_screen() != core::screen::Replay) {
@@ -91,12 +91,11 @@ void ui::screen_host::draw_overlays() const {
     }
 
     if (state.busy.visible()) {
-        frame.deferred().queue_popup([&game, &state] {
-            detail::overlay_drawer::draw_busy(game, state);
-        });
+        frame.deferred().queue_popup(
+            [&game, &state] { overlay_drawer::draw_busy(game, state); });
     } else if (state.error.visible()) {
         frame.deferred().queue_popup([&game, &state, interactive = error] {
-            detail::overlay_drawer::draw_error(game, state, interactive);
+            overlay_drawer::draw_error(game, state, interactive);
         });
     }
 

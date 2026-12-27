@@ -19,7 +19,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_host.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::corners;
 using engine::ui::rgb;
@@ -318,4 +318,4 @@ void map_canvas_draw::draw_scene_card(core::game &game, frame &frame,
         },
         yaw_step(item.yaw), engine::ui::theme::body_text.scaled_alpha(opacity));
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

@@ -15,7 +15,6 @@
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_edit_stage_draw.h"
 #include "manotete/game/ui/script_edit_stage_flow.h"
-#include "manotete/game/ui/script_edit_stage_internal_types.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
 
@@ -66,13 +65,13 @@ void ui::script_editor_host::sync_stage_preview(core::game &game, frame &frame,
     const data::map *map = game.script_ui().bound_map();
     const bool preview = state.preview_active;
 
-    stage_target target{
+    script_edit_stage_flow::stage_target target{
         .scene = state.scene_index,
         .line_index = state.line_index,
     };
 
-    detail::script_edit_stage_flow::sync_preview_target(*script, state, preview,
-                                                        target);
+    script_edit_stage_flow::sync_preview_target(*script, state, preview,
+                                                target);
 
     target.image = target_image(map, *script, target.scene);
 
@@ -90,17 +89,16 @@ void ui::script_editor_host::sync_stage_preview(core::game &game, frame &frame,
                                    : 0);
     }
 
-    detail::script_edit_stage_flow::begin_stage_fade_if_changed(
-        state, preview, target, target_background);
+    script_edit_stage_flow::begin_stage_fade_if_changed(state, preview, target,
+                                                        target_background);
 
     const bool was_fading_in = state.stage_fade.phase == stage_fade_phase::In;
 
-    detail::script_edit_stage_flow::advance_stage_fade(state,
-                                                       frame.metrics().dt());
+    script_edit_stage_flow::advance_stage_fade(state, frame.metrics().dt());
 
     if (was_fading_in && state.stage_fade.phase == stage_fade_phase::Out) {
-        detail::script_edit_stage_flow::commit_shown_stage(
-            state, preview, target, target_background);
+        script_edit_stage_flow::commit_shown_stage(state, preview, target,
+                                                   target_background);
     }
 }
 
@@ -117,13 +115,13 @@ void ui::script_editor_host::draw_stage_layers(core::game &game, frame &frame,
     const data::map *map = game.script_ui().bound_map();
     const bool preview = state.preview_active;
 
-    stage_target target{
+    script_edit_stage_flow::stage_target target{
         .scene = state.scene_index,
         .line_index = state.line_index,
     };
 
-    detail::script_edit_stage_flow::sync_preview_target(*script, state, preview,
-                                                        target);
+    script_edit_stage_flow::sync_preview_target(*script, state, preview,
+                                                target);
 
     target.image = target_image(map, *script, target.scene);
 
@@ -140,8 +138,8 @@ void ui::script_editor_host::draw_stage_layers(core::game &game, frame &frame,
         const auto fade_line = state.stage_fade.line;
 
         draw_line = fade_scene.has_value() && fade_line.has_value()
-                        ? detail::script_edit_stage_flow::line_at(
-                              *script, *fade_scene, *fade_line)
+                        ? script_edit_stage_flow::line_at(*script, *fade_scene,
+                                                          *fade_line)
                         : nullptr;
 
         draw_image = &state.stage_fade.background;
@@ -174,24 +172,23 @@ void ui::script_editor_host::draw_stage_layers(core::game &game, frame &frame,
             });
     }
 
-    detail::script_edit_stage_flow::reset_dialogue_scroll(frame, state,
-                                                          fade_active, target);
+    script_edit_stage_flow::reset_dialogue_scroll(frame, state, fade_active,
+                                                  target);
 
     game.script_ui().draw_script_dialogue(
         frame, fade_active ? &empty_line : target.line,
         preview && !fade_active ? &state.preview_typer : nullptr);
 
     if (!fade_active) {
-        detail::script_edit_stage_flow::commit_shown_stage(
-            state, preview, target, target_background);
+        script_edit_stage_flow::commit_shown_stage(state, preview, target,
+                                                   target_background);
     }
 
     if (!preview || fade_active || state.black.blocking()) {
         return;
     }
 
-    detail::script_edit_stage_flow::run_preview_flow(game, frame, state, map,
-                                                     target);
+    script_edit_stage_flow::run_preview_flow(game, frame, state, map, target);
 }
 
 void ui::script_editor_host::draw_script_edit_stage() const {

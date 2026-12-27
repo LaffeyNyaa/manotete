@@ -18,10 +18,24 @@
 #include FT_FREETYPE_H
 
 #include "manotete/engine/core/hash.h"
-#include "manotete/engine/ui/font_bake_cache_internal_types.h"
 
-namespace manotete::engine::ui::detail {
+namespace manotete::engine::ui {
 namespace {
+/// The promise a bake file header carries: how many rows the body holds, how
+/// large the body inflates to, and the compressed bytes themselves.
+struct bake_header {
+    std::uint32_t count = 0;
+    std::uint32_t raw_size = 0;
+    core::const_byte_span payload;
+};
+
+/// One decoded row: its map key and the glyph that key stands for. Bundled so
+/// the two outputs of the row reader cannot be swapped at a call.
+struct bake_row {
+    std::uint64_t key = 0;
+    baked_glyph glyph;
+};
+
 /// Tagged into every fingerprint so a future layout change in the file, the
 /// metrics it stores or the bake rules retires old files by naming them
 /// differently instead of needing a migration.
@@ -413,4 +427,4 @@ font_bake_codec::decode(std::uint64_t fingerprint,
 
     return entries;
 }
-} // namespace manotete::engine::ui::detail
+} // namespace manotete::engine::ui

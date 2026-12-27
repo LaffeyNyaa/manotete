@@ -8,7 +8,7 @@
 #include "manotete/engine/platform/zip_reader.h"
 #include "manotete/engine/platform/zip_writer.h"
 
-namespace manotete::engine::platform::archive::detail {
+namespace manotete::engine::platform::archive {
 /// A real package stays far below the 2 GiB that the recording library keeps
 /// across all recordings, so a legitimate export never approaches this bound.
 inline constexpr std::uint64_t max_uncompressed_bytes =
@@ -39,6 +39,6 @@ inline constexpr std::uint16_t method_deflated = 8;
 
 inline constexpr std::uint32_t local_header_signature = 0x04034b50;
 inline constexpr std::size_t local_header_length = 30;
-} // namespace manotete::engine::platform::archive::detail
+} // namespace manotete::engine::platform::archive
 
 #endif // MANOTETE_ENGINE_PLATFORM_ARCHIVE_FORMAT_H

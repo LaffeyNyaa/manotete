@@ -25,7 +25,7 @@
 #include "manotete/game/ui/state.h"
 #include "manotete/game/video/export_job.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::make_text_style;
 using engine::ui::rect;
@@ -76,11 +76,11 @@ std::array<bool, 6> enabled_ops(std::size_t index, bool scene_row,
 }
 } // namespace
 
-bar_row_layout
+script_bar_controls::bar_row_layout
 script_bar_controls::measure_bar_row(const frame &frame,
                                      const text_style &readout_style,
                                      std::string_view readout) {
-    bar_row_layout layout;
+    script_bar_controls::bar_row_layout layout;
     layout.nav_width = button_width(frame, "<", {.size = 18, .padding = 10.0F});
 
     layout.readout_width =
@@ -145,7 +145,7 @@ void script_bar_controls::apply_nav_next(core::game &game, script_state &state,
 
 void script_bar_controls::draw_bar_ops(
     core::game &game, frame &frame, script_state &state, float alpha, float y,
-    bool scene_row, const bar_row_layout &layout,
+    bool scene_row, const script_bar_controls::bar_row_layout &layout,
     const std::array<std::string_view, 6> &labels,
     const std::array<bool, 6> &enabled) {
     static constexpr std::array<edit_op, 6> ops{
@@ -183,14 +183,13 @@ void script_bar_controls::draw_bar_ops(
     }
 }
 
-top_bar_layout
-script_bar_controls::measure_top_bar(const frame &frame, core::game &game,
-                                     const script_state &state,
-                                     const top_bar_geometry &geometry) {
+script_bar_controls::top_bar_layout script_bar_controls::measure_top_bar(
+    const frame &frame, core::game &game, const script_state &state,
+    const script_bar_controls::top_bar_geometry &geometry) {
     const float right_edge = geometry.right_edge;
     const float saved_width = geometry.saved_width;
     const float width = geometry.width;
-    top_bar_layout layout;
+    script_bar_controls::top_bar_layout layout;
     layout.preview = state.preview_active;
     layout.export_supported = video::export_job::supported();
 
@@ -248,9 +247,9 @@ script_bar_controls::measure_top_bar(const frame &frame, core::game &game,
     return layout;
 }
 
-void script_bar_controls::draw_top_buttons(core::game &game, frame &frame,
-                                           float alpha,
-                                           const top_bar_layout &layout) {
+void script_bar_controls::draw_top_buttons(
+    core::game &game, frame &frame, float alpha,
+    const script_bar_controls::top_bar_layout &layout) {
     const std::string_view preview_scene_label =
         engine::i18n::tr(engine::i18n::key::scriptPreviewScene);
 
@@ -404,7 +403,7 @@ void script_bar_controls::draw_bar_row(core::game &game, frame &frame,
         engine::ui::theme::body_text.scaled_alpha(alpha), text_align::Left,
         bar_height, engine::ui::font_face::Title);
 
-    const bar_row_layout layout =
+    const script_bar_controls::bar_row_layout layout =
         measure_bar_row(frame, readout_style, readout);
 
     if (script_edit::script_edit_chrome_helpers::chrome_button(
@@ -427,4 +426,4 @@ void script_bar_controls::draw_bar_row(core::game &game, frame &frame,
     draw_bar_ops(game, frame, state, alpha, y, scene_row, layout, op_labels,
                  enabled);
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

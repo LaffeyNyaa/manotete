@@ -128,6 +128,6 @@ std::string script_scene_name(const script_document &script) {
 
 std::vector<std::string> script_assets(const script_document &script,
                                        const store &data) {
-    return detail::script_asset_collector::collect(script, data);
+    return script_asset_collector::collect(script, data);
 }
 } // namespace manotete::game::data

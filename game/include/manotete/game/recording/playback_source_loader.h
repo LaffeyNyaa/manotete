@@ -11,7 +11,7 @@ namespace manotete::game::recording {
 struct replay_derive_result;
 }
 
-namespace manotete::game::recording::detail {
+namespace manotete::game::recording {
 /// Reads what a playback load needs before it can derive a room: the manifest
 /// first, then the recording's replay source, filling in the localized failure
 /// text and its detail when either cannot be used.
@@ -43,6 +43,6 @@ class playback_source_loader {
     /// @throws std::bad_alloc when reading the manifest allocates.
     static bool version_mismatch(const std::string &directory);
 };
-} // namespace manotete::game::recording::detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_PLAYBACK_SOURCE_LOADER_H

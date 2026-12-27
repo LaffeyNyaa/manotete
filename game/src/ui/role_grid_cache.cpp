@@ -14,7 +14,7 @@
 #include "manotete/game/ui/cards.h"
 #include "manotete/game/ui/screen.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 /// @param role Role whose colour and permissions are resolved.
 engine::ui::color role_tint(const net::playable_role &role) {
@@ -137,4 +137,4 @@ role_grid_cache::catalog_source(core::game &game) {
 
     return nullptr;
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

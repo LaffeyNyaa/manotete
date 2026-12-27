@@ -7,7 +7,7 @@
 namespace manotete::engine::platform {
 int keyboard::on_screen_keyboard_height() {
 #ifdef SDL_PLATFORM_ANDROID
-    return detail::keyboard_probe::instance().height();
+    return keyboard_probe::instance().height();
 #else
     return 0;
 #endif

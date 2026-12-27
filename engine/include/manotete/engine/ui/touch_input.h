@@ -8,13 +8,13 @@
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/touch_input_types.h"
 
-namespace manotete::engine::ui::touch_detail {
+namespace manotete::engine::ui {
 inline constexpr std::size_t maximum_fingers = 5;
-inline constexpr float drag_threshold = 8.0F;
+inline constexpr float touch_drag_threshold = 8.0F;
 inline constexpr std::uint64_t long_press_ms = 500;
 
 /// Per-frame touch gesture state of one frame window.
-class state {
+class touch_state {
   public:
     std::array<finger, maximum_fingers> fingers{};
     std::size_t count = 0;
@@ -35,6 +35,6 @@ class state {
     void up(std::uint64_t id);
     void cancel();
 };
-} // namespace manotete::engine::ui::touch_detail
+} // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_TOUCH_INPUT_H

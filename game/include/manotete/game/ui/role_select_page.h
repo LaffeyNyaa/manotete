@@ -2,7 +2,6 @@
 #define MANOTETE_GAME_UI_ROLE_SELECT_PAGE_H
 
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/ui/role_select_internal_types.h"
 
 namespace manotete::game::net {
 struct playable_role;
@@ -17,10 +16,29 @@ namespace manotete::engine::ui {
 class frame;
 } // namespace manotete::engine::ui
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The role picker's room summary, role cards and observer button.
 class role_select_page {
   public:
+    /// The outer page box and the inner scroll viewport of the role picker.
+    struct role_select_boxes {
+        engine::ui::rect scroll;
+        engine::ui::rect body;
+    };
+
+    static constexpr float role_summary_gap = 14.0F;
+    static constexpr float role_summary_line = 26.0F;
+    static constexpr float role_summary_spacing = 24.0F;
+    static constexpr float role_scroll_gap = 16.0F;
+    static constexpr float role_scroll_padding = 16.0F;
+    static constexpr float role_scroll_radius = 12.0F;
+    static constexpr float role_card_width = 160.0F;
+    static constexpr float role_card_height = 240.0F;
+    static constexpr float role_card_margin = 12.0F;
+    static constexpr int role_empty_gap = 24;
+    static constexpr float role_observer_button_height = 46.0F;
+    static constexpr float role_observer_button_gap = 12.0F;
+
     /// Claims the picked role and enters the room through the loading screen.
     /// @param game Game whose session is updated.
     /// @param role Role whose colour and permissions are resolved.
@@ -55,6 +73,6 @@ class role_select_page {
                                      const role_select_boxes &boxes,
                                      bool leaving);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_ROLE_SELECT_PAGE_H

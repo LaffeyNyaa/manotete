@@ -56,8 +56,8 @@ card_grid_result cards_helpers::draw_card_grid(
         dragging ? std::optional<std::size_t>{drag_list_dragged(*reorder)}
                  : std::nullopt;
 
-    detail::card_grid_drawer::sync_drag_slots(
-        frame, cards, reorder, area, style, layout.columns, dragging, dragged);
+    card_grid_drawer::sync_drag_slots(frame, cards, reorder, area, style,
+                                      layout.columns, dragging, dragged);
 
     bool touch_started = false;
 
@@ -68,31 +68,30 @@ card_grid_result cards_helpers::draw_card_grid(
 
         const card_view &card = cards.at(index);
 
-        const rect box =
-            dragging ? reorder->slots.at(index)
-                     : detail::card_slot(area, index, layout.columns, style);
+        const rect box = dragging ? reorder->slots.at(index)
+                                  : card_grid_drawer::card_slot(
+                                        area, index, layout.columns, style);
 
-        detail::card_grid_drawer::draw_grid_card(
-            frame, family, index, card, box, reorder, dragging, touch_started,
-            result, opacity);
+        card_grid_drawer::draw_grid_card(frame, family, index, card, box,
+                                         reorder, dragging, touch_started,
+                                         result, opacity);
     }
 
     if (!plus_label.empty()) {
-        detail::card_grid_drawer::draw_plus_card(
-            frame, family, area, cards.size(), layout.columns, style,
-            plus_label, dragging, result, opacity);
+        card_grid_drawer::draw_plus_card(frame, family, area, cards.size(),
+                                         layout.columns, style, plus_label,
+                                         dragging, result, opacity);
     }
 
     if (dragged.has_value() && *dragged < cards.size()) {
-        detail::card_grid_drawer::draw_dragged_card(
-            frame, family, cards.at(*dragged), *dragged, *reorder, style,
-            opacity);
+        card_grid_drawer::draw_dragged_card(frame, family, cards.at(*dragged),
+                                            *dragged, *reorder, style, opacity);
     }
 
     if (reorder != nullptr && drag_list_active(*reorder) &&
         (frame.pointer().buttons().released ||
          frame.pointer().touch().finger_released)) {
-        detail::card_grid_drawer::apply_drop_result(*reorder, cards, result);
+        card_grid_drawer::apply_drop_result(*reorder, cards, result);
     }
 
     return result;

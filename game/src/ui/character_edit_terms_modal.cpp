@@ -15,7 +15,7 @@
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::widget_key;
 
@@ -23,9 +23,9 @@ constexpr float term_row_gap = 8.0F;
 constexpr float side_button_extra = 8.0F;
 } // namespace
 
-terms_layout character_edit_terms_modal::measure(const frame &frame,
-                                                 std::size_t count) {
-    terms_layout metrics;
+character_edit_terms_modal::terms_layout
+character_edit_terms_modal::measure(const frame &frame, std::size_t count) {
+    character_edit_terms_modal::terms_layout metrics;
     metrics.empty = count == 0;
     metrics.has_notice = metrics.empty || count >= data::term_capacity;
 
@@ -66,10 +66,10 @@ terms_layout character_edit_terms_modal::measure(const frame &frame,
     return metrics;
 }
 
-void character_edit_terms_modal::draw_header(frame &frame, const rect &content,
-                                             const terms_layout &metrics,
-                                             float alpha, bool at_capacity,
-                                             data::character &entry) {
+void character_edit_terms_modal::draw_header(
+    frame &frame, const rect &content,
+    const character_edit_terms_modal::terms_layout &metrics, float alpha,
+    bool at_capacity, data::character &entry) {
     const rect list_box{
         .x = content.x,
         .y = content.y + metrics.list.list_y,
@@ -77,8 +77,8 @@ void character_edit_terms_modal::draw_header(frame &frame, const rect &content,
         .h = metrics.list.list_height,
     };
 
-    const float row_width = engine::ui::widget_detail::scroll_content_width(
-        list_box, metrics.rows_height);
+    const float row_width =
+        engine::ui::scroll_content_width(list_box, metrics.rows_height);
 
     const float input_width =
         (row_width - metrics.delete_width - (body_gap * 2.0F)) * 0.5F;
@@ -123,11 +123,10 @@ void character_edit_terms_modal::draw_header(frame &frame, const rect &content,
                           engine::ui::theme::secondary.scaled_alpha(alpha));
 }
 
-void character_edit_terms_modal::draw_rows(frame &frame, core::game &game,
-                                           data::character &entry,
-                                           const rect &list_box,
-                                           const terms_layout &metrics,
-                                           float alpha) {
+void character_edit_terms_modal::draw_rows(
+    frame &frame, core::game &game, data::character &entry,
+    const rect &list_box,
+    const character_edit_terms_modal::terms_layout &metrics, float alpha) {
     const std::size_t count = entry.terms.size();
 
     if (metrics.rows_height > metrics.list.list_height &&
@@ -144,8 +143,8 @@ void character_edit_terms_modal::draw_rows(frame &frame, core::game &game,
                                                list_box, metrics.rows_height);
     }
 
-    const float row_width = engine::ui::widget_detail::scroll_content_width(
-        list_box, metrics.rows_height);
+    const float row_width =
+        engine::ui::scroll_content_width(list_box, metrics.rows_height);
 
     const float input_width =
         (row_width - metrics.delete_width - (body_gap * 2.0F)) * 0.5F;
@@ -177,9 +176,9 @@ void character_edit_terms_modal::draw_rows(frame &frame, core::game &game,
     }
 }
 
-void character_edit_terms_modal::draw_notice(frame &frame, const rect &list_box,
-                                             const terms_layout &metrics,
-                                             float alpha) {
+void character_edit_terms_modal::draw_notice(
+    frame &frame, const rect &list_box,
+    const character_edit_terms_modal::terms_layout &metrics, float alpha) {
     if (!metrics.has_notice) {
         return;
     }
@@ -236,16 +235,15 @@ void character_edit_terms_modal::draw_footer(frame &frame, core::game &game,
 
 bool character_edit_terms_modal::draw_term_row(
     frame &frame, data::character &entry, std::size_t index, const rect &row,
-    const term_row_metrics &metrics) {
+    const character_edit_terms_modal::term_row_metrics &metrics) {
     // The row band is no widget of its own, so its hover eases on a state
     // slot keyed by the row, the way every lit band in the game does.
     engine::ui::widget_state &band = frame.state(widget_key("term-row", index));
 
-    frame.approach(band.hover,
-                   engine::ui::glide{
-                       .target = frame.hot(row) ? 1.0F : 0.0F,
-                       .speed = engine::ui::widget_detail::hover_speed,
-                   });
+    frame.approach(band.hover, engine::ui::glide{
+                                   .target = frame.hot(row) ? 1.0F : 0.0F,
+                                   .speed = engine::ui::hover_speed,
+                               });
 
     if (band.hover > 0.004F) {
         frame.surfaces().draw().fill(
@@ -280,4 +278,4 @@ bool character_edit_terms_modal::draw_term_row(
         engine::i18n::tr(engine::i18n::key::commonDelete),
         {.danger = true, .alpha = metrics.alpha});
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

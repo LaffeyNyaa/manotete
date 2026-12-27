@@ -14,7 +14,7 @@
 #include "manotete/engine/ui/surface_painter.h"
 #include "manotete/engine/ui/text_engine.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 constexpr float history_utterance_gap = 10.0F;
 
@@ -195,4 +195,4 @@ void play_history_measure::refresh(const play::room &room, frame &frame,
 
     layout.revision = room.history_revision;
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

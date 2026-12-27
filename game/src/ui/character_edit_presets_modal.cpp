@@ -8,7 +8,6 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/ui/character_edit_presets.h"
-#include "manotete/game/ui/character_edit_presets_modal_internal_types.h"
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/presets_modal_page.h"
@@ -18,7 +17,6 @@
 
 namespace manotete::game::ui {
 namespace {
-using detail::presets_modal_page;
 using engine::ui::frame;
 using engine::ui::rect;
 } // namespace
@@ -52,18 +50,20 @@ void ui::editor_host::draw_presets_modal(frame &frame, float opacity,
 
     presets_modal_page::clamp_preset_index(*entry, view);
 
-    const presets_modal_metrics metrics = presets_modal_page::measure_modal(
-        frame, static_cast<float>(frame.metrics().dp_height()) -
-                   (page_padding_y * 2.0F));
+    const presets_modal_page::presets_modal_metrics metrics =
+        presets_modal_page::measure_modal(
+            frame, static_cast<float>(frame.metrics().dp_height()) -
+                       (page_padding_y * 2.0F));
 
-    const dialog_window shell(frame,
-                              {
-                                  .width = presets_panel_width,
-                                  .height = metrics.height,
-                                  .margin = page_padding_y,
-                              },
-                              engine::i18n::tr(engine::i18n::key::presetsTitle),
-                              opacity, interactive && alpha >= 1.0F);
+    const dialog_window shell(
+        frame,
+        {
+            .width = presets_modal_page::presets_panel_width,
+            .height = metrics.height,
+            .margin = page_padding_y,
+        },
+        engine::i18n::tr(engine::i18n::key::presetsTitle), opacity,
+        interactive && alpha >= 1.0F);
 
     const rect content = shell.content();
     const bool ready = shell.ready();
@@ -76,7 +76,7 @@ void ui::editor_host::draw_presets_modal(frame &frame, float opacity,
 
     const float body_bottom = message_top - message_gap;
 
-    const float body_top = content.y + presets_body_gap;
+    const float body_top = content.y + presets_modal_page::presets_body_gap;
 
     presets_modal_page::draw_body(game, frame, *entry, view, content, body_top,
                                   body_bottom, alpha, ready,

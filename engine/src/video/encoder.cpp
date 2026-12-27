@@ -8,7 +8,7 @@
 
 namespace manotete::engine::video {
 struct encoder::impl {
-    std::unique_ptr<video_detail::platform_encoder> platform;
+    std::unique_ptr<platform_encoder> platform;
     encoder_error error = encoder_error::None;
 
     bool fail(encoder_error failure) {
@@ -31,10 +31,10 @@ encoder::encoder() : impl_(std::make_unique<impl>()) {}
 
 encoder::~encoder() = default;
 
-bool encoder_available() { return video_detail::platform_encoder_available(); }
+bool encoder_available() { return platform_encoder_available(); }
 
 bool encoder::open(const config &settings) {
-    impl_->platform = video_detail::create_platform_encoder();
+    impl_->platform = create_platform_encoder();
 
     if (!impl_->platform) {
         return impl_->fail(encoder_error::Unsupported);
@@ -100,11 +100,9 @@ encoder_error encoder::error() const { return impl_->error; }
 
 #if !defined(_WIN32) && !defined(__ANDROID__)
 
-namespace video_detail {
 std::unique_ptr<platform_encoder> create_platform_encoder() { return nullptr; }
 
 bool platform_encoder_available() { return false; }
-} // namespace video_detail
 
 #endif
 } // namespace manotete::engine::video

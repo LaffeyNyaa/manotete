@@ -5,7 +5,7 @@
 
 #include "manotete/engine/media/stereo_clip.h"
 
-namespace manotete::engine::media::detail {
+namespace manotete::engine::media {
 /// The reading half of the OGG codec: it decodes one file block by block
 /// through the memory-backed stream, so the buffer-everything decoder, the
 /// loudness scan and the music streamer all read a file the same way.
@@ -22,6 +22,6 @@ class ogg_reader {
     /// @throws std::runtime_error when the file cannot be opened or decoded.
     static float loudness_gain(const std::string &path);
 };
-} // namespace manotete::engine::media::detail
+} // namespace manotete::engine::media
 
 #endif // MANOTETE_ENGINE_MEDIA_OGG_READER_H

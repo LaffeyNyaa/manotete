@@ -5,7 +5,7 @@
 
 #include <nlohmann/json.hpp>
 
-namespace manotete::engine::online::request_detail {
+namespace manotete::engine::online {
 /// Where a provider call goes: a path joined onto the provider's own base. The
 /// two halves are plain text that used to sit next to each other in every
 /// request builder, where one swap posts a bearer key to another site, so they
@@ -23,6 +23,6 @@ struct json_exchange {
     bool completed = false;
     nlohmann::json body;
 };
-} // namespace manotete::engine::online::request_detail
+} // namespace manotete::engine::online
 
 #endif // MANOTETE_ENGINE_ONLINE_REQUEST_TYPES_H

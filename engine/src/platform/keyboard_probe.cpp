@@ -10,12 +10,17 @@
 #include <jni.h>
 #endif
 
-#include "manotete/engine/platform/keyboard_internal_types.h"
-
-namespace manotete::engine::platform::detail {
+namespace manotete::engine::platform {
 namespace {
 #ifdef SDL_PLATFORM_ANDROID
 constexpr std::uint64_t query_interval_ns = 50'000'000;
+
+/// One no-argument JNI call and the class its target belongs to; both handles
+/// are null once a lookup or the call throws.
+struct jni_step {
+    jobject value = nullptr;
+    jclass owner = nullptr;
+};
 #endif
 } // namespace
 
@@ -249,4 +254,4 @@ int keyboard_probe::height() {
     return impl_->cached_height;
 #endif
 }
-} // namespace manotete::engine::platform::detail
+} // namespace manotete::engine::platform

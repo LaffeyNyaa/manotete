@@ -20,16 +20,11 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-namespace {
-using detail::admin_button_gap;
-using detail::admin_button_height;
-} // namespace
-
 void play_view::draw_server_table(core::game &game, frame &frame,
                                   const rect &body, float opacity) {
     play_view &state = *this;
     const play::room &room = *game.active_play_room();
-    const float top = body.y + detail::server_thumb_size + table_gap;
+    const float top = body.y + server_thumb_size + table_gap;
 
     const int listed = static_cast<int>(
         std::ranges::count_if(room.players, [](const play::player &player) {
@@ -56,7 +51,7 @@ void play_view::draw_server_table(core::game &game, frame &frame,
     // The band the bar owns comes off the columns only when the table really
     // scrolls, so a short list keeps its full width.
     const float row_width =
-        engine::ui::widget_detail::scroll_content_width(rows, content_height);
+        engine::ui::scroll_content_width(rows, content_height);
 
     const std::array<float, 4> widths =
         player_table_columns({.row = row_width});
@@ -117,7 +112,7 @@ void play_view::draw_server_table(core::game &game, frame &frame,
 void play_view::draw_server(core::game &game, frame &frame, float opacity) {
     play_view &state = *this;
     const rect body = overlay_body(frame);
-    detail::server_panel::draw_server_summary(game, frame, body, opacity);
+    server_panel::draw_server_summary(game, frame, body, opacity);
     state.draw_server_table(game, frame, body, opacity);
 }
 
@@ -126,11 +121,11 @@ void play_view::draw_admin_entries(frame &frame, const play::room &room,
                                    const admin_column_metrics &metrics) {
     play_view &state = *this;
 
-    const float next_y = detail::server_panel::draw_common_admin_buttons(
+    const float next_y = server_panel::draw_common_admin_buttons(
         frame, state, room, body, metrics);
 
-    detail::server_panel::draw_optional_admin_buttons(
-        frame, state, room, driver, body, metrics, next_y);
+    server_panel::draw_optional_admin_buttons(frame, state, room, driver, body,
+                                              metrics, next_y);
 }
 
 void play_view::draw_admin(core::game &game, frame &frame, float opacity) {
@@ -169,7 +164,7 @@ void play_view::draw_admin(core::game &game, frame &frame, float opacity) {
     // The column fills the panel, the admin panel's one width exception,
     // minus only the band a scrolling column reserves for its bar.
     const float column_width =
-        engine::ui::widget_detail::scroll_content_width(body, content_height);
+        engine::ui::scroll_content_width(body, content_height);
 
     state.draw_admin_entries(
         frame, room, driver, body,

@@ -6,11 +6,17 @@
 #include <vector>
 
 #include "manotete/engine/media/image.h"
-#include "manotete/engine/media/image_internal_types.h"
 
-namespace manotete::engine::media::detail {
+namespace manotete::engine::media {
 /// Resamples whole RGBA8 surfaces through stb's resizer.
 struct image_resizer {
+    /// A pixel area's width and height; one POD because four bare ints in a row
+    /// let a caller hand width where height belongs.
+    struct image_extent {
+        int width = 0;
+        int height = 0;
+    };
+
     /// Resamples a whole RGBA8 surface through stb's resizer.
     ///
     /// `STBIR_FILTER_TRIANGLE` is the bilinear kernel of that header: on
@@ -44,6 +50,6 @@ struct image_resizer {
     /// @throws std::bad_alloc when the resampled buffer cannot be allocated.
     static bool resize(image &target, const image_extent &extent);
 };
-} // namespace manotete::engine::media::detail
+} // namespace manotete::engine::media
 
 #endif // MANOTETE_ENGINE_MEDIA_IMAGE_RESIZER_H

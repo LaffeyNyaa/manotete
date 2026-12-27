@@ -21,7 +21,7 @@
 
 #include "locales_embedded.h"
 
-namespace manotete::engine::i18n::detail {
+namespace manotete::engine::i18n {
 namespace {
 bool same_ignore_case(std::string_view left, std::string_view right) {
     return left.size() == right.size() &&
@@ -287,4 +287,4 @@ const std::vector<language_option> &locale_state::available_languages() {
 const std::vector<std::vector<std::string_view>> &locale_state::texts() const {
     return impl_->texts();
 }
-} // namespace manotete::engine::i18n::detail
+} // namespace manotete::engine::i18n

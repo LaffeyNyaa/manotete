@@ -325,9 +325,8 @@ void play_view::draw_play_stage(core::game &game, frame &frame) {
     }
 
     if (state.transition().phase == play_scene_fade::In) {
-        detail::play_snapshot_painter::draw(game, frame,
-                                            state.transition().outgoing,
-                                            1.0F - state.transition().alpha);
+        play_snapshot_painter::draw(game, frame, state.transition().outgoing,
+                                    1.0F - state.transition().alpha);
 
         state.transition().alpha += frame.metrics().dt() / scene_fade_seconds;
 

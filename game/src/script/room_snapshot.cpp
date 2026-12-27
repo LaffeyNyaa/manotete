@@ -9,13 +9,10 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/data/store.h"
-#include "manotete/game/script/room_snapshot_internal_types.h"
 #include "manotete/game/script/snapshot_packer.h"
 
 namespace manotete::game::script {
 namespace {
-using detail::snapshot_packer;
-
 const data::map *find_bound_map(const std::vector<data::map> &maps,
                                 std::string_view id) {
     if (id.empty()) {
@@ -93,7 +90,7 @@ room_snapshot_result build_room_snapshot(const room_snapshot_source &source,
 
     const std::span<const data::character> characters{cast};
 
-    snapshot_writer writer;
+    snapshot_packer::snapshot_writer writer;
 
     if (!snapshot_packer::add_snapshot_documents(writer, script, bound_map,
                                                  characters)) {

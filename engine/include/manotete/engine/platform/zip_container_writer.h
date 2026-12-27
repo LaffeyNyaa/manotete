@@ -8,7 +8,7 @@ namespace manotete::engine::platform::archive {
 struct entry;
 }
 
-namespace manotete::engine::platform::archive::detail {
+namespace manotete::engine::platform::archive {
 /// Writes one archive through miniz's writer against the staged file, keeping
 /// the plain ZIP format: miniz switches to ZIP64 on its own once a size or the
 /// entry count crosses a 32-bit field, so every such crossing is recorded here
@@ -42,6 +42,6 @@ class zip_container_writer {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::platform::archive::detail
+} // namespace manotete::engine::platform::archive
 
 #endif // MANOTETE_ENGINE_PLATFORM_ZIP_CONTAINER_WRITER_H

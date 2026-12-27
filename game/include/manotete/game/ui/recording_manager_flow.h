@@ -7,7 +7,7 @@
 #include "manotete/game/recording/library.h"
 #include "manotete/game/ui/recording_manager_shared.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The recording manager's per-frame flow: the details transition, the report
 /// of a finished library operation, and the thumbnail the details panel
 /// prefetches for the recording it shows.
@@ -35,6 +35,6 @@ struct recording_manager_flow {
         core::game &game, const std::vector<recording::recording_info> &entries,
         recording_manager_state &state);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_RECORDING_MANAGER_FLOW_H

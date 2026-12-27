@@ -85,7 +85,7 @@ struct context::impl : context_state {
               .pending_keys = {},
               .pending_text = {},
               .pending_composition = {},
-              .touch = touch_detail::state(),
+              .touch = touch_state(),
               .popup_layer = {},
               .readout_layer = {},
               .cover = 0.0F,

@@ -9,7 +9,7 @@
 
 #include "manotete/engine/i18n/locale.h"
 
-namespace manotete::engine::i18n::detail {
+namespace manotete::engine::i18n {
 /// The inflated text tables of every embedded language and the active one,
 /// shared by every lookup the `locale` interface forwards here.
 class locale_state {
@@ -58,6 +58,6 @@ class locale_state {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::i18n::detail
+} // namespace manotete::engine::i18n
 
 #endif // MANOTETE_ENGINE_I18N_LOCALE_STATE_H

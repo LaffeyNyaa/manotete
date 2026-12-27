@@ -31,7 +31,6 @@
 
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
-#include "manotete/engine/platform/app_internal_types.h"
 
 #ifndef _WIN32
 #include "manotete/engine/media/image.h"
@@ -40,6 +39,17 @@
 #endif
 
 namespace manotete::engine::platform {
+#ifdef _WIN32
+namespace {
+/// One icon resource size, bundled so the width and height cannot arrive
+/// swapped.
+struct icon_side {
+    int width = 0;
+    int height = 0;
+};
+} // namespace
+#endif
+
 struct app::impl {
     SDL_Window *window = nullptr;
 

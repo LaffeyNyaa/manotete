@@ -13,7 +13,7 @@
 #include "manotete/game/net/bot_brain.h"
 #include "manotete/game/net/bot_brain_tone.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 struct tool_call_applier::impl {
     const data::map *map_data;
     std::int32_t scene;
@@ -503,4 +503,4 @@ tool_call_applier::~tool_call_applier() = default;
 
     return action;
 }
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net

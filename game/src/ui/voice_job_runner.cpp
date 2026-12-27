@@ -19,15 +19,14 @@
 #include "manotete/game/ui/online_api_dialog_types.h"
 #include "manotete/game/ui/voice_completion_queue.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
-void post_completion(
-    online_config_fields::voices_detail::voice_completion completion) {
+void post_completion(online_config_fields::voice_completion completion) {
     voice_completion_queue::instance().post(std::move(completion));
 }
 
-void run_voice_job(const voice_call &call) {
-    online_config_fields::voices_detail::voice_completion completion;
+void run_voice_job(const voice_job_runner::voice_call &call) {
+    online_config_fields::voice_completion completion;
 
     completion.screen = call.screen;
     completion.session = call.session;
@@ -69,7 +68,8 @@ void run_voice_job(const voice_call &call) {
 
 void voice_job_runner::submit(core::game &game,
                               online_config_fields::voices value,
-                              voice_call call, std::string_view failure_key) {
+                              voice_job_runner::voice_call call,
+                              std::string_view failure_key) {
     auto job = std::make_unique<online_voice_job>();
 
     job->api_key = std::move(call.api_key);
@@ -81,7 +81,9 @@ void voice_job_runner::submit(core::game &game,
     // The worker carries the call inside a shared_ptr, because copying the
     // strings of `call` into the task's std::function would be an allocation
     // that no catch can cover once the task is queued.
-    const std::shared_ptr<voice_call> pending = std::make_shared<voice_call>();
+    const std::shared_ptr<voice_job_runner::voice_call> pending =
+        std::make_shared<voice_job_runner::voice_call>();
+
     pending->screen = call.screen;
     pending->session = call.session;
     pending->api_key = job->api_key;
@@ -116,4 +118,4 @@ void voice_job_runner::submit(core::game &game,
 
     value.jobs->push_back(std::move(job));
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

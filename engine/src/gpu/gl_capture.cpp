@@ -11,7 +11,7 @@
 #include "manotete/engine/gpu/gl_capture_resources.h"
 #include "manotete/engine/i18n/locale.h"
 
-namespace manotete::engine::gpu::gl_detail {
+namespace manotete::engine::gpu {
 namespace {
 constexpr int max_capture_dimension = 8192;
 
@@ -60,14 +60,14 @@ bool capture_surface::begin(gl::functions &api,
     surface.width = request.width;
     surface.height = request.height;
 
-    if (!detail::gl_capture_resources::create_texture(
-            api, surface, request.width, request.height)) {
+    if (!gl_capture_resources::create_texture(api, surface, request.width,
+                                              request.height)) {
         release(api);
         return false;
     }
 
-    if (!detail::gl_capture_resources::create_target(
-            api, surface, request.width, request.height)) {
+    if (!gl_capture_resources::create_target(api, surface, request.width,
+                                             request.height)) {
         release(api);
         return false;
     }
@@ -140,4 +140,4 @@ bool capture_surface::read(gl::functions &api,
     reported.height = surface.height;
     return true;
 }
-} // namespace manotete::engine::gpu::gl_detail
+} // namespace manotete::engine::gpu

@@ -8,7 +8,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/net/protocol.h"
 
-namespace manotete::game::play::detail {
+namespace manotete::game::play {
 namespace {
 /// The display name of a scene, empty when the index names no scene of the
 /// loaded map; a move notice needs a destination, and naming none is better
@@ -117,4 +117,4 @@ void room_presence_notices::update_member_notice(
                       engine::i18n::format(engine::i18n::key::playNoticeWentTo,
                                            name.c_str(), destination.c_str()));
 }
-} // namespace manotete::game::play::detail
+} // namespace manotete::game::play

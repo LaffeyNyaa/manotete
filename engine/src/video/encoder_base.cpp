@@ -6,7 +6,7 @@
 #include <iterator>
 #include <memory>
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 struct encoder_base::impl {
     encoder_error error = encoder_error::None;
     bool finished = false;
@@ -134,4 +134,4 @@ std::int64_t encoder_base::audio_timestamp() const {
 void encoder_base::advance_audio_frames(std::int64_t frames) {
     impl_->audio_frames += frames;
 }
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video

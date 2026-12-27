@@ -4,7 +4,7 @@
 #include <atomic>
 #include <string>
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 /// Keeps temporary export names unique within one run, because two exports can
 /// stamp the same clock tick.
 class temp_name_counter {
@@ -28,6 +28,6 @@ class temp_name_counter {
     unsigned next();
     std::atomic<unsigned> counter_{0};
 };
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video
 
 #endif // MANOTETE_ENGINE_VIDEO_TEMP_NAME_COUNTER_H

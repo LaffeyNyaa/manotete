@@ -6,10 +6,25 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/game/play/room.h"
-#include "manotete/tests/test_room_people_internal_types.h"
 
 namespace {
-using namespace manotete::tests::detail;
+/// Wire identity of one fixture player: its id and virtual-role tag, bundled so
+/// the two integers cannot trade places at a call.
+struct member_seed {
+    std::uint32_t id = 0;
+    std::uint8_t virtual_role = 0;
+};
+
+/// Standing fixture: one presence identity, the group pointer it carries, the
+/// scene it stands in, and which presences are on the stage at all.
+struct stand_seed {
+    std::uint32_t id = 0;
+    std::uint32_t stand = 0;
+    std::int32_t scene = 0;
+    bool observer = false;
+    bool in_game = true;
+    bool bot = false;
+};
 
 using manotete::game::net::message_player;
 using manotete::game::play::listed;

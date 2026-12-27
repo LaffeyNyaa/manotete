@@ -12,7 +12,7 @@
 #include "manotete/engine/gpu/d3d11_output.h"
 #include "manotete/engine/gpu/d3d11_states.h"
 
-namespace manotete::engine::gpu::detail {
+namespace manotete::engine::gpu {
 struct d3d11_backend::impl {
     d3d11_output output;
     d3d11_states states;
@@ -150,4 +150,4 @@ bool d3d11_backend::cache_load() { return impl_->output.cache_load(); }
 void d3d11_backend::cache_store() { impl_->output.cache_store(); }
 
 void d3d11_backend::present() { impl_->output.present(); }
-} // namespace manotete::engine::gpu::detail
+} // namespace manotete::engine::gpu

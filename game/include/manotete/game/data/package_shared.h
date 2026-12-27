@@ -12,7 +12,7 @@
 
 namespace manotete::game::data {
 /// Shared helpers for reading and staging entity packages.
-class package_detail {
+class package_io {
   public:
     static constexpr int version = 1;
     static constexpr std::string_view manifest_name = "manifest.json";

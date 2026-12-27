@@ -31,15 +31,24 @@
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/scene_edit_adjacent.h"
-#include "manotete/game/ui/scene_edit_internal_types.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screen_assets.h"
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
+using engine::ui::widget_id;
+
+/// One position axis row: the label, its buffer and the key it commits under.
+struct axis_field {
+    std::string_view label;
+    widget_id id = 0;
+    float top = 0.0F;
+    std::array<char, 32> *buffer = nullptr;
+};
+
 using engine::i18n::tr;
 using engine::ui::color;
 using engine::ui::corners;
@@ -531,4 +540,4 @@ void scene_edit_page::handle_scene_escape(core::game &game, frame &frame,
     editor.adjacent_add_index = 0;
     game.screens().set_screen(core::screen::MapEdit);
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

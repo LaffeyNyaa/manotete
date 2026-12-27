@@ -11,7 +11,7 @@
 #include "manotete/engine/media/voice_reverb_types.h"
 #include "manotete/game/video/timeline.h"
 
-namespace manotete::game::video::detail {
+namespace manotete::game::video {
 /// One streaming block's worth of decode cursors: which line has begun and how
 /// far its voice and music have advanced.
 class soundtrack_mixer {
@@ -75,6 +75,6 @@ class soundtrack_mixer {
     std::size_t music_position_ = 0;
     bool music_active_ = false;
 };
-} // namespace manotete::game::video::detail
+} // namespace manotete::game::video
 
 #endif // MANOTETE_GAME_VIDEO_SOUNDTRACK_MIXER_H

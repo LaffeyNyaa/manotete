@@ -45,7 +45,7 @@ std::string_view phase_key(phase value) {
 }
 } // namespace manotete::game::ui::script_voice
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using script_voice::failure;
 using script_voice::job_manager;
 using script_voice::phase;
@@ -203,7 +203,7 @@ bool script_voice_worker::synthesize_online(
 
     return true;
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 namespace manotete::game::ui::script_voice {
 void script_voice_job_helpers::run_job(job_manager &state, voice_job &job) {
@@ -217,8 +217,7 @@ void script_voice_job_helpers::run_job(job_manager &state, voice_job &job) {
         const std::scoped_lock lock(state.backend_mutex);
         const bool translation = !job.target_language.empty();
 
-        if (!detail::script_voice_worker::prepare_local_bridge(state, job,
-                                                               cancelled)) {
+        if (!script_voice_worker::prepare_local_bridge(state, job, cancelled)) {
             return;
         }
 
@@ -229,7 +228,7 @@ void script_voice_job_helpers::run_job(job_manager &state, voice_job &job) {
 
         std::string speech = job.text;
 
-        if (translation && !detail::script_voice_worker::translate_speech(
+        if (translation && !script_voice_worker::translate_speech(
                                state, job, cancelled, speech)) {
             return;
         }
@@ -240,14 +239,14 @@ void script_voice_job_helpers::run_job(job_manager &state, voice_job &job) {
         std::vector<std::int16_t> pcm;
         int sample_rate = 0;
 
-        if (!detail::script_voice_worker::synthesize_online(
+        if (!script_voice_worker::synthesize_online(
                 state, job, speech, cancelled, pcm, sample_rate)) {
             return;
         }
 
         job.spoken_text = std::move(speech);
         script_voice::script_voice_job_helpers::set_phase(state, phase::Encode);
-        detail::script_voice_worker::encode_speech(job, pcm, sample_rate);
+        script_voice_worker::encode_speech(job, pcm, sample_rate);
     } catch (const std::exception &error) {
         engine::core::log_error(engine::i18n::key::logVoiceGenerateFailed,
                                 error.what());

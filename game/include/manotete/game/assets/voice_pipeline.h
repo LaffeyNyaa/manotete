@@ -8,7 +8,7 @@
 #include "manotete/game/assets/voice_pipeline_types.h"
 #include "manotete/game/assets/voice_runtime.h"
 
-namespace manotete::game::assets::voice_detail {
+namespace manotete::game::assets {
 /// Serializes online voice requests and their status updates for one runtime.
 class voice_pipeline {
   public:
@@ -32,6 +32,6 @@ class voice_pipeline {
                             engine::inference::bridge *model,
                             const voice_request &request);
 };
-} // namespace manotete::game::assets::voice_detail
+} // namespace manotete::game::assets
 
 #endif // MANOTETE_GAME_ASSETS_VOICE_PIPELINE_H

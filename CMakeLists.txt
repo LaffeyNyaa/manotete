@@ -285,6 +285,7 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/media/audio_format.cpp
     engine/src/media/audio_mix.cpp
     engine/src/media/audio_mixer.cpp
+    engine/src/media/audio_music.cpp
     engine/src/media/audio_mp3.cpp
     engine/src/media/audio_normalize.cpp
     engine/src/media/audio_ogg.cpp
@@ -304,6 +305,7 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/media/voice_reverb.cpp
     engine/src/media/wav.cpp
     engine/src/media/wav_decoder.cpp
+    engine/src/gpu/backend.cpp
     engine/src/gpu/renderer.cpp
     engine/src/gpu/renderer_state.cpp
     engine/src/gpu/shader_cache.cpp
@@ -467,6 +469,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/assets/online_voice_reporter.cpp
     game/src/assets/voice.cpp
     game/src/assets/voice_pipeline.cpp
+    game/src/assets/voice_runtime.cpp
     game/src/assets/voice_stages.cpp
     game/src/assets/voice_worker_loop.cpp
     game/src/core/byte_cast.cpp
@@ -534,6 +537,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/net/protocol.cpp
     game/src/net/protocol_item.cpp
     game/src/net/protocol_wire.cpp
+    game/src/net/boot_digests.cpp
     game/src/net/bot_brain.cpp
     game/src/net/bot_brain_apply.cpp
     game/src/net/bot_character_parser.cpp
@@ -564,7 +568,6 @@ set(MANOTETE_GAME_SOURCES
     game/src/net/server_broadcast.cpp
     game/src/net/server_catalog.cpp
     game/src/net/server_handlers.cpp
-    game/src/net/server_internal.cpp
     game/src/net/server_item_actions.cpp
     game/src/net/server_items.cpp
     game/src/net/server_lobby.cpp
@@ -619,6 +622,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/play/net_driver.cpp
     game/src/play/replay_driver.cpp
     game/src/play/room.cpp
+    game/src/play/room_driver.cpp
     game/src/play/room_history.cpp
     game/src/play/room_history_panel.cpp
     game/src/play/room_items.cpp
@@ -707,12 +711,14 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/dialog_window.cpp
     game/src/ui/dialogue.cpp
     game/src/ui/drag_list.cpp
-    game/src/ui/dropdown_detail.cpp
+    game/src/ui/dropdown_helpers.cpp
     game/src/ui/editor_host.cpp
     game/src/ui/error_report.cpp
     game/src/ui/export_result.cpp
+    game/src/ui/fade.cpp
     game/src/ui/form.cpp
     game/src/ui/input_block.cpp
+    game/src/ui/interactivity_scope.cpp
     game/src/ui/label_cache.cpp
     game/src/ui/link_detour.cpp
     game/src/ui/link_row_routing.cpp
@@ -827,6 +833,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/scene_edit.cpp
     game/src/ui/scene_edit_adjacent.cpp
     game/src/ui/scene_edit_host.cpp
+    game/src/ui/scene_edit_layout.cpp
     game/src/ui/scene_edit_page.cpp
     game/src/ui/scene_adjacency.cpp
     game/src/ui/scene_adjacent_panel.cpp
@@ -980,6 +987,7 @@ if(MANOTETE_BUILD_INFERENCE)
     include(cmake/InferenceShaders.cmake)
 
     set(MANOTETE_INFERENCE_CORE_SOURCES
+        inference/src/cancel.cpp
         inference/src/cancel_registry.cpp
         inference/src/cancel_scope.cpp
         inference/src/gpu/cache.cpp

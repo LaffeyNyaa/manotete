@@ -23,7 +23,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::frame;
 using engine::ui::point;
@@ -194,4 +194,4 @@ void recording_list_column::draw_actions(core::game &game, frame &frame,
         }
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

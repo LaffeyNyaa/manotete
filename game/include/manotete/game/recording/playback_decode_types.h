@@ -11,7 +11,7 @@ namespace manotete::engine::media {
 struct clip;
 } // namespace manotete::engine::media
 
-namespace manotete::game::recording::playback_detail {
+namespace manotete::game::recording {
 class voice_clip_cache;
 
 /// One finished voice decode; the timeline and the history panel both collect
@@ -37,6 +37,6 @@ struct voice_decode_sink {
     std::deque<std::shared_ptr<voice_decode_result>> results;
     std::shared_ptr<voice_clip_cache> cache;
 };
-} // namespace manotete::game::recording::playback_detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_PLAYBACK_DECODE_TYPES_H

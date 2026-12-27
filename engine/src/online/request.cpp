@@ -13,11 +13,15 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/online/http.h"
 
-namespace manotete::engine::online::request_detail {
-bool status_failed(long status) { return status < 200 || status >= 300; }
+namespace manotete::engine::online {
+bool request_exchange::status_failed(long status) {
+    return status < 200 || status >= 300;
+}
 
-http_request json_request(provider_target target, const std::string &api_key,
-                          const nlohmann::json &body, bool sse) {
+http_request request_exchange::json_request(provider_target target,
+                                            const std::string &api_key,
+                                            const nlohmann::json &body,
+                                            bool sse) {
     http_request request;
     request.url = std::string(target.base_url);
     request.url.append(target.path);
@@ -69,7 +73,8 @@ request_exchange::exchange_json(const http_client &http,
 
     exchange.body = nlohmann::json::parse(response, nullptr, false);
 
-    if (exchange.body.is_discarded() || status_failed(result.status)) {
+    if (exchange.body.is_discarded() ||
+        request_exchange::status_failed(result.status)) {
         return {};
     }
 
@@ -78,11 +83,11 @@ request_exchange::exchange_json(const http_client &http,
     return exchange;
 }
 
-void log_unexpected(const std::exception &error) {
+void request_exchange::log_unexpected(const std::exception &error) {
     core::log_warning(i18n::key::logUnexpectedError, error.what());
 }
 
-void log_unexpected() {
+void request_exchange::log_unexpected() {
     core::log_warning(i18n::key::logUnexpectedErrorUnknown);
 }
-} // namespace manotete::engine::online::request_detail
+} // namespace manotete::engine::online

@@ -23,7 +23,6 @@
 #include "manotete/inference/ops/tensor_state.h"
 #include "manotete/inference/ops/weights.h"
 #include "manotete/inference/translate/gpu_pipeline_state.h"
-#include "manotete/inference/translate/model_state_internal_types.h"
 
 namespace manotete::inference::translate {
 namespace {
@@ -56,6 +55,42 @@ float *alloc_rows(ops::arena &memory, std::uint32_t rows, std::uint32_t width) {
     return static_cast<float *>(
         memory.alloc(static_cast<std::size_t>(rows) * width * sizeof(float)));
 }
+
+/// One block tensor the loader fills, paired with the filename suffix that
+/// names it so a tensor can never be loaded into another's slot.
+struct weight_entry {
+    std::string_view suffix;
+    ops::packed_weight *weight;
+};
+
+/// Rows a forward pass needs, all carved from the model arena at once.
+struct forward_scratch {
+    float *x;
+    float *normed;
+    float *q_raw;
+    float *q;
+    float *qn;
+    float *k_raw;
+    float *k;
+    float *kn;
+    float *v_raw;
+    float *v;
+    float *attended;
+    float *merged;
+    float *gate;
+    float *up;
+    float *hidden;
+    float *delta;
+};
+
+/// Block inputs that stay the same while every layer runs.
+struct block_inputs {
+    const forward_scratch *scratch;
+    const std::array<std::int32_t, batch_tokens> *positions;
+    std::uint32_t rows;
+    std::uint32_t kv_dim;
+    pass_state *pass;
+};
 } // namespace
 
 struct model_state::impl {

@@ -6,7 +6,7 @@
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/session.h"
 
-namespace manotete::game::recording::recorder_detail {
+namespace manotete::game::recording {
 asset_index::asset_index(const net::session &session) {
     if (session.context().resources == nullptr) {
         return;
@@ -33,4 +33,4 @@ const std::string *asset_index::find(const std::string &path) const {
     const auto found = rel_by_path_.find(path);
     return found == rel_by_path_.end() ? nullptr : &found->second;
 }
-} // namespace manotete::game::recording::recorder_detail
+} // namespace manotete::game::recording

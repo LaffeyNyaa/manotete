@@ -118,7 +118,6 @@ rect editor_right_column(const frame &frame) {
 } // namespace manotete::game::ui::script_edit
 
 namespace manotete::game::ui {
-namespace detail {
 void script_edit_panel_sync::sync_line_text(script_state &state,
                                             data::script_line *line) {
     if (state.text_scene != state.scene_index ||
@@ -128,7 +127,6 @@ void script_edit_panel_sync::sync_line_text(script_state &state,
         state.line_text = line == nullptr ? std::string() : line->text;
     }
 }
-} // namespace detail
 
 void ui::script_editor_host::reset_column_scroll() const {
     core::game &game = owner();
@@ -138,10 +136,6 @@ void ui::script_editor_host::reset_column_scroll() const {
     frame.scrolling().scroll_reset(engine::ui::widget_key(right_scroll_name));
 }
 } // namespace manotete::game::ui
-
-namespace manotete::game::ui::script_edit {
-
-} // namespace manotete::game::ui::script_edit
 
 namespace manotete::game::ui {
 void ui::script_editor_host::draw_script_edit_panels() const {
@@ -160,7 +154,7 @@ void ui::script_editor_host::draw_script_edit_panels() const {
         return;
     }
 
-    manotete::game::ui::detail::script_edit_panel_sync::sync_line_text(
+    manotete::game::ui::script_edit_panel_sync::sync_line_text(
         state, game.script_ui().selected_line());
 
     if (state.saved_hold > 0.0F) {

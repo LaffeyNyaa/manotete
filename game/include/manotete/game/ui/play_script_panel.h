@@ -2,6 +2,7 @@
 #define MANOTETE_GAME_UI_PLAY_SCRIPT_PANEL_H
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "manotete/game/play/room_driver.h"
@@ -10,6 +11,21 @@
 namespace manotete::game::ui {
 class play_script_panel {
   public:
+    /// The gaps and the status size the window's two panes share, so the list
+    /// and the details keep one spacing instead of drifting apart.
+    static constexpr float script_pane_gap = 16.0F;
+
+    static constexpr float script_row_gap = 4.0F;
+
+    static constexpr int script_status_size = 14;
+
+    /// The status one script row shows: whether every player already holds it.
+    /// @param entry Single element of the caller's collection, read only.
+    /// @param playing True while playback or a recording is active.
+    /// @return Borrowed UTF-8 text valid while the underlying state lives.
+    static std::string_view script_status(const play::script_entry &entry,
+                                          std::string_view playing);
+
     play_script_panel();
     ~play_script_panel();
     play_script_panel(const play_script_panel &) = delete;

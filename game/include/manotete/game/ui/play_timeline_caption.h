@@ -4,14 +4,19 @@
 #include <memory>
 #include <string>
 
-#include "manotete/game/ui/play_view_hud_internal_types.h"
-
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The replay clock's formatted caption: it moves one integer step per second
 /// at most, so the line waits behind the two integers and the language it
 /// renders instead of being composed every frame the timeline stays up.
 class play_timeline_caption {
   public:
+    /// The two clock readings the timeline caption renders. Bundled so the
+    /// seconds can never land in the duration's slot.
+    struct timeline_marks {
+        double position = 0.0;
+        double duration = 0.0;
+    };
+
     play_timeline_caption();
     ~play_timeline_caption();
 
@@ -36,6 +41,6 @@ class play_timeline_caption {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_PLAY_TIMELINE_CAPTION_H

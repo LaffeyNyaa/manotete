@@ -7,7 +7,7 @@
 #include <iterator>
 #include <span>
 
-namespace manotete::engine::ui::detail {
+namespace manotete::engine::ui {
 float gesture_tracker::distance(point first, point second) {
     return std::hypot(first.x - second.x, first.y - second.y);
 }
@@ -19,23 +19,20 @@ point gesture_tracker::midpoint(point first, point second) {
     };
 }
 
-std::size_t gesture_tracker::find_finger(const touch_detail::state &value,
+std::size_t gesture_tracker::find_finger(const touch_state &value,
                                          std::uint64_t id) {
     const std::span active(value.fingers.data(), value.count);
 
     // The span iterator is a class, so the qualified-auto suggestion does
     // not compile here.
     // NOLINTNEXTLINE(readability-qualified-auto)
-    const auto found =
-        std::ranges::find_if(active, [id](const touch_detail::finger &entry) {
-            return entry.id == id;
-        });
+    const auto found = std::ranges::find_if(
+        active, [id](const finger &entry) { return entry.id == id; });
 
     return static_cast<std::size_t>(std::distance(active.begin(), found));
 }
 
-void gesture_tracker::remove_finger(touch_detail::state &value,
-                                    std::size_t index) {
+void gesture_tracker::remove_finger(touch_state &value, std::size_t index) {
     const std::span active(value.fingers.data(), value.count);
 
     const std::span tail = active.subspan(index);
@@ -46,7 +43,7 @@ void gesture_tracker::remove_finger(touch_detail::state &value,
     value.fingers.at(value.count) = {};
 }
 
-void gesture_tracker::update_pinch(touch_detail::state &value) {
+void gesture_tracker::update_pinch(touch_state &value) {
     if (value.count < 2) {
         value.pinching = false;
         value.pinch_distance = 0.0F;
@@ -70,4 +67,4 @@ void gesture_tracker::update_pinch(touch_detail::state &value) {
     value.suppress_click = true;
     value.long_press_fired = true;
 }
-} // namespace manotete::engine::ui::detail
+} // namespace manotete::engine::ui

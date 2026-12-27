@@ -5,10 +5,17 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/engine/media/image.h"
-#include "manotete/tests/test_image_scale_internal_types.h"
 
 namespace {
-using namespace manotete::tests::detail;
+/// The extent and colour one flat test surface is built from, bundled so the
+/// two sizes and the two channel values cannot be handed over in the wrong
+/// slots.
+struct solid_surface {
+    int width = 0;
+    int height = 0;
+    std::uint8_t red = 0;
+    std::uint8_t alpha = 0;
+};
 
 using manotete::engine::media::image;
 

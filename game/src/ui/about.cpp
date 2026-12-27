@@ -30,13 +30,13 @@ constexpr float panel_padding = 16.0F;
 
 void ui::screen_host::draw_about_license_list(core::game &game, frame &frame,
                                               const rect &left_inner) {
-    detail::about_page::draw_license_list(frame, game.about(), left_inner,
-                                          game.version());
+    about_page::draw_license_list(frame, game.about(), left_inner,
+                                  game.version());
 }
 
 void ui::screen_host::draw_about_document(core::game &game, frame &frame,
                                           const rect &right_inner) {
-    detail::about_page::draw_document(frame, game.about(), right_inner);
+    about_page::draw_document(frame, game.about(), right_inner);
 }
 
 void ui::screen_host::draw_about() const {

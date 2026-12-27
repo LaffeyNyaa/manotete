@@ -18,7 +18,7 @@
 #include "manotete/game/ui/play_view.h"
 #include "manotete/game/ui/screens.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::widget_key;
 
@@ -228,4 +228,4 @@ void play_option_rows::build_tone(const play_view &state,
             };
         });
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

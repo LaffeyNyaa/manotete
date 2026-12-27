@@ -11,7 +11,7 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/data/script_json.h"
 
-namespace manotete::game::script::detail {
+namespace manotete::game::script {
 namespace {
 using json = nlohmann::ordered_json;
 using fields = data::json_field_reader;
@@ -76,4 +76,4 @@ void package_json_reader::read_scenes(const json &scenes,
         }
     }
 }
-} // namespace manotete::game::script::detail
+} // namespace manotete::game::script

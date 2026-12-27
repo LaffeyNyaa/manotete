@@ -6,7 +6,7 @@
 
 #include "manotete/game/ui/label_cache.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 struct version_badge::impl {
     label_cache cache;
 };
@@ -29,4 +29,4 @@ const std::string &version_badge::text(std::string_view version) {
 
     return impl_->cache.text();
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

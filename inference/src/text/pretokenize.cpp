@@ -6,12 +6,29 @@
 #include <vector>
 
 #include "manotete/inference/text/chunk_list.h"
-#include "manotete/inference/text/pretokenize_internal_types.h"
 #include "manotete/inference/text/tokenizer_state.h"
 
 namespace manotete::inference::text {
 namespace {
-using detail::chunk_list;
+/// Position plus the values read from it. The scanners test the same code
+/// point repeatedly, so the lookups are taken once per step and passed as one
+/// block; bundling them also keeps an index from being exchanged with a flag
+/// word.
+struct qwen2_step {
+    std::span<const std::uint32_t> cpts;
+    std::uint64_t pos = 0;
+    std::uint32_t cpt = 0;
+    std::uint16_t flags = 0;
+};
+
+/// Position plus the values read from it, as the qwen2 scanner does.
+struct hy_step {
+    std::span<const std::uint32_t> cpts;
+    std::uint64_t end = 0;
+    std::uint64_t pos = 0;
+    std::uint32_t cpt = 0;
+    std::uint16_t flags = 0;
+};
 
 std::uint16_t cpt_flags_at(std::span<const std::uint32_t> cpts,
                            std::uint64_t pos) {
@@ -31,9 +48,6 @@ std::uint32_t cpt_at(std::span<const std::uint32_t> cpts, std::uint64_t pos) {
     return cpts.subspan(static_cast<std::size_t>(pos), 1).front();
 }
 
-/// Position plus the values read from it. The scanners test the same code point
-/// repeatedly, so the lookups are taken once per step and passed as one block;
-/// bundling them also keeps an index from being exchanged with a flag word.
 std::uint16_t qwen2_flags_at(const qwen2_step &step, std::uint64_t at) {
     return cpt_flags_at(step.cpts, at);
 }

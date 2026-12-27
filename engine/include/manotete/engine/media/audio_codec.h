@@ -10,7 +10,7 @@
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/audio_music.h"
 
-namespace manotete::engine::media::audio_detail {
+namespace manotete::engine::media {
 class audio_codec {
   public:
     /// Decodes `path` to mono samples, forcing `target_rate` when positive.
@@ -70,6 +70,6 @@ class audio_codec {
 
 inline constexpr auto append_interleaved_stereo =
     &audio_codec::append_interleaved_stereo;
-} // namespace manotete::engine::media::audio_detail
+} // namespace manotete::engine::media
 
 #endif // MANOTETE_ENGINE_MEDIA_AUDIO_CODEC_H

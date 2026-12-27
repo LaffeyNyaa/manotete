@@ -14,7 +14,6 @@
 #include "manotete/engine/media/resampler_state.h"
 
 namespace manotete::engine::media {
-namespace audio_detail {
 std::vector<float> resample_interleaved(const std::vector<float> &samples,
                                         std::size_t channels, int rate,
                                         int target_rate) {
@@ -32,7 +31,7 @@ std::vector<float> resample_interleaved(const std::vector<float> &samples,
         return {};
     }
 
-    detail::resampler_state resampler(
+    resampler_state resampler(
         {.channels = channels, .rate = rate, .target_rate = target_rate});
 
     std::vector<float> out(count * channels);
@@ -65,7 +64,6 @@ float gain_from_mean_square(double mean) {
     return std::clamp(static_cast<float>(audio_reference_rms / rms),
                       voice_min_gain, voice_max_gain);
 }
-} // namespace audio_detail
 
 float music_playback_gain(float source_gain, float volume) {
     return source_gain * std::clamp(volume, 0.0F, 1.0F);
@@ -83,8 +81,7 @@ float loudness_gain(const float *samples, std::size_t count) {
         sum += value * value;
     }
 
-    return audio_detail::gain_from_mean_square(sum /
-                                               static_cast<double>(count));
+    return gain_from_mean_square(sum / static_cast<double>(count));
 }
 
 clip audio::from_pcm16(const std::int16_t *samples, std::size_t frame_count,

@@ -1,7 +1,7 @@
 #ifndef MANOTETE_ENGINE_VIDEO_MF_COM_PTR_H
 #define MANOTETE_ENGINE_VIDEO_MF_COM_PTR_H
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 /// Owns one COM reference with Release on scope exit.
 template <typename interface_type> class mf_com_ptr {
   public:
@@ -35,6 +35,6 @@ template <typename interface_type> class mf_com_ptr {
   private:
     interface_type *pointer_ = nullptr;
 };
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video
 
 #endif // MANOTETE_ENGINE_VIDEO_MF_COM_PTR_H

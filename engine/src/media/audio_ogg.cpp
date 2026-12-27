@@ -18,11 +18,11 @@
 
 namespace manotete::engine::media {
 stereo_clip audio::decode_ogg_stereo(const std::string &path, int sample_rate) {
-    return detail::ogg_reader::decode_stereo(path, sample_rate);
+    return ogg_reader::decode_stereo(path, sample_rate);
 }
 
 float audio::ogg_loudness_gain(const std::string &path) {
-    return detail::ogg_reader::loudness_gain(path);
+    return ogg_reader::loudness_gain(path);
 }
 
 double audio::music_length_seconds(const std::string &path) {
@@ -41,8 +41,7 @@ double audio::music_length_seconds(const std::string &path) {
         }
     }
 
-    const std::unique_ptr<detail::ogg_stream> stream =
-        detail::ogg_stream::open_or_null(path);
+    const std::unique_ptr<ogg_stream> stream = ogg_stream::open_or_null(path);
 
     if (stream == nullptr) {
         return 0.0;
@@ -69,7 +68,7 @@ void audio::encode_ogg(const std::string &path, const stereo_clip &source,
         throw std::runtime_error("invalid ogg input");
     }
 
-    detail::ogg_encoder encoder(source, serial);
+    ogg_encoder encoder(source, serial);
 
     std::vector<unsigned char> output;
 
@@ -101,11 +100,9 @@ void audio::encode_ogg_mono(const std::string &path, const mono_pcm &source,
     audio::encode_ogg(path, clip, serial);
 }
 
-namespace audio_detail {
 void audio_codec::stream_ogg_music(const std::shared_ptr<music_ring> &stream,
                                    const std::string &path) {
-    const std::unique_ptr<detail::ogg_stream> decoded =
-        detail::ogg_stream::open_or_null(path);
+    const std::unique_ptr<ogg_stream> decoded = ogg_stream::open_or_null(path);
 
     if (decoded == nullptr) {
         audio_codec::fail_music_stream(stream);
@@ -170,5 +167,4 @@ void audio_codec::stream_ogg_music(const std::shared_ptr<music_ring> &stream,
         }
     }
 }
-} // namespace audio_detail
 } // namespace manotete::engine::media

@@ -10,7 +10,7 @@
 #include "manotete/engine/video/encoder_base.h"
 #include "manotete/engine/video/mf_com_ptr.h"
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 namespace {
 constexpr UINT32 audio_bits_per_sample = 16;
 constexpr UINT32 audio_aac_bytes_per_second = 16'000;
@@ -109,4 +109,4 @@ bool mf_media_type::set_uint32(REFGUID key, UINT32 value) {
 }
 
 IMFMediaType *mf_media_type::get() const { return impl_->type.get(); }
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video

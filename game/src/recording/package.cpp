@@ -13,14 +13,12 @@
 #include "manotete/engine/platform/archive.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/recording/package_archive.h"
-#include "manotete/game/recording/package_internal_types.h"
 #include "manotete/game/recording/recording_io.h"
 #include "manotete/game/recording/temp_file.h"
 
 namespace manotete::game::recording {
-using detail::package_archive;
-using detail::temp_file;
-using recorder_detail::recorder_io;
+using entry_result = package_archive::entry_result;
+using extract_result = package_archive::extract_result;
 
 namespace {
 namespace fs = std::filesystem;

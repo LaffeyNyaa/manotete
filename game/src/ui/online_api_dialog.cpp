@@ -83,7 +83,7 @@ void online_dialog_shared_helpers::begin_close(online_voices_modal &modal) {
 
     modal.closing = true;
     modal.confirm_open = false;
-    detail::online_modal_fade::cancel_jobs(modal);
+    online_modal_fade::cancel_jobs(modal);
 }
 
 void online_dialog_shared_helpers::begin_close_config(
@@ -208,10 +208,10 @@ bool online_api_dialog::is_open(const online_api_state &state) {
 void online_api_dialog::online_api_dialog_helpers::cancel(
     online_api_state &state) {
     for (online_config_modal *modal : {&state.tts, &state.mt, &state.bots}) {
-        detail::online_modal_fade::release(*modal);
+        online_modal_fade::release(*modal);
     }
 
-    detail::online_modal_fade::release(state.voices);
+    online_modal_fade::release(state.voices);
 }
 
 bool online_api_dialog::online_switch_enabled(const core::game &game,
@@ -265,17 +265,17 @@ void ui::lobby_host::draw(online_api_state &state,
         state.voices.open && !state.voices.closing);
 
     for (online_config_modal *modal : {&state.tts, &state.mt, &state.bots}) {
-        detail::online_modal_fade::advance(frame, *modal);
+        online_modal_fade::advance(frame, *modal);
 
         if (modal->fade <= 0.0F && modal->closing) {
-            detail::online_modal_fade::release(*modal);
+            online_modal_fade::release(*modal);
         }
     }
 
-    detail::online_modal_fade::advance(frame, state.voices);
+    online_modal_fade::advance(frame, state.voices);
 
     if (state.voices.fade <= 0.0F && state.voices.closing) {
-        detail::online_modal_fade::release(state.voices);
+        online_modal_fade::release(state.voices);
     }
 
     if (state.tts.open) {

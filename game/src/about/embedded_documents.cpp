@@ -16,7 +16,7 @@
 #include "manotete/game/about/licenses_embedded.h"
 #include "manotete/game/core/byte_cast.h"
 
-namespace manotete::game::about::detail {
+namespace manotete::game::about {
 struct embedded_documents::impl {
     struct document_ref {
         std::size_t offset = 0;
@@ -116,4 +116,4 @@ std::string_view embedded_documents::text(std::string_view file) {
         slice.size(),
     };
 }
-} // namespace manotete::game::about::detail
+} // namespace manotete::game::about

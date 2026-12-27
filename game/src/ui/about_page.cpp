@@ -13,7 +13,6 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/about/document.h"
 #include "manotete/game/ui/about.h"
-#include "manotete/game/ui/about_page_internal_types.h"
 #include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/screen.h"
 
@@ -57,6 +56,25 @@ constexpr int body_font = 19;
 constexpr int document_title_font = 22;
 constexpr int document_spdx_font = 16;
 constexpr int version_font = 16;
+
+/// Upper bound on the rows the About page can carry, so the row order and the
+/// table itself always agree on their size.
+constexpr std::size_t license_row_capacity = 24;
+
+struct license_row {
+    std::string_view key;
+    std::string_view spdx;
+    std::string_view file;
+    bool markdown = false;
+};
+
+/// The rows this build actually carries: platform filtering leaves the license
+/// text of a component that ships nowhere out of the binary, and its row
+/// disappears with it. Positions index into the license table.
+struct license_row_order {
+    std::array<std::size_t, license_row_capacity> index{};
+    std::size_t count = 0;
+};
 
 /// One row per document the page shows — the game itself, the source offer,
 /// then every component that ships inside the build — each pointing at its own
@@ -191,7 +209,6 @@ license_row_order visible_license_rows() {
 }
 } // namespace
 
-namespace detail {
 float about_page::measured_document(frame &frame, about_state &state,
                                     std::string_view text,
                                     const text_style &style, float width) {
@@ -391,9 +408,9 @@ void about_page::draw_document_body(frame &frame, const rect &box,
 
     float height = measured_document(frame, state, text, style, width);
 
-    if (engine::ui::widget_detail::scrolls(box, height)) {
+    if (engine::ui::scrolls(box, height)) {
         const float scrolled_width =
-            std::max(1.0F, box.w - engine::ui::widget_detail::scroll_gutter);
+            std::max(1.0F, box.w - engine::ui::scroll_gutter);
 
         height = measured_document(frame, state, text, style, scrolled_width);
 
@@ -445,8 +462,8 @@ void about_page::draw_license_list(frame &frame, about_state &state,
     state.list_scroll = frame.scrolling().scroll_area(widget_key("about-list"),
                                                       list_region, list_height);
 
-    const float list_width = engine::ui::widget_detail::scroll_content_width(
-        list_region, list_height);
+    const float list_width =
+        engine::ui::scroll_content_width(list_region, list_height);
 
     for (std::size_t index = 0; index < count; ++index) {
         const rect row{
@@ -529,5 +546,4 @@ void about_page::draw_document(frame &frame, about_state &state,
 
     draw_document_body(frame, document_region, state, alpha);
 }
-} // namespace detail
 } // namespace manotete::game::ui

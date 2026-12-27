@@ -9,7 +9,6 @@
 #include "manotete/engine/core/sha256.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/net/server.h"
-#include "manotete/game/net/server_internal.h"
 
 namespace manotete::game::net {
 namespace {

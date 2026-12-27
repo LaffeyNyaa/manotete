@@ -22,7 +22,6 @@
 
 namespace manotete::game::ui {
 namespace {
-using detail::character_edit_fields;
 using engine::ui::frame;
 using engine::ui::rect;
 } // namespace

@@ -13,7 +13,7 @@
 #include "manotete/game/ui/screen_host.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/script_export_dialog.h"
-#include "manotete/game/ui/script_export_internal_types.h"
+#include "manotete/game/ui/script_export_layout.h"
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/video/export_job.h"
@@ -42,7 +42,7 @@ void ui::script_work_host::open_settings() const {
     }
 
     if (session.path.empty()) {
-        session.path = detail::script_export_dialog::default_path(game);
+        session.path = script_export_dialog::default_path(game);
     }
 
     session.resolution =
@@ -78,7 +78,7 @@ void ui::script_work_host::close_settings() const {
         return;
     }
 
-    detail::script_export_dialog::dismiss_settings(session);
+    script_export_dialog::dismiss_settings(session);
 }
 } // namespace manotete::game::ui
 
@@ -106,7 +106,7 @@ void ui::script_work_host::draw_settings() const {
     video_export_session &session = game.script_view()->video_export;
     frame &frame = game.ui()->frame();
 
-    detail::script_export_dialog::advance_export_dialogs(session, frame);
+    script_export_dialog::advance_export_dialogs(session, frame);
 
     if (!session.settings.visible()) {
         return;
@@ -139,14 +139,14 @@ void ui::script_work_host::draw_settings() const {
 
         panel_block block(frame);
 
-        detail::script_export_dialog::draw_setting_rows(
-            frame, game, session, block, content, opacity);
+        script_export_dialog::draw_setting_rows(frame, game, session, block,
+                                                content, opacity);
 
-        detail::script_export_dialog::draw_settings_footer(game, session, frame,
-                                                           content, opacity);
+        script_export_dialog::draw_settings_footer(game, session, frame,
+                                                   content, opacity);
     }
 
-    detail::script_export_dialog::draw_overwrite_prompt(game, session, frame);
+    script_export_dialog::draw_overwrite_prompt(game, session, frame);
 }
 } // namespace manotete::game::ui
 

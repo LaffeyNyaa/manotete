@@ -25,7 +25,7 @@ class widget_base {
     /// Blends a widget's idle look into its selected or checked look by driving
     /// the widget's own glide slot and returning the eased share.
     float approach_select(widget_state &state, bool selected,
-                          float speed = widget_detail::hover_speed) const;
+                          float speed = hover_speed) const;
 
     /// Applies the hover and press animation of a control; reports whether it
     /// consumed the press started this frame. It claims the press before easing
@@ -49,8 +49,8 @@ class widget_base {
                         bool restart);
 
     /// The caret fade and the selection flag a text field paints with.
-    [[nodiscard]] widget_detail::caret_paint
-    caret_paint_of(widget_state &state, bool focused, bool clicked, bool typed);
+    [[nodiscard]] caret_paint caret_paint_of(widget_state &state, bool focused,
+                                             bool clicked, bool typed);
 
     /// @return True while a mouse button or finger is down.
     [[nodiscard]] bool pointer_held() const;

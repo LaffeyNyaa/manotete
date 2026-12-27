@@ -12,7 +12,6 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_export_layout.h"
-#include "manotete/game/ui/script_export_progress_internal_types.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_export {
@@ -50,15 +49,16 @@ float overall_progress(const video::export_job &job) {
 }
 } // namespace
 
-void script_export_progress_dialog::draw_bar(frame &frame, const rect &box,
-                                             const bar_fade &fade) {
+void script_export_progress_dialog::draw_bar(
+    frame &frame, const rect &box,
+    const script_export_progress_dialog::bar_fade &fade) {
     const float amount = std::clamp(fade.fraction, 0.0F, 1.0F);
 
     const std::string percent =
         engine::i18n::format(key::videoExportPercent,
                              static_cast<int>(std::lround(amount * 100.0F)));
 
-    engine::ui::widget_detail::progress_bar_style style;
+    engine::ui::progress_bar_style style;
     style.radius = engine::ui::uniform_corners(box.h * 0.5F);
     style.track = engine::ui::theme::input;
     style.border = engine::ui::theme::border;
@@ -69,7 +69,7 @@ void script_export_progress_dialog::draw_bar(frame &frame, const rect &box,
     style.opacity = fade.opacity;
     style.percent_text = percent;
 
-    engine::ui::widget_detail::progress_draw::draw_progress_bar(
+    engine::ui::progress_draw::draw_progress_bar(
         frame.surfaces().draw(), frame.surfaces().text(), box, amount, style);
 }
 
@@ -78,7 +78,7 @@ void script_export_progress_dialog::draw_bar(frame &frame, const rect &box,
 /// successful job still fills the bar completely.
 /// @param session Session owning the connection and its peer state.
 /// @param frame Current UI frame whose surface draws the widgets.
-progress_state
+script_export_progress_dialog::progress_state
 script_export_progress_dialog::sync(video_export_session &session,
                                     frame &frame) {
     const video::export_phase phase = session.job->phase();

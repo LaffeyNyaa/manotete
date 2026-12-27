@@ -17,7 +17,7 @@
 #include "manotete/engine/platform/archive_format.h"
 #include "manotete/engine/platform/zip_reader.h"
 
-namespace manotete::engine::platform::archive::detail {
+namespace manotete::engine::platform::archive {
 struct zip_container_reader::impl {
     explicit impl(zip_reader &reader) : source(reader) {
         mz_zip_zero_struct(&archive);
@@ -220,4 +220,4 @@ bool zip_container_reader::extract(const extract_request &request,
                                    std::vector<std::uint8_t> &out) {
     return impl_->extract(request, out);
 }
-} // namespace manotete::engine::platform::archive::detail
+} // namespace manotete::engine::platform::archive

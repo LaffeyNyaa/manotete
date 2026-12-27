@@ -12,7 +12,6 @@
 #include "manotete/game/ui/script_export_detail_text.h"
 #include "manotete/game/ui/script_export_layout.h"
 #include "manotete/game/ui/script_export_progress_dialog.h"
-#include "manotete/game/ui/script_export_progress_internal_types.h"
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/video/export_job.h"
@@ -49,7 +48,7 @@ void ui::script_work_host::draw_progress() const {
 
     frame &frame = game.ui()->frame();
 
-    const progress_state current =
+    const script_export_progress_dialog::progress_state current =
         script_export_progress_dialog::sync(session, frame);
 
     if (!session.progress.visible()) {

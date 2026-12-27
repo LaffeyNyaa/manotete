@@ -8,7 +8,7 @@
 
 #include "manotete/engine/platform/file.h"
 
-namespace manotete::game::editor::detail {
+namespace manotete::game::editor {
 pending_deletion::pending_deletion(core::game *owner) : owner_(owner) {}
 
 void pending_deletion::drop(const std::string &relative) const {
@@ -127,4 +127,4 @@ void pending_deletion::run() const {
         break;
     }
 }
-} // namespace manotete::game::editor::detail
+} // namespace manotete::game::editor

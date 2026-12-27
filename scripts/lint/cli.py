@@ -7,7 +7,6 @@ import shutil
 import sys
 import time
 
-import check_refactor_rules
 import common.paths
 import common.process
 import lint.analysis
@@ -54,12 +53,6 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=0,
         metavar="N",
         help="parallel clang-tidy processes (default: all cores, capped)",
-    )
-
-    parser.add_argument(
-        "--refactor-rules",
-        action="store_true",
-        help="also run check_refactor_rules.py in report mode and fail on its violations",
     )
 
     return parser.parse_args(argv)
@@ -266,8 +259,4 @@ def main() -> int:
 
     print(f"elapsed: {common.process.format_duration(time.perf_counter() - start)}")
 
-    extra = (
-        check_refactor_rules.main(["--fail-on", "all"]) if args.refactor_rules else 0
-    )
-
-    return 1 if findings or failed or extra else 0
+    return 1 if findings or failed else 0

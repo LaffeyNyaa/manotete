@@ -8,23 +8,60 @@
 
 #include "manotete/engine/ui/text_layout.h"
 
-namespace manotete::engine::ui::text_detail {
+namespace manotete::engine::ui {
 class text_engine_state;
 
 /// Turns one text run into the rows a layout paints: a scanner walks the run
 /// unit by unit, a placer decides where each row ends and a finisher closes the
 /// last row, so the break rules and the caret mapping read the same row text.
 class text_layout_builder {
-  private:
-    struct line_unit;
-    struct line_builder;
-
   public:
     /// What the placer may do to one scanned unit: a space offers a break after
     /// itself, a wide glyph offers a break before itself, and a break unit owes
     /// a row of its own regardless of width.
     enum class unit_kind : std::uint8_t { Narrow, Space, Wide, LineBreak };
 
+  private:
+    /// One indivisible piece of the run: a byte range the placer only ever
+    /// consumes whole, so a soft break can never land inside a multi-byte
+    /// glyph.
+    struct line_unit {
+        std::size_t offset = 0;
+        std::size_t length = 0;
+        float advance = 0.0F;
+        unit_kind kind = unit_kind::Narrow;
+    };
+
+    /// Everything the three layout stages share. The scanner only reads `text`,
+    /// `cursor`, `face`, `size` and `state`; the placer owns the row in
+    /// progress
+    /// (`line_begin`, `line_width`, `break_width`, `last_break`) and the
+    /// running code point count (`consumed`, `line_start`) that keeps the caret
+    /// in step with the source; the finisher needs the style, the width limit
+    /// and the flags again because the ellipsis rule only applies to the last
+    /// row and only outside wrapping. Splitting those lifetimes into separate
+    /// locals would mean re-deriving them at every row boundary, and any
+    /// re-derivation that rounds or recounts differently moves a break.
+    struct line_builder {
+        text_engine_state *state;
+        const text_style *style;
+        std::string_view text;
+        text_layout *out;
+        font_face face;
+        float size = 0.0F;
+        float limit = 0.0F;
+        bool wrap = false;
+        bool ellipsis = false;
+        std::size_t cursor = 0;
+        std::size_t consumed = 0;
+        std::size_t line_begin = 0;
+        std::size_t line_start = 0;
+        float line_width = 0.0F;
+        float break_width = 0.0F;
+        std::size_t last_break = std::string_view::npos;
+    };
+
+  public:
     /// Identifies one cached layout: the hash covers the run text and every
     /// style field or box width that changes a row, so two runs share an entry
     /// only when their rows would come out the same.
@@ -95,6 +132,6 @@ class text_layout_builder {
                             const text_style &style, float width, bool wrap,
                             bool ellipsis, text_layout &out);
 };
-} // namespace manotete::engine::ui::text_detail
+} // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_TEXT_LAYOUT_BUILDER_H

@@ -12,7 +12,6 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
-#include "manotete/game/net/server_bots_internal.h"
 
 namespace manotete::game::net {
 namespace {

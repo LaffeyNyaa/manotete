@@ -15,7 +15,6 @@
 #include "manotete/game/ui/script_edit_chrome.h"
 #include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/script_editor_host.h"
-#include "manotete/game/ui/script_voice_panel_internal_types.h"
 #include "manotete/game/ui/script_voice_panel_view.h"
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
@@ -37,14 +36,13 @@ void script_work_host::draw_right_column(frame &frame, script_state &state,
 
     const rect view = panel.inset(engine::ui::theme::stroke);
 
-    const script_edit::voice_bands bands =
-        detail::script_voice_panel_view::bands(game);
+    const script_voice_panel_view::voice_bands bands =
+        script_voice_panel_view::bands(game);
 
-    const float height = detail::script_voice_panel_view::content_height(bands);
+    const float height = script_voice_panel_view::content_height(bands);
 
-    const float inner_width =
-        engine::ui::widget_detail::scroll_content_width(view, height) -
-        (script_edit::panel_padding_x * 2.0F);
+    const float inner_width = engine::ui::scroll_content_width(view, height) -
+                              (script_edit::panel_padding_x * 2.0F);
 
     const rect content{
         .x = view.x + script_edit::panel_padding_x,
@@ -73,38 +71,39 @@ void script_work_host::draw_right_column(frame &frame, script_state &state,
 
     y += bands.header;
 
-    detail::script_voice_panel_view::draw_online_rows(frame, game, alpha, state,
-                                                      content, y);
+    script_voice_panel_view::draw_online_rows(frame, game, alpha, state,
+                                              content, y);
 
     y += bands.online;
 
     frame.surfaces().text().draw(
         frame.surfaces().draw(),
-        detail::script_voice_panel_view::speaker_language(game, line),
+        script_voice_panel_view::speaker_language(game, line),
         {
             .x = content.x,
             .y = y,
             .w = content.w,
-            .h = script_edit::language_line_height,
+            .h = script_voice_panel_view::language_line_height,
         },
         engine::ui::make_text_style(
             engine::ui::theme::body_size,
             engine::ui::theme::secondary.scaled_alpha(alpha),
-            engine::ui::text_align::Left, script_edit::language_line_height));
+            engine::ui::text_align::Left,
+            script_voice_panel_view::language_line_height));
 
     y += bands.language;
 
     if (bands.tone > 0.0F) {
-        detail::script_voice_panel_view::draw_tone_row(game, frame, view, state,
-                                                       line, content, y, alpha);
+        script_voice_panel_view::draw_tone_row(game, frame, view, state, line,
+                                               content, y, alpha);
 
         y += bands.tone;
     } else {
         state.tone_open = false;
     }
 
-    detail::script_voice_panel_view::draw_voice_buttons(
-        game, frame, state, line, content, y, alpha);
+    script_voice_panel_view::draw_voice_buttons(game, frame, state, line,
+                                                content, y, alpha);
 
     frame.scrolling().scroll_area_end(
         widget_key(script_edit::right_scroll_name), view,

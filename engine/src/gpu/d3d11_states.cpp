@@ -26,9 +26,6 @@
 
 namespace manotete::engine::gpu {
 namespace {
-using d3d11_detail::d3d11_helpers;
-using d3d11_detail::iid_of;
-
 DXGI_FORMAT dxgi_format(texture_format format) {
     return format == texture_format::R8 ? DXGI_FORMAT_R8_UNORM
                                         : DXGI_FORMAT_R8G8B8A8_UNORM;

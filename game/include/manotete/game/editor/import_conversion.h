@@ -3,9 +3,8 @@
 
 #include "manotete/engine/media/clip.h"
 #include "manotete/game/editor/editor.h"
-#include "manotete/game/editor/import_media_internal_types.h"
 
-namespace manotete::game::editor::detail {
+namespace manotete::game::editor {
 /// Turns the file a job picked into the asset its target names: an image is
 /// decoded, scaled and re-encoded as WebP, a voice or music file is decoded,
 /// loudness-normalized and re-encoded as OGG, and every outcome is recorded in
@@ -19,6 +18,14 @@ class import_conversion {
     static void run(import_job &job);
 
   private:
+    /// Which rejection rules a voice import applies: a character sample is held
+    /// to all three, while a preset or script line skips the duration window.
+    struct voice_rules {
+        bool check_size = false;
+        bool check_duration = false;
+        bool check_rate = false;
+    };
+
     /// Moves the staged file over the target; a failed rename drops the staged
     /// copy so no temporary file is orphaned.
     /// @return True when the target now holds the staged file.
@@ -42,6 +49,6 @@ class import_conversion {
     static void import_voice_custom(import_job &job);
     static void import_music(import_job &job);
 };
-} // namespace manotete::game::editor::detail
+} // namespace manotete::game::editor
 
 #endif // MANOTETE_GAME_EDITOR_IMPORT_CONVERSION_H

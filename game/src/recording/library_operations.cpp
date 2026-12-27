@@ -10,7 +10,6 @@
 namespace manotete::game::recording {
 namespace {
 namespace keys = engine::i18n::key;
-using detail::recording_mutation;
 } // namespace
 
 std::string fallback_message(operation_kind type) {

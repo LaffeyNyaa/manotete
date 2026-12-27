@@ -30,7 +30,7 @@ std::vector<std::string> log::format_lines(log_level level,
     }
 
     const std::string head =
-        detail::log_state::log_head(level, detail::log_state::now_calendar());
+        log_state::log_head(level, log_state::now_calendar());
 
     std::vector<std::string> lines;
 
@@ -63,7 +63,7 @@ std::vector<std::string> log::format_lines(log_level level,
 }
 
 void log::write(log_level level, std::string_view text) {
-    detail::log_state::instance().write(level, text);
+    log_state::instance().write(level, text);
 }
 
 void log::message(log_level level, std::string_view key) {
@@ -71,5 +71,5 @@ void log::message(log_level level, std::string_view key) {
     write(level, text);
 }
 
-void log::close() { detail::log_state::instance().close(); }
+void log::close() { log_state::instance().close(); }
 } // namespace manotete::engine::core

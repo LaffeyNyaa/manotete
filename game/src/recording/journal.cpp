@@ -8,8 +8,6 @@
 #include "manotete/game/recording/recording_io.h"
 
 namespace manotete::game::recording {
-using recorder_detail::recorder_io;
-
 bool journal_io::append_events(const std::string &path,
                                const std::vector<std::string> &lines) {
     return recorder_io::append_lines(path, lines);

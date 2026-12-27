@@ -9,7 +9,7 @@
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/room.h"
 
-namespace manotete::game::play::detail {
+namespace manotete::game::play {
 /// The presence notices a state comparison produces: which member connected,
 /// arrived in the local scene, or left it for another one, and the name each
 /// notice uses.
@@ -36,6 +36,6 @@ struct room_presence_notices {
                                      std::span<const player> members,
                                      std::optional<std::int32_t> local_scene);
 };
-} // namespace manotete::game::play::detail
+} // namespace manotete::game::play
 
 #endif // MANOTETE_GAME_PLAY_ROOM_PRESENCE_NOTICES_H

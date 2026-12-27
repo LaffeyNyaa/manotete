@@ -11,7 +11,7 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/script_editor_host.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 void script_asset_paths::append(core::game &game,
                                 std::vector<std::string> &paths,
                                 const std::string &relative) {
@@ -80,4 +80,4 @@ void script_asset_paths::dedupe(std::vector<std::string> &paths) {
     std::ranges::sort(paths);
     paths.erase(std::ranges::unique(paths).begin(), paths.end());
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

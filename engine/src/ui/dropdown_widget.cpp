@@ -19,8 +19,6 @@
 #include "manotete/engine/ui/theme.h"
 
 namespace manotete::engine::ui {
-using namespace widget_detail;
-
 struct dropdown_widget::impl {
     class frame *frame;
     surface_painter *painter;
@@ -247,13 +245,11 @@ bool dropdown_widget::dropdown_button(widget_id id, const rect &box,
     const corners radius = uniform_corners(theme::control_radius);
     const float on = std::clamp(state.enabled, 0.0F, 1.0F);
 
-    color face = widget_detail::with_state(theme::control, theme::control_hover,
-                                           theme::control_press, state.hover,
-                                           state.press);
+    color face = with_state(theme::control, theme::control_hover,
+                            theme::control_press, state.hover, state.press);
 
-    color line = widget_detail::with_state(theme::border, theme::border_hover,
-                                           theme::border_press, state.hover,
-                                           state.press);
+    color line = with_state(theme::border, theme::border_hover,
+                            theme::border_press, state.hover, state.press);
 
     color text = mix(theme::body_text, theme::body_text_hover, state.hover);
 

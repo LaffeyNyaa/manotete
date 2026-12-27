@@ -26,7 +26,6 @@
 #include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server_bot_ops.h"
-#include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/server_standing.h"
 
 namespace manotete::game::net {
@@ -127,8 +126,6 @@ void server_state::broadcast_voice(std::uint32_t speaker,
     broadcast(msg::Voice, buffer.data(), buffer.size(), true);
 } // namespace
 
-namespace server_detail {}
-
 void server_state::broadcast_voice_pcm(std::uint32_t speaker,
                                        std::optional<std::int32_t> scene,
                                        std::uint32_t sample_rate,
@@ -143,7 +140,7 @@ void server_state::broadcast_voice_pcm(std::uint32_t speaker,
 
     broadcast_voice(speaker, scene, sample_rate, pcm, frame_count, utterance,
                     last);
-} // namespace server_detail
+}
 
 void server_state::broadcast_voice_status(
     const assets::voice_status_event &event) {
@@ -454,7 +451,6 @@ void server_state::close_room(std::string_view reason_key) {
     stop_room_music();
 }
 
-namespace server_detail {
 std::string presence_name(const message_player &info) {
     const std::string_view character = wire_text(info.character_name);
 
@@ -468,7 +464,6 @@ std::string presence_name(const message_player &info) {
 std::uint8_t online_flag(bool enabled, bool online) {
     return enabled && online ? 1 : 0;
 }
-} // namespace server_detail
 
 server_peer *server_state::peer_find(std::uint32_t id) {
     for (server_peer &peer : peers()) {
@@ -507,13 +502,13 @@ server_state::room_snapshot(const session &session_data) const {
     room.voice_synthesis = session_data.room().voice_synthesis ? 1 : 0;
     room.voice_translation = session_data.room().voice_translation ? 1 : 0;
 
-    room.voice_online = server_detail::online_flag(
-        session_data.room().voice_synthesis,
-        session_data.context().voice_backend.tts_online);
+    room.voice_online =
+        online_flag(session_data.room().voice_synthesis,
+                    session_data.context().voice_backend.tts_online);
 
-    room.mt_online = server_detail::online_flag(
-        session_data.room().voice_translation,
-        session_data.context().voice_backend.mt_online);
+    room.mt_online =
+        online_flag(session_data.room().voice_translation,
+                    session_data.context().voice_backend.mt_online);
 
     const bool fish_online =
         session_data.context().voice_backend.tts_online &&
@@ -630,7 +625,7 @@ void server_state::remove_peer(std::size_t index) {
     // Only a peer standing in the map was one the bots could perceive, so a
     // member lost on the join screen or while loading was never there.
     if (peer.ingame && !peer.observer) {
-        bot_observe_leave(server_detail::presence_name(peer.info), id);
+        bot_observe_leave(presence_name(peer.info), id);
     }
 
     // The voice this peer still had playing ends with it, so a bot waiting on

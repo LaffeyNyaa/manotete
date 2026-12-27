@@ -8,10 +8,18 @@
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/net/server.h"
-#include "manotete/game/net/server_handlers_internal_types.h"
-#include "manotete/game/net/server_internal.h"
 
 namespace manotete::game::net {
+namespace {
+/// An older hello ends after the protocol number, so a short packet is read
+/// only as far as the version and never as the newer layout.
+struct legacy_hello_version {
+    std::uint32_t version;
+};
+
+static_assert(sizeof(legacy_hello_version) == 4);
+} // namespace
+
 void server_state::handle_query(server_peer &peer, const message_query &query) {
     if (peer.hello || peer.disconnect_at != 0) {
         return;
@@ -38,8 +46,6 @@ void server_state::handle_query(server_peer &peer, const message_query &query) {
     peer.disconnect_at = SDL_GetTicks() + server_query_drop_delay_ms;
 } // namespace
 
-namespace server_detail {}
-
 void server_state::reject_peer(server_peer &peer, std::string_view reason,
                                bool warning) const {
     const std::string text{engine::i18n::tr(reason)};
@@ -56,7 +62,7 @@ void server_state::reject_peer(server_peer &peer, std::string_view reason,
     wire_copy(reject.reason, reason);
     send(peer.id, msg::Reject, &reject, sizeof(reject));
     peer.disconnect_at = SDL_GetTicks() + server_kick_delay_ms;
-} // namespace server_detail
+}
 
 void server_state::receive(std::uint32_t peer_id, msg type, const void *data,
                            std::size_t size) {

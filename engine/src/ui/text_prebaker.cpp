@@ -17,10 +17,15 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/ui/font_set.h"
 #include "manotete/engine/ui/glyph_key.h"
-#include "manotete/engine/ui/text_prebaker_internal_types.h"
 
 namespace manotete::engine::ui {
 namespace {
+/// One glyph a prebake worker was asked to rasterize.
+struct bake_request {
+    font_face face = font_face::Body;
+    std::uint32_t codepoint = 0;
+};
+
 /// A failed free type setup still has to advance the queue, otherwise the
 /// caller would wait forever for a glyph that can never arrive.
 baked_glyph unusable_glyph(const bake_request &request) {

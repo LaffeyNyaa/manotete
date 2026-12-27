@@ -11,7 +11,7 @@
 #include "manotete/game/recording/event.h"
 #include "manotete/game/recording/manifest.h"
 
-namespace manotete::game::recording::recorder_detail {
+namespace manotete::game::recording {
 struct encoded_voice {
     /// Completion time that keeps the journal monotonic; the clip keeps its own
     /// first-chunk time in the event.
@@ -88,6 +88,6 @@ class capture_journal {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::game::recording::recorder_detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_CAPTURE_JOURNAL_H

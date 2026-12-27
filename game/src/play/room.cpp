@@ -18,15 +18,12 @@
 #include "manotete/engine/media/audio.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/presentation.h"
-#include "manotete/game/play/room_history_internal.h"
 #include "manotete/game/play/room_runtime.h"
 #include "manotete/game/play/rules.h"
 #include "manotete/game/play/stage_motion.h"
 #include "manotete/game/play/voice_rules.h"
 
 namespace manotete::game::play {
-using detail::room_runtime;
-
 namespace {
 bool member_of_shown(const room &target, const player &member) {
     const shown &group = target.shown;

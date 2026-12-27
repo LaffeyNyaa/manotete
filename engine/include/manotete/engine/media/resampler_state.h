@@ -1,12 +1,11 @@
 #ifndef MANOTETE_ENGINE_MEDIA_RESAMPLER_STATE_H
 #define MANOTETE_ENGINE_MEDIA_RESAMPLER_STATE_H
 
+#include <cstddef>
 #include <memory>
 #include <span>
 
-#include "manotete/engine/media/audio_pcm_internal_types.h"
-
-namespace manotete::engine::media::detail {
+namespace manotete::engine::media {
 /// Owns the speex resampler for one conversion, so its state is released on
 /// every exit path and the feed-then-drain loop advances the same state it
 /// reads. The default quality (4) is chosen deliberately: its short filter
@@ -14,6 +13,16 @@ namespace manotete::engine::media::detail {
 /// it replaces.
 class resampler_state {
   public:
+    /// The three numbers one conversion is described by: its channel count and
+    /// the input and output sample rates. Bundled because they only mean
+    /// something together, so a caller cannot hand the rate where the target
+    /// rate belongs.
+    struct resample_request {
+        std::size_t channels = 0;
+        int rate = 0;
+        int target_rate = 0;
+    };
+
     /// @param request Channel count and the input and output rates.
     /// @throws std::bad_alloc when speex cannot allocate its state.
     explicit resampler_state(const resample_request &request);
@@ -37,6 +46,6 @@ class resampler_state {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::media::detail
+} // namespace manotete::engine::media
 
 #endif // MANOTETE_ENGINE_MEDIA_RESAMPLER_STATE_H

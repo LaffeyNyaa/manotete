@@ -14,10 +14,15 @@
 
 #include <enet/enet.h>
 
-#include "manotete/engine/network/host_internal_types.h"
-
 namespace manotete::engine::network {
 namespace {
+/// The fixed prefix of every packet: the message type a receiver dispatches on
+/// and the payload length that follows it on the wire.
+struct message_header {
+    std::uint32_t type = 0;
+    std::uint32_t size = 0;
+};
+
 constexpr std::uint32_t max_packet_payload = 4U * 1024U * 1024U;
 constexpr std::size_t channel_count = 2;
 

@@ -6,7 +6,6 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/ui/screen.h"
-#include "manotete/game/ui/script_edit_columns_internal_types.h"
 #include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/script_edit_speaker_cards.h"
 #include "manotete/game/ui/script_editor_host.h"
@@ -15,9 +14,8 @@
 
 namespace manotete::game::ui {
 namespace {
-using detail::script_props_column;
+using engine::ui::scroll_content_width;
 using engine::ui::widget_key;
-using engine::ui::widget_detail::scroll_content_width;
 } // namespace
 
 void script_editor_host::draw_left_column(frame &frame, script_state &state,
@@ -61,7 +59,8 @@ void script_editor_host::draw_left_column(frame &frame, script_state &state,
     const float offset = frame.scrolling().scroll_area(
         widget_key(left_scroll_name), scroll_view, height);
 
-    float y = scroll_view.y + panel_padding_y - offset + props_margin_top;
+    float y = scroll_view.y + panel_padding_y - offset +
+              script_props_column::props_margin_top;
 
     script_props_column::draw_props(game, frame, scroll_view, state, alpha,
                                     content, y);

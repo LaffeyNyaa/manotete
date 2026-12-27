@@ -14,7 +14,7 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/recording/asset_index.h"
 
-namespace manotete::game::recording::recorder_detail {
+namespace manotete::game::recording {
 namespace {
 namespace keys = engine::i18n::key;
 }
@@ -91,4 +91,4 @@ std::string asset_copy_builder::stored_rel(const asset_index &index,
 
     return rel != nullptr ? *rel : std::string{};
 }
-} // namespace manotete::game::recording::recorder_detail
+} // namespace manotete::game::recording

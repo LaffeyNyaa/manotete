@@ -12,12 +12,12 @@
 
 #include "manotete/engine/platform/file.h"
 
-namespace manotete::engine::media::detail {
+namespace manotete::engine::media {
 void mp3_decoder::drmp3_closer::operator()(drmp3 *decoder) const {
     drmp3_uninit(decoder);
 }
 
-decoded_mp3 mp3_decoder::decode_frames(const std::string &path) {
+mp3_decoder::decoded mp3_decoder::decode_frames(const std::string &path) {
     const std::vector<std::uint8_t> data = platform::file::file_io::read(path);
 
     if (data.empty()) {
@@ -32,7 +32,7 @@ decoded_mp3 mp3_decoder::decode_frames(const std::string &path) {
 
     const std::unique_ptr<drmp3, drmp3_closer> owner{&source};
 
-    decoded_mp3 result;
+    decoded result;
     result.rate = static_cast<int>(source.sampleRate);
 
     const std::size_t channels = source.channels;
@@ -66,4 +66,4 @@ decoded_mp3 mp3_decoder::decode_frames(const std::string &path) {
 
     return result;
 }
-} // namespace manotete::engine::media::detail
+} // namespace manotete::engine::media

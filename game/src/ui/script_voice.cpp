@@ -31,7 +31,7 @@ void ui::script_work_host::generate(
     const std::size_t scene_index = target.scene_index;
     const std::size_t line_index = target.line_index;
 
-    script_voice::job_manager &state = detail::script_voice_batch::state(game);
+    script_voice::job_manager &state = script_voice_batch::state(game);
     const std::size_t index = script_voice::current_script(game);
 
     if (game.script_view() == nullptr || game.script_view()->voice_busy ||
@@ -46,12 +46,12 @@ void ui::script_work_host::generate(
         return;
     }
 
-    detail::script_voice_batch::begin(state, *game.script_view(), 1);
+    script_voice_batch::begin(state, *game.script_view(), 1);
 
-    detail::script_voice_batch::submit(
+    script_voice_batch::submit(
         game, state,
-        detail::script_voice_batch::make_job(game, script, scene_index,
-                                             line_index, state.cancelled));
+        script_voice_batch::make_job(game, script, scene_index, line_index,
+                                     state.cancelled));
 }
 } // namespace manotete::game::ui
 
@@ -59,7 +59,7 @@ namespace manotete::game::ui {
 void ui::script_work_host::generate_all() const {
     core::game &game = owner();
 
-    script_voice::job_manager &state = detail::script_voice_batch::state(game);
+    script_voice::job_manager &state = script_voice_batch::state(game);
     const std::size_t index = script_voice::current_script(game);
 
     if (game.script_view() == nullptr || game.script_view()->voice_busy ||
@@ -87,14 +87,13 @@ void ui::script_work_host::generate_all() const {
         return;
     }
 
-    detail::script_voice_batch::begin(state, *game.script_view(),
-                                      pending.size());
+    script_voice_batch::begin(state, *game.script_view(), pending.size());
 
     for (const auto &[scene_index, line_index] : pending) {
-        detail::script_voice_batch::submit(
+        script_voice_batch::submit(
             game, state,
-            detail::script_voice_batch::make_job(game, script, scene_index,
-                                                 line_index, state.cancelled));
+            script_voice_batch::make_job(game, script, scene_index, line_index,
+                                         state.cancelled));
     }
 }
 } // namespace manotete::game::ui
@@ -142,8 +141,7 @@ namespace manotete::game::ui {
 void ui::script_work_host::script_voice_update() const {
     core::game &game = owner();
 
-    script_voice::job_manager *state_ptr =
-        detail::script_voice_batch::find(game);
+    script_voice::job_manager *state_ptr = script_voice_batch::find(game);
 
     if (state_ptr == nullptr) {
         return;
@@ -159,7 +157,7 @@ void ui::script_work_host::script_voice_update() const {
         running = !state.running.empty();
     }
 
-    detail::script_voice_batch::poll_pool(game);
+    script_voice_batch::poll_pool(game);
 
     if (game.script_view() == nullptr) {
         return;
@@ -168,14 +166,14 @@ void ui::script_work_host::script_voice_update() const {
     ui::script_state &view = *game.script_view();
 
     if (!finished.empty()) {
-        detail::script_voice_batch::collect_finished(game, state, view,
-                                                     finished, running);
+        script_voice_batch::collect_finished(game, state, view, finished,
+                                             running);
     }
 
     view.voice_busy = running;
 
     if (running) {
-        detail::script_voice_batch::set_stage_status(
+        script_voice_batch::set_stage_status(
             state, view,
             static_cast<script_voice::phase>(
                 state.phase.load(std::memory_order_relaxed)),
@@ -188,8 +186,7 @@ namespace manotete::game::ui {
 void ui::script_work_host::cancel() const {
     core::game &game = owner();
 
-    script_voice::job_manager *state_ptr =
-        detail::script_voice_batch::find(game);
+    script_voice::job_manager *state_ptr = script_voice_batch::find(game);
 
     if (state_ptr == nullptr) {
         return;
@@ -214,7 +211,7 @@ void ui::script_work_host::cancel() const {
 
     // The pool must finish what it still holds before the sessions drop, so a
     // worker never reaches a client or a model the editor already released.
-    engine::core::task_pool *pool = detail::script_voice_batch::pool(game);
+    engine::core::task_pool *pool = script_voice_batch::pool(game);
 
     while (pool != nullptr && pool->poll()) {
     }

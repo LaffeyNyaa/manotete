@@ -27,9 +27,7 @@
 #include "manotete/game/recording/temp_directory.h"
 #include "manotete/game/recording/temp_file.h"
 
-namespace manotete::game::recording::detail {
-using recorder_detail::recorder_io;
-
+namespace manotete::game::recording {
 namespace {
 namespace fs = std::filesystem;
 
@@ -334,7 +332,7 @@ bool package_archive::extract_file(const entry &item,
     return static_cast<bool>(stream);
 }
 
-extract_status
+package_archive::extract_status
 package_archive::extract_entries(const std::vector<entry> &entries,
                                  const std::string &directory,
                                  bool &manifest_seen) {
@@ -386,4 +384,4 @@ package_archive::extract_entries(const std::vector<entry> &entries,
 
     return extract_status::Ok;
 }
-} // namespace manotete::game::recording::detail
+} // namespace manotete::game::recording

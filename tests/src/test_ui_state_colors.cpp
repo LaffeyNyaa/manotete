@@ -6,12 +6,12 @@
 
 namespace {
 using manotete::engine::ui::color;
+using manotete::engine::ui::face_color;
+using manotete::engine::ui::face_steps;
 using manotete::engine::ui::rgb;
-using manotete::engine::ui::widget_detail::face_color;
-using manotete::engine::ui::widget_detail::face_steps;
-using manotete::engine::ui::widget_detail::state_shares;
-using manotete::engine::ui::widget_detail::text_color;
-using manotete::engine::ui::widget_detail::text_steps;
+using manotete::engine::ui::state_shares;
+using manotete::engine::ui::text_color;
+using manotete::engine::ui::text_steps;
 } // namespace
 
 TEST_CASE("state colors climb one ladder and sink on press", "[ui]") {

@@ -8,7 +8,7 @@
 #include "manotete/game/ui/character_edit_layout.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
@@ -56,6 +56,6 @@ struct character_edit_page {
                                     const core::game &game,
                                     character_state &view);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_CHARACTER_EDIT_PAGE_H

@@ -10,7 +10,7 @@
 
 #include <SDL3/SDL.h>
 
-namespace manotete::engine::media::detail {
+namespace manotete::engine::media {
 namespace {
 /// SDL hands decoded PCM out as untyped bytes, so this is the one seam that
 /// re-ties the buffer to the sample type the spec advertises.
@@ -56,7 +56,7 @@ void wav_decoder::wav_buffer_closer::operator()(std::uint8_t *buffer) const {
 
 std::vector<float> wav_decoder::decode(const void *data, std::size_t size,
                                        int *out_rate) {
-    const std::unique_ptr<SDL_IOStream, core::detail::io_stream_closer> io(
+    const std::unique_ptr<SDL_IOStream, core::io_stream_closer> io(
         SDL_IOFromConstMem(data, static_cast<int>(size)));
 
     if (io == nullptr) {
@@ -105,4 +105,4 @@ std::vector<float> wav_decoder::decode(const void *data, std::size_t size,
     *out_rate = spec.freq;
     return samples;
 }
-} // namespace manotete::engine::media::detail
+} // namespace manotete::engine::media

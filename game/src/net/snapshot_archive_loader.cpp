@@ -24,7 +24,7 @@
 #include "manotete/game/data/store.h"
 #include "manotete/game/net/script_file_collector.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 namespace {
 constexpr std::string_view snapshot_manifest_name = "snapshot.json";
 constexpr std::string_view snapshot_data_prefix = "data/";
@@ -343,4 +343,4 @@ snapshot_archive_loader::derive_files(const data::store &store,
 
     return script_error::None;
 }
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net

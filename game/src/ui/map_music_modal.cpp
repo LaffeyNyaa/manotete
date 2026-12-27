@@ -27,7 +27,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::corners;
 using engine::ui::text_align;
@@ -38,8 +38,8 @@ using engine::ui::widget_state;
 
 bool map_music_modal::color_button(frame &frame, widget_id id, const rect &box,
                                    std::string_view text,
-                                   const button_pair &pair, bool engaged,
-                                   float opacity) {
+                                   const map_music_modal::button_pair &pair,
+                                   bool engaged, float opacity) {
     widget_state &state = frame.state(id);
     const bool activated = frame.buttons().pressable(id, box, state, true);
     const corners radius = uniform_corners(engine::ui::theme::control_radius);
@@ -108,7 +108,7 @@ void map_music_modal::toggle_preview(core::game &game, std::size_t index) {
         game.audio()->play_music(game.data()->path(track.rel), track.gain,
                                  true);
 
-        game.music_arbitrator()->claim(&music_preview_owner);
+        game.music_arbitrator()->claim(&map_music_modal::music_preview_owner);
         game.map_editor().music_preview_index = index;
     } catch (const std::exception &) {
         game.editors_ui().stop_music_preview();
@@ -160,7 +160,7 @@ void map_music_modal::sync_preview(core::game &game) {
     }
 }
 
-button_pair map_music_modal::preview_button_pair() {
+map_music_modal::button_pair map_music_modal::preview_button_pair() {
     return {
         .idle =
             {
@@ -185,8 +185,8 @@ button_pair map_music_modal::preview_button_pair() {
     };
 }
 
-button_pair map_music_modal::delete_button_pair() {
-    const button_scheme delete_scheme{
+map_music_modal::button_pair map_music_modal::delete_button_pair() {
+    const map_music_modal::button_scheme delete_scheme{
         .face = engine::ui::theme::danger_press,
         .hover_face = engine::ui::theme::danger,
         .press_face = engine::ui::theme::danger_deep,
@@ -199,86 +199,109 @@ button_pair map_music_modal::delete_button_pair() {
     return {.idle = delete_scheme, .engaged = delete_scheme};
 }
 
-music_row_boxes map_music_modal::measure_row_boxes(const rect &row) {
-    music_row_boxes boxes;
-    boxes.delete_x = row.right() - music_delete_width;
+map_music_modal::music_row_boxes
+map_music_modal::measure_row_boxes(const rect &row) {
+    map_music_modal::music_row_boxes boxes;
+    boxes.delete_x = row.right() - map_music_modal::music_delete_width;
 
-    boxes.preview_x = boxes.delete_x - music_column_gap - music_preview_width;
+    boxes.preview_x = boxes.delete_x - map_music_modal::music_column_gap -
+                      map_music_modal::music_preview_width;
 
-    boxes.global_x = boxes.preview_x - music_column_gap - music_global_width;
+    boxes.global_x = boxes.preview_x - map_music_modal::music_column_gap -
+                     map_music_modal::music_global_width;
 
     boxes.global_box = {
         .x = boxes.global_x,
-        .y = row.y + ((music_row_height - music_global_width) * 0.5F),
-        .w = music_global_width,
-        .h = music_global_width,
+        .y = row.y + ((map_music_modal::music_row_height -
+                       map_music_modal::music_global_width) *
+                      0.5F),
+        .w = map_music_modal::music_global_width,
+        .h = map_music_modal::music_global_width,
     };
 
     boxes.preview_box = {
         .x = boxes.preview_x,
-        .y = row.y + ((music_row_height - music_button_height) * 0.5F),
-        .w = music_preview_width,
-        .h = music_button_height,
+        .y = row.y + ((map_music_modal::music_row_height -
+                       map_music_modal::music_button_height) *
+                      0.5F),
+        .w = map_music_modal::music_preview_width,
+        .h = map_music_modal::music_button_height,
     };
 
     boxes.delete_box = {
         .x = boxes.delete_x,
-        .y = row.y + ((music_row_height - music_button_height) * 0.5F),
-        .w = music_delete_width,
-        .h = music_button_height,
+        .y = row.y + ((map_music_modal::music_row_height -
+                       map_music_modal::music_button_height) *
+                      0.5F),
+        .w = map_music_modal::music_delete_width,
+        .h = map_music_modal::music_button_height,
     };
 
     return boxes;
 }
 
-music_modal_layout map_music_modal::measure_modal(std::size_t count) {
-    music_modal_layout layout;
-    layout.rows_height = music_row_pitch * static_cast<float>(count);
-    const float extra = count == 0 ? music_empty_top : 0.0F;
+map_music_modal::music_modal_layout
+map_music_modal::measure_modal(std::size_t count) {
+    map_music_modal::music_modal_layout layout;
 
-    layout.chrome = music_list_top + extra + music_footer_gap +
+    layout.rows_height =
+        map_music_modal::music_row_pitch * static_cast<float>(count);
+
+    const float extra = count == 0 ? map_music_modal::music_empty_top : 0.0F;
+
+    layout.chrome = map_music_modal::music_list_top + extra +
+                    map_music_modal::music_footer_gap +
                     engine::ui::theme::modal_footer_height;
 
     const float wanted_list =
-        count == 0 ? 0.0F : std::min(music_list_max_height, layout.rows_height);
+        count == 0 ? 0.0F
+                   : std::min(map_music_modal::music_list_max_height,
+                              layout.rows_height);
 
-    layout.shell_height =
-        music_content_title_height + layout.chrome + wanted_list;
+    layout.shell_height = map_music_modal::music_content_title_height +
+                          layout.chrome + wanted_list;
 
     return layout;
 }
 
-void map_music_modal::draw_header_and_rows(frame &frame, core::game &game,
-                                           const data::map &map_data,
-                                           const rect &content,
-                                           const music_modal_layout &layout,
-                                           float opacity) {
-    const float head_y = content.y + music_head_top;
-    const float delete_x = content.x + layout.rows_width - music_delete_width;
-    const float preview_x = delete_x - music_column_gap - music_preview_width;
-    const float global_x = preview_x - music_column_gap - music_global_width;
+void map_music_modal::draw_header_and_rows(
+    frame &frame, core::game &game, const data::map &map_data,
+    const rect &content, const map_music_modal::music_modal_layout &layout,
+    float opacity) {
+    const float head_y = content.y + map_music_modal::music_head_top;
+
+    const float delete_x =
+        content.x + layout.rows_width - map_music_modal::music_delete_width;
+
+    const float preview_x = delete_x - map_music_modal::music_column_gap -
+                            map_music_modal::music_preview_width;
+
+    const float global_x = preview_x - map_music_modal::music_column_gap -
+                           map_music_modal::music_global_width;
 
     const rect name_head{
         .x = content.x,
         .y = head_y,
-        .w = global_x - music_column_gap - content.x,
-        .h = music_head_height,
+        .w = global_x - map_music_modal::music_column_gap - content.x,
+        .h = map_music_modal::music_head_height,
     };
 
-    screen_helpers::label(
-        frame, name_head, engine::i18n::tr(engine::i18n::key::musicName),
-        music_head_size, engine::ui::theme::secondary.scaled_alpha(opacity));
+    screen_helpers::label(frame, name_head,
+                          engine::i18n::tr(engine::i18n::key::musicName),
+                          map_music_modal::music_head_size,
+                          engine::ui::theme::secondary.scaled_alpha(opacity));
 
-    screen_helpers::label(
-        frame,
-        {
-            .x = global_x,
-            .y = head_y,
-            .w = music_global_width,
-            .h = music_head_height,
-        },
-        engine::i18n::tr(engine::i18n::key::musicGlobalPlay), music_head_size,
-        engine::ui::theme::secondary.scaled_alpha(opacity), text_align::Center);
+    screen_helpers::label(frame,
+                          {
+                              .x = global_x,
+                              .y = head_y,
+                              .w = map_music_modal::music_global_width,
+                              .h = map_music_modal::music_head_height,
+                          },
+                          engine::i18n::tr(engine::i18n::key::musicGlobalPlay),
+                          map_music_modal::music_head_size,
+                          engine::ui::theme::secondary.scaled_alpha(opacity),
+                          text_align::Center);
 
     const std::size_t count = map_data.musics.size();
 
@@ -288,10 +311,12 @@ void map_music_modal::draw_header_and_rows(frame &frame, core::game &game,
     for (std::size_t index = 0; index < count; ++index) {
         const rect row{
             .x = content.x,
-            .y = layout.list_box.y + music_row_inset +
-                 (music_row_pitch * static_cast<float>(index)) - offset,
+            .y =
+                layout.list_box.y + map_music_modal::music_row_inset +
+                (map_music_modal::music_row_pitch * static_cast<float>(index)) -
+                offset,
             .w = layout.rows_width,
-            .h = music_row_height,
+            .h = map_music_modal::music_row_height,
         };
 
         map_music_modal::draw_row(frame, game, map_data, index, row, opacity);
@@ -306,9 +331,10 @@ void map_music_modal::draw_header_and_rows(frame &frame, core::game &game,
             frame,
             {
                 .x = content.x,
-                .y = content.y + music_list_top + music_empty_top,
+                .y = content.y + map_music_modal::music_list_top +
+                     map_music_modal::music_empty_top,
                 .w = content.w,
-                .h = music_empty_height,
+                .h = map_music_modal::music_empty_height,
             },
             engine::i18n::tr(engine::i18n::key::musicEmpty),
             engine::ui::theme::body_size,
@@ -326,10 +352,11 @@ void map_music_modal::draw_row(frame &frame, core::game &game,
     const data::music_track &track = map_data.musics.at(index);
     widget_state &row_state = frame.state(widget_key("music-row", index));
 
-    frame.approach(row_state.hover, engine::ui::glide{
-                                        .target = frame.hot(row) ? 1.0F : 0.0F,
-                                        .speed = music_hover_speed,
-                                    });
+    frame.approach(row_state.hover,
+                   engine::ui::glide{
+                       .target = frame.hot(row) ? 1.0F : 0.0F,
+                       .speed = map_music_modal::music_hover_speed,
+                   });
 
     if (row_state.hover > 0.0F) {
         const float alpha = row_state.hover * std::clamp(opacity, 0.0F, 1.0F);
@@ -339,7 +366,7 @@ void map_music_modal::draw_row(frame &frame, core::game &game,
                      static_cast<std::uint8_t>(alpha * 255.0F)));
     }
 
-    const music_row_boxes boxes = measure_row_boxes(row);
+    const map_music_modal::music_row_boxes boxes = measure_row_boxes(row);
 
     form_helpers::elided_label(
         frame,
@@ -347,7 +374,7 @@ void map_music_modal::draw_row(frame &frame, core::game &game,
             .x = row.x,
             .y = row.y,
             .w = boxes.global_x - row.x,
-            .h = music_row_height,
+            .h = map_music_modal::music_row_height,
         },
         track.name, engine::ui::theme::body_size,
         engine::ui::theme::body_text.scaled_alpha(opacity));
@@ -377,4 +404,4 @@ void map_music_modal::draw_row(frame &frame, core::game &game,
         map_music_modal::delete_track(game, index);
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

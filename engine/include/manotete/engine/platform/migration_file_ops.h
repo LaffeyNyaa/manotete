@@ -5,7 +5,7 @@
 
 #include "manotete/engine/platform/file_io.h"
 
-namespace manotete::engine::platform::detail {
+namespace manotete::engine::platform {
 /// The filesystem moves the preference migration needs, kept apart from the
 /// migration's own bookkeeping so each name they touch stays owned by them.
 class migration_file_ops {
@@ -17,6 +17,6 @@ class migration_file_ops {
     /// accepts files, and the nested layout holds both.
     static bool path_taken(const std::string &path);
 };
-} // namespace manotete::engine::platform::detail
+} // namespace manotete::engine::platform
 
 #endif // MANOTETE_ENGINE_PLATFORM_MIGRATION_FILE_OPS_H

@@ -10,7 +10,7 @@
 
 #include "manotete/engine/platform/file_io_types.h"
 
-namespace manotete::engine::platform::file::detail {
+namespace manotete::engine::platform::file {
 /// The one seam every file operation crosses into the SDL file API: it owns the
 /// handle, keeps the C strings that API accepts, and turns a failure into the
 /// game's queued dialog entry or a warning line.
@@ -83,6 +83,6 @@ class file_api_adapter {
     /// @throws std::bad_alloc when a path allocates.
     static bool target_is_link(const std::string &path);
 };
-} // namespace manotete::engine::platform::file::detail
+} // namespace manotete::engine::platform::file
 
 #endif // MANOTETE_ENGINE_PLATFORM_FILE_API_ADAPTER_H

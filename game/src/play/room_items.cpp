@@ -12,8 +12,8 @@
 #include "manotete/engine/core/utf8.h"
 #include "manotete/game/item/item.h"
 #include "manotete/game/item/item_labels.h"
+#include "manotete/game/play/presentation.h"
 #include "manotete/game/play/room.h"
-#include "manotete/game/play/room_history_internal.h"
 
 namespace manotete::game::play {
 namespace {

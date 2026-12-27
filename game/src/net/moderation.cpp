@@ -10,10 +10,23 @@
 #include <vector>
 
 #include "manotete/engine/core/utf8.h"
-#include "manotete/game/net/moderation_internal_types.h"
 
 namespace manotete::game::net {
 namespace {
+/// One folded code point and the index just past the bytes it was decoded from,
+/// so a scan advances without holding a mutable index across calls.
+struct folded_unit {
+    std::uint32_t code = 0;
+    std::size_t next = 0;
+};
+
+/// The prohibited and advertisement terms bucketed by their leading byte, so a
+/// scan only compares the terms whose first character it actually contains.
+struct word_buckets {
+    std::array<std::vector<std::string_view>, 256> prohibited;
+    std::array<std::vector<std::string_view>, 256> advertisement;
+};
+
 constexpr std::array<std::string_view, 125> prohibited_words = {
     "傻逼",    "傻屄",     "煞笔",     "煞筆",     "沙比",         "沙逼",
     "脑残",    "腦殘",     "智障",     "弱智",     "贱人",         "賤人",

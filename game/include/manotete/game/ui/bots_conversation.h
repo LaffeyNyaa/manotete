@@ -9,16 +9,25 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/play/room_driver.h"
-#include "manotete/game/ui/bots_conversation_internal_types.h"
 #include "manotete/game/ui/play_view_types.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// Draws one computer player's conversation: the replies as left bubbles, the
 /// messages it heard as right ones, and the tool traffic and the room events it
 /// observed between them as centered gray lines, with the "view more" button
 /// that asks the room for the older page.
 class bots_conversation {
   public:
+    /// Text styles of the conversation pane, built once per frame so the layout
+    /// pass and the draw pass always measure with the same faces.
+    struct bot_row_styles {
+        engine::ui::text_style reply;
+        engine::ui::text_style heard;
+        engine::ui::text_style notice;
+        engine::ui::text_style name;
+        engine::ui::text_style system;
+    };
+
     /// Paints the pane, its history button and every row it laid out, and
     /// keeps the pane's scroll, selection and measured rows up to date.
     /// @param frame Current UI frame whose surface draws the widgets.
@@ -145,6 +154,6 @@ class bots_conversation {
                           const rect &lines_box, const bot_row_styles &styles,
                           float opacity);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_BOTS_CONVERSATION_H

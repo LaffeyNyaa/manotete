@@ -28,7 +28,6 @@
 #include "manotete/game/ui/input_block.h"
 #include "manotete/game/ui/map_edit_actions.h"
 #include "manotete/game/ui/map_edit_canvas.h"
-#include "manotete/game/ui/map_edit_internal_types.h"
 #include "manotete/game/ui/map_edit_layout.h"
 #include "manotete/game/ui/map_edit_meta.h"
 #include "manotete/game/ui/map_edit_page.h"
@@ -42,7 +41,6 @@
 
 namespace manotete::game::ui {
 namespace {
-using detail::map_edit_page;
 using engine::i18n::tr;
 using engine::ui::frame;
 using engine::ui::rect;
@@ -116,7 +114,7 @@ std::optional<std::size_t> scene_at(const std::vector<link_card> &places,
     return std::nullopt;
 }
 
-canvas_boxes overlay_boxes(const map_layout &layout) {
+map_edit_page::canvas_boxes overlay_boxes(const map_layout &layout) {
     return {
         .floor = floor_overlay_box(layout.canvas_inner),
         .coordinates = coordinates_overlay_box(layout.canvas_inner),
@@ -170,7 +168,7 @@ void ui::editor_host::draw_map_edit() const {
 
     map_edit_canvas_helpers::sync_canvas(frame, view, editor, *map_data);
 
-    const canvas_boxes boxes = overlay_boxes(layout);
+    const map_edit_page::canvas_boxes boxes = overlay_boxes(layout);
 
     panel_block floor_covered(frame);
 
@@ -178,13 +176,14 @@ void ui::editor_host::draw_map_edit() const {
         floor_covered.cover(view.floor_open, boxes.floor, view.floors.size());
     }
 
-    const canvas_hover hover =
+    const map_edit_page::canvas_hover hover =
         map_edit_page::canvas_target(frame, layout, boxes, assets_ready);
 
     const float unit = editor::map_scale * editor.zoom_shown;
 
-    const canvas_pointer pointer = map_edit_page::apply_canvas_input(
-        frame, view, editor, layout, unit, hover);
+    const map_edit_page::canvas_pointer pointer =
+        map_edit_page::apply_canvas_input(frame, view, editor, layout, unit,
+                                          hover);
 
     const std::optional<std::size_t> hovered =
         hover.pointing ? scene_at(view.places, pointer.x, pointer.y)

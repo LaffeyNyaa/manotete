@@ -7,7 +7,7 @@
 
 #include "manotete/engine/video/encoder_base.h"
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 /// MediaCodec MP4 writer using the shared encoder lifecycle.
 class android_encoder final : public encoder_base {
   public:
@@ -32,6 +32,6 @@ class android_encoder final : public encoder_base {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video
 
 #endif // MANOTETE_ENGINE_VIDEO_ANDROID_ENCODER_H

@@ -9,8 +9,7 @@
 
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/server_bots.h"
-#include "manotete/game/net/server_bots_internal.h"
-#include "manotete/game/net/server_internal.h"
+#include "manotete/game/net/server_ops.h"
 
 namespace {
 using manotete::game::data::gender_kind;

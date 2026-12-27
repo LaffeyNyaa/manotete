@@ -14,7 +14,7 @@ namespace manotete::game::net {
 class session;
 }
 
-namespace manotete::game::recording::recorder_detail {
+namespace manotete::game::recording {
 /// One source file copied into a recording, with the asset-relative path it is
 /// stored under.
 struct asset_copy {
@@ -56,6 +56,6 @@ character_assets build_character_assets(const net::session &session,
 /// degrades a recording when the source is missing or unreadable.
 /// @throws std::bad_alloc or std::runtime_error on allocation or file I/O.
 void copy_asset(const std::string &recording_directory, const asset_copy &copy);
-} // namespace manotete::game::recording::recorder_detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_RECORDER_ASSETS_H

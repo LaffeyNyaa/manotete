@@ -16,7 +16,7 @@ struct ID3D11RenderTargetView;
 struct ID3D11Texture2D;
 // NOLINTEND(cppcoreguidelines-virtual-class-destructor)
 
-namespace manotete::engine::gpu::d3d11_detail {
+namespace manotete::engine::gpu {
 /// The offscreen framebuffers a capture draws into; they exist from
 /// `capture_surface_begin` until `capture_surface_end`, and only the frames
 /// between `capture_surface_frame_begin` and `capture_surface_frame_end`
@@ -52,6 +52,6 @@ class capture_surface {
     bool read(ID3D11DeviceContext *context, std::vector<std::uint8_t> &pixels,
               pixel_size &size);
 };
-} // namespace manotete::engine::gpu::d3d11_detail
+} // namespace manotete::engine::gpu
 
 #endif // MANOTETE_ENGINE_GPU_D3D11_CAPTURE_H

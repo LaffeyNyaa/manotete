@@ -7,7 +7,7 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 /// Collects the library files one script document draws from: its scene images,
 /// music, sprites and voices, each once and in first-reference order.
 class script_asset_collector {
@@ -22,6 +22,6 @@ class script_asset_collector {
   private:
     struct impl;
 };
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data
 
 #endif // MANOTETE_GAME_DATA_SCRIPT_ASSET_COLLECTOR_H

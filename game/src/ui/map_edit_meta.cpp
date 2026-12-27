@@ -14,13 +14,11 @@
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/map_edit_layout.h"
 #include "manotete/game/ui/map_edit_meta_fields.h"
-#include "manotete/game/ui/map_edit_meta_internal_types.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
 namespace {
-using detail::map_edit_meta_fields;
 using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::text_style;
@@ -53,17 +51,17 @@ void ui::editor_host::draw_meta(frame &frame, map_state &view,
     rect area{
         .x = layout.meta_content.x,
         .y = layout.meta_content.y,
-        .w = layout.meta_content.w + engine::ui::widget_detail::scroll_gutter,
+        .w = layout.meta_content.w + engine::ui::scroll_gutter,
         .h = layout.meta_content.h,
     };
 
     float muted_height = muted_height_for(area.w);
 
-    meta_heights heights = map_edit_meta_fields::measure_meta(
-        frame, map_data, message, area, muted_height);
+    map_edit_meta_fields::meta_heights heights =
+        map_edit_meta_fields::measure_meta(frame, map_data, message, area,
+                                           muted_height);
 
-    if (engine::ui::widget_detail::scrolls(layout.meta_scroll,
-                                           heights.content_height)) {
+    if (engine::ui::scrolls(layout.meta_scroll, heights.content_height)) {
         area.w = layout.meta_content.w;
         muted_height = muted_height_for(area.w);
 

@@ -10,12 +10,18 @@
 #include <nlohmann/json.hpp>
 
 #include "manotete/game/net/bot_brain.h"
-#include "manotete/game/net/bot_brain_apply_internal_types.h"
 #include "manotete/game/net/tool_call_applier.h"
 
 namespace manotete::game::net {
 namespace {
 using nlohmann::json;
+
+/// One string member read out of a tool call's JSON arguments; bundled so a
+/// swapped pair cannot compile.
+struct argument_member {
+    std::string_view arguments;
+    std::string_view key;
+};
 
 /// The string value of one JSON object member, or empty when the arguments
 /// are not an object holding a string there.
@@ -89,7 +95,7 @@ bot_action
 bot_apply_tool_calls(const std::vector<engine::online::chat_tool_call> &calls,
                      const data::map &map_data, std::int32_t scene,
                      const bot_repertoire &repertoire) {
-    return detail::tool_call_applier(map_data, scene, repertoire).apply(calls);
+    return tool_call_applier(map_data, scene, repertoire).apply(calls);
 }
 
 std::vector<std::int32_t> bot_path_to_scene(const data::map &map_data,

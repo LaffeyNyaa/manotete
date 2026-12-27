@@ -9,13 +9,13 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/editor/editor.h"
-#include "manotete/game/ui/character_edit_presets_modal_internal.h"
+#include "manotete/game/ui/character_edit_presets_modal_helpers.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/screen.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::text_style;
 using engine::ui::widget_key;
@@ -32,8 +32,8 @@ void presets_modal_page::clamp_preset_index(data::character &entry,
     }
 }
 
-presets_modal_metrics presets_modal_page::measure_modal(frame &frame,
-                                                        float ceiling) {
+presets_modal_page::presets_modal_metrics
+presets_modal_page::measure_modal(frame &frame, float ceiling) {
     text_style body_style = engine::ui::make_text_style(
         engine::ui::theme::body_size, engine::ui::theme::body_text);
 
@@ -46,21 +46,25 @@ presets_modal_metrics presets_modal_page::measure_modal(frame &frame,
 
     const float default_speech =
         (2.0F * engine::ui::text_box_padding_y) +
-        (static_cast<float>(presets_speech_lines) * wrapped_line) +
-        (static_cast<float>(presets_speech_lines - 1) * wrap_gap);
+        (static_cast<float>(presets_modal_page::presets_speech_lines) *
+         wrapped_line) +
+        (static_cast<float>(presets_modal_page::presets_speech_lines - 1) *
+         wrap_gap);
 
     const float min_speech =
         (2.0F * engine::ui::text_box_padding_y) +
-        (static_cast<float>(presets_speech_min_lines) * wrapped_line) +
-        (static_cast<float>(presets_speech_min_lines - 1) * wrap_gap);
+        (static_cast<float>(presets_modal_page::presets_speech_min_lines) *
+         wrapped_line) +
+        (static_cast<float>(presets_modal_page::presets_speech_min_lines - 1) *
+         wrap_gap);
 
     const float fixed_body = engine::ui::row_height + caption_gap + line +
                              field_gap + voice_gap + engine::ui::row_height;
 
-    float wanted = dialog_content_top + presets_body_gap + fixed_body +
-                   default_speech + message_gap + line + message_gap +
-                   engine::ui::theme::modal_footer_height + dialog_padding +
-                   engine::ui::theme::stroke;
+    float wanted = dialog_content_top + presets_modal_page::presets_body_gap +
+                   fixed_body + default_speech + message_gap + line +
+                   message_gap + engine::ui::theme::modal_footer_height +
+                   dialog_padding + engine::ui::theme::stroke;
 
     if (wanted > ceiling) {
         const float shrink =
@@ -81,7 +85,7 @@ void presets_modal_page::draw_body(core::game &game, frame &frame,
                                    character_state &view, const rect &content,
                                    float body_top, float body_bottom,
                                    float alpha, bool ready, bool detail_room) {
-    const float list_width = content.w * presets_list_share;
+    const float list_width = content.w * presets_modal_page::presets_list_share;
 
     const rect list_area{
         .x = content.x,
@@ -91,9 +95,10 @@ void presets_modal_page::draw_body(core::game &game, frame &frame,
     };
 
     const rect pane{
-        .x = content.x + list_width + presets_column_gap,
+        .x = content.x + list_width + presets_modal_page::presets_column_gap,
         .y = body_top,
-        .w = std::max(0.0F, content.w - list_width - presets_column_gap),
+        .w = std::max(0.0F, content.w - list_width -
+                                presets_modal_page::presets_column_gap),
         .h = std::max(0.0F, body_bottom - body_top),
     };
 
@@ -103,8 +108,7 @@ void presets_modal_page::draw_body(core::game &game, frame &frame,
         if (*picked != view.preset_index) {
             // Editors keep the caret and the scroll of the preset that was
             // open, not of the one the player just selected.
-            character_edit_presets_modal_internal_helpers::reset_preset_editors(
-                frame);
+            character_edit_presets_modal_helpers::reset_preset_editors(frame);
         }
 
         view.preset_index = *picked;
@@ -120,11 +124,10 @@ void presets_modal_page::draw_body(core::game &game, frame &frame,
     }
 }
 
-void presets_modal_page::draw_footer(core::game &game, frame &frame,
-                                     std::string_view message,
-                                     const rect &content,
-                                     const preset_footer_place &place,
-                                     float alpha, bool ready) {
+void presets_modal_page::draw_footer(
+    core::game &game, frame &frame, std::string_view message,
+    const rect &content, const presets_modal_page::preset_footer_place &place,
+    float alpha, bool ready) {
     if (!message.empty()) {
         screen_helpers::label(frame,
                               {
@@ -164,4 +167,4 @@ void presets_modal_page::draw_footer(core::game &game, frame &frame,
         game.editors_ui().close_presets_modal();
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

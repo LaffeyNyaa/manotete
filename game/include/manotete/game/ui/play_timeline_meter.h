@@ -5,7 +5,7 @@
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
@@ -30,6 +30,6 @@ class play_timeline_meter {
     static void fill(frame &frame, const rect &bar, float fraction,
                      const engine::ui::color &meter);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_PLAY_TIMELINE_METER_H

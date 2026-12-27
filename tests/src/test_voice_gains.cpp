@@ -19,7 +19,7 @@ using manotete::engine::media::clip;
 using manotete::engine::media::reverb_send;
 using manotete::engine::media::voice_gains;
 using manotete::engine::media::voice_pose;
-using manotete::engine::media::audio_detail::voice_utterance;
+using manotete::engine::media::voice_utterance;
 using manotete::game::play::compute_voice_gains;
 using manotete::game::play::make_voice_rule;
 using manotete::game::play::pack_voice_context;

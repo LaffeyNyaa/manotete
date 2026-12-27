@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-namespace manotete::game::about::detail {
+namespace manotete::game::about {
 /// Folds an embedded document to the prose the About pane shows, so the stored
 /// file is never rewritten: a symbol the interface font cannot draw becomes
 /// ASCII, the upstream's hard wraps are rejoined inside each paragraph, and a
@@ -29,6 +29,6 @@ class document_format {
   private:
     struct impl;
 };
-} // namespace manotete::game::about::detail
+} // namespace manotete::game::about
 
 #endif // MANOTETE_GAME_ABOUT_DOCUMENT_FORMAT_H

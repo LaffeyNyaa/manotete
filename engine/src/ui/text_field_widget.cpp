@@ -19,8 +19,6 @@
 #include "manotete/engine/ui/theme.h"
 
 namespace manotete::engine::ui {
-using namespace widget_detail;
-
 struct text_field_widget::impl {
     class frame *frame;
     surface_painter *painter;
@@ -99,12 +97,12 @@ struct text_field_widget::impl {
     static void clipboard_key(const key_event &key, std::string &text,
                               widget_state &state, std::size_t max_length,
                               text_charset charset, bool &changed) {
-        switch (widget_detail::edit_command_of(key)) {
-        case widget_detail::edit_command::SelectAll:
+        switch (edit_command_of(key)) {
+        case edit_command::SelectAll:
             text_edit_buffer::select_all(text, state);
             return;
 
-        case widget_detail::edit_command::Paste: {
+        case edit_command::Paste: {
             const std::optional<std::string> pasted =
                 text_edit_buffer::clipboard_text();
 
@@ -116,12 +114,11 @@ struct text_field_widget::impl {
 
             return;
         }
-        case widget_detail::edit_command::Copy:
-        case widget_detail::edit_command::Cut:
+        case edit_command::Copy:
+        case edit_command::Cut:
             if (text_edit_buffer::copy_selection(text, state.caret,
                                                  state.anchor) &&
-                widget_detail::edit_command_of(key) ==
-                    widget_detail::edit_command::Cut &&
+                edit_command_of(key) == edit_command::Cut &&
                 text_edit_buffer::erase_selected_text(text, state.caret,
                                                       state.anchor)) {
                 changed = true;
@@ -215,8 +212,7 @@ struct text_field_widget::impl {
                          std::string_view shown, const text_style &style,
                          bool password, const std::string &text,
                          float alpha) const {
-        const widget_detail::text_selection span =
-            widget_detail::selection_span(state.caret, state.anchor);
+        const text_selection span = selection_span(state.caret, state.anchor);
 
         const float from = painter->text().caret_offset(
             shown, style, shown_offset(password, text, span.begin));
@@ -273,8 +269,7 @@ struct text_field_widget::impl {
                     const rect &content, std::string_view shown,
                     const text_style &style, bool password,
                     const std::string &text, float caret,
-                    const widget_detail::caret_paint &paint, bool focused,
-                    float alpha) const {
+                    const caret_paint &paint, bool focused, float alpha) const {
         text_field_frame(box, state, focused, true, alpha);
 
         painter->draw().push_clip(content);
@@ -328,7 +323,7 @@ struct text_field_widget::impl {
                           bool enabled, float alpha) const {
         frame->approach(state.focus, {
                                          .target = focused ? 1.0F : 0.0F,
-                                         .speed = widget_detail::hover_speed,
+                                         .speed = hover_speed,
                                      });
 
         // The field owns its own enable glide because no pressable() drives
@@ -341,7 +336,7 @@ struct text_field_widget::impl {
 
         frame->approach(state.enabled, {
                                            .target = enabled ? 1.0F : 0.0F,
-                                           .speed = widget_detail::enable_speed,
+                                           .speed = enable_speed,
                                        });
 
         painter->draw().fill_rounded(
@@ -401,7 +396,7 @@ text_input_result text_field_widget::text_input(widget_id id, const rect &box,
 
     text_edit_buffer::drop_idle_selection(state, focused);
 
-    const rect content = widget_detail::text_content_box(box);
+    const rect content = text_content_box(box);
 
     if (password) {
         impl::refresh_password_mask(state, text);
@@ -418,8 +413,7 @@ text_input_result text_field_widget::text_input(widget_id id, const rect &box,
     impl_->edit_focused_field(focused, text, state, max_length, charset,
                               result);
 
-    const widget_detail::caret_paint paint =
-        caret_paint_of(state, focused, clicked, typed);
+    const caret_paint paint = caret_paint_of(state, focused, clicked, typed);
 
     const float caret_x = painter_.text().caret_offset(
         shown, style, impl::shown_offset(password, text, state.caret));

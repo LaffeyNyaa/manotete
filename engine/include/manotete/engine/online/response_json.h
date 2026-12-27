@@ -15,8 +15,7 @@ namespace manotete::engine::online::response_json {
 /// error payload.
 /// @throws nlohmann::json::exception or std::bad_alloc on failure.
 std::optional<nlohmann::json>
-exchange_translation(const http_client &http,
-                     request_detail::provider_target target,
+exchange_translation(const http_client &http, provider_target target,
                      const std::string &api_key, const nlohmann::json &body,
                      const std::function<bool()> &cancelled,
                      const std::function<bool(const nlohmann::json &)> &failed);

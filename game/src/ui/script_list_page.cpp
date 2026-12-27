@@ -23,7 +23,7 @@
 #include "manotete/game/ui/script_modal.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::text_align;
 namespace theme = engine::ui::theme;
@@ -38,9 +38,10 @@ bool script_list_page::draw_script_row(frame &frame, const widget_id &id,
     frame.surfaces().text().draw(
         frame.surfaces().draw(), text,
         {
-            .x = box.x + script_list_row_text_padding,
+            .x = box.x + script_list_page::script_list_row_text_padding,
             .y = box.y,
-            .w = box.w - (script_list_row_text_padding * 2.0F),
+            .w =
+                box.w - (script_list_page::script_list_row_text_padding * 2.0F),
             .h = box.h,
         },
         engine::ui::make_text_style(theme::body_size,
@@ -109,7 +110,7 @@ void script_list_page::open_script(core::game &game) {
 void script_list_page::draw_actions(core::game &game, frame &frame,
                                     script_state &state) {
     const rect area = page_area(frame);
-    const float total = script_list_actions_height;
+    const float total = script_list_page::script_list_actions_height;
 
     const std::array<std::string_view, 7> labels{
         engine::i18n::tr(engine::i18n::key::commonAdd),
@@ -123,8 +124,9 @@ void script_list_page::draw_actions(core::game &game, frame &frame,
 
     const bool available = !game.data()->scripts().empty();
 
-    const float width = (area.w - (script_list_action_gap * 6.0F)) /
-                        static_cast<float>(labels.size());
+    const float width =
+        (area.w - (script_list_page::script_list_action_gap * 6.0F)) /
+        static_cast<float>(labels.size());
 
     const float top = area.bottom() - total;
 
@@ -135,8 +137,8 @@ void script_list_page::draw_actions(core::game &game, frame &frame,
         style.disabled = !available && index != 0 && index != 4;
 
         const rect box{
-            .x = area.x +
-                 (static_cast<float>(index) * (width + script_list_action_gap)),
+            .x = area.x + (static_cast<float>(index) *
+                           (width + script_list_page::script_list_action_gap)),
             .y = top,
             .w = width,
             .h = total,
@@ -196,4 +198,4 @@ void script_list_page::draw_actions(core::game &game, frame &frame,
         }
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

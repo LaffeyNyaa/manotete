@@ -20,40 +20,29 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/script_cast.h"
 #include "manotete/game/ui/script_edit_chrome.h"
-#include "manotete/game/ui/script_edit_columns_actors_internal_types.h"
 #include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/script_edit_speaker_cards.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::make_text_style;
 using engine::ui::text_style;
 using engine::ui::widget_id;
 using engine::ui::widget_key;
-using script_edit::actor_field_place;
-using script_edit::speaker_card_field_gap;
-using script_edit::speaker_card_field_height;
-using script_edit::speaker_card_header_gap;
-using script_edit::speaker_card_header_height;
-using script_edit::speaker_card_padding_bottom;
-using script_edit::speaker_card_padding_top;
-using script_edit::speaker_card_padding_x;
-using script_edit::speaker_card_style;
-using script_edit::speaker_expression_cache_limit;
-using script_edit::speaker_label_gap;
-using script_edit::speaker_lone_actor_position;
 } // namespace
 
 float script_actor_cards::actor_card_height() {
-    return speaker_card_padding_top + speaker_card_padding_bottom +
-           speaker_card_header_height + speaker_card_header_gap +
+    return script_actor_cards::speaker_card_padding_top +
+           script_actor_cards::speaker_card_padding_bottom +
+           script_actor_cards::speaker_card_header_height +
+           script_actor_cards::speaker_card_header_gap +
            (engine::ui::theme::stroke * 2.0F) +
            (static_cast<float>(script_edit::actor_fields) *
-            speaker_card_field_height) +
+            script_actor_cards::speaker_card_field_height) +
            (static_cast<float>(script_edit::actor_fields - 1) *
-            speaker_card_field_gap);
+            script_actor_cards::speaker_card_field_gap);
 }
 
 const std::vector<std::string> &
@@ -141,8 +130,11 @@ script_actor_cards::expression_options(script_state &view, core::game &game,
         }
     }
 
-    if (lists.expressions.size() < speaker_expression_cache_limit) {
-        lists.expressions.reserve(speaker_expression_cache_limit);
+    if (lists.expressions.size() <
+        script_actor_cards::speaker_expression_cache_limit) {
+        lists.expressions.reserve(
+            script_actor_cards::speaker_expression_cache_limit);
+
         lists.expressions.emplace_back(key, std::move(names));
         return lists.expressions.back().second;
     }
@@ -151,7 +143,9 @@ script_actor_cards::expression_options(script_state &view, core::game &game,
 
     lists.expressions.at(replaced).first = key;
     lists.expressions.at(replaced).second = std::move(names);
-    lists.expression_turn = (replaced + 1) % speaker_expression_cache_limit;
+
+    lists.expression_turn =
+        (replaced + 1) % script_actor_cards::speaker_expression_cache_limit;
 
     return lists.expressions.at(replaced).second;
 }
@@ -169,7 +163,7 @@ script_actor_cards::expression_options(script_state &view, core::game &game,
 /// @throws std::bad_alloc when allocating state or buffers.
 int script_actor_cards::field_selected(
     core::game &game, script_state &state, const data::script_actor &actor,
-    const actor_field_place &place,
+    const script_actor_cards::actor_field_place &place,
     const std::vector<std::string> *&expressions) {
     const std::size_t field = place.field;
     const std::size_t actors = place.actors;
@@ -227,12 +221,11 @@ int script_actor_cards::field_selected(
 /// layout.
 /// @param style Visual style constants applied to the drawn widget.
 /// @throws std::bad_alloc when allocating state or buffers.
-void script_actor_cards::draw_field(core::game &game, frame &frame,
-                                    script_state &state,
-                                    data::script_line &line, std::size_t row,
-                                    const actor_field_place &place,
-                                    const rect &inner, float field_y,
-                                    const speaker_card_style &style) {
+void script_actor_cards::draw_field(
+    core::game &game, frame &frame, script_state &state,
+    data::script_line &line, std::size_t row,
+    const script_actor_cards::actor_field_place &place, const rect &inner,
+    float field_y, const script_actor_cards::speaker_card_style &style) {
     const std::size_t field = place.field;
     const std::size_t actors = place.actors;
 
@@ -240,26 +233,28 @@ void script_actor_cards::draw_field(core::game &game, frame &frame,
         .x = inner.x,
         .y = field_y,
         .w = inner.w,
-        .h = speaker_card_field_height,
+        .h = script_actor_cards::speaker_card_field_height,
     };
 
     const float field_label_width = style.field_label_widths.at(field);
 
-    frame.surfaces().text().draw(frame.surfaces().draw(),
-                                 style.field_labels.at(field),
-                                 {
-                                     .x = field_box.x,
-                                     .y = field_box.y,
-                                     .w = field_label_width,
-                                     .h = speaker_card_field_height,
-                                 },
-                                 style.field_label_style);
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(), style.field_labels.at(field),
+        {
+            .x = field_box.x,
+            .y = field_box.y,
+            .w = field_label_width,
+            .h = script_actor_cards::speaker_card_field_height,
+        },
+        style.field_label_style);
 
     const rect box{
-        .x = field_box.x + field_label_width + speaker_label_gap,
+        .x = field_box.x + field_label_width +
+             script_actor_cards::speaker_label_gap,
         .y = field_box.y,
-        .w = field_box.w - field_label_width - speaker_label_gap,
-        .h = speaker_card_field_height,
+        .w = field_box.w - field_label_width -
+             script_actor_cards::speaker_label_gap,
+        .h = script_actor_cards::speaker_card_field_height,
     };
 
     const data::script_actor &actor = line.actors.at(row);
@@ -322,11 +317,11 @@ void script_actor_cards::draw_field(core::game &game, frame &frame,
 /// @param y Vertical cursor in logical pixels, advanced by the call.
 /// @return True when the card was removed; false otherwise.
 /// @throws std::bad_alloc when allocating state or buffers.
-bool script_actor_cards::draw_card(core::game &game, frame &frame,
-                                   script_state &state, data::script_line &line,
-                                   std::size_t row, std::size_t actors,
-                                   const speaker_card_style &style,
-                                   const rect &content, float y) {
+bool script_actor_cards::draw_card(
+    core::game &game, frame &frame, script_state &state,
+    data::script_line &line, std::size_t row, std::size_t actors,
+    const script_actor_cards::speaker_card_style &style, const rect &content,
+    float y) {
     const rect card{
         .x = content.x,
         .y = y,
@@ -337,11 +332,13 @@ bool script_actor_cards::draw_card(core::game &game, frame &frame,
     card_surface_helpers::draw_card_face(
         frame, card_geometry_flush(card, 10.0F), {.opacity = style.alpha});
 
-    const rect inner =
-        card.inset(speaker_card_padding_x + engine::ui::theme::stroke,
-                   speaker_card_padding_top + engine::ui::theme::stroke,
-                   speaker_card_padding_x + engine::ui::theme::stroke,
-                   speaker_card_padding_bottom + engine::ui::theme::stroke);
+    const rect inner = card.inset(
+        script_actor_cards::speaker_card_padding_x + engine::ui::theme::stroke,
+        script_actor_cards::speaker_card_padding_top +
+            engine::ui::theme::stroke,
+        script_actor_cards::speaker_card_padding_x + engine::ui::theme::stroke,
+        script_actor_cards::speaker_card_padding_bottom +
+            engine::ui::theme::stroke);
 
     std::string title{
         engine::i18n::tr(engine::i18n::key::scriptSpeakerCharacter)};
@@ -349,20 +346,21 @@ bool script_actor_cards::draw_card(core::game &game, frame &frame,
     title += ' ';
     title += std::to_string(row + 1);
 
-    frame.surfaces().text().draw(frame.surfaces().draw(), title,
-                                 {
-                                     .x = inner.x,
-                                     .y = inner.y,
-                                     .w = inner.w,
-                                     .h = speaker_card_header_height,
-                                 },
-                                 style.title_style);
+    frame.surfaces().text().draw(
+        frame.surfaces().draw(), title,
+        {
+            .x = inner.x,
+            .y = inner.y,
+            .w = inner.w,
+            .h = script_actor_cards::speaker_card_header_height,
+        },
+        style.title_style);
 
     const rect remove_box{
         .x = inner.right() - style.remove_width,
         .y = inner.y,
         .w = style.remove_width,
-        .h = speaker_card_header_height,
+        .h = script_actor_cards::speaker_card_header_height,
     };
 
     const widget_id remove_id = widget_key("script-actor-remove", row);
@@ -374,7 +372,8 @@ bool script_actor_cards::draw_card(core::game &game, frame &frame,
                           static_cast<std::ptrdiff_t>(row));
 
         if (line.actors.size() == 1) {
-            line.actors.front().position = speaker_lone_actor_position;
+            line.actors.front().position =
+                script_actor_cards::speaker_lone_actor_position;
         }
 
         state.actor_open.fill({});
@@ -383,26 +382,26 @@ bool script_actor_cards::draw_card(core::game &game, frame &frame,
         return true;
     }
 
-    float field_y =
-        inner.y + speaker_card_header_height + speaker_card_header_gap;
+    float field_y = inner.y + script_actor_cards::speaker_card_header_height +
+                    script_actor_cards::speaker_card_header_gap;
 
     for (std::size_t field = 0; field < script_edit::actor_fields; ++field) {
         script_actor_cards::draw_field(game, frame, state, line, row,
                                        {.field = field, .actors = actors},
                                        inner, field_y, style);
 
-        field_y += speaker_card_field_height + speaker_card_field_gap;
+        field_y += script_actor_cards::speaker_card_field_height +
+                   script_actor_cards::speaker_card_field_gap;
     }
 
     return false;
 }
 
-void script_actor_cards::draw_speaker_cards(core::game &game, frame &frame,
-                                            script_state &state,
-                                            data::script_line &line,
-                                            std::size_t actors,
-                                            const speaker_card_style &style,
-                                            const rect &content, float &y) {
+void script_actor_cards::draw_speaker_cards(
+    core::game &game, frame &frame, script_state &state,
+    data::script_line &line, std::size_t actors,
+    const script_actor_cards::speaker_card_style &style, const rect &content,
+    float &y) {
     for (std::size_t row = 0; row < actors; ++row) {
         if (script_actor_cards::draw_card(game, frame, state, line, row, actors,
                                           style, content, y)) {
@@ -412,4 +411,4 @@ void script_actor_cards::draw_speaker_cards(core::game &game, frame &frame,
         y += script_edit::actor_card_band_height();
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

@@ -14,7 +14,6 @@
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
-#include "manotete/game/recording/library_scan_internal_types.h"
 #include "manotete/game/recording/library_worker.h"
 #include "manotete/game/recording/manifest.h"
 #include "manotete/game/recording/paths.h"
@@ -28,8 +27,14 @@ namespace file = engine::platform::file;
 namespace fs = std::filesystem;
 namespace keys = engine::i18n::key;
 constexpr std::uint64_t short_recording_ms = 180000;
-using detail::recording_recovery;
 using file::file_io;
+
+/// One recording the library may delete to get back under its limits: the entry
+/// itself and the byte size measured for it.
+struct prune_candidate {
+    recording_info info;
+    std::uint64_t size = 0;
+};
 
 std::uint64_t directory_size(const std::string &directory) {
     std::uint64_t total = 0;

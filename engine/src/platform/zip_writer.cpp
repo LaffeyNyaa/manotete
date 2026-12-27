@@ -9,7 +9,7 @@
 
 #include "manotete/engine/platform/file.h"
 
-namespace manotete::engine::platform::archive::detail {
+namespace manotete::engine::platform::archive {
 struct zip_writer::impl {
     explicit impl(const std::string &path)
         : stream(file::file_io::native_path(path), std::ios::binary) {}
@@ -49,4 +49,4 @@ bool zip_writer::write(const void *data, std::size_t size) {
 std::uint64_t zip_writer::position() const { return impl_->write_position; }
 
 bool zip_writer::finish() { return impl_->finish(); }
-} // namespace manotete::engine::platform::archive::detail
+} // namespace manotete::engine::platform::archive

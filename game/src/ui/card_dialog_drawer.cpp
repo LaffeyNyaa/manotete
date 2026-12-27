@@ -17,7 +17,7 @@
 #include "manotete/game/ui/form_types.h"
 #include "manotete/game/ui/screen.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::frame;
 using engine::ui::rect;
@@ -67,8 +67,8 @@ void card_dialog_drawer::draw_body(frame &frame, const rect &content,
     const float measured =
         frame.surfaces().text().measure_height(text, style, view.w);
 
-    const float text_width = engine::ui::widget_detail::scroll_content_width(
-        view, dialog_text_gap + measured);
+    const float text_width =
+        engine::ui::scroll_content_width(view, dialog_text_gap + measured);
 
     const float text_height =
         text_width < view.w
@@ -182,4 +182,4 @@ card_dialog_action card_dialog_drawer::draw_dialog(frame &frame, float opacity,
 
     return draw_footer(frame, copy, footer, interactive, cancel, opacity);
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

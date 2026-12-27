@@ -10,15 +10,17 @@
 
 #include "manotete/engine/media/audio.h"
 
-namespace manotete::engine::media::audio_detail {
+namespace manotete::engine::media {
 inline constexpr std::size_t music_ring_frames = 65536;
 
 /// Decoded music shared by its decode thread and the mix callback; the
 /// atomics are the only synchronisation between the two.
 struct music_ring {
-    explicit music_ring(std::size_t frames) : data(frames * 2U) {}
+    /// @param frames Ring capacity in stereo frames.
+    explicit music_ring(std::size_t frames);
 
-    std::size_t capacity() const { return data.size() / 2U; }
+    /// @return Ring capacity in stereo frames.
+    std::size_t capacity() const;
 
     std::vector<float> data;
     std::atomic<std::uint64_t> read{0};
@@ -58,6 +60,6 @@ struct music_fade {
     float target = 0.0F;
     float step = 0.0F;
 };
-} // namespace manotete::engine::media::audio_detail
+} // namespace manotete::engine::media
 
 #endif // MANOTETE_ENGINE_MEDIA_AUDIO_MUSIC_H

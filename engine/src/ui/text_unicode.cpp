@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace manotete::engine::ui::text_detail {
+namespace manotete::engine::ui {
 bool is_wide(std::uint32_t codepoint) {
     return (codepoint >= 0x1100U && codepoint <= 0x115FU) ||
            (codepoint >= 0x2E80U && codepoint <= 0xA4CFU) ||
@@ -13,4 +13,4 @@ bool is_wide(std::uint32_t codepoint) {
            (codepoint >= 0xFFE0U && codepoint <= 0xFFE6U) ||
            (codepoint >= 0x20000U && codepoint <= 0x3FFFDU);
 }
-} // namespace manotete::engine::ui::text_detail
+} // namespace manotete::engine::ui

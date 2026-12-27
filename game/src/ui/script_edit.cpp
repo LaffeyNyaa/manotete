@@ -17,10 +17,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
-namespace {
-using detail::script_edit_actions;
-} // namespace
-
 void ui::script_editor_host::draw_script_edit() const {
     core::game &game = owner();
     frame &frame = game.ui()->frame();

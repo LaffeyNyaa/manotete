@@ -10,7 +10,7 @@
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/game/ui/play_shared.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::text_align;
 using engine::ui::text_style;
@@ -76,4 +76,4 @@ bool play_script_list_row::draw(frame &frame, const widget_id &id,
 
     return pressed;
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

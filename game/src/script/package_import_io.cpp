@@ -24,7 +24,7 @@
 #include "manotete/game/script/package.h"
 #include "manotete/game/script/package_parts.h"
 
-namespace manotete::game::script::detail {
+namespace manotete::game::script {
 void package_import_io::rollback_writes(std::vector<pending_write> &writes) {
     for (auto &item : writes | std::views::reverse) {
         if (item.had_original) {
@@ -47,7 +47,7 @@ void package_import_io::rollback_writes(std::vector<pending_write> &writes) {
 bool package_import_io::read_package_manifest(
     const data::store &data, const std::string &package_path,
     std::vector<engine::platform::archive::entry> &entries,
-    manifest_parts &parts) {
+    package_import_io::manifest_parts &parts) {
     std::string local = package_path;
     std::string temporary;
 
@@ -160,9 +160,9 @@ package_import_io::validate_import_name(const data::store &data,
     return std::nullopt;
 }
 
-imported_map_ids
+package_import_io::imported_map_ids
 package_import_io::read_map_ids(const nlohmann::ordered_json &map_root) {
-    imported_map_ids ids;
+    package_import_io::imported_map_ids ids;
 
     if (const auto field = map_root.find("id");
         field != map_root.end() && field->is_string()) {
@@ -180,7 +180,7 @@ package_import_io::read_map_ids(const nlohmann::ordered_json &map_root) {
 bool package_import_io::collect_import_assets(
     const nlohmann::ordered_json &assets_root,
     std::vector<engine::platform::archive::entry> &entries,
-    std::vector<package_payload> &payloads) {
+    std::vector<package_import_io::package_payload> &payloads) {
     std::vector<std::string> asset_paths;
 
     for (const json &item : assets_root) {
@@ -219,7 +219,7 @@ bool package_import_io::collect_import_assets(
 
 bool package_import_io::collect_tree_payloads(
     const std::vector<engine::platform::archive::entry> &entries,
-    std::vector<package_payload> &payloads) {
+    std::vector<package_import_io::package_payload> &payloads) {
     std::vector<std::string> seen;
 
     for (const engine::platform::archive::entry &item : entries) {
@@ -247,7 +247,8 @@ bool package_import_io::collect_tree_payloads(
 }
 
 bool package_import_io::rewrite_imported_paths(
-    data::script_document &imported, std::vector<package_payload> &payloads,
+    data::script_document &imported,
+    std::vector<package_import_io::package_payload> &payloads,
     const std::string &old_id, const std::string &destination,
     const std::string &old_map_id, const std::string &new_map_id) {
     // Both ids become path prefixes below, so a packaged id that is itself a
@@ -316,7 +317,8 @@ bool package_import_io::rewrite_imported_paths(
 }
 
 bool package_import_io::adopt_import_names(
-    data::script_document &imported, std::vector<package_payload> &payloads,
+    data::script_document &imported,
+    std::vector<package_import_io::package_payload> &payloads,
     const std::string &destination, const std::string &old_map_id,
     const std::string &new_map_id) {
     const std::string old_id = imported.id;
@@ -334,8 +336,8 @@ bool package_import_io::adopt_import_names(
 }
 
 void package_import_io::rewrite_snapshot_payloads(
-    std::vector<package_payload> &payloads, const std::string &destination,
-    const std::string &old_id) {
+    std::vector<package_import_io::package_payload> &payloads,
+    const std::string &destination, const std::string &old_id) {
     const std::string script_from = "scripts/" + old_id + "/";
     const std::string script_to = "scripts/" + destination + "/";
 
@@ -347,7 +349,7 @@ void package_import_io::rewrite_snapshot_payloads(
     const std::string characters =
         "scripts/" + destination + "/snapshot/characters/";
 
-    for (package_payload &payload : payloads) {
+    for (package_import_io::package_payload &payload : payloads) {
         if (!payload.first.starts_with(characters) ||
             !payload.first.ends_with("/character.json")) {
             continue;
@@ -379,7 +381,7 @@ void package_import_io::rewrite_snapshot_payloads(
     const std::string map_document =
         "scripts/" + destination + "/snapshot/map/map.json";
 
-    for (package_payload &payload : payloads) {
+    for (package_import_io::package_payload &payload : payloads) {
         if (payload.first != map_document) {
             continue;
         }
@@ -404,11 +406,11 @@ void package_import_io::rewrite_snapshot_payloads(
 
 bool package_import_io::assemble_import(
     const std::string &temporary_dir,
-    const std::vector<package_payload> &payloads,
+    const std::vector<package_import_io::package_payload> &payloads,
     const data::script_document &imported, const std::string &destination) {
     bool has_document = false;
 
-    for (const package_payload &payload : payloads) {
+    for (const package_import_io::package_payload &payload : payloads) {
         if (payload.first == "scripts/" + destination + "/script.json") {
             has_document = true;
         }
@@ -438,7 +440,7 @@ bool package_import_io::assemble_import(
 
 bool package_import_io::commit_import(
     const data::store &data, const std::string &temporary_dir,
-    const std::vector<package_payload> &payloads,
+    const std::vector<package_import_io::package_payload> &payloads,
     const std::string &destination) {
     std::vector<pending_write> writes;
     writes.reserve(payloads.size() + 1U);
@@ -488,14 +490,15 @@ bool package_import_io::commit_import(
         }
     };
 
-    for (const package_payload &payload : payloads) {
+    for (const package_import_io::package_payload &payload : payloads) {
         stage(payload.first);
     }
 
-    if (std::ranges::find_if(payloads,
-                             [&document_rel](const package_payload &payload) {
-                                 return payload.first == document_rel;
-                             }) == payloads.end()) {
+    if (std::ranges::find_if(
+            payloads,
+            [&document_rel](const package_import_io::package_payload &payload) {
+                return payload.first == document_rel;
+            }) == payloads.end()) {
         stage(document_rel);
     }
 
@@ -506,4 +509,4 @@ bool package_import_io::commit_import(
 
     return true;
 }
-} // namespace manotete::game::script::detail
+} // namespace manotete::game::script

@@ -18,7 +18,6 @@
 #include "manotete/game/data/store.h"
 #include "manotete/game/net/playback_speaker_list.h"
 #include "manotete/game/net/server.h"
-#include "manotete/game/net/server_internal.h"
 #include "manotete/game/play/music.h"
 
 namespace manotete::game::net {
@@ -158,7 +157,7 @@ server_script_line server_state::flatten_line(
         staged.color = speaker->color;
 
         staged.speaker =
-            detail::playback_speaker_list::index_of(speakers, store, *speaker);
+            playback_speaker_list::index_of(speakers, store, *speaker);
 
         staged.has_speaker = true;
     }
@@ -349,7 +348,7 @@ void server_state::stage_line() {
     broadcast(msg::ScriptLine, &message, sizeof(message), true);
 
     if (playback.utterance != 0) {
-        const server_detail::voice_stream_id line_id{
+        const voice_stream_id line_id{
             .utterance = playback.utterance,
             .speaker = playback.voice_speaker,
             .scene = static_cast<std::int32_t>(playback.voice_scene),
@@ -422,8 +421,6 @@ void server_state::finish_script(bool teleport) {
 
     broadcast_room();
 } // namespace
-
-namespace server_detail {}
 
 script_error
 server_state::script_start(std::string_view name,
@@ -586,5 +583,5 @@ void server_state::update_script_playback() {
 
 void server_state::script_send_state(std::uint32_t peer) {
     send_script_state(peer);
-} // namespace server_detail
+}
 } // namespace manotete::game::net

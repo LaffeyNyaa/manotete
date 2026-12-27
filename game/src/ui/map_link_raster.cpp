@@ -9,11 +9,25 @@
 #include <utility>
 #include <vector>
 
-#include "manotete/game/ui/map_link_raster_internal_types.h"
 #include "manotete/game/ui/map_links.h"
 
 namespace manotete::game::ui {
 namespace {
+/// A half-open integer interval on one axis.
+struct span {
+    int begin = 0;
+    int end = 0;
+};
+
+/// A two-dp axis-aligned leg as a half-open integer rectangle.
+struct leg_rect {
+    int left = 0;
+    int top = 0;
+    int right = 0;
+    int bottom = 0;
+    bool faint = false;
+};
+
 int rounded(float value) { return static_cast<int>(std::lround(value)); }
 
 /// Turns an axis-aligned leg into its rectangle, or nothing if it is sloped.

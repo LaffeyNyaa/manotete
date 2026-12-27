@@ -15,7 +15,7 @@ namespace manotete::game::ui {
 card_dialog_action cards_helpers::draw_delete_modal(frame &frame, float opacity,
                                                     bool interactive,
                                                     std::string_view text) {
-    return detail::card_dialog_drawer::draw_dialog(
+    return card_dialog_drawer::draw_dialog(
         frame, opacity, interactive,
         {
             .title = engine::i18n::tr(engine::i18n::key::dialogDeleteTitle),
@@ -29,7 +29,7 @@ card_dialog_action cards_helpers::draw_delete_modal(frame &frame, float opacity,
 card_dialog_action cards_helpers::draw_package_modal(
     frame &frame, float opacity, bool interactive, std::string_view title,
     std::string_view text, std::string_view confirm, bool cancel, bool danger) {
-    return detail::card_dialog_drawer::draw_dialog(
+    return card_dialog_drawer::draw_dialog(
         frame, opacity, interactive,
         {.title = title, .text = text, .confirm = confirm, .danger = danger},
         cancel);
@@ -40,7 +40,7 @@ card_dialog_action cards_helpers::draw_message_modal(frame &frame,
                                                      bool interactive,
                                                      std::string_view title,
                                                      std::string_view text) {
-    return detail::card_dialog_drawer::draw_dialog(
+    return card_dialog_drawer::draw_dialog(
         frame, opacity, interactive,
         {
             .title = title,

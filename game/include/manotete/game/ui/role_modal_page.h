@@ -11,16 +11,35 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/ui/form_types.h"
-#include "manotete/game/ui/new_game_roles_internal_types.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
 /// The new-game role dialogs: the prepared role list with its unique column,
 /// the add dialog that picks the next role, and the fades both close through.
 struct role_modal_page {
+    static constexpr float role_panel_width = 560.0F;
+    static constexpr float role_add_width = 460.0F;
+    static constexpr float role_header_height = 36.0F;
+    static constexpr float role_row_height = 32.0F;
+    static constexpr float role_row_pitch = 40.0F;
+    static constexpr float role_empty_height = 29.0F;
+    static constexpr float role_action_width = 76.0F;
+    static constexpr float role_drop_width = 32.0F;
+    static constexpr float role_drop_height = 26.0F;
+    static constexpr float footer_gap = 16.0F;
+    static constexpr float role_first_gap = 8.0F;
+
+    /// The shared column metrics one role row draws against.
+    struct role_row_layout {
+        float name_width;
+        float rows_top;
+        float width;
+        float opacity;
+    };
+
     /// @param game Game services supplying state, settings and engine handles.
     /// @param id Identifier of the character the role refers to.
     /// @return The matching character, or nullptr when the library lost it.
@@ -121,6 +140,6 @@ struct role_modal_page {
         const std::vector<data::character> &characters,
         const dropdown_state &choice, float opacity, bool ready);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_ROLE_MODAL_PAGE_H

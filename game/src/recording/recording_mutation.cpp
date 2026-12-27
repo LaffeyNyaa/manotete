@@ -18,7 +18,7 @@
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recorder.h"
 
-namespace manotete::game::recording::detail {
+namespace manotete::game::recording {
 namespace {
 namespace file = engine::platform::file;
 namespace keys = engine::i18n::key;
@@ -154,4 +154,4 @@ bool recording_mutation::import_recording(const std::string &root,
     prune_recordings(root, outcome.imported_directory);
     return true;
 }
-} // namespace manotete::game::recording::detail
+} // namespace manotete::game::recording

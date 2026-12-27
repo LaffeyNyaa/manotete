@@ -9,7 +9,7 @@
 
 #include "manotete/engine/media/audio.h"
 
-namespace manotete::game::recording::playback_detail {
+namespace manotete::game::recording {
 namespace {
 /// Decoded clips kept for re-playback after a seek.
 constexpr std::size_t voice_cache_limit = 8;
@@ -57,4 +57,4 @@ void voice_clip_cache::insert(const std::string &path,
         impl_->entries.pop_front();
     }
 }
-} // namespace manotete::game::recording::playback_detail
+} // namespace manotete::game::recording

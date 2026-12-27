@@ -22,7 +22,6 @@
 #include "manotete/game/data/script.h"
 #include "manotete/game/ui/script_cast.h"
 #include "manotete/game/ui/script_edit_chrome.h"
-#include "manotete/game/ui/script_edit_columns_internal_types.h"
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_edit_panels.h"
 #include "manotete/game/ui/script_edit_preview.h"
@@ -31,7 +30,7 @@
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::make_text_style;
 using engine::ui::row_height;
@@ -44,8 +43,6 @@ using script_edit::character_list_key;
 using script_edit::character_list_options;
 using script_edit::close_scrolled_dropdown;
 using script_edit::label_column;
-using script_edit::props_margin_top;
-using script_edit::props_row;
 
 constexpr float prop_row_gap = 6.0F;
 constexpr float prop_rows = 3.0F;
@@ -54,7 +51,7 @@ constexpr float text_label_height = 22.0F;
 constexpr float text_label_gap = 5.0F;
 constexpr float text_area_height = 96.0F;
 
-props_row props_row_boxes(const rect &content, float y) {
+script_props_column::props_row props_row_boxes(const rect &content, float y) {
     const float dropdown_x = content.x + 64.0F;
 
     return {
@@ -74,7 +71,7 @@ float script_props_column::left_content_height(core::game &game) {
     const data::script_line *line = game.script_ui().selected_line();
     const std::size_t actors = line == nullptr ? 0 : line->actors.size();
 
-    return props_margin_top + (prop_rows * row_height) +
+    return script_props_column::props_margin_top + (prop_rows * row_height) +
            ((prop_rows - 1.0F) * prop_row_gap) + props_margin_bottom +
            text_label_height + text_label_gap + text_area_height +
            props_margin_bottom + script_edit::section_margin_top +
@@ -277,7 +274,7 @@ void script_props_column::draw_music_row(core::game &game, frame &frame,
                                          const rect &content, float y,
                                          const text_style &label_style,
                                          float alpha) {
-    const props_row row = props_row_boxes(content, y);
+    const script_props_column::props_row row = props_row_boxes(content, y);
 
     frame.surfaces().text().draw(
         frame.surfaces().draw(),
@@ -341,7 +338,7 @@ void script_props_column::draw_scene_row(core::game &game, frame &frame,
                                          const rect &content, float y,
                                          const text_style &label_style,
                                          float alpha) {
-    const props_row row = props_row_boxes(content, y);
+    const script_props_column::props_row row = props_row_boxes(content, y);
 
     frame.surfaces().text().draw(
         frame.surfaces().draw(),
@@ -392,7 +389,7 @@ void script_props_column::draw_speaker_row(
     core::game &game, frame &frame, const rect &view, script_state &state,
     const data::script_line *line, const rect &content, float y,
     const text_style &label_style, float alpha) {
-    const props_row row = props_row_boxes(content, y);
+    const script_props_column::props_row row = props_row_boxes(content, y);
 
     frame.surfaces().text().draw(
         frame.surfaces().draw(),
@@ -512,4 +509,4 @@ void script_props_column::draw_props(core::game &game, frame &frame,
     script_props_column::draw_dialogue_text_row(game, frame, state, line, alpha,
                                                 content, y);
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

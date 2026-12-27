@@ -7,7 +7,7 @@
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/play_view.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The script window's add dialog: the library dropdown it picks one of the
 /// operator's own scripts from, and the state the room's answer leaves behind.
 /// The library is rebuilt on the frame the dialog opens, because the room's
@@ -48,6 +48,6 @@ class script_add_dialog {
                                  dialog_action action, bool ready,
                                  bool addable);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCRIPT_ADD_DIALOG_H

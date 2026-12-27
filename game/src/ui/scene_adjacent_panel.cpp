@@ -25,7 +25,7 @@
 #include "manotete/game/ui/scene_edit_form.h"
 #include "manotete/game/ui/screen.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::i18n::tr;
 using engine::ui::color;
@@ -75,9 +75,10 @@ std::vector<rect> drag_slot_boxes(const scene_state &view, const rect &area,
             return rect{
                 .x = area.x,
                 .y = rows_top + (static_cast<float>(slot) *
-                                 (adjacent_height + adjacent_gap)),
+                                 (scene_adjacent_panel::adjacent_height +
+                                  scene_adjacent_panel::adjacent_gap)),
                 .w = area.w,
-                .h = adjacent_height,
+                .h = scene_adjacent_panel::adjacent_height,
             };
         });
 
@@ -106,19 +107,17 @@ void scene_adjacent_panel::confirm_adjacent_dialog(core::game &game,
     game.editors_ui().close_adjacent_dialog(view);
 }
 
-void scene_adjacent_panel::draw_adjacent_faces(frame &frame,
-                                               const rect &name_box,
-                                               std::string_view name,
-                                               const rect &remove_box,
-                                               const adjacent_face &face) {
+void scene_adjacent_panel::draw_adjacent_faces(
+    frame &frame, const rect &name_box, std::string_view name,
+    const rect &remove_box, const scene_adjacent_panel::adjacent_face &face) {
     const corners radius =
         engine::ui::uniform_corners(engine::ui::theme::control_radius);
 
-    const color name_face = engine::ui::widget_detail::with_state(
+    const color name_face = engine::ui::with_state(
         engine::ui::theme::control, engine::ui::theme::control_hover,
         engine::ui::theme::control_press, face.name_hover, face.name_press);
 
-    const color name_line = engine::ui::widget_detail::with_state(
+    const color name_line = engine::ui::with_state(
         engine::ui::theme::border, engine::ui::theme::border_hover,
         engine::ui::theme::border_press, face.name_hover, face.name_press);
 
@@ -138,11 +137,11 @@ void scene_adjacent_panel::draw_adjacent_faces(frame &frame,
                                engine::ui::theme::body_size,
                                engine::ui::theme::body_text, text_align::Left);
 
-    const color remove_face = engine::ui::widget_detail::with_state(
+    const color remove_face = engine::ui::with_state(
         remove_idle, remove_hover_face, remove_press_face, face.remove_hover,
         face.remove_press);
 
-    const color line_color = engine::ui::widget_detail::with_state(
+    const color line_color = engine::ui::with_state(
         remove_press_face, remove_hover_face, remove_press_face,
         face.remove_hover, face.remove_press);
 
@@ -156,9 +155,10 @@ void scene_adjacent_panel::draw_adjacent_faces(frame &frame,
                           engine::ui::theme::on_danger, text_align::Center);
 }
 
-adjacent_row_result scene_adjacent_panel::draw_adjacent_row(
+scene_adjacent_panel::adjacent_row_result
+scene_adjacent_panel::draw_adjacent_row(
     frame &frame, const rect &row_box, std::string_view name, std::size_t index,
-    const adjacent_row_widths &widths) {
+    const scene_adjacent_panel::adjacent_row_widths &widths) {
     const float name_width = widths.name;
     const float remove_width = widths.remove;
 
@@ -180,7 +180,7 @@ adjacent_row_result scene_adjacent_panel::draw_adjacent_row(
 
     const widget_id remove_id = widget_key("adjacent-remove", index);
 
-    adjacent_row_result result;
+    scene_adjacent_panel::adjacent_row_result result;
 
     result.pressed = frame.pointer().buttons().pressed &&
                      frame.focus().pressed_id() == 0 && frame.hot(row_box) &&
@@ -201,13 +201,12 @@ adjacent_row_result scene_adjacent_panel::draw_adjacent_row(
     // ever tracks the box pressable gave it.
     widget_state &row_state = frame.state(widget_key("adjacent-row", index));
 
-    frame.approach(row_state.hover,
-                   engine::ui::glide{
-                       .target = row_hover ? 1.0F : 0.0F,
-                       .speed = engine::ui::widget_detail::hover_speed,
-                   });
+    frame.approach(row_state.hover, engine::ui::glide{
+                                        .target = row_hover ? 1.0F : 0.0F,
+                                        .speed = engine::ui::hover_speed,
+                                    });
 
-    const adjacent_face face{
+    const scene_adjacent_panel::adjacent_face face{
         .name_hover = row_state.hover,
         .name_press = name_state.press,
         .remove_hover = remove_state.hover,
@@ -303,12 +302,13 @@ void scene_adjacent_panel::commit_adjacent_changes(
     }
 }
 
-adjacent_panel_layout
+scene_adjacent_panel::adjacent_panel_layout
 scene_adjacent_panel::measure_panel(frame &frame, const rect &area, float top) {
-    adjacent_panel_layout layout;
+    scene_adjacent_panel::adjacent_panel_layout layout;
 
     layout.add_top =
-        top + section_height + std::max(section_after, adjacent_gap);
+        top + section_height +
+        std::max(section_after, scene_adjacent_panel::adjacent_gap);
 
     const text_style body_style = engine::ui::make_text_style(
         engine::ui::theme::body_size, engine::ui::theme::body_text);
@@ -322,7 +322,7 @@ scene_adjacent_panel::measure_panel(frame &frame, const rect &area, float top) {
         .x = area.x,
         .y = layout.add_top,
         .w = add_width,
-        .h = adjacent_height,
+        .h = scene_adjacent_panel::adjacent_height,
     };
 
     layout.remove_width = frame.surfaces().text().measure(
@@ -330,13 +330,17 @@ scene_adjacent_panel::measure_panel(frame &frame, const rect &area, float top) {
                           ((remove_padding + engine::ui::theme::stroke) * 2.0F);
 
     layout.name_width = area.w - layout.remove_width - remove_gap;
-    layout.rows_top = layout.add_top + adjacent_height + adjacent_gap;
+
+    layout.rows_top = layout.add_top + scene_adjacent_panel::adjacent_height +
+                      scene_adjacent_panel::adjacent_gap;
+
     return layout;
 }
 
 void scene_adjacent_panel::draw_add_controls(
     frame &frame, core::map_editor_state &editor, scene_state &view,
-    const data::map &map_data, const adjacent_panel_layout &layout) {
+    const data::map &map_data,
+    const scene_adjacent_panel::adjacent_panel_layout &layout) {
     engine::ui::button_style add_style;
     add_style.disabled = !scene_has_candidates(map_data, editor.scene_index);
 
@@ -348,11 +352,10 @@ void scene_adjacent_panel::draw_add_controls(
     }
 }
 
-std::optional<std::size_t>
-scene_adjacent_panel::draw_rows(frame &frame, scene_state &view,
-                                const data::map &map_data,
-                                const data::scene &item, const rect &area,
-                                const adjacent_panel_layout &layout) {
+std::optional<std::size_t> scene_adjacent_panel::draw_rows(
+    frame &frame, scene_state &view, const data::map &map_data,
+    const data::scene &item, const rect &area,
+    const scene_adjacent_panel::adjacent_panel_layout &layout) {
     std::optional<std::size_t> removed_index;
     const bool dragging = drag_list_active(view.adjacent);
     const std::size_t dragged = drag_list_dragged(view.adjacent);
@@ -361,10 +364,11 @@ scene_adjacent_panel::draw_rows(frame &frame, scene_state &view,
     const auto slot_box = [&](std::size_t slot) {
         return rect{
             .x = area.x,
-            .y = layout.rows_top +
-                 (static_cast<float>(slot) * (adjacent_height + adjacent_gap)),
+            .y = layout.rows_top + (static_cast<float>(slot) *
+                                    (scene_adjacent_panel::adjacent_height +
+                                     scene_adjacent_panel::adjacent_gap)),
             .w = area.w,
-            .h = adjacent_height,
+            .h = scene_adjacent_panel::adjacent_height,
         };
     };
 
@@ -386,9 +390,11 @@ scene_adjacent_panel::draw_rows(frame &frame, scene_state &view,
         const rect row_box =
             dragging ? view.adjacent.slots.at(index) : slot_box(index);
 
-        const adjacent_row_result result = draw_adjacent_row(
-            frame, row_box, adjacent_name(map_data, item.adjacent.at(index)),
-            index, {.name = layout.name_width, .remove = layout.remove_width});
+        const scene_adjacent_panel::adjacent_row_result result =
+            draw_adjacent_row(
+                frame, row_box,
+                adjacent_name(map_data, item.adjacent.at(index)), index,
+                {.name = layout.name_width, .remove = layout.remove_width});
 
         if (frame.pointer().touch().long_pressed &&
             !drag_list_active(view.adjacent) &&
@@ -431,15 +437,15 @@ void scene_adjacent_panel::draw_empty(frame &frame, const rect &area,
         empty_style);
 }
 
-void scene_adjacent_panel::draw_held_row(frame &frame, scene_state &view,
-                                         const data::map &map_data,
-                                         const data::scene &item,
-                                         const rect &area,
-                                         const adjacent_panel_layout &layout) {
+void scene_adjacent_panel::draw_held_row(
+    frame &frame, scene_state &view, const data::map &map_data,
+    const data::scene &item, const rect &area,
+    const scene_adjacent_panel::adjacent_panel_layout &layout) {
     const std::size_t dragged = drag_list_dragged(view.adjacent);
 
     const rect held_row =
-        drag_list_box(view.adjacent, {.x = area.w, .y = adjacent_height},
+        drag_list_box(view.adjacent,
+                      {.x = area.w, .y = scene_adjacent_panel::adjacent_height},
                       frame.pointer().mouse());
 
     const rect held_name{
@@ -463,4 +469,4 @@ void scene_adjacent_panel::draw_held_row(frame &frame, scene_state &view,
                 frame, held_name, held_label, held_remove, {});
         });
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

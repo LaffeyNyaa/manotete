@@ -20,7 +20,7 @@
 #include "manotete/game/script/package_parts.h"
 #include "manotete/game/script/room_snapshot.h"
 
-namespace manotete::game::script::detail {
+namespace manotete::game::script {
 namespace {
 namespace archive = engine::platform::archive;
 namespace file = engine::platform::file;
@@ -105,7 +105,7 @@ snapshot_packer::plan_files(const data::script_document &script,
     return files;
 }
 
-bool snapshot_packer::failed(const snapshot_writer &writer) {
+bool snapshot_packer::failed(const snapshot_packer::snapshot_writer &writer) {
     return writer.result.status != room_snapshot_status::Ok;
 }
 
@@ -132,14 +132,15 @@ void snapshot_packer::plan_file(
     files.push_back({.rel = key, .required = required});
 }
 
-void snapshot_packer::fail(snapshot_writer &writer, room_snapshot_status status,
-                           std::string detail) {
+void snapshot_packer::fail(snapshot_packer::snapshot_writer &writer,
+                           room_snapshot_status status, std::string detail) {
     if (!failed(writer)) {
         writer.result = {.status = status, .detail = std::move(detail)};
     }
 }
 
-bool snapshot_packer::add_entry(snapshot_writer &writer, std::string name,
+bool snapshot_packer::add_entry(snapshot_packer::snapshot_writer &writer,
+                                std::string name,
                                 std::vector<std::uint8_t> bytes, bool required,
                                 std::string_view rel) {
     if (writer.names.contains(name)) {
@@ -187,8 +188,9 @@ bool snapshot_packer::add_entry(snapshot_writer &writer, std::string name,
     return true;
 }
 
-bool snapshot_packer::add_json(snapshot_writer &writer, std::string name,
-                               const json &document, std::string_view rel) {
+bool snapshot_packer::add_json(snapshot_packer::snapshot_writer &writer,
+                               std::string name, const json &document,
+                               std::string_view rel) {
     const std::string text = document.dump(4);
 
     return add_entry(writer, std::move(name),
@@ -252,8 +254,9 @@ void snapshot_packer::plan_character_files(
 }
 
 bool snapshot_packer::add_snapshot_documents(
-    snapshot_writer &writer, const data::script_document &script,
-    const data::map *bound_map, std::span<const data::character> characters) {
+    snapshot_packer::snapshot_writer &writer,
+    const data::script_document &script, const data::map *bound_map,
+    std::span<const data::character> characters) {
     const json manifest = json{{"version", 1}, {"script_id", script.id}};
 
     if (!add_json(writer, std::string(room_snapshot_manifest), manifest,
@@ -292,9 +295,9 @@ bool snapshot_packer::add_snapshot_documents(
     return true;
 }
 
-void snapshot_packer::add_snapshot_file(snapshot_writer &writer,
-                                        const room_snapshot_source &source,
-                                        const room_snapshot_file &item) {
+void snapshot_packer::add_snapshot_file(
+    snapshot_packer::snapshot_writer &writer,
+    const room_snapshot_source &source, const room_snapshot_file &item) {
     if (item.rel.empty() || writer.names.contains("data/" + item.rel)) {
         return;
     }
@@ -350,7 +353,7 @@ void snapshot_packer::add_snapshot_file(snapshot_writer &writer,
 }
 
 room_snapshot_result
-snapshot_packer::write_archive(const snapshot_writer &writer,
+snapshot_packer::write_archive(const snapshot_packer::snapshot_writer &writer,
                                const std::string &output_path) {
     try {
         if (!archive::archive_io::write(output_path, writer.entries)) {
@@ -384,4 +387,4 @@ snapshot_packer::write_archive(const snapshot_writer &writer,
 
     return {.status = room_snapshot_status::Ok, .detail = {}};
 }
-} // namespace manotete::game::script::detail
+} // namespace manotete::game::script

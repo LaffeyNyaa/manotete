@@ -13,7 +13,7 @@
 #include "manotete/game/assets/online_voice.h"
 #include "manotete/game/assets/voice_stages.h"
 
-namespace manotete::game::assets::voice_detail {
+namespace manotete::game::assets {
 void voice_pipeline::record_failure(voice_runtime &runtime,
                                     const std::string &path,
                                     const std::string &reason) {
@@ -122,4 +122,4 @@ void voice_pipeline::run_request(voice_runtime &runtime,
 
     voice_stages::push_chunk(runtime, request, loudness, sample_rate, {}, true);
 }
-} // namespace manotete::game::assets::voice_detail
+} // namespace manotete::game::assets

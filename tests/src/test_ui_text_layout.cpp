@@ -8,10 +8,10 @@
 #include "manotete/tests/test_text_layout.h"
 
 namespace {
-using manotete::engine::ui::text_detail::text_layout;
-using manotete::engine::ui::text_detail::text_offset_at;
-using manotete::engine::ui::text_detail::text_row_at;
-using manotete::engine::ui::text_detail::text_row_position;
+using manotete::engine::ui::text_layout;
+using manotete::engine::ui::text_offset_at;
+using manotete::engine::ui::text_row_at;
+using manotete::engine::ui::text_row_position;
 using manotete::tests::make_layout;
 
 void check_row(const text_layout &layout, std::string_view text,

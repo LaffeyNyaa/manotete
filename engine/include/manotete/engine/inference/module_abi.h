@@ -11,7 +11,7 @@
 
 #include "manotete/inference/api.h"
 
-namespace manotete::engine::inference::detail {
+namespace manotete::engine::inference {
 #ifdef _WIN32
 
 /// File name of the shared inference library, resolved next to the
@@ -82,17 +82,18 @@ class module_abi {
     /// file is missing. The relative part is a view because every caller passes
     /// a constant that outlives the call.
     static std::string locate(std::string_view relative);
+
+    /// The module's diagnostic records, forwarded into the engine's log.
+    static void log_trampoline(void *userdata, manotete_log_level level,
+                               manotete_log_stage stage, std::int64_t first,
+                               std::int64_t second, std::int64_t third,
+                               const char *text);
+
+    /// The cancellation callback the module runs; `userdata` is the function
+    /// handed over through `cancel_userdata`.
+    /// @throws std::bad_alloc when a container or string grows.
+    static bool cancel_trampoline(void *userdata);
 };
-
-/// The module's diagnostic records, forwarded into the engine's log.
-void log_trampoline(void *userdata, manotete_log_level level,
-                    manotete_log_stage stage, std::int64_t first,
-                    std::int64_t second, std::int64_t third, const char *text);
-
-/// The cancellation callback the module runs; `userdata` is the function handed
-/// over through `cancel_userdata`.
-/// @throws std::bad_alloc when a container or string grows.
-bool cancel_trampoline(void *userdata);
-} // namespace manotete::engine::inference::detail
+} // namespace manotete::engine::inference
 
 #endif // MANOTETE_ENGINE_INFERENCE_MODULE_ABI_H

@@ -13,7 +13,7 @@
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/play/presentation.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 [[nodiscard]] bool bot_character_parser::parse(bot_character_data &parsed,
                                                std::string_view text) {
     const std::optional<character_json> source = parse_character_json(text);
@@ -108,4 +108,4 @@ namespace manotete::game::net::detail {
 
     return true;
 }
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net

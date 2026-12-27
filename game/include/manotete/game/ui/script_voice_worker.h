@@ -8,7 +8,7 @@
 
 #include "manotete/game/ui/script_voice_job.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// One voice job's backend stage: it opens or reuses the batch's translation
 /// session, translates the line, clones the online voice, streams the speech
 /// back and encodes the OGG. Kept apart from the batch bookkeeping so the
@@ -75,6 +75,6 @@ class script_voice_worker {
                                   std::vector<std::int16_t> &pcm,
                                   int &sample_rate);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCRIPT_VOICE_WORKER_H

@@ -9,14 +9,14 @@
 
 #include "manotete/game/net/lobby.h"
 #include "manotete/game/net/server_browser.h"
-#include "manotete/game/ui/lobby_list_internal_types.h"
+#include "manotete/game/ui/server_list_types.h"
 
 namespace manotete::game::core {
 class game;
 struct lobby_server;
 } // namespace manotete::game::core
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The list rows carry the same few texts every frame, so the formatting runs
 /// only when the probe, the stored entry or the language moved, and the sort
 /// order is re-asked only when a probe that could change it did.
@@ -86,6 +86,6 @@ class server_rows {
     std::vector<row> rows;
     std::vector<std::size_t> sort_order;
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SERVER_ROWS_H

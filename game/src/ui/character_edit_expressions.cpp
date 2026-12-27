@@ -24,7 +24,6 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
 #include "manotete/game/ui/cards.h"
-#include "manotete/game/ui/character_edit_expressions_internal_types.h"
 #include "manotete/game/ui/character_edit_expressions_modal.h"
 #include "manotete/game/ui/character_edit_layout.h"
 #include "manotete/game/ui/dialog_window.h"
@@ -37,7 +36,6 @@
 
 namespace manotete::game::ui {
 namespace {
-using detail::character_edit_expressions_modal;
 using engine::ui::color;
 using engine::ui::frame;
 using engine::ui::rect;
@@ -51,7 +49,7 @@ void ui::editor_host::draw_expression_modal(frame &frame, float opacity,
     core::game &game = owner();
     core::character_editor_state &editor = game.character_editor();
 
-    const expression_modal_layout metrics =
+    const character_edit_expressions_modal::expression_modal_layout metrics =
         character_edit_expressions_modal::measure(frame,
                                                   editor.message.at(0) != '\0');
 
@@ -60,7 +58,7 @@ void ui::editor_host::draw_expression_modal(frame &frame, float opacity,
     const dialog_window shell(
         frame,
         {
-            .width = expression_panel_width,
+            .width = character_edit_expressions_modal::expression_panel_width,
             .height = metrics.list.height,
             .margin = page_padding_y,
         },
@@ -82,8 +80,8 @@ void ui::editor_host::draw_expression_modal(frame &frame, float opacity,
     const float offset = frame.scrolling().scroll_area(
         widget_key("expression-scroll"), view, metrics.list.list_height);
 
-    const float track_width = engine::ui::widget_detail::scroll_content_width(
-        view, metrics.list.list_height);
+    const float track_width =
+        engine::ui::scroll_content_width(view, metrics.list.list_height);
 
     const float row_top = content.y + 8.0F - offset;
 
@@ -95,7 +93,7 @@ void ui::editor_host::draw_expression_modal(frame &frame, float opacity,
         .x = content.x,
         .y = row_top + engine::ui::row_height + body_gap,
         .w = track_width,
-        .h = expression_preview_height,
+        .h = character_edit_expressions_modal::expression_preview_height,
     };
 
     character_edit_expressions_modal::draw_controls(

@@ -10,12 +10,9 @@
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/play/room.h"
-#include "manotete/game/play/room_history_internal.h"
 #include "manotete/game/play/room_history_panel.h"
 
 namespace manotete::game::play {
-using detail::room_history_panel;
-
 namespace {
 /// How much utterance text one room entry may hold. A wire field carries less,
 /// so the bound only ever bites text that arrives from a recording or a script

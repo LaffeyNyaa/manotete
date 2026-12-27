@@ -28,7 +28,6 @@
 #include "manotete/game/play/rules.h"
 #include "manotete/game/ui/card_surface.h"
 #include "manotete/game/ui/form.h"
-#include "manotete/game/ui/play_panels_internal_types.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
@@ -38,6 +37,44 @@ namespace manotete::game::ui {
 namespace {
 using engine::ui::text_align;
 using engine::ui::text_style;
+
+/// One fade-driven overlay of the play screen: the fade that carries its
+/// opacity and the flag that keeps it open, so the frame pass sets one target
+/// and advances one fade per row instead of repeating each pair.
+struct overlay_entry {
+    fade *value;
+    const bool *open;
+};
+
+/// A play panel drawn through `draw_panel`; the rows keep the order the panels
+/// stack in, which decides which one covers the others.
+struct panel_entry {
+    const fade *value;
+    bool *open;
+    std::string_view title;
+    panel_body body;
+};
+
+/// A play modal queued into `frame.popups` while it fades; the flag is copied
+/// as the frame queues it, so a modal opened by a panel that closes on the same
+/// frame still draws with that frame's interactivity.
+struct modal_entry {
+    const fade *value;
+    const bool *open;
+    void (play_view::*draw)(core::game &, frame &, bool);
+};
+
+/// One scrolling region of the play screen, the fade that carries it and the
+/// flag that keeps it open. The offset lives in the engine's widget state keyed
+/// by id, so a window that closed keeps the position its list was at and opens
+/// again somewhere in the middle of content whose order may no longer mean
+/// anything.
+struct scroll_region {
+    const fade *value;
+    const bool *open;
+    engine::ui::widget_id id;
+};
+
 constexpr float character_column_width = 160.0F;
 constexpr float character_column_margin = 12.0F;
 constexpr float character_row_margin = 16.0F;
@@ -219,7 +256,7 @@ void play_view::draw_characters(core::game &game, frame &frame, float opacity) {
     const float widest_height = pitch_y * static_cast<float>(widest_rows);
 
     const float grid_width =
-        engine::ui::widget_detail::scroll_content_width(body, widest_height);
+        engine::ui::scroll_content_width(body, widest_height);
 
     const int columns = character_columns(grid_width);
     const int row_count = (static_cast<int>(count) + columns - 1) / columns;

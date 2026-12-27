@@ -10,7 +10,7 @@
 
 #include "manotete/engine/core/bytes.h"
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 namespace {
 /// A layout count measured in texels: a hostile negative reads as nothing,
 /// because the unsigned cast would otherwise turn it into an enormous size.
@@ -123,4 +123,4 @@ void convert_rgba_to_yuv420(const core::byte_span destination,
         throw std::bad_alloc{};
     }
 }
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video

@@ -17,13 +17,10 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/core/byte_cast.h"
 #include "manotete/game/play/voice_rules.h"
-#include "manotete/game/video/export_audio_internal_types.h"
 #include "manotete/game/video/soundtrack_mixer.h"
 #include "manotete/game/video/timeline.h"
 
 namespace manotete::game::video {
-using detail::soundtrack_mixer;
-
 namespace {
 constexpr std::size_t export_block_frames = 4800U;
 constexpr float export_pcm_scale = 32767.0F;

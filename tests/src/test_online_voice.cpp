@@ -15,12 +15,16 @@
 #include "manotete/engine/platform/env.h"
 #include "manotete/game/assets/online_voice.h"
 #include "manotete/tests/scoped_env.h"
-#include "manotete/tests/test_online_voice_internal_types.h"
 
 namespace {
-using manotete::tests::scoped_env;
-using namespace manotete::tests::detail;
+/// One little-endian integer field of the wav header: where it starts and how
+/// wide it is. Bundled so an offset cannot land in the width slot.
+struct uint_field {
+    std::size_t offset = 0;
+    int width = 0;
+};
 
+using manotete::tests::scoped_env;
 namespace online = manotete::engine::online;
 using manotete::engine::platform::env;
 using manotete::game::assets::encode_wav_pcm16;

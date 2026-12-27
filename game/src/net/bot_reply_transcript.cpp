@@ -12,7 +12,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/net/server_bot_ops.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 void bot_reply_transcript::record_usage(
     server_bot &bot, const engine::online::chat_usage &usage) {
     bot.context_tokens =
@@ -96,4 +96,4 @@ void bot_reply_transcript::note_compression_failure(server_bot &bot) {
     engine::core::log_warning(engine::i18n::key::logBotsContextDiscarded,
                               bot.character_name);
 }
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net

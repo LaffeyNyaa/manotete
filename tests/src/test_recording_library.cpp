@@ -16,12 +16,16 @@
 #include "manotete/game/recording/recorder.h"
 #include "manotete/tests/test_i18n.h"
 #include "manotete/tests/test_recording.h"
-#include "manotete/tests/test_recording_library_internal_types.h"
 #include "manotete/tests/test_temp_dir.h"
 #include "manotete/tests/test_wait.h"
 
 namespace {
-using namespace manotete::tests::detail;
+/// Where a fixture recording sits on the timeline. Bundled so a start can never
+/// land in the duration slot.
+struct span_ms {
+    std::int64_t start_ms = 0;
+    std::uint64_t duration_ms = 0;
+};
 
 namespace recording = manotete::game::recording;
 namespace file = manotete::engine::platform::file;

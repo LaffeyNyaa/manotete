@@ -18,7 +18,7 @@
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::core::anim;
 using engine::gpu::texture_id;
@@ -47,11 +47,11 @@ const data::expression *find_expression(const data::character &character,
 
 /// An actor with no character, or one whose character has no expressions,
 /// contributes no target, so its sprite fades out.
-std::vector<script_edit::stage_draw_target>
+std::vector<script_stage_actor_sync::stage_draw_target>
 script_stage_actor_sync::collect_stage_targets(core::game &game,
                                                script_state &state,
                                                const data::script_line *line) {
-    std::vector<script_edit::stage_draw_target> targets;
+    std::vector<script_stage_actor_sync::stage_draw_target> targets;
 
     if (line == nullptr) {
         return targets;
@@ -77,7 +77,7 @@ script_stage_actor_sync::collect_stage_targets(core::game &game,
             continue;
         }
 
-        script_edit::stage_draw_target target;
+        script_stage_actor_sync::stage_draw_target target;
         target.character_id = actor.character_id;
         target.slot = index;
         target.humanoid = !expression->non_humanoid;
@@ -109,7 +109,8 @@ script_stage_actor_sync::collect_stage_targets(core::game &game,
         }
 
         auto found = std::ranges::find_if(
-            targets, [&target](const script_edit::stage_draw_target &item) {
+            targets,
+            [&target](const script_stage_actor_sync::stage_draw_target &item) {
                 return item.slot == target.slot;
             });
 
@@ -127,8 +128,8 @@ script_stage_actor_sync::collect_stage_targets(core::game &game,
 /// newcomer starts transparent on its target.
 void script_stage_actor_sync::reconcile_stage_actors(
     std::vector<script_stage_actor> &actors,
-    const std::vector<script_edit::stage_draw_target> &targets) {
-    for (const script_edit::stage_draw_target &target : targets) {
+    const std::vector<script_stage_actor_sync::stage_draw_target> &targets) {
+    for (const script_stage_actor_sync::stage_draw_target &target : targets) {
         auto found = std::ranges::find_if(
             actors, [&target](const script_stage_actor &item) {
                 return item.slot == target.slot;
@@ -187,7 +188,8 @@ void script_stage_actor_sync::reconcile_stage_actors(
 
     for (script_stage_actor &actor : actors) {
         const bool present = std::ranges::any_of(
-            targets, [&actor](const script_edit::stage_draw_target &item) {
+            targets,
+            [&actor](const script_stage_actor_sync::stage_draw_target &item) {
                 return item.slot == actor.slot;
             });
 
@@ -233,4 +235,4 @@ void script_stage_actor_sync::advance_stage_actors(
                actor.alpha <= play::stage_motion::sprite_minimum_opacity;
     });
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

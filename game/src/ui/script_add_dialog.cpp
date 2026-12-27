@@ -12,7 +12,7 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/ui/play_script_panel.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::frame;
 using engine::ui::rect;
@@ -118,4 +118,4 @@ void script_add_dialog::apply_add_result(frame &frame, play_view &state,
         state.script_refresh_delay() = 0.0F;
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

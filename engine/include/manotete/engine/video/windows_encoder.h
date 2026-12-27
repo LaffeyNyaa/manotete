@@ -10,7 +10,7 @@
 
 #include "manotete/engine/video/encoder_base.h"
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 /// Media Foundation MP4 writer using the shared encoder lifecycle.
 class windows_encoder final : public encoder_base {
   public:
@@ -35,6 +35,6 @@ class windows_encoder final : public encoder_base {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video
 
 #endif // MANOTETE_ENGINE_VIDEO_WINDOWS_ENCODER_H

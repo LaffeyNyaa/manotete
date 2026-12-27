@@ -29,7 +29,6 @@
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/script_file_collector.h"
 #include "manotete/game/net/server.h"
-#include "manotete/game/net/server_internal.h"
 
 namespace manotete::game::net {
 const data::script_document *
@@ -85,9 +84,8 @@ bool server_state::script_add(std::string_view name) {
         return false;
     }
 
-    std::vector<script_publish_file> files =
-        detail::script_file_collector::collect(*owner()->context().game->data(),
-                                               *script);
+    std::vector<script_publish_file> files = script_file_collector::collect(
+        *owner()->context().game->data(), *script);
 
     if (files.empty()) {
         return false;

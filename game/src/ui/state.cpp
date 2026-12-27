@@ -5,6 +5,10 @@
 #include "manotete/game/ui/fade.h"
 
 namespace manotete::game::ui {
+bool preview_black::blocking() const {
+    return phase != preview_black_phase::None;
+}
+
 error_admission admit_error(bool visible, bool fading, std::size_t queued) {
     if (visible) {
         return error_admission::Drop;

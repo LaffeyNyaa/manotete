@@ -6,9 +6,7 @@
 
 namespace manotete::engine::ui {
 class draw_list;
-}
 
-namespace manotete::engine::ui::widget_detail {
 inline constexpr float scrollbar_width = 10.0F;
 inline constexpr float scrollbar_bar = 4.0F;
 inline constexpr float scrollbar_minimum = 24.0F;
@@ -71,6 +69,6 @@ class scrollbar_painter {
     static void paint_scrollbar(draw_list &draw, const scroll_metrics &metrics,
                                 const scrollbar_paint &paint);
 };
-} // namespace manotete::engine::ui::widget_detail
+} // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_SCROLL_METRICS_H

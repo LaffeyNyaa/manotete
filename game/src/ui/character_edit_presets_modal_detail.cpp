@@ -11,8 +11,7 @@
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
-#include "manotete/game/ui/character_edit_presets_modal_detail_internal_types.h"
-#include "manotete/game/ui/character_edit_presets_modal_internal.h"
+#include "manotete/game/ui/character_edit_presets_modal_helpers.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/preset_voice_row.h"
@@ -21,7 +20,6 @@
 
 namespace manotete::game::ui {
 namespace {
-using detail::preset_voice_row;
 using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::widget_key;
@@ -65,7 +63,7 @@ void ui::editor_host::draw_preset_detail(frame &frame, data::character &entry,
 
     const row_boxes voice_probe = split_row(pane, 0.0F, {label_share});
 
-    const preset_voice_boxes probe =
+    const preset_voice_row::preset_voice_boxes probe =
         preset_voice_row::measure_boxes(frame, voice_probe.control, 0.0F);
 
     const float voice_top = body_bottom - probe.block_height;
@@ -92,7 +90,7 @@ void ui::editor_host::draw_preset_detail(frame &frame, data::character &entry,
 
     screen_helpers::field_label(frame, voice_row.label, voice_caption, alpha);
 
-    const preset_voice_boxes boxes =
+    const preset_voice_row::preset_voice_boxes boxes =
         preset_voice_row::measure_boxes(frame, voice_row.control, voice_top);
 
     preset_voice_row::draw_display(frame, boxes.display, item.voice, alpha);

@@ -23,10 +23,40 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/media/image.h"
-#include "manotete/game/assets/cache_internal_types.h"
 
 namespace manotete::game::assets {
 namespace {
+/// One cached path's upload state: the texture in view, and how often it may
+/// still be retried after a failed decode.
+struct asset_entry {
+    engine::gpu::texture_id texture = engine::gpu::texture_none;
+    std::uint8_t attempts = 0;
+    bool queued = false;
+    std::uint64_t retry_ticks = 0;
+    std::uint32_t serial = 0;
+};
+
+/// Hashes the entry key without copying it, so lookups take the view a caller
+/// already holds.
+struct path_hash {
+    using is_transparent = void;
+
+    std::size_t operator()(std::string_view path) const {
+        return std::hash<std::string_view>{}(path);
+    }
+};
+
+/// One decode handed to the worker pool: the path, the serial it was queued
+/// under and the decoded image the worker fills in.
+struct asset_job {
+    std::string path;
+    std::uint32_t serial = 0;
+    engine::media::image image;
+    bool ok = false;
+};
+
+using asset_job_ptr = std::shared_ptr<asset_job>;
+
 constexpr int worker_count = 3;
 constexpr std::size_t in_flight = 4;
 constexpr std::uint32_t uploads_per_frame = 4;
@@ -38,10 +68,6 @@ bool queued_matches(const asset_entry *entry, const asset_job &job) {
     return entry != nullptr && entry->queued && entry->serial == job.serial;
 }
 } // namespace
-
-std::size_t path_hash::operator()(std::string_view path) const {
-    return std::hash<std::string_view>{}(path);
-}
 
 struct cache::impl {
     engine::gpu::renderer *gpu = nullptr;

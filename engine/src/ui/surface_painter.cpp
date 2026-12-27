@@ -12,8 +12,6 @@
 #include "manotete/engine/ui/widget_common.h"
 
 namespace manotete::engine::ui {
-using namespace widget_detail;
-
 namespace {
 float approach_value(float value, float target, float step) {
     if (value == target) {
@@ -75,7 +73,7 @@ void surface_painter::label_centered(const rect &box, std::string_view text,
 }
 
 void surface_painter::progress_bar(const rect &box, float fraction) {
-    widget_detail::progress_bar_style style;
+    progress_bar_style style;
     style.radius = uniform_corners(box.h * 0.5F);
     style.track = theme::selected;
     style.border = theme::border;
@@ -95,9 +93,9 @@ void surface_painter::modal_backdrop(float opacity) {
 
 void surface_painter::draw_scrollbar(widget_state &state,
                                      const scroll_metrics &metrics,
-                                     const widget_detail::scrollbar_view &view,
-                                     bool hot, bool dragging) {
-    const float step = impl_->metrics->dt() * widget_detail::hover_speed;
+                                     const scrollbar_view &view, bool hot,
+                                     bool dragging) {
+    const float step = impl_->metrics->dt() * hover_speed;
 
     state.bar_hover = approach_value(state.bar_hover, hot ? 1.0F : 0.0F, step);
 
@@ -108,15 +106,15 @@ void surface_painter::draw_scrollbar(widget_state &state,
 }
 
 void surface_painter::paint_scrollbar(const scroll_metrics &metrics,
-                                      const widget_detail::scrollbar_view &view,
-                                      float hover, float drag) {
-    widget_detail::scrollbar_painter::paint_scrollbar(*impl_->draw, metrics,
-                                                      {
-                                                          .offset = view.offset,
-                                                          .alpha = view.alpha,
-                                                          .hover = hover,
-                                                          .drag = drag,
-                                                      });
+                                      const scrollbar_view &view, float hover,
+                                      float drag) {
+    scrollbar_painter::paint_scrollbar(*impl_->draw, metrics,
+                                       {
+                                           .offset = view.offset,
+                                           .alpha = view.alpha,
+                                           .hover = hover,
+                                           .drag = drag,
+                                       });
 }
 
 void surface_painter::draw_caret(const rect &caret_box, float blink,

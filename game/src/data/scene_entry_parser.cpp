@@ -7,14 +7,15 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/data/json_fields.h"
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 namespace {
 using json = nlohmann::ordered_json;
 using fields = json_field_reader;
 } // namespace
 
-void scene_entry_parser::parse(const json &item, map &map_data,
-                               std::vector<adjacency_edge> &edges) {
+void scene_entry_parser::parse(
+    const json &item, map &map_data,
+    std::vector<scene_entry_parser::adjacency_edge> &edges) {
     const auto scene_name = item.find("name");
 
     const int scene_index = map_data.scene_add(
@@ -71,4 +72,4 @@ void scene_entry_parser::parse(const json &item, map &map_data,
         });
     }
 }
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data

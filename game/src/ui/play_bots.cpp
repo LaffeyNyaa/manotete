@@ -87,7 +87,7 @@ void play_view::draw_bots_list(frame &frame, net::session &session_data,
     // The bar's band comes off the rows only while the list scrolls: a room
     // with a few bots keeps every dp of the name for its status label.
     const float row_width =
-        engine::ui::widget_detail::scroll_content_width(inner, list_content);
+        engine::ui::scroll_content_width(inner, list_content);
 
     const widget_id list_scroll = widget_key("play-bots-list-scroll");
 
@@ -258,7 +258,7 @@ void play_view::draw_bots_footer(frame &frame, const net::bot_info *bot,
         return;
     }
 
-    const std::string &stats = detail::bots_stats_caption::instance().text(
+    const std::string &stats = bots_stats_caption::instance().text(
         bot->context_tokens, bot->cache_permille);
 
     text_style stats_style = engine::ui::make_text_style(

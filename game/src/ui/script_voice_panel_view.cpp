@@ -35,7 +35,7 @@
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::row_height;
@@ -56,31 +56,31 @@ bool tone_supported(const core::game &game) {
 }
 } // namespace
 
-script_edit::voice_bands
+script_voice_panel_view::voice_bands
 script_voice_panel_view::bands(const core::game &game) {
     return {
         .header = script_edit::section_margin_top +
                   script_edit::section_line_height +
                   script_edit::section_margin_bottom,
-        .online = script_edit::online_row_height * 2.0F,
-        .language = script_edit::language_band_height,
-        .tone = tone_supported(game)
-                    ? engine::ui::row_height + script_edit::tone_row_gap
-                    : 0.0F,
-        .buttons =
-            script_edit::voice_button_step * script_edit::voice_button_rows,
+        .online = script_voice_panel_view::online_row_height * 2.0F,
+        .language = script_voice_panel_view::language_band_height,
+        .tone = tone_supported(game) ? engine::ui::row_height +
+                                           script_voice_panel_view::tone_row_gap
+                                     : 0.0F,
+        .buttons = script_voice_panel_view::voice_button_step *
+                   script_voice_panel_view::voice_button_rows,
         .actions = script_edit::voice_actions_height(),
     };
 }
 
 float script_voice_panel_view::content_height(
-    const script_edit::voice_bands &bands) {
+    const script_voice_panel_view::voice_bands &bands) {
     return (script_edit::panel_padding_y * 2.0F) + bands.header + bands.online +
            bands.language + bands.tone + bands.buttons + bands.actions;
 }
 
-script_edit::online_row_fit script_voice_panel_view::fit_online_row(
-    frame &frame, const script_edit::online_row_inputs &inputs) {
+script_voice_panel_view::online_row_fit script_voice_panel_view::fit_online_row(
+    frame &frame, const script_voice_panel_view::online_row_inputs &inputs) {
     const std::string_view label = inputs.label;
     const std::string_view caption = inputs.caption;
     const float width = inputs.width;
@@ -90,17 +90,18 @@ script_edit::online_row_fit script_voice_panel_view::fit_online_row(
         const int caption_size = std::max(11, size - 2);
 
         const float label_width = frame.surfaces().text().measure(
-            label, engine::ui::make_text_style(
-                       size, engine::ui::theme::body_text.scaled_alpha(alpha),
-                       text_align::Right, script_edit::online_check_size));
+            label,
+            engine::ui::make_text_style(
+                size, engine::ui::theme::body_text.scaled_alpha(alpha),
+                text_align::Right, script_voice_panel_view::online_check_size));
 
         const float caption_width = frame.surfaces().text().measure(
             caption,
             engine::ui::make_text_style(
                 caption_size, engine::ui::theme::secondary.scaled_alpha(alpha),
-                text_align::Left, script_edit::online_check_size));
+                text_align::Left, script_voice_panel_view::online_check_size));
 
-        if (script_edit::online_check_size + 16.0F + label_width +
+        if (script_voice_panel_view::online_check_size + 16.0F + label_width +
                 caption_width <=
             width) {
             return {
@@ -112,24 +113,24 @@ script_edit::online_row_fit script_voice_panel_view::fit_online_row(
         }
     }
 
-    script_edit::online_row_fit fit;
+    script_voice_panel_view::online_row_fit fit;
 
     fit.label_width = frame.surfaces().text().measure(
         label,
         engine::ui::make_text_style(
             fit.label_size, engine::ui::theme::body_text.scaled_alpha(alpha),
-            text_align::Right, script_edit::online_check_size));
+            text_align::Right, script_voice_panel_view::online_check_size));
 
     fit.caption_width = frame.surfaces().text().measure(
         caption,
         engine::ui::make_text_style(
             fit.caption_size, engine::ui::theme::secondary.scaled_alpha(alpha),
-            text_align::Left, script_edit::online_check_size));
+            text_align::Left, script_voice_panel_view::online_check_size));
 
     return fit;
 }
 
-script_edit::button_fit
+script_voice_panel_view::button_fit
 script_voice_panel_view::fit_config_button(frame &frame, std::string_view label,
                                            float width) {
     for (int size = 16; size > 11; --size) {
@@ -151,15 +152,16 @@ script_voice_panel_view::fit_config_button(frame &frame, std::string_view label,
 void script_voice_panel_view::draw_online_row(
     frame &frame, core::game &game, float alpha, online_api_state &online,
     const rect &content, float top, online_config_dialog dialog,
-    std::string_view label, const script_edit::online_row_ids &ids,
-    const script_edit::button_fit &config, std::string_view config_label) {
+    std::string_view label, const script_voice_panel_view::online_row_ids &ids,
+    const script_voice_panel_view::button_fit &config,
+    std::string_view config_label) {
     const widget_id check_id = ids.check;
     const widget_id config_id = ids.config;
 
     const std::string_view caption =
         engine::i18n::tr(engine::i18n::key::scriptVoiceOnline);
 
-    const script_edit::online_row_fit fit =
+    const script_voice_panel_view::online_row_fit fit =
         script_voice_panel_view::fit_online_row(frame, {
                                                            .label = label,
                                                            .caption = caption,
@@ -170,8 +172,8 @@ void script_voice_panel_view::draw_online_row(
     const rect check_box{
         .x = content.x,
         .y = top,
-        .w = script_edit::online_check_size,
-        .h = script_edit::online_check_size,
+        .w = script_voice_panel_view::online_check_size,
+        .h = script_voice_panel_view::online_check_size,
     };
 
     const bool checked = online_api_dialog::online_checked(game, dialog);
@@ -188,11 +190,11 @@ void script_voice_panel_view::draw_online_row(
             .x = check_box.right() + 8.0F,
             .y = top,
             .w = fit.caption_width,
-            .h = script_edit::online_check_size,
+            .h = script_voice_panel_view::online_check_size,
         },
         engine::ui::make_text_style(
             fit.caption_size, engine::ui::theme::secondary.scaled_alpha(alpha),
-            text_align::Left, script_edit::online_check_size));
+            text_align::Left, script_voice_panel_view::online_check_size));
 
     frame.surfaces().text().draw(
         frame.surfaces().draw(), label,
@@ -200,15 +202,15 @@ void script_voice_panel_view::draw_online_row(
             .x = content.right() - fit.label_width,
             .y = top,
             .w = fit.label_width,
-            .h = script_edit::online_check_size,
+            .h = script_voice_panel_view::online_check_size,
         },
         engine::ui::make_text_style(
             fit.label_size, engine::ui::theme::body_text.scaled_alpha(alpha),
-            text_align::Right, script_edit::online_check_size));
+            text_align::Right, script_voice_panel_view::online_check_size));
 
     const rect config_box{
         .x = content.right() - config.width,
-        .y = top + script_edit::online_check_size + 6.0F,
+        .y = top + script_voice_panel_view::online_check_size + 6.0F,
         .w = config.width,
         .h = row_height,
     };
@@ -226,7 +228,7 @@ void script_voice_panel_view::draw_online_rows(frame &frame, core::game &game,
     const std::string_view config_label =
         engine::i18n::tr(engine::i18n::key::roomConfigureOnlineApi);
 
-    const script_edit::button_fit config =
+    const script_voice_panel_view::button_fit config =
         script_voice_panel_view::fit_config_button(frame, config_label,
                                                    content.w);
 
@@ -242,7 +244,8 @@ void script_voice_panel_view::draw_online_rows(frame &frame, core::game &game,
 
     script_voice_panel_view::draw_online_row(
         frame, game, alpha, state.online_api, content,
-        top + script_edit::online_row_height, online_config_dialog::Tts,
+        top + script_voice_panel_view::online_row_height,
+        online_config_dialog::Tts,
         engine::i18n::tr(engine::i18n::key::roomOnlineTtsModel),
         {
             .check = widget_key("voice-online-tts"),
@@ -298,7 +301,7 @@ void script_voice_panel_view::draw_voice_buttons(core::game &game, frame &frame,
         });
     }
 
-    top += script_edit::voice_button_step;
+    top += script_voice_panel_view::voice_button_step;
 
     const bool can_generate_all = !busy && script_voice::any_generatable(game);
 
@@ -310,7 +313,7 @@ void script_voice_panel_view::draw_voice_buttons(core::game &game, frame &frame,
         game.script_work_ui().generate_all();
     }
 
-    top += script_edit::voice_button_step;
+    top += script_voice_panel_view::voice_button_step;
 
     const bool can_import =
         has_line && !busy && line->voice.empty() && !line->voice_ready;
@@ -324,7 +327,7 @@ void script_voice_panel_view::draw_voice_buttons(core::game &game, frame &frame,
                          engine::i18n::key::filterAudio, "wav;mp3;ogg");
     }
 
-    top += script_edit::voice_button_step;
+    top += script_voice_panel_view::voice_button_step;
 
     if (script_edit::script_edit_chrome_helpers::chrome_button(
             frame, widget_key("voice-delete"),
@@ -341,7 +344,7 @@ void script_voice_panel_view::draw_voice_buttons(core::game &game, frame &frame,
         });
     }
 
-    top += script_edit::voice_button_step;
+    top += script_voice_panel_view::voice_button_step;
 
     game.script_ui().draw_voice_actions(frame, state, alpha, content, top,
                                         line);
@@ -383,8 +386,9 @@ script_voice_panel_view::cached_tone_options(script_state &view) {
 void script_voice_panel_view::draw_tone_row(
     core::game &game, frame &frame, const rect &view, script_state &state,
     data::script_line *line, const rect &content, float top, float alpha) {
-    const float dropdown_x = content.x + script_edit::tone_label_column +
-                             script_edit::tone_label_gap;
+    const float dropdown_x = content.x +
+                             script_voice_panel_view::tone_label_column +
+                             script_voice_panel_view::tone_label_gap;
 
     const float dropdown_width = content.right() - dropdown_x;
 
@@ -401,7 +405,7 @@ void script_voice_panel_view::draw_tone_row(
         {
             .x = content.x,
             .y = top,
-            .w = script_edit::tone_label_column,
+            .w = script_voice_panel_view::tone_label_column,
             .h = row_height,
         },
         engine::ui::make_text_style(
@@ -440,7 +444,7 @@ void script_voice_panel_view::draw_tone_row(
         {
             .pad_left = 10.0F,
             .pad_right = 26.0F,
-            .arrow_right = script_edit::tone_arrow_margin,
+            .arrow_right = script_voice_panel_view::tone_arrow_margin,
         },
         &state.dropdown_area);
 
@@ -449,4 +453,4 @@ void script_voice_panel_view::draw_tone_row(
             state, &state.tone_open);
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

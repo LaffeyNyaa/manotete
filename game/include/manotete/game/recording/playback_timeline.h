@@ -25,7 +25,7 @@ namespace manotete::game::recording {
 struct replay_source;
 }
 
-namespace manotete::game::recording::playback_detail {
+namespace manotete::game::recording {
 /// Schedules the recorded voices of one timeline: it decodes ahead of the
 /// playhead on the worker pool, keeps finished clips until their recorded
 /// start, and starts them on the main thread.
@@ -75,6 +75,6 @@ class playback_timeline {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::game::recording::playback_detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_PLAYBACK_TIMELINE_H

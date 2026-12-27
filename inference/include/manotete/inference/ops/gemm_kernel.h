@@ -4,15 +4,27 @@
 #include <cstddef>
 #include <span>
 
-#include "manotete/inference/ops/matmul_internal_types.h"
 #include "manotete/inference/ops/tensor.h"
 #include "manotete/inference/ops/tensor_types.h"
 
-namespace manotete::inference::ops::detail {
+namespace manotete::inference::ops {
 /// The row blocked and quantized GEMM kernels behind the linear fast paths;
 /// every scratch buffer comes out of the caller's arena.
 class gemm_kernel {
   public:
+    /// Sequence, input and output extents of one linear call.
+    struct linear_shape {
+        int seq;
+        int in_dim;
+        int out_dim;
+    };
+
+    /// Rounding applied to the activations and the weights.
+    struct linear_options {
+        bool round_input;
+        bool round_weights;
+    };
+
     /// @param type Packed storage format of the weight buffer.
     /// @return Bytes one quantized block of the format occupies, or zero when
     /// the format is not a block format.
@@ -47,6 +59,6 @@ class gemm_kernel {
                        const linear_shape &shape, float *out, arena &scratch,
                        const linear_options &options);
 };
-} // namespace manotete::inference::ops::detail
+} // namespace manotete::inference::ops
 
 #endif // MANOTETE_INFERENCE_OPS_GEMM_KERNEL_H

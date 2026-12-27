@@ -13,7 +13,7 @@
 #include "manotete/engine/platform/archive_format.h"
 #include "manotete/engine/platform/zip_writer.h"
 
-namespace manotete::engine::platform::archive::detail {
+namespace manotete::engine::platform::archive {
 struct zip_container_writer::impl {
     explicit impl(const std::string &path) : writer(path) {
         if (!writer.valid()) {
@@ -139,4 +139,4 @@ bool zip_container_writer::add(const archive::entry &item) {
 }
 
 bool zip_container_writer::finish() { return impl_->finish(); }
-} // namespace manotete::engine::platform::archive::detail
+} // namespace manotete::engine::platform::archive

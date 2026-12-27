@@ -17,7 +17,7 @@
 #include "manotete/game/ui/drag_list.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::color;
 using engine::ui::widget_id;
@@ -26,16 +26,19 @@ using engine::ui::widget_state;
 constexpr float hover_speed = 8.0F;
 } // namespace
 
-widget_id card_widget_key(std::string_view family, std::size_t index,
-                          card_widget part) {
+widget_id card_grid_drawer::card_widget_key(std::string_view family,
+                                            std::size_t index,
+                                            card_widget part) {
     const auto stride = static_cast<std::size_t>(card_widget::Count);
 
     return engine::ui::widget_key(family, (index * stride) +
                                               static_cast<std::size_t>(part));
 }
 
-engine::ui::rect card_slot(const engine::ui::rect &area, std::size_t index,
-                           std::size_t columns, const card_grid_style &style) {
+engine::ui::rect card_grid_drawer::card_slot(const engine::ui::rect &area,
+                                             std::size_t index,
+                                             std::size_t columns,
+                                             const card_grid_style &style) {
     const std::size_t column = columns > 0 ? index % columns : 0;
     const std::size_t row = columns > 0 ? index / columns : index;
 
@@ -97,7 +100,8 @@ void card_grid_drawer::sync_drag_slots(engine::ui::frame &frame,
         cells.resize(cards.size());
 
         for (std::size_t slot = 0; slot < cards.size(); ++slot) {
-            cells.at(slot) = card_slot(area, slot, columns, style);
+            cells.at(slot) =
+                card_grid_drawer::card_slot(area, slot, columns, style);
         }
 
         for (std::size_t index = 0; index < cards.size(); ++index) {
@@ -152,10 +156,11 @@ void card_grid_drawer::draw_grid_card(engine::ui::frame &frame,
                                       card_grid_result &result, float opacity) {
     const card_geometry geometry = card_geometry_for(box);
 
-    const widget_id body_id = card_widget_key(family, index, card_widget::Body);
+    const widget_id body_id =
+        card_grid_drawer::card_widget_key(family, index, card_widget::Body);
 
     const widget_id delete_id =
-        card_widget_key(family, index, card_widget::Delete);
+        card_grid_drawer::card_widget_key(family, index, card_widget::Delete);
 
     widget_state &body = frame.state(body_id);
     widget_state &remove = frame.state(delete_id);
@@ -227,13 +232,16 @@ void card_grid_drawer::draw_plus_card(
     const engine::ui::rect &area, std::size_t count, std::size_t columns,
     const card_grid_style &style, std::string_view plus_label, bool dragging,
     card_grid_result &result, float opacity) {
-    const engine::ui::rect box = card_slot(area, count, columns, style);
+    const engine::ui::rect box =
+        card_grid_drawer::card_slot(area, count, columns, style);
 
     card_view plus;
 
     plus.name = plus_label;
 
-    const widget_id id = card_widget_key(family, 0, card_widget::Plus);
+    const widget_id id =
+        card_grid_drawer::card_widget_key(family, 0, card_widget::Plus);
+
     widget_state &state = frame.state(id);
     const bool hot = opacity >= 1.0F && frame.hot(box);
 
@@ -272,7 +280,8 @@ void card_grid_drawer::draw_dragged_card(
     engine::ui::frame &frame, std::string_view family, const card_view &card,
     std::size_t index, reorder_list_view &reorder, const card_grid_style &style,
     float opacity) {
-    const widget_id body_id = card_widget_key(family, index, card_widget::Body);
+    const widget_id body_id =
+        card_grid_drawer::card_widget_key(family, index, card_widget::Body);
 
     widget_state &state = frame.state(body_id);
 
@@ -286,8 +295,8 @@ void card_grid_drawer::draw_dragged_card(
                                       false);
 
     if (card.deletable && !card.disabled) {
-        const widget_id delete_id =
-            card_widget_key(family, index, card_widget::Delete);
+        const widget_id delete_id = card_grid_drawer::card_widget_key(
+            family, index, card_widget::Delete);
 
         widget_state &remove = frame.state(delete_id);
 
@@ -314,4 +323,4 @@ void card_grid_drawer::apply_drop_result(reorder_list_view &reorder,
         result.moved_to = to;
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

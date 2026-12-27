@@ -23,13 +23,11 @@ namespace {
 constexpr std::size_t stereo_channels = 2U;
 } // namespace
 
-namespace audio_detail {
 std::vector<float> audio_codec::decode_mp3(const std::string &path,
                                            int target_rate, int *out_rate) {
-    decoded_mp3 decoded = detail::mp3_decoder::decode_frames(path);
+    mp3_decoder::decoded decoded = mp3_decoder::decode_frames(path);
 
-    audio_detail::audio_codec::resample_stereo_to(decoded.samples, decoded.rate,
-                                                  target_rate);
+    audio_codec::resample_stereo_to(decoded.samples, decoded.rate, target_rate);
 
     std::vector<float> samples = downmix_stereo(decoded.samples);
 
@@ -53,8 +51,7 @@ void audio_codec::stream_mp3_music(const std::shared_ptr<music_ring> &stream,
         return;
     }
 
-    const std::unique_ptr<drmp3, detail::mp3_decoder::drmp3_closer> owner{
-        &source};
+    const std::unique_ptr<drmp3, mp3_decoder::drmp3_closer> owner{&source};
 
     if (source.sampleRate == 0 || source.channels == 0) {
         audio_codec::fail_music_stream(stream);
@@ -107,13 +104,11 @@ void audio_codec::stream_mp3_music(const std::shared_ptr<music_ring> &stream,
         }
     }
 }
-} // namespace audio_detail
 
 stereo_clip audio::decode_mp3_stereo(const std::string &path, int sample_rate) {
-    decoded_mp3 decoded = detail::mp3_decoder::decode_frames(path);
+    mp3_decoder::decoded decoded = mp3_decoder::decode_frames(path);
 
-    audio_detail::audio_codec::resample_stereo_to(decoded.samples, decoded.rate,
-                                                  sample_rate);
+    audio_codec::resample_stereo_to(decoded.samples, decoded.rate, sample_rate);
 
     stereo_clip result;
     result.samples = std::move(decoded.samples);

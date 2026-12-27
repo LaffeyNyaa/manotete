@@ -404,7 +404,7 @@ void check_completion(const http_result &result, std::string_view body,
             (result.error.empty() ? "transfer incomplete" : result.error));
     }
 
-    if (request_detail::status_failed(result.status)) {
+    if (request_exchange::status_failed(result.status)) {
         throw refusal_error(result.status, body);
     }
 }

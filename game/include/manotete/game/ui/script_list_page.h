@@ -6,18 +6,27 @@
 
 #include "manotete/engine/ui/frame.h"
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/ui/script_list_internal_types.h"
 #include "manotete/game/ui/state_script.h"
 
 namespace manotete::game::core {
 class game;
 } // namespace manotete::game::core
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The script list's own work: keeping the selection inside the library,
 /// duplicating and opening a script, its action band and one row's paint.
 class script_list_page {
   public:
+    static constexpr float script_list_panel_gap = 16.0F;
+    static constexpr float script_list_actions_gap = 12.0F;
+    static constexpr float script_list_actions_height = 34.0F;
+    static constexpr float script_list_action_gap = 8.0F;
+    static constexpr float script_list_row_height = 34.0F;
+    static constexpr float script_list_row_gap = 6.0F;
+    static constexpr float script_list_panel_padding = 16.0F;
+    static constexpr float script_list_empty_line = 30.0F;
+    static constexpr float script_list_row_text_padding = 13.0F;
+
     /// Clamps the editor's selection back into the library after a delete.
     /// @param game Game whose script library and selection are read.
     static void clamp_selection(core::game &game);
@@ -53,6 +62,6 @@ class script_list_page {
                                 const engine::ui::rect &box,
                                 std::string_view text, bool selected);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCRIPT_LIST_PAGE_H

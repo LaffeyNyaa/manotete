@@ -48,7 +48,7 @@ struct context_state {
     std::vector<key_event> pending_keys;
     std::string pending_text;
     std::string pending_composition;
-    touch_detail::state touch = {};
+    touch_state touch = {};
 
     /// Owns the buffers of the per-frame layers, so queueing a popup or a
     /// readout does not allocate again once the first frame has run.

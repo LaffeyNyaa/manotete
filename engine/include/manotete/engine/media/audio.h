@@ -85,22 +85,28 @@ class audio {
                                 unsigned int serial);
 
     struct decode_fn {
-        clip operator()(const std::string &path) const { return decode(path); }
+        /// @param path File to decode.
+        /// @return Decoded mono clip at its native rate.
+        /// @throws std::runtime_error when `path` cannot be decoded.
+        clip operator()(const std::string &path) const;
 
-        clip operator()(const std::string &path, int sample_rate) const {
-            return decode(path, sample_rate);
-        }
+        /// @param path File to decode.
+        /// @param sample_rate When positive, resample to this rate.
+        /// @return Decoded mono clip at `sample_rate`, or the native rate.
+        /// @throws std::runtime_error when `path` cannot be decoded.
+        clip operator()(const std::string &path, int sample_rate) const;
     };
 
     struct to_pcm16_fn {
+        /// @param samples Mono samples on the -1..1 scale.
+        /// @param count Number of samples to convert.
+        /// @param out Destination for `count` signed 16-bit samples.
         void operator()(const float *samples, std::size_t count,
-                        std::int16_t *out) const {
-            to_pcm16(samples, count, out);
-        }
+                        std::int16_t *out) const;
 
-        std::vector<std::int16_t> operator()(const clip &source) const {
-            return to_pcm16(source);
-        }
+        /// @param source Clip to convert.
+        /// @return Signed 16-bit samples of `source`.
+        std::vector<std::int16_t> operator()(const clip &source) const;
     };
 
     audio();

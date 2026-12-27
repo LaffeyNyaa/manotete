@@ -18,47 +18,47 @@ namespace i18n = engine::i18n;
 void lobby_host::queue_list(online_config_fields::voices value) const {
     core::game &game = owner();
 
-    detail::voice_job_runner::submit(game, value,
-                                     {
-                                         .api_key = (*value.api_key),
-                                         .voice_id = "",
-                                         .delete_operation = false,
-                                         .delete_all_operation = false,
-                                         .screen = value.screen,
-                                         .session = value.session,
-                                     },
-                                     i18n::key::roomClonedVoiceListFailed);
+    voice_job_runner::submit(game, value,
+                             {
+                                 .api_key = (*value.api_key),
+                                 .voice_id = "",
+                                 .delete_operation = false,
+                                 .delete_all_operation = false,
+                                 .screen = value.screen,
+                                 .session = value.session,
+                             },
+                             i18n::key::roomClonedVoiceListFailed);
 }
 
 void lobby_host::queue_delete(online_config_fields::voices value,
                               const std::string &voice_id) const {
     core::game &game = owner();
 
-    detail::voice_job_runner::submit(game, value,
-                                     {
-                                         .api_key = (*value.api_key),
-                                         .voice_id = voice_id,
-                                         .delete_operation = true,
-                                         .delete_all_operation = false,
-                                         .screen = value.screen,
-                                         .session = value.session,
-                                     },
-                                     i18n::key::roomClonedVoiceDeleteFailed);
+    voice_job_runner::submit(game, value,
+                             {
+                                 .api_key = (*value.api_key),
+                                 .voice_id = voice_id,
+                                 .delete_operation = true,
+                                 .delete_all_operation = false,
+                                 .screen = value.screen,
+                                 .session = value.session,
+                             },
+                             i18n::key::roomClonedVoiceDeleteFailed);
 }
 
 void lobby_host::queue_delete_all(online_config_fields::voices value) const {
     core::game &game = owner();
 
-    detail::voice_job_runner::submit(game, value,
-                                     {
-                                         .api_key = (*value.api_key),
-                                         .voice_id = "",
-                                         .delete_operation = true,
-                                         .delete_all_operation = true,
-                                         .screen = value.screen,
-                                         .session = value.session,
-                                     },
-                                     i18n::key::roomClonedVoiceDeleteFailed);
+    voice_job_runner::submit(game, value,
+                             {
+                                 .api_key = (*value.api_key),
+                                 .voice_id = "",
+                                 .delete_operation = true,
+                                 .delete_all_operation = true,
+                                 .screen = value.screen,
+                                 .session = value.session,
+                             },
+                             i18n::key::roomClonedVoiceDeleteFailed);
 }
 
 void lobby_host::show_error(std::string_view key) const {
@@ -70,8 +70,8 @@ void lobby_host::show_error(std::string_view key) const {
 }
 } // namespace manotete::game::ui
 
-namespace manotete::game::ui::online_config_fields::voices_detail {
+namespace manotete::game::ui::online_config_fields {
 std::vector<voice_completion> take_completions(std::string_view screen) {
-    return detail::voice_completion_queue::instance().take(screen);
+    return voice_completion_queue::instance().take(screen);
 }
-} // namespace manotete::game::ui::online_config_fields::voices_detail
+} // namespace manotete::game::ui::online_config_fields

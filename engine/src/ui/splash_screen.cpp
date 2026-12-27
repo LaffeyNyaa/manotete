@@ -88,7 +88,7 @@ void splash_screen::draw_splash_screen(draw_list &draw, text_engine &text,
         .h = splash_track_height,
     };
 
-    widget_detail::progress_bar_style bar;
+    progress_bar_style bar;
     bar.radius = uniform_corners(splash_track_radius);
     bar.track = theme::selected.scaled_alpha(alpha);
     bar.border = theme::border.scaled_alpha(alpha);
@@ -96,8 +96,7 @@ void splash_screen::draw_splash_screen(draw_list &draw, text_engine &text,
     bar.text = theme::body_text.scaled_alpha(alpha);
     bar.round_percent = false;
 
-    widget_detail::progress_draw::draw_progress_bar(draw, text, track, fraction,
-                                                    bar);
+    progress_draw::draw_progress_bar(draw, text, track, fraction, bar);
 }
 
 std::vector<std::uint32_t> splash_codepoints() {

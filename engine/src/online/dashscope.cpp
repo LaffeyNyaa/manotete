@@ -250,7 +250,7 @@ http_request dashscope_tts_request(const dashscope_speech &speech) {
 
     body.update({{"input", std::move(input)}});
 
-    http_request request = request_detail::json_request(
+    http_request request = request_exchange::json_request(
         {.base_url = base_url, .path = tts_path}, speech.api_key, body, true);
 
     // A streaming call must not carry a total timeout, which would cut a long
@@ -291,10 +291,10 @@ struct dashscope_client::impl {
         std::string response;
         bool overflowed = false;
 
-        http_request request = request_detail::json_request(
+        http_request request = request_exchange::json_request(
             {.base_url = base_url, .path = customization_path}, api_key, body);
 
-        request.timeout_ms = request_detail::request_timeout_ms;
+        request.timeout_ms = request_timeout_ms;
 
         const http_result result = http.post(
             request, [] { return false; },
@@ -302,7 +302,7 @@ struct dashscope_client::impl {
                 // `voice_list` reaches this poster once per page, so an
                 // unbounded body would let a hostile endpoint multiply the cap.
                 if (response.size() + bytes.size() >
-                    request_detail::response_body_limit_bytes) {
+                    response_body_limit_bytes) {
                     overflowed = true;
 
                     throw std::runtime_error(
@@ -338,7 +338,7 @@ struct dashscope_client::impl {
 
         const std::string message = service_error.value_or(std::string());
 
-        if (request_detail::status_failed(result.status) ||
+        if (request_exchange::status_failed(result.status) ||
             service_error.has_value()) {
             throw std::runtime_error("DashScope request failed (HTTP " +
                                      std::to_string(result.status) + ")" +
@@ -456,10 +456,10 @@ bool dashscope_client::tts_stream(
 
         return relay.any_samples;
     } catch (const std::exception &error) {
-        request_detail::log_unexpected(error);
+        request_exchange::log_unexpected(error);
         return false;
     } catch (...) {
-        request_detail::log_unexpected();
+        request_exchange::log_unexpected();
         return false;
     }
 }
@@ -512,10 +512,10 @@ bool dashscope_client::translate(const translation_call &call,
         out_text = *text;
         return true;
     } catch (const std::exception &error) {
-        request_detail::log_unexpected(error);
+        request_exchange::log_unexpected(error);
         return false;
     } catch (...) {
-        request_detail::log_unexpected();
+        request_exchange::log_unexpected();
         return false;
     }
 }

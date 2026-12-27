@@ -10,7 +10,7 @@
 
 #include "manotete/game/data/model.h"
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 struct script_asset_collector::impl {
     /// The assets gathered so far plus the set that keeps a repeated reference
     /// from being listed twice.
@@ -127,4 +127,4 @@ script_asset_collector::collect(const script_document &script,
 
     return target.assets;
 }
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data

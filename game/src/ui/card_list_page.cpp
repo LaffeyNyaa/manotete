@@ -34,7 +34,7 @@
 #include "manotete/game/ui/state_edit.h"
 #include "manotete/game/ui/thumbnail_reveal.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::rect;
 
@@ -273,9 +273,9 @@ void card_list_page::draw_grid(core::game &game, engine::ui::frame &frame,
 
     // The scrollbar paints inside the panel's content, so a grid that
     // scrolls is measured again at the gutter-free width.
-    const float grid_width = engine::ui::widget_detail::scroll_content_width(
-                                 boxes.scroll, probe.height) -
-                             (list_padding * 2.0F);
+    const float grid_width =
+        engine::ui::scroll_content_width(boxes.scroll, probe.height) -
+        (list_padding * 2.0F);
 
     const card_grid_layout layout =
         grid_width < boxes.content.w
@@ -386,4 +386,4 @@ void card_list_page::draw(core::game &game, const card_list_spec &spec) {
         view.assets_ready = false;
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

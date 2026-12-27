@@ -2,14 +2,16 @@
 #define MANOTETE_GAME_EDITOR_PACKAGE_WORKER_H
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 
 #include "manotete/game/core/game.h"
 #include "manotete/game/core/package_flow.h"
-#include "manotete/game/editor/package_internal_types.h"
+#include "manotete/game/data/character.h"
+#include "manotete/game/data/map.h"
 
-namespace manotete::game::core::detail {
+namespace manotete::game::core {
 /// Runs the map, character and script package jobs of one flow: it queues the
 /// probe, import and export work on the task pool, collects the finished jobs
 /// on the main thread and reports every outcome through the flow's modal.
@@ -28,6 +30,18 @@ class package_worker {
     void export_package(const std::string &path, dialog_kind kind) const;
 
   private:
+    /// Which package job owns the shared busy flags, so the two state fields
+    /// the UI reads can never drift apart.
+    enum class package_job_kind : std::uint8_t { None, Import, Export };
+
+    /// The entity one export packages, copied once before the worker starts so
+    /// the worker never reads the store while the main thread edits it.
+    struct export_snapshot {
+        bool is_map = false;
+        data::map map_data;
+        data::character character_data;
+    };
+
     void set_busy(package_job_kind kind) const;
     void show_message(std::string message, package_modal modal) const;
     void show_export_result(std::string message) const;
@@ -72,6 +86,6 @@ class package_worker {
     package_flow *flow_;
     game *owner_;
 };
-} // namespace manotete::game::core::detail
+} // namespace manotete::game::core
 
 #endif // MANOTETE_GAME_EDITOR_PACKAGE_WORKER_H

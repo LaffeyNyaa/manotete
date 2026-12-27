@@ -26,7 +26,6 @@
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/resource_store_state.h"
 #include "manotete/game/net/server.h"
-#include "manotete/game/net/server_internal.h"
 
 namespace manotete::game::net {
 const server_catalog_entry *
@@ -207,7 +206,6 @@ void server_state::announce_available(server_resource &resource) {
     broadcast(msg::ResourceReady, &message, sizeof(message), false);
 }
 
-namespace server_detail {
 message_catalog_entry catalog_message(const server_catalog_entry &entry,
                                       const server_resource *resource) {
     message_catalog_entry message{};
@@ -220,7 +218,6 @@ message_catalog_entry catalog_message(const server_catalog_entry &entry,
 
     return message;
 }
-} // namespace server_detail
 
 void server_state::broadcast_catalog_entries(
     std::span<const message_catalog_entry> entries) {
@@ -229,7 +226,7 @@ void server_state::broadcast_catalog_entries(
 
     broadcast(msg::CatalogEntry, catalog_packet().data(),
               catalog_packet().size(), false);
-} // namespace server_detail
+}
 
 void server_state::send_catalog(std::uint32_t peer_id) {
     // The rows go out in batches, so a joining peer's catalog burst is a
@@ -248,7 +245,7 @@ void server_state::send_catalog(std::uint32_t peer_id) {
             continue;
         }
 
-        catalog_batch().at(used++) = server_detail::catalog_message(
+        catalog_batch().at(used++) = catalog_message(
             entry, resource_find(std::as_bytes(std::span(entry.hash))));
 
         ++sent;
@@ -443,7 +440,7 @@ void server_state::handle_offer(server_peer &peer,
     const message_catalog_entry message = catalog_message(*entry, resource);
 
     broadcast_catalog_entries({&message, 1});
-} // namespace server_detail
+}
 
 bool server_state::register_local_offer(
     session &session_data, resource_kind kind, std::string_view rel,
@@ -479,8 +476,7 @@ bool server_state::register_local_offer(
             session_data.owned_add(digest, rel, path, kind, 0);
     }
 
-    const message_catalog_entry message =
-        server_detail::catalog_message(*entry, resource);
+    const message_catalog_entry message = catalog_message(*entry, resource);
 
     broadcast_catalog_entries({&message, 1});
 

@@ -9,7 +9,7 @@
 #include "manotete/engine/inference/bridge.h"
 #include "manotete/game/assets/voice.h"
 
-namespace manotete::game::assets::voice_detail {
+namespace manotete::game::assets {
 inline constexpr std::size_t request_capacity = 8;
 inline constexpr std::size_t status_capacity = request_capacity * 3;
 
@@ -30,6 +30,6 @@ struct voice_request {
     /// that accepts a tone prompt reads it.
     data::tts_tone tone = data::tts_tone::Default;
 };
-} // namespace manotete::game::assets::voice_detail
+} // namespace manotete::game::assets
 
 #endif // MANOTETE_GAME_ASSETS_VOICE_PIPELINE_TYPES_H

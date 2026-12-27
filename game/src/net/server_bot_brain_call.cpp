@@ -21,7 +21,6 @@
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_bots_call.h"
 #include "manotete/game/net/server_bots_context.h"
-#include "manotete/game/net/server_bots_internal.h"
 
 namespace manotete::game::net {
 /// The base heartbeat between two model calls of one bot; a heard utterance

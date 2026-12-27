@@ -6,10 +6,14 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/engine/online/sse.h"
-#include "manotete/tests/test_sse_internal_types.h"
 
 namespace {
-using namespace manotete::tests::detail;
+/// One SSE frame and the payload expected back. Bundled because two adjacent
+/// string_views could trade places at a call without any type error.
+struct feed_case {
+    std::string_view bytes;
+    std::string_view data;
+};
 
 using manotete::engine::online::sse_data_limit_bytes;
 using manotete::engine::online::sse_decoder;

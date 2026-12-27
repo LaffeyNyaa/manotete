@@ -14,8 +14,6 @@
 #include "manotete/game/play/room_presence_notices.h"
 
 namespace manotete::game::play {
-using detail::room_presence_notices;
-
 namespace {
 constexpr std::size_t notice_queue_limit = 64;
 

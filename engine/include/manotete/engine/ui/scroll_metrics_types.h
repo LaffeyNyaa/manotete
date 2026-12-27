@@ -3,7 +3,7 @@
 
 #include "manotete/engine/ui/types.h"
 
-namespace manotete::engine::ui::widget_detail {
+namespace manotete::engine::ui {
 /// The geometry every vertical scrollbar shares: how far its view can scroll,
 /// where its track sits and how tall its thumb is.
 struct scroll_metrics {
@@ -28,6 +28,6 @@ struct scrollbar_paint {
     float hover = 0.0F;
     float drag = 0.0F;
 };
-} // namespace manotete::engine::ui::widget_detail
+} // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_SCROLL_METRICS_TYPES_H

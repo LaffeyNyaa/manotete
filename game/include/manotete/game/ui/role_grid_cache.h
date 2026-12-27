@@ -17,7 +17,7 @@ namespace manotete::game::core {
 class game;
 }
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The catalog behind the role grid changes only when a room event rewrites it,
 /// so the frame re-verifies a cached copy instead of rebuilding it, and the
 /// card descriptors live in storage the grid reuses.
@@ -62,6 +62,6 @@ class role_grid_cache {
     std::vector<net::playable_role> cached_roles;
     std::vector<card_view> cards;
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_ROLE_GRID_CACHE_H

@@ -15,7 +15,6 @@
 namespace manotete::engine::ui {
 float modal_alpha(float opacity) { return std::clamp(opacity, 0.0F, 1.0F); }
 
-namespace widget_detail {
 namespace {
 constexpr float panel_minimum_width = 240.0F;
 constexpr float panel_minimum_height = 120.0F;
@@ -183,5 +182,4 @@ rect dropdown_panel_box(const rect &viewport, const rect &value_box,
     return dropdown_panel_rect(viewport, std::clamp(reveal, 0.0F, 1.0F),
                                value_box, option_count);
 }
-} // namespace widget_detail
 } // namespace manotete::engine::ui

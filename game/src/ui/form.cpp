@@ -19,7 +19,7 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/game/ui/dropdown_detail.h"
+#include "manotete/game/ui/dropdown_helpers.h"
 #include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/form_types.h"
 #include "manotete/game/ui/panel_block.h"
@@ -220,7 +220,7 @@ std::optional<std::size_t> form_helpers::dropdown_animated(
     dropdown_state &state, float opacity) {
     const std::size_t count = options == nullptr ? 0 : options->size();
 
-    return detail::dropdown_detail::animate(
+    return dropdown_helpers::animate(
         frame, id, value_box, count, state,
         [&frame, id, value_box, options, opacity,
          selected = state.selected](float reveal, bool appear) {
@@ -238,7 +238,7 @@ form_helpers::dropdown_animated(frame &frame, widget_id id,
                                 const rect &value_box,
                                 const std::vector<std::string> &options,
                                 dropdown_state &state, float opacity) {
-    return detail::dropdown_detail::animate(
+    return dropdown_helpers::animate(
         frame, id, value_box, options.size(), state,
         [&frame, id, value_box, &options, opacity,
          selected = state.selected](float reveal, bool appear) {
@@ -259,19 +259,19 @@ void form_helpers::dropdown_field(
     const std::shared_ptr<const std::vector<std::string>> &options,
     dropdown_state &state, const std::function<void(int)> &on_pick,
     bool enabled, float opacity) {
-    detail::dropdown_detail::field(frame, id, value_box,
-                                   {
-                                       .live = options,
-                                       .borrowed = nullptr,
-                                       .source = {},
-                                   },
-                                   state, on_pick, nullptr,
-                                   {
-                                       .shown = {},
-                                       .before_panel = {},
-                                       .enabled = enabled,
-                                       .opacity = opacity,
-                                   });
+    dropdown_helpers::field(frame, id, value_box,
+                            {
+                                .live = options,
+                                .borrowed = nullptr,
+                                .source = {},
+                            },
+                            state, on_pick, nullptr,
+                            {
+                                .shown = {},
+                                .before_panel = {},
+                                .enabled = enabled,
+                                .opacity = opacity,
+                            });
 }
 
 void form_helpers::dropdown_field(frame &frame, widget_id id,
@@ -280,19 +280,19 @@ void form_helpers::dropdown_field(frame &frame, widget_id id,
                                   dropdown_state &state,
                                   const std::function<void(int)> &on_pick,
                                   bool enabled, float opacity) {
-    detail::dropdown_detail::field(frame, id, value_box,
-                                   {
-                                       .live = {},
-                                       .borrowed = &options,
-                                       .source = {},
-                                   },
-                                   state, on_pick, nullptr,
-                                   {
-                                       .shown = {},
-                                       .before_panel = {},
-                                       .enabled = enabled,
-                                       .opacity = opacity,
-                                   });
+    dropdown_helpers::field(frame, id, value_box,
+                            {
+                                .live = {},
+                                .borrowed = &options,
+                                .source = {},
+                            },
+                            state, on_pick, nullptr,
+                            {
+                                .shown = {},
+                                .before_panel = {},
+                                .enabled = enabled,
+                                .opacity = opacity,
+                            });
 }
 
 void form_helpers::dropdown_field(
@@ -300,13 +300,13 @@ void form_helpers::dropdown_field(
     const std::shared_ptr<const std::vector<std::string>> &options,
     dropdown_state &state, const std::function<void(int)> &on_pick,
     panel_block *covered, const dropdown_look &look) {
-    detail::dropdown_detail::field(frame, id, value_box,
-                                   {
-                                       .live = options,
-                                       .borrowed = nullptr,
-                                       .source = {},
-                                   },
-                                   state, on_pick, covered, look);
+    dropdown_helpers::field(frame, id, value_box,
+                            {
+                                .live = options,
+                                .borrowed = nullptr,
+                                .source = {},
+                            },
+                            state, on_pick, covered, look);
 }
 
 void form_helpers::dropdown_field(frame &frame, widget_id id,
@@ -316,13 +316,13 @@ void form_helpers::dropdown_field(frame &frame, widget_id id,
                                   const std::function<void(int)> &on_pick,
                                   panel_block *covered,
                                   const dropdown_look &look) {
-    detail::dropdown_detail::field(frame, id, value_box,
-                                   {
-                                       .live = {},
-                                       .borrowed = &options,
-                                       .source = {},
-                                   },
-                                   state, on_pick, covered, look);
+    dropdown_helpers::field(frame, id, value_box,
+                            {
+                                .live = {},
+                                .borrowed = &options,
+                                .source = {},
+                            },
+                            state, on_pick, covered, look);
 }
 
 void form_helpers::dropdown_field(
@@ -330,13 +330,13 @@ void form_helpers::dropdown_field(
     std::function<std::shared_ptr<const std::vector<std::string>>()> source,
     dropdown_state &state, const std::function<void(int)> &on_pick,
     panel_block *covered, const dropdown_look &look) {
-    detail::dropdown_detail::field(frame, id, value_box,
-                                   {
-                                       .live = {},
-                                       .borrowed = nullptr,
-                                       .source = std::move(source),
-                                   },
-                                   state, on_pick, covered, look);
+    dropdown_helpers::field(frame, id, value_box,
+                            {
+                                .live = {},
+                                .borrowed = nullptr,
+                                .source = std::move(source),
+                            },
+                            state, on_pick, covered, look);
 }
 
 rect form_helpers::dialog_panel(frame &frame, const rect &box,

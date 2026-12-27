@@ -394,7 +394,7 @@ map &store::map_create() {
 
 bool store::map_save(const map &map_data) const {
     const nlohmann::ordered_json root =
-        storage_detail::map_document_to_json(map_data);
+        storage_json::map_document_to_json(map_data);
 
     const std::string path = engine::platform::file::join(
         {.directory = map_dir(map_data), .name = "map.json"});

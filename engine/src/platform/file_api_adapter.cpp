@@ -19,7 +19,7 @@
 #include "manotete/engine/platform/failure_queue.h"
 #include "manotete/engine/platform/file_io.h"
 
-namespace manotete::engine::platform::file::detail {
+namespace manotete::engine::platform::file {
 void file_api_adapter::io_stream_close::operator()(SDL_IOStream *stream) const {
     SDL_CloseIO(stream);
 }
@@ -174,4 +174,4 @@ bool file_api_adapter::target_is_link(const std::string &path) {
     return false;
 #endif
 }
-} // namespace manotete::engine::platform::file::detail
+} // namespace manotete::engine::platform::file

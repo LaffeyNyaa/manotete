@@ -1,9 +1,11 @@
 #include "manotete/engine/media/audio.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "manotete/engine/media/audio_mixer.h"
 
@@ -61,4 +63,23 @@ bool audio::music_ended() { return impl_->mixer.music_ended(); }
 bool audio::music_active() const { return impl_->mixer.music_active(); }
 
 bool audio::music_failed() { return impl_->mixer.music_failed(); }
+
+clip audio::decode_fn::operator()(const std::string &path) const {
+    return decode(path);
+}
+
+clip audio::decode_fn::operator()(const std::string &path,
+                                  int sample_rate) const {
+    return decode(path, sample_rate);
+}
+
+void audio::to_pcm16_fn::operator()(const float *samples, std::size_t count,
+                                    std::int16_t *out) const {
+    to_pcm16(samples, count, out);
+}
+
+std::vector<std::int16_t>
+audio::to_pcm16_fn::operator()(const clip &source) const {
+    return to_pcm16(source);
+}
 } // namespace manotete::engine::media

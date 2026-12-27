@@ -15,7 +15,7 @@ namespace manotete::game::ui {
 struct script_state;
 }
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The "3 / 12" captions of the two bar rows, kept between frames because they
 /// repeat the same text until navigation moves or the language changes.
 class bar_readouts {
@@ -47,6 +47,6 @@ class bar_readouts {
     label_cache scene_;
     label_cache line_;
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_BAR_READOUTS_H

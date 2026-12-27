@@ -11,7 +11,7 @@
 
 namespace manotete::game::data {
 /// Reading and writing character.json and map.json documents.
-class storage_detail {
+class storage_json {
   public:
     using json = nlohmann::ordered_json;
 

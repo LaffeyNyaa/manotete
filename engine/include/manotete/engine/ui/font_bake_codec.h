@@ -11,7 +11,7 @@
 #include "manotete/engine/ui/font_set.h"
 #include "manotete/engine/ui/text_rasterizer.h"
 
-namespace manotete::engine::ui::detail {
+namespace manotete::engine::ui {
 /// The font bake file's format: one fingerprint, the glyph table and the
 /// compressed stream behind it. Bytes are read and written exactly as a real
 /// bake produced them, because the file outlives the process that wrote it.
@@ -50,6 +50,6 @@ class font_bake_codec {
   private:
     struct impl;
 };
-} // namespace manotete::engine::ui::detail
+} // namespace manotete::engine::ui
 
 #endif // MANOTETE_ENGINE_UI_FONT_BAKE_CODEC_H

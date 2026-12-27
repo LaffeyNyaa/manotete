@@ -5,14 +5,12 @@
 #include <mutex>
 #include <utility>
 
-#include "manotete/game/net/server_internal.h"
-
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 void snapshot_job_runner::run(
     server_state *room, const script_snapshot_job &job,
     const std::shared_ptr<script_snapshot_result> &result) {
     try {
-        *result = server_detail::run_snapshot_job(job);
+        *result = run_snapshot_job(job);
     } catch (...) {
         *result = script_snapshot_result{};
         result->name = job.name;
@@ -29,4 +27,4 @@ void snapshot_job_runner::run(
             std::current_exception();
     }
 }
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net

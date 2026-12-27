@@ -7,20 +7,31 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include <nlohmann/json.hpp>
 
+#include "manotete/engine/platform/archive.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/data/script.h"
 #include "manotete/game/script/room_snapshot.h"
-#include "manotete/game/script/room_snapshot_internal_types.h"
 
-namespace manotete::game::script::detail {
+namespace manotete::game::script {
 /// Packs a room snapshot: it plans the files the host's publishing rules
 /// require, writes the documents from the loaded models and assembles one ZIP
 /// within the bounds the room server enforces.
 struct snapshot_packer {
+    /// What one snapshot build has accumulated so far: the packed entries, the
+    /// names already taken and the total byte count, bundled so a writer never
+    /// checks one without the others.
+    struct snapshot_writer {
+        std::vector<engine::platform::archive::entry> entries;
+        std::unordered_set<std::string> names;
+        std::size_t total = 0;
+        room_snapshot_result result;
+    };
+
     /// @param characters Read-only character list of the packer's library.
     /// @param id Borrowed character id; caller keeps ownership.
     /// @return The matching character, or nullptr when none or the id is empty.
@@ -175,6 +186,6 @@ struct snapshot_packer {
                          std::unordered_map<std::string, std::size_t> &index,
                          const data::character &character);
 };
-} // namespace manotete::game::script::detail
+} // namespace manotete::game::script
 
 #endif // MANOTETE_GAME_SCRIPT_SNAPSHOT_PACKER_H

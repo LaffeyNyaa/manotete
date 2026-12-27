@@ -12,10 +12,9 @@
 #include "manotete/engine/core/utf8.h"
 #include "manotete/engine/ui/text_engine_state.h"
 #include "manotete/engine/ui/text_layout.h"
-#include "manotete/engine/ui/text_layout_builder_internal_types.h"
 #include "manotete/engine/ui/text_unicode.h"
 
-namespace manotete::engine::ui::text_detail {
+namespace manotete::engine::ui {
 namespace {
 using core::utf8_codepoint;
 using core::utf8_decode;
@@ -276,4 +275,4 @@ void text_layout_builder::build_lines(text_engine_state &state,
 
     builder_finish(builder);
 }
-} // namespace manotete::engine::ui::text_detail
+} // namespace manotete::engine::ui

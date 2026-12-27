@@ -18,12 +18,6 @@ using core::utf8_codepoint;
 using core::utf8_decode;
 using core::utf8_previous;
 
-using text_detail::baked_faces;
-using text_detail::ellipsis_codepoint;
-using text_detail::ellipsis_text;
-using text_detail::text_engine_state;
-using text_detail::text_layout;
-
 /// Em of slack added above and below a line that may be skipped whole, because
 /// a glyph bitmap can stick out of its line box.
 constexpr float line_band_slack = 2.0F;
@@ -94,10 +88,9 @@ struct text_engine::impl {
     }
 
     explicit impl(gpu::renderer &target)
-        : state(
-              text_detail::text_engine_state::make_text_engine_state(target)) {}
+        : state(text_engine_state::make_text_engine_state(target)) {}
 
-    text_detail::text_engine_state state;
+    text_engine_state state;
 };
 
 text_engine::text_engine(gpu::renderer &target)
@@ -142,9 +135,9 @@ float text_engine::measure_height(std::string_view text,
     return built->height;
 }
 
-std::shared_ptr<const text_detail::text_layout>
-text_engine::layout(std::string_view text, const text_style &style,
-                    float width) const {
+std::shared_ptr<const text_layout> text_engine::layout(std::string_view text,
+                                                       const text_style &style,
+                                                       float width) const {
     return impl_->state.get_layout(text, style, width, style.wrap,
                                    style.ellipsis);
 }
@@ -378,6 +371,6 @@ void text_engine::advance_prebake(std::uint64_t budget_microseconds) {
 void text_engine::begin_frame() {
     text_engine_state &state = impl_->state;
     state.rebuild_atlas();
-    state.drain_glyphs(text_detail::glyph_pack_budget_microseconds);
+    state.drain_glyphs(glyph_pack_budget_microseconds);
 }
 } // namespace manotete::engine::ui

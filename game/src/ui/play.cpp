@@ -35,7 +35,7 @@ bool native_dialog_open(const core::game &game) {
 
 bool navigation_blocked(const core::game &game, const frame &frame) {
     return frame.focus().blocked() || native_dialog_open(game) ||
-           detail::play_navigation::overlay_visible(game);
+           play_navigation::overlay_visible(game);
 }
 } // namespace
 
@@ -92,7 +92,7 @@ void play_view::begin_play_frame(core::game &game, frame &frame) {
     if (script_active && !state.script_was_active()) {
         game.close_play_layers();
         state.chat().clear();
-        detail::play_navigation::clear_text_focus(frame);
+        play_navigation::clear_text_focus(frame);
 
         // An admin keeps its play-script window over the cinematic, so it can
         // stop the playback early; every other panel and menu stays gone.
@@ -123,7 +123,7 @@ void play_view::draw_play_frame_layers(core::game &game, frame &frame,
     const auto drop_layers = [&game, &frame] {
         if (game.return_menu_confirm_open()) {
             game.close_play_layers();
-            detail::play_navigation::clear_text_focus(frame);
+            play_navigation::clear_text_focus(frame);
         }
     };
 
@@ -167,8 +167,8 @@ void play_view::draw_play_frame_layers(core::game &game, frame &frame,
         frame.deferred().queue_popup(
             [&game, &frame,
              interactive = game.return_menu_confirm_open() && !blocked] {
-                detail::play_navigation::draw_return_confirmation(game, frame,
-                                                                  interactive);
+                play_navigation::draw_return_confirmation(game, frame,
+                                                          interactive);
             });
     }
 }
@@ -187,7 +187,7 @@ void play_view::draw(core::game &game) {
 
     const bool blocked = navigation_blocked(game, frame);
 
-    detail::play_navigation::handle_keys(game, frame, blocked);
+    play_navigation::handle_keys(game, frame, blocked);
 
     draw_play_frame_layers(game, frame, blocked,
                            game.active_play_room()->script.active);

@@ -8,6 +8,7 @@
 #include <exception>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <string>
 #include <tuple>
@@ -35,7 +36,6 @@
 #include "manotete/game/recording/manifest.h"
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recorder_assets.h"
-#include "manotete/game/recording/recorder_internal_types.h"
 #include "manotete/game/recording/recording_text.h"
 
 namespace manotete::game::recording {
@@ -43,16 +43,35 @@ namespace {
 namespace file = engine::platform::file;
 namespace keys = engine::i18n::key;
 
-using recorder_detail::asset_copy;
-using recorder_detail::build_character_assets;
-using recorder_detail::build_map_assets;
-using recorder_detail::character_assets;
-using recorder_detail::copy_asset;
-using recorder_detail::initial_room_state;
-using recorder_detail::journal_setup;
-using recorder_detail::map_assets;
-
 constexpr int worker_count = 2;
+
+/// One voice utterance being assembled from streamed chunks.
+struct voice_assembly {
+    std::vector<std::int16_t> samples;
+    std::uint32_t sample_rate = 0;
+    std::optional<std::int32_t> scene;
+    std::uint64_t start_ms = 0;
+    bool started = false;
+};
+
+/// One assembled utterance handed to the encoder on a worker.
+struct voice_job {
+    std::vector<std::int16_t> samples;
+    std::uint32_t speaker = 0;
+    std::optional<std::int32_t> scene;
+    std::uint32_t utterance = 0;
+    std::uint32_t sample_rate = 0;
+    std::uint64_t start_ms = 0;
+    std::string file;
+};
+
+/// One copied asset waiting for a worker. Its strings sit behind the shared
+/// pointer the closure captures because a closure the pool copies must not be
+/// able to throw: only the worker body has a handler.
+struct asset_job {
+    std::string directory;
+    asset_copy copy;
+};
 
 /// A shutdown that waits longer than this leaves the directory to the recovery
 /// pass instead of keeping the player at a frozen window.
@@ -177,8 +196,7 @@ struct recorder::impl {
             return failed_flag.load(std::memory_order_acquire);
         };
 
-        journal = std::make_unique<recorder_detail::capture_journal>(
-            std::move(setup));
+        journal = std::make_unique<capture_journal>(std::move(setup));
 
         lock = take_activity_claim(recording_directory, start_ticks);
 
@@ -667,7 +685,7 @@ struct recorder::impl {
                 },
                 1U);
 
-            recorder_detail::encoded_voice result;
+            encoded_voice result;
             result.time_ms = SDL_GetTicks() - start_ticks;
             result.voice.speaker = job.speaker;
             result.voice.scene = job.scene;
@@ -711,7 +729,7 @@ struct recorder::impl {
 
     /// Declared last so it is destroyed first: its pool joins the workers while
     /// every member they reach is still alive.
-    std::unique_ptr<recorder_detail::capture_journal> journal;
+    std::unique_ptr<capture_journal> journal;
 };
 
 recorder::recorder(core::game &game, net::session &session)

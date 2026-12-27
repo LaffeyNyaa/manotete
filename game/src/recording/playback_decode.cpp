@@ -16,7 +16,7 @@
 #include "manotete/game/recording/replay_state.h"
 #include "manotete/game/recording/voice_clip_cache.h"
 
-namespace manotete::game::recording::playback_detail {
+namespace manotete::game::recording {
 namespace {
 void push_result(const std::shared_ptr<voice_decode_sink> &sink,
                  std::shared_ptr<voice_decode_result> result) {
@@ -99,7 +99,8 @@ bool playback_decode::submit_voice_decode(
 }
 
 std::deque<std::shared_ptr<voice_decode_result>>
-take_decode_results(const std::shared_ptr<voice_decode_sink> &sink) {
+playback_decode::take_decode_results(
+    const std::shared_ptr<voice_decode_sink> &sink) {
     std::deque<std::shared_ptr<voice_decode_result>> results;
 
     const std::scoped_lock lock(sink->mutex);
@@ -108,7 +109,7 @@ take_decode_results(const std::shared_ptr<voice_decode_sink> &sink) {
     return results;
 }
 
-void append_decode_results(
+void playback_decode::append_decode_results(
     const std::shared_ptr<voice_decode_sink> &sink,
     const std::deque<std::shared_ptr<voice_decode_result>> &results) {
     if (results.empty()) {
@@ -121,4 +122,4 @@ void append_decode_results(
         sink->results.push_back(result);
     }
 }
-} // namespace manotete::game::recording::playback_detail
+} // namespace manotete::game::recording

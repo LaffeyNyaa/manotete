@@ -8,10 +8,10 @@
 #include "manotete/engine/gpu/d3d11_capture.h"
 #include "manotete/engine/i18n/locale.h"
 
-namespace manotete::engine::gpu::detail {
+namespace manotete::engine::gpu {
 namespace {
 D3D11_TEXTURE2D_DESC
-capture_texture_description(const d3d11_detail::capture_surface &surface) {
+capture_texture_description(const capture_surface &surface) {
     D3D11_TEXTURE2D_DESC texture{};
     texture.Width = static_cast<UINT>(surface.width);
     texture.Height = static_cast<UINT>(surface.height);
@@ -22,8 +22,8 @@ capture_texture_description(const d3d11_detail::capture_surface &surface) {
 }
 } // namespace
 
-bool d3d11_capture_resources::create_color(
-    ID3D11Device *device, d3d11_detail::capture_surface &surface) {
+bool d3d11_capture_resources::create_color(ID3D11Device *device,
+                                           capture_surface &surface) {
     D3D11_TEXTURE2D_DESC texture = capture_texture_description(surface);
 
     texture.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -51,8 +51,8 @@ bool d3d11_capture_resources::create_color(
     return true;
 }
 
-bool d3d11_capture_resources::create_depth_stencil(
-    ID3D11Device *device, d3d11_detail::capture_surface &surface) {
+bool d3d11_capture_resources::create_depth_stencil(ID3D11Device *device,
+                                                   capture_surface &surface) {
     D3D11_TEXTURE2D_DESC texture = capture_texture_description(surface);
 
     texture.Format = DXGI_FORMAT_R24G8_TYPELESS;
@@ -81,8 +81,8 @@ bool d3d11_capture_resources::create_depth_stencil(
     return true;
 }
 
-bool d3d11_capture_resources::create_staging(
-    ID3D11Device *device, d3d11_detail::capture_surface &surface) {
+bool d3d11_capture_resources::create_staging(ID3D11Device *device,
+                                             capture_surface &surface) {
     D3D11_TEXTURE2D_DESC texture = capture_texture_description(surface);
 
     texture.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -99,4 +99,4 @@ bool d3d11_capture_resources::create_staging(
 
     return true;
 }
-} // namespace manotete::engine::gpu::detail
+} // namespace manotete::engine::gpu

@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace manotete::inference::text::detail {
+namespace manotete::inference::text {
 /// The pretokenizer's result: one half-open code point range per chunk. The two
 /// vectors advance together, so appending is the only way to add a chunk and a
 /// range can never arrive without its partner.
@@ -31,6 +31,6 @@ class chunk_list {
     std::vector<std::uint64_t> starts_;
     std::vector<std::uint64_t> ends_;
 };
-} // namespace manotete::inference::text::detail
+} // namespace manotete::inference::text
 
 #endif // MANOTETE_INFERENCE_TEXT_CHUNK_LIST_H

@@ -20,7 +20,6 @@
 namespace manotete::game::script {
 namespace {
 using fields = data::json_field_reader;
-using detail::package_json_reader;
 } // namespace
 
 json script_to_json(const data::script_document &script) {

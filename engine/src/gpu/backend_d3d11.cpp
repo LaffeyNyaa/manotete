@@ -5,6 +5,6 @@
 
 namespace manotete::engine::gpu {
 std::unique_ptr<backend> create_backend() {
-    return std::make_unique<detail::d3d11_backend>();
+    return std::make_unique<d3d11_backend>();
 }
 } // namespace manotete::engine::gpu

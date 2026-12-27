@@ -54,12 +54,12 @@ std::string locale::detect() {
         std::size_t found = embedded::language_count;
 
         if (locale->country != nullptr) {
-            found = detail::locale_state::locate_language(
-                std::string{language} + "_" + locale->country);
+            found = locale_state::locate_language(std::string{language} + "_" +
+                                                  locale->country);
         }
 
         if (found == embedded::language_count) {
-            found = detail::locale_state::locate_language(language);
+            found = locale_state::locate_language(language);
         }
 
         return found;
@@ -84,29 +84,29 @@ std::string locale::detect() {
 }
 
 const std::vector<language_option> &locale::available_languages() {
-    return detail::locale_state::instance().available_languages();
+    return locale_state::instance().available_languages();
 }
 
 void locale::set_language(std::string_view code) {
-    detail::locale_state::instance().set_language(code);
+    locale_state::instance().set_language(code);
 }
 
 std::string_view locale::language() {
-    return detail::locale_state::instance().language();
+    return locale_state::instance().language();
 }
 
 std::string_view locale::tr(std::string_view key) {
-    return detail::locale_state::instance().tr(key);
+    return locale_state::instance().tr(key);
 }
 
 std::string locale::localize(std::string_view text) {
-    return detail::locale_state::instance().localize(text);
+    return locale_state::instance().localize(text);
 }
 
 std::vector<std::uint32_t> locale::codepoints() {
     std::vector<std::uint32_t> result;
 
-    auto texts = detail::locale_state::instance().texts() | std::views::join;
+    auto texts = locale_state::instance().texts() | std::views::join;
 
     std::ranges::for_each(texts, [&result](std::string_view text) {
         append_codepoints(text, result);

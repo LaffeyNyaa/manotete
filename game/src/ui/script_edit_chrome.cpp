@@ -12,13 +12,8 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/ui/script_edit_chrome_dropdown.h"
-#include "manotete/game/ui/script_edit_chrome_internal_types.h"
 
 namespace manotete::game::ui::script_edit {
-namespace {
-using detail::script_edit_chrome_dropdown;
-} // namespace
-
 bool script_edit_chrome_helpers::chrome_button(frame &frame, widget_id id,
                                                const rect &box,
                                                std::string_view label,

@@ -11,7 +11,7 @@ namespace manotete::game::data {
 class store;
 } // namespace manotete::game::data
 
-namespace manotete::game::data::detail {
+namespace manotete::game::data {
 /// The characters a snapshot mirrors under `scripts/<script>/snapshot/`.
 inline constexpr std::string_view snapshot_characters_folder = "characters";
 
@@ -101,6 +101,6 @@ class snapshot_files {
   private:
     struct impl;
 };
-} // namespace manotete::game::data::detail
+} // namespace manotete::game::data
 
 #endif // MANOTETE_GAME_DATA_SNAPSHOT_FILES_H

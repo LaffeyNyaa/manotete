@@ -9,27 +9,31 @@
 #include "manotete/engine/ui/scroll_widget.h"
 #include "manotete/engine/ui/types.h"
 #include "manotete/engine/ui/widgets.h"
-#include "manotete/tests/test_ui_scroll_metrics_internal_types.h"
 
 namespace {
-using namespace manotete::tests::detail;
+/// The scrollbar and the position it is parked at; bundled because a widened
+/// widget id can convert to a float at the call site.
+struct scroll_placement {
+    manotete::engine::ui::widget_id id;
+    float offset;
+};
 
 using manotete::engine::gpu::texture_none;
 using manotete::engine::ui::draw_list;
 using manotete::engine::ui::frame;
 using manotete::engine::ui::point;
 using manotete::engine::ui::rect;
+using manotete::engine::ui::scroll_metrics;
+using manotete::engine::ui::scroll_metrics_bar_y;
+using manotete::engine::ui::scroll_metrics_drag_target;
+using manotete::engine::ui::scroll_metrics_for;
+using manotete::engine::ui::scrollbar_hit_rect;
+using manotete::engine::ui::scrollbar_touch_overhang;
+using manotete::engine::ui::scrollbar_touch_width;
+using manotete::engine::ui::scrollbar_width;
 using manotete::engine::ui::widget_id;
 using manotete::engine::ui::widget_key;
 using manotete::engine::ui::widget_state;
-using manotete::engine::ui::widget_detail::scroll_metrics;
-using manotete::engine::ui::widget_detail::scroll_metrics_bar_y;
-using manotete::engine::ui::widget_detail::scroll_metrics_drag_target;
-using manotete::engine::ui::widget_detail::scroll_metrics_for;
-using manotete::engine::ui::widget_detail::scrollbar_hit_rect;
-using manotete::engine::ui::widget_detail::scrollbar_touch_overhang;
-using manotete::engine::ui::widget_detail::scrollbar_touch_width;
-using manotete::engine::ui::widget_detail::scrollbar_width;
 
 constexpr rect view_box{.x = 0.0F, .y = 0.0F, .w = 200.0F, .h = 300.0F};
 constexpr float rows_height = 900.0F;

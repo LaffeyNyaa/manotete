@@ -187,11 +187,9 @@ struct script_snapshot_result {
     std::vector<script_publish_file> files;
 };
 
-namespace server_detail {
 /// Reads one admin snapshot archive on a worker, extracts it below the job's
 /// fresh root and derives every file the room has to catalog.
 script_snapshot_result run_snapshot_job(const script_snapshot_job &job);
-} // namespace server_detail
 } // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_SCRIPT_HOST_H

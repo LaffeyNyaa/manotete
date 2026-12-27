@@ -15,7 +15,7 @@
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/text_shadow.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::text_style;
 constexpr float voice_hint_height = 20.0F;
@@ -98,4 +98,4 @@ void play_dialog_chat_row::draw_voice_notice(const play::room &room,
 
     text_bottom = hint_box.y;
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

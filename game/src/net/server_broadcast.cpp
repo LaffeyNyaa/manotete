@@ -14,7 +14,6 @@
 #include "manotete/game/net/moderation.h"
 #include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/server.h"
-#include "manotete/game/net/server_internal.h"
 
 namespace manotete::game::net {
 void server_state::handle_broadcast(server_peer &peer,

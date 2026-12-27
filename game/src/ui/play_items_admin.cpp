@@ -21,7 +21,6 @@
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/fade.h"
 #include "manotete/game/ui/form.h"
-#include "manotete/game/ui/play_items_admin_internal_types.h"
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
@@ -37,6 +36,37 @@ using engine::ui::widget_id;
 using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
+
+/// One row's columns, bundled so the rectangle and its two action widgets can
+/// never trade places at the call site.
+struct items_row_boxes {
+    engine::ui::rect thumb;
+    engine::ui::rect name;
+    engine::ui::rect location;
+    engine::ui::rect edit;
+    engine::ui::rect cross;
+};
+
+/// The widths a row reserves for its location column and its Edit button.
+struct items_row_widths {
+    float location;
+    float edit;
+};
+
+/// The fade opacity and the measured Add width the header row draws with.
+struct items_header_paint {
+    float opacity;
+    float add_width;
+};
+
+/// The measured Edit width and the fade opacity a row draws with.
+struct items_row_paint {
+    float edit_width;
+    float opacity;
+};
+
+/// The action a row reports back to the list.
+enum class items_row_action : std::uint8_t { None, Edit, Remove };
 
 constexpr float items_window_width = 880.0F;
 constexpr float items_window_height = 560.0F;
@@ -385,7 +415,7 @@ void play_view::draw_items_window(core::game &game, frame &frame, bool open) {
     const float content_height = stride * static_cast<float>(entries.size());
 
     const float row_width =
-        engine::ui::widget_detail::scroll_content_width(body, content_height);
+        engine::ui::scroll_content_width(body, content_height);
 
     const widget_id scroll_id = widget_key("play-items-scroll");
 

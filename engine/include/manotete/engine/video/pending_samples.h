@@ -8,7 +8,7 @@
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaMuxer.h>
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 /// One encoded packet held back until the muxer has every track it will get.
 struct pending_sample {
     bool video = false;
@@ -39,6 +39,6 @@ bool append_pending_sample(pending_samples &pending, bool video,
 /// Writes the held packets in order, skipping tracks that never appeared.
 bool flush_pending_samples(pending_samples &pending, AMediaMuxer *muxer,
                            const pending_tracks &tracks);
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video
 
 #endif // MANOTETE_ENGINE_VIDEO_PENDING_SAMPLES_H

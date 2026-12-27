@@ -16,7 +16,7 @@
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 void screen_asset_lifecycle::append_texture(std::vector<std::string> &paths,
                                             const std::string &relative) {
     if (!relative.empty()) {
@@ -173,4 +173,4 @@ void screen_asset_lifecycle::reset_screen_view(core::game &game,
         break;
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

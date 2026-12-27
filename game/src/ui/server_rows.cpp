@@ -11,7 +11,7 @@
 #include "manotete/game/net/server_browser.h"
 #include "manotete/game/ui/room_count.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 std::string unknown_value() {
     return std::string(engine::i18n::tr(engine::i18n::key::serverValueUnknown));
@@ -147,4 +147,4 @@ server_rows::row &server_rows::slot_for(core::game &game, std::size_t index,
 
     return slot;
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

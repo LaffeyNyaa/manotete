@@ -24,7 +24,7 @@ namespace manotete::game::ui {
 struct script_state;
 } // namespace manotete::game::ui
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The editor's voice batch as the screen drives it: it creates one job per
 /// line, submits it to the network pool, and folds each finished job back into
 /// its line. The worker itself lives in `script_voice_worker`.
@@ -126,6 +126,6 @@ class script_voice_batch {
     static void count_failure(script_voice::job_manager &state,
                               const script_voice::voice_job &job);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCRIPT_VOICE_BATCH_H

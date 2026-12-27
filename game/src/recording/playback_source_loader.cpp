@@ -13,7 +13,7 @@
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/playback_derive.h"
 
-namespace manotete::game::recording::detail {
+namespace manotete::game::recording {
 bool playback_source_loader::version_mismatch(const std::string &directory) {
     const std::optional<int> version =
         manifest_io::manifest_format_version(directory);
@@ -95,4 +95,4 @@ bool playback_source_loader::read_source(
 
     return true;
 }
-} // namespace manotete::game::recording::detail
+} // namespace manotete::game::recording

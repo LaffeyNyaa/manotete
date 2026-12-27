@@ -29,7 +29,7 @@
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recording_io.h"
 
-namespace manotete::game::recording::recorder_detail {
+namespace manotete::game::recording {
 namespace {
 namespace file = engine::platform::file;
 namespace keys = engine::i18n::key;
@@ -609,4 +609,4 @@ bool capture_journal::wait_finished(std::chrono::milliseconds timeout) const {
     impl_->flush_settle_warning();
     return waited;
 }
-} // namespace manotete::game::recording::recorder_detail
+} // namespace manotete::game::recording

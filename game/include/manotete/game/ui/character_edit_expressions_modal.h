@@ -7,16 +7,37 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
-#include "manotete/game/ui/character_edit_expressions_internal_types.h"
+#include "manotete/game/ui/modal_metrics.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
 /// The expression modal: its measured body, the sprite preview and controls the
 /// player edits, and the add and edit transitions the card grid opens.
 struct character_edit_expressions_modal {
+    /// Height of the sprite preview box above the modal's controls.
+    static constexpr float expression_preview_height = 220.0F;
+
+    /// Width of the expression modal, fixed so its sprite preview keeps one
+    /// ratio.
+    static constexpr float expression_panel_width = 460.0F;
+
+    /// Pure measurements of the expression modal, shared by its draw passes.
+    struct expression_modal_layout {
+        float message_line = 0.0F;
+        float alpha = 0.0F;
+        modal_list_layout list;
+    };
+
+    /// The name row and preview anchor of the expression editor, bundled so the
+    /// two adjacent floats cannot trade places at a call site.
+    struct name_preview_row {
+        float track_width;
+        float row_top;
+    };
+
     /// Measures the modal body from the fonts the current bake provides.
     /// @param frame Current UI frame whose surface draws the widgets.
     /// @param has_message True to reserve a message line; false to leave it
@@ -82,6 +103,6 @@ struct character_edit_expressions_modal {
     /// @throws std::bad_alloc when allocating state or buffers.
     static void apply(core::game &game);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_CHARACTER_EDIT_EXPRESSIONS_MODAL_H

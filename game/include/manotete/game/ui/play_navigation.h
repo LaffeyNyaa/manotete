@@ -7,7 +7,7 @@ namespace manotete::game::core {
 class game;
 }
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::frame;
 
 /// The play screen's own navigation: the Escape and Enter keys that close a
@@ -48,6 +48,6 @@ class play_navigation {
     /// @param blocked True when a covering layer already owns the keys.
     static void handle_keys(core::game &game, frame &frame, bool blocked);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_PLAY_NAVIGATION_H

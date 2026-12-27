@@ -12,7 +12,7 @@
 #include "manotete/game/net/local_offer.h"
 #include "manotete/game/net/server_types.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 void bot_publish_hasher::hash(std::vector<bot_publish_file> &files) {
     bool root_ok = true;
 
@@ -44,4 +44,4 @@ void bot_publish_hasher::hash(std::vector<bot_publish_file> &files) {
         }
     }
 }
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net

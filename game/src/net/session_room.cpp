@@ -17,7 +17,6 @@
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_context.h"
 #include "manotete/game/play/presentation.h"
-#include "manotete/game/play/room_history_internal.h"
 #include "manotete/game/recording/recorder.h"
 
 namespace manotete::game::net {

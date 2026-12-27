@@ -12,20 +12,17 @@
 #include "manotete/game/data/script_snapshot.h"
 #include "manotete/game/data/store.h"
 #include "manotete/game/script/package.h"
-#include "manotete/game/script/package_import_internal_types.h"
 #include "manotete/game/script/package_import_io.h"
 #include "manotete/game/script/package_parts.h"
 
 namespace manotete::game::script {
-namespace {
-using detail::package_import_io;
-} // namespace
+namespace {} // namespace
 
 package_result script_package_io::stage_script_import(
     const data::store &data, const std::string &package_path,
     data::script_document &document, std::string &imported_id) {
     std::vector<engine::platform::archive::entry> entries;
-    manifest_parts manifest;
+    package_import_io::manifest_parts manifest;
 
     if (!package_import_io::read_package_manifest(data, package_path, entries,
                                                   manifest)) {
@@ -45,7 +42,7 @@ package_result script_package_io::stage_script_import(
         return std::move(*invalid);
     }
 
-    const imported_map_ids map_ids =
+    const package_import_io::imported_map_ids map_ids =
         package_import_io::read_map_ids(manifest.map);
 
     if (manifest.version == package_version_v1 && !map_ids.new_id.empty() &&
@@ -53,7 +50,7 @@ package_result script_package_io::stage_script_import(
         return fail_named(engine::i18n::key::packageErrorName, map_ids.new_id);
     }
 
-    std::vector<package_payload> payloads;
+    std::vector<package_import_io::package_payload> payloads;
 
     if (manifest.version == package_version) {
         if (!package_import_io::collect_tree_payloads(entries, payloads)) {
@@ -78,9 +75,11 @@ package_result script_package_io::stage_script_import(
         // files, so everything outside the script folder is dropped.
         const std::string keep = "scripts/" + destination + "/";
 
-        std::erase_if(payloads, [&keep](const package_payload &payload) {
-            return !payload.first.starts_with(keep);
-        });
+        std::erase_if(
+            payloads,
+            [&keep](const package_import_io::package_payload &payload) {
+                return !payload.first.starts_with(keep);
+            });
     } else {
         if (!package_import_io::adopt_import_names(imported, payloads,
                                                    destination, {}, {})) {

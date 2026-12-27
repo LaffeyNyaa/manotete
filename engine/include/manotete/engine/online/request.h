@@ -12,7 +12,7 @@
 #include "manotete/engine/online/http.h"
 #include "manotete/engine/online/request_types.h"
 
-namespace manotete::engine::online::request_detail {
+namespace manotete::engine::online {
 /// Overall transfer timeout for the non-streaming provider calls: voice
 /// enrollment and listing, translation and Fish Audio synthesis. None of them
 /// delivers bytes until the provider has produced its whole answer, so only a
@@ -26,18 +26,20 @@ inline constexpr long request_timeout_ms = 120000;
 inline constexpr std::size_t response_body_limit_bytes =
     std::size_t{8} * 1024 * 1024;
 
-/// @return True for statuses outside the 2xx range every provider accepts.
-bool status_failed(long status);
-
-/// Builds a JSON POST to `target` carrying the bearer key; `sse` asks DashScope
-/// to stream server-sent events.
-/// @throws nlohmann::json::exception or std::bad_alloc on failure.
-http_request json_request(provider_target target, const std::string &api_key,
-                          const nlohmann::json &body, bool sse = false);
-
 /// JSON request transport shared by the provider clients.
 class request_exchange {
   public:
+    /// @return True for statuses outside the 2xx range every provider accepts.
+    static bool status_failed(long status);
+
+    /// Builds a JSON POST to `target` carrying the bearer key; `sse` asks
+    /// DashScope to stream server-sent events.
+    /// @throws nlohmann::json::exception or std::bad_alloc on failure.
+    static http_request json_request(provider_target target,
+                                     const std::string &api_key,
+                                     const nlohmann::json &body,
+                                     bool sse = false);
+
     /// Posts `request` with `cancelled` and parses whatever came back, leaving
     /// the provider-specific failure payload to the caller.
     /// @throws std::runtime_error, nlohmann::json::exception, or std::bad_alloc
@@ -45,14 +47,14 @@ class request_exchange {
     static json_exchange exchange_json(const http_client &http,
                                        const http_request &request,
                                        const std::function<bool()> &cancelled);
+
+    /// Reports an exception that escaped a provider call, so every provider's
+    /// boundary picks the same level and key for it.
+    static void log_unexpected(const std::exception &error);
+
+    /// Reports an exception of an unknown type the same way.
+    static void log_unexpected();
 };
-
-/// Reports an exception that escaped a provider call, so every provider's
-/// boundary picks the same level and key for it.
-void log_unexpected(const std::exception &error);
-
-/// Reports an exception of an unknown type the same way.
-void log_unexpected();
-} // namespace manotete::engine::online::request_detail
+} // namespace manotete::engine::online
 
 #endif // MANOTETE_ENGINE_ONLINE_REQUEST_H

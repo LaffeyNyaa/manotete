@@ -17,11 +17,20 @@
 #include "manotete/game/play/voice_rules.h"
 #include "manotete/game/ui/script_edit_document.h"
 #include "manotete/game/ui/script_edit_voice_decoders.h"
-#include "manotete/game/ui/script_edit_voice_preview_internal_types.h"
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
+/// One in-flight decode shared with its worker; `done` publishes the result.
+/// The path travels inside the job so the worker closure captures only the
+/// shared pointer, which the task pool can copy without a throwing move.
+struct preview_voice_job {
+    std::string path;
+    engine::media::clip clip;
+    bool ok = false;
+    std::atomic<bool> done{false};
+};
+
 namespace {
 constexpr std::uint32_t preview_speaker = 0xFFFF0001U;
 
@@ -71,7 +80,7 @@ std::uint64_t ui::script_editor_host::request_voice_preview(
     const script_edit::voice_scene &scene) const {
     core::game &game = owner();
     using namespace manotete::game::ui::script_edit;
-    detail::script_edit_voice_decoders::of(state).reap();
+    script_edit_voice_decoders::of(state).reap();
 
     if (relative.empty() || game.audio() == nullptr || game.data() == nullptr) {
         return 0;
@@ -80,21 +89,18 @@ std::uint64_t ui::script_editor_host::request_voice_preview(
     auto job = std::make_shared<preview_voice_job>();
     job->path = game.data()->path(relative);
 
-    const bool started =
-        detail::script_edit_voice_decoders::of(state).start([job] {
-            try {
-                job->clip = engine::media::decode(job->path);
+    const bool started = script_edit_voice_decoders::of(state).start([job] {
+        try {
+            job->clip = engine::media::decode(job->path);
+            job->ok = job->clip.sample_rate > 0 && !job->clip.samples.empty();
+        } catch (const std::exception &) {
+            job->ok = false;
+        } catch (...) {
+            job->ok = false;
+        }
 
-                job->ok =
-                    job->clip.sample_rate > 0 && !job->clip.samples.empty();
-            } catch (const std::exception &) {
-                job->ok = false;
-            } catch (...) {
-                job->ok = false;
-            }
-
-            job->done.store(true, std::memory_order_release);
-        });
+        job->done.store(true, std::memory_order_release);
+    });
 
     if (!started) {
         job->ok = false;
@@ -132,7 +138,7 @@ void ui::script_editor_host::update_voice_preview(script_state &state,
                                                   float delta) const {
     core::game &game = owner();
     using namespace manotete::game::ui::script_edit;
-    detail::script_edit_voice_decoders::of(state).reap();
+    script_edit_voice_decoders::of(state).reap();
 
     if (state.export_mode) {
         if (state.voice_mode != voice_preview_mode::Line ||
@@ -216,7 +222,7 @@ namespace manotete::game::ui {
 void ui::script_editor_host::stop_voice_preview(script_state &state) const {
     core::game &game = owner();
     using namespace manotete::game::ui::script_edit;
-    detail::script_edit_voice_decoders::of(state).reap();
+    script_edit_voice_decoders::of(state).reap();
 
     state.voice_job.reset();
     state.voice_pending = false;

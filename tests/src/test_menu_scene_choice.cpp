@@ -9,10 +9,14 @@
 
 #include "manotete/game/play/room.h"
 #include "manotete/game/ui/menu_scene_choice.h"
-#include "manotete/tests/test_menu_scene_choice_internal_types.h"
 
 namespace {
-using namespace manotete::tests::detail;
+/// A fixture player: its id and the scene it stands in, bundled so neither of
+/// the two ints can land in the other slot.
+struct member_scene {
+    std::uint32_t id = 0;
+    int scene = 0;
+};
 
 using manotete::game::play::player;
 using manotete::game::play::room;

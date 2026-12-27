@@ -9,16 +9,24 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <ogg/ogg.h>
 #include <vorbis/codec.h>
 #include <vorbis/vorbisfile.h>
 
-#include "manotete/engine/media/audio_ogg_internal_types.h"
 #include "manotete/engine/platform/file.h"
 
-namespace manotete::engine::media::detail {
+namespace manotete::engine::media {
 namespace {
+/// One OGG file held in memory. libvorbisfile's filename entry points open the
+/// path as narrow bytes, which cannot reach non-ASCII paths on Windows, so the
+/// file is read through the platform layer and decoded from these callbacks.
+struct ogg_memory_file {
+    std::vector<std::uint8_t> data;
+    std::size_t position = 0;
+};
+
 std::size_t read_ogg_memory(void *destination, std::size_t size,
                             std::size_t count, void *source) {
     auto &file = *static_cast<ogg_memory_file *>(source);
@@ -154,4 +162,4 @@ long ogg_stream::read(float **&planes, int frames) {
 }
 
 bool ogg_stream::rewind() { return ov_pcm_seek(&impl_->file, 0) == 0; }
-} // namespace manotete::engine::media::detail
+} // namespace manotete::engine::media

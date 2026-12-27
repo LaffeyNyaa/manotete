@@ -20,13 +20,20 @@
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/lobby_host.h"
-#include "manotete/game/ui/new_game_host_form_internal_types.h"
 #include "manotete/game/ui/new_game_metrics.h"
 #include "manotete/game/ui/new_game_online.h"
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui {
 namespace {
+/// How a label is fitted into its box: the available width, the preferred size
+/// and the horizontal padding, bundled so the floats cannot trade places.
+struct font_fit {
+    float width = 0.0F;
+    int preferred = 0;
+    float padding = 0.0F;
+};
+
 using engine::ui::button_style;
 using engine::ui::color;
 using engine::ui::frame;
@@ -347,8 +354,8 @@ void new_game_host_form::draw(frame &frame, core::game &game,
 
     // The form pays for the scroll bar's gutter only while it actually
     // scrolls, so a tall window keeps the full input width.
-    const float usable_width = engine::ui::widget_detail::scroll_content_width(
-        interior, scroll_height);
+    const float usable_width =
+        engine::ui::scroll_content_width(interior, scroll_height);
 
     const rect inner{
         .x = base.x,

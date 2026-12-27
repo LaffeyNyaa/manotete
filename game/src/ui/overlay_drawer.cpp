@@ -20,7 +20,7 @@
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::corners;
 using engine::ui::frame;
@@ -178,9 +178,8 @@ void overlay_drawer::draw_error_text(frame &frame, const overlay_state &state,
                                 modal_buttons_gap - content.y),
     };
 
-    if (engine::ui::widget_detail::scrolls(text_area, text_height)) {
-        text_width = engine::ui::widget_detail::scroll_content_width(
-            text_area, text_height);
+    if (engine::ui::scrolls(text_area, text_height)) {
+        text_width = engine::ui::scroll_content_width(text_area, text_height);
 
         text_height = frame.surfaces().text().measure_height(
             state.error_message, style, text_width);
@@ -273,4 +272,4 @@ void overlay_drawer::draw_error(core::game &game, overlay_state &state,
 
     draw_error_button(game, frame, content, interactive, alpha);
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

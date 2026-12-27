@@ -9,7 +9,7 @@
 
 #include <stb_image_resize2.h>
 
-namespace manotete::engine::media::detail {
+namespace manotete::engine::media {
 std::optional<std::vector<std::uint8_t>>
 image_resizer::resample(const std::vector<std::uint8_t> &source,
                         const image_extent &source_extent,
@@ -69,4 +69,4 @@ bool image_resizer::resize(image &target, const image_extent &extent) {
     target.height = height;
     return true;
 }
-} // namespace manotete::engine::media::detail
+} // namespace manotete::engine::media

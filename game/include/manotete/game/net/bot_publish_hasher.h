@@ -5,7 +5,7 @@
 
 #include "manotete/game/net/server_types.h"
 
-namespace manotete::game::net::detail {
+namespace manotete::game::net {
 /// Hashes the files of one bot-published character on a worker, so the server
 /// thread never reads a file itself. `character.json` gates the rest: once it
 /// is missing, unreadable or over the offer limit the remaining files are left
@@ -16,6 +16,6 @@ class bot_publish_hasher {
     /// @param files Mutable file list of one batch to hash in place.
     static void hash(std::vector<bot_publish_file> &files);
 };
-} // namespace manotete::game::net::detail
+} // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_BOT_PUBLISH_HASHER_H

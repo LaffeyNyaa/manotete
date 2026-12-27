@@ -6,7 +6,6 @@
 #include "manotete/engine/ui/types.h"
 #include "manotete/game/ui/online_api_dialog_types.h"
 #include "manotete/game/ui/online_config_fields_types.h"
-#include "manotete/game/ui/online_voices_window_internal_types.h"
 
 namespace manotete::engine::ui {
 class frame;
@@ -16,11 +15,25 @@ namespace manotete::game::core {
 class game;
 }
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The confirmation modal of deleting every cloned voice, drawn above the
 /// voice list once its own fade has begun.
 class online_voices_window {
   public:
+    /// The list height and fade of the voices panel, bundled so the two
+    /// adjacent floats cannot trade places at a call site.
+    struct voice_list_layout {
+        float list_height;
+        float opacity;
+    };
+
+    /// The outer height and inner list height of the voices popup, bundled so
+    /// the two adjacent floats cannot trade places at a call site.
+    struct voice_popup_size {
+        float height;
+        float list_height;
+    };
+
     /// Draws the voices popup as a deferred overlay above the dialog.
     /// @param frame Current UI frame whose surface draws the widgets.
     /// @param game Game whose lobby view queues voice operations.
@@ -56,6 +69,6 @@ class online_voices_window {
                                         std::string_view screen,
                                         online_voices_modal &voices);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_ONLINE_VOICES_WINDOW_H

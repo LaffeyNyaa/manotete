@@ -13,7 +13,7 @@ namespace manotete::game::core {
 class game;
 }
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// A screen asks for the same asset paths every frame, and the join behind the
 /// resolution only moves when the store switches its user directory.
 class asset_path_resolver {
@@ -35,6 +35,6 @@ class asset_path_resolver {
     std::unordered_map<std::string, std::string, path_hash, std::equal_to<>>
         entries;
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_ASSET_PATH_RESOLVER_H

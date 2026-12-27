@@ -11,8 +11,6 @@
 #include "manotete/engine/ui/draw_list_state.h"
 
 namespace manotete::engine::ui {
-using namespace draw_detail;
-
 void draw_list_state::reset_draw_list() {
     auto &state = *this;
     state.vertices.clear();

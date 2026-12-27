@@ -3,7 +3,7 @@
 
 #include <memory>
 
-namespace manotete::engine::video::video_detail {
+namespace manotete::engine::video {
 /// Process-wide Media Foundation startup and the calling thread's COM
 /// apartment, shared by every Windows encoder instance.
 class mf_foundation {
@@ -27,6 +27,6 @@ class mf_foundation {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::engine::video::video_detail
+} // namespace manotete::engine::video
 
 #endif // MANOTETE_ENGINE_VIDEO_MF_FOUNDATION_H

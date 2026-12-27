@@ -5,7 +5,7 @@
 
 #include "manotete/game/play/room.h"
 
-namespace manotete::game::play::detail {
+namespace manotete::game::play {
 /// The history panel's bookkeeping: one entry point per write, plus the trim
 /// and revision bump every writer shares so a live and a restored line land in
 /// the panel the same way.
@@ -28,6 +28,6 @@ struct room_history_panel {
     /// @throws std::bad_alloc when allocating state or buffers.
     static void push_history_entry(room &target, history_line entry);
 };
-} // namespace manotete::game::play::detail
+} // namespace manotete::game::play
 
 #endif // MANOTETE_GAME_PLAY_ROOM_HISTORY_PANEL_H

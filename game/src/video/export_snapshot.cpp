@@ -18,8 +18,7 @@
 #include "manotete/game/video/timeline.h"
 
 namespace manotete::game::video {
-void export_job::snapshot_plan(export_detail::export_job_state &state,
-                               core::game &game) {
+void export_job::snapshot_plan(export_job_state &state, core::game &game) {
     const data::script_document *script = game.script_ui().current_script();
     const data::map *map = game.script_ui().bound_map();
 

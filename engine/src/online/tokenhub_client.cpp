@@ -20,10 +20,16 @@
 #include "manotete/engine/online/http.h"
 #include "manotete/engine/online/request.h"
 #include "manotete/engine/online/response_json.h"
-#include "manotete/engine/online/tokenhub_client_internal_types.h"
 
 namespace manotete::engine::online {
 namespace {
+/// One language the TokenHub endpoint accepts as a translation target: the
+/// English name the settings store and the code the request carries.
+struct language_code {
+    std::string_view name;
+    std::string_view code;
+};
+
 /// The provider's base address and the path of its translation service, as
 /// views because a request only ever reads the pair it picked.
 constexpr std::string_view base_url = "https://tokenhub.tencentmaas.com";
@@ -123,10 +129,10 @@ bool tokenhub_client::translate(const translation_call &call,
         out_text = *content;
         return true;
     } catch (const std::exception &error) {
-        request_detail::log_unexpected(error);
+        request_exchange::log_unexpected(error);
         return false;
     } catch (...) {
-        request_detail::log_unexpected();
+        request_exchange::log_unexpected();
         return false;
     }
 }

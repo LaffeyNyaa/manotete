@@ -24,7 +24,6 @@
 #include "manotete/game/data/model.h"
 #include "manotete/game/net/script_host.h"
 #include "manotete/game/net/server.h"
-#include "manotete/game/net/server_internal.h"
 #include "manotete/game/text/language.h"
 
 namespace manotete::game::net {
@@ -512,5 +511,5 @@ void server_state::voice_stream_forget_speaker(std::uint32_t speaker) {
                   [speaker](const server_voice_stream &stream) {
                       return stream.speaker == speaker;
                   });
-} // namespace server_detail
+}
 } // namespace manotete::game::net

@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 /// The version badge is a product token in every language, so its prefix stays
 /// untranslated; the version itself is fixed for the whole run, so the badge is
 /// formatted once behind the version string it shows.
@@ -32,6 +32,6 @@ class version_badge {
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_VERSION_BADGE_H

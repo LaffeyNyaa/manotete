@@ -5,7 +5,7 @@
 #include "manotete/engine/ui/draw_list.h"
 #include "manotete/engine/ui/theme.h"
 
-namespace manotete::engine::ui::widget_detail {
+namespace manotete::engine::ui {
 namespace {
 /// Thumb steps above the resting theme::scroll_bar: a hovered or grabbed bar
 /// brightens one neutral level further, so the bar never borrows an emphasis
@@ -104,4 +104,4 @@ void scrollbar_painter::paint_scrollbar(draw_list &draw,
     draw.fill_rounded(bar, bar_color.scaled_alpha(paint.alpha),
                       uniform_corners(scrollbar_bar * 0.5F));
 }
-} // namespace manotete::engine::ui::widget_detail
+} // namespace manotete::engine::ui

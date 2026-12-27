@@ -11,12 +11,21 @@
 
 #include <nlohmann/json.hpp>
 
-#include "manotete/game/recording/event_internal_types.h"
 #include "manotete/game/recording/json_fields.h"
 
 namespace manotete::game::recording {
 namespace {
+using json = nlohmann::ordered_json;
 using fields = json_fields;
+
+/// One row of the event table: the kind name written to disk paired with the
+/// decoder and encoder of that event kind.
+struct event_codec {
+    std::string_view name;
+    event_kind kind;
+    bool (*decode)(const json &root, event &out);
+    void (*encode)(const event &value, json &root);
+};
 
 constexpr std::string_view kind_room = "room";
 constexpr std::string_view kind_chat = "chat";

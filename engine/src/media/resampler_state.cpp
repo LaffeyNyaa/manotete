@@ -7,7 +7,7 @@
 
 #include <speex/speex_resampler.h>
 
-namespace manotete::engine::media::detail {
+namespace manotete::engine::media {
 namespace {
 constexpr std::size_t resample_chunk_frames = 4096;
 } // namespace
@@ -93,4 +93,4 @@ void resampler_state::run(std::span<const float> input,
         }
     }
 }
-} // namespace manotete::engine::media::detail
+} // namespace manotete::engine::media

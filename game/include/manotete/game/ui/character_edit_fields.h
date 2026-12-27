@@ -13,7 +13,7 @@
 #include "manotete/game/ui/panel_block.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 using engine::ui::color;
 using engine::ui::frame;
 using engine::ui::rect;
@@ -107,6 +107,6 @@ struct character_edit_fields {
                        data::character &entry, const row_boxes &tts_row,
                        const edit_metrics &metrics, panel_block &panel);
 };
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_CHARACTER_EDIT_FIELDS_H

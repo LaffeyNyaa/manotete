@@ -8,7 +8,7 @@
 #include "manotete/engine/gpu/renderer.h"
 #include "manotete/engine/ui/draw_list_state.h"
 
-namespace manotete::engine::ui::draw_detail {
+namespace manotete::engine::ui {
 namespace {
 constexpr std::size_t vertex_chunk_limit = 16384;
 
@@ -225,4 +225,4 @@ void draw_list_state::draw_chunk_parts(const draw_list_state &state,
         offset += part.count;
     }
 }
-} // namespace manotete::engine::ui::draw_detail
+} // namespace manotete::engine::ui

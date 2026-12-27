@@ -9,7 +9,7 @@
 
 #include "manotete/engine/platform/file.h"
 
-namespace manotete::engine::platform::archive::detail {
+namespace manotete::engine::platform::archive {
 struct zip_reader::impl {
     explicit impl(const std::string &path)
         : stream(file::file_io::native_path(path), std::ios::binary) {
@@ -87,4 +87,4 @@ bool zip_reader::seek(std::uint64_t position) { return impl_->seek(position); }
 bool zip_reader::read(void *data, std::size_t size) {
     return impl_->read(data, size);
 }
-} // namespace manotete::engine::platform::archive::detail
+} // namespace manotete::engine::platform::archive

@@ -1,15 +1,15 @@
 #ifndef MANOTETE_GAME_RECORDING_PACKAGE_ARCHIVE_H
 #define MANOTETE_GAME_RECORDING_PACKAGE_ARCHIVE_H
 
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "manotete/engine/platform/archive.h"
-#include "manotete/game/recording/package_internal_types.h"
 
-namespace manotete::game::recording::detail {
+namespace manotete::game::recording {
 class temp_file;
 
 /// Turns one recording directory into a self-contained archive and back: the
@@ -19,6 +19,23 @@ class temp_file;
 class package_archive {
   public:
     using entry = engine::platform::archive::entry;
+
+    /// How far unpacking an archive's entries got before it stopped.
+    enum class extract_status : std::uint8_t { Ok = 0, Invalid, Failed };
+
+    /// The recording name an import archive's manifest carries, and why reading
+    /// the archive failed when it did.
+    struct entry_result {
+        std::string recording;
+        std::string error;
+    };
+
+    /// The directory an import filled, and why extracting the archive failed
+    /// when it did.
+    struct extract_result {
+        std::string target;
+        std::string error;
+    };
 
     /// A fresh path under the preferences directory that a staged file may
     /// take.
@@ -63,6 +80,6 @@ class package_archive {
                                           const std::string &directory,
                                           bool &manifest_seen);
 };
-} // namespace manotete::game::recording::detail
+} // namespace manotete::game::recording
 
 #endif // MANOTETE_GAME_RECORDING_PACKAGE_ARCHIVE_H

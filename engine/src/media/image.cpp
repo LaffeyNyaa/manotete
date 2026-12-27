@@ -174,7 +174,7 @@ bool image::scale_to_fit(int max_long_edge) {
     const int scaled_height =
         SDL_max(1, static_cast<int>(std::lround(height * scale)));
 
-    return detail::image_resizer::resize(
+    return image_resizer::resize(
         *this, {.width = scaled_width, .height = scaled_height});
 }
 
@@ -183,8 +183,7 @@ bool image::scale_to_square(int size) {
         return false;
     }
 
-    return detail::image_resizer::resize(*this,
-                                         {.width = size, .height = size});
+    return image_resizer::resize(*this, {.width = size, .height = size});
 }
 
 void image::premultiply_alpha() {

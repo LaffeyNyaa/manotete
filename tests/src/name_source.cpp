@@ -2,7 +2,7 @@
 
 #include <random>
 
-namespace manotete::tests::detail {
+namespace manotete::tests {
 name_source &name_source::instance() {
     static name_source source;
     return source;
@@ -14,4 +14,4 @@ int name_source::next() {
     std::uniform_int_distribution<int> dist(0, 999999);
     return dist(rng_);
 }
-} // namespace manotete::tests::detail
+} // namespace manotete::tests

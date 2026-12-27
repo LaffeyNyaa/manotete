@@ -20,7 +20,6 @@
 
 namespace manotete::game::ui {
 namespace {
-using detail::recording_manager_flow;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 using engine::ui::frame;

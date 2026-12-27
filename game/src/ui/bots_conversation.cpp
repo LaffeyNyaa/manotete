@@ -20,7 +20,7 @@
 #include "manotete/game/ui/play_shared.h"
 #include "manotete/game/ui/screen.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::core::anim;
 using engine::ui::button_style;
@@ -53,8 +53,8 @@ constexpr float bots_bubble_name_gap = 2.0F;
 /// page, so a line that arrives keeps the view pinned there.
 constexpr float bots_bottom_slack = engine::ui::wheel_step;
 
-bot_row_styles bot_row_styles_for(float opacity) {
-    bot_row_styles styles;
+bots_conversation::bot_row_styles bot_row_styles_for(float opacity) {
+    bots_conversation::bot_row_styles styles;
 
     styles.reply = engine::ui::make_text_style(
         theme::body_size, theme::body_text.scaled_alpha(opacity),
@@ -124,8 +124,9 @@ float bot_appear_age(const bot_window_view &view, std::uint32_t ordinal) {
 /// situational rows and notices in their small face, everything else heard.
 /// @param row Row rectangle in logical pixels.
 /// @param styles Read-only bot_row_styles borrowed for the call.
-const text_style &bot_bubble_style(const bot_row_layout &row,
-                                   const bot_row_styles &styles) {
+const text_style &
+bot_bubble_style(const bot_row_layout &row,
+                 const bots_conversation::bot_row_styles &styles) {
     if (bot_row_left(row.kind)) {
         return styles.reply;
     }
@@ -514,4 +515,4 @@ void bots_conversation::draw(frame &frame, const net::bot_info &bot,
     advance_scroll(frame, view, lines_box, follow);
     draw_rows(frame, view, lines_box, styles, opacity);
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

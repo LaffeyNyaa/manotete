@@ -14,7 +14,7 @@
 #include "manotete/game/recording/paths.h"
 #include "manotete/game/recording/recording_text.h"
 
-namespace manotete::game::recording::detail {
+namespace manotete::game::recording {
 namespace {
 namespace file = engine::platform::file;
 namespace keys = engine::i18n::key;
@@ -74,4 +74,4 @@ bool recording_recovery::finalize_recording(const std::string &directory,
     out = std::move(repaired);
     return true;
 }
-} // namespace manotete::game::recording::detail
+} // namespace manotete::game::recording

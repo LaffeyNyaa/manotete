@@ -8,7 +8,6 @@ class game;
 namespace manotete::game::ui {
 struct script_state;
 
-namespace detail {
 /// Ends a script preview the same way both callers need it: the mask closes
 /// over the still-playing stage before anything is dropped, and the content
 /// only leaves once the frame is fully black.
@@ -26,7 +25,6 @@ class script_edit_preview_flow {
     /// @param state Mutable state updated during the call.
     static void finish_preview_content(core::game &game, script_state &state);
 };
-} // namespace detail
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_SCRIPT_EDIT_PREVIEW_FLOW_H

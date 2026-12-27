@@ -17,8 +17,6 @@
 #include "manotete/game/net/library_character.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bot_ops.h"
-#include "manotete/game/net/server_bots_internal.h"
-#include "manotete/game/net/server_internal.h"
 #include "manotete/game/net/server_standing.h"
 #include "manotete/game/net/server_state.h"
 
@@ -386,6 +384,15 @@ void server_state::handle_bot_history(server_peer &peer,
     }
 
     bot_send_history(peer.id, request);
+}
+
+join_admission admit_member(bool already_joined, std::uint32_t members,
+                            std::uint32_t capacity) {
+    if (already_joined) {
+        return join_admission::AlreadyMember;
+    }
+
+    return members < capacity ? join_admission::Joined : join_admission::Full;
 }
 
 std::uint32_t member_slots(const std::vector<server_peer> &peers,

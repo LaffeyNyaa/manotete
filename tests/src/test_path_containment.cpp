@@ -44,7 +44,7 @@ std::string character_package(const character_package_request &request) {
     const std::string entity_rel = "characters/Evil/character.json";
 
     nlohmann::ordered_json manifest;
-    manifest.update({{"version", package_detail::version}});
+    manifest.update({{"version", package_io::version}});
     manifest.update({{"kind", "character"}});
     manifest.update({{"id", "Evil"}});
     manifest.update({{"name", "Evil"}});
@@ -54,11 +54,11 @@ std::string character_package(const character_package_request &request) {
 
     const std::vector<archive::entry> entries{
         {
-            .name = std::string(package_detail::manifest_name),
+            .name = std::string(package_io::manifest_name),
             .bytes = to_bytes(manifest.dump(4)),
         },
         {
-            .name = std::string(package_detail::asset_prefix) + entity_rel,
+            .name = std::string(package_io::asset_prefix) + entity_rel,
             .bytes = to_bytes(model_json::character_to_json(stored).dump(4)),
         },
     };

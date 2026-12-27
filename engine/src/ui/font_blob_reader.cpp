@@ -11,7 +11,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
 
-namespace manotete::engine::ui::detail {
+namespace manotete::engine::ui {
 std::shared_ptr<const font_blob> font_blob_reader::read(const std::string &path,
                                                         bool required) {
     if (path.empty()) {
@@ -46,4 +46,4 @@ std::shared_ptr<const font_blob> font_blob_reader::read(const std::string &path,
 
     return blob;
 }
-} // namespace manotete::engine::ui::detail
+} // namespace manotete::engine::ui

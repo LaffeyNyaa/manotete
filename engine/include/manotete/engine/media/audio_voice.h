@@ -9,7 +9,7 @@
 #include "manotete/engine/media/audio.h"
 #include "manotete/engine/media/voice_reverb.h"
 
-namespace manotete::engine::media::audio_detail {
+namespace manotete::engine::media {
 inline constexpr float voice_gain_smoothing = 0.25F;
 
 /// One utterance of one speaker, filled chunk by chunk while it streams. The
@@ -54,6 +54,6 @@ struct voice_identity {
     std::uint32_t speaker = 0;
     std::uint32_t utterance = 0;
 };
-} // namespace manotete::engine::media::audio_detail
+} // namespace manotete::engine::media
 
 #endif // MANOTETE_ENGINE_MEDIA_AUDIO_VOICE_H

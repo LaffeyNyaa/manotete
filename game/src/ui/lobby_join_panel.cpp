@@ -16,14 +16,13 @@
 #include "manotete/game/net/session.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/lobby_host.h"
-#include "manotete/game/ui/lobby_internal_types.h"
 #include "manotete/game/ui/lobby_panel.h"
 #include "manotete/game/ui/room_count.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/screens.h"
 #include "manotete/game/ui/state.h"
 
-namespace manotete::game::ui::detail {
+namespace manotete::game::ui {
 namespace {
 using engine::ui::frame;
 using engine::ui::rect;
@@ -31,39 +30,40 @@ using engine::ui::text_align;
 
 namespace theme = engine::ui::theme;
 
-constexpr float panel_padding = 20.0F;
+constexpr float join_panel_padding = 20.0F;
 constexpr float top_gap = 12.0F;
 constexpr float buttons_gap = 16.0F;
 constexpr float button_gap = 10.0F;
 constexpr float button_height = 40.0F;
 constexpr float status_padding = 16.0F;
 constexpr float line_height = 22.0F;
-constexpr float thumbnail_size = 200.0F;
-constexpr float thumbnail_gap = 20.0F;
+constexpr float join_thumbnail_size = 200.0F;
+constexpr float join_thumbnail_gap = 20.0F;
 constexpr float thumbnail_radius = 10.0F;
 constexpr int preview_row_count = 3;
 
 /// The height the content of a join variant needs, panel padding excluded.
-/// @param variant Borrowed join_variant supplied by the caller.
+/// @param variant Borrowed lobby_join_panel::join_variant supplied by the
+/// caller.
 /// @return Computed value in the units of the surrounding layout.
-float variant_height(join_variant variant) {
-    if (variant == join_variant::Connecting) {
+float variant_height(lobby_join_panel::join_variant variant) {
+    if (variant == lobby_join_panel::join_variant::Connecting) {
         return (status_padding * 2.0F) + line_height;
     }
 
-    if (variant == join_variant::Failed) {
+    if (variant == lobby_join_panel::join_variant::Failed) {
         return (status_padding * 2.0F) + line_height + buttons_gap +
                button_height;
     }
 
-    if (variant == join_variant::Preview) {
-        return thumbnail_size + buttons_gap + button_height;
+    if (variant == lobby_join_panel::join_variant::Preview) {
+        return join_thumbnail_size + buttons_gap + button_height;
     }
 
     return 0.0F;
 }
 
-button_pair split_buttons(const rect &content, float top) {
+lobby_join_panel::button_pair split_buttons(const rect &content, float top) {
     const float width = (content.w - button_gap) * 0.5F;
 
     return {
@@ -80,7 +80,7 @@ button_pair split_buttons(const rect &content, float top) {
 } // namespace
 
 void lobby_join_panel::reset_join_view(join_state &view) {
-    view.variant = static_cast<int>(join_variant::Form);
+    view.variant = static_cast<int>(lobby_join_panel::join_variant::Form);
     view.fade.current = 1.0F;
     view.fade.target = 1.0F;
     view.leave_pending = false;
@@ -200,8 +200,8 @@ void lobby_join_panel::draw_preview(core::game &game, join_state &view,
     const rect thumbnail{
         .x = content.x,
         .y = content.y,
-        .w = thumbnail_size,
-        .h = thumbnail_size,
+        .w = join_thumbnail_size,
+        .h = join_thumbnail_size,
     };
 
     lobby_join_panel::draw_thumbnail(game, current, thumbnail, opacity);
@@ -210,9 +210,9 @@ void lobby_join_panel::draw_preview(core::game &game, join_state &view,
                               (top_gap + engine::ui::row_height);
 
     const rect info{
-        .x = thumbnail.right() + thumbnail_gap,
-        .y = thumbnail.y + ((thumbnail_size - info_height) * 0.5F),
-        .w = content.w - thumbnail_size - thumbnail_gap,
+        .x = thumbnail.right() + join_thumbnail_gap,
+        .y = thumbnail.y + ((join_thumbnail_size - info_height) * 0.5F),
+        .w = content.w - join_thumbnail_size - join_thumbnail_gap,
         .h = info_height,
     };
 
@@ -247,8 +247,8 @@ void lobby_join_panel::draw_preview(core::game &game, join_state &view,
                                      theme::body_text.scaled_alpha(opacity));
     }
 
-    const button_pair buttons =
-        split_buttons(content, content.y + thumbnail_size + buttons_gap);
+    const lobby_join_panel::button_pair buttons =
+        split_buttons(content, content.y + join_thumbnail_size + buttons_gap);
 
     engine::ui::button_style primary;
     primary.primary = true;
@@ -275,7 +275,8 @@ void lobby_join_panel::draw_preview(core::game &game, join_state &view,
 void lobby_join_panel::advance_join_view(core::game &game, frame &frame,
                                          join_state &view, int wanted) {
     if (game.session() == nullptr &&
-        view.variant != static_cast<int>(join_variant::Form) &&
+        view.variant !=
+            static_cast<int>(lobby_join_panel::join_variant::Form) &&
         !view.leave_pending) {
         lobby_join_panel::reset_join_view(view);
     }
@@ -292,7 +293,7 @@ void lobby_join_panel::advance_join_view(core::game &game, frame &frame,
         game.lobby_leave();
         game.lobby().state().message.at(0) = '\0';
         view.leave_pending = false;
-        view.variant = static_cast<int>(join_variant::Form);
+        view.variant = static_cast<int>(lobby_join_panel::join_variant::Form);
         view.fade.reset();
         view.fade.sync(true);
         view.refreshed = false;
@@ -305,25 +306,28 @@ void lobby_join_panel::advance_join_view(core::game &game, frame &frame,
 }
 
 void lobby_join_panel::draw_joined_panel(core::game &game, join_state &view,
-                                         frame &frame, join_variant shown,
+                                         frame &frame,
+                                         lobby_join_panel::join_variant shown,
                                          float opacity) {
     const net::session *current = game.session();
 
     const rect panel =
         lobby_panel_box(frame, {
                                    .content_height = variant_height(shown),
-                                   .padding = panel_padding,
+                                   .padding = join_panel_padding,
                                });
 
     lobby_panel_helpers::draw_lobby_panel(frame, panel, opacity);
 
-    const rect content = lobby_panel_content(panel, panel_padding);
+    const rect content = lobby_panel_content(panel, join_panel_padding);
 
-    if (shown == join_variant::Connecting) {
+    if (shown == lobby_join_panel::join_variant::Connecting) {
         lobby_join_panel::draw_connecting(frame, content, opacity);
-    } else if (shown == join_variant::Preview && current != nullptr) {
+    } else if (shown == lobby_join_panel::join_variant::Preview &&
+               current != nullptr) {
         lobby_join_panel::draw_preview(game, view, *current, content, opacity);
-    } else if (shown == join_variant::Failed && current != nullptr) {
+    } else if (shown == lobby_join_panel::join_variant::Failed &&
+               current != nullptr) {
         lobby_join_panel::draw_failed(game, view, *current, content, opacity);
     }
 }
@@ -342,4 +346,4 @@ void lobby_join_panel::draw_server_dialogs(core::game &game, frame &frame,
             !frame.focus().blocked() && view.delete_modal.revealed());
     }
 }
-} // namespace manotete::game::ui::detail
+} // namespace manotete::game::ui

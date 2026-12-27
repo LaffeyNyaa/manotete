@@ -3,11 +3,20 @@
 #include <iterator>
 
 #include "manotete/inference/text/tokenizer_state.h"
-#include "manotete/inference/text/unicode_data_internal_types.h"
 
 namespace {
-using manotete::inference::text::unicode_pair;
-using manotete::inference::text::unicode_range;
+/// One entry of the code point flag table: where a run starts and the flags it
+/// carries until the next entry.
+struct unicode_range {
+    std::uint32_t first;
+    std::uint16_t flags;
+};
+
+/// One entry of the case-fold table: the code point and what it folds to.
+struct unicode_pair {
+    std::uint32_t first;
+    std::uint32_t second;
+};
 
 constexpr std::array unicode_ranges = std::to_array<unicode_range>({
     {.first = 0x000000U, .flags = 0x0080U},

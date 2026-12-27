@@ -11,7 +11,7 @@
 #include "manotete/engine/ui/glyph_key.h"
 #include "manotete/engine/ui/text_atlas.h"
 
-namespace manotete::engine::ui::text_detail {
+namespace manotete::engine::ui {
 namespace {
 /// The glyph cache converges on what the screens actually print; the budget
 /// is set so the survivors of a rebuild still repack comfortably inside the
@@ -120,7 +120,7 @@ void glyph_cache::settle_bake_cache(text_engine_state &state) {
     cache.finalized = true;
 
     if (cache.dirty) {
-        detail::font_bake_store::store(cache);
+        font_bake_store::store(cache);
     }
 
     cache.entries = {};
@@ -213,4 +213,4 @@ text_glyph &glyph_cache::store_baked_glyph(text_engine_state &state,
     keep_texels();
     return glyph_cache::finish_glyph(state, key, glyph, placeholder);
 }
-} // namespace manotete::engine::ui::text_detail
+} // namespace manotete::engine::ui

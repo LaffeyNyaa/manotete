@@ -4,7 +4,6 @@
 #include <string_view>
 
 #include "manotete/engine/ui/types.h"
-#include "manotete/game/ui/about_page_internal_types.h"
 
 namespace manotete::engine::ui {
 class frame;
@@ -13,11 +12,18 @@ class frame;
 namespace manotete::game::ui {
 struct about_state;
 
-namespace detail {
 /// The About page's license list and document pane: the rows this build
 /// carries, the document they select and the fade between two documents.
 class about_page {
   public:
+    /// The name and license identifier of the open document, both elided at
+    /// their own ends when the pane is narrow; a document that is not a license
+    /// carries no identifier.
+    struct document_header_text {
+        std::string_view name;
+        std::string_view spdx;
+    };
+
     /// Draws the license rows and the version readout below them.
     /// @param frame Current UI frame whose surface draws the widgets.
     /// @param state About page state whose selection and scroll are updated.
@@ -76,7 +82,6 @@ class about_page {
                                    const engine::ui::rect &box,
                                    about_state &state, float alpha);
 };
-} // namespace detail
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_ABOUT_PAGE_H

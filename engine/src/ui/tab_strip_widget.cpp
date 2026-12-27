@@ -15,8 +15,6 @@
 #include "manotete/engine/ui/theme.h"
 
 namespace manotete::engine::ui {
-using namespace widget_detail;
-
 struct tab_strip_widget::impl {
     class frame *frame;
     surface_painter *painter;
@@ -124,7 +122,7 @@ struct tab_strip_widget::impl {
 
     void paint_tab_label(const rect &box, std::string_view text,
                          const widget_state &state, float blend) const {
-        const color label = widget_detail::text_color(
+        const color label = text_color(
             {
                 .rest = theme::secondary,
                 .hover = theme::body_text,
