@@ -18,6 +18,7 @@
 #include "manotete/game/data/store.h"
 #include "manotete/game/net/playback_speaker_list.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/wire_writer.h"
 #include "manotete/game/play/music.h"
 
 namespace manotete::game::net {
@@ -226,9 +227,9 @@ message_script_line server_state::line_message(std::size_t index) {
     message.preset_voiced = line.voice.empty() ? 0 : 1;
     message.echo = line.echo ? 1 : 0;
 
-    wire_copy(message.background, line.background);
-    wire_copy(message.name, line.name);
-    wire_copy(message.text, line.text);
+    wire_writer{message.background}.copy(line.background);
+    wire_writer{message.name}.copy(line.name);
+    wire_writer{message.text}.copy(line.text);
 
     std::ranges::copy(line.color, message.color.begin());
 
@@ -239,7 +240,7 @@ message_script_line server_state::line_message(std::size_t index) {
         message_script_actor *target = &message.actors.at(actor);
         const server_script_actor &source = line.actors.at(actor);
 
-        wire_copy(target->sprite, source.sprite);
+        wire_writer{target->sprite}.copy(source.sprite);
         target->position = source.position;
         target->humanoid = source.humanoid ? 1 : 0;
     }
@@ -258,7 +259,7 @@ void server_state::send_script_state(std::uint32_t peer) {
 
     status.active = 1;
     status.total_lines = static_cast<std::uint32_t>(playback.lines.size());
-    wire_copy(status.name, playback.name);
+    wire_writer{status.name}.copy(playback.name);
 
     send(peer, msg::ScriptState, &status, sizeof(status));
 
@@ -526,7 +527,7 @@ server_state::script_start(std::string_view name,
 
     status.active = 1;
     status.total_lines = static_cast<std::uint32_t>(playback.lines.size());
-    wire_copy(status.name, playback.name);
+    wire_writer{status.name}.copy(playback.name);
 
     broadcast(msg::ScriptState, &status, sizeof(status), true);
 

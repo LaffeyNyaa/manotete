@@ -33,20 +33,12 @@ using engine::ui::widget_id;
 using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
-} // namespace
 
-/// The dropdown index of the teleport scene, None first.
-/// @param state Read-only state consulted for this frame.
-/// @return Computed count or index.
 int teleport_index(const play_view &state) {
     return state.script_teleport().value_or(-1) + 1;
 }
+} // namespace
 
-/// The counts line of the selected script, rebuilt only when the selection or
-/// the number it shows changes.
-/// @param entry Single element of the caller's collection, read only.
-/// @return Borrowed UTF-8 text valid while the underlying state lives.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::string_view play_view::script_counts(const play::script_entry &entry) {
     play_view &state = *this;
 
@@ -67,17 +59,6 @@ std::string_view play_view::script_counts(const play::script_entry &entry) {
     return state.script_counts();
 }
 
-/// Where the detail lines start and how visible they are; a struct so the two
-/// floats cannot trade places.
-/// The name, the counts and the status of the selected script, each one row
-/// below the previous; returns the top of the next row.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param selected True when the row or option currently has selection.
-/// @param playing True while playback or a recording is active.
-/// @param details Read-only rect borrowed for the call.
-/// @param lines Read-only details_lines borrowed for the call.
-/// @return Computed value in the units of the surrounding layout.
-/// @throws std::exception when a called operation fails or allocates.
 float play_view::draw_script_details_lines(frame &frame,
                                            const play::script_entry *selected,
                                            std::string_view playing,
@@ -152,15 +133,6 @@ float play_view::draw_script_details_lines(frame &frame,
     return next + engine::ui::row_height + play_script_panel::script_pane_gap;
 }
 
-/// The teleport target dropdown: the scene everybody moves to once the playback
-/// ends, chosen from the room map.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param details Read-only rect borrowed for the call.
-/// @param top Top edge in logical pixels.
-/// @param ready True when the action is enabled and acknowledged.
-/// @param playing True while playback or a recording is active.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void play_view::draw_script_teleport(frame &frame, const rect &details,
                                      float top, bool ready,
                                      std::string_view playing, float opacity) {
@@ -205,15 +177,6 @@ void play_view::draw_script_teleport(frame &frame, const rect &details,
     state.script_teleport_dropdown_open() = teleport_dropdown.open;
 }
 
-/// The play control: it starts the selected script, or stops the one playing,
-/// and stays disabled until the selection can be played.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param driver Room driver submitting actions on the caller's behalf.
-/// @param action_box Read-only rect borrowed for the call.
-/// @param selected True when the row or option currently has selection.
-/// @param playing True while playback or a recording is active.
-/// @param ready True when the action is enabled and acknowledged.
-/// @param opacity Clamped fade opacity in 0 to 1.
 void play_view::draw_script_action_button(frame &frame,
                                           play::room_driver *driver,
                                           const rect &action_box,
@@ -258,16 +221,6 @@ void play_view::draw_script_action_button(frame &frame,
     }
 }
 
-/// The right pane: the selected script's details, its teleport target and the
-/// play control.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param driver Room driver submitting actions on the caller's behalf.
-/// @param pane Sub-pane rectangle whose rows are drawn.
-/// @param selected True when the row or option currently has selection.
-/// @param playing True while playback or a recording is active.
-/// @param ready True when the action is enabled and acknowledged.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void play_view::draw_script_details_pane(frame &frame,
                                          play::room_driver *driver,
                                          const rect &pane,

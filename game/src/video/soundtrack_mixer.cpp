@@ -9,11 +9,6 @@
 #include "manotete/engine/media/audio_codec.h"
 
 namespace manotete::game::video {
-/// Decodes the line's voice and switches the looping music track when the line
-/// asks for another one.
-/// @param plan Precomputed measurements reused by layout.
-/// @param index Zero-based index into the line list.
-/// @throws std::runtime_error when the operation rejects its input or fails.
 void soundtrack_mixer::start_line(const export_plan &plan, std::size_t index) {
     const export_line &line = plan.lines.at(index);
 
@@ -67,13 +62,6 @@ void soundtrack_mixer::start_line(const export_plan &plan, std::size_t index) {
     }
 }
 
-/// Decodes the voice and switches the looping music track for every timeline
-/// line the playhead at `frame` has reached.
-/// @param plan Precomputed measurements reused by layout.
-/// @param timeline Read-only export_timeline borrowed for the call.
-/// @param frames_per_video_frame Output frames one timeline frame covers.
-/// @param frame Position in the soundtrack being mixed, in output samples.
-/// @throws std::runtime_error when a voice or music track cannot be decoded.
 void soundtrack_mixer::start_due_lines(const export_plan &plan,
                                        const export_timeline &timeline,
                                        std::size_t frames_per_video_frame,
@@ -87,10 +75,6 @@ void soundtrack_mixer::start_due_lines(const export_plan &plan,
     }
 }
 
-/// Adds the current voice's interpolated sample to the frame's levels.
-/// @param gains Read-only engine::media::voice_gains borrowed for the call.
-/// @param reverb Borrowed engine::media::voice_reverb supplied by the caller.
-/// @param levels Borrowed engine::media::stereo_frame supplied by the caller.
 void soundtrack_mixer::mix_voice(const engine::media::voice_gains &gains,
                                  engine::media::voice_reverb &reverb,
                                  engine::media::stereo_frame &levels) {
@@ -126,8 +110,6 @@ void soundtrack_mixer::mix_voice(const engine::media::voice_gains &gains,
     voice_position_ += voice_step_;
 }
 
-/// Adds the looping music track's frame to the levels.
-/// @param levels Borrowed engine::media::stereo_frame supplied by the caller.
 void soundtrack_mixer::mix_music(engine::media::stereo_frame &levels) {
     if (!music_active_) {
         return;
@@ -147,10 +129,7 @@ void soundtrack_mixer::mix_music(engine::media::stereo_frame &levels) {
     }
 }
 
-/// @return Samples mixed so far, one per output frame.
 std::size_t soundtrack_mixer::sample() const { return sample_; }
 
-/// Counts the block just mixed.
-/// @param frames Output frames written by the block.
 void soundtrack_mixer::advance(std::size_t frames) { sample_ += frames; }
 } // namespace manotete::game::video

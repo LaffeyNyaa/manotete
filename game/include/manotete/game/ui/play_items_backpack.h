@@ -1,10 +1,20 @@
 #ifndef MANOTETE_GAME_UI_PLAY_ITEMS_BACKPACK_H
 #define MANOTETE_GAME_UI_PLAY_ITEMS_BACKPACK_H
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
+#include "manotete/engine/ui/frame.h"
+#include "manotete/game/item/item.h"
 #include "manotete/game/ui/fade.h"
+#include "manotete/game/ui/play_items_backpack_helpers.h"
+
+namespace manotete::game::play {
+struct player;
+struct room_driver;
+} // namespace manotete::game::play
 
 namespace manotete::game::ui {
 /// The play screen's backpack: the panel's fade, the item the player selected,
@@ -12,6 +22,11 @@ namespace manotete::game::ui {
 /// it, so one owner clears the whole layer without leaving a stale selection.
 class play_items_backpack {
   public:
+    struct detail_step {
+        float delta = 0.0F;
+        std::uint32_t target = 0;
+    };
+
     play_items_backpack();
     ~play_items_backpack();
     play_items_backpack(const play_items_backpack &) = delete;
@@ -64,6 +79,29 @@ class play_items_backpack {
 
     /// Closes only the Give target window, leaving the backpack open.
     void close_give();
+
+    std::size_t resolve_selected(const std::vector<item::definition> &items,
+                                 const std::vector<std::size_t> &held);
+
+    std::size_t shown_slot(const std::vector<item::definition> &items,
+                           const std::vector<std::size_t> &held,
+                           std::size_t target);
+
+    void advance_detail(const detail_step &step);
+
+    void advance_strip(engine::ui::frame &frame, const engine::ui::rect &strip,
+                       float content_width);
+
+    void draw_backpack_detail(
+        engine::ui::frame &frame, play::room_driver &driver,
+        const item::definition &item,
+        const play_items_backpack_helpers::item_picture &picture,
+        const engine::ui::rect &pane, bool ready, float opacity);
+
+    void draw_give_targets(engine::ui::frame &frame, play::room_driver &driver,
+                           const engine::ui::rect &list,
+                           const std::vector<const play::player *> &targets,
+                           float rows_height, bool ready, float alpha);
 
   private:
     struct impl;

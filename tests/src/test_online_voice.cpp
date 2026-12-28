@@ -17,8 +17,6 @@
 #include "manotete/tests/scoped_env.h"
 
 namespace {
-/// One little-endian integer field of the wav header: where it starts and how
-/// wide it is. Bundled so an offset cannot land in the width slot.
 struct uint_field {
     std::size_t offset = 0;
     int width = 0;

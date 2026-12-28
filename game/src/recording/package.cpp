@@ -17,10 +17,10 @@
 #include "manotete/game/recording/temp_file.h"
 
 namespace manotete::game::recording {
+namespace {
 using entry_result = package_archive::entry_result;
 using extract_result = package_archive::extract_result;
 
-namespace {
 namespace fs = std::filesystem;
 
 using archive_entry = engine::platform::archive::entry;
@@ -36,7 +36,14 @@ std::string relative_entry_name(const fs::path &path, const fs::path &base) {
     return file_io::generic_utf8_path(relative);
 }
 
-bool write_archive(const std::string &output, std::string_view directory) {
+class package_writer {
+  public:
+    static bool write_archive(const std::string &output,
+                              std::string_view directory);
+};
+
+bool package_writer::write_archive(const std::string &output,
+                                   std::string_view directory) {
     std::vector<archive_entry> entries;
     const fs::path base = file_io::native_path(std::string(directory));
 
@@ -114,7 +121,7 @@ bool package_ops::export_archive(const export_request &request,
         temp_file temporary(
             package_archive::temporary_path(".manotete_uri_export_"));
 
-        if (!write_archive(temporary.path(), directory)) {
+        if (!package_writer::write_archive(temporary.path(), directory)) {
             return recorder_io::fail(error,
                                      engine::i18n::key::packageErrorSave);
         }
@@ -141,7 +148,7 @@ bool package_ops::export_archive(const export_request &request,
 
     temp_file staged(engine::platform::file::file_io::temp_path(output));
 
-    if (!write_archive(staged.path(), directory)) {
+    if (!package_writer::write_archive(staged.path(), directory)) {
         return recorder_io::fail(error, engine::i18n::key::packageErrorSave);
     }
 

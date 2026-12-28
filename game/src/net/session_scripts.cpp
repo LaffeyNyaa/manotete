@@ -24,6 +24,7 @@
 #include "manotete/game/net/server_state.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_context.h"
+#include "manotete/game/net/wire_writer.h"
 #include "manotete/game/script/room_snapshot.h"
 
 namespace manotete::game::net {
@@ -105,12 +106,6 @@ std::uint32_t script_line_count(const data::script_document &document) {
     return lines;
 }
 
-/// The script document a library name or id resolves to, or null when this
-/// machine has no such script.
-/// @param data Store holding the in-memory library and its documents.
-/// @param name Borrowed display or entity name; caller keeps ownership.
-/// @return Borrowed result, or nullptr when none is available.
-/// @throws std::bad_alloc when allocating state or buffers.
 const data::script_document *find_library_script(const data::store &data,
                                                  std::string_view name) {
     const std::vector<data::script_document> &documents = data.scripts();
@@ -148,11 +143,6 @@ session_scripts::listed_room_script(std::string_view name) const {
                                });
 }
 
-/// Every name the room lists or this machine is still adding, so two local
-/// uploads cannot race for the same name and the room's capacity is checked
-/// before a whole archive is packed.
-/// @return Computed count or index.
-/// @throws std::bad_alloc when allocating state or buffers.
 [[nodiscard]] std::size_t session_scripts::occupied_script_slots() const {
     [[maybe_unused]] auto &session_ = *impl_->session_;
     [[maybe_unused]] auto &ctx = session_.context();
@@ -356,8 +346,8 @@ void session_scripts::pump_script_uploads() {
         }
 
         message_script_add add{};
-        wire_copy(add.name, found->name);
-        wire_copy(add.snapshot, found->rel);
+        wire_writer{add.name}.copy(found->name);
+        wire_writer{add.snapshot}.copy(found->rel);
         session_.client_send(msg::ScriptAdd, &add, sizeof(add));
 
         session_.queue_offer_path(found->rel, found->path,
@@ -649,7 +639,7 @@ void session_scripts::submit_script_remove(std::string_view name) {
     }
 
     message_script_remove message{};
-    wire_copy(message.name, name);
+    wire_writer{message.name}.copy(name);
     session_.client_send(msg::ScriptRemove, &message, sizeof(message));
 }
 
@@ -671,7 +661,7 @@ void session_scripts::submit_script_play(std::string_view name,
     }
 
     message_script_play message{};
-    wire_copy(message.name, name);
+    wire_writer{message.name}.copy(name);
 
     if (teleport_scene.has_value()) {
         message.has_teleport = 1;

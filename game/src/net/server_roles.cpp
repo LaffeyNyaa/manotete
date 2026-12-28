@@ -21,17 +21,17 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_standing.h"
+#include "manotete/game/net/wire_writer.h"
 #include "manotete/game/play/room.h"
 
 namespace manotete::game::net {
 namespace {
-/// @param role Role whose colour and permissions are resolved.
 message_role_entry role_entry_of(const server_role &role) {
     message_role_entry entry{};
 
-    wire_copy(entry.character_id, role.character_id);
+    wire_writer{entry.character_id}.copy(role.character_id);
 
-    wire_copy(entry.character_name, role.name);
+    wire_writer{entry.character_name}.copy(role.name);
 
     entry.color.at(0) = role.color.at(0);
     entry.color.at(1) = role.color.at(1);
@@ -48,9 +48,6 @@ message_role_entry role_entry_of(const server_role &role) {
     return entry;
 }
 
-/// The presence a room-owned role keeps in the map.
-/// @param role Role whose colour and permissions are resolved.
-/// @param scene Scene identifier selecting the displayed scene.
 message_player presence_of(const server_role &role, std::int32_t scene) {
     message_player player{};
     player.id = role.virtual_id;
@@ -60,9 +57,9 @@ message_player presence_of(const server_role &role, std::int32_t scene) {
     player.synced = 1;
     player.virtual_role = 1;
 
-    wire_copy(player.character_id, role.character_id);
+    wire_writer{player.character_id}.copy(role.character_id);
 
-    wire_copy(player.character_name, role.name);
+    wire_writer{player.character_name}.copy(role.name);
 
     player.color.at(0) = role.color.at(0);
     player.color.at(1) = role.color.at(1);
@@ -119,8 +116,8 @@ void server_state::history_send(std::uint32_t peer_id,
         const server_history_line &source = role.history.at(offset + index);
         message_history_line &target = line_slots.subspan(index, 1).front();
 
-        wire_copy(target.name, source.name);
-        wire_copy(target.text, source.text);
+        wire_writer{target.name}.copy(source.name);
+        wire_writer{target.text}.copy(source.text);
 
         target.color.at(0) = source.color.at(0);
         target.color.at(1) = source.color.at(1);

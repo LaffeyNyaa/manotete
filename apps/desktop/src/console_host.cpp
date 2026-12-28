@@ -37,30 +37,17 @@ struct console_host::impl {
         return console_state::instance().on_control_event(type);
     }
 
-    /// One stream's reopen pair; bundled so a call can never swap the device
-    /// and the mode.
     struct reopen_target {
         std::string_view device;
         std::string_view mode;
     };
 
-    /// The shutdown handshake between a closing terminal and the game loop. A
-    /// terminal only waits a bounded grace for the process to end, and the two
-    /// flags below are the process-wide state of that handshake, so they live
-    /// in a state class reached through `instance` rather than as file-scope
-    /// variables.
     struct console_state {
         static console_state &instance() {
             static console_state state;
             return state;
         }
 
-        /// False when an earlier control event already asked to quit; the quit
-        /// goes through SDL's event queue because control events arrive on the
-        /// handler thread. A pre-init push fails and `interrupted()` covers it.
-        /// @return True when the operation succeeded; false on refusal or
-        /// failure.
-        /// @throws std::bad_alloc when allocating, formatting or logging.
         bool request_exit() {
             if (exit_requested.exchange(true)) {
                 return false;
@@ -79,7 +66,6 @@ struct console_host::impl {
             shutdown_completed = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         }
 
-        /// Waits the grace period for the game loop to signal it is done.
         void wait_shutdown() const {
             if (shutdown_completed != nullptr) {
                 WaitForSingleObject(shutdown_completed,
@@ -93,11 +79,6 @@ struct console_host::impl {
             }
         }
 
-        /// @param type Control event type delivered by the system.
-        /// @return TRUE when this handler consumed the event, stopping the
-        /// CRT's
-        ///         own SIGINT handler from ending the process.
-        /// @throws std::exception when a called operation fails or allocates.
         BOOL on_control_event(DWORD type) {
             // Returning TRUE stops the CRT's own SIGINT handler from ending the
             // process.
@@ -139,10 +120,6 @@ struct console_host::impl {
         return GetFileType(handle);
     }
 
-    /// A shell redirect owns its stream; rebinding it to the console would
-    /// throw away a `manotete > log.txt` the user asked for.
-    /// @param index CRT stream index (0 = stdin, 1 = stdout, 2 = stderr).
-    /// @return True when the operation succeeded; false on refusal or failure.
     [[nodiscard]] static bool redirected(DWORD index) {
         const DWORD type = stream_type(index);
         return type == FILE_TYPE_DISK || type == FILE_TYPE_PIPE;
@@ -160,10 +137,6 @@ struct console_host::impl {
         return stderr;
     }
 
-    /// Reopening by device name is the only way to revive a CRT stream that a
-    /// windowed build started on a dead descriptor; SDL's handle follows it.
-    /// @param index CRT stream index (0 = stdin, 1 = stdout, 2 = stderr).
-    /// @param target Destination selected by the current layout or request.
     static void bind_to_console(DWORD index, const reopen_target &target) {
         FILE *stream = stream_of(index);
         FILE *reopened = nullptr;
@@ -189,9 +162,6 @@ struct console_host::impl {
         SetStdHandle(index, platform_handle);
     }
 
-    /// NUL makes stdio discard instead of failing every log line.
-    /// @param index CRT stream index (0 = stdin, 1 = stdout, 2 = stderr).
-    /// @param mode Borrowed file-open mode string passed to the CRT.
     static void discard_stream(DWORD index, std::string_view mode) {
         FILE *reopened = nullptr;
 

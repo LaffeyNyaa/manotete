@@ -634,7 +634,7 @@ this project's distribution.
 ## Android Gradle Plugin 8.7.3
 
 - Upstream: <https://developer.android.com/build> — license `Apache-2.0`; declared in
-  `apps/android/build.gradle` as `com.android.tools.build:gradle:8.7.3` and resolved from
+  `apps/android/build.gradle.kts` as `com.android.tools.build:gradle:8.7.3` and resolved from
   Google's Maven repository at build time.
 - It runs only inside the Gradle build and is not part of the APK; its license text ships inside
   its own Maven artifact and is not copied into `licenses/`.

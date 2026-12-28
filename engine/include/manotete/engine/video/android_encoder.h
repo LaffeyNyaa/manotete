@@ -5,12 +5,19 @@
 #include <cstdint>
 #include <memory>
 
+#include "manotete/engine/video/codec_input_layout.h"
 #include "manotete/engine/video/encoder_base.h"
 
 namespace manotete::engine::video {
 /// MediaCodec MP4 writer using the shared encoder lifecycle.
 class android_encoder final : public encoder_base {
   public:
+    /// Reads the stride and slice height the encoder configured for its input
+    /// buffers; from Android 12 on a codec may read back padded rows, so
+    /// writing a tightly packed frame into the buffer can shift every row.
+    static codec_input_layout
+    query_codec_input_layout(AMediaCodec *codec, const codec_frame_size &frame);
+
     android_encoder();
     ~android_encoder() override;
 

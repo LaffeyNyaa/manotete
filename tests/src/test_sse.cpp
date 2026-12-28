@@ -8,8 +8,6 @@
 #include "manotete/engine/online/sse.h"
 
 namespace {
-/// One SSE frame and the payload expected back. Bundled because two adjacent
-/// string_views could trade places at a call without any type error.
 struct feed_case {
     std::string_view bytes;
     std::string_view data;
@@ -20,27 +18,33 @@ using manotete::engine::online::sse_decoder;
 using manotete::engine::online::sse_event;
 using manotete::engine::online::sse_line_limit_bytes;
 
-std::vector<sse_event> feed(sse_decoder &decoder, std::string_view bytes) {
-    std::vector<sse_event> events;
-    decoder.feed(bytes, events);
-    return events;
-}
-
-std::vector<sse_event> feed_byte_by_byte(sse_decoder &decoder,
-                                         std::string_view bytes) {
-    std::vector<sse_event> events;
-
-    while (!bytes.empty()) {
-        decoder.feed(bytes.substr(0, 1), events);
-        bytes.remove_prefix(1);
+class sse_fixture {
+  public:
+    static std::vector<sse_event> feed(sse_decoder &decoder,
+                                       std::string_view bytes) {
+        std::vector<sse_event> events;
+        decoder.feed(bytes, events);
+        return events;
     }
 
-    return events;
-}
+    static std::vector<sse_event> feed_byte_by_byte(sse_decoder &decoder,
+                                                    std::string_view bytes) {
+        std::vector<sse_event> events;
+
+        while (!bytes.empty()) {
+            decoder.feed(bytes.substr(0, 1), events);
+            bytes.remove_prefix(1);
+        }
+
+        return events;
+    }
+};
 
 void check_one(sse_decoder &decoder, const feed_case &expect,
                std::string_view event = {}) {
-    const std::vector<sse_event> events = feed(decoder, expect.bytes);
+    const std::vector<sse_event> events =
+        sse_fixture::feed(decoder, expect.bytes);
+
     REQUIRE(events.size() == 1);
     REQUIRE(events.at(0).event == event);
     REQUIRE(events.at(0).data == expect.data);
@@ -63,7 +67,7 @@ TEST_CASE("sse_feed dispatches complete events", "[sse]") {
         sse_decoder decoder;
 
         const std::vector<sse_event> events =
-            feed(decoder, "data:a\n\ndata:b\n\n");
+            sse_fixture::feed(decoder, "data:a\n\ndata:b\n\n");
 
         REQUIRE(events.size() == 2);
         REQUIRE(events.at(0).data == "a");
@@ -73,8 +77,8 @@ TEST_CASE("sse_feed dispatches complete events", "[sse]") {
     SECTION("bytes split at arbitrary boundaries") {
         sse_decoder decoder;
 
-        const std::vector<sse_event> events =
-            feed_byte_by_byte(decoder, "id:1\nevent:result\ndata:xyz\n\n");
+        const std::vector<sse_event> events = sse_fixture::feed_byte_by_byte(
+            decoder, "id:1\nevent:result\ndata:xyz\n\n");
 
         REQUIRE(events.size() == 1);
         REQUIRE(events.at(0).event == "result");
@@ -90,7 +94,7 @@ TEST_CASE("sse_feed dispatches complete events", "[sse]") {
 
     SECTION("crlf split across feeds") {
         sse_decoder decoder;
-        REQUIRE(feed(decoder, "data:a\r").empty());
+        REQUIRE(sse_fixture::feed(decoder, "data:a\r").empty());
         check_one(decoder, {.bytes = "\ndata:b\n\n", .data = "a\nb"});
     }
 
@@ -101,7 +105,7 @@ TEST_CASE("sse_feed dispatches complete events", "[sse]") {
 
     SECTION("comment lines are ignored") {
         sse_decoder decoder;
-        REQUIRE(feed(decoder, ":keep-alive\n\n").empty());
+        REQUIRE(sse_fixture::feed(decoder, ":keep-alive\n\n").empty());
         check_one(decoder, {.bytes = ":note\ndata:ok\n\n", .data = "ok"});
     }
 
@@ -114,14 +118,17 @@ TEST_CASE("sse_feed dispatches complete events", "[sse]") {
 
     SECTION("incomplete trailing lines are not dispatched") {
         sse_decoder decoder;
-        REQUIRE(feed(decoder, "event:result\ndata:pending\n").empty());
+
+        REQUIRE(
+            sse_fixture::feed(decoder, "event:result\ndata:pending\n").empty());
+
         check_one(decoder, {.bytes = "\n", .data = "pending"}, "result");
     }
 
     SECTION("incomplete data split across many feeds") {
         sse_decoder decoder;
-        REQUIRE(feed(decoder, "data:he").empty());
-        REQUIRE(feed(decoder, "llo").empty());
+        REQUIRE(sse_fixture::feed(decoder, "data:he").empty());
+        REQUIRE(sse_fixture::feed(decoder, "llo").empty());
         check_one(decoder, {.bytes = "\n\n", .data = "hello"});
     }
 }
@@ -132,11 +139,11 @@ TEST_CASE("sse_feed refuses an oversized line or event", "[sse]") {
 
         const std::string oversized(sse_line_limit_bytes + 1, 'x');
 
-        REQUIRE(feed(decoder, oversized).empty());
+        REQUIRE(sse_fixture::feed(decoder, oversized).empty());
         REQUIRE(decoder.overflowed);
         REQUIRE(decoder.line.empty());
 
-        REQUIRE(feed(decoder, "\n\n").empty());
+        REQUIRE(sse_fixture::feed(decoder, "\n\n").empty());
         REQUIRE(decoder.overflowed);
     }
 
@@ -148,7 +155,7 @@ TEST_CASE("sse_feed refuses an oversized line or event", "[sse]") {
         oversized.append(sse_data_limit_bytes, 'y');
         oversized.append("\n");
 
-        REQUIRE(feed(decoder, oversized).empty());
+        REQUIRE(sse_fixture::feed(decoder, oversized).empty());
         REQUIRE(decoder.overflowed);
         REQUIRE_FALSE(decoder.has_data);
     }
@@ -176,7 +183,8 @@ TEST_CASE("sse_feed refuses an oversized line or event", "[sse]") {
 
         stream.append("\n");
 
-        const std::vector<sse_event> events = feed(decoder, stream);
+        const std::vector<sse_event> events =
+            sse_fixture::feed(decoder, stream);
 
         REQUIRE_FALSE(decoder.overflowed);
         REQUIRE(events.size() == 1);

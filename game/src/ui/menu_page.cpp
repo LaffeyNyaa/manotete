@@ -36,19 +36,8 @@ constexpr float button_step = 56.0F;
 constexpr float first_row_margin = 10.0F;
 constexpr int menu_font = 20;
 
-/// The menu hangs over the backdrop recording, so its buttons keep a
-/// see-through face at a constant share while their borders and labels stay
-/// solid.
 constexpr float menu_face_alpha = 0.5F;
 
-/// The top edge of a column of `count` rows whose last row ends at `bottom`.
-/// The menu keeps its reference spacing, but every column hangs from the
-/// frame's own height: the boost shrinks the dp frame, and a bottom pinned to
-/// the old 720 reference buries a row under the edge.
-/// @param bottom Scalar value in bottom, in the units of the surrounding
-/// layout.
-/// @param count Number of entries or repetitions requested; zero produces none.
-/// @return Computed value in the units of the surrounding layout.
 float column_top(float bottom, std::size_t count) {
     return bottom - (static_cast<float>(count) * button_step) +
            first_row_margin;
@@ -61,8 +50,6 @@ constexpr std::string_view repository_url =
     "https://github.com/LaffeyNyaa/manotete";
 } // namespace
 
-/// @param height Height in logical pixels.
-/// @return Computed value in the units of the surrounding layout.
 float menu_page::version_top(float height) {
     return height - column_margin - version_height;
 }
@@ -97,13 +84,6 @@ void menu_page::enter_recordings(core::game &game) {
     game.screens().set_screen(core::screen::RecordingManager);
 }
 
-/// The button column hangs from its bottom edge like before, but a window too
-/// short for the whole stack keeps its first row at the viewport top and
-/// scrolls the rest below it, instead of burying rows above the frame edge.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param id Widget identifier carrying pressed state across frames.
-/// @param view Read-only view state consulted for this frame.
-/// @param rows Row rectangles or documents laid out by the call.
 void menu_page::draw_column(core::game &game, engine::ui::widget_id id,
                             const engine::ui::rect &view,
                             std::span<const menu_entry> rows) {

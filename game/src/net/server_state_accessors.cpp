@@ -20,45 +20,28 @@ struct server_state_accessors::impl {
 
     session *owner = nullptr;
 
-    /// The global playlist ordinal the room is currently playing, with the
-    /// tick it started at; the host owns it because only the host's tracks
-    /// reach their end.
     std::uint32_t music_index = no_music_index;
 
-    /// Counts the CatalogState reports the room processed; a script publish
-    /// ticket is the value at the moment its files were registered.
     std::uint32_t catalog_state_seq = 0;
 
     std::uint64_t music_started_ticks = 0;
     std::uint64_t music_length_ms = 0;
     std::uint64_t music_probe_token = 0;
 
-    /// The length probe in flight and the ticks of the last playlist retry;
-    /// both belong to the room, so a second room in the same process starts
-    /// without inheriting the first one's pending answer.
     music_length_probe music_probe;
 
     std::uint64_t music_retry_ticks = 0;
 
-    /// The last time the room logged its memory figures.
     std::uint64_t memory_log_ticks = 0;
 
-    /// Room-snapshot broadcast scheduling: every update frame numbers itself,
-    /// and a broadcast that finds the frame already flushed defers a merged
-    /// snapshot to the next interval instead of shipping another full state.
-    /// The first event of a frame still ships on the spot.
     std::uint64_t room_frame = 0;
 
     std::uint64_t room_flushed_frame = 0;
     std::uint64_t room_broadcast_ticks = 0;
     std::array<std::uint8_t, hash_size> thumbnail_hash{};
 
-    /// This room plays with its own role list instead of each player's.
     bool host_characters = false;
 
-    /// The room admits players: the host reached the role cards, or a served
-    /// room finished preparing. Before that only the local client may connect
-    /// so the host can fill the room before the first guest appears.
     bool room_open = false;
 
     bool music_clock_running = false;

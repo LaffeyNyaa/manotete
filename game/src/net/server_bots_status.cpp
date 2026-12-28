@@ -12,13 +12,10 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 namespace {
-/// Wire-clipped copy of one conversation line, so a long utterance cannot
-/// overflow the entry message; the cut follows code points, never bytes.
-/// @param text Borrowed UTF-8 text; must outlive the call.
-/// @return Borrowed UTF-8 text valid while the underlying state lives.
 std::string_view clip_entry_text(std::string_view text) {
     const std::size_t limit = bot_entry_capacity - 1;
 
@@ -60,7 +57,7 @@ message_bot_state bot_state_of(const server_bot &bot) {
 
     result.status = static_cast<std::uint8_t>(bot.status);
 
-    wire_copy(result.character_name, bot.character_name);
+    wire_writer{result.character_name}.copy(bot.character_name);
 
     return result;
 }
@@ -94,8 +91,8 @@ void server_state::bot_push_entry(server_bot &bot, bot_entry_kind kind,
     message.player_id = bot.player_id;
     message.ordinal = ordinal;
     message.kind = static_cast<std::uint8_t>(kind);
-    wire_copy(message.speaker, speech.speaker);
-    wire_copy(message.text, clip_entry_text(speech.text));
+    wire_writer{message.speaker}.copy(speech.speaker);
+    wire_writer{message.text}.copy(clip_entry_text(speech.text));
 
     bot_send_entry(message);
 }
@@ -138,9 +135,9 @@ void server_state::bot_send_history(std::uint32_t to_peer,
         message.player_id = bot->player_id;
         message.ordinal = entry.ordinal;
         message.kind = static_cast<std::uint8_t>(entry.kind);
-        wire_copy(message.speaker, entry.speaker);
+        wire_writer{message.speaker}.copy(entry.speaker);
 
-        wire_copy(message.text, clip_entry_text(entry.text));
+        wire_writer{message.text}.copy(clip_entry_text(entry.text));
 
         send(to_peer, msg::BotEntry, &message, sizeof(message));
     }

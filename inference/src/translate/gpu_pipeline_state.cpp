@@ -256,8 +256,6 @@ std::uint32_t gpu_pipeline_state::attach(gpu::device &device,
     }
 }
 
-/// A failed stage has no return slot for the cause, so the record is the only
-/// place the device loss or generic failure survives.
 void gpu_pipeline_state::report_stage_failure() const {
     if (state_->device != nullptr && state_->device->lost()) {
         log_sink::record(manotete_log_level::Error,

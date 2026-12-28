@@ -150,17 +150,6 @@ script_actor_cards::expression_options(script_state &view, core::game &game,
     return lists.expressions.at(replaced).second;
 }
 
-/// The selected option of one card field; a field that shows a character's
-/// expressions hands its list back through `expressions` because the dropdown
-/// borrows it as its labels.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param state Mutable state updated during the call.
-/// @param actor Read-only data::script_actor borrowed for the call.
-/// @param place Scene card whose opacity and box are derived.
-/// @param expressions Borrowed std::vector<std::string> * pointer, or nullptr
-/// when absent.
-/// @return Computed count or index.
-/// @throws std::bad_alloc when allocating state or buffers.
 int script_actor_cards::field_selected(
     core::game &game, script_state &state, const data::script_actor &actor,
     const script_actor_cards::actor_field_place &place,
@@ -208,19 +197,6 @@ int script_actor_cards::field_selected(
     return std::clamp(actor.position, 0, 2);
 }
 
-/// One labelled dropdown row of a speaker card; the picked index is applied by
-/// `apply_actor_change`, which saves the script.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param state Mutable state updated during the call.
-/// @param line Line whose speaker card is drawn.
-/// @param row Zero-based row index.
-/// @param place Scene card whose opacity and box are derived.
-/// @param inner Read-only rect borrowed for the call.
-/// @param field_y Scalar value in field y, in the units of the surrounding
-/// layout.
-/// @param style Visual style constants applied to the drawn widget.
-/// @throws std::bad_alloc when allocating state or buffers.
 void script_actor_cards::draw_field(
     core::game &game, frame &frame, script_state &state,
     data::script_line &line, std::size_t row,
@@ -276,8 +252,8 @@ void script_actor_cards::draw_field(
 
     bool &open = state.actor_open.at(row).at(field);
 
-    script_edit::close_scrolled_dropdown({.view = style.view, .value_box = box},
-                                         open);
+    script_edit::script_edit_chrome_helpers::close_scrolled_dropdown(
+        {.view = style.view, .value_box = box}, open);
 
     const bool was = open;
 
@@ -304,19 +280,6 @@ void script_actor_cards::draw_field(
     }
 }
 
-/// Draws one speaker card and reports whether it was removed, which stops the
-/// column from laying out the cards that shifted up.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param state Mutable state updated during the call.
-/// @param line Line whose speaker card is drawn.
-/// @param row Zero-based row index.
-/// @param actors Number of speaker cards on the line.
-/// @param style Visual style constants applied to the drawn widget.
-/// @param content Inner content rectangle, excluding panel padding.
-/// @param y Vertical cursor in logical pixels, advanced by the call.
-/// @return True when the card was removed; false otherwise.
-/// @throws std::bad_alloc when allocating state or buffers.
 bool script_actor_cards::draw_card(
     core::game &game, frame &frame, script_state &state,
     data::script_line &line, std::size_t row, std::size_t actors,

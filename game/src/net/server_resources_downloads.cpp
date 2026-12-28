@@ -10,6 +10,7 @@
 #include "manotete/game/net/protocol_core.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_resource_read.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 namespace {}
@@ -18,12 +19,13 @@ bool server_state::send_transfer_chunk(server_peer &peer,
                                        server_transfer &transfer,
                                        std::uint8_t *buffer) {
     const resource_part_span span =
-        frame_resource_part(buffer, std::as_bytes(std::span(transfer.hash)),
-                            {
-                                .chunk_index = transfer.index,
-                                .chunk_count = transfer.chunk_count,
-                                .total_size = transfer.size,
-                            });
+        wire_writer{buffer, sizeof(message_resource_part)}.frame_part(
+            std::as_bytes(std::span(transfer.hash)),
+            {
+                .chunk_index = transfer.index,
+                .chunk_count = transfer.chunk_count,
+                .total_size = transfer.size,
+            });
 
     if (!stream_handles().contains(transfer.path)) {
         stream_handles().emplace(

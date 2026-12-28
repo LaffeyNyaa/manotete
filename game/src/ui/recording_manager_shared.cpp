@@ -94,10 +94,6 @@ void recording_manager_shared_helpers::reveal_selection(
                                     viewport, content_height, item);
 }
 
-std::string wall_clock(std::int64_t epoch_ms) {
-    return recording_wall_clock::instance().text(epoch_ms);
-}
-
 std::string thumbnail_path(const recording::recording_info &entry) {
     if (entry.meta.thumbnail.empty()) {
         return {};

@@ -168,10 +168,6 @@ struct d3d11_states::impl {
     bool clip_set = false;
     bool text_mode = false;
 
-    /// The cross-fade part of the fragment block, kept so a run of batches that
-    /// blend the same way uploads once. Cleared when the path turns off,
-    /// because a constant buffer created without initial data holds whatever
-    /// the driver left there.
     std::array<float, crossfade_param_count> crossfade_values = {};
 
     bool crossfade_on = false;
@@ -190,9 +186,6 @@ struct d3d11_states::impl {
 
     void update_uniforms(ID3D11Buffer *buffer, const float *values) const;
 
-    /// Across every slot the shader's samplers can land on: the cross-fade
-    /// path samples a second image, and an unset sampler register is undefined
-    /// rather than a default filter.
     void bind_all_samplers() const {
         const std::array<ID3D11SamplerState *, 3> samplers = {
             sampler,

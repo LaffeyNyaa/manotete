@@ -29,11 +29,6 @@ using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
-/// `text` without the surrounding whitespace, so a name of only spaces is
-/// rejected like an empty one.
-/// @param text Borrowed UTF-8 text; must outlive the call.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::string trim_space(std::string_view text) {
     const std::size_t begin = text.find_first_not_of(" \t\r\n");
 

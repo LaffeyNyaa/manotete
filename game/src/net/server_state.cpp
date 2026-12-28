@@ -39,30 +39,18 @@ const std::vector<server_role> &server_roles::roles() const {
 }
 
 struct server_voice::impl {
-    /// The next id a preset utterance takes; preset voices own the top half of
-    /// the utterance range so the synthesizer never reuses one.
     std::uint32_t next_preset_utterance = preset_utterance_base;
 
-    /// The broadcast voices the bots are still waiting on, so a bot speaks only
-    /// after the previous utterance's audio really drained instead of after a
-    /// text estimate of its length.
     std::vector<server_voice_stream> voice_streams;
 
-    /// The send buffer every broadcast voice chunk is built in: the network
-    /// layer copies a packet before `send` returns, so one vector serves every
-    /// chunk of a frame and only grows when a chunk needs more than it holds.
     std::vector<std::uint8_t> voice_buffer;
 
-    /// Guards `preset_pending` and `preset_done`; the decode workers push, the
-    /// main thread drains.
     std::mutex preset_mutex;
 
-    /// Preset voices decoding on a worker; a speaker keeps at most one.
     std::vector<std::shared_ptr<preset_voice>> preset_pending;
 
     std::deque<std::shared_ptr<preset_voice>> preset_done;
 
-    /// Preset voices decoded and streaming their chunks in real time.
     std::vector<std::shared_ptr<preset_voice>> preset_streams;
 };
 

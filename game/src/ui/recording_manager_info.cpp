@@ -11,7 +11,7 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/recording/library.h"
 #include "manotete/game/ui/lobby_host.h"
-#include "manotete/game/ui/recording_details_view.h"
+#include "manotete/game/ui/recording_info_view.h"
 #include "manotete/game/ui/recording_manager_shared.h"
 #include "manotete/game/ui/screen.h"
 
@@ -73,7 +73,7 @@ void ui::lobby_host::draw_details_column(frame &frame,
             .h = size,
         };
 
-        recording_details_view::draw_thumbnail(
+        recording_info_view::draw_thumbnail(
             game, frame, thumbnail, thumbnail_path(entry),
             alpha * state.thumbnail_fade.current);
 
@@ -85,7 +85,7 @@ void ui::lobby_host::draw_details_column(frame &frame,
                 std::max(0.0F, play_box.y - thumbnail_gap - thumbnail.bottom()),
         };
 
-        recording_details_view::draw_details(frame, details, entry, alpha);
+        recording_info_view::draw_details(frame, details, entry, alpha);
 
         break;
     }

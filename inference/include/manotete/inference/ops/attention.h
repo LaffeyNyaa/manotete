@@ -40,17 +40,18 @@ class kv_cache {
     float *v();
     [[nodiscard]] const float *v() const;
 
+    /// @param q Query rows laid out as [n_q_head, seq_q, head_dim].
+    int attention_kv(const float *q, int n_q_head, int seq_q, float *out,
+                     arena &arena) const;
+
+    /// Reproduces the llama.cpp flash attention path.
+    int attention_kv_fa(const float *q, int n_q_head, int seq_q, float *out,
+                        arena &arena) const;
+
   private:
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
-int attention_kv(const kv_cache &cache, const float *q, int n_q_head, int seq_q,
-                 float *out, arena &arena);
-
-/// Reproduces the llama.cpp flash attention path.
-int attention_kv_fa(const kv_cache &cache, const float *q, int n_q_head,
-                    int seq_q, float *out, arena &arena);
 } // namespace manotete::inference::ops
 
 #endif // MANOTETE_INFERENCE_OPS_ATTENTION_H

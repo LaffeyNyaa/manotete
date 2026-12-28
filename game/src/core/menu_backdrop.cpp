@@ -22,8 +22,6 @@
 
 namespace manotete::game::core {
 namespace {
-/// How fast the black cover of the main menu fades away once the background
-/// recording is ready.
 constexpr float menu_cover_speed = 4.0F;
 } // namespace
 
@@ -45,11 +43,6 @@ struct menu_backdrop::impl {
                menu_background_failed.end();
     }
 
-    /// The listed recording `directory` names, or nullptr once the library no
-    /// longer offers it as playable.
-    /// @param directory Recording directory name, relative to the library root.
-    /// @return Borrowed result, or nullptr when none is available.
-    /// @throws std::bad_alloc when allocating state or buffers.
     [[nodiscard]] const recording::recording_info *
     playable_entry(const std::string &directory) const {
         const recording::library *library = owner->recordings().library();
@@ -67,11 +60,6 @@ struct menu_backdrop::impl {
         return found != library->entries().end() ? &*found : nullptr;
     }
 
-    /// Rebuilds the rotation bag from every playable recording. The one playing
-    /// now stays out so it never runs twice in a row, unless it is the only one
-    /// left, which is what keeps a library of a single recording alive instead
-    /// of black after its first end.
-    /// @throws std::bad_alloc when allocating state or buffers.
     void refill_queue() {
         menu_background_queue.clear();
 
@@ -105,12 +93,6 @@ struct menu_backdrop::impl {
         }
     }
 
-    /// Takes one recording out of the rotation bag and refills it when every
-    /// recording already played. A directory the library stopped listing is
-    /// dropped instead of being handed out again, so a deleted package can
-    /// never turn into a loading loop.
-    /// @return Borrowed result, or nullptr when none is available.
-    /// @throws std::bad_alloc when allocating state or buffers.
     const recording::recording_info *take_queued_recording() {
         for (;;) {
             if (menu_background_queue.empty()) {
@@ -140,10 +122,6 @@ struct menu_backdrop::impl {
         }
     }
 
-    /// Drops every directory the library stopped offering and the one playing
-    /// now, which is the code that keeps the rotation from asking for a package
-    /// the recording manager already deleted.
-    /// @throws std::bad_alloc when allocating state or buffers.
     void prune_queue() {
         std::vector<std::string> kept;
 
@@ -159,11 +137,6 @@ struct menu_backdrop::impl {
         menu_background_queue = std::move(kept);
     }
 
-    /// Releases a backdrop whose own recording vanished from the library,
-    /// without leaving the menu stuck in a loading state: the backdrop goes
-    /// away, which releases the voices and the music it started, and the next
-    /// frame starts the next recording or leaves the menu on plain black. Audio
-    /// that another owner started in the meantime is left alone.
     void release_vanished_backdrop() {
         menu_background_next.reset();
         menu_background.reset();
@@ -181,10 +154,6 @@ struct menu_backdrop::impl {
         menu_background_failed.clear();
     }
 
-    /// The recordings a sweep must leave alone because the menu or a replay is
-    /// playing them right now.
-    /// @return UTF-8 text produced by the call.
-    /// @throws std::bad_alloc when allocating state or buffers.
     [[nodiscard]] std::vector<std::string> protected_recordings() const {
         std::vector<std::string> directories;
 
@@ -201,9 +170,6 @@ struct menu_backdrop::impl {
         return directories;
     }
 
-    /// Queues the worker sweep that removes finished recordings shorter than
-    /// three minutes.
-    /// @throws std::exception when a called operation fails or allocates.
     void queue_short_sweep() const {
         recording::library *library = owner->recordings().library();
 
@@ -212,10 +178,6 @@ struct menu_backdrop::impl {
         }
     }
 
-    /// Runs the sweep and rescan the menu deferred while its session recording
-    /// was still finalizing, so the menu stops covering itself only once the
-    /// too-short recording is gone and the library lists the survivors.
-    /// @throws std::bad_alloc when drawing, formatting or allocating state.
     void update_cleanup() {
         if (!menu_cleanup_pending ||
             owner->recordings().recorder() != nullptr) {
@@ -234,9 +196,6 @@ struct menu_backdrop::impl {
         library->refresh();
     }
 
-    /// Starts the rotation's next recording as the menu backdrop once none is
-    /// playing and the library has settled.
-    /// @throws std::bad_alloc when allocating state or buffers.
     void begin_menu_background() {
         recording::library *library = owner->recordings().library();
 
@@ -259,9 +218,6 @@ struct menu_backdrop::impl {
         }
     }
 
-    /// Drops a backdrop whose recording failed to load and remembers it so the
-    /// rotation skips it.
-    /// @throws std::bad_alloc when allocating, formatting or logging.
     void drop_failed_background() {
         const std::string directory = menu_background->directory();
 
@@ -278,10 +234,6 @@ struct menu_backdrop::impl {
         }
     }
 
-    /// Carries the transition between two backdrops once the current one
-    /// ended: takes the next queued recording when none is waiting, then swaps
-    /// it in as soon as it is ready.
-    /// @throws std::bad_alloc when allocating state or buffers.
     void advance_menu_background() {
         if (menu_background_next == nullptr) {
             const recording::recording_info *entry = take_queued_recording();
@@ -358,9 +310,6 @@ struct menu_backdrop::impl {
         sync_library();
     }
 
-    /// Drops both backdrops, which releases the voices and the music they
-    /// started while leaving the audio another owner already took over
-    /// untouched.
     void stop() {
         menu_background_next.reset();
         menu_background.reset();

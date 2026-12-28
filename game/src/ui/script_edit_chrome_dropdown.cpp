@@ -123,9 +123,6 @@ void script_edit_chrome_dropdown::chrome_dropdown_body(
     }
 }
 
-/// Resolves the shown label and runs the shared trigger skin and option
-/// panel over either an owned or a borrowed option list.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 template <typename options_type>
 void script_edit_chrome_dropdown::chrome_dropdown_impl(
     frame &frame, widget_id id, const rect &box, const options_type &options,

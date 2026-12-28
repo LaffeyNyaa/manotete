@@ -38,7 +38,6 @@ using adapter = file_api_adapter;
 using stream_ptr = adapter::stream_ptr;
 } // namespace
 
-/// @throws std::bad_alloc or std::filesystem::filesystem_error on failure.
 std::filesystem::path file_io::native_path(const std::string &utf8) {
 #ifdef _WIN32
     const int units =

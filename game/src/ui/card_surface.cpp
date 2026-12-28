@@ -43,10 +43,6 @@ const color cross_background = theme::danger_press;
 const color cross_hover = theme::danger;
 const color cross_active = theme::danger_deep;
 
-/// The face's corner is always one stroke tighter than the box's, floored so a
-/// deeply zoomed card still rounds.
-/// @param radius Scalar value in radius, in the units of the surrounding
-/// layout.
 corners face_corners(float radius) {
     return engine::ui::uniform_corners(std::max(1.0F, radius - theme::stroke));
 }

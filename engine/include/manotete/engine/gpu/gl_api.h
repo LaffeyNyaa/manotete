@@ -161,9 +161,6 @@ struct functions {
     const char *(*get_string)(std::uint32_t name);
 };
 
-/// @return False when at least one GL entry point is missing.
-bool load(functions &api);
-
 /// The two shader sources a program is built from, bundled so a swapped vertex
 /// and fragment pair can never compile into a silently broken program.
 struct shader_sources {

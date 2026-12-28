@@ -23,9 +23,18 @@ struct camera_scene_choice {
 /// straight back. Otherwise it returns a random scene where players stand, and
 /// only when nobody stands anywhere another scene. An empty answer stays on the
 /// current scene when the map has nothing better to offer.
-std::optional<int> choose_scene(const play::room &state,
-                                const camera_scene_choice &choice,
-                                std::mt19937 &random);
+class scene_chooser {
+  public:
+    static std::optional<int> choose_scene(const play::room &state,
+                                           const camera_scene_choice &choice,
+                                           std::mt19937 &random);
+
+  private:
+    static std::optional<int> random_scene(const play::room &state,
+                                           std::optional<int> exclude,
+                                           bool require_player,
+                                           std::mt19937 &random);
+};
 } // namespace manotete::game::ui
 
 #endif // MANOTETE_GAME_UI_MENU_SCENE_CHOICE_H

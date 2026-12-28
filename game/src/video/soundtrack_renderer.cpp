@@ -1,3 +1,5 @@
+#include "manotete/game/video/soundtrack_renderer.h"
+
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -6,9 +8,11 @@
 #include <exception>
 #include <fstream>
 #include <ios>
+#include <memory>
 #include <ranges>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "manotete/engine/media/audio.h"
@@ -18,24 +22,58 @@
 #include "manotete/game/core/byte_cast.h"
 #include "manotete/game/play/voice_rules.h"
 #include "manotete/game/video/soundtrack_mixer.h"
-#include "manotete/game/video/timeline.h"
 
 namespace manotete::game::video {
 namespace {
 constexpr std::size_t export_block_frames = 4800U;
 constexpr float export_pcm_scale = 32767.0F;
 
-/// The duration pass decodes every voice up front, so it owns a fixed small
-/// share of the preparation bar and the streaming mix owns the rest.
 constexpr float export_decode_progress_share = 0.30F;
+} // namespace
 
-/// Clamps and converts one block of stereo float to pcm16 for writing.
-/// @param mix Read-only std::vector<float> borrowed for the call.
-/// @param pcm Caller-owned PCM buffer filled by the call.
-/// @param block_samples Count or index used by block samples.
-/// @throws std::bad_alloc when allocating state or buffers.
-void quantize_block(const std::vector<float> &mix,
-                    std::vector<std::int16_t> &pcm, std::size_t block_samples) {
+struct soundtrack_renderer::impl {
+    impl(export_plan target, std::atomic<float> &reported)
+        : plan(std::move(target)), progress(&reported) {}
+
+    export_plan plan;
+    std::ofstream output;
+    bool write_failed = false;
+    std::atomic<float> *progress = nullptr;
+};
+
+soundtrack_renderer::soundtrack_renderer(export_plan plan,
+                                         std::atomic<float> &progress)
+    : impl_(std::make_unique<impl>(std::move(plan), progress)) {}
+
+soundtrack_renderer::~soundtrack_renderer() = default;
+
+soundtrack_renderer::soundtrack_renderer(soundtrack_renderer &&) noexcept =
+    default;
+
+soundtrack_renderer &
+soundtrack_renderer::operator=(soundtrack_renderer &&) noexcept = default;
+
+bool soundtrack_renderer::open() {
+    impl_->output.open(
+        engine::platform::file::file_io::native_path(impl_->plan.pcm_path),
+        static_cast<std::ios_base::openmode>(
+            static_cast<std::uint64_t>(std::ios::binary) |
+            static_cast<std::uint64_t>(std::ios::trunc)));
+
+    return static_cast<bool>(impl_->output);
+}
+
+void soundtrack_renderer::mix(const export_timeline &timeline,
+                              float progress_base,
+                              const std::atomic<bool> &cancel,
+                              audio_result &result) {
+    mix_into_pcm(impl_->plan, timeline, impl_->output, impl_->write_failed,
+                 *impl_->progress, progress_base, cancel, result);
+}
+
+void soundtrack_renderer::quantize_block(const std::vector<float> &mix,
+                                         std::vector<std::int16_t> &pcm,
+                                         std::size_t block_samples) {
     for (std::size_t index = 0; index < block_samples; ++index) {
         const float clamped = std::clamp(mix.at(index), -1.0F, 1.0F);
 
@@ -44,11 +82,13 @@ void quantize_block(const std::vector<float> &mix,
     }
 }
 
-void write_block(std::ofstream &output, const std::vector<std::int16_t> &pcm,
-                 std::size_t block_samples, const std::string &pcm_path,
-                 bool &write_failed) {
+void soundtrack_renderer::write_block(std::ofstream &output,
+                                      const std::vector<std::int16_t> &pcm,
+                                      std::size_t block_samples,
+                                      const std::string &pcm_path,
+                                      bool &write_failed) {
     output.write(
-        core::as_chars(pcm.data()),
+        core::byte_cast::as_chars(pcm.data()),
         static_cast<std::streamsize>(block_samples * sizeof(std::int16_t)));
 
     if (output) {
@@ -60,22 +100,10 @@ void write_block(std::ofstream &output, const std::vector<std::int16_t> &pcm,
     throw std::runtime_error("cannot write export audio: " + pcm_path);
 }
 
-/// Streams block by block so a long script never keeps a whole soundtrack in
-/// memory, and reports progress after each block.
-/// @param plan Precomputed measurements reused by layout.
-/// @param timeline Read-only export_timeline borrowed for the call.
-/// @param output Borrowed std::ofstream supplied by the caller.
-/// @param write_failed True to enable write failed; false to leave it off.
-/// @param progress Borrowed std::atomic<float> supplied by the caller.
-/// @param progress_base Scalar value in progress base, in the units of the
-/// surrounding layout.
-/// @param cancel Read-only std::atomic<bool> borrowed for the call.
-/// @throws std::bad_alloc when allocating state or buffers.
-mix_status mix_soundtrack(const export_plan &plan,
-                          const export_timeline &timeline,
-                          std::ofstream &output, bool &write_failed,
-                          std::atomic<float> &progress, float progress_base,
-                          const std::atomic<bool> &cancel) {
+mix_status soundtrack_renderer::mix_soundtrack(
+    const export_plan &plan, const export_timeline &timeline,
+    std::ofstream &output, bool &write_failed, std::atomic<float> &progress,
+    float progress_base, const std::atomic<bool> &cancel) {
     const auto frames_per_video_frame =
         static_cast<std::size_t>(export_audio_rate / plan.frame_rate);
 
@@ -141,18 +169,9 @@ mix_status mix_soundtrack(const export_plan &plan,
     return mix_status::Finished;
 }
 
-/// Decodes every voice up front to measure its duration and reports the
-/// decode share of preparation progress; false when cancelled before finishing.
-/// @param plan Precomputed measurements reused by layout.
-/// @param voice_seconds Borrowed std::vector<double> supplied by the caller.
-/// @param result Result value propagated to the caller.
-/// @param cancel Read-only std::atomic<bool> borrowed for the call.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::runtime_error when the operation rejects its input or fails.
-bool measure_voice_durations(const export_plan &plan,
-                             std::vector<double> &voice_seconds,
-                             audio_result &result,
-                             const std::atomic<bool> &cancel) {
+bool soundtrack_renderer::measure_voice_durations(
+    const export_plan &plan, std::vector<double> &voice_seconds,
+    audio_result &result, const std::atomic<bool> &cancel) {
     const auto voices_to_decode = static_cast<std::size_t>(
         std::ranges::count_if(plan.lines, [](const export_line &line) {
             return !line.voice_path.empty();
@@ -202,10 +221,11 @@ bool measure_voice_durations(const export_plan &plan,
     return true;
 }
 
-void mix_into_pcm(const export_plan &plan, const export_timeline &timeline,
-                  std::ofstream &output, bool &write_failed,
-                  std::atomic<float> &progress, float progress_base,
-                  const std::atomic<bool> &cancel, audio_result &result) {
+void soundtrack_renderer::mix_into_pcm(
+    const export_plan &plan, const export_timeline &timeline,
+    std::ofstream &output, bool &write_failed, std::atomic<float> &progress,
+    float progress_base, const std::atomic<bool> &cancel,
+    audio_result &result) {
     const mix_status status = mix_soundtrack(
         plan, timeline, output, write_failed, progress, progress_base, cancel);
 
@@ -225,10 +245,9 @@ void mix_into_pcm(const export_plan &plan, const export_timeline &timeline,
 
     result.ok = true;
 }
-} // namespace
 
-void render_export_audio(const export_plan &plan, audio_result &result,
-                         const std::atomic<bool> &cancel) {
+void soundtrack_renderer::render(const export_plan &plan, audio_result &result,
+                                 const std::atomic<bool> &cancel) {
     result.timeline = export_timeline{};
     result.ok = false;
     result.cancelled = false;
@@ -266,21 +285,16 @@ void render_export_audio(const export_plan &plan, audio_result &result,
 
         result.timeline = timeline;
 
-        std::ofstream output(
-            engine::platform::file::file_io::native_path(plan.pcm_path),
-            static_cast<std::ios_base::openmode>(
-                static_cast<std::uint64_t>(std::ios::binary) |
-                static_cast<std::uint64_t>(std::ios::trunc)));
+        soundtrack_renderer streaming(plan, result.progress);
 
-        if (!output) {
+        if (!streaming.open()) {
             result.write_failed = true;
 
             throw std::runtime_error("cannot open export audio: " +
                                      plan.pcm_path);
         }
 
-        mix_into_pcm(plan, timeline, output, result.write_failed,
-                     result.progress, progress_base, cancel, result);
+        streaming.mix(timeline, progress_base, cancel, result);
     } catch (const std::exception &error) {
         result.ok = false;
         result.cancelled = false;

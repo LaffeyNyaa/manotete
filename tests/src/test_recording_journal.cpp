@@ -26,17 +26,20 @@ namespace keys = manotete::engine::i18n::key;
 namespace recording = manotete::game::recording;
 namespace tests = manotete::tests;
 
-void append_text(const std::string &path, std::string_view text) {
-    manotete::game::data::package_io::ensure_parent(path);
+class journal_fixture {
+  public:
+    static void append_text(const std::string &path, std::string_view text) {
+        manotete::game::data::package_io::ensure_parent(path);
 
-    std::ofstream stream(file::file_io::native_path(path),
-                         static_cast<std::ios::openmode>(
-                             static_cast<unsigned>(std::ios::binary) |
-                             static_cast<unsigned>(std::ios::app)));
+        std::ofstream stream(file::file_io::native_path(path),
+                             static_cast<std::ios::openmode>(
+                                 static_cast<unsigned>(std::ios::binary) |
+                                 static_cast<unsigned>(std::ios::app)));
 
-    REQUIRE(stream.is_open());
-    stream << text;
-}
+        REQUIRE(stream.is_open());
+        stream << text;
+    }
+};
 } // namespace
 
 TEST_CASE("journal storage, definition round trips and names", "[recording]") {
@@ -66,11 +69,14 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
         REQUIRE(recording::journal_io::read_events(path, events, error));
         REQUIRE(events.size() == 3);
         REQUIRE(events.at(2).kind == recording::event_kind::Unknown);
-        append_text(path, "\n{\"t\":1700,\"k\":\"chat\",\"text\":\"torn");
+
+        journal_fixture::append_text(
+            path, "\n{\"t\":1700,\"k\":\"chat\",\"text\":\"torn");
+
         events.clear();
         REQUIRE(recording::journal_io::read_events(path, events, error));
         REQUIRE(events.size() == 3);
-        append_text(path, "\nnot an event\n");
+        journal_fixture::append_text(path, "\nnot an event\n");
         REQUIRE_FALSE(recording::journal_io::read_events(path, events, error));
         REQUIRE(error == tests::localized(keys::packageErrorFormat));
         chat.chat.utterance = 33;
@@ -156,8 +162,9 @@ TEST_CASE("journal storage, definition round trips and names", "[recording]") {
 
         REQUIRE(characters.at(0).expressions.at(0).rel == smile.rel);
 
-        append_text(file::join({.directory = root, .name = "characters.jsonl"}),
-                    R"({"id":"torn)");
+        journal_fixture::append_text(
+            file::join({.directory = root, .name = "characters.jsonl"}),
+            R"({"id":"torn)");
 
         characters.clear();
 

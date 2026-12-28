@@ -18,8 +18,6 @@ constexpr std::array<std::uint8_t, 3> green{0, 255, 0};
 
 constexpr std::byte untouched{0xAB};
 
-/// A two-by-two picture packed tightly, the smallest frame with a full chroma
-/// block.
 constexpr yuv::yuv420_layout tiny_tight{
     .width = 2,
     .height = 2,
@@ -27,7 +25,6 @@ constexpr yuv::yuv420_layout tiny_tight{
     .slice_height = 2,
 };
 
-/// A two-by-two picture whose rows and slice are padded to a 32 texel pitch.
 constexpr yuv::yuv420_layout padded{
     .width = 2,
     .height = 2,
@@ -35,8 +32,6 @@ constexpr yuv::yuv420_layout padded{
     .slice_height = 32,
 };
 
-/// RGBA8 rows, top left first, with an opaque alpha on every pixel.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<std::uint8_t>
 rgba_rows(std::initializer_list<std::array<std::uint8_t, 3>> colors) {
     std::vector<std::uint8_t> bytes;
@@ -60,9 +55,6 @@ std::vector<std::byte> buffer_of(const std::vector<std::uint8_t> &bytes) {
     return result;
 }
 
-/// Converts one RGBA picture into a buffer filled with `untouched`, so a test
-/// can see which bytes the conversion wrote.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<std::byte>
 converted(std::initializer_list<std::array<std::uint8_t, 3>> colors,
           yuv::yuv420_layout layout, bool semi_planar) {

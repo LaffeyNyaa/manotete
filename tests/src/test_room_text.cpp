@@ -13,8 +13,6 @@ using manotete::game::net::chat_capacity;
 using manotete::game::play::sanitize_room_text;
 using manotete::tests::repeated;
 
-/// The bounds the sanitizing enforces, spelled out here so loosening one shows
-/// up as a failing expectation instead of a quietly adjusted test.
 constexpr std::size_t text_limit = 8 * chat_capacity;
 
 constexpr std::size_t line_limit = 96;

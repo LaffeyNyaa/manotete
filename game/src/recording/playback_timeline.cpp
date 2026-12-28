@@ -22,22 +22,13 @@
 
 namespace manotete::game::recording {
 namespace {
-/// How far ahead of the playhead a voice is decoded, so it starts on time.
 constexpr std::uint64_t voice_preload_ms = 2000;
 
-/// Which voice to start and from what playhead time: both are plain counts, so
-/// they travel as one request instead of an adjacent pair a caller could
-/// transpose.
 struct voice_start {
     std::size_t event = 0;
     std::uint64_t time_ms = 0;
 };
 
-/// How far the playhead already is inside a voice's recorded window; the clip
-/// is trimmed by this much so its end stays on the recorded timeline.
-/// @param voice Read-only voice_event borrowed for the call.
-/// @param time_ms Count or index used by time ms.
-/// @return Computed count or index.
 std::uint64_t voice_offset_ms(const voice_event &voice, std::uint64_t time_ms) {
     if (time_ms <= voice.start_ms) {
         return 0;
@@ -56,8 +47,6 @@ struct playback_timeline::impl {
 
     std::shared_ptr<const replay_source> source;
 
-    /// Voice events by recorded start, so a journal line stamped when its
-    /// encoding finished can never shift the audio off the timeline.
     std::vector<std::size_t> schedule;
 
     std::size_t preload_cursor = 0;

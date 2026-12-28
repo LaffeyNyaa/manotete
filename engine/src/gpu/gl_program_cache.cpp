@@ -23,34 +23,53 @@
 
 namespace manotete::engine::gpu {
 namespace {
-/// Marks the cached programs as belonging to this backend; a view because the
-/// fingerprint hashes it and the metadata compares against it, both without
-/// copying.
 constexpr std::string_view shader_cache_format = "manoteteglsl2";
 
-/// Reads one whitespace-separated integer from the front of `source`, advancing
-/// it past the consumed digits; the cache metadata is machine-written, so a
-/// malformed line is simply treated as a miss.
-template <typename number_type>
-bool read_number(std::string_view &source, number_type &value, int base) {
-    const std::size_t start = source.find_first_not_of(" \t\n\r");
+class program_cache_parser {
+  public:
+    static bool read_meta(std::string_view meta, std::uint64_t identity,
+                          unsigned int &format, int &length) {
+        const std::string_view marker = shader_cache_format;
 
-    if (start == std::string_view::npos) {
-        return false;
+        if (!meta.starts_with(marker)) {
+            return false;
+        }
+
+        std::string_view rest = meta.substr(marker.size());
+        std::uint64_t stored = 0;
+
+        if (!read_number(rest, stored, 16) || !read_number(rest, format, 10) ||
+            !read_number(rest, length, 10)) {
+            return false;
+        }
+
+        return stored == identity && length > 0;
     }
 
-    const auto result =
-        std::from_chars(source.begin() + static_cast<std::ptrdiff_t>(start),
-                        source.end(), value, base);
+  private:
+    template <typename number_type>
+    static bool read_number(std::string_view &source, number_type &value,
+                            int base) {
+        const std::size_t start = source.find_first_not_of(" \t\n\r");
 
-    if (result.ec != std::errc{}) {
-        return false;
+        if (start == std::string_view::npos) {
+            return false;
+        }
+
+        const auto result =
+            std::from_chars(source.begin() + static_cast<std::ptrdiff_t>(start),
+                            source.end(), value, base);
+
+        if (result.ec != std::errc{}) {
+            return false;
+        }
+
+        source.remove_prefix(
+            static_cast<std::size_t>(result.ptr - source.data()));
+
+        return true;
     }
-
-    source.remove_prefix(static_cast<std::size_t>(result.ptr - source.data()));
-
-    return true;
-}
+};
 } // namespace
 
 struct gl_program_cache::impl {
@@ -113,23 +132,7 @@ bool gl_program_cache::impl::read_meta(std::uint64_t identity,
         return false;
     }
 
-    std::uint64_t stored = 0;
-
-    std::string_view rest{meta};
-    const std::string_view marker = shader_cache_format;
-
-    if (!rest.starts_with(marker)) {
-        return false;
-    }
-
-    rest = rest.substr(marker.size());
-
-    if (!read_number(rest, stored, 16) || !read_number(rest, format, 10) ||
-        !read_number(rest, length, 10)) {
-        return false;
-    }
-
-    return stored == identity && length > 0;
+    return program_cache_parser::read_meta(meta, identity, format, length);
 }
 
 std::optional<std::vector<std::uint8_t>>

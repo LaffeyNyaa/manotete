@@ -12,14 +12,8 @@ namespace manotete::engine::ui {
 namespace {
 constexpr std::size_t vertex_chunk_limit = 16384;
 
-/// A quad is four vertices and six indices, so holding the index budget to that
-/// proportion keeps one chunk's index buffer small next to its vertex window
-/// while leaving the whole 32-bit index range available to a single draw.
 constexpr std::size_t index_chunk_limit = vertex_chunk_limit / 2U * 3U;
 
-/// One blend's uniforms in device pixels, laid out as the shader's own tail:
-/// each side's box, each side's rectangle inside its own texture, then the
-/// switch and the share of the incoming side.
 std::array<float, gpu::crossfade_param_count>
 crossfade_params(const crossfade_pair &pair, float scale, float pan) {
     return {

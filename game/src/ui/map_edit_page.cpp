@@ -51,12 +51,6 @@ std::optional<std::size_t> scene_at(const std::vector<link_card> &places,
 }
 } // namespace
 
-/// Whether the map's art is in VRAM; the fade waits for it so the canvas does
-/// not pop in after the transition.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param view View state read and updated for this frame.
-/// @return True when the operation succeeded; false on refusal or failure.
 bool map_edit_page::sync_canvas_assets(core::game &game, frame &frame,
                                        map_state &view) {
     bool assets_ready = view.canvas_ready;
@@ -74,13 +68,6 @@ bool map_edit_page::sync_canvas_assets(core::game &game, frame &frame,
     return assets_ready;
 }
 
-/// Drops the scene cards, the open dropdowns and any music audition of the map
-/// the editor left, so a newly opened map does not inherit them.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param editor Editor state owning the current selection.
-/// @param view View state read and updated for this frame.
-/// @param map_data Mutable map entity whose fields and files are updated.
 void map_edit_page::sync_editor_state(core::game &game, frame &frame,
                                       core::map_editor_state &editor,
                                       map_state &view, data::map &map_data) {
@@ -109,13 +96,6 @@ void map_edit_page::sync_editor_state(core::game &game, frame &frame,
     }
 }
 
-/// Advances the four modal fades and reports whether one of them blocks the
-/// editor underneath.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param editor Editor state owning the current selection.
-/// @param view View state read and updated for this frame.
-/// @return True when the operation succeeded; false on refusal or failure.
 bool map_edit_page::advance_modals(core::game &game, frame &frame,
                                    core::map_editor_state &editor,
                                    map_state &view) {
@@ -138,12 +118,6 @@ bool map_edit_page::advance_modals(core::game &game, frame &frame,
            message_open || view.package_message_modal.visible();
 }
 
-/// Escape closes the topmost layer, and the last layer leaves the screen.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param editor Editor state owning the current selection.
-/// @param view View state read and updated for this frame.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void map_edit_page::handle_escape(core::game &game, frame &frame,
                                   core::map_editor_state &editor,
                                   map_state &view) {
@@ -216,12 +190,6 @@ map_edit_page::canvas_target(frame &frame, const map_layout &layout,
     return {.area = area, .pointing = pointing};
 }
 
-/// A pinch or the wheel zooms around its anchor, and the pan follows the anchor
-/// so the point under the fingers stays put while the zoom eases in.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param editor Editor state owning the current selection.
-/// @param layout Precomputed boxes and metrics for this frame.
-/// @param hover True while the pointer is over the widget.
 void map_edit_page::apply_zoom(frame &frame, core::map_editor_state &editor,
                                const map_layout &layout,
                                const map_edit_page::canvas_hover &hover) {
@@ -283,11 +251,6 @@ void map_edit_page::apply_zoom(frame &frame, core::map_editor_state &editor,
     }
 }
 
-/// The middle button holds a pan while it stays down, and one finger pans the
-/// map under itself.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param editor Editor state owning the current selection.
-/// @param hover True while the pointer is over the widget.
 void map_edit_page::apply_pan(frame &frame, core::map_editor_state &editor,
                               const map_edit_page::canvas_hover &hover) {
     if (hover.pointing && !editor.context_menu_open &&
@@ -315,15 +278,6 @@ void map_edit_page::apply_pan(frame &frame, core::map_editor_state &editor,
     }
 }
 
-/// Right-clicking the canvas opens the context menu on the scene under the
-/// pointer, storing both the menu's offset and the world position it maps to.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param view Read-only view state consulted for this frame.
-/// @param editor Editor state owning the current selection.
-/// @param layout Precomputed boxes and metrics for this frame.
-/// @param unit Text fragment repeated to build the test input.
-/// @param layout_mouse Read-only engine::ui::point borrowed for the call.
-/// @param hover True while the pointer is over the widget.
 void map_edit_page::open_scene_menu(frame &frame, const map_state &view,
                                     core::map_editor_state &editor,
                                     const map_layout &layout, float unit,
@@ -352,15 +306,6 @@ void map_edit_page::open_scene_menu(frame &frame, const map_state &view,
     editor.context_menu_open = true;
 }
 
-/// The canvas gestures: a pinch or the wheel zooms around its anchor, the
-/// middle button and one finger pan, and the right button opens the context
-/// menu on the scene under the pointer.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param view Read-only view state consulted for this frame.
-/// @param editor Editor state owning the current selection.
-/// @param layout Precomputed boxes and metrics for this frame.
-/// @param unit Text fragment repeated to build the test input.
-/// @param hover True while the pointer is over the widget.
 map_edit_page::canvas_pointer
 map_edit_page::apply_canvas_input(frame &frame, const map_state &view,
                                   core::map_editor_state &editor,
@@ -387,15 +332,6 @@ map_edit_page::apply_canvas_input(frame &frame, const map_state &view,
     return {.x = layout_mouse_x, .y = layout_mouse_y, .ratio = ratio};
 }
 
-/// Holds the canvas still while a modal is up: the guard blocks its input for
-/// as long as it lives, and the dropdowns and the context menu close with it.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param editor Editor state owning the current selection.
-/// @param view View state read and updated for this frame.
-/// @param guard Borrowed std::optional<input_block> supplied by the caller.
-/// @param blocking True to enable blocking; false to leave it off.
-/// @throws std::bad_alloc when allocating state or buffers.
 void map_edit_page::hold_canvas(core::game &game, frame &frame,
                                 core::map_editor_state &editor, map_state &view,
                                 std::optional<input_block> &guard,
@@ -414,14 +350,6 @@ void map_edit_page::hold_canvas(core::game &game, frame &frame,
     }
 }
 
-/// Clicking a scene card opens the scene editor on it and closes whatever the
-/// canvas had open.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param view View state read and updated for this frame.
-/// @param editor Editor state owning the current selection.
-/// @param pointing True to enable pointing; false to leave it off.
-/// @param hovered Borrowed std::optional<std::size_t> supplied by the caller.
 void map_edit_page::open_scene_at(core::game &game, frame &frame,
                                   map_state &view,
                                   core::map_editor_state &editor, bool pointing,

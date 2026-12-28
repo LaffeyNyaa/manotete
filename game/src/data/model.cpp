@@ -41,11 +41,6 @@ constexpr std::array<std::string_view, 7> tts_tone_labels = {
     engine::i18n::key::toneFearful,
 };
 
-/// Rounds `scaled` to the nearest integer with ties to even, the rule
-/// std::format applies to the last printed digit of a fixed presentation.
-/// @param scaled Scalar value in scaled, in the units of the surrounding
-/// layout.
-/// @return Computed count or index.
 long long round_to_nearest_even(double scaled) {
     const double lower = std::floor(scaled);
 

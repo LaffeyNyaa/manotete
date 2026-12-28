@@ -6,8 +6,8 @@
 #include "manotete/inference/text/tokenizer_state.h"
 
 namespace manotete::inference::text {
-bool unicode_cpt_from_utf8(std::string_view text, std::uint64_t *offset,
-                           std::uint32_t *out) {
+bool unicode_codec::cpt_from_utf8(std::string_view text, std::uint64_t *offset,
+                                  std::uint32_t *out) {
     const std::uint64_t length = text.size();
 
     if (*offset >= length) {
@@ -77,7 +77,7 @@ bool unicode_cpt_from_utf8(std::string_view text, std::uint64_t *offset,
     return true;
 }
 
-std::uint64_t unicode_cpt_to_utf8(std::uint32_t cpt, char *out) {
+std::uint64_t unicode_codec::cpt_to_utf8(std::uint32_t cpt, char *out) {
     const std::span<char> cells{out, 4};
 
     if (cpt < 0x80U) {
@@ -113,7 +113,7 @@ std::uint64_t unicode_cpt_to_utf8(std::uint32_t cpt, char *out) {
     return 4;
 }
 
-bool unicode_cpt_to_byte(std::uint32_t cpt, std::uint8_t *out) {
+bool unicode_codec::cpt_to_byte(std::uint32_t cpt, std::uint8_t *out) {
     if ((cpt >= 0x21U && cpt <= 0x7EU) || (cpt >= 0xA1U && cpt <= 0xACU) ||
         (cpt >= 0xAEU && cpt <= 0xFFU)) {
         *out = static_cast<std::uint8_t>(cpt);

@@ -25,18 +25,11 @@
 #include "manotete/game/net/session_context.h"
 
 namespace manotete::game::net {
-using fields = data::json_field_reader;
-using json = data::json_field_reader::json;
-
 struct session_load_character::impl {
     session *owner;
 
     explicit impl(session &session_ref) : owner(&session_ref) {}
 
-    /// Overwrites only the color channels the document actually names.
-    /// @param parsed Decoded wire or JSON structure to apply.
-    /// @param character_data Mutable character entity updated from the parsed
-    /// data.
     static void apply_parsed_color(const character_json &parsed,
                                    session_character &character_data) {
         if (!parsed.color) {
@@ -73,10 +66,6 @@ void session_load_character::preload_character(session_player &player) {
     }
 }
 
-/// Lays the parsed document over the wire identity: name, color, gender and
-/// the sample voice, each only where the document carries it.
-/// @param player Player whose identity and permissions are checked.
-/// @param parsed Decoded wire or JSON structure to apply.
 void session_load_character::apply_character_json(
     session_player &player, const character_json &parsed) {
     auto &session_ = *impl_->owner;
@@ -118,11 +107,6 @@ void session_load_character::apply_character_json(
     }
 }
 
-/// Copies the presets over, stopping at the runtime cap the editor enforces.
-/// @param player Player whose identity and permissions are checked.
-/// @param parsed Decoded wire or JSON structure to apply.
-/// @param character_data Mutable character entity updated from the parsed data.
-/// @throws std::bad_alloc when allocating state or buffers.
 void session_load_character::apply_parsed_presets(
     const session_player &player, const character_json &parsed,
     session_character &character_data) {
@@ -151,13 +135,6 @@ void session_load_character::apply_parsed_presets(
     }
 }
 
-/// Copies the expressions over and resolves each sprite against its provider's
-/// catalog. An expression whose document names no framing predates the
-/// per-expression flag and inherits the character-level one.
-/// @param player Player whose identity and permissions are checked.
-/// @param parsed Decoded wire or JSON structure to apply.
-/// @param character_data Mutable character entity updated from the parsed data.
-/// @throws std::bad_alloc when allocating state or buffers.
 void session_load_character::apply_parsed_expressions(
     const session_player &player, const character_json &parsed,
     session_character &character_data) const {
@@ -265,6 +242,9 @@ void session_load_character::resolve_character(session_player &player) {
 }
 
 namespace {
+using fields = data::json_field_reader;
+using json = data::json_field_reader::json;
+
 std::vector<character_expression_json>
 parse_character_expressions(const json &root) {
     std::vector<character_expression_json> result;

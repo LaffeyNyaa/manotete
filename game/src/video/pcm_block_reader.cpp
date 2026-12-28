@@ -22,7 +22,7 @@ struct pcm_block_reader::impl {
         std::size_t count = 0;
 
         if (*pcm) {
-            pcm->read(core::as_chars(buffer.data()),
+            pcm->read(core::byte_cast::as_chars(buffer.data()),
                       static_cast<std::streamsize>(wanted));
 
             count =

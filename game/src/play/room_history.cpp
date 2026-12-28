@@ -14,14 +14,8 @@
 
 namespace manotete::game::play {
 namespace {
-/// How much utterance text one room entry may hold. A wire field carries less,
-/// so the bound only ever bites text that arrives from a recording or a script
-/// document, where nothing on the wire sized it.
 constexpr std::size_t room_text_limit = 8 * net::chat_capacity;
 
-/// How many code points one line of that text may hold. Both the dialog box and
-/// a history row measure their text wrapped, so an over-long line is broken
-/// rather than dropped: the whole utterance stays readable either way.
 constexpr std::size_t room_line_limit = 96;
 
 constexpr std::uint32_t line_feed = 0x0AU;
@@ -29,18 +23,8 @@ constexpr std::uint32_t horizontal_tab = 0x09U;
 constexpr std::uint32_t carriage_return = 0x0DU;
 constexpr std::uint32_t replacement_code = 0xFFFDU;
 
-/// The UTF-8 encoding of U+FFFD, emitted in place of a byte that was not valid
-/// UTF-8 so the room never holds a split sequence to draw.
 constexpr std::string_view replacement_text = "\xEF\xBF\xBD";
 
-/// Whether a code point draws nothing or reorders what follows it: the C0 and
-/// C1 controls apart from the line feed and the tab, and the zero-width and
-/// bidi formats a leaked log or a crafted clip carries. A recorded utterance
-/// with these inside reaches the layout, the locale templates and the recording
-/// all at once, so they are dropped where the text enters the room instead of
-/// at each site.
-/// @param code Exit code reported to the supervisor.
-/// @return True when the operation succeeded; false on refusal or failure.
 bool invisible_code(std::uint32_t code) {
     if (code < 0x20U || (code >= 0x7FU && code <= 0x9FU)) {
         return true;
@@ -51,10 +35,6 @@ bool invisible_code(std::uint32_t code) {
            (code >= 0x2060U && code <= 0x2064U) || code == 0xFEFFU;
 }
 
-/// Whether a code point separates lines without being a line feed, so it is
-/// folded into one instead of dropping.
-/// @param code Exit code reported to the supervisor.
-/// @return True when the operation succeeded; false on refusal or failure.
 bool break_code(std::uint32_t code) {
     return code == carriage_return || code == 0x2028U || code == 0x2029U;
 }

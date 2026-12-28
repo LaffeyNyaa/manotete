@@ -16,9 +16,6 @@ namespace {
 using engine::ui::frame;
 using notice_phase = play_notice::phase;
 
-/// The band the stack may take out of the screen: a notice names something that
-/// happened while the player watches the stage, and a wall of them buries the
-/// dialog box and the chat row and says nothing anyone can act on.
 constexpr float notice_height_share = 0.30F;
 
 constexpr float notice_top_margin = 12.0F;

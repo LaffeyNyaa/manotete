@@ -110,10 +110,6 @@ struct button_widget::impl {
         };
     }
 
-    /// The grab latch, the press blend, the capture and the value write belong
-    /// to one rule and stay in one function: a thumb is held for as long as the
-    /// pointer is held rather than while a click is still pending, because a
-    /// finger dragging it moves far enough to suppress its own click.
     bool drive_slider(widget_id id, widget_state &state,
                       const slider_geometry &geometry, bool hot,
                       const slider_range &range, float &value) const {
@@ -168,8 +164,6 @@ struct button_widget::impl {
         return changed;
     }
 
-    /// Three flat fills, each state blend applied exactly once and the press
-    /// landing last, so a held thumb still reads as pressed.
     void paint_slider(const widget_state &state,
                       const slider_geometry &geometry) const {
         const color track_rest = theme::control_hover;

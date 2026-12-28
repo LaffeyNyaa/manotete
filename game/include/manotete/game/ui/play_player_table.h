@@ -26,10 +26,6 @@ struct table_columns {
     int left_count = 0;
 };
 
-/// A player's ping as localized text, written into the caller's buffer so a
-/// table builds every row without allocating a string per line.
-std::string_view ping_text(std::uint32_t ping, std::string &buffer);
-
 /// The width of one player table and the action column it reserves; bundled
 /// because both are plain floats and swapping them would resize the wrong
 /// column.
@@ -53,6 +49,10 @@ struct player_row_text {
 };
 
 struct play_player_table_helpers {
+    /// A player's ping as localized text, written into the caller's buffer so a
+    /// table builds every row without allocating a string per line.
+    static std::string_view ping_text(std::uint32_t ping, std::string &buffer);
+
     /// Draws a table's head row over the same column widths its body rows use,
     /// so a label never sits apart from the values under it.
     static void draw_table_head(engine::ui::frame &frame,

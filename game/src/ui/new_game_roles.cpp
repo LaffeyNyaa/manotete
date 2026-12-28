@@ -254,8 +254,6 @@ void new_game_roles_helpers::draw_role_add_modal(frame &frame, core::game &game,
     });
 }
 
-/// Cancels the role list modal, restoring the prepared snapshot if the form is
-/// gone.
 void ui::lobby_host::cancel_role_modal() const {
     core::game &game = owner();
     core::lobby_state &lobby = game.lobby().state();
@@ -281,8 +279,6 @@ void ui::lobby_host::cancel_role_modal() const {
     state->role_list_modal.sync(false);
 }
 
-/// Confirms the role list modal and persists the resulting lobby settings.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void ui::lobby_host::confirm_role_modal() const {
     core::game &game = owner();
     core::lobby_state &lobby = game.lobby().state();

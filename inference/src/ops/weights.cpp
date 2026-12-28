@@ -5,6 +5,7 @@
 #include <cstring>
 #include <iterator>
 
+#include "manotete/inference/ops/dequantizer.h"
 #include "manotete/inference/ops/quant.h"
 #include "manotete/inference/ops/tensor_state.h"
 
@@ -67,15 +68,15 @@ void packed_weight::row(std::uint64_t row_elems, std::uint64_t row,
     }
 
     if (type_ == weight_type::F16) {
-        dequantize_f16(std::next(base, static_cast<std::ptrdiff_t>(
-                                           row * row_elems * 2ULL)),
-                       row_elems, dst);
+        dequantizer{dst}.f16(std::next(base, static_cast<std::ptrdiff_t>(
+                                                 row * row_elems * 2ULL)),
+                             row_elems);
 
         return;
     }
 
     const row_window window{.row_begin = row, .row_count = 1};
-    weight_dequant_rows(base, type_, row_elems, window, dst);
+    dequantizer{dst}.rows(base, type_, row_elems, window);
 }
 
 std::size_t weight_row_bytes(weight_type type, std::uint64_t row_elems) {

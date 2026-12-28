@@ -18,11 +18,6 @@ namespace manotete::game::ui {
 namespace {
 constexpr float history_utterance_gap = 10.0F;
 
-/// Folds every field a history line's measured blocks depend on, so a line
-/// rewritten in place is re-measured while its untouched neighbours are not.
-/// @param entry Single element of the caller's collection, read only.
-/// @return Computed count or index.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::uint64_t history_source_hash(const play::history_line &entry) {
     std::uint64_t hash = engine::core::fnv1a(entry.text);
 

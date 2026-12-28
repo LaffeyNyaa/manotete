@@ -16,15 +16,11 @@
 #include "manotete/tests/test_temp_dir.h"
 
 namespace {
-/// The two tones of the fixture clip, bundled so one channel frequency cannot
-/// land in the other slot at a call.
 struct stereo_hz {
     double left = 0.0;
     double right = 0.0;
 };
 
-/// One channel of a sample buffer, bundled so a stereo and a mono clip cannot
-/// be traded at a call.
 struct sample_view {
     std::span<const float> samples;
     std::size_t step = 1U;

@@ -27,7 +27,6 @@ constexpr std::size_t staging_granularity = 1U << 16U;
 } // namespace
 
 struct d3d11_backend::impl {
-    /// One allocated buffer with the views a dispatch binds it through.
     struct buffer_record {
         ID3D11Buffer *buffer;
         ID3D11UnorderedAccessView *uav;

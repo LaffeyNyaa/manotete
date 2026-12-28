@@ -40,10 +40,6 @@ std::size_t port_digit_count(std::uint16_t port) {
     return digits;
 }
 
-/// Reads a decimal port, rejecting an empty field, a non-digit and anything
-/// outside the 16-bit range or zero.
-/// @param text Digits the address carried after its colon.
-/// @return The parsed port, or an empty value the caller treats as invalid.
 std::optional<std::uint16_t> parse_port(std::string_view text) {
     if (text.empty()) {
         return std::nullopt;
@@ -71,12 +67,13 @@ std::optional<std::uint16_t> parse_port(std::string_view text) {
 }
 } // namespace
 
-bool parse_server_address(std::string_view text, char *host,
-                          std::size_t capacity, std::uint16_t &port) {
-    if (host == nullptr || capacity == 0) {
+bool server_address_parser::parse(std::string_view text, std::span<char> host,
+                                  std::uint16_t &port) {
+    if (host.data() == nullptr || host.empty()) {
         return false;
     }
 
+    const std::size_t capacity = host.size();
     const std::string_view trimmed = trim_spaces(text);
 
     if (trimmed.empty()) {
@@ -111,7 +108,7 @@ bool parse_server_address(std::string_view text, char *host,
         return false;
     }
 
-    const std::span<char> out{host, server_address_capacity};
+    const std::span<char> out{host.data(), server_address_capacity};
 
     std::ranges::copy(host_text, out.begin());
     out.subspan(host_text.size(), 1).front() = '\0';
@@ -127,11 +124,11 @@ std::string make_server_address(std::string_view host, std::uint16_t port) {
     return address;
 }
 
-std::string canonical_server_address(std::string_view text) {
+std::string server_address_parser::canonical(std::string_view text) {
     std::array<char, server_address_capacity> host{};
     std::uint16_t port = 0;
 
-    if (!parse_server_address(text, host.data(), host.size(), port)) {
+    if (!parse(text, host, port)) {
         return {};
     }
 

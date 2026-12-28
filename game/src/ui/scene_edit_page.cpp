@@ -41,7 +41,6 @@ namespace manotete::game::ui {
 namespace {
 using engine::ui::widget_id;
 
-/// One position axis row: the label, its buffer and the key it commits under.
 struct axis_field {
     std::string_view label;
     widget_id id = 0;
@@ -159,13 +158,6 @@ void scene_edit_page::apply_yaw(core::game &game, data::map &map_data,
     std::ignore = game.data()->map_save(map_data);
 }
 
-/// The labels the open music panel draws; a panel can stay open for many
-/// frames, so they are shared with the popup and rebuilt only when the track
-/// list or the language behind them changes.
-/// @param view View state read and updated for this frame.
-/// @param map_data Mutable map entity whose fields and files are updated.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::shared_ptr<const std::vector<std::string>>
 scene_edit_page::cached_music_labels(scene_state &view,
                                      const data::map &map_data) {
@@ -470,15 +462,6 @@ void scene_edit_page::draw_position_rows(
     }
 }
 
-/// Reset the preview state when the editor moved to another scene, returning
-/// the scroll region to its top so the next scene opens at its name field
-/// rather than wherever the previous scene left the offset.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param view View state read and updated for this frame.
-/// @param editor Editor state owning the current selection.
-/// @param item Single element of the caller's collection, borrowed for the
-/// call.
 void scene_edit_page::sync_scene_switch(core::game &game, frame &frame,
                                         scene_state &view,
                                         const core::map_editor_state &editor,
@@ -502,12 +485,6 @@ void scene_edit_page::sync_scene_switch(core::game &game, frame &frame,
     }
 }
 
-/// Escape closes the dialog first, then focus, then menus, then the screen.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param editor Editor state owning the current selection.
-/// @param view View state read and updated for this frame.
-/// @param blocking True to enable blocking; false to leave it off.
 void scene_edit_page::handle_scene_escape(core::game &game, frame &frame,
                                           core::map_editor_state &editor,
                                           scene_state &view, bool blocking) {

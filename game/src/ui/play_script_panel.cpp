@@ -272,10 +272,6 @@ const bool &play_script_panel::voice_status_swapping() const {
 namespace {
 constexpr float script_refresh_interval = 0.25F;
 
-/// The entry the left list marks as selected, or null while none is.
-/// @param entries Caller-owned list of entries to inspect or extend.
-/// @param name Borrowed display or entity name; caller keeps ownership.
-/// @return Borrowed result, or nullptr when none is available.
 const play::script_entry *
 selected_script(const std::vector<play::script_entry> &entries,
                 std::string_view name) {

@@ -87,7 +87,7 @@ std::string encode_wav_pcm16(std::span<const float> samples,
         samples.first(std::min(samples.size(), capture.max_samples)),
         capture.sample_rate);
 
-    return {core::as_chars(wave.data()), wave.size()};
+    return {core::byte_cast::as_chars(wave.data()), wave.size()};
 }
 
 std::string online_voice_io::clone_online_voice(

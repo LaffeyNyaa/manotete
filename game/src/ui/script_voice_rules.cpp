@@ -20,10 +20,6 @@
 
 namespace manotete::game::ui::script_voice {
 namespace {
-/// Whether `value` is ASCII whitespace; a line made only of it has nothing to
-/// synthesize.
-/// @param value Value read from the parsed structure without taking ownership.
-/// @return True when the operation succeeded; false on refusal or failure.
 bool blank(char value) {
     return value == ' ' || value == '\t' || value == '\n' || value == '\r' ||
            value == '\f' || value == '\v';

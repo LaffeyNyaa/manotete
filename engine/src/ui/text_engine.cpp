@@ -18,28 +18,10 @@ using core::utf8_codepoint;
 using core::utf8_decode;
 using core::utf8_previous;
 
-/// Em of slack added above and below a line that may be skipped whole, because
-/// a glyph bitmap can stick out of its line box.
 constexpr float line_band_slack = 2.0F;
 } // namespace
 
 struct text_engine::impl {
-    /// Paints one line of glyphs into a draw list, baking missing glyphs on
-    /// demand.
-    /// @param out Draw list receiving glyph quads.
-    /// @param state Text engine state owning the glyph atlas and bake cache.
-    /// @param face Font face used for this line.
-    /// @param size Scaled font size in pixels.
-    /// @param box Line box in logical coordinates.
-    /// @param style Style controlling alignment, reveal and tint.
-    /// @param revealing Whether the line is subject to reveal progression.
-    /// @param clip_area Clip rectangle in logical coordinates.
-    /// @param line UTF-8 text of the line.
-    /// @param line_width Measured width of the line.
-    /// @param revealed Running count of revealed glyphs, advanced in place.
-    /// @param baseline Baseline Y coordinate in logical coordinates.
-    /// @throws std::bad_alloc When atlas growth or glyph baking cannot
-    /// allocate.
     static void paint_line(draw_list &out, text_engine_state &state,
                            font_face face, float size, const rect &box,
                            const text_style &style, bool revealing,

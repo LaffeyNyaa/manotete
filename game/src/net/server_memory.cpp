@@ -16,14 +16,12 @@
 #include "manotete/engine/platform/memory.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 namespace {
-/// One megabyte in the units the memory log reports.
 constexpr std::size_t megabyte = std::size_t{1024} * 1024;
 
-/// The memory report is the one caller that wants a peer's whole backlog, so it
-/// lifts the bound every bulk sender hands the queue walk.
 constexpr std::size_t whole_backlog = std::numeric_limits<std::size_t>::max();
 
 unsigned long long megabytes_of(std::size_t bytes) {
@@ -69,7 +67,7 @@ void server_state::remember_transfer(server_peer &peer,
     server_sent_transfer &sent =
         peer.recent_transfers.at(peer.recent_transfer_cursor);
 
-    hash_store(hash, sent.hash);
+    wire_writer::store_hash(hash, sent.hash);
     sent.ticks = now;
 
     peer.recent_transfer_cursor = static_cast<std::uint8_t>(

@@ -13,9 +13,6 @@
 
 namespace manotete::engine::ui {
 namespace {
-/// The glyph cache converges on what the screens actually print; the budget
-/// is set so the survivors of a rebuild still repack comfortably inside the
-/// atlas even when every glyph bakes at its largest rendered side.
 constexpr std::size_t glyph_cache_limit = 1536;
 } // namespace
 

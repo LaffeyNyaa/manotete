@@ -9,6 +9,7 @@
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/net/roles.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 namespace {}
@@ -38,7 +39,7 @@ join_admission server_state::mark_joined(server_peer &peer) {
 void server_state::deny_claim(server_peer &peer,
                               std::string_view character_id) const {
     message_role_denied denied{};
-    wire_copy(denied.character_id, character_id);
+    wire_writer{denied.character_id}.copy(character_id);
     send(peer.id, msg::RoleDenied, &denied, sizeof(denied));
 
     engine::core::log_warning(engine::i18n::key::logRoleDenied,
@@ -55,9 +56,9 @@ bool server_state::claim_room_role(server_peer &peer,
         return false;
     }
 
-    wire_copy(peer.info.character_id, role->character_id);
+    wire_writer{peer.info.character_id}.copy(role->character_id);
 
-    wire_copy(peer.info.character_name, role->name);
+    wire_writer{peer.info.character_name}.copy(role->name);
 
     peer.info.color.at(0) = role->color.at(0);
     peer.info.color.at(1) = role->color.at(1);
@@ -107,25 +108,24 @@ void server_state::handle_hello(server_peer &peer, const message_hello &hello) {
     const std::string_view supplied_uuid = wire_text(hello.player_uuid);
 
     if (!supplied_uuid.empty()) {
-        wire_copy(peer.player_uuid, supplied_uuid);
+        wire_writer{peer.player_uuid}.copy(supplied_uuid);
     } else {
         const std::string fallback =
             std::string{"peer-"} + std::to_string(peer.id) + "-" +
             engine::platform::file::file_io::random_token(16);
 
-        wire_copy(peer.player_uuid, fallback);
+        wire_writer{peer.player_uuid}.copy(fallback);
     }
 
     const std::string_view nickname = wire_text(hello.nickname);
 
-    wire_copy(peer.info.nickname,
-              nickname.empty()
-                  ? engine::i18n::tr(engine::i18n::key::defaultNickname)
-                  : nickname);
+    wire_writer{peer.info.nickname}.copy(
+        nickname.empty() ? engine::i18n::tr(engine::i18n::key::defaultNickname)
+                         : nickname);
 
-    wire_copy(peer.info.character_id, {});
+    wire_writer{peer.info.character_id}.copy({});
 
-    wire_copy(peer.info.character_name, {});
+    wire_writer{peer.info.character_name}.copy({});
 
     message_welcome welcome{};
     welcome.player_id = peer.id;
@@ -147,11 +147,11 @@ void server_state::handle_hello(server_peer &peer, const message_hello &hello) {
         std::ranges::copy(thumbnail_hash(), welcome.thumbnail.begin());
     }
 
-    wire_copy(welcome.room_name, owner()->room().room_name);
+    wire_writer{welcome.room_name}.copy(owner()->room().room_name);
 
-    wire_copy(welcome.map_id, owner()->room().map_id);
+    wire_writer{welcome.map_id}.copy(owner()->room().map_id);
 
-    wire_copy(welcome.map_name, owner()->room().map_name);
+    wire_writer{welcome.map_name}.copy(owner()->room().map_name);
 
     send(peer.id, msg::Welcome, &welcome, sizeof(welcome));
 
@@ -204,9 +204,10 @@ void server_state::handle_enter(server_peer &peer, const message_claim &claim) {
             return;
         }
     } else {
-        wire_copy(peer.info.character_id, character_id);
+        wire_writer{peer.info.character_id}.copy(character_id);
 
-        wire_copy(peer.info.character_name, wire_text(claim.character_name));
+        wire_writer{peer.info.character_name}.copy(
+            wire_text(claim.character_name));
 
         peer.info.color.at(0) = claim.color.at(0);
         peer.info.color.at(1) = claim.color.at(1);

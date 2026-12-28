@@ -96,14 +96,6 @@ void storage_json::parse_color(const json &root, character &out) {
     }
 }
 
-/// Reads the expressions, reporting whether any item predates the per-sprite
-/// flag. Such an item falls back to the character-level legacy flag, which
-/// itself defaults to a humanoid sprite, so an old document keeps drawing the
-/// way it did before the flag moved onto each expression.
-/// @param root Root JSON object or directory the walk starts from.
-/// @param out Caller-owned result filled on success.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::bad_alloc when allocating state or buffers.
 bool storage_json::parse_expressions(const json &root, character &out) {
     const auto it = root.find("expressions");
     bool legacy = false;
@@ -212,17 +204,6 @@ void storage_json::parse_presets(const json &root, character &out) {
     }
 }
 
-/// The folder is the entity's id; a differing JSON id only marks paths that
-/// still carry the old prefix. A document that names the framing at the
-/// character level, or leaves one of its expressions without a framing of its
-/// own, reports itself repaired, because a written character.json now states
-/// the framing on every expression and nowhere else.
-/// @param root Root JSON object or directory the walk starts from.
-/// @param id Widget identifier carrying pressed state across frames.
-/// @param out Caller-owned result filled on success.
-/// @param changed True to enable changed; false to leave it off.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::bad_alloc when allocating state or buffers.
 bool storage_json::parse_character_fields(const json &root, std::string_view id,
                                           character &out, bool &changed) {
     if (!root.is_object()) {

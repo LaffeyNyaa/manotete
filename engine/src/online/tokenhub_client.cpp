@@ -23,15 +23,11 @@
 
 namespace manotete::engine::online {
 namespace {
-/// One language the TokenHub endpoint accepts as a translation target: the
-/// English name the settings store and the code the request carries.
 struct language_code {
     std::string_view name;
     std::string_view code;
 };
 
-/// The provider's base address and the path of its translation service, as
-/// views because a request only ever reads the pair it picked.
 constexpr std::string_view base_url = "https://tokenhub.tencentmaas.com";
 
 constexpr std::string_view translation_path = "/v1/api/translations";
@@ -66,7 +62,6 @@ std::string target_code(std::string_view language) {
     return std::string(entry->code);
 }
 
-/// @throws nlohmann::json::exception on failure.
 bool service_error(const nlohmann::json &body) {
     return body.contains("error") && !body.at("error").is_null();
 }

@@ -3,12 +3,6 @@
 #include <vector>
 
 namespace manotete::game::play {
-/// Carries the animation and character state of an already-known member over
-/// to its updated entry, and starts an expression cross-fade when the room
-/// switched the expression of a member whose sprite can show it.
-/// @param target Destination selected by the current layout or request.
-/// @param old_players Read-only std::vector<player> borrowed for the call.
-/// @throws std::bad_alloc when allocating state or buffers.
 void room_runtime::copy_runtime(player &target,
                                 const std::vector<player> &old_players) {
     for (const player &old : old_players) {

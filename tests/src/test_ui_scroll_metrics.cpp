@@ -11,8 +11,6 @@
 #include "manotete/engine/ui/widgets.h"
 
 namespace {
-/// The scrollbar and the position it is parked at; bundled because a widened
-/// widget id can convert to a float at the call site.
 struct scroll_placement {
     manotete::engine::ui::widget_id id;
     float offset;
@@ -38,46 +36,38 @@ using manotete::engine::ui::widget_state;
 constexpr rect view_box{.x = 0.0F, .y = 0.0F, .w = 200.0F, .h = 300.0F};
 constexpr float rows_height = 900.0F;
 
-/// One dp past the view's right edge: inside the band a finger gets and outside
-/// the one a mouse keeps.
 constexpr point past_edge{.x = 201.0F, .y = 150.0F};
 
-/// A pointer over the drawn thumb, and one deep inside the scrolled rows.
 constexpr point over_thumb{.x = 195.0F, .y = 150.0F};
 
 constexpr point over_rows{.x = 100.0F, .y = 150.0F};
 constexpr point lower_thumb{.x = 195.0F, .y = 220.0F};
 
-/// Near the top of the thumb as it sits at offset 300: a press here must hold
-/// that grip, not slide the thumb's center down to the pointer.
 constexpr point thumb_grip{.x = 195.0F, .y = 120.0F};
 
-/// Gives the frame the recorder every scrolling surface clips its rows into, so
-/// a test drives a widget without a window behind it.
-void attach_recorder(frame &frame, draw_list &draw) {
-    draw.begin(texture_none);
-    frame.attach({.draw = &draw});
-}
+class scroll_metrics_fixture {
+  public:
+    static void attach_recorder(frame &frame, draw_list &draw) {
+        draw.begin(texture_none);
+        frame.attach({.draw = &draw});
+    }
 
-/// Puts the scrollbar at `offset` with its painted thumb already in step.
-void place_scroll(frame &frame, const scroll_placement &placement) {
-    widget_state &state = frame.state(placement.id);
-    state.scroll = placement.offset;
-    state.scroll_shown = placement.offset;
-}
+    static void place_scroll(frame &frame, const scroll_placement &placement) {
+        widget_state &state = frame.state(placement.id);
+        state.scroll = placement.offset;
+        state.scroll_shown = placement.offset;
+    }
 
-/// Starts a frame with the pointer and a finger both pressing down.
-void press_thumb(frame &frame) {
-    frame.pointer().set_buttons({.pressed = true});
-    frame.pointer().set_touch({.finger_down = true});
-}
+    static void press_thumb(frame &frame) {
+        frame.pointer().set_buttons({.pressed = true});
+        frame.pointer().set_touch({.finger_down = true});
+    }
 
-/// Advances one frame of the surface and returns the offset it paints, with the
-/// pointer resting at `where`.
-float scroll_once(frame &frame, widget_id id, point where) {
-    frame.pointer().set_mouse(where);
-    return frame.scrolling().scroll_area(id, view_box, rows_height);
-}
+    static float scroll_once(frame &frame, widget_id id, point where) {
+        frame.pointer().set_mouse(where);
+        return frame.scrolling().scroll_area(id, view_box, rows_height);
+    }
+};
 } // namespace
 
 TEST_CASE("scrollbar geometry aligns its hit band with the view it guards",
@@ -126,52 +116,65 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
     const widget_id id = widget_key("test-scroll");
 
     SECTION("a press on the track below the thumb pages down") {
-        attach_recorder(frame, draw);
-        press_thumb(frame);
-        scroll_once(frame, id, past_edge);
+        scroll_metrics_fixture::attach_recorder(frame, draw);
+        scroll_metrics_fixture::press_thumb(frame);
+        scroll_metrics_fixture::scroll_once(frame, id, past_edge);
 
         REQUIRE_FALSE(frame.state(id).dragging);
         REQUIRE(frame.state(id).scroll == Catch::Approx(300.0F).margin(0.5));
     }
 
     SECTION("a press inside the thumb keeps its grip instead of jumping") {
-        attach_recorder(frame, draw);
-        place_scroll(frame, {.id = id, .offset = 300.0F});
-        press_thumb(frame);
+        scroll_metrics_fixture::attach_recorder(frame, draw);
 
-        const float held = scroll_once(frame, id, thumb_grip);
+        scroll_metrics_fixture::place_scroll(frame,
+                                             {.id = id, .offset = 300.0F});
+
+        scroll_metrics_fixture::press_thumb(frame);
+
+        const float held =
+            scroll_metrics_fixture::scroll_once(frame, id, thumb_grip);
 
         REQUIRE(frame.state(id).dragging);
         REQUIRE(held == Catch::Approx(300.0F).margin(0.5));
     }
 
     SECTION("a press on the track above the thumb pages up") {
-        attach_recorder(frame, draw);
-        place_scroll(frame, {.id = id, .offset = 600.0F});
+        scroll_metrics_fixture::attach_recorder(frame, draw);
+
+        scroll_metrics_fixture::place_scroll(frame,
+                                             {.id = id, .offset = 600.0F});
+
         frame.pointer().set_buttons({.pressed = true});
 
-        scroll_once(frame, id, point{.x = 195.0F, .y = 80.0F});
+        scroll_metrics_fixture::scroll_once(frame, id,
+                                            point{.x = 195.0F, .y = 80.0F});
 
         REQUIRE_FALSE(frame.state(id).dragging);
         REQUIRE(frame.state(id).scroll == Catch::Approx(300.0F).margin(0.5));
     }
 
     SECTION("the same spot stays out of reach for a mouse") {
-        attach_recorder(frame, draw);
+        scroll_metrics_fixture::attach_recorder(frame, draw);
         frame.pointer().set_buttons({.pressed = true});
 
-        const float missed = scroll_once(frame, id, past_edge);
+        const float missed =
+            scroll_metrics_fixture::scroll_once(frame, id, past_edge);
 
         REQUIRE_FALSE(frame.state(id).dragging);
         REQUIRE(missed == 0.0F);
     }
 
     SECTION("a held thumb ignores the pan the same finger makes") {
-        attach_recorder(frame, draw);
-        place_scroll(frame, {.id = id, .offset = 300.0F});
-        press_thumb(frame);
+        scroll_metrics_fixture::attach_recorder(frame, draw);
 
-        const float grabbed = scroll_once(frame, id, over_thumb);
+        scroll_metrics_fixture::place_scroll(frame,
+                                             {.id = id, .offset = 300.0F});
+
+        scroll_metrics_fixture::press_thumb(frame);
+
+        const float grabbed =
+            scroll_metrics_fixture::scroll_once(frame, id, over_thumb);
 
         frame.pointer().set_buttons({});
 
@@ -181,7 +184,8 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
             .finger_down = true,
         });
 
-        const float dragged = scroll_once(frame, id, over_thumb);
+        const float dragged =
+            scroll_metrics_fixture::scroll_once(frame, id, over_thumb);
 
         REQUIRE(dragged == grabbed);
         REQUIRE(frame.state(id).dragging);
@@ -189,11 +193,14 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
     }
 
     SECTION("a long press does not cut a drag the finger still holds") {
-        attach_recorder(frame, draw);
-        place_scroll(frame, {.id = id, .offset = 300.0F});
-        press_thumb(frame);
+        scroll_metrics_fixture::attach_recorder(frame, draw);
 
-        scroll_once(frame, id, over_thumb);
+        scroll_metrics_fixture::place_scroll(frame,
+                                             {.id = id, .offset = 300.0F});
+
+        scroll_metrics_fixture::press_thumb(frame);
+
+        scroll_metrics_fixture::scroll_once(frame, id, over_thumb);
 
         frame.pointer().set_buttons({});
         frame.focus().set_pressed_id(0);
@@ -204,7 +211,8 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
             .finger_down = true,
         });
 
-        const float held = scroll_once(frame, id, lower_thumb);
+        const float held =
+            scroll_metrics_fixture::scroll_once(frame, id, lower_thumb);
 
         REQUIRE(frame.state(id).dragging);
         REQUIRE(frame.focus().touch_capture() == id);
@@ -212,11 +220,14 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
     }
 
     SECTION("the lift ends the drag and frees the finger") {
-        attach_recorder(frame, draw);
-        place_scroll(frame, {.id = id, .offset = 300.0F});
-        press_thumb(frame);
+        scroll_metrics_fixture::attach_recorder(frame, draw);
 
-        scroll_once(frame, id, over_thumb);
+        scroll_metrics_fixture::place_scroll(frame,
+                                             {.id = id, .offset = 300.0F});
+
+        scroll_metrics_fixture::press_thumb(frame);
+
+        scroll_metrics_fixture::scroll_once(frame, id, over_thumb);
 
         frame.pointer().set_buttons({});
 
@@ -226,14 +237,14 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
         frame.focus().set_pressed_id(0);
         frame.focus().set_touch_capture(0);
 
-        scroll_once(frame, id, lower_thumb);
+        scroll_metrics_fixture::scroll_once(frame, id, lower_thumb);
 
         REQUIRE_FALSE(frame.state(id).dragging);
         REQUIRE(frame.focus().touch_capture() == 0);
     }
 
     SECTION("a surface whose finger was taken leaves the pan to its holder") {
-        attach_recorder(frame, draw);
+        scroll_metrics_fixture::attach_recorder(frame, draw);
         frame.pointer().set_touch({.finger_down = true});
 
         frame.pointer().set_touch({
@@ -244,13 +255,15 @@ TEST_CASE("a scrollbar takes a finger and lets go only when it lifts", "[ui]") {
 
         frame.focus().set_touch_capture(widget_key("test-holder"));
 
-        const float refused = scroll_once(frame, id, over_rows);
+        const float refused =
+            scroll_metrics_fixture::scroll_once(frame, id, over_rows);
 
         REQUIRE(refused == 0.0F);
 
         frame.focus().set_touch_capture(0);
 
-        const float scrolled = scroll_once(frame, id, over_rows);
+        const float scrolled =
+            scroll_metrics_fixture::scroll_once(frame, id, over_rows);
 
         REQUIRE(scrolled == Catch::Approx(40.0F).margin(0.5));
     }

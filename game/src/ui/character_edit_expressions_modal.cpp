@@ -12,6 +12,7 @@
 #include "manotete/engine/ui/theme.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/editor/editor.h"
+#include "manotete/game/editor/editor_message_writer.h"
 #include "manotete/game/ui/character_edit_layout.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
@@ -69,7 +70,7 @@ void character_edit_expressions_modal::apply(core::game &game) {
         const std::string_view empty_text =
             engine::i18n::tr(engine::i18n::key::errNameEmpty);
 
-        editor::set_message(editor.message.data(), empty_text);
+        editor::editor_message_writer{editor.message}.set(empty_text);
 
         return;
     }
@@ -78,7 +79,7 @@ void character_edit_expressions_modal::apply(core::game &game) {
         const std::string_view sprite_hint =
             engine::i18n::tr(engine::i18n::key::hintImportSpriteFirst);
 
-        editor::set_message(editor.message.data(), sprite_hint);
+        editor::editor_message_writer{editor.message}.set(sprite_hint);
 
         return;
     }

@@ -1,6 +1,8 @@
 #ifndef MANOTETE_GAME_NET_SERVER_BOT_OPS_H
 #define MANOTETE_GAME_NET_SERVER_BOT_OPS_H
 
+#include <string_view>
+
 namespace manotete::game::net {
 struct server_bot;
 
@@ -31,6 +33,8 @@ class server_bot_ops {
 
     /// Copies a bot's identity into the wire presence the room lists it under.
     static void bot_refresh_identity(server_bot &bot);
+
+    static void log_call_failure(const server_bot &bot, std::string_view error);
 };
 } // namespace manotete::game::net
 

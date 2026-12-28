@@ -29,14 +29,17 @@ namespace keys = engine::i18n::key;
 constexpr std::uint64_t short_recording_ms = 180000;
 using file::file_io;
 
-/// One recording the library may delete to get back under its limits: the entry
-/// itself and the byte size measured for it.
 struct prune_candidate {
     recording_info info;
     std::uint64_t size = 0;
 };
 
-std::uint64_t directory_size(const std::string &directory) {
+class directory_scanner {
+  public:
+    static std::uint64_t directory_size(const std::string &directory);
+};
+
+std::uint64_t directory_scanner::directory_size(const std::string &directory) {
     std::uint64_t total = 0;
     std::error_code error;
 
@@ -226,7 +229,7 @@ void prune_recordings(const std::string &root,
         }
 
         prune_candidate candidate;
-        candidate.size = directory_size(entry.directory);
+        candidate.size = directory_scanner::directory_size(entry.directory);
         candidate.info = std::move(entry);
         candidates.push_back(std::move(candidate));
     }

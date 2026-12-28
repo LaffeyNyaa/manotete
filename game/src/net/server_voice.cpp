@@ -28,10 +28,6 @@
 
 namespace manotete::game::net {
 namespace {
-/// @param text Borrowed UTF-8 text; must outlive the call.
-/// @param terms Read-only std::vector<data::term> borrowed for the call.
-/// @return The resulting collection, empty when there is nothing to report.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<data::term> match_terms(std::string_view text,
                                     const std::vector<data::term> &terms) {
     std::vector<data::term> matched;
@@ -46,10 +42,6 @@ std::vector<data::term> match_terms(std::string_view text,
     return matched;
 }
 
-/// The samples one paced chunk carries: enough audio for one pacing interval,
-/// and at least one so a very low sample rate still makes progress.
-/// @param voice Read-only preset_voice borrowed for the call.
-/// @return Computed count or index.
 std::uint32_t chunk_frames(const preset_voice &voice) {
     if (voice.sample_rate == 0) {
         return 1;

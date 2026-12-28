@@ -29,10 +29,6 @@ namespace fields = online_config_fields;
 namespace i18n = engine::i18n;
 namespace theme = engine::ui::theme;
 
-/// Whether the delete-all button may be pressed, so its disabled look and its
-/// click share one rule.
-/// @param value Value read from the parsed structure without taking ownership.
-/// @return True when the operation succeeded; false on refusal or failure.
 bool delete_all_enabled(const fields::voices &value) {
     return !fields::busy(value) && !value.ids->empty();
 }

@@ -21,8 +21,6 @@
 
 namespace manotete::engine::ui {
 namespace {
-/// One cache file the prune may remove, with the touch time that decides
-/// whether it survives. Bundled so the sort key cannot drift from its name.
 struct stale_file {
     std::string name;
     std::int64_t modified = 0;
@@ -30,12 +28,8 @@ struct stale_file {
 
 constexpr std::string_view bake_file_pattern = "fontbake-*.bin";
 
-/// A file larger than a whole startup bake could ever produce is not ours, and
-/// reading it would risk a device with little free space.
 constexpr std::uint64_t bake_max_file_bytes = 32ULL * 1024ULL * 1024ULL;
 
-/// A previous fingerprint's files kept after a prune, so a quick rollback of
-/// the game or its fonts hits the cache again instead of rebaking.
 constexpr std::size_t bake_keep_previous = 2;
 } // namespace
 

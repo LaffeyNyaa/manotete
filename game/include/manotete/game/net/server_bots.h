@@ -280,27 +280,6 @@ bool bot_in_room(bot_status status);
 const play::preset *bot_preset(const server_bot &bot,
                                std::optional<std::size_t> index);
 
-/// Sends one bot's speech through the room's chat pipeline in the tone it
-/// currently carries; when the scene is still cooling down the text is
-/// dropped without telling the bot, and when nobody can perceive the
-/// utterance it is refused with a notice. Reports how the pipeline treated
-/// the utterance, and hands the published utterance id back through
-/// `published_utterance` (zero when nothing was published) so the caller can
-/// wait on the real audio.
-///
-/// `preset_index` names one of the character's own preset lines, and the room
-/// then speaks that preset's text instead of `text`, exactly as it honors a
-/// person's preset utterance: the preset's recorded voice plays directly when
-/// it has one, so the line is never synthesized, translated or marked as
-/// generated, and a preset without a voice goes through the ordinary synthesis
-/// path. A line that is not valid UTF-8 is refused outright and a longer one
-/// loses its tail at a code-point boundary, because the chat field is
-/// fixed-length.
-bot_speak_outcome bot_speak(server_state &state, server_bot &bot,
-                            std::string_view text,
-                            std::uint32_t *published_utterance = nullptr,
-                            std::optional<std::size_t> preset_index = {});
-
 /// Whether at least one listener standing in one of `listener_scenes` can
 /// perceive an utterance from `scene`: listeners in the speaker's own scene
 /// always read it, while never-synthesized speech reaches nobody elsewhere and

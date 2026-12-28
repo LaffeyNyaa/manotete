@@ -5,6 +5,8 @@
 #include <string>
 #include <string_view>
 
+#include <SDL3/SDL.h>
+
 #include "manotete/engine/core/log.h"
 
 namespace manotete::engine::core {
@@ -49,6 +51,11 @@ class log_state {
 
   private:
     log_state();
+
+    static void SDLCALL sdl_log_output(void *userdata, int category,
+                                       SDL_LogPriority priority,
+                                       const char *message);
+
     struct impl;
     std::unique_ptr<impl> impl_;
 };

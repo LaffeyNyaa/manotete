@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <string_view>
 
@@ -64,6 +65,13 @@ class stale_temp_sweep {
     static std::size_t sweep_tree(const std::string &directory,
                                   const stale_entry_rule &rule,
                                   std::size_t max_depth);
+
+  private:
+    static bool old_enough(const std::filesystem::path &target,
+                           const stale_entry_rule &rule);
+
+    static bool removable(const std::filesystem::path &target,
+                          const stale_entry_rule &rule);
 };
 } // namespace manotete::game::data
 

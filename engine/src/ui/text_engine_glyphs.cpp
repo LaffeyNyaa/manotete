@@ -20,7 +20,6 @@
 
 namespace manotete::engine::ui {
 namespace {
-/// Symbols the interface can print besides the localized text itself.
 constexpr std::string_view interface_symbols =
     "×÷±°·—–…‘’“”«»※←→↑↓▲▼◀▶●○■□★☆✓～";
 

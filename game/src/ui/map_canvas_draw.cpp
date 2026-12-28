@@ -39,9 +39,6 @@ bool same_segment(const link_segment &left, const link_segment &right) {
            left.faint == right.faint;
 }
 
-/// The yaw arrow direction nearest to `yaw`, as canvas cards cannot rotate.
-/// @param yaw Scalar value in yaw, in the units of the surrounding layout.
-/// @return Computed count or index.
 int yaw_step(float yaw) {
     int step = static_cast<int>(std::lround(yaw * 180.0F / pi / 90.0F)) % 4;
 

@@ -63,31 +63,6 @@ float scene_edit_adjacent_helpers::adjacent_panel_height(
            scene_adjacent_panel::adjacent_gap + rows_height;
 }
 
-std::vector<rect> drag_slot_boxes(const scene_state &view, const rect &area,
-                                  float rows_top, std::size_t adjacent_count) {
-    if (!drag_list_active(view.adjacent)) {
-        return {};
-    }
-
-    std::vector<rect> cells;
-    cells.reserve(adjacent_count);
-
-    std::ranges::transform(
-        std::views::iota(std::size_t{0}, adjacent_count),
-        std::back_inserter(cells), [rows_top, area](std::size_t slot) {
-            return rect{
-                .x = area.x,
-                .y = rows_top + (static_cast<float>(slot) *
-                                 (scene_adjacent_panel::adjacent_height +
-                                  scene_adjacent_panel::adjacent_gap)),
-                .w = area.w,
-                .h = scene_adjacent_panel::adjacent_height,
-            };
-        });
-
-    return cells;
-}
-
 void ui::editor_host::draw_adjacent_panel(frame &frame, scene_state &view,
                                           data::map &map_data,
                                           data::scene &item, const rect &area,

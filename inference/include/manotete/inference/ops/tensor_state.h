@@ -45,12 +45,6 @@ struct row_window {
     std::uint64_t row_begin;
     std::uint64_t row_count;
 };
-
-/// Dequantizes rows.row_count consecutive rows of row_elems elements each,
-/// starting at the flat row index rows.row_begin, from packed weights into dst.
-int weight_dequant_rows(const void *weights, weight_type type,
-                        std::uint64_t row_elems, const row_window &rows,
-                        float *dst);
 } // namespace manotete::inference::ops
 
 #endif // MANOTETE_INFERENCE_OPS_TENSOR_STATE_H

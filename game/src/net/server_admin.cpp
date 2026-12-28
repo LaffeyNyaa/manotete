@@ -12,12 +12,6 @@
 
 namespace manotete::game::net {
 namespace {
-/// False for two passwords only when their digests differ, comparing the fixed
-/// digest length either way: the incoming password is hashed first, so a length
-/// difference never shortens the comparison and the timing cannot leak it.
-/// @param supplied The password the client sent.
-/// @param configured The room's own password.
-/// @return True when the two agree.
 bool password_matches(std::string_view supplied, std::string_view configured) {
     const engine::core::sha256_digest left =
         engine::core::sha256(supplied.data(), supplied.size());
@@ -28,11 +22,6 @@ bool password_matches(std::string_view supplied, std::string_view configured) {
     return SDL_memcmp(left.data(), right.data(), left.size()) == 0;
 }
 
-/// The wait a peer owes after its failures reach the free budget: each extra
-/// failure doubles the gap up to the ceiling, so a guesser's rate collapses
-/// while a single typo costs no more than the base.
-/// @param failures The peer's failure count so far.
-/// @return Milliseconds to wait before the next attempt.
 std::uint64_t admin_backoff_ms(std::uint32_t failures) {
     if (failures <= server_admin_attempt_free) {
         return 0;

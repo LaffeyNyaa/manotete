@@ -34,23 +34,16 @@ using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
-/// The conversation pane lays chat bubbles out: a reply of the bot sits on
-/// the left, the messages it heard on the right, and the tool traffic and
-/// the room events the bot observed between them become centered gray lines
-/// instead of bubbles.
 constexpr float bots_line_gap = 12.0F;
 
 constexpr std::size_t bots_page_size = 20;
 
-/// A bubble reaches at most this share of the lines area across.
 constexpr float bots_bubble_share = 0.7F;
 
 constexpr float bots_bubble_padding_x = 12.0F;
 constexpr float bots_bubble_padding_y = 8.0F;
 constexpr float bots_bubble_name_gap = 2.0F;
 
-/// How close to the pane bottom the scroll still counts as reading the newest
-/// page, so a line that arrives keeps the view pinned there.
 constexpr float bots_bottom_slack = engine::ui::wheel_step;
 
 bots_conversation::bot_row_styles bot_row_styles_for(float opacity) {
@@ -89,11 +82,6 @@ bots_conversation::bot_row_styles bot_row_styles_for(float opacity) {
     return styles;
 }
 
-/// Whether a row renders as a plain centered gray line instead of a bubble:
-/// the tool traffic and the room events the bot observed all read as system
-/// output the pane shows verbatim.
-/// @param kind Category discriminator selecting the handled case.
-/// @return True when the operation succeeded; false on refusal or failure.
 bool bot_row_system(net::bot_entry_kind kind) {
     return kind == net::bot_entry_kind::ToolCall ||
            kind == net::bot_entry_kind::ToolResult ||
@@ -109,21 +97,11 @@ bool bot_row_centered(net::bot_entry_kind kind) {
            kind == net::bot_entry_kind::Notice;
 }
 
-/// The age of one entry's appear animation, or a settled age when the entry
-/// is not animating, so history pages and already-seen ordinals draw in
-/// place.
-/// @param view Read-only view state consulted for this frame.
-/// @param ordinal Count or index used by ordinal.
-/// @return Computed value in the units of the surrounding layout.
 float bot_appear_age(const bot_window_view &view, std::uint32_t ordinal) {
     const auto found = view.appear.find(ordinal);
     return found == view.appear.end() ? bots_appear_seconds : found->second;
 }
 
-/// The base style of a bubble row: the replies read as the bot, the centered
-/// situational rows and notices in their small face, everything else heard.
-/// @param row Row rectangle in logical pixels.
-/// @param styles Read-only bot_row_styles borrowed for the call.
 const text_style &
 bot_bubble_style(const bot_row_layout &row,
                  const bots_conversation::bot_row_styles &styles) {

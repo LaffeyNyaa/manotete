@@ -11,13 +11,12 @@
 
 #include "manotete/inference/model/gguf.h"
 #include "manotete/inference/text/bpe_vocab.h"
+#include "manotete/inference/text/pretokenizer.h"
 #include "manotete/inference/text/text_window.h"
 #include "manotete/inference/text/tokenizer_state.h"
 
 namespace manotete::inference::text {
 namespace {
-/// The gguf keys the tokenizer reads; a view carries the length with each
-/// name, so no lookup has to measure it.
 constexpr std::string_view kv_model = "tokenizer.ggml.model";
 
 constexpr std::string_view kv_pre = "tokenizer.ggml.pre";
@@ -42,8 +41,6 @@ struct tokenizer::impl {
     bool add_eos_value = false;
     pre pre_tokenizer = pre::Qwen2;
 
-    /// The scanned text and the one special token being cut from it; bundled
-    /// so a swapped pair cannot compile.
     struct special_scan {
         std::string_view text;
         std::string_view special;
@@ -52,9 +49,6 @@ struct tokenizer::impl {
     void partition_specials(std::string_view text, bool parse_special,
                             std::vector<fragment> &fragments) const;
 
-    /// Cuts every occurrence of the scan's special token out of the text
-    /// fragments, leaving token fragments untouched.
-    /// @throws std::bad_alloc when a container or string grows.
     [[nodiscard]] static std::vector<fragment>
     cut_special(const special_scan &scan, std::uint32_t special_id,
                 const std::vector<fragment> &fragments);
@@ -236,11 +230,11 @@ std::vector<std::uint32_t> tokenizer::encode(std::string_view text,
             }
 
             const std::vector<text_window> spans =
-                pretokenize(impl_->pre_tokenizer, text,
-                            text_window{
-                                .offset = fragment.offset,
-                                .length = fragment.length,
-                            });
+                pretokenizer::pretokenize(impl_->pre_tokenizer, text,
+                                          text_window{
+                                              .offset = fragment.offset,
+                                              .length = fragment.length,
+                                          });
 
             for (const text_window &span : spans) {
                 impl_->vocab.encode_word(

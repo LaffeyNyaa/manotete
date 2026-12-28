@@ -14,10 +14,6 @@
 
 namespace manotete::engine::online {
 namespace {
-/// The state one libcurl transfer shares with its callbacks: who to ask before
-/// consuming a chunk, where to deliver bytes and headers, and the handle whose
-/// response code the header callback reads. libcurl hands the callbacks a bare
-/// void pointer, so this is the one shape both sides agree on.
 struct transfer_context {
     const std::function<bool()> *cancelled = nullptr;
     const std::function<void(std::string_view)> *on_bytes = nullptr;
@@ -37,31 +33,9 @@ constexpr long low_speed_limit_bytes_per_second = 100;
 // pointer constant rather than a literal keeps the option wrapper's template
 // from instantiating on an array type.
 constexpr const char *https_only_protocols = "https";
-
-/// `CURLOPT_XFERINFOFUNCTION` target: libcurl pins this signature, so the four
-/// byte counters stay as adjacent parameters instead of a bundled POD.
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
-int check_progress(void *userdata, [[maybe_unused]] curl_off_t dltotal,
-                   [[maybe_unused]] curl_off_t dlnow,
-                   [[maybe_unused]] curl_off_t ultotal,
-                   [[maybe_unused]] curl_off_t ulnow) {
-    auto *context = static_cast<transfer_context *>(userdata);
-
-    try {
-        return context->cancelled != nullptr && *context->cancelled &&
-                       (*context->cancelled)()
-                   ? 1
-                   : 0;
-    } catch (...) {
-        context->handler_failed = true;
-        return 1;
-    }
-}
 } // namespace
 
 struct http_client::impl {
-    /// The single libcurl seam: the options and info APIs are variadic by
-    /// design, so every call funnels through these typed wrappers.
     struct libcurl_api {
         template <typename value_type>
         static void set_option(CURL *curl, CURLoption option,
@@ -79,19 +53,33 @@ struct http_client::impl {
         }
     };
 
-    /// Frees the easy handle the transfer adopted, so a failed transfer never
-    /// leaks it.
     struct easy_handle_deleter {
         void operator()(CURL *handle) const { curl_easy_cleanup(handle); }
     };
 
-    /// Frees the header list the request built.
     struct header_list_deleter {
         void operator()(curl_slist *list) const { curl_slist_free_all(list); }
     };
 
-    /// `CURLOPT_HEADERFUNCTION` target: reports the response line and its
-    /// content type as soon as the header block ends.
+    static int check_progress(
+        void *userdata,
+        // NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- libcurl ABI
+        [[maybe_unused]] curl_off_t dltotal, [[maybe_unused]] curl_off_t dlnow,
+        [[maybe_unused]] curl_off_t ultotal,
+        [[maybe_unused]] curl_off_t ulnow) {
+        auto *context = static_cast<transfer_context *>(userdata);
+
+        try {
+            return context->cancelled != nullptr && *context->cancelled &&
+                           (*context->cancelled)()
+                       ? 1
+                       : 0;
+        } catch (...) {
+            context->handler_failed = true;
+            return 1;
+        }
+    }
+
     static std::size_t read_header(char *bytes, std::size_t size,
                                    std::size_t count, void *userdata) {
         auto *context = static_cast<transfer_context *>(userdata);
@@ -124,7 +112,6 @@ struct http_client::impl {
         return total;
     }
 
-    /// `CURLOPT_WRITEFUNCTION` target: hands one body chunk to the caller.
     static std::size_t write_body(char *bytes, std::size_t size,
                                   std::size_t count, void *userdata) {
         auto *context = static_cast<transfer_context *>(userdata);
@@ -147,8 +134,6 @@ struct http_client::impl {
         return total;
     }
 
-    /// The client carries the outcome of the process-wide init, so a client
-    /// built while curl failed to start never runs an uninitialized transfer.
     bool curl_ready = curl_runtime::instance().initialized();
 };
 
@@ -232,7 +217,7 @@ http_result http_client::send(
     impl::libcurl_api::set_option(curl.get(), CURLOPT_HEADERDATA, &context);
 
     impl::libcurl_api::set_option(curl.get(), CURLOPT_XFERINFOFUNCTION,
-                                  check_progress);
+                                  impl::check_progress);
 
     impl::libcurl_api::set_option(curl.get(), CURLOPT_XFERINFODATA, &context);
     impl::libcurl_api::set_option(curl.get(), CURLOPT_NOPROGRESS, 0L);

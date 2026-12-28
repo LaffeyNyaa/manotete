@@ -7,17 +7,8 @@ struct pointer_input::impl {
     wheel_state wheel;
     touch_gesture touch;
 
-    /// The area an open dropdown panel takes, so the wheel is left to the
-    /// popup. It is written the moment the panel's rectangle is known and the
-    /// popup is queued, so a region drawn later in the same frame already
-    /// yields; several popups in one frame let the last write win.
     rect popup_wheel_area{};
 
-    /// The box of the text area that holds the focus and can scroll. A region
-    /// drawn after it reads the same frame's claim; a region that encloses it
-    /// draws first and so reads the previous frame's claim, which is why the
-    /// value is published while the area is queued as a popup and survives the
-    /// frame rather than being reset before the screen runs.
     rect text_scroll_area{};
 };
 

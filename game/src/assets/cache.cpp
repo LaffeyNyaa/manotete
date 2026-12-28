@@ -26,8 +26,6 @@
 
 namespace manotete::game::assets {
 namespace {
-/// One cached path's upload state: the texture in view, and how often it may
-/// still be retried after a failed decode.
 struct asset_entry {
     engine::gpu::texture_id texture = engine::gpu::texture_none;
     std::uint8_t attempts = 0;
@@ -36,8 +34,6 @@ struct asset_entry {
     std::uint32_t serial = 0;
 };
 
-/// Hashes the entry key without copying it, so lookups take the view a caller
-/// already holds.
 struct path_hash {
     using is_transparent = void;
 
@@ -46,8 +42,6 @@ struct path_hash {
     }
 };
 
-/// One decode handed to the worker pool: the path, the serial it was queued
-/// under and the decoded image the worker fills in.
 struct asset_job {
     std::string path;
     std::uint32_t serial = 0;
@@ -81,12 +75,8 @@ struct cache::impl {
     std::mutex done_mutex;
     std::deque<asset_job_ptr> done;
 
-    /// Paths that failed or were invalidated and may be retried later; pump
-    /// walks only these instead of the whole cache every frame.
     std::vector<std::string> retry_paths;
 
-    /// Declared last so it is destroyed first: the pool joins its workers while
-    /// the mutex and queue they push into are still alive.
     std::unique_ptr<engine::core::task_pool> tasks;
 
     static bool retryable(const asset_entry &entry) {

@@ -82,12 +82,6 @@ struct headless_server::impl {
     bool ready_logged = false;
     bool failed = false;
 
-    /// Mirrors the saved online voice settings into the room's session config,
-    /// so a headless host serves exactly the speech stage the desktop one
-    /// would.
-    /// @param config Caller-owned session config the resolved stage fills.
-    /// @param runtime Read-only game whose saved settings are mirrored.
-    /// @throws std::bad_alloc when resolving or logging allocates.
     static void apply_voice(net::session_config &config,
                             const class game &runtime) {
         const settings &saved = runtime.settings();

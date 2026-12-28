@@ -26,12 +26,10 @@
 #include "manotete/inference/cancel_registry.h"
 #include "manotete/inference/log_sink.h"
 #include "manotete/inference/model/file_closer.h"
-#include "manotete/inference/ops/quant.h"
+#include "manotete/inference/ops/dequantizer.h"
 
 namespace manotete::inference::model {
 namespace {
-/// The container window a tensor's data range is checked against, bundled so a
-/// swapped offset and size cannot compile.
 struct tensor_bounds {
     std::uint64_t data_offset;
     std::uint64_t file_size;
@@ -73,7 +71,6 @@ std::wstring gguf_utf16(std::string_view text) {
 }
 #endif
 
-/// @throws std::runtime_error on failure.
 std::uint64_t tensor_data_start(const tensor_bounds &bounds,
                                 const gguf_tensor &tensor) {
     const std::uint64_t absolute_offset =
@@ -114,12 +111,10 @@ std::uint64_t gguf_pad_u64(std::uint64_t value, std::uint64_t alignment) {
 }
 
 struct gguf_state::impl {
-    /// Bounded view over the open container; every read shrinks `remaining`.
     struct reader {
         std::FILE *handle = nullptr;
         std::uint64_t remaining = 0;
 
-        /// @throws std::runtime_error on failure.
         void read_exact(void *dst, std::uint64_t size) {
             if (size > remaining) {
                 throw std::runtime_error("gguf: read past end of file");
@@ -145,7 +140,6 @@ struct gguf_state::impl {
             return value;
         }
 
-        /// @throws std::runtime_error on failure.
         std::string read_string() {
             const std::uint64_t length = read_u64();
 
@@ -174,7 +168,6 @@ struct gguf_state::impl {
     std::unordered_map<std::string, std::size_t> kv_index;
     std::unordered_map<std::string, std::size_t> tensor_index;
 
-    /// @throws std::runtime_error on failure.
     static std::uint64_t file_length(std::FILE *handle) {
         if (gguf_fseek(handle, 0, SEEK_END) != 0) {
             throw std::runtime_error("gguf: cannot determine file length");
@@ -193,7 +186,6 @@ struct gguf_state::impl {
         return static_cast<std::uint64_t>(length);
     }
 
-    /// @throws std::runtime_error on failure.
     static gguf_type read_value_type(reader &rd) {
         const auto raw = static_cast<std::int32_t>(rd.read_u32());
 
@@ -204,7 +196,6 @@ struct gguf_state::impl {
         return static_cast<gguf_type>(raw);
     }
 
-    /// @throws std::runtime_error on failure.
     static void value_read_strings(reader &rd, gguf_value &value,
                                    std::uint64_t count) {
         if (count > rd.remaining / min_string_entry_bytes) {
@@ -221,7 +212,6 @@ struct gguf_state::impl {
     static gguf_value value_read(reader &rd, gguf_type type,
                                  std::uint32_t depth);
 
-    /// @throws std::runtime_error on failure.
     static void value_read_elements(reader &rd, std::uint32_t depth,
                                     gguf_value &value, std::uint64_t count) {
         if (count > rd.remaining / min_array_entry_bytes) {
@@ -236,7 +226,6 @@ struct gguf_state::impl {
         }
     }
 
-    /// @throws std::runtime_error on failure.
     static void value_read_packed(reader &rd, gguf_value &value,
                                   std::uint64_t count) {
         const std::uint64_t bytes = gguf_mul_u64(
@@ -250,7 +239,6 @@ struct gguf_state::impl {
         rd.read_exact(value.packed.data(), bytes);
     }
 
-    /// @throws std::runtime_error on failure.
     static void value_read_array(reader &rd, gguf_value &value,
                                  std::uint32_t depth) {
         if (depth >= max_nesting) {
@@ -277,7 +265,6 @@ struct gguf_state::impl {
         }
     }
 
-    /// @throws std::runtime_error on failure.
     void kv_read(reader &rd, std::uint64_t count) {
         for (std::uint64_t i = 0; i < count; ++i) {
             std::string key = rd.read_string();
@@ -300,7 +287,6 @@ struct gguf_state::impl {
         }
     }
 
-    /// @throws std::runtime_error on failure.
     void tensors_read(reader &rd, std::uint64_t count) {
         std::uint64_t expected_offset = 0;
 
@@ -569,19 +555,20 @@ struct gguf_state::impl {
                 std::next(buffer.data(), static_cast<std::ptrdiff_t>(done));
 
             int rc = 0;
+            ops::dequantizer writer{dst};
 
             switch (tensor.type) {
             case static_cast<std::uint32_t>(ggml_type::F32):
-                rc = ops::dequantize_f32(raw.data(), take, dst);
+                rc = writer.f32(raw.data(), take);
                 break;
             case static_cast<std::uint32_t>(ggml_type::F16):
-                rc = ops::dequantize_f16(raw.data(), take, dst);
+                rc = writer.f16(raw.data(), take);
                 break;
             case static_cast<std::uint32_t>(ggml_type::Q4_K):
-                rc = ops::dequantize_q4_k(raw.data(), take, dst);
+                rc = writer.q4_k(raw.data(), take);
                 break;
             default:
-                rc = ops::dequantize_q6_k(raw.data(), take, dst);
+                rc = writer.q6_k(raw.data(), take);
                 break;
             }
 

@@ -26,8 +26,6 @@
 
 namespace manotete::game::ui {
 namespace {
-/// How a label is fitted into its box: the available width, the preferred size
-/// and the horizontal padding, bundled so the floats cannot trade places.
 struct font_fit {
     float width = 0.0F;
     int preferred = 0;

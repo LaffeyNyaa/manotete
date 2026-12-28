@@ -45,9 +45,6 @@ struct package_flow::impl {
         view->message_modal.sync(true);
     }
 
-    /// The script the export acts on: the editor's selection while editing it,
-    /// otherwise the one the list last synced.
-    /// @return Computed count or index.
     [[nodiscard]] std::size_t export_script_index() const {
         std::size_t index = owner->script_editor().script_index;
         const ui::script_state *view = owner->script_view();

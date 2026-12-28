@@ -10,8 +10,6 @@
 
 namespace manotete::engine::media {
 namespace {
-/// The two gains one comb pass mixes its delayed tap with; bundled because two
-/// adjacent floats invite passing feedback as damping.
 struct comb_tuning {
     float feedback = 0.0F;
     float damping = 0.0F;
@@ -36,8 +34,6 @@ constexpr float indoor_comb_input_scale = 1.0F - indoor_comb_feedback;
 constexpr float indoor_allpass_feedback = 0.5F;
 constexpr float indoor_wet_gain = 0.38F;
 
-/// 70 ms at 48 kHz: a discrete reflection spaced far enough to stay audible
-/// where the diffuse indoor body alone would vanish into the dry voice.
 constexpr std::size_t indoor_echo_delay = 3360U;
 
 constexpr float indoor_echo_feedback = 0.35F;
@@ -75,34 +71,26 @@ constexpr comb_tuning indoor_tuning{
     .damping = indoor_comb_damping,
 };
 
-/// Keeps a decaying tail from settling into denormals, which cost far more
-/// than the flush on every architecture the mixer runs on.
 float flush_denormal(float value) {
     return std::fabs(value) < 1.0e-15F ? 0.0F : value;
 }
 } // namespace
 
 struct voice_reverb::impl {
-    /// One comb tap of a unit: a delay line read back through a one-pole
-    /// low-pass, so each reflection darkens as it decays.
     struct comb_filter {
         std::vector<float> buffer;
         std::size_t cursor = 0;
         float damped = 0.0F;
 
-        /// Mixes `input` into the delay line and returns the delayed tap.
         float process(float input, const comb_tuning &tuning);
 
         void clear();
     };
 
-    /// One allpass tap of a unit, which returns its delayed sample minus the
-    /// incoming one so the reflections keep their energy while they smear.
     struct allpass_filter {
         std::vector<float> buffer;
         std::size_t cursor = 0;
 
-        /// Mixes `input` into the delay line and returns the allpass tap.
         float process(float input, float feedback);
 
         void clear();

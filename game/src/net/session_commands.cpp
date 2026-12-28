@@ -11,6 +11,7 @@
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_context.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 struct session_commands::impl {
@@ -23,12 +24,7 @@ session_commands::session_commands(session &owner)
 
 session_commands::~session_commands() = default;
 
-namespace {
-/// Sends one chat message the room will publish; every utterance shares the
-/// same pending flag and timeout, so two chats or presets never overlap.
-/// @param chat Read-only message_chat borrowed for the call.
-/// @throws std::bad_alloc when allocating, formatting or logging.
-} // namespace
+namespace {} // namespace
 
 void session_commands::send_chat_message(const message_chat &chat) {
     [[maybe_unused]] auto &session_ = *impl_->session_;
@@ -82,7 +78,7 @@ void session_commands::send_chat(std::string_view text, data::tts_tone tone) {
     }
 
     message_chat chat{};
-    wire_copy(chat.text, text);
+    wire_writer{chat.text}.copy(text);
     chat.tone = static_cast<std::uint8_t>(tone);
     send_chat_message(chat);
 }
@@ -130,7 +126,7 @@ void session_commands::send_admin_login(std::string_view password) {
     [[maybe_unused]] auto &ctx = session_.context();
 
     message_admin_login login{};
-    wire_copy(login.password, password);
+    wire_writer{login.password}.copy(password);
     session_.client_send(msg::AdminLogin, &login, sizeof(login));
 }
 
@@ -173,7 +169,7 @@ void session_commands::submit_preset(std::size_t index) {
     }
 
     message_chat chat{};
-    wire_copy(chat.text, preset.text);
+    wire_writer{chat.text}.copy(preset.text);
     chat.tone = static_cast<std::uint8_t>(data::tts_tone::Default);
     chat.preset = static_cast<std::uint8_t>(index + 1);
     chat.preset_voiced = preset.voice.empty() ? 0 : 1;

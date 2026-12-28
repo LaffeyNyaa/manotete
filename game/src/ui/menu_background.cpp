@@ -36,35 +36,20 @@ namespace manotete::game::ui {
 namespace {
 using play::stage_motion::sprite_minimum_opacity;
 
-/// The backdrop never starts inside the last stretch of a recording, or it
-/// would pick another recording just as the menu settles.
 constexpr double start_margin_seconds = 30.0;
 
-/// How long before a chosen utterance the backdrop starts, so the menu opens
-/// just before somebody speaks instead of landing in the middle of the
-/// silence.
 constexpr double utterance_lead_seconds = 3.0;
 
-/// How long the backdrop watches one scene before it switches.
 constexpr double camera_interval_seconds = 5.0;
 
-/// The watched-scene switch fades through black over the same duration as the
-/// played game's scene transition.
 constexpr float scene_fade_seconds = 0.35F;
 
-/// Silence that has to follow an audible voice before the camera may leave the
-/// scene, so a line is never cut in the middle.
 constexpr double camera_voice_pause_seconds = 5.0;
 
-/// How long a text-only line stays the focus of the camera after it appeared;
-/// aligned with the subtitle so the text is gone before the scene changes.
 constexpr double camera_text_pause_ms = 7000.0;
 } // namespace
 
 struct menu_background::impl {
-    /// The black mask one watched-scene switch fades through, matching the
-    /// played game's scene transition: fade out, switch at full black, fade
-    /// in.
     enum class scene_fade_phase : std::uint8_t { None, Out, Black, In };
 
     core::game *game = nullptr;
@@ -76,7 +61,6 @@ struct menu_background::impl {
     bool ready = false;
     bool failed = false;
 
-    /// Set once the first watched scene was picked on the settled seek.
     bool scene_picked = false;
 
     double camera_elapsed = 0.0;
@@ -101,25 +85,13 @@ struct menu_background::impl {
         return static_cast<std::uint64_t>(playback->position() * 1000.0);
     }
 
-    /// The scene the camera should watch next; empty keeps the camera where it
-    /// is when the map has no other scene.
-    /// @param current Currently selected value or position.
-    /// @return The requested value, or nullopt when none is available.
     std::optional<int> choose_camera_scene(std::optional<int> current) {
-        return choose_scene(
+        return scene_chooser::choose_scene(
             playback->room(),
             {.current = current, .speaking = menu_subtitle_scene(subtitle)},
             random);
     }
 
-    /// Starts three seconds before one randomly chosen utterance, so the menu
-    /// opens just before somebody speaks; a recording without any utterance
-    /// starts at a random point instead. The scene itself is picked once that
-    /// seek settled, and the menu stays black until playback reports the
-    /// re-derived state. A recording shorter than the start margin would end
-    /// before it shows anything, so it is reported as failed and the rotation
-    /// moves on.
-    /// @throws std::bad_alloc when allocating state or buffers.
     void start() {
         started = true;
 
@@ -176,11 +148,6 @@ struct menu_background::impl {
                                                               switch_ms);
     }
 
-    /// Picks the first watched scene on the room the seek settled on, so the
-    /// pick judges who stands where at the seek point rather than at the start
-    /// of the recording, then waits for that derive and for the textures of the
-    /// chosen scene before the menu may fade in.
-    /// @throws std::exception when a called operation fails or allocates.
     void await_first_scene() {
         if (playback->busy()) {
             return;
@@ -222,9 +189,6 @@ struct menu_background::impl {
         return elapsed_ms < camera_text_pause_ms;
     }
 
-    /// Leaves the watched scene without touching the subtitle: the line belongs
-    /// to the utterance, not to the scene, so it keeps fading on its own
-    /// schedule while the mask hides the change of stage underneath.
     void switch_camera() {
         if (scene_fade != scene_fade_phase::None) {
             return;
@@ -248,10 +212,6 @@ struct menu_background::impl {
         scene_fade_alpha = 0.0F;
     }
 
-    /// Fades the watched scene out, switches it at full black once the playback
-    /// prepared the new state, and fades it back in.
-    /// @param dt Elapsed frame time in seconds.
-    /// @throws std::exception when a called operation fails or allocates.
     void advance_scene_fade(double dt) {
         const float step = static_cast<float>(dt) / scene_fade_seconds;
 
@@ -297,10 +257,6 @@ struct menu_background::impl {
         }
     }
 
-    /// Leaves the watched scene on a timer, but never while a voice is audible,
-    /// while a text-only line is still fresh or in the five seconds after a
-    /// voice.
-    /// @param dt Elapsed frame time in seconds.
     void advance_camera(double dt) {
         if (scene_fade != scene_fade_phase::None) {
             return;
@@ -353,9 +309,6 @@ struct menu_background::impl {
         return scene.has_value() ? scene : playback->camera_scene();
     }
 
-    /// Starts loading every texture the watched scene draws, so
-    /// `watched_resources_ready` can wait for the cache to settle them.
-    /// @throws std::bad_alloc when allocating state or buffers.
     void prefetch_watched_resources() const {
         if (game->assets() == nullptr) {
             return;
@@ -385,11 +338,6 @@ struct menu_background::impl {
         }
     }
 
-    /// The menu only fades in once the background and the sprites of the
-    /// watched scene are on the GPU; `settled` also accepts a permanently
-    /// failed asset so a broken image cannot hold the menu black forever.
-    /// @return True when the operation succeeded; false on refusal or failure.
-    /// @throws std::bad_alloc when allocating state or buffers.
     [[nodiscard]] bool watched_resources_ready() const {
         if (game->assets() == nullptr) {
             return true;

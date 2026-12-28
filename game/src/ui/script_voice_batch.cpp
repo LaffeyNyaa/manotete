@@ -57,10 +57,6 @@ assets::voice_online_config online_config_of(const core::game &game) {
     return config;
 }
 
-/// The line shown once the batch finished: a backend failure wins over a
-/// missing asset, and a clean batch reports success.
-/// @param state Read-only state consulted for this frame.
-/// @return Borrowed UTF-8 text valid while the underlying state lives.
 std::string_view result_status_key(const job_manager &state) {
     if (state.failed > 0) {
         return engine::i18n::key::scriptVoiceFailed;

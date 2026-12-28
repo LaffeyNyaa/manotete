@@ -23,8 +23,6 @@
 
 namespace manotete::engine::video {
 namespace {
-/// The frame range one audio write still feeds: the total frame count and the
-/// offset the next chunk starts at.
 struct audio_chunk_range {
     std::size_t frames = 0;
     std::size_t offset = 0;
@@ -64,8 +62,6 @@ struct android_encoder::impl {
     bool queue_video_frame(core::const_byte_span rgba, std::int64_t time);
     bool queue_eos(bool video);
 
-    /// Waits for one codec input buffer and copies the next chunk of the range
-    /// into it; the copied frame count lands in `chunk`, false ends the write.
     bool queue_audio_chunk(const std::int16_t *pcm,
                            const audio_chunk_range &range, std::size_t &chunk);
 
@@ -143,7 +139,7 @@ bool android_encoder::impl::configure_video() {
         return owner->fail(encoder_error::OpenFailed);
     }
 
-    const codec_input_layout layout = query_codec_input_layout(
+    const codec_input_layout layout = android_encoder::query_codec_input_layout(
         video_codec, {.width = width, .height = height});
 
     video_stride = layout.stride;

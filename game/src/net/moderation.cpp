@@ -4,24 +4,22 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "manotete/engine/core/utf8.h"
 
 namespace manotete::game::net {
 namespace {
-/// One folded code point and the index just past the bytes it was decoded from,
-/// so a scan advances without holding a mutable index across calls.
 struct folded_unit {
     std::uint32_t code = 0;
     std::size_t next = 0;
 };
 
-/// The prohibited and advertisement terms bucketed by their leading byte, so a
-/// scan only compares the terms whose first character it actually contains.
 struct word_buckets {
     std::array<std::vector<std::string_view>, 256> prohibited;
     std::array<std::vector<std::string_view>, 256> advertisement;
@@ -70,11 +68,6 @@ constexpr std::array<std::string_view, 16> link_domains = {
 
 constexpr std::size_t moderation_scan_limit = 8192;
 
-/// Decodes one code point at `index` and reports where the next begins, folding
-/// an undecodable sequence to zero so the scan skips it.
-/// @param text Text being scanned.
-/// @param index Byte offset of the code point to decode.
-/// @return The folded code point and the offset just past its bytes.
 folded_unit decode_unit(std::string_view text, std::size_t index) {
     const engine::core::utf8_codepoint unit =
         engine::core::utf8_decode(text, index);
@@ -270,28 +263,6 @@ bool contains_term(std::string_view compact, std::string_view collapsed,
     return collapsed.find(term) != std::string_view::npos;
 }
 
-/// The bucketed term tables, built once on first use; they never change, so a
-/// scan only reads this shared instance.
-const word_buckets &shared_word_buckets() {
-    static const word_buckets instance = [] {
-        word_buckets built;
-
-        for (const std::string_view word : prohibited_words) {
-            built.prohibited.at(static_cast<unsigned char>(word.front()))
-                .push_back(word);
-        }
-
-        for (const std::string_view word : advertisement_words) {
-            built.advertisement.at(static_cast<unsigned char>(word.front()))
-                .push_back(word);
-        }
-
-        return built;
-    }();
-
-    return instance;
-}
-
 bool matches_any(std::string_view compact, std::string_view collapsed,
                  const std::array<std::vector<std::string_view>, 256> &terms) {
     std::array<bool, 256> present{};
@@ -471,7 +442,32 @@ bool looks_like_domain(std::string_view text) {
 }
 } // namespace
 
-moderation_result review_chat(std::string_view text) {
+struct moderation::impl {
+    word_buckets buckets;
+
+    impl() {
+        for (const std::string_view word : prohibited_words) {
+            buckets.prohibited.at(static_cast<unsigned char>(word.front()))
+                .push_back(word);
+        }
+
+        for (const std::string_view word : advertisement_words) {
+            buckets.advertisement.at(static_cast<unsigned char>(word.front()))
+                .push_back(word);
+        }
+    }
+};
+
+moderation::moderation(std::unique_ptr<impl> state) : impl_(std::move(state)) {}
+
+moderation::~moderation() = default;
+
+const moderation &moderation::instance() {
+    static const moderation shared{std::make_unique<impl>()};
+    return shared;
+}
+
+moderation_result moderation::review_chat(std::string_view text) {
     moderation_result result;
 
     if (text.empty()) {
@@ -484,7 +480,7 @@ moderation_result review_chat(std::string_view text) {
     const std::string compact = compact_form(scan);
     const std::string collapsed = collapse_repeats(compact);
 
-    const word_buckets &words = shared_word_buckets();
+    const word_buckets &words = instance().impl_->buckets;
 
     if (matches_any(compact, collapsed, words.prohibited)) {
         result.blocked = true;

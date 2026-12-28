@@ -22,16 +22,10 @@
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/online_config_voices.h"
 #include "manotete/game/ui/screen.h"
+#include "manotete/game/ui/voice_completion_queue.h"
 
 namespace manotete::game::ui::online_config_fields {
 namespace {
-/// The scroll offset and fade of the voice rows, bundled so the two adjacent
-/// floats cannot trade places at a call site.
-struct voice_row_layout {
-    float offset;
-    float alpha;
-};
-
 using engine::ui::frame;
 using engine::ui::rect;
 using engine::ui::text_align;
@@ -74,10 +68,6 @@ rect model_box(const rect &content, float top, trailing_space model_trailing) {
     return box;
 }
 
-/// The label ids of the provider, model and key rows of one stage; the chat
-/// stage labels them with its own chat keys.
-/// @param which Discriminator selecting the measured variant.
-/// @return Borrowed UTF-8 text valid while the underlying state lives.
 std::string_view provider_label_key(stage which) {
     if (which == stage::Tts) {
         return i18n::key::roomOnlineTtsProvider;
@@ -262,21 +252,6 @@ form_draw online_config_fields_helpers::draw_form(
     return drawn;
 }
 
-/// The panels of the two dropdowns run in a separate pass from the form's
-/// buttons — the modal body draws the rows first and the panels last, over
-/// every other control — and a press on one button must close the other field
-/// before either panel animates. `dropdown_field` composites one button with
-/// its own panel in a single call, so this pair keeps the raw
-/// `dropdown_animated` split across `draw_form` and `draw_panels`.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param options Read-only labels borrowed for the call.
-/// @param which Discriminator selecting the measured variant.
-/// @param value Value read from the parsed structure without taking ownership.
-/// @param content Inner content rectangle, excluding panel padding.
-/// @param top Top edge in logical pixels.
-/// @param model_trailing Borrowed trailing_space supplied by the caller.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @throws std::bad_alloc when allocating state or buffers.
 form_result online_config_fields_helpers::draw_panels(
     frame &frame, const labels &options, stage which, form value,
     const rect &content, float top, trailing_space model_trailing,
@@ -424,7 +399,7 @@ void ui::lobby_host::poll(online_config_fields::voices value,
     }
 
     const std::vector<voice_completion> finished =
-        take_completions(value.screen);
+        voice_completion_queue::instance().take(value.screen);
 
     for (const voice_completion &completion : finished) {
         if (completion.session != value.session) {
@@ -464,9 +439,9 @@ void ui::lobby_host::poll(online_config_fields::voices value,
 } // namespace manotete::game::ui
 
 namespace manotete::game::ui::online_config_fields {
-void draw_voice_rows(frame &frame, core::game &game, voices value,
-                     voice_list_names names, const rect &box,
-                     const voice_row_layout &layout) {
+void online_config_fields_helpers::draw_voice_rows(
+    frame &frame, core::game &game, voices value, voice_list_names names,
+    const rect &box, const voice_row_layout &layout) {
     const float offset = layout.offset;
     const float alpha = layout.alpha;
     const float rows_height = list_height(value.ids->size());

@@ -22,26 +22,14 @@
 
 namespace manotete::game::net {
 namespace {
-/// What a probe holds until the worker answers; afterwards the slot holds the
-/// track length in milliseconds, or zero when the file could not be read.
 constexpr std::uint64_t probe_open = std::numeric_limits<std::uint64_t>::max();
 
-/// How long a room that came up without a playlist waits before looking again.
-/// The room opens before its map finishes loading, so the playlist is unknown
-/// rather than empty at that moment; the wait is short because a map that
-/// carries tracks should start within a few frames of arriving.
 constexpr std::uint64_t playlist_retry_interval_ms = 250;
 
 void report_probe_failure(std::string_view path) {
     engine::core::log_warning(engine::i18n::key::logUnexpectedError, path);
 }
 
-/// Whether the track at `index` can actually be played: a playlist entry whose
-/// file never arrived would otherwise be selected and heard as silence.
-/// @param map_data Mutable map entity whose fields and files are updated.
-/// @param index Zero-based index into the surrounding list.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::exception when a file or directory operation fails.
 bool track_available(const play::map &map_data, std::size_t index) {
     return index < map_data.musics.size() &&
            !map_data.musics.at(index).path.empty() &&
@@ -61,14 +49,6 @@ first_available(const std::vector<std::size_t> &playlist,
     return {};
 }
 
-/// The next playable track after `after`, wrapping to the start of the playlist
-/// once; clients resolve the same ordinals out of their own copy of the map, so
-/// nothing but the ordinal travels.
-/// @param playlist Ordered tracks or recordings to apply.
-/// @param map_data Mutable map entity whose fields and files are updated.
-/// @param after Count or index used by after.
-/// @return The requested value, or nullopt when none is available.
-/// @throws std::exception when a called operation fails or allocates.
 std::optional<std::size_t>
 next_available(const std::vector<std::size_t> &playlist,
                const play::map &map_data, std::size_t after) {

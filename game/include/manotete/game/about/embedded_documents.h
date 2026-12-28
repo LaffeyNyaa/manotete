@@ -25,6 +25,15 @@ class embedded_documents {
     /// @throws std::bad_alloc when the search table is materialized.
     [[nodiscard]] static bool contains(std::string_view file);
 
+    /// The embedded About text of `file`, the one document the build carried
+    /// under that name; the compressed arena inflates on the first call, so
+    /// only opening the About pane pays for it. Empty when this build ships no
+    /// such document, which is also how a platform-filtered row reports its
+    /// absence.
+    /// @param file Borrowed document name; caller keeps ownership.
+    /// @throws std::bad_alloc when the arena inflates for the first time.
+    [[nodiscard]] static std::string_view license_text(std::string_view file);
+
     /// The one arena every About row reads from.
     /// @throws std::bad_alloc when the arena is first created.
     static embedded_documents &instance();

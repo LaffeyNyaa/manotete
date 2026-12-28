@@ -19,39 +19,40 @@ namespace file = manotete::engine::platform::file;
 using manotete::tests::temp_dir;
 using manotete::tests::write_file;
 
-/// Builds one script bound to a map with one speaking character and captures
-/// it, so every section starts from the same snapshot on disk.
-/// @throws std::bad_alloc when allocating state or buffers.
-data::script_document &make_captured(data::store &store) {
-    data::character &actor = store.character_create();
-    REQUIRE(data::store::character_rename(store, 0, "Yuki").empty());
-    actor.expression_add("smile", "characters/Yuki/smile.webp");
-    actor.expression_add("laugh", "characters/Yuki/laugh.webp");
-    std::ignore = store.character_save(actor);
-    write_file(store.path("characters/Yuki/smile.webp"), "smile");
-    write_file(store.path("characters/Yuki/laugh.webp"), "laugh");
+class snapshot_fixture {
+  public:
+    static data::script_document &make_captured(data::store &store) {
+        data::character &actor = store.character_create();
+        REQUIRE(data::store::character_rename(store, 0, "Yuki").empty());
+        actor.expression_add("smile", "characters/Yuki/smile.webp");
+        actor.expression_add("laugh", "characters/Yuki/laugh.webp");
+        std::ignore = store.character_save(actor);
+        write_file(store.path("characters/Yuki/smile.webp"), "smile");
+        write_file(store.path("characters/Yuki/laugh.webp"), "laugh");
 
-    data::map &bound_map = store.map_create();
-    REQUIRE(data::store::map_rename(store, 0, "Campus").empty());
+        data::map &bound_map = store.map_create();
+        REQUIRE(data::store::map_rename(store, 0, "Campus").empty());
 
-    bound_map.scene_add("hall", {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
+        bound_map.scene_add("hall",
+                            {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
 
-    bound_map.scenes.at(0).image = "maps/Campus/hall.webp";
-    write_file(store.path("maps/Campus/hall.webp"), "hall");
+        bound_map.scenes.at(0).image = "maps/Campus/hall.webp";
+        write_file(store.path("maps/Campus/hall.webp"), "hall");
 
-    data::script_document &script = store.script_create("Story");
-    script.map_id = "Campus";
-    script.scene_add("hall", 0);
-    script.line_add(0, "hello");
+        data::script_document &script = store.script_create("Story");
+        script.map_id = "Campus";
+        script.scene_add("hall", 0);
+        script.line_add(0, "hello");
 
-    data::script_line &line = script.scenes.at(0).lines.at(0);
-    line.speaker = "Yuki";
+        data::script_line &line = script.scenes.at(0).lines.at(0);
+        line.speaker = "Yuki";
 
-    line.actors.push_back({.character_id = "Yuki", .expression = "smile"});
+        line.actors.push_back({.character_id = "Yuki", .expression = "smile"});
 
-    REQUIRE(store.script_save(script));
-    return script;
-}
+        REQUIRE(store.script_save(script));
+        return script;
+    }
+};
 
 const data::expression *find_expression(const data::character &entry,
                                         std::string_view name) {
@@ -67,7 +68,7 @@ TEST_CASE("a script snapshot merges the library without losing entries",
           "[script]") {
     const temp_dir temp;
     data::store store(temp.path());
-    data::script_document &script = make_captured(store);
+    data::script_document &script = snapshot_fixture::make_captured(store);
 
     SECTION("a captured character and map survive a plain save") {
         REQUIRE(store.script_save(script));

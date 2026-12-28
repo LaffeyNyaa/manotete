@@ -13,16 +13,14 @@
 
 #include <nlohmann/json.hpp>
 
-#include "manotete/engine/core/utf8.h"
 #include "manotete/engine/online/chat_client.h"
+#include "manotete/engine/online/chat_parser.h"
 #include "manotete/engine/online/dashscope.h"
 #include "manotete/engine/online/http.h"
 #include "manotete/engine/online/request.h"
 
 namespace manotete::engine::online {
 namespace {
-/// The provider endpoints, as views because a chat run only ever reads the
-/// one it picked.
 constexpr std::string_view dashscope_chat_url =
     "https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions";
 
@@ -32,180 +30,16 @@ constexpr std::string_view tokenhub_chat_url =
 constexpr std::string_view deepseek_chat_url =
     "https://api.deepseek.com/chat/completions";
 
-constexpr std::size_t error_excerpt_limit = 512;
-
-/// A non-streaming provider sends nothing until the whole message is
-/// generated, so the low-speed watchdog must be off and this total timeout is
-/// the only bound that keeps a dead provider from pinning one of the bot
-/// worker threads forever.
 constexpr long chat_timeout_ms = 600000;
 
-/// Caps a runaway response body so a broken or hostile provider cannot exhaust
-/// memory in a worker thread.
 constexpr std::size_t chat_body_limit_bytes = std::size_t{8} * 1024 * 1024;
-
-/// A provider body trimmed for a log line: the whole body's length plus a
-/// bounded, sanitized prefix of its visible text, so a hostile or broken
-/// provider cannot inject terminal escapes or flood the log with its page.
-/// @param body Raw provider body, possibly empty.
-/// @throws std::bad_alloc when the owned preview grows.
-std::string excerpt_suffix(std::string_view body) {
-    const std::string_view trimmed = core::trim_ascii(body);
-
-    if (trimmed.empty()) {
-        return {};
-    }
-
-    std::size_t cut = 0;
-
-    while (cut < trimmed.size() && cut < error_excerpt_limit) {
-        cut = core::utf8_next(trimmed, cut);
-    }
-
-    const std::string_view preview = trimmed.substr(0, cut);
-
-    return std::string{" ("} + std::to_string(body.size()) +
-           " bytes): " + core::sanitize_display_text(preview);
-}
 
 std::runtime_error refusal_error(long status, std::string_view body) {
     return std::runtime_error("Chat completion failed (HTTP " +
                               std::to_string(status) + ")" +
-                              excerpt_suffix(body));
+                              chat_parser::excerpt_suffix(body));
 }
 
-/// The named member, or null when it is absent; nlohmann's key lookups take
-/// std::string, not a view.
-/// @throws nlohmann::json::exception on failure.
-const nlohmann::json *find_member(const nlohmann::json &object,
-                                  std::string_view key) {
-    const std::string name{key};
-
-    if (!object.contains(name)) {
-        return nullptr;
-    }
-
-    return &object.at(name);
-}
-
-/// @throws nlohmann::json::exception on failure.
-std::optional<std::uint32_t> read_u32(const nlohmann::json &object,
-                                      std::string_view key) {
-    const nlohmann::json *value = find_member(object, key);
-
-    if (value == nullptr || !value->is_number()) {
-        return std::nullopt;
-    }
-
-    const double raw = value->get<double>();
-
-    if (raw < 0.0 || raw > 4294967295.0) {
-        return std::nullopt;
-    }
-
-    return static_cast<std::uint32_t>(raw);
-}
-
-std::string read_text(const nlohmann::json &object, std::string_view key) {
-    const nlohmann::json *value = find_member(object, key);
-
-    if (value == nullptr || !value->is_string()) {
-        return {};
-    }
-
-    return value->get<std::string>();
-}
-
-void assign_count(std::uint32_t &target,
-                  const std::optional<std::uint32_t> value) {
-    if (value.has_value()) {
-        target = *value;
-    }
-}
-
-/// Folds one usage object into the running totals; a field the provider omits
-/// keeps the value already accumulated.
-/// @throws nlohmann::json::exception on failure.
-void apply_usage(const nlohmann::json &usage, chat_usage &out) {
-    assign_count(out.prompt_tokens, read_u32(usage, "prompt_tokens"));
-
-    assign_count(out.completion_tokens, read_u32(usage, "completion_tokens"));
-
-    assign_count(out.total_tokens, read_u32(usage, "total_tokens"));
-
-    std::optional<std::uint32_t> cached = std::nullopt;
-
-    if (usage.contains("prompt_tokens_details") &&
-        usage.at("prompt_tokens_details").is_object()) {
-        cached = read_u32(usage.at("prompt_tokens_details"), "cached_tokens");
-    }
-
-    if (!cached.has_value() && !out.has_cached_tokens) {
-        cached = read_u32(usage, "prompt_cache_hit_tokens");
-    }
-
-    if (cached.has_value()) {
-        out.cached_tokens = *cached;
-        out.has_cached_tokens = true;
-    }
-}
-
-/// @throws nlohmann::json::exception on failure.
-chat_tool_call read_tool_call(const nlohmann::json &call) {
-    chat_tool_call tool_call;
-    tool_call.id = read_text(call, "id");
-    const nlohmann::json &function = call.at("function");
-    tool_call.name = read_text(function, "name");
-    tool_call.arguments = read_text(function, "arguments");
-
-    return tool_call;
-}
-
-/// @throws nlohmann::json::exception on failure.
-std::vector<chat_tool_call> read_tool_calls(const nlohmann::json &message) {
-    std::vector<chat_tool_call> calls;
-    const nlohmann::json *list = find_member(message, "tool_calls");
-
-    if (list == nullptr || !list->is_array()) {
-        return calls;
-    }
-
-    for (const nlohmann::json &call : *list) {
-        const nlohmann::json *function = find_member(call, "function");
-
-        if (function != nullptr && function->is_object()) {
-            calls.push_back(read_tool_call(call));
-        }
-    }
-
-    return calls;
-}
-
-/// @throws nlohmann::json::exception on failure.
-std::string read_reasoning(const nlohmann::json &message) {
-    const nlohmann::json *content = find_member(message, "reasoning_content");
-
-    if (content != nullptr && content->is_string()) {
-        return content->get<std::string>();
-    }
-
-    return read_text(message, "reasoning");
-}
-
-/// @throws nlohmann::json::exception on failure.
-void read_message(const nlohmann::json &choice, chat_result &result) {
-    const nlohmann::json *message = find_member(choice, "message");
-
-    if (message == nullptr || !message->is_object()) {
-        return;
-    }
-
-    result.content = read_text(*message, "content");
-    result.reasoning = read_reasoning(*message);
-    result.tool_calls = read_tool_calls(*message);
-}
-
-/// @throws std::invalid_argument when the provider id is unknown.
 std::string_view chat_endpoint(const std::string &provider) {
     if (provider == dashscope_provider_id) {
         return dashscope_chat_url;
@@ -222,49 +56,6 @@ std::string_view chat_endpoint(const std::string &provider) {
     throw std::invalid_argument("Unknown chat provider: " + provider);
 }
 
-/// @throws std::runtime_error when the body carries the provider's top-level
-/// error object; an error without a message is reported with the body excerpt
-/// instead.
-void check_error_object(const nlohmann::json &parsed, std::string_view body) {
-    const nlohmann::json *error = find_member(parsed, "error");
-
-    if (error == nullptr || !error->is_object() || error->empty()) {
-        return;
-    }
-
-    const std::string message = read_text(*error, "message");
-
-    if (message.empty()) {
-        throw std::runtime_error("Chat completion failed" +
-                                 excerpt_suffix(body));
-    }
-
-    throw std::runtime_error("Chat completion failed: " + message);
-}
-
-/// The first choice, the only one a chat call reads; a body without one cannot
-/// be acted on.
-/// @throws std::runtime_error or nlohmann::json::exception on failure.
-const nlohmann::json &first_choice(const nlohmann::json &parsed,
-                                   std::string_view body) {
-    const nlohmann::json *choices = find_member(parsed, "choices");
-
-    if (choices == nullptr || !choices->is_array() || choices->empty()) {
-        throw std::runtime_error("Chat completion response has no choices" +
-                                 excerpt_suffix(body));
-    }
-
-    const nlohmann::json &choice = choices->front();
-
-    if (!choice.is_object()) {
-        throw std::runtime_error("Chat completion choice is not an object" +
-                                 excerpt_suffix(body));
-    }
-
-    /// @throws nlohmann::json::exception on failure.
-    return choice;
-}
-
 nlohmann::json tool_call_json(const chat_tool_call &call) {
     nlohmann::json function;
     function.update({{"name", call.name}});
@@ -275,7 +66,6 @@ nlohmann::json tool_call_json(const chat_tool_call &call) {
     item.update({{"type", "function"}});
     item.update({{"function", std::move(function)}});
 
-    /// @throws nlohmann::json::exception on failure.
     return item;
 }
 
@@ -298,7 +88,6 @@ nlohmann::json message_json(const chat_message &message) {
         item.update({{"tool_call_id", message.tool_call_id}});
     }
 
-    /// @throws nlohmann::json::exception on failure.
     return item;
 }
 
@@ -353,42 +142,12 @@ std::string chat_request_body(const chat_options &options,
     return body.dump();
 }
 
-chat_result parse_chat_completion(std::string_view body) {
-    const nlohmann::json parsed =
-        nlohmann::json::parse(std::string(body), nullptr, false);
-
-    if (parsed.is_discarded() || !parsed.is_object()) {
-        throw std::runtime_error("Chat completion returned invalid JSON" +
-                                 excerpt_suffix(body));
-    }
-
-    check_error_object(parsed, body);
-    const nlohmann::json &choice = first_choice(parsed, body);
-
-    chat_result result;
-    result.finish_reason = read_text(choice, "finish_reason");
-    read_message(choice, result);
-
-    if (parsed.contains("usage") && parsed.at("usage").is_object()) {
-        apply_usage(parsed.at("usage"), result.usage);
-    }
-
-    if (result.content.empty() && result.tool_calls.empty()) {
-        throw std::runtime_error(
-            "Chat completion produced no content (finish_reason: " +
-            result.finish_reason + ")");
-    }
-
-    return result;
-}
-
 struct chat_client::impl {
     http_client http;
 };
 
 chat_client::chat_client() : impl_(std::make_unique<impl>()) {}
 
-/// @throws std::runtime_error on failure.
 chat_client::~chat_client() = default;
 
 namespace {
@@ -458,6 +217,6 @@ chat_result chat_client::complete(const chat_options &options,
 
     check_completion(result, body, cancelled);
 
-    return parse_chat_completion(body);
+    return chat_parser::parse(body);
 }
 } // namespace manotete::engine::online

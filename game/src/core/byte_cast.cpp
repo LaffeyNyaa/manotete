@@ -4,11 +4,11 @@
 #include <cstdint>
 
 namespace manotete::game::core {
-const char *as_chars(const void *data) {
+const char *byte_cast::as_chars(const void *data) {
     return std::bit_cast<const char *>(std::bit_cast<std::uintptr_t>(data));
 }
 
-char *as_chars(void *data) {
+char *byte_cast::as_chars(void *data) {
     return std::bit_cast<char *>(std::bit_cast<std::uintptr_t>(data));
 }
 } // namespace manotete::game::core

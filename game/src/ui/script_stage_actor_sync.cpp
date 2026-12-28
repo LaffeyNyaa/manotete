@@ -24,11 +24,6 @@ using engine::core::anim;
 using engine::gpu::texture_id;
 using engine::gpu::texture_none;
 
-/// A missing expression falls back to the character's first one, so a renamed
-/// sprite never blanks the stage.
-/// @param character Read-only data::character borrowed for the call.
-/// @param actor Read-only data::script_actor borrowed for the call.
-/// @return Borrowed result, or nullptr when none is available.
 const data::expression *find_expression(const data::character &character,
                                         const data::script_actor &actor) {
     const auto found = std::ranges::find_if(
@@ -45,8 +40,6 @@ const data::expression *find_expression(const data::character &character,
 }
 } // namespace
 
-/// An actor with no character, or one whose character has no expressions,
-/// contributes no target, so its sprite fades out.
 std::vector<script_stage_actor_sync::stage_draw_target>
 script_stage_actor_sync::collect_stage_targets(core::game &game,
                                                script_state &state,
@@ -124,8 +117,6 @@ script_stage_actor_sync::collect_stage_targets(core::game &game,
     return targets;
 }
 
-/// A changed texture keeps the old image for the pixel cross-fade, and a
-/// newcomer starts transparent on its target.
 void script_stage_actor_sync::reconcile_stage_actors(
     std::vector<script_stage_actor> &actors,
     const std::vector<script_stage_actor_sync::stage_draw_target> &targets) {

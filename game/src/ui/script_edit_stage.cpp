@@ -20,11 +20,6 @@
 
 namespace manotete::game::ui::script_edit {
 namespace {
-/// The map scene image the target resolves to, if the map has one.
-/// @param map Map entity read or compared during the call.
-/// @param script Script document being edited or exported.
-/// @param scene Scene identifier selecting the displayed scene.
-/// @return Borrowed result, or nullptr when none is available.
 const std::string *target_image(const data::map *map,
                                 const data::script_document &script,
                                 std::size_t scene) {
@@ -42,8 +37,6 @@ const std::string *target_image(const data::map *map,
     return &map->scenes.at(static_cast<std::size_t>(*entry.map_scene)).image;
 }
 
-/// Stands in for the dialogue during a scene fade, so the box keeps its shape
-/// on the mask instead of vanishing with the stage.
 const data::script_line empty_line{};
 } // namespace
 } // namespace manotete::game::ui::script_edit

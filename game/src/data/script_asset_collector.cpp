@@ -12,8 +12,6 @@
 
 namespace manotete::game::data {
 struct script_asset_collector::impl {
-    /// The assets gathered so far plus the set that keeps a repeated reference
-    /// from being listed twice.
     struct collector {
         std::vector<std::string> assets;
         std::unordered_set<std::string> seen;

@@ -11,12 +11,6 @@ namespace manotete::game::ui {
 namespace {
 namespace key = engine::i18n::key;
 
-/// The context token count as the footer reads it: plain below a thousand,
-/// one decimal of K above, and a whole number of K without the decimal, so
-/// 999 stays "999" while 1189 reads "1.2K" and 200000 reads "200K".
-/// @param tokens Count or index used by tokens.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::string bots_token_text(std::uint32_t tokens) {
     if (tokens < 1000U) {
         return std::to_string(tokens);

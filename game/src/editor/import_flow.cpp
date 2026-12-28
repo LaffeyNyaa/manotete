@@ -50,8 +50,6 @@ std::string import_flow::import_target(const std::string &directory,
     return unique_file(directory, parts);
 }
 
-/// Every kind imported from a file dialog, listed once so target resolution and
-/// owner resolution can never drift apart.
 const import_flow::import_kind_entry *
 import_flow::entry_for(core::dialog_kind kind) {
     static constexpr std::array<import_kind_entry, 7> import_kinds{

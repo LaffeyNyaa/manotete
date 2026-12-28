@@ -22,26 +22,17 @@
 
 namespace manotete::game::data {
 namespace {
-/// One directory walk in progress: the folder SDL is enumerating right now and
-/// the files and folders the walk has still to visit.
 struct walk_state {
-    /// Game-form path of the directory SDL is enumerating right now, so the
-    /// children are rebuilt with `file::join` instead of SDL's native
-    /// separators.
     std::string enumerating;
-
     std::vector<std::string> files;
     std::vector<std::string> pending;
 };
 
-/// One hashed library file waiting to be folded into the index.
 struct library_hit {
     engine::core::sha256_digest digest;
     std::string path;
 };
 
-/// The hand-over between the hashing worker and the frame that pumps it, so
-/// the worker never touches the index the frame reads.
 struct library_sink {
     std::mutex mutex;
     std::vector<library_hit> done;
@@ -106,13 +97,8 @@ struct library_index::impl {
     std::shared_ptr<library_sink> sink = std::make_shared<library_sink>();
     std::unique_ptr<engine::core::task_pool> workers;
 
-    /// Read by the worker between files, so leaving the room does not wait for
-    /// a library that nobody will look at any more.
     std::atomic<bool> stop{false};
 
-    /// Keyed by the digest bytes themselves: the query arrives as a digest, so
-    /// a hex-keyed table would hex-encode every lookup just to compare the
-    /// same 32 bytes as 64.
     std::map<engine::core::sha256_digest, std::string> by_digest;
 
     bool started = false;

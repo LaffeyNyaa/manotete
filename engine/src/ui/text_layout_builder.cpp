@@ -19,9 +19,6 @@ namespace {
 using core::utf8_codepoint;
 using core::utf8_decode;
 
-/// How many entries an overflowing cache samples before it drops the oldest
-/// of them: the cache keeps no insertion order, and an exact oldest-first
-/// choice would have to scan every entry on every miss.
 constexpr std::size_t eviction_probe_entries = 32;
 } // namespace
 

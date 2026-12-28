@@ -242,8 +242,10 @@ std::string bot_result_display_text(const bot_action &action,
 
     return action.results.at(index);
 }
+} // namespace
 
-void bot_log_call_failure(const server_bot &bot, std::string_view error) {
+void server_bot_ops::log_call_failure(const server_bot &bot,
+                                      std::string_view error) {
     // The text can carry a provider's own error body, so it is cut on a UTF-8
     // boundary and sanitized before it reaches the log: control bytes would
     // otherwise drive the terminal the log may be shown in.
@@ -255,7 +257,6 @@ void bot_log_call_failure(const server_bot &bot, std::string_view error) {
         engine::i18n::format(engine::i18n::key::logBotsCallFailed,
                              bot.character_name.c_str(), detail.c_str()));
 }
-} // namespace
 
 void server_state::bot_append_tool_traffic(server_bot &bot,
                                            const bot_call_result &result,
@@ -557,7 +558,7 @@ void server_state::bot_collect_call(server_bot &bot, std::uint64_t now) {
     bot.next_call_ticks = now + bot_call_interval_ms;
 
     if (failed) {
-        bot_log_call_failure(bot, finished->error);
+        server_bot_ops::log_call_failure(bot, finished->error);
 
         if (compression) {
             // A transport failure counts like an empty summary: one retry is

@@ -24,7 +24,7 @@ namespace manotete::engine::ui {
 /// startup set needs, which are already known with their texels, and the one
 /// background writer that saves what was newly baked when the set completes.
 /// A POD state struct reached by free functions, like the text engine's other
-/// internal state, because several sources of the engine feed it.
+/// shared state, because several sources of the engine feed it.
 struct font_bake_cache {
     /// Baked glyphs keyed like the atlas cache, texels included: applied from
     /// disk at startup and filled in by every fresh bake until the save.

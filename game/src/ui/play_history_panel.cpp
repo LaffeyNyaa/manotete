@@ -27,22 +27,11 @@ namespace {
 constexpr int history_text_size = 20;
 constexpr float history_text_line = 26.0F;
 
-/// The AI annotation and a speakerless broadcast are one small secondary line,
-/// kept identical so both read as the same aside rather than two styles.
 constexpr int history_small_size = 14;
 
 constexpr float history_small_line = 18.0F;
 } // namespace
 
-/// Draws one utterance block of a row and its voice control.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param body Inner body rectangle in logical pixels.
-/// @param paint Precomputed colours and geometry for the row.
-/// @param entry Single element of the caller's collection, read only.
-/// @param block Panel block accumulating the drawn rows.
-/// @param record_top Scalar value in record top, in the units of the
-/// surrounding layout.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void play_view::draw_history_block(frame &frame, const rect &body,
                                    const history_paint &paint,
                                    const play::history_line &entry,
@@ -127,15 +116,6 @@ void play_view::draw_history_block(frame &frame, const rect &body,
     }
 }
 
-/// Paints one measured row: its name band, every block under it and the voice
-/// control the row kept.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param body Inner body rectangle in logical pixels.
-/// @param paint Precomputed colours and geometry for the row.
-/// @param entry Single element of the caller's collection, read only.
-/// @param measured Read-only history_layout_entry borrowed for the call.
-/// @param y Vertical cursor in logical pixels, advanced by the call.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void play_view::draw_history_row(frame &frame, const rect &body,
                                  const history_paint &paint,
                                  const play::history_line &entry,

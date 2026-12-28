@@ -37,8 +37,6 @@ using engine::gpu::texture_none;
 using play::stage_motion::scene_fade_seconds;
 using play::stage_motion::sprite_minimum_opacity;
 
-/// An actor below this opacity has not appeared yet, so it snaps to its place
-/// instead of sliding from wherever the previous line left it.
 constexpr float script_actor_snap_opacity = 0.05F;
 } // namespace
 
@@ -104,11 +102,6 @@ void play_view::draw_player(core::game &game, frame &frame,
         }));
 }
 
-/// Freezes the stage exactly as drawn, with the live scene and the fade opacity
-/// of that frame, so the next scene change fades out what the player saw.
-/// @param room Room state providing players, roles and history.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @throws std::bad_alloc when allocating state or buffers.
 void play_view::capture_stage(const play::room &room, float opacity) {
     play_view &state = *this;
     play_stage_snapshot &snapshot = state.stage_snapshot();
@@ -149,13 +142,6 @@ void play_view::capture_stage(const play::room &room, float opacity) {
     snapshot.sprites.resize(used);
 }
 
-/// Keeps the cast of the running script from line to line: an actor the next
-/// line still stages keeps its image, position and opacity, so only an image
-/// that really changed cross-fades instead of the whole cast fading in again
-/// under the black fill.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param line Zero-based line index.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void play_view::stage_script_actors(core::game &game,
                                     const play::script_line &line) {
     play_view &state = *this;
@@ -207,10 +193,6 @@ void play_view::stage_script_actors(core::game &game,
     }
 }
 
-/// Draws the cast, blending an expression change pixel by pixel and sliding
-/// each actor into the place the line before left it.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void play_view::draw_script_actors(frame &frame) {
     play_view &state = *this;
 
@@ -247,14 +229,6 @@ void play_view::draw_script_actors(frame &frame) {
     }
 }
 
-/// Draws the stage a playing script asks for: its own background and up to
-/// three staged actors, replacing the room's players for the whole playback so
-/// every machine shows the same picture. The background stays opaque, because
-/// a line that faded it in would flash the fill behind it on every line.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param room Room state providing players, roles and history.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void play_view::draw_script_stage(core::game &game, frame &frame,
                                   const play::room &room) {
     play_view &state = *this;
@@ -279,10 +253,6 @@ void play_view::draw_script_stage(core::game &game, frame &frame,
     state.draw_script_actors(frame);
 }
 
-/// Follows the local player's live scene so a move starts the fade at once.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @throws std::exception when a called operation fails or allocates.
 void play_view::draw_play_stage(core::game &game, frame &frame) {
     play_view &state = *this;
 

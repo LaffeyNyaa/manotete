@@ -45,7 +45,6 @@ namespace keys = engine::i18n::key;
 
 constexpr int worker_count = 2;
 
-/// One voice utterance being assembled from streamed chunks.
 struct voice_assembly {
     std::vector<std::int16_t> samples;
     std::uint32_t sample_rate = 0;
@@ -54,7 +53,6 @@ struct voice_assembly {
     bool started = false;
 };
 
-/// One assembled utterance handed to the encoder on a worker.
 struct voice_job {
     std::vector<std::int16_t> samples;
     std::uint32_t speaker = 0;
@@ -65,16 +63,11 @@ struct voice_job {
     std::string file;
 };
 
-/// One copied asset waiting for a worker. Its strings sit behind the shared
-/// pointer the closure captures because a closure the pool copies must not be
-/// able to throw: only the worker body has a handler.
 struct asset_job {
     std::string directory;
     asset_copy copy;
 };
 
-/// A shutdown that waits longer than this leaves the directory to the recovery
-/// pass instead of keeping the player at a frozen window.
 constexpr std::chrono::milliseconds shutdown_wait{30'000};
 } // namespace
 
@@ -94,15 +87,6 @@ struct recorder::impl {
         seed_music();
     }
 
-    /// Claims the recording folder and fills in the manifest fields known
-    /// before any asset is copied. Claiming the directory is the atomic step:
-    /// a second window that started this same millisecond takes the next
-    /// counter instead of writing into the recording made here.
-    /// @param game Running game supplying the user data directory.
-    /// @param session_data Session whose room and map name the manifest
-    /// records.
-    /// @param wall_ms Wall-clock timestamp of the recording start.
-    /// @throws std::bad_alloc or std::runtime_error on allocation or I/O.
     void claim_directory(core::game &game, const net::session &session_data,
                          std::int64_t wall_ms) {
         const std::string root = recordings_root(game.data()->user_dir());
@@ -144,10 +128,6 @@ struct recorder::impl {
         meta.voice_synthesis = session_data.room().voice_synthesis;
     }
 
-    /// Writes the map definition, the empty event journal and the manifest;
-    /// the returned assets wait for the journal before their copies start.
-    /// @param session_data Session state being initialized or restored.
-    /// @throws std::bad_alloc when allocating state or buffers.
     map_assets record_map(const net::session &session_data) {
         std::string error;
 
@@ -175,11 +155,6 @@ struct recorder::impl {
         return recorded_map;
     }
 
-    /// Starts the capture journal and puts down the activity lock. The lock
-    /// tells another window's sweeps that this directory is being written
-    /// right now; its first beat goes out with the other startup writes, and
-    /// until it lands the fresh journal timestamp is what keeps a sweep away.
-    /// @throws std::bad_alloc when allocating state or buffers.
     void start_journal() {
         journal_setup setup;
         setup.directory = recording_directory;
@@ -206,24 +181,16 @@ struct recorder::impl {
             [opening]() noexcept { write_activity_lock(*opening); });
     }
 
-    /// @param recorded_map Read-only map_assets borrowed for the call.
     void prime_assets(const map_assets &recorded_map) const {
         queue_assets(recorded_map.copies);
     }
 
-    /// Records every character already in the room when capture starts.
-    /// @param session_data Session state being initialized or restored.
     void seed_character(const net::session &session_data) {
         for (const play::player &member : session_data.room().players) {
             record_character(member);
         }
     }
 
-    /// Replays start from the room as it was when recording began; the
-    /// broadcast that produced that state arrived before the recorder existed,
-    /// so the roster known at entry is stored as the first snapshot. It carries
-    /// no event time, keeping the duration of an otherwise silent session at
-    /// its real length.
     void seed_room() const {
         if (session == nullptr) {
             return;
@@ -235,8 +202,6 @@ struct recorder::impl {
         journal->push_seed(std::move(value));
     }
 
-    /// The ordinal known when the play screen opened is the one a replay must
-    /// use before the first broadcast change arrives.
     void seed_music() {
         if (session == nullptr ||
             session->room().global_music_index == net::no_music_index) {
@@ -297,11 +262,6 @@ struct recorder::impl {
         journal->push(std::move(value));
     }
 
-    /// A broadcast has no speaker and no scene of its own, so the event keeps
-    /// the chat defaults `speaker = 0` and an absent scene, which the journal
-    /// writes as its contract -1, and only fills the text.
-    /// @param broadcast Read-only net::message_broadcast borrowed for the call.
-    /// @throws std::bad_alloc when allocating, formatting or logging.
     void capture_broadcast(const net::message_broadcast &broadcast) {
         if (finishing_flag.load(std::memory_order_acquire)) {
             return;
@@ -486,12 +446,6 @@ struct recorder::impl {
         journal->push(std::move(value));
     }
 
-    /// Queues one script asset under its room-relative name, once per
-    /// recording: consecutive lines often restage the same background or cast,
-    /// and the package needs one copy of each file.
-    /// @param rel Relative path inside the package tree.
-    /// @param source Read-only std::string borrowed for the call.
-    /// @throws std::bad_alloc when allocating state or buffers.
     void queue_script_asset(const std::string &rel, const std::string &source) {
         if (rel.empty() || source.empty() ||
             !recorded_script_assets.insert(rel).second) {
@@ -519,12 +473,6 @@ struct recorder::impl {
         }
     }
 
-    /// Copies the cached WebP of one item image into the package under its
-    /// content-addressed name, once per recording. The image may still be
-    /// downloading, and then the hash waits for a later update instead of
-    /// dropping the card's picture for good.
-    /// @param hash Content hash the item event carries.
-    /// @throws std::bad_alloc when allocating state or buffers.
     void
     queue_item_image(const std::array<std::uint8_t, item::hash_size> &hash) {
         const std::string rel = item::image_rel(hash);
@@ -546,8 +494,6 @@ struct recorder::impl {
         });
     }
 
-    /// Retries every item image whose file had not arrived when its event was
-    /// recorded, so a slow catalog sync does not cost the replay its picture.
     void retry_item_images() {
         std::erase_if(
             pending_item_images,
@@ -717,8 +663,6 @@ struct recorder::impl {
     std::unordered_set<std::string> recorded_characters;
     std::unordered_set<std::string> recorded_script_assets;
 
-    /// Content-addressed names already copied or requested, and the hashes
-    /// whose cached file had not arrived when their event was recorded.
     std::unordered_set<std::string> recorded_item_assets;
 
     std::vector<std::array<std::uint8_t, item::hash_size>> pending_item_images;
@@ -727,8 +671,6 @@ struct recorder::impl {
     std::atomic<bool> finishing_flag{false};
     std::atomic<bool> failed_flag{false};
 
-    /// Declared last so it is destroyed first: its pool joins the workers while
-    /// every member they reach is still alive.
     std::unique_ptr<capture_journal> journal;
 };
 

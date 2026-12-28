@@ -55,10 +55,6 @@ void voice_prep::submit(assets::voice &model, std::string_view path) {
     model.prepare(ctx.voice_prep_paths.back());
 }
 
-/// The local file of a character's voice sample, empty while the sample has
-/// not reached this machine.
-/// @param player Player whose identity and permissions are checked.
-/// @return Borrowed UTF-8 text valid while the underlying state lives.
 [[nodiscard]] std::string_view
 voice_prep::sample_path(const session_player &player) const {
     [[maybe_unused]] auto &session_ = *impl_->session_;

@@ -2,9 +2,6 @@
 
 namespace manotete::engine::ui {
 struct layout_engine::impl {
-    /// How many scroll regions are open this frame. `scroll_area` raises it and
-    /// `scroll_area_end` only pops the clip stack while it is positive, so one
-    /// region that forgot its end cannot leave every later region clipped.
     int scroll_depth = 0;
 };
 

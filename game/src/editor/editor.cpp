@@ -24,15 +24,6 @@
 #include "manotete/game/editor/pending_deletion.h"
 
 namespace manotete::game::editor {
-void set_message(char *message, std::string_view text) {
-    if (message == nullptr) {
-        return;
-    }
-
-    engine::core::utf8::utf8_prefix(text, core::message_capacity - 1U, message,
-                                    core::message_capacity);
-}
-
 std::optional<float> parse_finite_float(std::string_view text) {
     const std::string_view trimmed = engine::core::trim_ascii(text);
 

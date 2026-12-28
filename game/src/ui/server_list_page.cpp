@@ -192,17 +192,6 @@ void server_list_page::join_selected(core::game &game, join_state &view) {
     }
 }
 
-/// The server toolbar's four actions form one equal-width group that fills the
-/// page and folds onto more rows when the labels grow, so nothing clips or
-/// spills past the edge. Here the delete action is a plain neutral button (only
-/// the confirmation stays red); Join keeps its primary emphasis. `group`
-/// carries the shared width the caller measured for the same band it reserved.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param area Screen rectangle in logical pixels.
-/// @param group Read-only action_group borrowed for the call.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @param interactive True to enable interactive; false to leave it off.
-/// @throws std::exception when a called operation fails or allocates.
 void server_list_page::draw_toolbar(core::game &game, const rect &area,
                                     const action_group &group, float opacity,
                                     bool interactive) {

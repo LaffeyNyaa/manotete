@@ -15,8 +15,6 @@
 
 namespace manotete::game::recording {
 namespace {
-/// A jump shorter than this is inaudible, so the whole clip is appended and
-/// needs no copy.
 constexpr std::uint64_t voice_trim_threshold_ms = 50;
 } // namespace
 

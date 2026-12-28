@@ -17,12 +17,6 @@ std::string format_license(std::string_view text);
 /// one line each, so the written offer reads as prose beside the license pages.
 std::string format_markdown(std::string_view text);
 
-/// The embedded About text of `file`, the one document the build carried under
-/// that name; the compressed arena inflates on the first call, so only opening
-/// the About pane pays for it. Empty when this build ships no such document,
-/// which is also how a platform-filtered row reports its absence.
-std::string_view embedded_license_text(std::string_view file);
-
 /// Whether the build embedded `file`, without forcing the inflate, so the row
 /// list can be filtered every frame cheaply.
 bool embedded_license_present(std::string_view file);

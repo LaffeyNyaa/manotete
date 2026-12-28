@@ -1,25 +1,10 @@
 #include "manotete/engine/inference/log_forward.h"
 
-#include <cstdint>
 #include <string_view>
 
-#include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 
 namespace manotete::engine::inference {
-namespace {
-core::log_level to_core_level(manotete_log_level level) {
-    switch (level) {
-    case manotete_log_level::Info:
-        return core::log_level::Info;
-    case manotete_log_level::Warning:
-        return core::log_level::Warning;
-    default:
-        return core::log_level::Error;
-    }
-}
-} // namespace
-
 std::string_view log_stage_key(manotete_log_stage stage) {
     switch (stage) {
     case manotete_log_stage::ModelPathMissing:
@@ -59,48 +44,5 @@ std::string_view log_stage_key(manotete_log_stage stage) {
     }
 
     return {};
-}
-
-void forward_log(manotete_log_level level, manotete_log_stage stage,
-                 std::int64_t first, std::int64_t second, std::int64_t third,
-                 std::string_view text) {
-    const core::log_level severity = to_core_level(level);
-    const std::string_view key = log_stage_key(stage);
-
-    switch (stage) {
-    case manotete_log_stage::GgufParsed:
-    case manotete_log_stage::TranslationLoading:
-        core::log_message(severity, key, text);
-        break;
-
-    case manotete_log_stage::TranslationGpuAttached:
-    case manotete_log_stage::VramBudget:
-        core::log_message(severity, key, static_cast<long long>(first));
-        break;
-
-    case manotete_log_stage::ArenaOverflow:
-        core::log_message(severity, key, static_cast<long long>(first),
-                          static_cast<long long>(second),
-                          static_cast<long long>(third));
-
-        break;
-
-    case manotete_log_stage::DeviceLost:
-        core::log_message(core::log_level::Error, key);
-        break;
-    case manotete_log_stage::ModelPathMissing:
-    case manotete_log_stage::TranslationWeightsLoaded:
-    case manotete_log_stage::TranslationModelReady:
-    case manotete_log_stage::TranslationLoadingCancelled:
-    case manotete_log_stage::TranslationLoadingFailed:
-    case manotete_log_stage::GpuAttachError:
-    case manotete_log_stage::TranslationCancelled:
-    case manotete_log_stage::TranslationFailed:
-    case manotete_log_stage::TranslationRequestInvalid:
-    case manotete_log_stage::TranslationGpuAttachFailed:
-    case manotete_log_stage::GpuDeviceCreateFailed:
-        core::log_message(severity, key);
-        break;
-    }
 }
 } // namespace manotete::engine::inference

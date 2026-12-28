@@ -48,10 +48,19 @@ package_result fail_named(std::string_view key, const std::string &name);
 bool write_bytes(const std::string &path,
                  const std::vector<std::uint8_t> &bytes);
 
+/// Reads the script document out of a package's JSON manifest.
+class package_json_codec {
+  public:
+    /// @param root JSON object carrying the script document.
+    /// @param out Receives the decoded document on success.
+    /// @return Whether the root was a well-formed script object.
+    /// @throws std::bad_alloc when building the document allocates.
+    static bool script_from_json(const json &root, data::script_document &out);
+};
+
 json script_to_json(const data::script_document &script);
 json map_to_json(const data::map *map_data);
 const data::map *find_map(const data::store &data, std::string_view id);
-bool script_from_json(const json &root, data::script_document &out);
 } // namespace manotete::game::script
 
 #endif // MANOTETE_GAME_SCRIPT_PACKAGE_PARTS_H

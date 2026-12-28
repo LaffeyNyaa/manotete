@@ -9,12 +9,13 @@
 
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/net/protocol.h"
+#include "manotete/game/net/wire_writer.h"
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/play/room.h"
 #include "manotete/tests/test_i18n.h"
 
 namespace keys = manotete::engine::i18n::key;
-using manotete::game::net::wire_copy;
+using manotete::game::net::wire_writer;
 using manotete::game::play::room;
 
 using manotete::game::play::player;
@@ -22,8 +23,6 @@ using manotete::game::play::room;
 using manotete::tests::message_named;
 
 namespace {
-/// Wire identities of one fixture player: its nickname and the character it
-/// picked. Bundled because both are string_views a call could swap silently.
 struct member_names {
     std::string_view nickname;
     std::string_view character;
@@ -37,9 +36,9 @@ player make_player(std::uint32_t id, const member_names &names,
     member.info.in_game = scene >= 0 ? 1 : 0;
     member.info.scene = scene;
 
-    wire_copy(member.info.nickname, names.nickname);
+    wire_writer{member.info.nickname}.copy(names.nickname);
 
-    wire_copy(member.info.character_name, names.character);
+    wire_writer{member.info.character_name}.copy(names.character);
 
     return member;
 }
@@ -50,14 +49,18 @@ room notice_board() {
     return board;
 }
 
-std::string only_notice(room &board, const std::vector<player> &previous,
-                        const std::vector<player> &updated) {
-    room::emit_room_notices(board, {.previous = previous, .updated = updated},
-                            0);
+class notice_fixture {
+  public:
+    static std::string only_notice(room &board,
+                                   const std::vector<player> &previous,
+                                   const std::vector<player> &updated) {
+        room::emit_room_notices(board,
+                                {.previous = previous, .updated = updated}, 0);
 
-    REQUIRE(board.notices.size() == 1);
-    return board.notices.front().text;
-}
+        REQUIRE(board.notices.size() == 1);
+        return board.notices.front().text;
+    }
+};
 } // namespace
 
 TEST_CASE("room notices name the right entity and voices follow the floors",
@@ -106,17 +109,17 @@ TEST_CASE("room notices name the right entity and voices follow the floors",
     };
 
     SECTION("a joining player is announced by its nickname") {
-        REQUIRE(only_notice(board, self, joined) ==
+        REQUIRE(notice_fixture::only_notice(board, self, joined) ==
                 message_named(keys::playNoticeConnected, "understudy"));
     }
 
     SECTION("an arriving character is named, not its player") {
-        REQUIRE(only_notice(board, joined, arrived) ==
+        REQUIRE(notice_fixture::only_notice(board, joined, arrived) ==
                 message_named(keys::playNoticeArrived, "Hiro"));
     }
 
     SECTION("a leaving member is named after its player") {
-        REQUIRE(only_notice(board, arrived, self) ==
+        REQUIRE(notice_fixture::only_notice(board, arrived, self) ==
                 message_named(keys::playNoticeDisconnected, "understudy"));
     }
 

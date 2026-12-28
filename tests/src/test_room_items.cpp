@@ -13,6 +13,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/item/item.h"
 #include "manotete/game/net/protocol.h"
+#include "manotete/game/net/wire_writer.h"
 #include "manotete/game/play/room.h"
 
 namespace {
@@ -91,9 +92,9 @@ TEST_CASE("room item events draw cards and speakerless system lines",
     self.info.id = 1U;
     self.info.scene = 0;
     self.info.in_game = 1U;
-    net::wire_copy(self.info.nickname, "Nick");
-    net::wire_copy(self.info.character_id, "chara-1");
-    net::wire_copy(self.info.character_name, "Aki");
+    net::wire_writer{self.info.nickname}.copy("Nick");
+    net::wire_writer{self.info.character_id}.copy("chara-1");
+    net::wire_writer{self.info.character_name}.copy("Aki");
     room.players.push_back(self);
 
     std::vector<item::definition> items;

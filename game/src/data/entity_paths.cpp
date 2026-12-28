@@ -10,8 +10,6 @@
 
 namespace manotete::game::data {
 namespace {
-/// Where an entity lives: its category folder and the id under it; bundled so
-/// a swapped pair cannot compile.
 struct category_folder {
     std::string_view category;
     std::string_view id;

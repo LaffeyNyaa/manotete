@@ -18,18 +18,47 @@
 #include "manotete/engine/platform/file.h"
 
 namespace manotete::engine::media {
-namespace {
-/// One OGG file held in memory. libvorbisfile's filename entry points open the
-/// path as narrow bytes, which cannot reach non-ASCII paths on Windows, so the
-/// file is read through the platform layer and decoded from these callbacks.
-struct ogg_memory_file {
-    std::vector<std::uint8_t> data;
-    std::size_t position = 0;
+struct ogg_stream::impl {
+    struct ogg_memory_file {
+        std::vector<std::uint8_t> data;
+        std::size_t position = 0;
+    };
+
+    static constexpr ov_callbacks callbacks = {
+        .read_func = &ogg_stream::read_ogg_memory,
+        .seek_func = &ogg_stream::seek_ogg_memory,
+        .close_func = &ogg_stream::close_ogg_memory,
+        .tell_func = &ogg_stream::tell_ogg_memory,
+    };
+
+    explicit impl(const std::string &path)
+        : source{
+              .data = platform::file::file_io::read(path),
+              .position = 0,
+          } {
+        if (source.data.empty() ||
+            ov_open_callbacks(&source, &file, nullptr, 0, callbacks) != 0) {
+            throw std::runtime_error("cannot open " + path);
+        }
+    }
+
+    ~impl() { ov_clear(&file); }
+
+    impl(const impl &) = delete;
+    impl &operator=(const impl &) = delete;
+    impl(impl &&) = delete;
+    impl &operator=(impl &&) = delete;
+
+    [[nodiscard]] vorbis_info *info() { return ov_info(&file, -1); }
+
+    ogg_memory_file source;
+
+    OggVorbis_File file{};
 };
 
-std::size_t read_ogg_memory(void *destination, std::size_t size,
-                            std::size_t count, void *source) {
-    auto &file = *static_cast<ogg_memory_file *>(source);
+std::size_t ogg_stream::read_ogg_memory(void *destination, std::size_t size,
+                                        std::size_t count, void *source) {
+    auto &file = *static_cast<impl::ogg_memory_file *>(source);
     const std::size_t requested = size * count;
 
     const std::size_t available =
@@ -50,11 +79,9 @@ std::size_t read_ogg_memory(void *destination, std::size_t size,
     return read;
 }
 
-/// Signature is pinned by ov_callbacks' seek member: libvorbis calls this
-/// through a C function pointer, so the parameter pair cannot be bundled.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
-int seek_ogg_memory(void *source, ogg_int64_t offset, int whence) {
-    auto &file = *static_cast<ogg_memory_file *>(source);
+int ogg_stream::seek_ogg_memory(void *source, ogg_int64_t offset, int whence) {
+    auto &file = *static_cast<impl::ogg_memory_file *>(source);
 
     ogg_int64_t target = 0;
 
@@ -83,51 +110,12 @@ int seek_ogg_memory(void *source, ogg_int64_t offset, int whence) {
     return 0;
 }
 
-int close_ogg_memory([[maybe_unused]] void *source) { return 0; }
+int ogg_stream::close_ogg_memory([[maybe_unused]] void *source) { return 0; }
 
-long tell_ogg_memory(void *source) {
-    return static_cast<long>(static_cast<ogg_memory_file *>(source)->position);
+long ogg_stream::tell_ogg_memory(void *source) {
+    return static_cast<long>(
+        static_cast<impl::ogg_memory_file *>(source)->position);
 }
-
-constexpr ov_callbacks ogg_memory_callbacks = {
-    .read_func = read_ogg_memory,
-    .seek_func = seek_ogg_memory,
-    .close_func = close_ogg_memory,
-    .tell_func = tell_ogg_memory,
-};
-} // namespace
-
-struct ogg_stream::impl {
-    /// @throws std::runtime_error carrying `path` when it cannot be read or
-    /// opened.
-    explicit impl(const std::string &path)
-        : source{
-              .data = platform::file::file_io::read(path),
-              .position = 0,
-          } {
-        if (source.data.empty() ||
-            ov_open_callbacks(&source, &file, nullptr, 0,
-                              ogg_memory_callbacks) != 0) {
-            throw std::runtime_error("cannot open " + path);
-        }
-    }
-
-    ~impl() { ov_clear(&file); }
-
-    impl(const impl &) = delete;
-    impl &operator=(const impl &) = delete;
-    impl(impl &&) = delete;
-    impl &operator=(impl &&) = delete;
-
-    /// The first logical stream's format, or null when the file has none.
-    [[nodiscard]] vorbis_info *info() { return ov_info(&file, -1); }
-
-    ogg_memory_file source;
-
-    /// file and source are one libvorbis handle pair wired at construction and
-    /// cleared together in the destructor; no other code may reseat either.
-    OggVorbis_File file{};
-};
 
 ogg_stream::ogg_stream(const std::string &path)
     : impl_(std::make_unique<impl>(path)) {}

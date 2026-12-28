@@ -1,15 +1,11 @@
 #ifndef MANOTETE_GAME_NET_PROTOCOL_CORE_H
 #define MANOTETE_GAME_NET_PROTOCOL_CORE_H
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <limits>
 #include <span>
 #include <string_view>
-
-#include "manotete/engine/core/bytes.h"
 
 namespace manotete::game::net {
 inline constexpr std::uint32_t protocol_version = 20U;
@@ -53,15 +49,6 @@ struct resource_chunk_header {
     std::uint32_t chunk_count = 0;
     std::uint32_t total_size = 0;
 };
-
-/// Frames one chunk of a `total_size` byte file inside `buffer` and reports
-/// where its payload lies. The serving room streams a cached file and a client
-/// streams its upload through this same framing, so both directions put
-/// identical bytes on the wire; the caller writes the payload right after the
-/// header.
-resource_part_span frame_resource_part(std::uint8_t *buffer,
-                                       engine::core::const_byte_span hash,
-                                       const resource_chunk_header &part);
 
 inline constexpr std::size_t max_scenes = 128;
 
@@ -206,18 +193,6 @@ std::string_view wire_text(std::span<const char> field);
 /// The same read through an explicit pointer and length, for buffers that are
 /// not a contiguous container the span can deduce from.
 std::string_view wire_text(const char *field, std::size_t capacity);
-
-/// Stores `text` in a fixed wire buffer, always leaving a terminating NUL.
-void wire_copy(std::span<char> field, std::string_view text);
-
-/// The same write through an explicit pointer and length.
-void wire_copy(char *field, std::size_t capacity, std::string_view text);
-
-/// Copies a borrowed digest into an owned hash field, so every resource
-/// pipeline hop bridges the byte views and the uint8 wire storage through one
-/// place instead of open-coding the conversion.
-void hash_store(engine::core::const_byte_span hash,
-                std::array<std::uint8_t, hash_size> &out);
 } // namespace manotete::game::net
 
 #endif // MANOTETE_GAME_NET_PROTOCOL_CORE_H

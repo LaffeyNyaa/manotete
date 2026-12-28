@@ -30,6 +30,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/engine/platform/file.h"
 #include "manotete/game/net/resource_store_state.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 constexpr std::uint32_t max_resource_chunks = 4096U;
@@ -106,7 +107,7 @@ std::string resource_state::cache_path(engine::core::const_byte_span hash,
     }
 
     engine::core::sha256_digest sha;
-    hash_store(hash, sha);
+    wire_writer::store_hash(hash, sha);
 
     return std::format("{}/{}{}", cache_dir, engine::core::sha256_hex(sha),
                        extension_of(rel));
@@ -249,7 +250,7 @@ std::optional<int> resource_store::add(const engine::core::const_byte_span hash,
         const std::string stale =
             digest_key(std::as_bytes(std::span(entry.hash)));
 
-        hash_store(hash, entry.hash);
+        wire_writer::store_hash(hash, entry.hash);
         entry.size = size;
         entry.kind = wire_kind;
         entry.available = false;
@@ -276,7 +277,7 @@ std::optional<int> resource_store::add(const engine::core::const_byte_span hash,
     }
 
     resource_entry entry;
-    hash_store(hash, entry.hash);
+    wire_writer::store_hash(hash, entry.hash);
     entry.size = size;
     entry.owner = owner;
     entry.kind = wire_kind;
@@ -343,7 +344,7 @@ bool resource_store::cache_hit(const engine::core::const_byte_span hash,
     }
 
     engine::core::sha256_digest digest;
-    hash_store(hash, digest);
+    wire_writer::store_hash(hash, digest);
 
     auto sink = api.sink;
 

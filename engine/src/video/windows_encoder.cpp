@@ -26,7 +26,6 @@
 
 namespace manotete::engine::video {
 namespace {
-/// Media Foundation sample times are 100 ns ticks.
 constexpr std::int64_t encoder_time_base = 10'000'000;
 } // namespace
 
@@ -42,7 +41,6 @@ struct windows_encoder::impl {
     int frame_rate = 0;
     std::string path;
 
-    /// @throws std::filesystem::filesystem_error on failure.
     bool create_output() {
         const std::filesystem::path native =
             platform::file::file_io::native_path(path);

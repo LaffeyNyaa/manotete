@@ -47,16 +47,10 @@ constexpr float boot_progress_hash_span = 0.07F;
 constexpr float boot_progress_connect = 0.12F;
 constexpr float boot_progress_wait = 0.15F;
 
-/// The band the local translation model loading crawls through; the loader
-/// reports no numeric progress, so the bar advances on an estimate while the
-/// detail text names the model that is loading.
 constexpr float boot_progress_mt_from = 0.30F;
 
 constexpr float boot_progress_mt_span = 0.08F;
 
-/// The band the host clones its own role voices through. It must stay at or
-/// below `boot_progress_done`, because the bar never moves backwards once the
-/// sync phase takes over.
 constexpr float boot_progress_clone_from = 0.38F;
 
 constexpr float boot_progress_clone_span = 0.02F;
@@ -66,10 +60,6 @@ constexpr float boot_progress_crawl_cap = 0.95F;
 constexpr std::uint64_t boot_mt_estimate_ms = 60000;
 
 constexpr float boot_progress_done = 0.40F;
-
-/// Collects, on the main thread, the files whose digests the server needs.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc when allocating state or buffers.
 } // namespace
 
 [[nodiscard]] std::vector<std::string>
@@ -181,14 +171,6 @@ void session_boot::start_voice() {
     }
 }
 
-/// Catalogues one file this machine serves straight from its data directory.
-/// A room without a client has nothing else to offer its players, so the host
-/// serves them itself; the file stays owned so this machine keeps reading that
-/// original instead of a cached copy of it.
-/// @param kind Category discriminator selecting the handled case.
-/// @param rel Relative path inside the package tree.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 [[nodiscard]] bool session_boot::publish_room_file(resource_kind kind,
                                                    std::string_view rel) {
     [[maybe_unused]] auto &session_ = *impl_->session_;
@@ -196,10 +178,6 @@ void session_boot::start_voice() {
     return ctx.server_state->publish_local_file(session_, kind, rel, true);
 }
 
-/// Publishes one prepared role's character document, then the art and voices
-/// it points at; nothing travels when the document itself is unservable.
-/// @param character_data Mutable character entity updated from the parsed data.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void session_boot::publish_character_files(
     const data::character &character_data) {
     [[maybe_unused]] auto &session_ = *impl_->session_;
@@ -213,9 +191,6 @@ void session_boot::publish_character_files(
     }
 }
 
-/// Publishes the files behind every prepared role, matched by id against the
-/// local character table.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void session_boot::publish_prepared_roles() {
     [[maybe_unused]] auto &session_ = *impl_->session_;
     [[maybe_unused]] auto &ctx = session_.context();
@@ -239,9 +214,6 @@ void session_boot::publish_prepared_roles() {
     }
 }
 
-/// Publishes the map the room plays and, when the room supplies the role list,
-/// the characters it can be played with.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void session_boot::publish_local_room() {
     [[maybe_unused]] auto &session_ = *impl_->session_;
     [[maybe_unused]] auto &ctx = session_.context();

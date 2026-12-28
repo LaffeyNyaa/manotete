@@ -11,7 +11,6 @@
 
 namespace manotete::game::recording {
 namespace {
-/// Decoded clips kept for re-playback after a seek.
 constexpr std::size_t voice_cache_limit = 8;
 } // namespace
 

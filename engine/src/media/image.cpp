@@ -38,7 +38,6 @@ bool is_webp(const core::const_byte_span bytes) {
            std::memcmp(bytes.subspan(8).data(), "WEBP", 4) == 0;
 }
 
-/// Views opaque byte storage as the unsigned bytes both decoders expect.
 [[nodiscard]] const std::uint8_t *decoder_view(core::const_byte_span bytes) {
     // The span keeps the caller's storage opaque; only the element type
     // changes here.
@@ -46,8 +45,6 @@ bool is_webp(const core::const_byte_span bytes) {
     return std::bit_cast<const std::uint8_t *>(bytes.data());
 }
 
-/// Decodes either supported encoder into RGBA; failure is a missing value
-/// rather than a half-filled output object.
 std::optional<image> decode_memory(const core::const_byte_span bytes) {
     if (bytes.empty() || bytes.size() > static_cast<std::size_t>(
                                             std::numeric_limits<int>::max())) {

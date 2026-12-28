@@ -20,6 +20,7 @@
 #include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/recording_manager_shared.h"
+#include "manotete/game/ui/recording_wall_clock.h"
 #include "manotete/game/ui/screen.h"
 #include "manotete/game/ui/state.h"
 
@@ -88,7 +89,8 @@ bool recording_list_column::draw_list_row(
         map_style);
 
     frame.surfaces().text().draw(
-        frame.surfaces().draw(), wall_clock(entry.meta.start_ms),
+        frame.surfaces().draw(),
+        recording_wall_clock::instance().text(entry.meta.start_ms),
         {
             .x = box.x + row_text_padding,
             .y = line_top + row_first_line,

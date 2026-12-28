@@ -1,18 +1,27 @@
 #ifndef MANOTETE_GAME_UI_PLAY_ITEMS_ADMIN_H
 #define MANOTETE_GAME_UI_PLAY_ITEMS_ADMIN_H
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "manotete/engine/gpu/renderer_types.h"
+#include "manotete/engine/ui/frame.h"
 #include "manotete/game/item/item.h"
 #include "manotete/game/ui/fade.h"
+#include "manotete/game/ui/form_types.h"
 
 namespace manotete::game::core {
 class game;
 }
+
+namespace manotete::game::play {
+struct room;
+struct room_driver;
+} // namespace manotete::game::play
 
 namespace manotete::game::ui {
 /// The item management window, its editor and the delete confirmation, kept as
@@ -80,6 +89,20 @@ struct items_admin_state {
     std::optional<std::size_t> location_selected;
 };
 
+/// The measurements the list header paints under.
+struct items_header_paint {
+    float opacity = 0.0F;
+    float add_width = 0.0F;
+};
+
+/// The measurements one item row paints under.
+struct items_row_paint {
+    float edit_width = 0.0F;
+    float opacity = 0.0F;
+};
+
+enum class items_row_action : std::uint8_t { None, Edit, Remove };
+
 /// State changes the item windows share between their two source files: the
 /// editor and its location options live in one, the list and the delete
 /// confirmation in the other.
@@ -103,6 +126,43 @@ struct items_admin_helpers {
     /// The catalog file name of a prepared image, the last segment of its
     /// relative name.
     static std::string_view image_file_name(std::string_view rel);
+
+    static engine::gpu::texture_id item_texture(core::game &game,
+                                                play::room_driver &driver,
+                                                const item::definition &entry);
+
+    static bool draw_items_header(engine::ui::frame &frame,
+                                  items_admin_state &state,
+                                  const engine::ui::rect &header, bool ready,
+                                  const items_header_paint &paint);
+
+    static items_row_action
+    draw_items_row(core::game &game, engine::ui::frame &frame,
+                   play::room_driver &driver, const play::room &room,
+                   const item::definition &entry, std::size_t index,
+                   const engine::ui::rect &box, bool ready,
+                   const items_row_paint &paint);
+
+    static void snapshot_image_sequence(items_admin_state &state,
+                                        core::game &game);
+
+    static void build_location_options(items_admin_state &state,
+                                       core::game &game,
+                                       const item::definition *existing);
+
+    static void draw_image_row(core::game &game, engine::ui::frame &frame,
+                               items_admin_state &state,
+                               play::room_driver &driver, const row_boxes &row,
+                               bool ready, float opacity);
+
+    static void poll_image_result(items_admin_state &state,
+                                  play::room_driver &driver);
+
+    static void poll_save_result(items_admin_state &state,
+                                 play::room_driver &driver);
+
+    static std::optional<item::definition>
+    build_definition(items_admin_state &state);
 };
 } // namespace manotete::game::ui
 

@@ -97,7 +97,8 @@ void play_view::draw_server_table(core::game &game, frame &frame,
             {
                 .player = display_player_name(player),
                 .character = display_character_name(player),
-                .ping = ui::ping_text(player.info.ping, state.ping_text()),
+                .ping = ui::play_player_table_helpers::ping_text(
+                    player.info.ping, state.ping_text()),
             },
             opacity);
 

@@ -15,8 +15,6 @@ namespace {
 #ifdef SDL_PLATFORM_ANDROID
 constexpr std::uint64_t query_interval_ns = 50'000'000;
 
-/// One no-argument JNI call and the class its target belongs to; both handles
-/// are null once a lookup or the call throws.
 struct jni_step {
     jobject value = nullptr;
     jclass owner = nullptr;
@@ -26,12 +24,8 @@ struct jni_step {
 
 struct keyboard_probe::impl {
 #ifdef SDL_PLATFORM_ANDROID
-    /// Clears a pending Java exception and reports that the call failed, so the
-    /// probe backs out instead of tripping over the pending state later.
     static bool jni_failed(JNIEnv *env);
 
-    /// A null JNI handle or a pending exception both mean the lookup failed;
-    /// the exception is cleared first so the chain can return safely.
     template <typename handle_type>
     static bool jni_missing(JNIEnv *env, handle_type handle) {
         const bool failed = jni_failed(env);
@@ -41,26 +35,18 @@ struct keyboard_probe::impl {
     static jni_step call_jni_object(JNIEnv *env, jobject target,
                                     const char *name, const char *signature);
 
-    /// Android 30 moved the keyboard inset into the `WindowInsets` type mask;
-    /// older releases only exposed the whole system-window bottom inset.
     static int legacy_keyboard_bottom(JNIEnv *env, jobject insets,
                                       jclass insets_class);
 
     static int ime_keyboard_bottom(JNIEnv *env, jobject insets,
                                    jclass insets_class);
 
-    /// Reads the height of the input method from the window insets of the
-    /// activity. The game window is never resized for the keyboard, so the
-    /// insets are the only place that reports how much of it the keyboard
-    /// covers.
     static int android_keyboard_height();
 
     std::mutex mutex;
     std::uint64_t last_query_ns = 0;
 #endif
 
-    /// A platform that never reports a keyboard keeps this at zero, so every
-    /// caller reads the same field.
     int cached_height = 0;
 };
 

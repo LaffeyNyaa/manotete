@@ -31,19 +31,7 @@ session_room::session_room(session &owner)
 session_room::~session_room() = default;
 
 namespace {
-/// A served room copies the whole catalog into its own resource store, and that
-/// copy scans every entry, so it waits for a change or this interval instead of
-/// running on every frame.
 constexpr std::uint64_t catalog_mirror_interval_ms = 100;
-
-/// The store row this catalog row already occupies, or nothing when the store
-/// holds no exact copy of it. A recorded index is trusted only while the store
-/// still holds exactly this owner, name, digest, length and kind, so a row
-/// another pass shifted away is added again under its own name instead of
-/// rewriting a neighbour.
-/// @param entry Single element of the caller's collection, read only.
-/// @param mirrored Borrowed non-owning view of the caller's elements.
-/// @return The requested value, or nullopt when none is available.
 } // namespace
 
 [[nodiscard]] std::optional<int>

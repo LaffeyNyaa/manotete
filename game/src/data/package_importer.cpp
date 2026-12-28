@@ -28,15 +28,11 @@ namespace manotete::game::data {
 struct package_importer::impl {
     using json = nlohmann::ordered_json;
 
-    /// One list of the entity document whose items carry a file field, bundled
-    /// so the two keys can never trade places.
     struct list_retarget {
         std::string_view list_key;
         std::string_view field_key;
     };
 
-    /// The staged payloads of one import: where every file comes from, where it
-    /// lands and the archive entries carrying it.
     struct staging_plan {
         std::string from_root;
         std::string to_root;
@@ -45,8 +41,6 @@ struct package_importer::impl {
         std::vector<const engine::platform::archive::entry *> payloads;
     };
 
-    /// The directories one commit swaps between; bundled so a staged copy can
-    /// never trade places with the final one.
     struct commit_paths {
         std::string final_dir;
         std::string backup_dir;
@@ -54,15 +48,11 @@ struct package_importer::impl {
         std::string category_dir;
     };
 
-    /// How the staged entity document is repointed before it lands; bundled so
-    /// the identity and the file name can never trade places.
     struct rewrite_target {
         std::string destination;
         std::string entity_file;
     };
 
-    /// Every directory one staged entity commit touches, resolved once so the
-    /// commit never recomputes a path while it moves folders.
     struct commit_dirs {
         std::string temporary_root;
         std::string backup_dir;

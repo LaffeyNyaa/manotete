@@ -84,6 +84,12 @@ struct voice_list_names {
     std::string_view scroll;
     std::string_view remove;
 };
+
+/// The scroll offset and fade opacity one voice row paints under.
+struct voice_row_layout {
+    float offset = 0.0F;
+    float alpha = 1.0F;
+};
 } // namespace manotete::game::ui::online_config_fields
 
 #endif // MANOTETE_GAME_UI_ONLINE_CONFIG_FIELDS_TYPES_H

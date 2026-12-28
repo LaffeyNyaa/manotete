@@ -57,9 +57,6 @@ std::uint32_t next_latency(std::uint64_t now, std::uint64_t sent_ticks) {
 } // namespace
 
 struct server_browser::impl {
-    /// One saved server's probe while it is queued, connecting or waiting for
-    /// its reply. The status outlives a failed probe so its row keeps the last
-    /// name.
     struct probe_record {
         std::string host;
         std::uint16_t port = 0;
@@ -75,8 +72,6 @@ struct server_browser::impl {
 
     std::map<std::string, probe_record> probes;
 
-    /// Addresses still waiting for a probe slot; a deque because the queue
-    /// only ever pops from the front.
     std::deque<std::string> pending;
 
     std::vector<std::unique_ptr<engine::network::host>> retired;
@@ -114,7 +109,7 @@ bool server_browser::impl::start(probe_record &record,
     std::array<char, server_address_capacity> host{};
     std::uint16_t port = 0;
 
-    if (!parse_server_address(address, host.data(), host.size(), port)) {
+    if (!server_address_parser::parse(address, host, port)) {
         mark_offline(record);
         return false;
     }
@@ -345,7 +340,7 @@ void server_browser::refresh(const std::vector<std::string> &addresses) {
     std::map<std::string, impl::probe_record> next;
 
     for (const std::string &address : addresses) {
-        const std::string canonical = canonical_server_address(address);
+        const std::string canonical = server_address_parser::canonical(address);
 
         if (canonical.empty() || next.contains(canonical)) {
             continue;
@@ -373,7 +368,7 @@ bool server_browser::active() const { return impl_->active(); }
 
 const server_probe_status &
 server_browser::status(std::string_view address) const {
-    const std::string canonical = canonical_server_address(address);
+    const std::string canonical = server_address_parser::canonical(address);
 
     const std::string key =
         canonical.empty() ? std::string(address) : canonical;
@@ -461,17 +456,14 @@ std::string server_default_name(const core::game &game, std::size_t index) {
         return entry.name;
     }
 
-    const std::string canonical = canonical_server_address(entry.address);
+    const std::string canonical =
+        server_address_parser::canonical(entry.address);
 
     return canonical.empty() ? entry.address : canonical;
 }
 } // namespace manotete::game::net
 
 namespace manotete::game::core {
-/// Starts or refreshes the probes for the saved join servers; an empty list
-/// cancels the outstanding probes.
-/// @throws std::bad_alloc when creating the browser or copying addresses
-///         allocates.
 void game::refresh_saved_servers() {
     std::vector<std::string> addresses;
     const std::vector<lobby_server> &saved = settings().lobby_servers;
@@ -502,10 +494,6 @@ void game::refresh_saved_servers() {
 
 void game::stop_server_browser() { set_server_browser(nullptr); }
 
-/// Advances the probes and saves a room name a probe learned; called every
-/// frame, but only touches saved entries whose name actually changed.
-/// @throws std::bad_alloc or std::runtime_error when creating the browser or
-///         saving the settings file fails.
 void game::poll_server_browser() {
     if (server_browser() == nullptr) {
         if (settings().lobby_servers.empty()) {
@@ -537,14 +525,9 @@ void game::poll_server_browser() {
     }
 }
 
-/// Adds a canonicalized saved server when it is neither invalid, duplicate nor
-/// over the saved-server limit.
-/// @param address Address pasted into the join dialog.
-/// @return Whether the address was accepted or why it was rejected.
-/// @throws std::bad_alloc or std::runtime_error when inserting the server or
-///         saving the settings file allocates or fails.
 net::server_edit game::add_saved_server(std::string_view address) {
-    const std::string canonical = net::canonical_server_address(address);
+    const std::string canonical =
+        net::server_address_parser::canonical(address);
 
     if (canonical.empty()) {
         return net::server_edit::Invalid;
@@ -554,7 +537,8 @@ net::server_edit game::add_saved_server(std::string_view address) {
 
     const bool duplicate =
         std::ranges::any_of(saved, [&canonical](const lobby_server &entry) {
-            return net::canonical_server_address(entry.address) == canonical;
+            return net::server_address_parser::canonical(entry.address) ==
+                   canonical;
         });
 
     if (duplicate) {
@@ -571,10 +555,6 @@ net::server_edit game::add_saved_server(std::string_view address) {
     return net::server_edit::Ok;
 }
 
-/// @param index Index into the saved server list.
-/// @return Whether a saved entry was removed.
-/// @throws std::bad_alloc or std::runtime_error when saving the settings file
-///         fails.
 bool game::remove_saved_server(std::size_t index) {
     std::vector<lobby_server> &saved = settings().lobby_servers;
 

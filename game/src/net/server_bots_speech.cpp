@@ -128,10 +128,6 @@ bool bot_utterance_perceived(
 }
 
 namespace {
-/// The gender of a peer's loaded character; a remote player whose card has
-/// not landed yet is kept as Other, the same default the drawer uses.
-/// @param state Read-only state consulted for this frame.
-/// @param peer_id Count or index used by peer id.
 data::gender_kind peer_gender(const server_state *state,
                               std::uint32_t peer_id) {
     if (state == nullptr || state->owner() == nullptr) {
@@ -147,9 +143,6 @@ data::gender_kind peer_gender(const server_state *state,
     return player->character.gender;
 }
 
-/// The gender the library copy of a reserved unique role carries.
-/// @param state Read-only state consulted for this frame.
-/// @param character_id Borrowed UTF-8 text; must outlive the call.
 data::gender_kind role_gender(const server_state *state,
                               std::string_view character_id) {
     if (state == nullptr) {
@@ -291,13 +284,6 @@ void server_state::bot_hear_chat(const chat_source &source,
     }
 }
 
-/// The character preset one reply asked to speak, or null when the index names
-/// nothing the character owns. The reply's rendering and the utterance both
-/// resolve here, so the line the admin reads and the line the room hears are
-/// one text.
-/// @param bot Bot player state and its configured behaviour.
-/// @param index Zero-based index into the surrounding list.
-/// @return Borrowed result, or nullptr when none is available.
 const play::preset *bot_preset(const server_bot &bot,
                                std::optional<std::size_t> index) {
     if (!index.has_value() || *index >= bot.character.presets.size()) {
@@ -308,16 +294,6 @@ const play::preset *bot_preset(const server_bot &bot,
 }
 
 namespace {
-/// The line the room may broadcast for `wanted`: refused and logged when it is
-/// not well-formed UTF-8, because the fixed-length chat field clips bytes
-/// rather than code points and every client would render a split one as
-/// garbage, and cut at a code-point boundary when it runs past the field. A
-/// body a thinking model leaked as its own answer is what arrives broken here
-/// most often.
-/// @param wanted Borrowed UTF-8 text; must outlive the call.
-/// @param bot Bot player state and its configured behaviour.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc when allocating, formatting or logging.
 std::string speakable_text(std::string_view wanted, const server_bot &bot) {
     if (!bot_text_valid_utf8(wanted)) {
         engine::core::log_warning(

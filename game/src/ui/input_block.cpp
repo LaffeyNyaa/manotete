@@ -9,14 +9,8 @@
 
 namespace manotete::game::ui {
 struct input_block::impl {
-    /// The largest guard state this file allocates; a request no larger than
-    /// this takes a pool slot, so every slot can host any guard and the pool
-    /// stays a plain array.
     static constexpr std::size_t slot_bytes = 64;
 
-    /// One frame nests at most a guard per drawn region and its popups, which
-    /// stays far under this depth; a deeper nesting still works by falling back
-    /// to the heap, so the cap only bounds memory.
     static constexpr std::size_t slot_count = 32;
 
     struct guard_slot {
@@ -24,11 +18,6 @@ struct input_block::impl {
         bool busy = false;
     };
 
-    /// Only one thread draws the interface, so these slots need no lock. The
-    /// pool lives in a state class because the storage must outlive the guard's
-    /// own heap block while the header keeps its single-TU pimpl and never
-    /// names this type; the slots are trivially destructible, so exit order
-    /// never matters.
     class guard_pool {
       public:
         static guard_pool &instance() {

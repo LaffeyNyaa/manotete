@@ -39,8 +39,6 @@ struct session_items::impl {
     impl(impl &&) = delete;
     impl &operator=(impl &&) = delete;
 
-    /// Reports a preparation that could not start or finish, so the editor
-    /// always sees an answer for the image it picked.
     void fail_image() const {
         auto &ctx = session_->context();
 
@@ -51,9 +49,6 @@ struct session_items::impl {
         };
     }
 
-    /// Removes the temporary item images this session created.
-    /// @return False when the session context or one removal threw, because
-    /// destruction must not throw after the session is already closing.
     [[nodiscard]] bool remove_images() const {
         try {
             auto &ctx = session_->context();

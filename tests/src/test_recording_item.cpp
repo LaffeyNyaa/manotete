@@ -7,6 +7,7 @@
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/item/item.h"
 #include "manotete/game/net/protocol.h"
+#include "manotete/game/net/wire_writer.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/recording/definition.h"
 #include "manotete/game/recording/event.h"
@@ -41,11 +42,11 @@ recording::event show_event(std::int32_t scene) {
     message.found = 1;
     message.has_image = 1;
     message.image_hash.fill(0xAB);
-    net::wire_copy(message.item_name, "Key");
-    net::wire_copy(message.item_description, "Opens the door.");
-    net::wire_copy(message.actor_name, "Aki");
-    net::wire_copy(message.actor_nickname, "Nick");
-    net::wire_copy(message.target_name, "Nick");
+    net::wire_writer{message.item_name}.copy("Key");
+    net::wire_writer{message.item_description}.copy("Opens the door.");
+    net::wire_writer{message.actor_name}.copy("Aki");
+    net::wire_writer{message.actor_nickname}.copy("Nick");
+    net::wire_writer{message.target_name}.copy("Nick");
     return value;
 }
 } // namespace

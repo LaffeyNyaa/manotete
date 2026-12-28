@@ -23,8 +23,6 @@ struct embedded_documents::impl {
         std::size_t raw_size = 0;
     };
 
-    /// @param file Borrowed document name; caller keeps ownership.
-    /// @return The arena slice this build carries for `file`, or nullopt.
     static std::optional<document_ref> find(std::string_view file) {
         const std::span table{
             static_cast<const embedded_license *>(embedded_licenses),
@@ -44,10 +42,6 @@ struct embedded_documents::impl {
         };
     }
 
-    /// Inflates the shared arena once; a failed inflate is remembered so a row
-    /// keeps reporting its absence instead of retrying every frame.
-    /// @return True when the arena holds every embedded document.
-    /// @throws std::bad_alloc when the inflated arena is allocated.
     bool ensure_loaded() {
         if (failed) {
             return false;
@@ -85,6 +79,10 @@ bool embedded_documents::contains(std::string_view file) {
     return impl::find(file).has_value();
 }
 
+std::string_view embedded_documents::license_text(std::string_view file) {
+    return instance().text(file);
+}
+
 embedded_documents &embedded_documents::instance() {
     static embedded_documents documents;
     return documents;
@@ -112,7 +110,7 @@ std::string_view embedded_documents::text(std::string_view file) {
                                                             entry->raw_size);
 
     return std::string_view{
-        core::as_chars(slice.data()),
+        core::byte_cast::as_chars(slice.data()),
         slice.size(),
     };
 }

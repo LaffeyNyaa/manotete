@@ -20,9 +20,6 @@ struct scroll_widget::impl {
     impl(class frame &target, surface_painter &surface)
         : frame(&target), painter(&surface) {}
 
-    /// Whether this surface answers the pointer this frame. A popup still obeys
-    /// the frame's input gates, so a dropdown under a screen fade or behind a
-    /// modal takes no wheel and no pan while it is meant to be quiet.
     [[nodiscard]] bool owns_scroll_input(const rect &area,
                                          scroll_scope scope) const {
         if (scope == scroll_scope::Popup) {
@@ -37,9 +34,6 @@ struct scroll_widget::impl {
                    frame->pointer().mouse());
     }
 
-    /// Takes a press that lands in the scrollbar's hit band: on the thumb it
-    /// grabs and remembers the grip, so the drag continues from exactly where
-    /// the pointer caught the bar; on the bare track it pages one viewport.
     void scrollbar_press(widget_id id, widget_state &state,
                          const scroll_metrics &metrics, const rect &hit,
                          bool &follow_pointer) const {

@@ -8,11 +8,10 @@
 #include "manotete/engine/core/log.h"
 #include "manotete/engine/i18n/locale.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 namespace {
-/// An older hello ends after the protocol number, so a short packet is read
-/// only as far as the version and never as the newer layout.
 struct legacy_hello_version {
     std::uint32_t version;
 };
@@ -30,7 +29,7 @@ void server_state::handle_query(server_peer &peer, const message_query &query) {
     reply.protocol = protocol_version;
     reply.players = member_count();
 
-    wire_copy(reply.game_version, MANOTETE_PROJECT_VERSION);
+    wire_writer{reply.game_version}.copy(MANOTETE_PROJECT_VERSION);
 
     if (owner() != nullptr) {
         const int capacity = static_cast<int>(owner()->room().capacity);
@@ -38,7 +37,7 @@ void server_state::handle_query(server_peer &peer, const message_query &query) {
         reply.capacity =
             capacity > 0 ? static_cast<std::uint32_t>(capacity) : 0;
 
-        wire_copy(reply.room_name, owner()->room().room_name);
+        wire_writer{reply.room_name}.copy(owner()->room().room_name);
     }
 
     send(peer.id, msg::QueryReply, &reply, sizeof(reply));
@@ -59,7 +58,7 @@ void server_state::reject_peer(server_peer &peer, std::string_view reason,
     }
 
     message_reject reject{};
-    wire_copy(reject.reason, reason);
+    wire_writer{reject.reason}.copy(reason);
     send(peer.id, msg::Reject, &reject, sizeof(reject));
     peer.disconnect_at = SDL_GetTicks() + server_kick_delay_ms;
 }

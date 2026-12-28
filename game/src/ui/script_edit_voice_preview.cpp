@@ -21,9 +21,6 @@
 #include "manotete/game/ui/state.h"
 
 namespace manotete::game::ui::script_edit {
-/// One in-flight decode shared with its worker; `done` publishes the result.
-/// The path travels inside the job so the worker closure captures only the
-/// shared pointer, which the task pool can copy without a throwing move.
 struct preview_voice_job {
     std::string path;
     engine::media::clip clip;

@@ -15,10 +15,6 @@
 
 namespace manotete::engine::media {
 struct ogg_encoder::impl {
-    /// Brings up a stereo VBR encoder for this clip, throwing with the stage
-    /// that refused.
-    /// @throws std::runtime_error on failure.
-    /// @throws std::bad_alloc when a container or string grows.
     impl(const stereo_clip &source, unsigned int serial);
 
     ~impl();
@@ -28,45 +24,25 @@ struct ogg_encoder::impl {
     impl(impl &&) = delete;
     impl &operator=(impl &&) = delete;
 
-    /// Emits the identification, comment and setup packets as leading pages.
-    /// @throws std::runtime_error or std::bad_alloc on failure.
     void write_headers(std::vector<unsigned char> &output);
 
-    /// Feeds the whole clip through the analyser, emitting pages as they fill.
-    /// @throws std::runtime_error or std::bad_alloc on failure.
     void write_pcm(const stereo_clip &source,
                    std::vector<unsigned char> &output);
 
-    /// Closes the analyser and emits the trailing pages.
-    /// @throws std::runtime_error or std::bad_alloc on failure.
     void finish(std::vector<unsigned char> &output);
 
-    /// How far the codec objects were brought up, so a failure unwinds exactly
-    /// the stages that answer.
     enum class stage : std::uint8_t { None, Info, Comment, Dsp, Block, Stream };
 
-    /// Records the furthest codec stage standing, so a throw partway through
-    /// setup unwinds exactly the objects that answer.
     void advance_to(stage reached) { up_to = reached; }
 
-    /// Releases every object still held; running it twice releases nothing.
     void release();
 
-    /// Copies one run of interleaved source frames into the analyser buffer;
-    /// the run is an even count so both channels stay whole.
-    /// @throws std::runtime_error on failure.
     void submit(std::span<const float> interleaved);
 
-    /// Pumps finished blocks through the bitrate and the stream, emitting every
-    /// page they fill.
-    /// @throws std::runtime_error or std::bad_alloc on failure.
     void drain(std::vector<unsigned char> &output);
 
-    /// Emits every buffered page, ending the current stream offset.
-    /// @throws std::bad_alloc when a container or string grows.
     void flush_pages(std::vector<unsigned char> &output);
 
-    /// Appends one finished page, header followed by body.
     static void append_page(std::vector<unsigned char> &output,
                             const ogg_page &page);
 

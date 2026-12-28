@@ -19,8 +19,6 @@ using engine::ui::rect;
 namespace i18n = engine::i18n;
 namespace theme = engine::ui::theme;
 
-/// The document pane takes the remaining width, so the list keeps a fixed share
-/// and long lines can never squeeze it to an unreadable width.
 constexpr float left_share = 0.3F;
 
 constexpr float body_gap = 16.0F;

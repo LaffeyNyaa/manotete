@@ -26,6 +26,7 @@
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/resource_store_state.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 const server_catalog_entry *
@@ -174,7 +175,7 @@ server_state::resource_ensure(engine::core::const_byte_span hash,
     }
 
     server_resource resource;
-    hash_store(hash, resource.hash);
+    wire_writer::store_hash(hash, resource.hash);
     resource.size = size;
     resource.rel = std::string(rel);
 
@@ -214,7 +215,7 @@ message_catalog_entry catalog_message(const server_catalog_entry &entry,
     message.owner = entry.owner;
     message.kind = entry.kind;
     message.available = resource != nullptr && resource->available ? 1 : 0;
-    wire_copy(message.rel, entry.rel);
+    wire_writer{message.rel}.copy(entry.rel);
 
     return message;
 }
@@ -308,7 +309,7 @@ void server_state::accept_item_image_offer(server_peer &peer,
 
     message_upload_offer normalized = offer;
     normalized.owner = 0;
-    wire_copy(normalized.rel, expected);
+    wire_writer{normalized.rel}.copy(expected);
 
     server_catalog_entry *entry = catalog_add(normalized);
 
@@ -447,11 +448,11 @@ bool server_state::register_local_offer(
     std::string_view path, std::uint32_t size,
     engine::core::const_byte_span digest, bool owned) {
     message_upload_offer offer{};
-    hash_store(digest, offer.hash);
+    wire_writer::store_hash(digest, offer.hash);
     offer.size = size;
     offer.owner = 0;
     offer.kind = static_cast<std::uint8_t>(kind);
-    wire_copy(offer.rel, rel);
+    wire_writer{offer.rel}.copy(rel);
 
     server_catalog_entry *entry = catalog_add(offer);
 

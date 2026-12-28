@@ -47,6 +47,10 @@ class play_navigation {
     /// @param frame Current UI frame whose surface draws the widgets.
     /// @param blocked True when a covering layer already owns the keys.
     static void handle_keys(core::game &game, frame &frame, bool blocked);
+
+  private:
+    static bool consume_enter(frame &frame);
+    static void leave_play(core::game &game);
 };
 } // namespace manotete::game::ui
 

@@ -60,7 +60,6 @@ rect tab_row_box(const frame &frame) {
     return {.x = body.x, .y = body.y, .w = body.w, .h = header_height};
 }
 
-/// @param frame Current UI frame whose surface draws the widgets.
 rect content_box(const frame &frame) {
     const rect row = tab_row_box(frame);
     const rect body = page_body(frame, tab_row_gap);
@@ -73,10 +72,6 @@ rect content_box(const frame &frame) {
     };
 }
 
-/// How many control rows the visible tab stacks, which is what its scroll band
-/// is measured from; an unknown tab keeps the shortest page.
-/// @param state Read-only state consulted for this frame.
-/// @return Computed value in the units of the surrounding layout.
 float tab_row_count(const settings_state &state) {
     switch (state.tab) {
     case 1:
@@ -88,7 +83,6 @@ float tab_row_count(const settings_state &state) {
     }
 }
 
-/// The three rows of the game tab, measured once per frame.
 struct game_rows {
     row_boxes nickname;
     row_boxes fps;
@@ -173,9 +167,6 @@ void settings_page::draw_tabs(core::game &game, settings_state &state,
     frame.scrolling().scroll_reset(widget_key("settings-page"));
 }
 
-/// Fades the current page out, swaps to the pending tab, then fades it in.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param state Mutable state updated during the call.
 void settings_page::advance_tab_fade(frame &frame, settings_state &state) {
     const float step = frame.metrics().dt() * tab_fade_speed;
 

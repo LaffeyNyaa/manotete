@@ -21,24 +21,17 @@
 
 namespace manotete::engine::ui {
 namespace {
-/// The promise a bake file header carries: how many rows the body holds, how
-/// large the body inflates to, and the compressed bytes themselves.
 struct bake_header {
     std::uint32_t count = 0;
     std::uint32_t raw_size = 0;
     core::const_byte_span payload;
 };
 
-/// One decoded row: its map key and the glyph that key stands for. Bundled so
-/// the two outputs of the row reader cannot be swapped at a call.
 struct bake_row {
     std::uint64_t key = 0;
     baked_glyph glyph;
 };
 
-/// Tagged into every fingerprint so a future layout change in the file, the
-/// metrics it stores or the bake rules retires old files by naming them
-/// differently instead of needing a migration.
 constexpr std::string_view bake_format_tag = "manotetefontbake1";
 
 constexpr std::uint32_t bake_file_magic = 0x314B4642U;
@@ -49,8 +42,6 @@ constexpr std::uint32_t bake_max_texel_side = 1024U;
 } // namespace
 
 struct font_bake_codec::impl {
-    /// A bounds-checked little-endian cursor; every read fails closed so a
-    /// truncated file is reported as corrupt instead of reading past its end.
     struct cursor {
         core::const_byte_span bytes;
         std::size_t at = 0;
@@ -232,10 +223,6 @@ struct font_bake_codec::impl {
                produced == header.raw_size;
     }
 
-    /// Reads one row and its guard rails: keys strictly ascend, the face and
-    /// code point stay inside what the encoder can produce, and a glyph only
-    /// claims texels when it is visible.
-    /// @throws std::bad_alloc when a container or string grows.
     static bool decode_row(cursor &rows, std::uint32_t index,
                            std::uint64_t previous, bake_row &out) {
         std::uint32_t visible = 0;

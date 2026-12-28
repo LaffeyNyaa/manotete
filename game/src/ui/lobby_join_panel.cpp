@@ -42,10 +42,6 @@ constexpr float join_thumbnail_gap = 20.0F;
 constexpr float thumbnail_radius = 10.0F;
 constexpr int preview_row_count = 3;
 
-/// The height the content of a join variant needs, panel padding excluded.
-/// @param variant Borrowed lobby_join_panel::join_variant supplied by the
-/// caller.
-/// @return Computed value in the units of the surrounding layout.
 float variant_height(lobby_join_panel::join_variant variant) {
     if (variant == lobby_join_panel::join_variant::Connecting) {
         return (status_padding * 2.0F) + line_height;

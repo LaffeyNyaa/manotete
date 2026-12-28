@@ -20,8 +20,6 @@
 #include "manotete/tests/test_wait.h"
 
 namespace {
-/// Where a fixture recording sits on the timeline. Bundled so a start can never
-/// land in the duration slot.
 struct span_ms {
     std::int64_t start_ms = 0;
     std::uint64_t duration_ms = 0;
@@ -65,17 +63,14 @@ std::string mk(const std::string &root, const std::string &name,
 }
 
 recording::library_result settle(recording::library &library) {
-    manotete::tests::pump_until_idle([&library] { return library.busy(); },
-                                     [&library] { library.update(); },
-                                     std::chrono::seconds(60));
+    manotete::tests::test_wait::pump_until_idle(
+        [&library] { return library.busy(); }, [&library] { library.update(); },
+        std::chrono::seconds(60));
 
     REQUIRE_FALSE(library.busy());
     return library.take_result();
 }
 
-/// Where a second window's activity lock for `directory` would sit, so that a
-/// fixture can hold a recording without a second process.
-/// @throws std::bad_alloc when allocating, formatting or logging.
 std::string lock_file(const std::string &directory) {
     return file::join({
         .directory = directory,

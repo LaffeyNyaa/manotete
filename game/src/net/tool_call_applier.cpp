@@ -19,11 +19,6 @@ struct tool_call_applier::impl {
     std::int32_t scene;
     const bot_repertoire *repertoire;
 
-    /// The scene index whose folded display name matches `name`, or nothing; an
-    /// empty name never resolves, so a missing argument reads as unknown.
-    /// @param name Borrowed display or entity name; caller keeps ownership.
-    /// @return The requested value, or nullopt when none is available.
-    /// @throws std::bad_alloc when allocating state or buffers.
     [[nodiscard]] std::optional<std::size_t>
     scene_index_folded(std::string_view name) const {
         const std::string folded = data::name_folded(name);
@@ -41,11 +36,6 @@ struct tool_call_applier::impl {
         return {};
     }
 
-    /// The scenes of one path joined in walking order, the way the model reads
-    /// them back.
-    /// @param path Game-form path using forward slashes.
-    /// @return UTF-8 text produced by the call.
-    /// @throws std::bad_alloc when allocating state or buffers.
     [[nodiscard]] std::string
     path_names(const std::vector<std::int32_t> &path) const {
         std::string names;
@@ -63,13 +53,6 @@ struct tool_call_applier::impl {
         return names;
     }
 
-    /// `move_to_adjacent_scene`: the request resolves against the map the same
-    /// way a peer's move does, and only a neighbour of the scene the bot stood
-    /// in when it replied is accepted.
-    /// @param action Dialog action returned by the modal for the caller to
-    /// apply.
-    /// @param call_data Current bot brain call and its accumulated reply.
-    /// @throws std::bad_alloc when allocating state or buffers.
     void
     apply_move_call(bot_action &action,
                     const engine::online::chat_tool_call &call_data) const {
@@ -103,12 +86,6 @@ struct tool_call_applier::impl {
             bot_tool_result_kind::Moved, map_data->scenes.at(*target).name);
     }
 
-    /// `query_path_to_scene`: a scene the bot already stands in needs no trip,
-    /// and a disconnected one reports the failure with the requested name.
-    /// @param action Dialog action returned by the modal for the caller to
-    /// apply.
-    /// @param call_data Current bot brain call and its accumulated reply.
-    /// @throws std::bad_alloc when allocating state or buffers.
     void
     apply_path_call(bot_action &action,
                     const engine::online::chat_tool_call &call_data) const {
@@ -153,12 +130,6 @@ struct tool_call_applier::impl {
                            bot_tool_result_kind::PathFound, names);
     }
 
-    /// `switch_expression`: the character's own expression list decides, so a
-    /// name it never defined is rejected rather than silently ignored.
-    /// @param action Dialog action returned by the modal for the caller to
-    /// apply.
-    /// @param call_data Current bot brain call and its accumulated reply.
-    /// @throws std::bad_alloc when allocating state or buffers.
     void apply_expression_call(
         bot_action &action,
         const engine::online::chat_tool_call &call_data) const {
@@ -184,12 +155,6 @@ struct tool_call_applier::impl {
                            bot_tool_result_kind::ExpressionSet, *found);
     }
 
-    /// `set_delivery_tone`: an absent tone clears the sticky one, and an
-    /// unknown token is refused while naming the tones the tool offers.
-    /// @param action Dialog action returned by the modal for the caller to
-    /// apply.
-    /// @param call_data Current bot brain call and its accumulated reply.
-    /// @throws std::bad_alloc when allocating state or buffers.
     static void
     apply_tone_call(bot_action &action,
                     const engine::online::chat_tool_call &call_data) {
@@ -224,15 +189,6 @@ struct tool_call_applier::impl {
                            bot_tool_result_kind::ToneSet, requested);
     }
 
-    /// `speak_preset`: the character's own preset list decides, so a name it
-    /// never defined is rejected rather than silently answered with something
-    /// else. Only one line can leave the mouth at a time, so the last call of a
-    /// round wins and the earlier one is rewritten to say it was replaced,
-    /// which keeps the model from reading back two utterances it never spoke.
-    /// @param action Dialog action returned by the modal for the caller to
-    /// apply.
-    /// @param call_data Current bot brain call and its accumulated reply.
-    /// @throws std::bad_alloc when allocating state or buffers.
     void
     apply_preset_call(bot_action &action,
                       const engine::online::chat_tool_call &call_data) const {
@@ -273,15 +229,6 @@ struct tool_call_applier::impl {
                            bot_tool_result_kind::PresetSpoken, *found);
     }
 
-    /// `set_memo`: one note per bot that always replaces the previous one, so a
-    /// call carrying nothing clears the note instead of quietly keeping what
-    /// the model meant to throw away. The stored text is what the prompt quotes
-    /// every round, so it is clipped at a code-point boundary within the room's
-    /// ceiling.
-    /// @param action Dialog action returned by the modal for the caller to
-    /// apply.
-    /// @param call_data Current bot brain call and its accumulated reply.
-    /// @throws std::bad_alloc when allocating state or buffers.
     static void
     apply_memo_call(bot_action &action,
                     const engine::online::chat_tool_call &call_data) {
@@ -317,13 +264,6 @@ struct tool_call_applier::impl {
                            "");
     }
 
-    /// `search_item`, `show_item`, `give_item` and `drop_item`: each becomes
-    /// the item action the room executes against its authoritative state,
-    /// keeping one placeholder outcome whose index the execution rewrites.
-    /// @param action Dialog action returned by the modal for the caller to
-    /// apply.
-    /// @param call_data Current bot brain call and its accumulated reply.
-    /// @throws std::bad_alloc when allocating state or buffers.
     static void
     apply_item_call(bot_action &action,
                     const engine::online::chat_tool_call &call_data) {
@@ -379,14 +319,6 @@ struct tool_call_applier::impl {
                                bot_tool_result_kind::ItemGive);
     }
 
-    /// Records one outcome the model reads back without naming a value for the
-    /// window; the two lists stay parallel, so a kind that carries a parameter
-    /// appends through the sibling below instead.
-    /// @param action Dialog action returned by the modal for the caller to
-    /// apply.
-    /// @param text Borrowed UTF-8 text; must outlive the call.
-    /// @param kind Category discriminator selecting the handled case.
-    /// @throws std::bad_alloc when allocating state or buffers.
     static void record_kind(bot_action &action, std::string text,
                             bot_tool_result_kind kind) {
         action.results.push_back(std::move(text));
@@ -395,14 +327,6 @@ struct tool_call_applier::impl {
         action.result_kinds.push_back(kind);
     }
 
-    /// Records one outcome together with the scene, expression or tone token it
-    /// was about, which the window localizes from.
-    /// @param action Dialog action returned by the modal for the caller to
-    /// apply.
-    /// @param text Borrowed UTF-8 text; must outlive the call.
-    /// @param kind Category discriminator selecting the handled case.
-    /// @param param Borrowed std::string supplied by the caller.
-    /// @throws std::bad_alloc when allocating state or buffers.
     static void record_param(bot_action &action, std::string text,
                              bot_tool_result_kind kind, std::string param) {
         action.results.push_back(std::move(text));
@@ -411,15 +335,6 @@ struct tool_call_applier::impl {
         action.result_kinds.push_back(kind);
     }
 
-    /// One item call, whose placeholder outcome sits at the index the execution
-    /// later rewrites.
-    /// @param action Dialog action returned by the modal for the caller to
-    /// apply.
-    /// @param kind Category discriminator selecting the handled case.
-    /// @param item Item identifier the call names.
-    /// @param target Borrowed std::string supplied by the caller.
-    /// @param placeholder Category discriminator selecting the handled case.
-    /// @throws std::bad_alloc when allocating state or buffers.
     static void record_item_call(bot_action &action, item::action_kind kind,
                                  std::uint32_t item, std::string target,
                                  bot_tool_result_kind placeholder) {

@@ -20,14 +20,11 @@
 
 namespace manotete::engine::ui {
 namespace {
-/// One glyph a prebake worker was asked to rasterize.
 struct bake_request {
     font_face face = font_face::Body;
     std::uint32_t codepoint = 0;
 };
 
-/// A failed free type setup still has to advance the queue, otherwise the
-/// caller would wait forever for a glyph that can never arrive.
 baked_glyph unusable_glyph(const bake_request &request) {
     baked_glyph result;
 
@@ -51,8 +48,6 @@ struct text_prebaker::impl {
 
     impl() = default;
 
-    /// Joining here rather than in the text_prebaker destructor is what makes a
-    /// constructor that throws after starting some workers safe.
     ~impl() { stop(); }
 
     impl(const impl &) = delete;
@@ -114,7 +109,6 @@ struct text_prebaker::impl {
         }
     }
 
-    /// @throws std::system_error on failure.
     void stop() {
         {
             std::scoped_lock lock(mutex);

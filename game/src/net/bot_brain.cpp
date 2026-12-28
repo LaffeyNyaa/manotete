@@ -17,25 +17,13 @@
 
 namespace manotete::game::net {
 namespace {
-/// Where a closer scan runs: the first byte it may read and the byte one past
-/// the last a closer may belong to.
 struct closer_bounds {
     std::size_t from;
     std::size_t until;
 };
 
-/// The prompt occupancy at which a conversation must be summarized before it
-/// is sent again: a prompt that reaches the provider's 200K-token window
-/// fails the call instead of answering, so the room compresses at half that
-/// window and never lets a conversation grow near the failure point.
 constexpr std::uint32_t bot_context_token_limit = 100000;
 
-/// `text` with every run of line breaks and tabs folded to one space and the
-/// surrounding whitespace trimmed, so a multi-line description stays on the one
-/// prompt line that names its item.
-/// @param text Borrowed text supplied by the caller.
-/// @return The folded single-line copy.
-/// @throws std::bad_alloc when building the copy allocates.
 std::string fold_single_line(std::string_view text) {
     std::string folded;
     folded.reserve(text.size());
@@ -82,35 +70,15 @@ engine::online::chat_tool make_tool(std::string name, std::string description,
     return tool;
 }
 
-/// The lowercased text an inline thinking marker starts with. A body is matched
-/// in its ASCII-lowercased copy so the markers are found whatever case the
-/// provider used, and folding only ever changes letters, so every offset the
-/// search yields is also an offset into the original text. The prefix alone is
-/// the match, so a longer tag name and an identifier carried by the closer are
-/// tolerated the way a leaked block really arrives.
 constexpr std::string_view thinking_open = "<think";
 
 constexpr std::string_view thinking_close = "</think";
 
-/// The byte just past the `>` that ends the marker at `start`, or npos when the
-/// marker was cut off before it. The marker's own text holds no `>`, so the
-/// first one at or after the start is exactly the one that closes it.
-/// @param folded Borrowed UTF-8 text; must outlive the call.
-/// @param start Starting position or index, inclusive.
-/// @return Computed count or index.
 std::size_t marker_end(std::string_view folded, std::size_t start) {
     const std::size_t end = folded.find('>', start);
     return end == std::string_view::npos ? std::string_view::npos : end + 1;
 }
 
-/// The byte just past the last whole closer at or after `from` that precedes
-/// `bounds.until`, or npos when the run holds none. A closer whose `>` never
-/// arrived is
-/// still reasoning, so the scan stops there, and a closer behind a later
-/// opener belongs to that block instead of this run.
-/// @param folded Borrowed UTF-8 text; must outlive the call.
-/// @param bounds Borrowed closer_bounds supplied by the caller.
-/// @return Computed count or index.
 std::size_t closer_run_end(std::string_view folded, closer_bounds bounds) {
     std::size_t end = std::string_view::npos;
 
@@ -129,11 +97,6 @@ std::size_t closer_run_end(std::string_view folded, closer_bounds bounds) {
     return end;
 }
 
-/// The byte offset just past the last whole, well-formed code point of `text`
-/// within `limit` bytes.
-/// @param text Borrowed UTF-8 text; must outlive the call.
-/// @param limit Count or index used by limit.
-/// @return Computed count or index.
 std::size_t utf8_valid_end(std::string_view text, std::size_t limit) {
     const std::size_t bound = std::min(limit, text.size());
 
@@ -460,13 +423,6 @@ std::string_view bot_tone_token(data::tts_tone tone) {
     return {};
 }
 
-/// Removes the inline reasoning a thinking model sometimes publishes as its own
-/// answer: such a body is unreadable as speech and is the one text long enough
-/// to be cut mid-code-point by a fixed-length wire field. An id-bearing or
-/// lengthened marker is tolerated, because that is how a leaked block really
-/// arrives, and the match ignores ASCII case only.
-/// @param content Inner content rectangle, excluding panel padding.
-/// @throws std::bad_alloc when allocating state or buffers.
 bot_content_cleaning bot_sanitize_content(std::string_view content) {
     const std::string folded = engine::core::ascii_lower(content);
 

@@ -84,10 +84,6 @@ struct dropdown_widget::impl {
         return range;
     }
 
-    /// The glide and paint of one dropdown option row. Hover and press approach
-    /// even while the row is scrolled out, so a row scrolled back in never
-    /// shows a stale tint, and `appear` clears the tint the frame the panel
-    /// opens.
     void dropdown_row(widget_base &base, widget_id item_id,
                       const dropdown_row_geometry &geometry,
                       std::string_view text, float alpha, bool hot,
@@ -174,8 +170,6 @@ struct dropdown_widget::impl {
         };
     }
 
-    /// One option's box, its clipped remainder, and which corners of its
-    /// highlight stay round because it bounds the visible run.
     [[nodiscard]] static dropdown_row_geometry
     dropdown_row_box(const dropdown_row_context &context, std::size_t index) {
         const rect row{
@@ -209,9 +203,6 @@ struct dropdown_widget::impl {
         };
     }
 
-    /// The popup's own bar, painted after the clip is released so it is never
-    /// clipped by its own content, and without touching the frame's scroll
-    /// depth.
     void paint_dropdown_bar(widget_id id, const dropdown_view &view) const {
         if (view.metrics.maximum <= 0.0F) {
             return;

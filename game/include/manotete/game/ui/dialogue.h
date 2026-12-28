@@ -34,7 +34,14 @@ inline constexpr float play_dialogue_top_gap = 10.0F;
 
 engine::ui::rect play_dialogue_box(const engine::ui::frame &frame);
 
-struct dialogue_helpers {
+/// The opacity and speaker heading height the dialogue body paints under.
+struct text_body_layout {
+    float opacity = 0.0F;
+    float name_height = 0.0F;
+};
+
+class dialogue_helpers {
+  public:
     /// Draws the rounded surface and returns the box left for its content.
     static engine::ui::rect dialogue_panel(engine::ui::frame &frame,
                                            const engine::ui::rect &box,
@@ -49,6 +56,20 @@ struct dialogue_helpers {
                               const typewriter *typer,
                               const dialogue_style &style,
                               engine::ui::widget_id scroll_id);
+
+  private:
+    static float draw_speaker(engine::ui::frame &frame,
+                              const engine::ui::rect &content,
+                              std::string_view speaker,
+                              const dialogue_style &style, float opacity);
+
+    static void draw_text_body(engine::ui::frame &frame,
+                               const engine::ui::rect &content,
+                               float body_bottom, std::string_view text,
+                               const typewriter *typer,
+                               const dialogue_style &style,
+                               engine::ui::widget_id scroll_id,
+                               const text_body_layout &layout);
 };
 } // namespace manotete::game::ui
 

@@ -19,7 +19,6 @@ constexpr int maximum_pages = 8;
 } // namespace
 
 struct text_atlas::impl {
-    /// One atlas texture and the shelf cursor that hands out the next slot.
     struct atlas_page {
         gpu::texture_id texture = gpu::texture_none;
         int cursor_x = 0;
@@ -54,8 +53,6 @@ struct text_atlas::impl {
         pages.clear();
     }
 
-    /// Reports failure instead of throwing so `reserve` and `reset` can treat a
-    /// page that will not open as the degraded state the docs describe.
     bool open_page() {
         const std::vector<std::uint8_t> blank(
             static_cast<std::size_t>(text_atlas::page_size) *

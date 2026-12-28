@@ -271,8 +271,10 @@ set(MANOTETE_ENGINE_SOURCES
     engine/src/network/host.cpp
     engine/src/online/base64.cpp
     engine/src/online/chat.cpp
+    engine/src/online/chat_parser.cpp
     engine/src/online/curl_runtime.cpp
     engine/src/online/dashscope.cpp
+    engine/src/online/dashscope_json_reader.cpp
     engine/src/online/fishaudio.cpp
     engine/src/online/http.cpp
     engine/src/online/pcm.cpp
@@ -397,6 +399,7 @@ else()
         engine/src/gpu/gl_api.cpp
         engine/src/gpu/backend_gl.cpp
         engine/src/gpu/gl_backend.cpp
+        engine/src/gpu/gl_function_loader.cpp
         engine/src/gpu/gl_capture.cpp
         engine/src/gpu/gl_capture_resources.cpp
         engine/src/gpu/gl_program_cache.cpp)
@@ -519,6 +522,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/data/storage.cpp
     game/src/data/store.cpp
     game/src/editor/editor.cpp
+    game/src/editor/editor_message_writer.cpp
     game/src/editor/import.cpp
     game/src/editor/import_conversion.cpp
     game/src/editor/import_flow.cpp
@@ -616,6 +620,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/net/tool_call_applier.cpp
     game/src/net/trigger_jitter_source.cpp
     game/src/net/voice_prep.cpp
+    game/src/net/wire_writer.cpp
     game/src/play/layers.cpp
     game/src/play/music.cpp
     game/src/play/music_arbitrator.cpp
@@ -703,7 +708,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/character_edit_presets.cpp
     game/src/ui/character_edit_presets_commit.cpp
     game/src/ui/character_edit_presets_modal.cpp
-    game/src/ui/character_edit_presets_modal_detail.cpp
+    game/src/ui/character_edit_presets_modal_pane.cpp
     game/src/ui/character_edit_presets_modal_list.cpp
     game/src/ui/character_edit_terms.cpp
     game/src/ui/character_edit_terms_modal.cpp
@@ -754,7 +759,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/menu_scene_choice.cpp
     game/src/ui/modal_metrics.cpp
     game/src/ui/recording_manager.cpp
-    game/src/ui/recording_manager_details.cpp
+    game/src/ui/recording_manager_info.cpp
     game/src/ui/recording_manager_dialogs.cpp
     game/src/ui/recording_manager_flow.cpp
     game/src/ui/recording_manager_list.cpp
@@ -794,7 +799,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/preset_name_list.cpp
     game/src/ui/preset_voice_row.cpp
     game/src/ui/presets_modal_page.cpp
-    game/src/ui/recording_details_view.cpp
+    game/src/ui/recording_info_view.cpp
     game/src/ui/recording_list_column.cpp
     game/src/ui/play_history_panel.cpp
     game/src/ui/play_history_view.cpp
@@ -803,7 +808,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/play_script_dialogs.cpp
     game/src/ui/play_script_list_row.cpp
     game/src/ui/play_script_panel.cpp
-    game/src/ui/play_script_panel_details.cpp
+    game/src/ui/play_script_panel_info.cpp
     game/src/ui/play_script_panel_gate.cpp
     game/src/ui/play_shared.cpp
     game/src/ui/play_snapshot_painter.cpp
@@ -814,6 +819,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/play_items_admin.cpp
     game/src/ui/play_items_admin_edit.cpp
     game/src/ui/play_items_backpack.cpp
+    game/src/ui/play_items_backpack_helpers.cpp
     game/src/ui/play_items_backpack_state.cpp
     game/src/ui/play_items_showcase.cpp
     game/src/ui/play_player_table.cpp
@@ -895,7 +901,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/screen_assets.cpp
     game/src/ui/state.cpp
     game/src/ui/script_export.cpp
-    game/src/ui/script_export_detail_text.cpp
+    game/src/ui/script_export_status_text.cpp
     game/src/ui/script_export_dialog.cpp
     game/src/ui/script_export_option_labels.cpp
     game/src/ui/script_export_progress.cpp
@@ -906,7 +912,6 @@ set(MANOTETE_GAME_SOURCES
     game/src/ui/voice_preview.cpp
     game/src/video/encoder_worker.cpp
     game/src/video/export_advance.cpp
-    game/src/video/export_audio.cpp
     game/src/video/export_capture.cpp
     game/src/video/export_job.cpp
     game/src/video/export_snapshot.cpp
@@ -915,6 +920,7 @@ set(MANOTETE_GAME_SOURCES
     game/src/video/export_timeline_walk.cpp
     game/src/video/pcm_block_reader.cpp
     game/src/video/soundtrack_mixer.cpp
+    game/src/video/soundtrack_renderer.cpp
     game/src/video/view_swap.cpp
     ${MANOTETE_GAME_GENERATED_SOURCES})
 
@@ -1004,16 +1010,20 @@ if(MANOTETE_BUILD_INFERENCE)
         inference/src/model/weights.cpp
         inference/src/session.cpp
         inference/src/ops/attention.cpp
+        inference/src/ops/dequantizer.cpp
         inference/src/ops/gemm_kernel.cpp
+        inference/src/ops/linear_solver.cpp
         inference/src/ops/matmul.cpp
         inference/src/ops/quant.cpp
         inference/src/ops/rope.cpp
         inference/src/ops/sampler.cpp
         inference/src/ops/tensor.cpp
+        inference/src/ops/tensor_view.cpp
         inference/src/ops/weights.cpp
         inference/src/text/bpe_vocab.cpp
         inference/src/text/chunk_list.cpp
         inference/src/text/pretokenize.cpp
+        inference/src/text/pretokenizer.cpp
         inference/src/text/tokenizer.cpp
         inference/src/text/unicode.cpp
         inference/src/text/unicode_data.cpp

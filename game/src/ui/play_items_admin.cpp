@@ -37,8 +37,6 @@ using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
-/// One row's columns, bundled so the rectangle and its two action widgets can
-/// never trade places at the call site.
 struct items_row_boxes {
     engine::ui::rect thumb;
     engine::ui::rect name;
@@ -47,26 +45,10 @@ struct items_row_boxes {
     engine::ui::rect cross;
 };
 
-/// The widths a row reserves for its location column and its Edit button.
 struct items_row_widths {
     float location;
     float edit;
 };
-
-/// The fade opacity and the measured Add width the header row draws with.
-struct items_header_paint {
-    float opacity;
-    float add_width;
-};
-
-/// The measured Edit width and the fade opacity a row draws with.
-struct items_row_paint {
-    float edit_width;
-    float opacity;
-};
-
-/// The action a row reports back to the list.
-enum class items_row_action : std::uint8_t { None, Edit, Remove };
 
 constexpr float items_window_width = 880.0F;
 constexpr float items_window_height = 560.0F;
@@ -83,10 +65,6 @@ constexpr int items_action_font = 16;
 constexpr int items_location_font = 16;
 constexpr float items_location_share = 0.40F;
 
-/// The scene's display name, empty when the item points outside the map.
-/// @param room Read-only room state consulted for this frame.
-/// @param index Zero-based index into the surrounding list.
-/// @return Borrowed text, valid while `room` is.
 std::string_view scene_label(const play::room &room, std::int32_t index) {
     if (index < 0 ||
         static_cast<std::size_t>(index) >= room.map.scenes.size()) {
@@ -96,25 +74,15 @@ std::string_view scene_label(const play::room &room, std::int32_t index) {
     return room.map.scenes.at(static_cast<std::size_t>(index)).name;
 }
 
-/// The localized location of an item, resolving a scene index to its name.
-/// @param where Location to render.
-/// @param room Read-only room state consulted for this frame.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc when formatting allocates.
 std::string location_label(const item::location &where,
                            const play::room &room) {
     return item::location_text(where, scene_label(room, where.scene));
 }
+} // namespace
 
-/// The texture of one item's image, or `texture_none` until it is local.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param driver Room driver submitting actions on the caller's behalf.
-/// @param entry Item whose image is resolved.
-/// @return The uploaded texture, or `texture_none` while unavailable.
-/// @throws std::bad_alloc when loading the path allocates.
-engine::gpu::texture_id item_texture(core::game &game,
-                                     play::room_driver &driver,
-                                     const item::definition &entry) {
+engine::gpu::texture_id
+items_admin_helpers::item_texture(core::game &game, play::room_driver &driver,
+                                  const item::definition &entry) {
     if (!entry.has_image) {
         return engine::gpu::texture_none;
     }
@@ -178,18 +146,10 @@ items_row_boxes items_row_layout(const rect &row,
     };
 }
 
-/// Draws the item list's header: the newest outcome on the left and the Add
-/// button at the top right.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param state Item window state the call reads and updates.
-/// @param header Box the header row occupies.
-/// @param ready True when the action is enabled and acknowledged.
-/// @param paint Fade opacity and measured Add width for this frame.
-/// @return True when the Add button was pressed this frame.
-/// @throws std::bad_alloc when drawing or measuring allocates.
-bool draw_items_header(frame &frame, items_admin_state &state,
-                       const rect &header, bool ready,
-                       const items_header_paint &paint) {
+bool items_admin_helpers::draw_items_header(frame &frame,
+                                            items_admin_state &state,
+                                            const rect &header, bool ready,
+                                            const items_header_paint &paint) {
     const rect add_box{
         .x = header.right() - paint.add_width,
         .y = header.y,
@@ -219,24 +179,10 @@ bool draw_items_header(frame &frame, items_admin_state &state,
     return ready && add_pressed;
 }
 
-/// Draws one item row and reports the action the player took on it.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param driver Room driver submitting actions on the caller's behalf.
-/// @param room Room state providing scenes for the location labels.
-/// @param entry Item the row renders.
-/// @param index Zero-based index of the row in the list.
-/// @param box Row rectangle in logical pixels.
-/// @param ready True when the row may react to a press.
-/// @param paint Measured Edit width and fade opacity for this frame.
-/// @return The action the player took, if any.
-/// @throws std::bad_alloc when drawing or measuring allocates.
-items_row_action draw_items_row(core::game &game, frame &frame,
-                                play::room_driver &driver,
-                                const play::room &room,
-                                const item::definition &entry,
-                                std::size_t index, const rect &box, bool ready,
-                                const items_row_paint &paint) {
+items_row_action items_admin_helpers::draw_items_row(
+    core::game &game, frame &frame, play::room_driver &driver,
+    const play::room &room, const item::definition &entry, std::size_t index,
+    const rect &box, bool ready, const items_row_paint &paint) {
     const float location_width = std::max(1.0F, box.w * items_location_share);
     const float opacity = paint.opacity;
 
@@ -256,7 +202,7 @@ items_row_action draw_items_row(core::game &game, frame &frame,
         {
             .tint = theme::control,
             .border = theme::border,
-            .image = item_texture(game, driver, entry),
+            .image = items_admin_helpers::item_texture(game, driver, entry),
             .image_aspect = 0.0F,
             .fit = card_fit::Contain,
             .opacity = opacity,
@@ -322,7 +268,6 @@ items_row_action draw_items_row(core::game &game, frame &frame,
     return ready && edit_pressed ? items_row_action::Edit
                                  : items_row_action::None;
 }
-} // namespace
 
 std::string_view items_admin_helpers::image_file_name(std::string_view rel) {
     const std::size_t slash = rel.find_last_of("/\\");
@@ -395,8 +340,9 @@ void play_view::draw_items_window(core::game &game, frame &frame, bool open) {
         button_width(frame, engine::i18n::tr(key::commonAdd),
                      {.size = theme::body_size, .height = items_header_height});
 
-    if (draw_items_header(frame, items, header, ready,
-                          {.opacity = opacity, .add_width = add_width})) {
+    if (items_admin_helpers::draw_items_header(
+            frame, items, header, ready,
+            {.opacity = opacity, .add_width = add_width})) {
         items_admin_helpers::open_add(items, game);
     }
 
@@ -438,7 +384,7 @@ void play_view::draw_items_window(core::game &game, frame &frame, bool open) {
             .h = items_row_height,
         };
 
-        const items_row_action action = draw_items_row(
+        const items_row_action action = items_admin_helpers::draw_items_row(
             game, frame, *driver, *room, entry, index, row, ready,
             {.edit_width = edit_width, .opacity = opacity});
 

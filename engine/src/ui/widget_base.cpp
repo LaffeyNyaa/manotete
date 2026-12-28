@@ -13,8 +13,6 @@
 
 namespace manotete::engine::ui {
 namespace {
-/// How far the pointer must travel from where it went down before a press
-/// becomes a drag, so a plain click never extends a selection.
 constexpr float drag_threshold = 2.0F;
 } // namespace
 

@@ -16,7 +16,6 @@
 
 namespace manotete::apps {
 struct android_asset_extractor::impl {
-    /// The asset root plus the listed file name to extract.
     struct asset_name {
         std::string_view base;
         std::string_view name;
@@ -25,8 +24,6 @@ struct android_asset_extractor::impl {
     std::string base;
     std::string version;
 
-    /// @return True when the on-disk marker matches the requested version.
-    /// @throws std::bad_alloc when reading the marker allocates.
     [[nodiscard]] bool assets_current() const {
         std::string stored;
 
@@ -41,7 +38,6 @@ struct android_asset_extractor::impl {
         return stored == version;
     }
 
-    /// @throws std::exception when writing the marker fails.
     void write_asset_marker() const {
         manotete::engine::platform::file::file_io::write_text(
             manotete::engine::platform::file::join(
@@ -49,9 +45,6 @@ struct android_asset_extractor::impl {
             version);
     }
 
-    /// @param asset Asset root and relative name from the asset list.
-    /// @return False when a directory or file could not be created or copied.
-    /// @throws std::bad_alloc when building the paths allocates.
     [[nodiscard]] static bool extract_asset(const asset_name &asset) {
         const std::string source = manotete::engine::platform::file::join(
             {.directory = "assets", .name = asset.name});
@@ -83,9 +76,6 @@ struct android_asset_extractor::impl {
         }
     }
 
-    /// @param requested_version Build version stored in `assets.version`.
-    /// @throws std::exception when path construction, listing or marker write
-    ///         fails outside the caught read/extract paths.
     void extract(std::string_view requested_version) {
         const char *raw_base = SDL_GetBasePath();
 

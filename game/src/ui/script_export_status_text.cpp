@@ -1,4 +1,4 @@
-#include "manotete/game/ui/script_export_detail_text.h"
+#include "manotete/game/ui/script_export_status_text.h"
 
 #include <cstdint>
 #include <string>
@@ -11,14 +11,14 @@ namespace {
 namespace key = engine::i18n::key;
 } // namespace
 
-script_export_detail_text &script_export_detail_text::instance() {
-    static script_export_detail_text cache;
+script_export_status_text &script_export_status_text::instance() {
+    static script_export_status_text cache;
     return cache;
 }
 
 const std::string &
-script_export_detail_text::text(const video::export_job::settings &chosen) {
-    script_export_detail_text &cache = instance();
+script_export_status_text::text(const video::export_job::settings &chosen) {
+    script_export_status_text &cache = instance();
 
     std::uint64_t key =
         label_key_text(label_key_seed(), engine::i18n::locale::language());

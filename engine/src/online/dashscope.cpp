@@ -21,6 +21,7 @@
 #include "manotete/engine/core/term.h"
 #include "manotete/engine/online/base64.h"
 #include "manotete/engine/online/chat.h"
+#include "manotete/engine/online/dashscope_json_reader.h"
 #include "manotete/engine/online/fishaudio.h"
 #include "manotete/engine/online/http.h"
 #include "manotete/engine/online/pcm.h"
@@ -61,8 +62,6 @@ std::string resolve_api_key(const api_key_source &source) {
 }
 
 namespace {
-/// The provider's base address and the paths of its services, as views because
-/// a request only ever reads the pair it picked.
 constexpr std::string_view base_url = "https://maas.qianwenaiapi.com";
 
 constexpr std::string_view tts_path =
@@ -91,7 +90,6 @@ constexpr std::size_t voice_list_page_limit = 20;
 // utterance short.
 constexpr long tts_stall_timeout_seconds = 30;
 
-/// @throws nlohmann::json::exception on failure.
 std::string message_of(const nlohmann::json &body) {
     if (body.contains("message") && body.at("message").is_string()) {
         return body.at("message").get<std::string>();
@@ -125,9 +123,6 @@ std::string message_of(const nlohmann::json &body) {
     return {};
 }
 
-/// The service-reported failure text, absent when the body carries no error
-/// marker.
-/// @throws nlohmann::json::exception on failure.
 std::optional<std::string> service_failure(const nlohmann::json &body) {
     if (body.contains("code")) {
         return message_of(body);
@@ -157,31 +152,6 @@ bool supported_language_hint(const std::string &hint) {
                dashscope_tts_language_hints.end();
 }
 
-/// @throws nlohmann::json::exception on failure.
-void assign_string_field(const nlohmann::json &object, std::string_view key,
-                         std::string &out) {
-    // nlohmann's key lookups take std::string, not a view.
-    const std::string name{key};
-
-    if (object.contains(name) && object.at(name).is_string()) {
-        out = object.at(name).get<std::string>();
-    }
-}
-
-/// @throws nlohmann::json::exception on failure.
-dashscope_voice_entry voice_entry_of(const nlohmann::json &item) {
-    dashscope_voice_entry entry;
-
-    assign_string_field(item, "voice_id", entry.voice_id);
-
-    assign_string_field(item, "target_model", entry.target_model);
-
-    assign_string_field(item, "status", entry.status);
-
-    return entry;
-}
-
-/// @throws nlohmann::json::exception on failure.
 nlohmann::json translation_terms(const core::term *terms,
                                  std::size_t term_count) {
     nlohmann::json term_list = nlohmann::json::array();
@@ -197,7 +167,6 @@ nlohmann::json translation_terms(const core::term *terms,
     return term_list;
 }
 
-/// @throws nlohmann::json::exception on failure.
 nlohmann::json translation_request_body(const translation_call &call,
                                         const core::term *terms,
                                         std::size_t term_count) {
@@ -262,9 +231,6 @@ http_request dashscope_tts_request(const dashscope_speech &speech) {
 }
 
 struct dashscope_client::impl {
-    /// Accumulates the decoded PCM of one streamed TTS response across events,
-    /// so the per-event branch ladder lives outside the callback that drives
-    /// it.
     struct tts_relay {
         std::vector<std::int16_t> samples;
         std::string decoded;
@@ -278,10 +244,6 @@ struct dashscope_client::impl {
                                               std::uint32_t)> &on_chunk);
     };
 
-    /// Posts one voice-customization request and returns the parsed reply.
-    /// @throws std::runtime_error when the transfer fails or the service
-    /// rejects the request.
-    /// @throws nlohmann::json::exception or std::bad_alloc on failure.
     [[nodiscard]] nlohmann::json
     post_customization(const std::string &api_key, nlohmann::json input) const {
         nlohmann::json body;
@@ -492,7 +454,6 @@ bool dashscope_client::translate(const translation_call &call,
         const std::optional<nlohmann::json> response =
             response_json::exchange_translation(
                 impl_->http, {.base_url = base_url, .path = translation_path},
-                /// @throws nlohmann::json::exception on failure.
                 call.api_key, translation_request_body(call, terms, term_count),
                 cancelled, [](const nlohmann::json &parsed) {
                     return service_failure(parsed).has_value();
@@ -576,7 +537,9 @@ dashscope_client::voice_list(const std::string &api_key,
             std::ranges::copy(
                 voice_list | std::views::filter([](const nlohmann::json &item) {
                     return item.is_object();
-                }) | std::views::transform(voice_entry_of),
+                }) |
+                    std::views::transform(
+                        &dashscope_json_reader::voice_entry_of),
                 std::back_inserter(entries));
         }
 

@@ -117,9 +117,6 @@ data::script_line *script_editor_host::selected_line() const {
 } // namespace manotete::game::ui
 
 namespace manotete::game::ui::script_edit {
-/// The pointer may reach into the current script's snapshot, which stays put
-/// while its document does; callers read it within one frame, never across a
-/// scripts-vector edit.
 } // namespace manotete::game::ui::script_edit
 
 namespace manotete::game::ui {

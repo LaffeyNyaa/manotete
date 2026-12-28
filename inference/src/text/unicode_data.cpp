@@ -5,14 +5,11 @@
 #include "manotete/inference/text/tokenizer_state.h"
 
 namespace {
-/// One entry of the code point flag table: where a run starts and the flags it
-/// carries until the next entry.
 struct unicode_range {
     std::uint32_t first;
     std::uint16_t flags;
 };
 
-/// One entry of the case-fold table: the code point and what it folds to.
 struct unicode_pair {
     std::uint32_t first;
     std::uint32_t second;

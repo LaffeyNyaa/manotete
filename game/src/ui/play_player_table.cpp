@@ -19,7 +19,8 @@ namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
-std::string_view ping_text(std::uint32_t ping, std::string &buffer) {
+std::string_view play_player_table_helpers::ping_text(std::uint32_t ping,
+                                                      std::string &buffer) {
     buffer = engine::i18n::format(engine::i18n::key::pingValue,
                                   static_cast<int>(ping));
 

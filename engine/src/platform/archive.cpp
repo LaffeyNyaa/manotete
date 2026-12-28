@@ -19,9 +19,6 @@ constexpr std::array device_names = std::to_array<std::string_view>({
     "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
 });
 
-/// Windows resolves a device name whatever extension follows it, so the
-/// comparison stops at the first dot; a segment naming one would land on a
-/// device instead of a file under the archive root.
 bool reserved_device(std::string_view part) {
     const std::string_view base = part.substr(0, part.find('.'));
 

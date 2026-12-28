@@ -16,19 +16,11 @@ namespace manotete::game::net {
 namespace {
 using nlohmann::json;
 
-/// One string member read out of a tool call's JSON arguments; bundled so a
-/// swapped pair cannot compile.
 struct argument_member {
     std::string_view arguments;
     std::string_view key;
 };
 
-/// The string value of one JSON object member, or empty when the arguments
-/// are not an object holding a string there.
-/// @param argument Read-only argument_member borrowed for the call.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc or std::exception when allocating or when parsing
-///         fails.
 std::string string_argument(const argument_member &argument) {
     const json parsed =
         json::parse(std::string(argument.arguments), nullptr, false);

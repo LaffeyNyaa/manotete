@@ -88,12 +88,6 @@ void play_view::draw_voice_status(core::game &game, frame &frame) {
     screen_helpers::advance_fade(frame, state.voice_status());
 }
 
-/// Draws the voice status line just above the dialog box and the moderation
-/// notice over the upper third. The status line never swaps in place: the old
-/// text fades out completely before the new one fades in, so a change from
-/// `Translating` to `Synthesizing` reads as one line replacing another.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
 void play_view::draw_play_status(core::game &game, frame &frame) {
     play_view &state = *this;
     state.draw_voice_status(game, frame);

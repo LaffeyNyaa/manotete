@@ -10,6 +10,7 @@
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_context.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 struct session_load_owned::impl {
@@ -38,7 +39,7 @@ session_load_owned::owned_add(engine::core::const_byte_span hash,
         // under its new digest, or the upload request that arrives for the
         // new hash finds nothing here and the room waits forever.
         if (!hash_equals(std::as_bytes(std::span(owned.hash)), hash)) {
-            hash_store(hash, owned.hash);
+            wire_writer::store_hash(hash, owned.hash);
             owned.path.assign(path);
             ctx.owned_hash_rows.insert_or_assign(digest_key(hash), index);
         }
@@ -68,7 +69,7 @@ session_load_owned::owned_add(engine::core::const_byte_span hash,
     }
 
     owned_resource owned;
-    hash_store(hash, owned.hash);
+    wire_writer::store_hash(hash, owned.hash);
     owned.rel.assign(rel);
     owned.path.assign(path);
     owned.kind = static_cast<std::uint8_t>(kind);

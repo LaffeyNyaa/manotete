@@ -8,16 +8,18 @@
 #include <span>
 
 namespace manotete::inference::ops {
-namespace {
-struct rope_shape {
-    int n_head;
-    int seq;
-    int head_dim;
-};
+std::size_t rope_workspace_size(int head_dim) {
+    if (head_dim <= 0) {
+        return 0;
+    }
 
-int rope_apply(float *x, std::span<const std::int32_t *const> pos,
-               std::span<const int> sections, const rope_shape &shape,
-               float freq_base, arena &arena) {
+    return static_cast<std::size_t>(head_dim) * sizeof(float);
+}
+
+int rope_kernel::rope_apply(float *x, std::span<const std::int32_t *const> pos,
+                            std::span<const int> sections,
+                            const rope_shape &shape, float freq_base,
+                            arena &arena) {
     const int n_head = shape.n_head;
     const int seq = shape.seq;
     const int head_dim = shape.head_dim;
@@ -95,18 +97,9 @@ int rope_apply(float *x, std::span<const std::int32_t *const> pos,
 
     return 0;
 }
-} // namespace
 
-std::size_t rope_workspace_size(int head_dim) {
-    if (head_dim <= 0) {
-        return 0;
-    }
-
-    return static_cast<std::size_t>(head_dim) * sizeof(float);
-}
-
-int rope_1d(float *x, const std::int32_t *positions, int n_head, int seq,
-            int head_dim, float freq_base, arena &arena) {
+int rope_kernel::rope_1d(float *x, const std::int32_t *positions, int n_head,
+                         int seq, int head_dim, float freq_base, arena &arena) {
     if (x == nullptr || positions == nullptr || n_head <= 0 || seq <= 0 ||
         head_dim <= 0 || head_dim % 2 != 0 || freq_base <= 0.0F) {
         return -1;

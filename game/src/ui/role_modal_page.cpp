@@ -103,8 +103,6 @@ void role_modal_page::release_role_list_modal(core::game &game,
     role_modal_page::release_role_add_modal(state);
 }
 
-/// Opens the add-role dialog fresh on the first candidate.
-/// @param state Mutable state updated during the call.
 void role_modal_page::open_role_add(new_game_state &state) {
     state.role_add_open = true;
     state.role_add_index = 0;
@@ -113,13 +111,6 @@ void role_modal_page::open_role_add(new_game_state &state) {
     state.role_add_modal.sync(true);
 }
 
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param content Inner content rectangle, excluding panel padding.
-/// @param layout Precomputed boxes and metrics for this frame.
-/// @param index Zero-based index into the surrounding list.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::bad_alloc when allocating state or buffers.
 bool role_modal_page::draw_role_row(
     core::game &game, frame &frame, const rect &content,
     const role_modal_page::role_row_layout &layout, std::size_t index) {
@@ -209,11 +200,6 @@ bool role_modal_page::draw_role_row(
         "\xC3\x97", drop_style);
 }
 
-/// Applies the role list result: a removal wins over the footer buttons.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param ready True when the action is enabled and acknowledged.
-/// @param removed Borrowed std::optional<std::size_t> supplied by the caller.
-/// @param action Dialog action returned by the modal for the caller to apply.
 void role_modal_page::apply_role_modal_result(
     core::game &game, bool ready, std::optional<std::size_t> removed,
     dialog_action action) {
@@ -243,18 +229,6 @@ void role_modal_page::apply_role_modal_result(
     }
 }
 
-/// Draws the role list's column captions and the Add button that opens the
-/// add dialog, above the scrolling rows.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param state Mutable state updated during the call.
-/// @param content Inner content rectangle, excluding panel padding.
-/// @param header_top Scalar value in header top, in the units of the
-/// surrounding layout.
-/// @param name_width Scalar value in name width, in the units of the
-/// surrounding layout.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void role_modal_page::draw_role_list_header(frame &frame, core::game &game,
                                             new_game_state &state,
                                             const rect &content,

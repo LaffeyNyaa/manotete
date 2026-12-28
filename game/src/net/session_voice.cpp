@@ -70,10 +70,6 @@ session_voice::find_retained_voice(std::uint32_t utterance) const {
     return found != ctx.retained_voices.end() ? &*found : nullptr;
 }
 
-/// Sounds the history utterance the client picked and reports whether it
-/// started; a missing or unfinished retention entry cannot sound.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::bad_alloc when allocating, formatting or logging.
 [[nodiscard]] bool session_voice::start_history_clip() {
     [[maybe_unused]] auto &session_ = *impl_->session_;
     [[maybe_unused]] auto &ctx = session_.context();

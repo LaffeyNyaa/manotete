@@ -18,9 +18,6 @@
 
 namespace manotete::engine::platform::archive {
 namespace {
-/// Rejects malformed names before they reach the game's path handling; a real
-/// U+FFFD is three bytes and decodes to the same code point, so only the
-/// one-byte replacement marks a broken sequence.
 bool valid_utf8(std::string_view value) {
     std::size_t offset = 0;
 

@@ -43,24 +43,12 @@ constexpr float nav_height = 38.0F;
 constexpr float readout_indent = -3.0F;
 constexpr float bar_row_indent = -3.0F;
 
-/// The back button keeps a floor width so labels stay one row.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @return Computed value in the units of the surrounding layout.
 float back_button_width(const frame &frame) {
     return std::max(
         146.0F,
         button_width(frame, engine::i18n::tr(engine::i18n::key::commonBack)));
 }
 
-/// Which edit operations the selected row currently allows.
-/// @param index Zero-based index into the surrounding list.
-/// @param scene_row True to enable scene row; false to leave it off.
-/// @param count Number of entries or repetitions requested; zero produces
-/// none.
-///
-/// @param script Script document being edited or exported.
-/// @param scene Scene identifier selecting the displayed scene.
-/// @return True when the operation succeeded; false on refusal or failure.
 std::array<bool, 6> enabled_ops(std::size_t index, bool scene_row,
                                 std::size_t count,
                                 const data::script_document *script,

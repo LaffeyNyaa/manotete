@@ -25,25 +25,29 @@ namespace data = manotete::game::data;
 namespace net = manotete::game::net;
 namespace tests = manotete::tests;
 
-void settle(net::resource_store &store) {
-    tests::pump_until_idle([&store] { return store.checking(); },
-                           [&store] { store.pump(); },
-                           std::chrono::seconds(30));
+class resource_store_fixture {
+  public:
+    static void settle(net::resource_store &store) {
+        tests::test_wait::pump_until_idle([&store] { return store.checking(); },
+                                          [&store] { store.pump(); },
+                                          std::chrono::seconds(30));
 
-    REQUIRE_FALSE(store.checking());
-}
+        REQUIRE_FALSE(store.checking());
+    }
 
-bool deliver(net::resource_store &store, const int index,
-             const std::string &payload) {
-    bool done = false;
-    const auto sz = static_cast<std::uint32_t>(payload.size());
-    const std::vector<std::uint8_t> bytes(payload.begin(), payload.end());
+    static bool deliver(net::resource_store &store, int index,
+                        const std::string &payload) {
+        bool done = false;
+        const auto sz = static_cast<std::uint32_t>(payload.size());
+        const std::vector<std::uint8_t> bytes(payload.begin(), payload.end());
 
-    return store.receive_chunk(
-               index, {.chunk_index = 0, .chunk_count = 1, .total_size = sz}, 0,
-               std::as_bytes(std::span(bytes)), &done) &&
-           done;
-}
+        return store.receive_chunk(
+                   index,
+                   {.chunk_index = 0, .chunk_count = 1, .total_size = sz}, 0,
+                   std::as_bytes(std::span(bytes)), &done) &&
+               done;
+    }
+};
 } // namespace
 
 TEST_CASE("resource accounting, cache trust and index lookups",
@@ -103,12 +107,13 @@ TEST_CASE("resource accounting, cache trust and index lookups",
     const auto new_len = static_cast<std::uint32_t>(after.size());
     net::resource_store writer(temp.path(), &pool);
 
-    REQUIRE(deliver(writer,
-                    writer
-                        .add(std::as_bytes(std::span(old)), old_len,
-                             static_cast<net::resource_kind>(1), 0, rel)
-                        .value_or(-1),
-                    before));
+    REQUIRE(resource_store_fixture::deliver(
+        writer,
+        writer
+            .add(std::as_bytes(std::span(old)), old_len,
+                 static_cast<net::resource_kind>(1), 0, rel)
+            .value_or(-1),
+        before));
 
     net::resource_store reloaded(temp.path(), &pool);
 
@@ -118,7 +123,7 @@ TEST_CASE("resource accounting, cache trust and index lookups",
                  static_cast<net::resource_kind>(1), 0, rel)
             .value_or(-1));
 
-    settle(reloaded);
+    resource_store_fixture::settle(reloaded);
     REQUIRE(reloaded.at(cached)->available);
 
     const std::size_t changed = static_cast<std::size_t>(
@@ -127,12 +132,14 @@ TEST_CASE("resource accounting, cache trust and index lookups",
                  static_cast<net::resource_kind>(1), 0, rel)
             .value_or(-1));
 
-    settle(reloaded);
+    resource_store_fixture::settle(reloaded);
     REQUIRE_FALSE(reloaded.at(changed)->available);
 
-    REQUIRE_FALSE(deliver(reloaded, static_cast<int>(changed), before));
+    REQUIRE_FALSE(resource_store_fixture::deliver(
+        reloaded, static_cast<int>(changed), before));
 
-    REQUIRE(deliver(reloaded, static_cast<int>(changed), after));
+    REQUIRE(resource_store_fixture::deliver(reloaded, static_cast<int>(changed),
+                                            after));
 
     REQUIRE(reloaded.cache_file(std::as_bytes(std::span(fresh)),
                                 "characters/a/voice.ogg") ==

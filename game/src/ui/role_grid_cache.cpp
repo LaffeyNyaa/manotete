@@ -16,7 +16,6 @@
 
 namespace manotete::game::ui {
 namespace {
-/// @param role Role whose colour and permissions are resolved.
 engine::ui::color role_tint(const net::playable_role &role) {
     return {
         .r = role.color.at(0),
@@ -26,11 +25,6 @@ engine::ui::color role_tint(const net::playable_role &role) {
     };
 }
 
-/// The role POD carries no equality of its own and its header is outside this
-/// task, so the cache's change test is spelled out here.
-/// @param left Left edge in logical pixels.
-/// @param right Right edge in logical pixels.
-/// @return True when same role holds; false otherwise.
 bool same_role(const net::playable_role &left,
                const net::playable_role &right) {
     return left.id == right.id && left.name == right.name &&

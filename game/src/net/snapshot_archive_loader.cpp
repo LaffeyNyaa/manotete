@@ -133,28 +133,31 @@ bool snapshot_archive_exceeds_bounds(const std::string &path) {
     return false;
 }
 
-script_error
-take_snapshot_manifest(const engine::platform::archive::entry &entry,
-                       bool &has_manifest, std::vector<std::uint8_t> &manifest,
-                       std::uint64_t &total_bytes) {
-    if (has_manifest) {
-        return script_error::SnapshotInvalid;
+class snapshot_manifest_reader {
+  public:
+    static script_error take(const engine::platform::archive::entry &entry,
+                             bool &has_manifest,
+                             std::vector<std::uint8_t> &manifest,
+                             std::uint64_t &total_bytes) {
+        if (has_manifest) {
+            return script_error::SnapshotInvalid;
+        }
+
+        if (entry.bytes.size() > snapshot_manifest_bytes) {
+            return script_error::SnapshotTooLarge;
+        }
+
+        total_bytes += entry.bytes.size();
+
+        if (total_bytes > snapshot_max_total_bytes) {
+            return script_error::SnapshotTooLarge;
+        }
+
+        has_manifest = true;
+        manifest = entry.bytes;
+        return script_error::None;
     }
-
-    if (entry.bytes.size() > snapshot_manifest_bytes) {
-        return script_error::SnapshotTooLarge;
-    }
-
-    total_bytes += entry.bytes.size();
-
-    if (total_bytes > snapshot_max_total_bytes) {
-        return script_error::SnapshotTooLarge;
-    }
-
-    has_manifest = true;
-    manifest = entry.bytes;
-    return script_error::None;
-}
+};
 } // namespace
 
 bool snapshot_archive_loader::manifest_id(
@@ -259,8 +262,8 @@ script_error snapshot_archive_loader::scan(const script_snapshot_job &job,
         script_error reason = script_error::SnapshotInvalid;
 
         if (entry.name == snapshot_manifest_name) {
-            reason = take_snapshot_manifest(entry, has_manifest, manifest,
-                                            total_bytes);
+            reason = snapshot_manifest_reader::take(entry, has_manifest,
+                                                    manifest, total_bytes);
         } else {
             reason = take_data(entry, seen, scan.data_files, total_bytes);
         }

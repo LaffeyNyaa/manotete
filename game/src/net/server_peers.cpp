@@ -3,10 +3,7 @@
 namespace manotete::game::net {
 struct server_peers::impl {
     std::vector<server_peer> peers;
-
-    /// The last time the log reported why a peer is still held outside.
     std::uint64_t accept_log_ticks = 0;
-
     std::uint64_t ping_ticks = 0;
 };
 

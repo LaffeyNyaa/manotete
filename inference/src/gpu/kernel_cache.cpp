@@ -17,14 +17,11 @@
 
 namespace manotete::inference::gpu {
 namespace {
-/// Name of the metadata file inside the cache directory; the view carries the
-/// length along, so the join never measures the name again.
 constexpr std::string_view meta_name = "kernels.meta";
 
 constexpr std::uint32_t blob_magic = 0x4d414e4fU;
 constexpr std::uint32_t blob_version = 1U;
 
-/// Every header field is stored little-endian, independent of the host.
 constexpr std::size_t blob_header_size = 16;
 
 std::array<std::uint8_t, blob_header_size>

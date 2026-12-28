@@ -41,20 +41,14 @@ constexpr float bots_window_width = 720.0F;
 constexpr float bots_window_height = 520.0F;
 constexpr float bots_list_width = 236.0F;
 
-/// Least width a conversation pane needs before its wrapped lines still read
-/// beside the roster; under it the window stacks its regions.
 constexpr float bots_conversation_width = 220.0F;
 
 constexpr float bots_split_width =
     bots_list_width + bots_pane_gap + bots_conversation_width;
 
-/// Four rows of the roster: enough to pick from when the window stacks, while
-/// the conversation keeps the rest of the body.
 constexpr float bots_stacked_list_height =
     (4.0F * (engine::ui::row_height + bots_row_gap)) - bots_row_gap;
 
-/// The gap between the list frame and the row of Add and Kick buttons under
-/// it, so the buttons read as their own row instead of hugging the frame.
 constexpr float bots_list_actions_gap = 12.0F;
 
 constexpr int bots_status_size = 14;
@@ -169,18 +163,6 @@ void play_view::draw_bots_list(frame &frame, net::session &session_data,
     }
 }
 
-/// The Add and Kick row under the list; Add opens a window that starts from a
-/// clean answer, and Kick asks the room through the driver.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param session_data Session state being initialized or restored.
-/// @param list_box Bounding rectangle of the scrolling list.
-/// @param buttons_y Scalar value in buttons y, in the units of the surrounding
-/// layout.
-/// @param ready True when the action is enabled and acknowledged.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @param bot Bot player state and its configured behaviour.
-/// @throws std::bad_alloc when allocating state or buffers.
 void play_view::draw_bots_buttons(core::game &game, frame &frame,
                                   net::session &session_data,
                                   const rect &list_box, float buttons_y,
@@ -227,14 +209,6 @@ void play_view::draw_bots_buttons(core::game &game, frame &frame,
     }
 }
 
-/// The Close button and the context statistics beside it, so the footer of both
-/// the conversation and the role list reads the same way.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param bot Bot player state and its configured behaviour.
-/// @param footer Footer rectangle or button identifiers of the dialog.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @param ready True when the action is enabled and acknowledged.
-/// @throws std::bad_alloc when allocating state or buffers.
 void play_view::draw_bots_footer(frame &frame, const net::bot_info *bot,
                                  const rect &footer, float opacity,
                                  bool ready) {
@@ -278,10 +252,7 @@ void play_view::draw_bots_footer(frame &frame, const net::bot_info *bot,
         stats_style);
 }
 
-/// Where the roster, its buttons and the conversation sit inside the window's
-/// body: side by side while the body is wide enough for both columns to read,
-/// stacked once it is not.
-/// @param body Inner body rectangle in logical pixels.
+namespace {
 bots_body_boxes bots_boxes_for(const rect &body) {
     bots_body_boxes boxes;
 
@@ -330,6 +301,7 @@ bots_body_boxes bots_boxes_for(const rect &body) {
 
     return boxes;
 }
+} // namespace
 
 void play_view::draw_bots_window(core::game &game, frame &frame, bool open) {
     play_view &state = *this;

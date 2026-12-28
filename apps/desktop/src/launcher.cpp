@@ -23,7 +23,6 @@
 
 namespace manotete::apps {
 namespace {
-/// A room tick every 10 ms keeps the server responsive without spinning.
 constexpr std::uint64_t headless_tick_ms = 10;
 
 // One frame may spend only this long packing baked glyphs so the progress bar
@@ -48,19 +47,12 @@ struct launcher::impl {
 
     explicit impl(console_host &host) : console(&host) {}
 
-    /// @param package Path of the package to import.
-    /// @return Completed or Failed.
-    /// @throws std::bad_alloc or std::runtime_error when importing allocates.
     [[nodiscard]] static int run_import(const std::string &package) {
         return manotete::game::core::headless_ops::headless_import(package)
                    ? static_cast<int>(exit_code::Completed)
                    : static_cast<int>(exit_code::Failed);
     }
 
-    /// @param map_query Map query the headless server should open.
-    /// @return Completed, Failed or Interrupted.
-    /// @throws std::bad_alloc or std::runtime_error when opening the server
-    ///         allocates.
     [[nodiscard]] int run_map(std::string_view map_query) const {
         manotete::game::core::headless_server server;
 
@@ -86,10 +78,6 @@ struct launcher::impl {
                                : static_cast<int>(exit_code::Completed);
     }
 
-    /// @param args Parsed launch request selecting the headless mode.
-    /// @return One of `exit_code`.
-    /// @throws std::bad_alloc or std::runtime_error when the headless server
-    ///         allocates its state.
     [[nodiscard]] int run_headless(const command_line &args) const {
         if (!SDL_Init(SDL_INIT_EVENTS)) {
             manotete::engine::core::log_error(
@@ -107,10 +95,6 @@ struct launcher::impl {
         return result;
     }
 
-    /// @param gpu Renderer reporting shader warm-up progress.
-    /// @param shader_phase True from the start of the shader warm-up.
-    /// @param font_fraction Fraction of baked glyphs, 0 to 1.
-    /// @return Combined progress along the shared splash bar.
     [[nodiscard]] static float
     loading_progress(manotete::engine::gpu::renderer &gpu, bool shader_phase,
                      float font_fraction) {
@@ -134,11 +118,6 @@ struct launcher::impl {
                ((1.0F - shader_progress_share) * font_fraction);
     }
 
-    /// The label the shared bar carries this frame; the migration owns it for
-    /// its short hold before the shader and font stages take the axis over.
-    /// @param migrating True while the migration label is held.
-    /// @param shaders_pending True while shader warm-up is unfinished.
-    /// @return Splash stage to display.
     [[nodiscard]] static manotete::engine::ui::splash_phase
     splash_stage(bool migrating, bool shaders_pending) {
         if (migrating) {
@@ -149,15 +128,6 @@ struct launcher::impl {
                                : manotete::engine::ui::splash_phase::Fonts;
     }
 
-    /// The one fraction both stages share. The migrate slice sits at the front
-    /// of the axis, so the bar starts at its share and never moves backwards;
-    /// while the hold runs it reports the share as done, or the whole when no
-    /// other stage has work left.
-    /// @param migrated True when this launch performed a migration.
-    /// @param migrating True while the migration label is held.
-    /// @param rest_pending True while shaders or glyphs still need work.
-    /// @param base Fraction of the non-migration stages.
-    /// @return Fraction to report on the shared bar.
     [[nodiscard]] static float combined_progress(bool migrated, bool migrating,
                                                  bool rest_pending,
                                                  float base) {
@@ -173,11 +143,6 @@ struct launcher::impl {
                ((1.0F - migrate_progress_share) * base);
     }
 
-    /// @param app Platform window driving the splash.
-    /// @param gpu Renderer whose shader cache is warming up.
-    /// @param ui Context that draws the splash and bakes glyphs.
-    /// @return False when the window closed meanwhile.
-    /// @throws std::bad_alloc when splash text buffers allocate.
     [[nodiscard]] static bool
     run_loading_splash(manotete::engine::platform::app &app,
                        manotete::engine::gpu::renderer &gpu,
@@ -260,10 +225,6 @@ struct launcher::impl {
         return true;
     }
 
-    /// @param args Parsed launch request.
-    /// @return Zero.
-    /// @throws std::bad_alloc or std::runtime_error when the window, renderer
-    ///         or UI context cannot be created.
     [[nodiscard]] int run_windowed(const command_line &args) const {
         manotete::engine::platform::app::config app_config;
 

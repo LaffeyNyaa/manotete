@@ -5,8 +5,8 @@
 #include "manotete/game/net/moderation.h"
 
 namespace {
+using manotete::game::net::moderation;
 using manotete::game::net::moderation_category;
-using manotete::game::net::review_chat;
 } // namespace
 
 TEST_CASE("moderation separates ordinary chat from blocked content",
@@ -20,7 +20,7 @@ TEST_CASE("moderation separates ordinary chat from blocked content",
                  "I live in Scunthorpe.",
                  "The file is example.txt",
              }) {
-            REQUIRE_FALSE(review_chat(text).blocked);
+            REQUIRE_FALSE(moderation::review_chat(text).blocked);
         }
     }
 
@@ -38,10 +38,10 @@ TEST_CASE("moderation separates ordinary chat from blocked content",
                  "操你媽",
                  "強姦",
              }) {
-            REQUIRE(review_chat(text).blocked);
+            REQUIRE(moderation::review_chat(text).blocked);
         }
 
-        REQUIRE(review_chat("fuck").category ==
+        REQUIRE(moderation::review_chat("fuck").category ==
                 moderation_category::ProhibitedWord);
     }
 
@@ -56,13 +56,13 @@ TEST_CASE("moderation separates ordinary chat from blocked content",
                  "扫码领取福利",
                  "onlyfans",
              }) {
-            REQUIRE(review_chat(text).blocked);
+            REQUIRE(moderation::review_chat(text).blocked);
         }
 
-        REQUIRE(review_chat("see https://example.com for details").category ==
-                moderation_category::Link);
+        REQUIRE(moderation::review_chat("see https://example.com for details")
+                    .category == moderation_category::Link);
 
-        REQUIRE(review_chat("加微信 abc123").category ==
+        REQUIRE(moderation::review_chat("加微信 abc123").category ==
                 moderation_category::Advertisement);
     }
 }

@@ -19,19 +19,10 @@ float centre_x(const link_card &card) { return card.x + (card.width * 0.5F); }
 
 float bottom(const link_card &card) { return card.y + card.height; }
 
-/// Negative when the two cards overlap vertically, i.e. share a row.
-/// @param a Read-only link_card borrowed for the call.
-/// @param b Read-only link_card borrowed for the call.
-/// @return Computed value in the units of the surrounding layout.
 float vertical_gap(const link_card &a, const link_card &b) {
     return std::abs(centre_y(a) - centre_y(b)) - ((a.height + b.height) * 0.5F);
 }
 
-/// A same-row link passes under the cards drawn over it, so it stays straight
-/// instead of bending around a card that will hide that part of the line.
-/// @param from Starting position or state of the transition.
-/// @param to Ending position or state of the transition.
-/// @return True when same row link holds; false otherwise.
 bool same_row_link(const link_card &from, const link_card &to) {
     return vertical_gap(from, to) < 0.0F;
 }
@@ -59,11 +50,6 @@ link_route trunk_route(const link_card &upper, const link_card &lower,
     };
 }
 
-/// Orders two rows from the upper one to the lower one.
-/// @param rows Union-find nodes of the rows being merged.
-/// @param first Count or index used by first.
-/// @param second Count or index used by second.
-/// @return The pair, upper row first.
 link_row_routing::row_pair
 oriented_pair(const std::vector<link_row_routing::row_state> &rows, int first,
               int second) {
@@ -295,12 +281,6 @@ void link_row_routing::collect_pair_stats(
     }
 }
 
-/// Routes a request whose cards live on different rows.
-/// @param cards Laid-out link cards whose boxes are considered.
-/// @param request Read-only link_request borrowed for the call.
-/// @param layout Precomputed boxes and metrics for this frame.
-/// @param stats Borrowed pair_stats supplied by the caller.
-/// @throws std::bad_alloc when allocating state or buffers.
 link_route
 link_row_routing::cross_row_route(const std::vector<link_card> &cards,
                                   const link_request &request,
@@ -349,11 +329,6 @@ link_row_routing::cross_row_route(const std::vector<link_card> &cards,
     return route;
 }
 
-/// Routes every requested link, bending the ones that would cross a card.
-/// @param cards Laid-out link cards whose boxes are considered.
-/// @param requests The requested links to route.
-/// @return One route per routable request, in request order.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<link_route>
 link_row_routing::route_all(const std::vector<link_card> &cards,
                             const std::vector<link_request> &requests) {

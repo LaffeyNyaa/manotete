@@ -3,9 +3,6 @@
 
 #include <cstdint>
 #include <string_view>
-#include <vector>
-
-#include "manotete/inference/text/text_window.h"
 
 namespace manotete::inference::text {
 inline constexpr std::uint32_t unicode_flag_undefined = 0x0001U;
@@ -23,17 +20,21 @@ enum class pre : std::uint8_t { Qwen2 = 0, HunyuanDense = 1 };
 std::uint16_t unicode_cpt_flags(std::uint32_t cpt);
 std::uint32_t unicode_tolower(std::uint32_t cpt);
 
-/// Decodes the unit at *offset inside the bounded window; the view carries
-/// the end, so a truncated tail can never be read past.
-bool unicode_cpt_from_utf8(std::string_view text, std::uint64_t *offset,
-                           std::uint32_t *out);
-
-std::uint64_t unicode_cpt_to_utf8(std::uint32_t cpt, char *out);
-bool unicode_cpt_to_byte(std::uint32_t cpt, std::uint8_t *out);
 std::uint32_t unicode_byte_to_cpt(std::uint8_t byte);
 
-std::vector<text_window> pretokenize(pre mode, std::string_view text,
-                                     const text_window &word);
+/// Stateless UTF-8 and byte-pair codec shared by the tokenizer's encoder and
+/// decoder.
+class unicode_codec {
+  public:
+    /// Decodes the unit at *offset inside the bounded window; the view carries
+    /// the end, so a truncated tail can never be read past.
+    static bool cpt_from_utf8(std::string_view text, std::uint64_t *offset,
+                              std::uint32_t *out);
+
+    static std::uint64_t cpt_to_utf8(std::uint32_t cpt, char *out);
+
+    static bool cpt_to_byte(std::uint32_t cpt, std::uint8_t *out);
+};
 } // namespace manotete::inference::text
 
 #endif // MANOTETE_INFERENCE_TEXT_TOKENIZER_STATE_H

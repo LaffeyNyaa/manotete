@@ -21,10 +21,6 @@
 
 namespace manotete::game::ui {
 namespace {
-void post_completion(online_config_fields::voice_completion completion) {
-    voice_completion_queue::instance().post(std::move(completion));
-}
-
 void run_voice_job(const voice_job_runner::voice_call &call) {
     online_config_fields::voice_completion completion;
 
@@ -62,7 +58,7 @@ void run_voice_job(const voice_job_runner::voice_call &call) {
         completion.ok = false;
     }
 
-    post_completion(std::move(completion));
+    voice_completion_queue::instance().post(std::move(completion));
 }
 } // namespace
 

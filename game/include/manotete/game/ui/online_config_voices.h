@@ -22,9 +22,6 @@ struct voice_completion {
     bool ok = false;
     std::vector<std::string> voice_ids;
 };
-
-/// Collects the finished operations queued by `screen`.
-std::vector<voice_completion> take_completions(std::string_view screen);
 } // namespace manotete::game::ui::online_config_fields
 
 #endif // MANOTETE_GAME_UI_ONLINE_CONFIG_VOICES_H

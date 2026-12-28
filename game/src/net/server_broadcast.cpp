@@ -14,6 +14,7 @@
 #include "manotete/game/net/moderation.h"
 #include "manotete/game/net/protocol_wire.h"
 #include "manotete/game/net/server.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 void server_state::handle_broadcast(server_peer &peer,
@@ -28,7 +29,7 @@ void server_state::handle_broadcast(server_peer &peer,
         return;
     }
 
-    const moderation_result review = review_chat(text);
+    const moderation_result review = moderation::review_chat(text);
 
     if (review.blocked) {
         message_chat_rejected rejected{};
@@ -42,7 +43,7 @@ void server_state::handle_broadcast(server_peer &peer,
     }
 
     message_broadcast message{};
-    wire_copy(message.text, text);
+    wire_writer{message.text}.copy(text);
     broadcast(msg::Broadcast, &message, sizeof(message), true);
 
     // A broadcast is a room-wide utterance: it ignores every scene's existing

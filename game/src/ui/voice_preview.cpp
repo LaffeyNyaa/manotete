@@ -11,8 +11,6 @@
 
 namespace manotete::game::ui {
 struct voice_preview::impl {
-    /// One decode in flight; the worker keeps its own reference, so stopping
-    /// the preview never frees a job that is still writing its clip.
     struct preview_decode {
         engine::media::clip clip;
         bool ok = false;

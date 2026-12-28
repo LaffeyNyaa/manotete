@@ -13,7 +13,6 @@ constexpr std::size_t resample_chunk_frames = 4096;
 } // namespace
 
 struct resampler_state::impl {
-    /// @throws std::bad_alloc when speex cannot allocate its state.
     explicit impl(const resample_request &request)
         : channels(request.channels) {
         int error = RESAMPLER_ERR_SUCCESS;

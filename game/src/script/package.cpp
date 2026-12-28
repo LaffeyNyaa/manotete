@@ -25,7 +25,12 @@ namespace {
 namespace fs = std::filesystem;
 using engine::platform::file::file_io;
 
-bool ensure_parent(const std::string &file_path) {
+class package_path_writer {
+  public:
+    static bool ensure_parent(const std::string &file_path);
+};
+
+bool package_path_writer::ensure_parent(const std::string &file_path) {
     std::error_code error;
 
     fs::create_directories(file_io::native_path(file_path).parent_path(),
@@ -41,10 +46,6 @@ package_result fail(std::string_view key) {
     return result;
 }
 
-/// Fills the single `{}` of a localized message with an entity name.
-/// @param key Borrowed lookup or localization key; caller keeps ownership.
-/// @param name Borrowed display or entity name; caller keeps ownership.
-/// @throws std::bad_alloc when allocating state or buffers.
 package_result fail_named(std::string_view key, const std::string &name) {
     package_result result;
     result.error = engine::i18n::format(key, name.c_str());
@@ -53,7 +54,7 @@ package_result fail_named(std::string_view key, const std::string &name) {
 
 bool write_bytes(const std::string &path,
                  const std::vector<std::uint8_t> &bytes) {
-    if (!ensure_parent(path)) {
+    if (!package_path_writer::ensure_parent(path)) {
         return false;
     }
 

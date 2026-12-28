@@ -33,14 +33,11 @@
 
 namespace manotete::engine::gpu {
 namespace {
-/// Marks the cached shaders as belonging to this backend; a view because the
-/// fingerprint hashes it without copying.
 constexpr std::string_view shader_cache_format = "manoteted3d11";
 
 constexpr std::array<float, 4> clear_color = {0.086F, 0.071F, 0.122F, 1.0F};
 constexpr int max_capture_dimension = 8192;
 
-/// Copies a wide adapter name into a UTF-8 string the logger can print.
 std::string narrow_wide(const wchar_t *wide) {
     const int needed =
         WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr);

@@ -15,6 +15,7 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
+#include "manotete/game/editor/editor_message_writer.h"
 #include "manotete/game/ui/character_edit_form.h"
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/screen.h"
@@ -93,8 +94,8 @@ void ui::editor_host::draw_color_channels(frame &frame, character_state &view,
                 const std::string_view invalid =
                     engine::i18n::tr(engine::i18n::key::characterColorInvalid);
 
-                editor::set_message(game.character_editor().message.data(),
-                                    invalid);
+                editor::editor_message_writer{game.character_editor().message}
+                    .set(invalid);
             } else {
                 const std::string_view color_error =
                     engine::i18n::tr(engine::i18n::key::characterColorInvalid);

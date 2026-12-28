@@ -5,7 +5,6 @@
 
 namespace manotete::game::net {
 namespace {
-/// The window every bot trigger delay falls in.
 constexpr std::uint64_t trigger_jitter_min_ms = 1000;
 
 constexpr std::uint64_t trigger_jitter_max_ms = 3000;

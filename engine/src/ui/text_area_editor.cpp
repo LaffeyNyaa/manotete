@@ -249,9 +249,6 @@ struct text_area_editor::impl {
         fields->release_pointer_edit(session->id, state);
     }
 
-    /// A text area keeps its scrollbar drag on a separate widget id: the area's
-    /// own `dragging` means "caret selection drag", so the thumb must not share
-    /// that flag or dragging the bar would rewrite the selection.
     static widget_id bar_id(widget_id id) { return (id * 31U) + 7U; }
 
     void

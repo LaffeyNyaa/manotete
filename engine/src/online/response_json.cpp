@@ -5,7 +5,6 @@
 
 namespace manotete::engine::online::response_json {
 namespace {
-/// @throws nlohmann::json::exception on failure.
 std::optional<std::string> choice_content(const nlohmann::json &choices) {
     if (!choices.is_array() || choices.empty()) {
         return std::nullopt;
@@ -27,9 +26,6 @@ std::optional<std::string> choice_content(const nlohmann::json &choices) {
     return reply.at("content").get<std::string>();
 }
 
-/// The choice list either at the top level or inside DashScope's `output`
-/// wrapper.
-/// @throws nlohmann::json::exception on failure.
 const nlohmann::json *first_choices(const nlohmann::json &body) {
     if (body.contains("choices") && body.at("choices").is_array()) {
         return &body.at("choices");
@@ -46,9 +42,6 @@ const nlohmann::json *first_choices(const nlohmann::json &body) {
     return nullptr;
 }
 
-/// Builds the translation POST with the shared total timeout, since a
-/// translation delivers no bytes until the whole reply is generated.
-/// @throws nlohmann::json::exception or std::bad_alloc on failure.
 http_request translation_request(const provider_target &target,
                                  const std::string &api_key,
                                  const nlohmann::json &body) {

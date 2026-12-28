@@ -8,8 +8,6 @@
 #include "manotete/game/ui/map_links.h"
 
 namespace {
-/// Where a fixture card sits on the map canvas. Bundled so two coordinates
-/// cannot trade places at a call.
 struct card_place {
     float x = 0.0F;
     float y = 0.0F;

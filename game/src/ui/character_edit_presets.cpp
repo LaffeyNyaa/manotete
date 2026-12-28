@@ -14,6 +14,7 @@
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
 #include "manotete/game/editor/editor.h"
+#include "manotete/game/editor/editor_message_writer.h"
 #include "manotete/game/ui/character_edit_presets_commit.h"
 #include "manotete/game/ui/character_edit_presets_modal_helpers.h"
 #include "manotete/game/ui/character_edit_presets_shared.h"
@@ -32,8 +33,8 @@ void ui::editor_host::set_presets_message(std::string_view key) const {
     core::game &game = owner();
     const std::string_view message = engine::i18n::tr(key);
 
-    editor::set_message(game.character_editor().presets_message.data(),
-                        message);
+    editor::editor_message_writer{game.character_editor().presets_message}.set(
+        message);
 }
 
 void character_edit_presets_modal_helpers::reset_preset_editors(frame &frame) {

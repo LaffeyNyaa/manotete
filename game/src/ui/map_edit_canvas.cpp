@@ -32,10 +32,6 @@ using engine::ui::text_align;
 using engine::ui::widget_key;
 using engine::ui::widget_state;
 
-/// Folds the storey of every scene, so the sorted storey list is rebuilt only
-/// when a scene moves to another floor.
-/// @param map_data Mutable map entity whose fields and files are updated.
-/// @return Computed count or index.
 std::uint64_t floor_source_hash(const data::map &map_data) {
     std::uint64_t hash = engine::core::fnv1a(map_data.id);
 
@@ -49,9 +45,6 @@ std::uint64_t floor_source_hash(const data::map &map_data) {
     return hash;
 }
 
-/// The opacity a scene card fades to: ghosts stay dim, off-storey cards hide.
-/// @param place Scene card whose opacity and box are derived.
-/// @return Computed value in the units of the surrounding layout.
 float card_target_alpha(const link_card &place) {
     if (place.ghost) {
         return 0.4F;

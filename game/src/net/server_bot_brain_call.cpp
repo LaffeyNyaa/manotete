@@ -23,8 +23,6 @@
 #include "manotete/game/net/server_bots_context.h"
 
 namespace manotete::game::net {
-/// The base heartbeat between two model calls of one bot; a heard utterance
-/// can pull the next call earlier through `next_call_ticks`.
 constexpr std::uint64_t bot_call_interval_ms = 10000;
 
 std::vector<std::string>
@@ -175,16 +173,6 @@ std::vector<std::string> bot_preset_names(const server_bot &bot) {
     return names;
 }
 
-/// Submits one model call to the room's worker pool. The job holds the
-/// conversation, the tools and the options by move plus shared pointers to the
-/// client and the completion slot, so the worker never touches the bot's own
-/// state, a torn-down room cannot strand the write, and no copy of the
-/// transcript outlives the call. A compression call carries no tools: a
-/// summarizer that answered with a tool call would drop its summary.
-/// @param bot Bot player state and its configured behaviour.
-/// @param compression True to enable compression; false to leave it off.
-/// @param now Current timestamp or tick used as the baseline.
-/// @throws std::bad_alloc when allocating state or buffers.
 void server_state::bot_start_call(server_bot &bot, bool compression,
                                   std::uint64_t now) {
     if (bot_tasks() == nullptr || bot.chat == nullptr) {

@@ -12,6 +12,7 @@
 #include "manotete/engine/ui/widget_common.h"
 #include "manotete/engine/ui/widgets.h"
 #include "manotete/game/about/document.h"
+#include "manotete/game/about/embedded_documents.h"
 #include "manotete/game/ui/about.h"
 #include "manotete/game/ui/list_row.h"
 #include "manotete/game/ui/screen.h"
@@ -41,14 +42,10 @@ constexpr float document_rule_gap = 10.0F;
 constexpr float document_rule_width = 1.0F;
 constexpr float document_spdx_gap = 16.0F;
 
-/// Upper bound on the share of the title row the license identifier may take,
-/// so a long expression can never push the component name off the pane.
 constexpr float document_spdx_share = 0.55F;
 
 constexpr float body_line_gap = 3.0F;
 
-/// 1.45 times the body size, which keeps license prose readable without letting
-/// a single document grow to a screen and a half.
 constexpr float body_line_height = 27.5F;
 
 constexpr int row_font = 18;
@@ -57,8 +54,6 @@ constexpr int document_title_font = 22;
 constexpr int document_spdx_font = 16;
 constexpr int version_font = 16;
 
-/// Upper bound on the rows the About page can carry, so the row order and the
-/// table itself always agree on their size.
 constexpr std::size_t license_row_capacity = 24;
 
 struct license_row {
@@ -68,20 +63,11 @@ struct license_row {
     bool markdown = false;
 };
 
-/// The rows this build actually carries: platform filtering leaves the license
-/// text of a component that ships nowhere out of the binary, and its row
-/// disappears with it. Positions index into the license table.
 struct license_row_order {
     std::array<std::size_t, license_row_capacity> index{};
     std::size_t count = 0;
 };
 
-/// One row per document the page shows — the game itself, the source offer,
-/// then every component that ships inside the build — each pointing at its own
-/// upstream file rather than sharing texts by identifier. A `markdown` row is
-/// this project's own prose, folded only while it is drawn. Build-time tools
-/// never reach the player's binary, so they live in THIRD_PARTY_NOTICES.md
-/// alone.
 constexpr std::array<license_row, license_row_capacity> license_rows = {
     {
         {
@@ -222,15 +208,6 @@ float about_page::measured_document(frame &frame, about_state &state,
     return state.document_text_height;
 }
 
-/// The selected row glides into a tinted face and a stronger stroke so the
-/// current document is obvious at a glance without ever switching hard.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param id Widget identifier carrying pressed state across frames.
-/// @param box Rectangle the widget occupies in logical pixels.
-/// @param label Display label drawn for the control.
-/// @param selected True when the row or option currently has selection.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 bool about_page::draw_row(frame &frame, widget_id id, const rect &box,
                           std::string_view label, bool selected) {
     const row_paint paint =
@@ -252,11 +229,6 @@ bool about_page::draw_row(frame &frame, widget_id id, const rect &box,
     return paint.pressed;
 }
 
-/// Selecting another document returns it to the top; the scroll offset lives
-/// in the widget state, so clearing it there is what actually moves the
-/// text.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param state Mutable state updated during the call.
 void about_page::reset_text_scroll(frame &frame, about_state &state) {
     frame.scrolling().scroll_reset(widget_key("about-text"));
     state.text_scroll = 0.0F;
@@ -280,12 +252,6 @@ void about_page::draw_version(frame &frame, const rect &box,
         style);
 }
 
-/// Routes the transition between documents: the pane fades out first, the
-/// document is swapped only while it is invisible, and the new one fades back
-/// in. A row picked during the fade only moves the target, so the pane always
-/// ends on the latest choice instead of restarting for each click. Selection is
-/// in visible-row order, so the bound tracks the rows this build carries.
-/// @param state Mutable state updated during the call.
 void about_page::update_document(about_state &state) {
     const license_row_order order = visible_license_rows();
     const std::size_t wanted = std::min(state.selected, order.count - 1);
@@ -325,7 +291,8 @@ void about_page::build_document(about_state &state) {
     const license_row_order order = visible_license_rows();
     const license_row &row = license_rows.at(order.index.at(state.document));
 
-    const std::string_view body = about::embedded_license_text(row.file);
+    const std::string_view body =
+        about::embedded_documents::license_text(row.file);
 
     state.document_text = row.markdown ? about::format_markdown(body)
                                        : about::format_license(body);
@@ -334,14 +301,6 @@ void about_page::build_document(about_state &state) {
     state.document_text_width = 0.0F;
 }
 
-/// Names the document and its license, so the prose below is attributable
-/// before it is read; both ends elide rather than overflow when the pane is
-/// narrow. A document that is not a license carries no identifier.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param box Rectangle the widget occupies in logical pixels.
-/// @param text Localized document name and its license identifier.
-/// @param alpha Clamped alpha in 0 to 1.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void about_page::draw_document_header(frame &frame, const rect &box,
                                       const document_header_text &text,
                                       float alpha) {

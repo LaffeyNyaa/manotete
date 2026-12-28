@@ -30,9 +30,6 @@ session_messages_voice::session_messages_voice(session &owner)
 session_messages_voice::~session_messages_voice() = default;
 
 namespace {
-/// The rates a speech service really delivers. A chunk declaring anything else
-/// would resample into a stream the listener cannot drain, or into a burst that
-/// holds a voice channel no one can get rid of.
 constexpr int voice_rate_floor = 3000;
 
 constexpr int voice_rate_ceiling = 192000;
@@ -41,14 +38,6 @@ const std::int16_t *voice_samples(const void *data) {
     return std::bit_cast<const std::int16_t *>(
         std::bit_cast<std::uintptr_t>(data) + sizeof(message_voice));
 }
-
-/// A chunk is playable only when it carries the frames it declares, names a
-/// real speaker and stands on a scene the map actually has.
-/// @param message Borrowed message text forwarded to the log or peer.
-/// @param frame_count Count or index used by frame count.
-/// @param last True to enable last; false to leave it off.
-/// @param size Count or index used by size.
-/// @return True when the operation succeeded; false on refusal or failure.
 } // namespace
 
 [[nodiscard]] bool

@@ -20,9 +20,6 @@
 
 namespace manotete::game::net {
 namespace {
-/// The total a started partial reserves from the budget: several parallel
-/// transfers of multi-megabyte files would otherwise outrun the disk the same
-/// way the old whole-file buffers outran the ram.
 constexpr std::uint64_t store_partial_budget_bytes =
     std::uint64_t{96} * 1024 * 1024;
 } // namespace

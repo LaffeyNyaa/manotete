@@ -28,8 +28,6 @@ using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
-/// The margin the dialogs keep from the screen edge, the same one the script
-/// window uses, so both modal boxes shrink alike on a small screen.
 constexpr float script_window_margin = 24.0F;
 
 constexpr float script_add_dialog_width = 480.0F;

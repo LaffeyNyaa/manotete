@@ -17,10 +17,12 @@
 #include "manotete/inference/model/gguf.h"
 #include "manotete/inference/model/weights.h"
 #include "manotete/inference/ops/attention.h"
-#include "manotete/inference/ops/matmul.h"
+#include "manotete/inference/ops/dequantizer.h"
+#include "manotete/inference/ops/linear_solver.h"
 #include "manotete/inference/ops/rope.h"
 #include "manotete/inference/ops/tensor.h"
 #include "manotete/inference/ops/tensor_state.h"
+#include "manotete/inference/ops/tensor_view.h"
 #include "manotete/inference/ops/weights.h"
 #include "manotete/inference/translate/gpu_pipeline_state.h"
 
@@ -33,7 +35,6 @@ constexpr std::uint32_t seed = 42;
 constexpr std::size_t arena_bytes =
     static_cast<std::size_t>(48U) * 1024U * 1024U;
 
-/// @throws std::runtime_error on failure.
 std::uint32_t read_u32(const model::gguf &ctx, std::string_view key) {
     const std::optional<std::uint32_t> value = ctx.get_u32(key);
 
@@ -51,19 +52,11 @@ std::uint32_t read_u32_or(const model::gguf &ctx, std::string_view key,
     return value ? *value : fallback;
 }
 
-float *alloc_rows(ops::arena &memory, std::uint32_t rows, std::uint32_t width) {
-    return static_cast<float *>(
-        memory.alloc(static_cast<std::size_t>(rows) * width * sizeof(float)));
-}
-
-/// One block tensor the loader fills, paired with the filename suffix that
-/// names it so a tensor can never be loaded into another's slot.
 struct weight_entry {
     std::string_view suffix;
     ops::packed_weight *weight;
 };
 
-/// Rows a forward pass needs, all carved from the model arena at once.
 struct forward_scratch {
     float *x;
     float *normed;
@@ -83,7 +76,6 @@ struct forward_scratch {
     float *delta;
 };
 
-/// Block inputs that stay the same while every layer runs.
 struct block_inputs {
     const forward_scratch *scratch;
     const std::array<std::int32_t, batch_tokens> *positions;
@@ -129,6 +121,9 @@ struct model_state::impl {
     [[nodiscard]] model_view device_view();
     [[nodiscard]] ops::sampler_params default_params() const;
 
+    static float *alloc_rows(ops::arena &memory, std::uint32_t rows,
+                             std::uint32_t width);
+
     [[nodiscard]] forward_scratch alloc_scratch(ops::arena &memory,
                                                 std::uint32_t rows) const;
 
@@ -151,6 +146,12 @@ struct model_state::impl {
     int forward(const std::uint32_t *tokens, std::size_t seq);
     void prefill_prompt(std::span<const std::uint32_t> tokens);
 };
+
+float *model_state::impl::alloc_rows(ops::arena &memory, std::uint32_t rows,
+                                     std::uint32_t width) {
+    return static_cast<float *>(
+        memory.alloc(static_cast<std::size_t>(rows) * width * sizeof(float)));
+}
 
 void model_state::impl::release() {
     gpu_pipeline_state::detach(gpu);
@@ -183,7 +184,6 @@ void model_state::impl::release() {
     cached_tokens.clear();
 }
 
-/// @throws std::runtime_error on failure.
 void model_state::impl::read_config(const model::gguf &ctx) {
     const std::optional<std::string_view> architecture =
         ctx.get_string("general.architecture");
@@ -257,7 +257,6 @@ void model_state::impl::read_config(const model::gguf &ctx) {
     }
 }
 
-/// @throws std::invalid_argument on failure.
 void model_state::impl::load_head(const model::gguf &ctx) {
     token_embd = model::weight_loader::load(ctx, "token_embd.weight");
     output_norm = model::weight_loader::load_float(ctx, "output_norm.weight");
@@ -278,7 +277,6 @@ void model_state::impl::load_head(const model::gguf &ctx) {
     }
 }
 
-/// @throws std::runtime_error on failure.
 void model_state::impl::load_layers(const model::gguf &ctx) {
     for (std::uint32_t i = 0; i < n_layer; ++i) {
         model::transformer_block &layer = layers.at(i);
@@ -376,7 +374,7 @@ int model_state::impl::final_cpu(const float *x, std::uint32_t rows) {
     auto *final_normed = static_cast<float *>(
         arena.alloc(static_cast<std::size_t>(n_embd) * sizeof(float)));
 
-    ops::rms_norm(
+    ops::tensor_view{final_normed, static_cast<int>(n_embd)}.rms_norm(
         ops::rms_norm_inputs{
             .x = std::next(x,
                            static_cast<std::ptrdiff_t>(
@@ -387,15 +385,14 @@ int model_state::impl::final_cpu(const float *x, std::uint32_t rows) {
             .rows = 1,
             .dim = static_cast<int>(n_embd),
             .eps = rms_eps,
-        },
-        final_normed);
+        });
 
     const ops::packed_weight &output_weights =
         output.data() != nullptr ? output : token_embd;
 
-    if (ops::linear(final_normed, output_weights.data(), output_weights.type(),
-                    1, static_cast<int>(n_embd), static_cast<int>(vocab_size),
-                    logits.data(), arena) != 0) {
+    if (ops::linear_solver{logits.data(), arena}.linear(
+            final_normed, output_weights.data(), output_weights.type(), 1,
+            static_cast<int>(n_embd), static_cast<int>(vocab_size)) != 0) {
         return -1;
     }
 
@@ -408,7 +405,7 @@ int model_state::impl::run_attention(const forward_scratch &scratch,
     const std::uint32_t rows = in.rows;
     const model::transformer_block &block = layers.at(layer);
 
-    ops::rms_norm(
+    ops::tensor_view{scratch.normed, static_cast<int>(rows * n_embd)}.rms_norm(
         ops::rms_norm_inputs{
             .x = scratch.x,
             .weight = static_cast<const float *>(block.attn_norm.data()),
@@ -417,107 +414,108 @@ int model_state::impl::run_attention(const forward_scratch &scratch,
             .rows = static_cast<int>(rows),
             .dim = static_cast<int>(n_embd),
             .eps = rms_eps,
-        },
-        scratch.normed);
+        });
 
-    if (ops::linear(scratch.normed, block.attn_q.data(), block.attn_q.type(),
-                    static_cast<int>(rows), static_cast<int>(n_embd),
-                    static_cast<int>(n_head * head_dim), scratch.q_raw,
-                    arena) != 0 ||
-        ops::linear(scratch.normed, block.attn_k.data(), block.attn_k.type(),
-                    static_cast<int>(rows), static_cast<int>(n_embd),
-                    static_cast<int>(in.kv_dim), scratch.k_raw, arena) != 0 ||
-        ops::linear(scratch.normed, block.attn_v.data(), block.attn_v.type(),
-                    static_cast<int>(rows), static_cast<int>(n_embd),
-                    static_cast<int>(in.kv_dim), scratch.v_raw, arena) != 0) {
+    if (ops::linear_solver{scratch.q_raw, arena}.linear(
+            scratch.normed, block.attn_q.data(), block.attn_q.type(),
+            static_cast<int>(rows), static_cast<int>(n_embd),
+            static_cast<int>(n_head * head_dim)) != 0 ||
+        ops::linear_solver{scratch.k_raw, arena}.linear(
+            scratch.normed, block.attn_k.data(), block.attn_k.type(),
+            static_cast<int>(rows), static_cast<int>(n_embd),
+            static_cast<int>(in.kv_dim)) != 0 ||
+        ops::linear_solver{scratch.v_raw, arena}.linear(
+            scratch.normed, block.attn_v.data(), block.attn_v.type(),
+            static_cast<int>(rows), static_cast<int>(n_embd),
+            static_cast<int>(in.kv_dim)) != 0) {
         return -4;
     }
 
-    ops::split_heads(scratch.q_raw,
-                     ops::head_layout{
-                         .seq = static_cast<int>(rows),
-                         .n_head = static_cast<int>(n_head),
-                         .head_dim = static_cast<int>(head_dim),
-                     },
-                     scratch.q);
+    ops::tensor_view{scratch.q, static_cast<int>(rows * n_head * head_dim)}
+        .split_heads(scratch.q_raw, ops::head_layout{
+                                        .seq = static_cast<int>(rows),
+                                        .n_head = static_cast<int>(n_head),
+                                        .head_dim = static_cast<int>(head_dim),
+                                    });
 
-    ops::split_heads(scratch.k_raw,
-                     ops::head_layout{
-                         .seq = static_cast<int>(rows),
-                         .n_head = static_cast<int>(n_kv_head),
-                         .head_dim = static_cast<int>(head_dim),
-                     },
-                     scratch.k);
+    ops::tensor_view{scratch.k, static_cast<int>(rows * n_kv_head * head_dim)}
+        .split_heads(scratch.k_raw, ops::head_layout{
+                                        .seq = static_cast<int>(rows),
+                                        .n_head = static_cast<int>(n_kv_head),
+                                        .head_dim = static_cast<int>(head_dim),
+                                    });
 
-    ops::split_heads(scratch.v_raw,
-                     ops::head_layout{
-                         .seq = static_cast<int>(rows),
-                         .n_head = static_cast<int>(n_kv_head),
-                         .head_dim = static_cast<int>(head_dim),
-                     },
-                     scratch.v);
+    ops::tensor_view{scratch.v, static_cast<int>(rows * n_kv_head * head_dim)}
+        .split_heads(scratch.v_raw, ops::head_layout{
+                                        .seq = static_cast<int>(rows),
+                                        .n_head = static_cast<int>(n_kv_head),
+                                        .head_dim = static_cast<int>(head_dim),
+                                    });
 
-    if (ops::rope_1d(scratch.q, in.positions->data(), static_cast<int>(n_head),
-                     static_cast<int>(rows), static_cast<int>(head_dim),
-                     rope_freq_base, arena) != 0 ||
-        ops::rope_1d(scratch.k, in.positions->data(),
-                     static_cast<int>(n_kv_head), static_cast<int>(rows),
-                     static_cast<int>(head_dim), rope_freq_base, arena) != 0) {
+    if (ops::rope_kernel::rope_1d(
+            scratch.q, in.positions->data(), static_cast<int>(n_head),
+            static_cast<int>(rows), static_cast<int>(head_dim), rope_freq_base,
+            arena) != 0 ||
+        ops::rope_kernel::rope_1d(
+            scratch.k, in.positions->data(), static_cast<int>(n_kv_head),
+            static_cast<int>(rows), static_cast<int>(head_dim), rope_freq_base,
+            arena) != 0) {
         return -5;
     }
 
-    ops::rms_norm(
-        ops::rms_norm_inputs{
-            .x = scratch.q,
-            .weight = block.attn_q_norm.data(),
-        },
-        ops::norm_shape{
-            .rows = static_cast<int>(rows * n_head),
-            .dim = static_cast<int>(head_dim),
-            .eps = rms_eps,
-        },
-        scratch.qn);
+    ops::tensor_view{scratch.qn, static_cast<int>(rows * n_head * head_dim)}
+        .rms_norm(
+            ops::rms_norm_inputs{
+                .x = scratch.q,
+                .weight = block.attn_q_norm.data(),
+            },
+            ops::norm_shape{
+                .rows = static_cast<int>(rows * n_head),
+                .dim = static_cast<int>(head_dim),
+                .eps = rms_eps,
+            });
 
-    ops::rms_norm(
-        ops::rms_norm_inputs{
-            .x = scratch.k,
-            .weight = block.attn_k_norm.data(),
-        },
-        ops::norm_shape{
-            .rows = static_cast<int>(rows * n_kv_head),
-            .dim = static_cast<int>(head_dim),
-            .eps = rms_eps,
-        },
-        scratch.kn);
+    ops::tensor_view{scratch.kn, static_cast<int>(rows * n_kv_head * head_dim)}
+        .rms_norm(
+            ops::rms_norm_inputs{
+                .x = scratch.k,
+                .weight = block.attn_k_norm.data(),
+            },
+            ops::norm_shape{
+                .rows = static_cast<int>(rows * n_kv_head),
+                .dim = static_cast<int>(head_dim),
+                .eps = rms_eps,
+            });
 
     if (caches.at(layer).append(scratch.kn, scratch.v,
                                 static_cast<int>(rows)) != 0) {
         return -2;
     }
 
-    if (ops::attention_kv(caches.at(layer), scratch.qn,
-                          static_cast<int>(n_head), static_cast<int>(rows),
-                          scratch.attended, arena) != 0) {
+    if (caches.at(layer).attention_kv(scratch.qn, static_cast<int>(n_head),
+                                      static_cast<int>(rows), scratch.attended,
+                                      arena) != 0) {
         return -4;
     }
 
-    ops::merge_heads(scratch.attended,
+    ops::tensor_view{scratch.merged, static_cast<int>(rows * n_embd)}
+        .merge_heads(scratch.attended,
                      ops::head_layout{
                          .seq = static_cast<int>(rows),
                          .n_head = static_cast<int>(n_head),
                          .head_dim = static_cast<int>(head_dim),
-                     },
-                     scratch.merged);
+                     });
 
-    if (ops::linear(scratch.merged, block.attn_output.data(),
-                    block.attn_output.type(), static_cast<int>(rows),
-                    static_cast<int>(n_embd), static_cast<int>(n_embd),
-                    scratch.delta, arena) != 0) {
+    if (ops::linear_solver{scratch.delta, arena}.linear(
+            scratch.merged, block.attn_output.data(), block.attn_output.type(),
+            static_cast<int>(rows), static_cast<int>(n_embd),
+            static_cast<int>(n_embd)) != 0) {
         return -4;
     }
 
-    ops::add(ops::pair_inputs{.a = scratch.x, .b = scratch.delta},
-             static_cast<int>(rows * n_embd), scratch.x);
+    ops::tensor_view{scratch.x, static_cast<int>(rows * n_embd)}.add(
+        ops::pair_inputs{.a = scratch.x, .b = scratch.delta},
+        static_cast<int>(rows * n_embd));
 
     return 0;
 }
@@ -527,7 +525,7 @@ int model_state::impl::run_ffn(const forward_scratch &scratch,
     const std::uint32_t rows = in.rows;
     const model::transformer_block &block = layers.at(layer);
 
-    ops::rms_norm(
+    ops::tensor_view{scratch.normed, static_cast<int>(rows * n_embd)}.rms_norm(
         ops::rms_norm_inputs{
             .x = scratch.x,
             .weight = static_cast<const float *>(block.ffn_norm.data()),
@@ -536,31 +534,33 @@ int model_state::impl::run_ffn(const forward_scratch &scratch,
             .rows = static_cast<int>(rows),
             .dim = static_cast<int>(n_embd),
             .eps = rms_eps,
-        },
-        scratch.normed);
+        });
 
-    if (ops::linear(scratch.normed, block.ffn_gate.data(),
-                    block.ffn_gate.type(), static_cast<int>(rows),
-                    static_cast<int>(n_embd), static_cast<int>(n_ff),
-                    scratch.gate, arena) != 0 ||
-        ops::linear(scratch.normed, block.ffn_up.data(), block.ffn_up.type(),
-                    static_cast<int>(rows), static_cast<int>(n_embd),
-                    static_cast<int>(n_ff), scratch.up, arena) != 0) {
+    if (ops::linear_solver{scratch.gate, arena}.linear(
+            scratch.normed, block.ffn_gate.data(), block.ffn_gate.type(),
+            static_cast<int>(rows), static_cast<int>(n_embd),
+            static_cast<int>(n_ff)) != 0 ||
+        ops::linear_solver{scratch.up, arena}.linear(
+            scratch.normed, block.ffn_up.data(), block.ffn_up.type(),
+            static_cast<int>(rows), static_cast<int>(n_embd),
+            static_cast<int>(n_ff)) != 0) {
         return -4;
     }
 
-    ops::swiglu(ops::swiglu_inputs{.gate = scratch.gate, .up = scratch.up},
-                static_cast<int>(rows * n_ff), scratch.hidden);
+    ops::tensor_view{scratch.hidden, static_cast<int>(rows * n_ff)}.swiglu(
+        ops::swiglu_inputs{.gate = scratch.gate, .up = scratch.up},
+        static_cast<int>(rows * n_ff));
 
-    if (ops::linear(scratch.hidden, block.ffn_down.data(),
-                    block.ffn_down.type(), static_cast<int>(rows),
-                    static_cast<int>(n_ff), static_cast<int>(n_embd),
-                    scratch.delta, arena) != 0) {
+    if (ops::linear_solver{scratch.delta, arena}.linear(
+            scratch.hidden, block.ffn_down.data(), block.ffn_down.type(),
+            static_cast<int>(rows), static_cast<int>(n_ff),
+            static_cast<int>(n_embd)) != 0) {
         return -4;
     }
 
-    ops::add(ops::pair_inputs{.a = scratch.x, .b = scratch.delta},
-             static_cast<int>(rows * n_embd), scratch.x);
+    ops::tensor_view{scratch.x, static_cast<int>(rows * n_embd)}.add(
+        ops::pair_inputs{.a = scratch.x, .b = scratch.delta},
+        static_cast<int>(rows * n_embd));
 
     return 0;
 }
@@ -611,16 +611,15 @@ int model_state::impl::embed_tokens(const forward_scratch &scratch,
                                    seq * static_cast<std::size_t>(n_embd)};
 
     for (std::size_t t = 0; t != seq; ++t) {
-        if (ops::weight_dequant_rows(
-                token_embd.data(), token_embd.type(), n_embd,
-                ops::row_window{
-                    .row_begin = token_cells.subspan(t, 1).front(),
-                    .row_count = 1,
-                },
-                x_cells
-                    .subspan(t * static_cast<std::size_t>(n_embd),
-                             static_cast<std::size_t>(n_embd))
-                    .data()) != 0) {
+        if (ops::dequantizer{x_cells
+                                 .subspan(t * static_cast<std::size_t>(n_embd),
+                                          static_cast<std::size_t>(n_embd))
+                                 .data()}
+                .rows(token_embd.data(), token_embd.type(), n_embd,
+                      ops::row_window{
+                          .row_begin = token_cells.subspan(t, 1).front(),
+                          .row_count = 1,
+                      }) != 0) {
             return -3;
         }
     }

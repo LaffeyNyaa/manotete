@@ -69,13 +69,6 @@ std::string sanitize_name(std::string_view name) {
     return out.empty() ? std::string("video") : out;
 }
 
-/// Whether the chosen target already exists on disk; a content URI only
-/// resolves through the Android picker, so it is never probed as a path.
-/// @param path Game-form path using forward slashes.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::bad_alloc or std::exception when allocating or when file, JSON
-/// or engine operations
-///         fail.
 bool target_exists(const std::string &path) {
     return !engine::platform::file::file_io::is_content_uri(path) &&
            engine::platform::file::file_io::exists(path);

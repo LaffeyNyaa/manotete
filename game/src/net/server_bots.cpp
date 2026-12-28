@@ -25,19 +25,13 @@ struct server_bots::impl {
     std::vector<server_bot> bots;
     std::uint32_t next_bot_id = bot_player_id_base;
 
-    /// The online chat model the room's brains call; empty when the room runs
-    /// without computer players.
     std::string bots_provider;
 
     std::string bots_model;
     std::string bots_key;
 
-    /// One worker pool for the bots' model calls; the brains submit and poll
-    /// their own completion slots.
     std::unique_ptr<engine::core::task_pool> bot_tasks;
 
-    /// Bot-published host files hashed on a worker; the server thread registers
-    /// them in batch order before the next admission pass.
     std::mutex bot_publish_mutex;
 
     std::deque<bot_publish_batch> bot_publish_done;

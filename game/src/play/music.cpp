@@ -14,18 +14,11 @@
 
 namespace manotete::game::play {
 namespace {
-/// Which track the director treats as live: its own scene's music or a playlist
-/// entry, and whether it loops. The two are always handed over together, and a
-/// swap still starts the right file while remembering the wrong rule, so the
-/// next advance loops or restarts the wrong track.
 struct selection {
     bool scene = false;
     bool loop = false;
 };
 
-/// What happened to the audible global track this frame. Four independent flags
-/// arrived one after another, so every permutation of a call compiled and
-/// picked a different recovery path.
 struct track_facts {
     bool loop = false;
     bool failed = false;
@@ -47,14 +40,6 @@ struct music_director::impl {
     bool scene_track = false;
     bool looping = false;
 
-    /// Starts the track at `index`; the engine fades the previous one out and
-    /// then the new one in, so a switch never cuts the sound.
-    /// @param map Map entity read or compared during the call.
-    /// @param index Zero-based index into the surrounding list.
-    /// @param flags Panel visibility flags deciding which overlays are active.
-    /// @param audio Borrowed audio state or captured voice data for this frame.
-    /// @param global_index Index across the whole list, not just the visible
-    /// page.
     void start(const play::map &map, std::size_t index, selection flags,
                engine::media::audio &audio, std::uint32_t global_index) {
         const play::music &track = map.musics.at(index);
@@ -83,14 +68,6 @@ struct music_director::impl {
         looping = flags.loop;
     }
 
-    /// Holds the track already selected instead of restarting it. Looping on
-    /// also restarts a track that reached its end, which is how silence after
-    /// the last sample turns back into the same music with a fade-in.
-    /// @param audio Borrowed audio state or captured voice data for this frame.
-    /// @param flags Panel visibility flags deciding which overlays are active.
-    /// @param ended True once the recorded or streamed item has finished.
-    /// @param global_index Index across the whole list, not just the visible
-    /// page.
     void hold(engine::media::audio &audio, selection flags, bool ended,
               std::uint32_t global_index) {
         current_global = global_index;
@@ -125,34 +102,14 @@ struct music_director::impl {
         legacy_global = net::no_music_index;
     }
 
-    /// True when this director may restart its track on the engine: nobody else
-    /// holds the output and the engine no longer has music playing, which is
-    /// how a track stopped behind the director's back comes back instead of
-    /// staying silent.
-    /// @param audio Borrowed audio state or captured voice data for this frame.
-    /// @return True when the operation succeeded; false on refusal or failure.
     bool may_restart(engine::media::audio &audio) const {
         return arbitrator->free_or_owned_by(this) && !audio.music_active();
     }
 
-    /// Fades out the audible track when this director is the one that started
-    /// it.
-    /// @param audio Borrowed audio state or captured voice data for this frame.
     void release(engine::media::audio &audio) {
         arbitrator->release_music(audio, this);
     }
 
-    /// Holds the scene's own track when it already matches, switches when it
-    /// does not, and reports whether the update is decided.
-    /// @param map Map entity read or compared during the call.
-    /// @param scene_index Borrowed std::optional<std::size_t> supplied by the
-    /// caller.
-    /// @param failed_now True to enable failed now; false to leave it off.
-    /// @param ended True once the recorded or streamed item has finished.
-    /// @param audio Borrowed audio state or captured voice data for this frame.
-    /// @param global_index Index across the whole list, not just the visible
-    /// page.
-    /// @return True when the operation succeeded; false on refusal or failure.
     bool scene_track_handled(const play::map &map,
                              std::optional<std::size_t> scene_index,
                              bool failed_now, bool ended,
@@ -191,15 +148,6 @@ struct music_director::impl {
         return true;
     }
 
-    /// The playlist slot the server's index points at; without one, the legacy
-    /// slot the director advanced to itself, and `index` follows it.
-    /// @param playlist Ordered tracks or recordings to apply.
-    /// @param global_index Index across the whole list, not just the visible
-    /// page.
-    /// @param advance_at_end True to enable advance at end; false to leave it
-    /// off.
-    /// @param index Zero-based index into the surrounding list.
-    /// @return The requested value, or nullopt when none is available.
     std::optional<std::size_t>
     playlist_position(const std::vector<std::size_t> &playlist,
                       std::uint32_t global_index, bool advance_at_end,
@@ -218,17 +166,6 @@ struct music_director::impl {
         return std::nullopt;
     }
 
-    /// True when the host may move to the next global track: the audible one is
-    /// exactly the track the index points at, it ended, and nothing failed.
-    /// @param map Map entity read or compared during the call.
-    /// @param playlist Ordered tracks or recordings to apply.
-    /// @param position Borrowed std::optional<std::size_t> supplied by the
-    /// caller.
-    /// @param global_index Index across the whole list, not just the visible
-    /// page.
-    /// @param ended True once the recorded or streamed item has finished.
-    /// @param failed_now True to enable failed now; false to leave it off.
-    /// @return True when the operation succeeded; false on refusal or failure.
     [[nodiscard]] bool host_should_advance(
         const play::map &map, const std::vector<std::size_t> &playlist,
         std::optional<std::size_t> position, std::uint32_t global_index,
@@ -246,14 +183,6 @@ struct music_director::impl {
                map.musics.at(candidate).id != failed_id;
     }
 
-    /// The track to play for `position`, falling forward through the playlist
-    /// when that slot is unusable; without a position, the first usable one.
-    /// @param map Map entity read or compared during the call.
-    /// @param playlist Ordered tracks or recordings to apply.
-    /// @param position Borrowed std::optional<std::size_t> supplied by the
-    /// caller.
-    /// @param index Zero-based index into the surrounding list.
-    /// @return The requested value, or nullopt when none is available.
     std::optional<std::size_t> desired_track(
         const play::map &map, const std::vector<std::size_t> &playlist,
         std::optional<std::size_t> position, std::uint32_t &index) const {
@@ -285,14 +214,6 @@ struct music_director::impl {
         return std::nullopt;
     }
 
-    /// Keeps the audible global track: restart it when the engine lost it, hold
-    /// it while it runs, and loop or re-start it once it ended.
-    /// @param map Map entity read or compared during the call.
-    /// @param track Count or index used by track.
-    /// @param facts Read-only track_facts borrowed for the call.
-    /// @param audio Borrowed audio state or captured voice data for this frame.
-    /// @param global_index Index across the whole list, not just the visible
-    /// page.
     void apply_global_track(const play::map &map, std::size_t track,
                             const track_facts &facts,
                             engine::media::audio &audio,

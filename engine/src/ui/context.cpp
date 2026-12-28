@@ -57,8 +57,6 @@ point mouse_in_dp(const context_state &state) {
 }
 } // namespace
 
-/// The per-frame bookkeeping a context adds on top of the state its input
-/// helpers share: it owns the white texture and the window-derived layout.
 struct context::impl : context_state {
     explicit impl(gpu::renderer &target)
         : context_state{

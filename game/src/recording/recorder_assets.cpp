@@ -20,6 +20,7 @@
 #include "manotete/game/assets/online_voice.h"
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/session.h"
+#include "manotete/game/net/wire_writer.h"
 #include "manotete/game/play/room.h"
 #include "manotete/game/recording/asset_copy_builder.h"
 #include "manotete/game/recording/asset_index.h"
@@ -47,9 +48,9 @@ void warn_missing(const std::string &rel) {
 net::message_room_state initial_room_state(const net::session &session) {
     net::message_room_state snapshot{};
 
-    net::wire_copy(snapshot.room_name, session.room().room_name);
-    net::wire_copy(snapshot.map_id, session.room().map_id);
-    net::wire_copy(snapshot.map_name, session.room().map_name);
+    net::wire_writer{snapshot.room_name}.copy(session.room().room_name);
+    net::wire_writer{snapshot.map_id}.copy(session.room().map_id);
+    net::wire_writer{snapshot.map_name}.copy(session.room().map_name);
 
     snapshot.capacity = session.room().capacity;
     snapshot.voice_synthesis = session.room().voice_synthesis ? 1 : 0;

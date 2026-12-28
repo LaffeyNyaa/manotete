@@ -49,12 +49,6 @@ std::optional<std::int32_t> local_scene_of(const std::vector<player> &members,
     return std::nullopt;
 }
 
-/// The scene one optional index addresses, null when the index is absent,
-/// negative or past the map's scenes, so callers share one bounds check.
-/// @param target Destination selected by the current layout or request.
-/// @param scene_index Borrowed std::optional<std::int32_t> supplied by the
-/// caller.
-/// @return Borrowed result, or nullptr when none is available.
 const scene *scene_at(const room &target,
                       std::optional<std::int32_t> scene_index) {
     if (!scene_index.has_value() || *scene_index < 0 ||
@@ -65,12 +59,6 @@ const scene *scene_at(const room &target,
     return &target.map.scenes.at(static_cast<std::size_t>(*scene_index));
 }
 
-/// The members the room no longer lists, moved out so the caller can fade them
-/// without copying their sprite state.
-/// @param target Destination selected by the current layout or request.
-/// @param updated Read-only std::vector<player> borrowed for the call.
-/// @return The resulting collection, empty when there is nothing to report.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<player> removed_players(const room &target,
                                     const std::vector<player> &updated) {
     std::vector<player> removed;
@@ -87,6 +75,24 @@ std::vector<player> removed_players(const room &target,
     }
 
     return removed;
+}
+
+bool floor_separated(const room &target,
+                     std::optional<std::int32_t> source_scene,
+                     std::optional<std::int32_t> listener_scene) {
+    if (!source_scene.has_value() || !listener_scene.has_value() ||
+        source_scene == listener_scene) {
+        return false;
+    }
+
+    const scene *source = scene_at(target, source_scene);
+    const scene *listener = scene_at(target, listener_scene);
+
+    if (source == nullptr || listener == nullptr) {
+        return false;
+    }
+
+    return voice_floor_blocked(source->position, listener->position);
 }
 } // namespace
 
@@ -279,33 +285,6 @@ bool audible(const room &target, std::optional<std::int32_t> source_scene,
         compute_voice_gains(source->position, at_listener, 1.0F);
 
     return gains.left > 0.0F || gains.right > 0.0F;
-}
-
-/// Whether a ceiling separates the two scenes, which makes an utterance
-/// between them imperceptible: no audio, no dialog text, no history entry and
-/// no notice, because a voice never carries between floors.
-/// @param target Destination selected by the current layout or request.
-/// @param source_scene Borrowed std::optional<std::int32_t> supplied by the
-/// caller.
-/// @param listener_scene Borrowed std::optional<std::int32_t> supplied by the
-/// caller.
-/// @return True when the operation succeeded; false on refusal or failure.
-bool floor_separated(const room &target,
-                     std::optional<std::int32_t> source_scene,
-                     std::optional<std::int32_t> listener_scene) {
-    if (!source_scene.has_value() || !listener_scene.has_value() ||
-        source_scene == listener_scene) {
-        return false;
-    }
-
-    const scene *source = scene_at(target, source_scene);
-    const scene *listener = scene_at(target, listener_scene);
-
-    if (source == nullptr || listener == nullptr) {
-        return false;
-    }
-
-    return voice_floor_blocked(source->position, listener->position);
 }
 
 std::vector<player> room::apply_room_state(room &target,

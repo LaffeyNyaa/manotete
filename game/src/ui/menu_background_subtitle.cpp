@@ -26,32 +26,19 @@ using engine::ui::text_style;
 constexpr float subtitle_fade_in_seconds = 0.25F;
 constexpr float subtitle_fade_out_seconds = 0.3F;
 
-/// A text-only line has no audio end to follow, so it keeps the subtitle up for
-/// a fixed reading time; a voiced line whose clip never arrives falls back to
-/// the same time instead of staying up forever.
 constexpr double subtitle_text_hold_ms = 6500.0;
 
 constexpr float subtitle_width_share = 0.72F;
 constexpr float subtitle_bottom_margin = 56.0F;
 constexpr int subtitle_text_size = 24;
 
-/// The shadow fades with the subtitle but stays dimmer than the text, so it
-/// reads as depth instead of a second line.
 constexpr float subtitle_shadow_alpha_share = 0.65F;
 
-/// The speaker and the line a subtitle shows; bundled because both are
-/// borrowed text and swapping them would print the name in the body's place.
 struct subtitle_line {
     std::string_view name;
     std::string_view text;
 };
 
-/// Formats the localized speaker and line; a line with no speaker, such as a
-/// broadcast, shows as bare text instead of an empty name before the
-/// separator.
-/// @param line Zero-based line index.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::string format_subtitle(const subtitle_line &line) {
     if (line.name.empty()) {
         return std::string{line.text};
@@ -61,11 +48,6 @@ std::string format_subtitle(const subtitle_line &line) {
                                 line.text);
 }
 
-/// The scene a freshly heard utterance came from: the standing group latched
-/// the speaker's scene with the line, and the last history entry still names
-/// the speaker when it left that group already.
-/// @param room Room state providing players, roles and history.
-/// @return The requested value, or nullopt when none is available.
 std::optional<int> dialog_scene(const play::room &room) {
     if (room.shown.active && room.shown.scene.has_value()) {
         return room.shown.scene;

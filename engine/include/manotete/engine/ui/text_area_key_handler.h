@@ -9,7 +9,7 @@ class surface_painter;
 class text_area_editor;
 struct text_area_session;
 
-/// Internal single-TU component that consumes keys and committed text input
+/// Single-TU component that consumes keys and committed text input
 /// for one text area editor, including caret motion and clipboard commands.
 class text_area_key_handler {
   public:

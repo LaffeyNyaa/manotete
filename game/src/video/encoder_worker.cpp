@@ -20,17 +20,16 @@ namespace manotete::game::video {
 namespace {
 constexpr int export_sample_rate = 48000;
 constexpr std::size_t queue_limit = 4;
+} // namespace
 
-/// A failed write that recorded no cause still failed on video.
-/// @param encoder Encoder worker receiving the encoded frames.
-engine::video::encoder_error write_cause(engine::video::encoder &encoder) {
+engine::video::encoder_error
+encoder_worker::write_cause(engine::video::encoder &encoder) {
     const engine::video::encoder_error cause = encoder.error();
 
     return cause == engine::video::encoder_error::None
                ? engine::video::encoder_error::VideoFailed
                : cause;
 }
-} // namespace
 
 struct encoder_worker::impl {
     encode_settings settings;
@@ -54,18 +53,8 @@ struct encoder_worker::impl {
     void stop(engine::video::encoder &encoder, bool opened,
               engine::video::encoder_error cause);
 
-    /// Waits for the next queued frame; true when the queue ran dry instead,
-    /// meaning the finish request arrived and the audio tail should drain.
-    /// @param frame Current UI frame whose surface draws the widgets.
-    /// @return True when the operation succeeded; false on refusal or failure.
     bool await_frame(std::vector<std::uint8_t> &frame);
 
-    /// Pumps queued frames until a finish request drains the queue; every exit
-    /// stops the encoder or cancels the job.
-    /// @param encoder Encoder worker receiving the encoded frames.
-    /// @param pcm Caller-owned PCM buffer filled by the call.
-    /// @param audio Borrowed audio state or captured voice data for this frame.
-    /// @param frames Count or index used by frames.
     void encode_frames(engine::video::encoder &encoder, std::ifstream &pcm,
                        std::vector<std::int16_t> &audio, std::size_t frames);
 
@@ -73,13 +62,6 @@ struct encoder_worker::impl {
                      std::vector<std::int16_t> &audio, std::size_t frames,
                      const std::vector<std::uint8_t> &frame);
 
-    /// Writes the remaining audio after the last frame, then closes the
-    /// stream; false when any write stopped the encoder.
-    /// @param encoder Encoder worker receiving the encoded frames.
-    /// @param pcm Caller-owned PCM buffer filled by the call.
-    /// @param audio Borrowed audio state or captured voice data for this frame.
-    /// @param frames Count or index used by frames.
-    /// @return True when the operation succeeded; false on refusal or failure.
     bool drain_tail(engine::video::encoder &encoder, std::ifstream &pcm,
                     std::vector<std::int16_t> &audio, std::size_t frames);
 };
@@ -134,7 +116,7 @@ bool encoder_worker::impl::write_frame(engine::video::encoder &encoder,
 
     if (!encoder.write_audio(audio.data(), frames) ||
         !encoder.write_video(frame.data())) {
-        stop(encoder, true, write_cause(encoder));
+        stop(encoder, true, encoder_worker::write_cause(encoder));
         return false;
     }
 

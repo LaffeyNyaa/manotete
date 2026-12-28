@@ -1,5 +1,5 @@
-#ifndef MANOTETE_GAME_UI_RECORDING_DETAILS_VIEW_H
-#define MANOTETE_GAME_UI_RECORDING_DETAILS_VIEW_H
+#ifndef MANOTETE_GAME_UI_RECORDING_INFO_VIEW_H
+#define MANOTETE_GAME_UI_RECORDING_INFO_VIEW_H
 
 #include <string>
 
@@ -12,9 +12,9 @@ namespace manotete::game::ui {
 using engine::ui::frame;
 using engine::ui::rect;
 
-/// The recording manager's details panel: the thumbnail the shown recording
+/// The recording manager's info panel: the thumbnail the shown recording
 /// owns and the scrolling block of facts printed under it.
-struct recording_details_view {
+struct recording_info_view {
     /// The recorded picture, drawn only once the asset cache settled it.
     /// @param game Game services supplying state, settings and engine handles.
     /// @param frame Current UI frame whose surface draws the widgets.
@@ -37,4 +37,4 @@ struct recording_details_view {
 };
 } // namespace manotete::game::ui
 
-#endif // MANOTETE_GAME_UI_RECORDING_DETAILS_VIEW_H
+#endif // MANOTETE_GAME_UI_RECORDING_INFO_VIEW_H

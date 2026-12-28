@@ -12,9 +12,8 @@
 #include "manotete/game/data/model.h"
 
 namespace manotete::game::data {
-using json = model_json::json;
-
 namespace {
+using json = model_json::json;
 using fields = json_field_reader;
 
 json expressions_to_json(const std::vector<expression> &items) {

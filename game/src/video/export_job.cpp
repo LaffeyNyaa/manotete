@@ -14,6 +14,7 @@
 #include "manotete/game/ui/script_editor_host.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/video/export_job_state.h"
+#include "manotete/game/video/soundtrack_renderer.h"
 #include "manotete/game/video/timeline.h"
 #include "manotete/game/video/view_swap.h"
 
@@ -41,8 +42,8 @@ export_job::impl::~impl() { export_job::abandon_job(state); }
 void export_job::impl::start_audio() {
     state.audio_thread = std::thread([this] {
         try {
-            render_export_audio(state.plan, state.audio,
-                                state.cancel_requested);
+            soundtrack_renderer::render(state.plan, state.audio,
+                                        state.cancel_requested);
         } catch (const std::exception &) {
             state.audio.ok = false;
             state.audio.cancelled = false;

@@ -15,7 +15,6 @@
 
 namespace manotete::inference::model {
 namespace {
-/// Block layout of one GGML type, as the container's index table records it.
 struct type_entry {
     std::uint64_t block_elements;
     std::uint64_t block_bytes;
@@ -200,7 +199,6 @@ gguf::get_f32_array(std::string_view key) const {
     return impl::read_array<float>(impl_->state, key, gguf_type::Float32);
 }
 
-/// @throws std::out_of_range on failure.
 const gguf_tensor &gguf::tensor(std::uint64_t index) const {
     if (index >= impl_->state.tensors().size()) {
         throw std::out_of_range("gguf: tensor index out of range");

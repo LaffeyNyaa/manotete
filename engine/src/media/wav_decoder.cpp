@@ -12,16 +12,12 @@
 
 namespace manotete::engine::media {
 namespace {
-/// SDL hands decoded PCM out as untyped bytes, so this is the one seam that
-/// re-ties the buffer to the sample type the spec advertises.
 template <typename sample_type>
 const sample_type *pcm_view(const std::uint8_t *bytes) {
     return std::bit_cast<const sample_type *>(
         std::bit_cast<std::uintptr_t>(bytes));
 }
 
-/// Averages every channel of each frame into one mono sample; `normalize` lifts
-/// one raw sample into the float range the frame is summed in.
 template <typename sample_type, typename normalize_fn>
 std::vector<float> downmix_wav(const std::uint8_t *data, std::size_t size,
                                std::size_t channel_count,

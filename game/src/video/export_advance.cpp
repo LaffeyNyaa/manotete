@@ -37,21 +37,11 @@ void export_job::start_finishing(export_job_state &state) {
     state.encoder->finish();
 }
 
-/// An unavailable encoder is a different user error than a mid-job encode
-/// failure, but both end the job the same way.
-/// @param state Read-only state consulted for this frame.
 export_error export_job::encoder_failure(const export_job_state &state) {
     return state.encoder->unsupported() ? export_error::EncoderUnavailable
                                         : export_error::EncodeFailed;
 }
 
-/// Configures the preview, capture size and encoder for a job whose audio and
-/// assets are ready; false when the audio is empty or capture/encoder cannot
-/// start, after failing the job.
-/// @param state Mutable state updated during the call.
-/// @param game Game services supplying state, settings and engine handles.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::bad_alloc when allocating state or buffers.
 bool export_job::start_rendering(export_job_state &state, core::game &game) {
     if (state.audio.timeline.frame_count <= 0) {
         export_job::fail_job(state, game, export_error::Empty);
@@ -110,11 +100,6 @@ bool export_job::start_rendering(export_job_state &state, core::game &game) {
     return true;
 }
 
-/// Moves the job from waiting on audio to a started encoder, or out of the
-/// phase with the failure that stopped it.
-/// @param state Mutable state updated during the call.
-/// @param game Game services supplying state, settings and engine handles.
-/// @throws std::exception when a called operation fails or allocates.
 export_phase export_job::advance_preparing(export_job_state &state,
                                            core::game &game) {
     if (!state.audio_finished.load()) {
@@ -155,12 +140,6 @@ export_phase export_job::advance_preparing(export_job_state &state,
     return state.phase;
 }
 
-/// Captures at most one frame per update; capturing two overflowed the budget
-/// and hitched the editor for the whole job.
-/// @param state Mutable state updated during the call.
-/// @param game Game services supplying state, settings and engine handles.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 bool export_job::capture_push_frame(export_job_state &state, core::game &game) {
     if (!export_job::render_frame(state, game)) {
         export_job::fail_job(state, game, export_error::EncodeFailed);

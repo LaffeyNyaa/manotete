@@ -58,7 +58,7 @@ struct android_muxer::impl {
 
     bool flush_pending() {
         const pending_tracks tracks{.video = video_track, .audio = audio_track};
-        return flush_pending_samples(pending, muxer, tracks);
+        return pending.flush(muxer, tracks);
     }
 };
 
@@ -74,7 +74,7 @@ bool android_muxer::open(const std::string &target) {
                       ? temp_name_counter::instance().make_temp_path()
                       : target;
 
-    impl_->pending.limit = max_pending_bytes;
+    impl_->pending.set_limit(max_pending_bytes);
 
     if (impl_->temp.empty()) {
         abort();
@@ -158,7 +158,7 @@ bool android_muxer::started() const { return impl_->started; }
 bool android_muxer::write(bool video, const std::uint8_t *data,
                           const AMediaCodecBufferInfo &info) {
     if (!impl_->started) {
-        return append_pending_sample(impl_->pending, video, info, data);
+        return impl_->pending.append(video, info, data);
     }
 
     const ssize_t track = impl_->track(video);

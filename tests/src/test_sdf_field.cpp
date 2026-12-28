@@ -12,9 +12,6 @@ namespace {
 using manotete::engine::ui::build_distance_field;
 using manotete::engine::ui::pixel_extent;
 
-/// Three rows of an empty plane with one fully covered column down the middle.
-/// Every other texel is empty, so the field is a clean distance ramp.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<std::uint8_t> striped(const int width, const int height) {
     std::vector<std::uint8_t> coverage(
         static_cast<std::size_t>(width) * static_cast<std::size_t>(height), 0);

@@ -16,12 +16,12 @@ bool scene_has_player(const play::room &state, int scene) {
             return member.info.in_game != 0 && member.info.scene == scene;
         });
 }
+} // namespace
 
-/// Random scene of the map, never `exclude`; when `require_player` is set only
-/// a scene somebody stands in counts. Empty when nothing matches.
-std::optional<int> random_scene(const play::room &state,
-                                std::optional<int> exclude, bool require_player,
-                                std::mt19937 &random) {
+std::optional<int> scene_chooser::random_scene(const play::room &state,
+                                               std::optional<int> exclude,
+                                               bool require_player,
+                                               std::mt19937 &random) {
     std::size_t candidates = 0;
     std::optional<int> chosen;
 
@@ -47,11 +47,11 @@ std::optional<int> random_scene(const play::room &state,
 
     return chosen;
 }
-} // namespace
 
-std::optional<int> choose_scene(const play::room &state,
-                                const camera_scene_choice &choice,
-                                std::mt19937 &random) {
+std::optional<int>
+scene_chooser::choose_scene(const play::room &state,
+                            const camera_scene_choice &choice,
+                            std::mt19937 &random) {
     if (choice.speaking.has_value() &&
         static_cast<std::size_t>(*choice.speaking) < state.map.scenes.size()) {
         return choice.speaking;

@@ -44,8 +44,6 @@
 #include "manotete/game/play/presentation.h"
 
 namespace manotete::game::net {
-using json = nlohmann::ordered_json;
-
 struct session::impl {
     session_context context;
     play::room_view room_view;
@@ -89,11 +87,11 @@ session::impl::impl(session &owner)
 }
 
 namespace {
+using json = nlohmann::ordered_json;
+
 constexpr std::uint64_t chat_timeout_ms = 3000;
 constexpr std::uint64_t connect_timeout_ms = 8000;
 
-/// How long to wait after entering the room before reporting a thumbnail the
-/// catalog never carried.
 constexpr std::uint64_t thumbnail_grace_ms = 10000;
 } // namespace
 
@@ -136,7 +134,6 @@ void session::advance_history_voice() {
     stop_history_voice();
 }
 
-/// Drains both network directions into the shared event handler.
 void session::poll_events() {
     if (impl_->context.server) {
         impl_->context.server->poll(
@@ -155,9 +152,6 @@ void session::poll_events() {
     }
 }
 
-/// Pumps the library scan and the resource cache, re-resolving entries when
-/// either just changed what the machine holds.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void session::pump_library() {
     if (impl_->context.library) {
         impl_->context.library->pump();
@@ -185,10 +179,6 @@ void session::pump_library() {
     }
 }
 
-/// A voice service that died at runtime leaves synthesis on forever otherwise,
-/// so one failure switch turns the whole pipeline off and re-announces the
-/// room's capability.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void session::watch_voice_failure() {
     if (!impl_->context.host || !impl_->context.room->voice_synthesis ||
         !impl_->context.voice ||
@@ -204,8 +194,6 @@ void session::watch_voice_failure() {
     }
 }
 
-/// Advances the per-player load tasks and hands over to the voice clone queue
-/// once every texture and asset the room needs is resident.
 void session::finish_loading() {
     if (impl_->context.load_task < impl_->context.load_tasks) {
         run_load_task();
@@ -227,10 +215,6 @@ void session::finish_loading() {
     }
 }
 
-/// Runs one slice of the loading pipeline: uploads and downloads first, then
-/// the phase machine of the frame's own step budget.
-/// @param now Current timestamp or tick used as the baseline.
-/// @throws std::bad_alloc when logging allocates.
 void session::advance_loading(std::uint64_t now) {
     pump_offers();
     send_upload_chunks();

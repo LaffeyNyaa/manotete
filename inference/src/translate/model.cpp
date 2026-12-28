@@ -17,8 +17,6 @@
 
 namespace manotete::inference::translate {
 namespace {
-/// One turn handed to the chat template, holding both strings as views so a
-/// message never copies the prompt it renders.
 struct message {
     std::string_view role;
     std::string_view content;
@@ -83,9 +81,6 @@ bool is_marker(std::string_view bracket) {
     return bracket.find("hy_") != std::string_view::npos;
 }
 
-/// The model echoes hunyuan control markers into its output; they must not
-/// reach the translated text.
-/// @throws std::bad_alloc when a container or string grows.
 std::string strip_markers(std::string_view text) {
     std::string clean;
     std::size_t pos = 0;
@@ -153,7 +148,6 @@ std::string apply_chat_template(const message &entry, bool first) {
     return prompt;
 }
 
-/// @throws std::invalid_argument on failure.
 std::string chat_template(std::string_view template_text,
                           std::span<const message> messages) {
     const bool is_hunyuan =
@@ -175,7 +169,6 @@ std::string chat_template(std::string_view template_text,
     return prompt;
 }
 
-/// @throws std::invalid_argument or std::out_of_range on failure.
 std::vector<std::uint32_t> encode_prompt(const text::tokenizer &tok,
                                          const translation_request &request,
                                          std::span<const term_view> terms,

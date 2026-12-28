@@ -17,12 +17,6 @@ struct pending_sample {
     std::vector<std::uint8_t> bytes;
 };
 
-struct pending_samples {
-    std::vector<pending_sample> samples;
-    std::size_t bytes = 0;
-    std::size_t limit = 0;
-};
-
 /// The muxer track indexes a sample set belongs to; a track that never
 /// appeared stays negative so its packets are dropped rather than misfiled.
 struct pending_tracks {
@@ -30,15 +24,34 @@ struct pending_tracks {
     ssize_t audio = -1;
 };
 
-/// @return False once appending would pass the buffer limit.
-/// @throws std::bad_alloc when a container or string grows.
-bool append_pending_sample(pending_samples &pending, bool video,
-                           const AMediaCodecBufferInfo &info,
-                           const std::uint8_t *data);
+/// Encoded packets held back until the muxer has every track it will get.
+class pending_samples {
+  public:
+    /// Sets the maximum number of packet bytes this buffer may hold.
+    void set_limit(std::size_t value);
 
-/// Writes the held packets in order, skipping tracks that never appeared.
-bool flush_pending_samples(pending_samples &pending, AMediaMuxer *muxer,
-                           const pending_tracks &tracks);
+    /// @return The maximum number of packet bytes this buffer may hold.
+    [[nodiscard]] std::size_t limit() const;
+
+    /// @return Bytes currently held.
+    [[nodiscard]] std::size_t bytes() const;
+
+    /// @return Held packets in write order.
+    [[nodiscard]] const std::vector<pending_sample> &samples() const;
+
+    /// @return False once appending would pass the buffer limit.
+    /// @throws std::bad_alloc when a container or string grows.
+    bool append(bool video, const AMediaCodecBufferInfo &info,
+                const std::uint8_t *data);
+
+    /// Writes the held packets in order, skipping tracks that never appeared.
+    bool flush(AMediaMuxer *muxer, const pending_tracks &tracks);
+
+  private:
+    std::vector<pending_sample> samples_;
+    std::size_t bytes_ = 0;
+    std::size_t limit_ = 0;
+};
 } // namespace manotete::engine::video
 
 #endif // MANOTETE_ENGINE_VIDEO_PENDING_SAMPLES_H

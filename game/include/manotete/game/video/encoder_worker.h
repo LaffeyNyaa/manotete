@@ -63,6 +63,9 @@ class encoder_worker {
     [[nodiscard]] std::size_t encoded() const;
 
   private:
+    static engine::video::encoder_error
+    write_cause(engine::video::encoder &encoder);
+
     struct impl;
     std::unique_ptr<impl> impl_;
 };

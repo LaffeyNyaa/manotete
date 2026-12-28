@@ -7,9 +7,6 @@
 #include "manotete/engine/media/image.h"
 
 namespace {
-/// The extent and colour one flat test surface is built from, bundled so the
-/// two sizes and the two channel values cannot be handed over in the wrong
-/// slots.
 struct solid_surface {
     int width = 0;
     int height = 0;
@@ -19,8 +16,6 @@ struct solid_surface {
 
 using manotete::engine::media::image;
 
-/// A flat RGBA8 surface, so a resampled texel can be compared against the
-/// colour it was filled with.
 image solid(const solid_surface &surface) {
     image out;
     out.width = surface.width;
@@ -39,7 +34,6 @@ image solid(const solid_surface &surface) {
     return out;
 }
 
-/// Red channel of one texel, which is enough to tell a blend from a copy.
 std::uint8_t red_at(const image &surface, std::size_t index) {
     return surface.pixels.at((index * 4U) + 0U);
 }

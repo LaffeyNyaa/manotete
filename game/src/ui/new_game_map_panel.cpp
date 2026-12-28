@@ -19,13 +19,11 @@
 
 namespace manotete::game::ui {
 namespace {
-/// One settled map grid: how many columns it uses and the band height it needs.
 struct map_grid {
     std::size_t columns = 1;
     float height = 0.0F;
 };
 
-/// What a map grid is asked to fit: how many cards and in how wide a band.
 struct map_grid_request {
     std::size_t count = 0;
     float width = 0.0F;

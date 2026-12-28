@@ -6,6 +6,8 @@
 #include <string>
 #include <string_view>
 
+#include "manotete/game/net/wire_writer.h"
+
 namespace manotete::game::net {
 bool item_record_valid(const message_item_record &record) {
     if (record.location_kind >
@@ -67,8 +69,8 @@ message_item_record item_record_message(const item::definition &source) {
     message_item_record record{};
     record.id = source.id;
     record.location_kind = static_cast<std::uint8_t>(source.where.kind);
-    wire_copy(record.name, source.name);
-    wire_copy(record.description, source.description);
+    wire_writer{record.name}.copy(source.name);
+    wire_writer{record.description}.copy(source.description);
 
     switch (source.where.kind) {
     case item::location_kind::Scene:
@@ -76,14 +78,14 @@ message_item_record item_record_message(const item::definition &source) {
         break;
 
     case item::location_kind::UniqueRole:
-        wire_copy(record.character_id, source.where.character_id);
-        wire_copy(record.character_name, source.where.character_name);
+        wire_writer{record.character_id}.copy(source.where.character_id);
+        wire_writer{record.character_name}.copy(source.where.character_name);
         break;
 
     case item::location_kind::Player:
-        wire_copy(record.player_uuid, source.where.player_uuid);
-        wire_copy(record.nickname, source.where.nickname);
-        wire_copy(record.character_name, source.where.character_name);
+        wire_writer{record.player_uuid}.copy(source.where.player_uuid);
+        wire_writer{record.nickname}.copy(source.where.nickname);
+        wire_writer{record.character_name}.copy(source.where.character_name);
         break;
     }
 
@@ -149,11 +151,11 @@ message_item_event item_event_message(const item::action_event &event) {
     message.found = event.found ? 1U : 0U;
     message.has_image = event.has_image ? 1U : 0U;
     message.view = static_cast<std::uint8_t>(event.view);
-    wire_copy(message.item_name, event.item_name);
-    wire_copy(message.item_description, event.item_description);
-    wire_copy(message.actor_name, event.actor_name);
-    wire_copy(message.target_name, event.target_name);
-    wire_copy(message.actor_nickname, event.actor_nickname);
+    wire_writer{message.item_name}.copy(event.item_name);
+    wire_writer{message.item_description}.copy(event.item_description);
+    wire_writer{message.actor_name}.copy(event.actor_name);
+    wire_writer{message.target_name}.copy(event.target_name);
+    wire_writer{message.actor_nickname}.copy(event.actor_nickname);
 
     if (event.has_image) {
         std::memcpy(message.image_hash.data(), event.image_hash.data(),

@@ -44,10 +44,6 @@ using engine::ui::text_align;
 namespace {
 int tone_count() { return static_cast<int>(data::tts_tone::Count); }
 
-/// Whether the configured online speech model accepts a tone; speech always
-/// comes from that model now.
-/// @param game Game services supplying state, settings and engine handles.
-/// @return True when the model accepts a tone.
 bool tone_supported(const core::game &game) {
     return assets::tts_supports_tone({
         .provider = game.settings().online_tts_provider,
@@ -420,8 +416,8 @@ void script_voice_panel_view::draw_tone_row(
         selected = value >= 0 && value < tone_count() ? value : 0;
     }
 
-    script_edit::close_scrolled_dropdown({.view = view, .value_box = value_box},
-                                         state.tone_open);
+    script_edit::script_edit_chrome_helpers::close_scrolled_dropdown(
+        {.view = view, .value_box = value_box}, state.tone_open);
 
     const bool tone_was = state.tone_open;
 

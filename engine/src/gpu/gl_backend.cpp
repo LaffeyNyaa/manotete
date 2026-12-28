@@ -16,6 +16,7 @@
 #include "manotete/engine/gpu/backend.h"
 #include "manotete/engine/gpu/gl_api.h"
 #include "manotete/engine/gpu/gl_capture.h"
+#include "manotete/engine/gpu/gl_function_loader.h"
 #include "manotete/engine/gpu/gl_program_cache.h"
 #include "manotete/engine/gpu/shader_cache.h"
 #include "manotete/engine/i18n/locale.h"
@@ -71,8 +72,6 @@ std::uint32_t pixel_format(texture_format format) {
     return format == texture_format::R8 ? gl::red : gl::rgba;
 }
 
-/// A byte offset inside a bound buffer: the GL entry points name it as a
-/// pointer, so an integer offset becomes one through a bit-preserving cast.
 const void *buffer_offset(std::uintptr_t bytes) {
     return std::bit_cast<const void *>(bytes);
 }
@@ -88,8 +87,6 @@ struct gl_backend::impl {
 
     gpu::capture_surface capture;
 
-    /// The fragment block's seven vec4s: the clip rectangle, the text
-    /// parameters and the five the cross-fade path reads.
     std::array<float, 28> fragment_values = {};
 
     bool text_mode = false;
@@ -152,7 +149,9 @@ backend_capabilities gl_backend::create(SDL_Window *window, bool vsync) {
     impl_->window_handle = window;
     impl_->cache = std::make_unique<gl_program_cache>(shader_cache_directory());
 
-    if (!gl::load(impl_->api)) {
+    gl::gl_function_loader loader(impl_->api);
+
+    if (!loader.load()) {
         return {};
     }
 

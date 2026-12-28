@@ -21,7 +21,12 @@
 
 namespace manotete::game::ui {
 namespace {
-bool native_dialog_open(const core::game &game) {
+class native_dialog_probe {
+  public:
+    static bool open(const core::game &game);
+};
+
+bool native_dialog_probe::open(const core::game &game) {
     if (game.dialogs().mutex() == nullptr) {
         return false;
     }
@@ -34,15 +39,11 @@ bool native_dialog_open(const core::game &game) {
 }
 
 bool navigation_blocked(const core::game &game, const frame &frame) {
-    return frame.focus().blocked() || native_dialog_open(game) ||
+    return frame.focus().blocked() || native_dialog_probe::open(game) ||
            play_navigation::overlay_visible(game);
 }
 } // namespace
 
-/// Drops the confirmation without waiting for its fade: every path that leaves
-/// the play screen ends here, so a half faded panel cannot reappear over the
-/// next recording the player opens.
-/// @param game Game services supplying state, settings and engine handles.
 void play_view::close_return_menu_confirmation(core::game &game) {
     game.return_menu_confirm_open() = false;
     game.return_menu_confirm_alpha() = 0.0F;

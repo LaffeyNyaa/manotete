@@ -55,25 +55,35 @@ std::string_view wait_title(accept_wait reason) {
     }
 }
 
-/// Writes one detail line into a fixed buffer, stepping off a split UTF-8
-/// sequence so the loading screen never draws a dangling lead byte.
-void store_line(char *detail, std::size_t capacity, std::string_view value) {
-    if (detail == nullptr || capacity == 0) {
-        return;
+class voice_progress_writer {
+  public:
+    static void store_line(std::span<char> detail, std::string_view value) {
+        if (detail.data() == nullptr || detail.empty()) {
+            return;
+        }
+
+        // The detail line carries names the room or another machine supplied,
+        // so a truncation steps back off a split sequence instead of handing
+        // the loading screen a dangling lead byte.
+        const std::size_t length =
+            text::utf8_prefix_length(value, detail.size() - 1);
+
+        std::ranges::copy_n(value.begin(), static_cast<std::ptrdiff_t>(length),
+                            detail.begin());
+
+        detail.subspan(length, 1).front() = '\0';
     }
 
-    // The detail line carries names the room or another machine supplied,
-    // so a truncation steps back off a split sequence instead of handing
-    // the loading screen a dangling lead byte.
-    const std::size_t length = text::utf8_prefix_length(value, capacity - 1);
+    static void voice_progress_text(const voice_prep_state &prep,
+                                    std::string_view &title,
+                                    std::span<char> detail) {
+        title = engine::i18n::key::loadingVoiceClone;
 
-    const std::span<char> out{detail, capacity};
-
-    std::ranges::copy_n(value.begin(), static_cast<std::ptrdiff_t>(length),
-                        out.begin());
-
-    out.subspan(length, 1).front() = '\0';
-}
+        store_line(detail, engine::i18n::format(
+                               engine::i18n::key::loadingVoiceCloneDetail,
+                               prep.done, prep.total));
+    }
+};
 } // namespace
 
 void session_loading::wait_detail(char *detail, std::size_t capacity) {
@@ -87,9 +97,10 @@ void session_loading::wait_detail(char *detail, std::size_t capacity) {
             const std::string name{wire_text(player->info.nickname)};
 
             if (!name.empty()) {
-                store_line(detail, capacity,
-                           engine::i18n::format(
-                               engine::i18n::key::netWaitPlayer, name));
+                voice_progress_writer::store_line(
+                    std::span<char>{detail, capacity},
+                    engine::i18n::format(engine::i18n::key::netWaitPlayer,
+                                         name));
 
                 return;
             }
@@ -97,39 +108,19 @@ void session_loading::wait_detail(char *detail, std::size_t capacity) {
     }
 
     if (ctx.wait_reason == accept_wait::Resources && ctx.wait_missing > 0) {
-        store_line(detail, capacity,
-                   engine::i18n::format(engine::i18n::key::netWaitMissing,
-                                        ctx.wait_missing));
+        voice_progress_writer::store_line(
+            std::span<char>{detail, capacity},
+            engine::i18n::format(engine::i18n::key::netWaitMissing,
+                                 ctx.wait_missing));
     }
 }
 
-/// The host clones the voices of the roles it supplies, and a joining client
-/// prepares the ones it plays; both show the same counts.
-/// @param prep Read-only voice_prep_state borrowed for the call.
-/// @param title Borrowed UTF-8 text; must outlive the call.
-/// @param detail Additional context recorded for diagnostics.
-/// @param capacity Maximum number of entries kept before eviction.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
-void voice_progress_text(const voice_prep_state &prep, std::string_view &title,
-                         char *detail, std::size_t capacity) {
-    title = engine::i18n::key::loadingVoiceClone;
-
-    store_line(detail, capacity,
-               engine::i18n::format(engine::i18n::key::loadingVoiceCloneDetail,
-                                    prep.done, prep.total));
-}
-
-/// Whether a resource transfer is still running, so the wait screen keeps
-/// showing the sync line while the player waits for others.
-/// @return True when the operation succeeded; false on refusal or failure.
 [[nodiscard]] bool session_loading::sync_transfer_active() const {
     [[maybe_unused]] auto &session_ = *impl_->session_;
     [[maybe_unused]] auto &ctx = session_.context();
     return session_.download_active() || !ctx.upload_data.empty();
 }
 
-/// The asset label the sync line names, matching the Sync phase wording.
-/// @return Borrowed UTF-8 text valid while the underlying state lives.
 [[nodiscard]] std::string_view session_loading::sync_asset_label() const {
     [[maybe_unused]] auto &session_ = *impl_->session_;
     [[maybe_unused]] auto &ctx = session_.context();
@@ -159,11 +150,6 @@ void voice_progress_text(const voice_prep_state &prep, std::string_view &title,
     return engine::i18n::key::loadingSyncResources;
 }
 
-/// Fills the localized speed + MB/MB line for an active download, or for the
-/// upload of the file currently being sent when nothing is coming down.
-/// @param detail Additional context recorded for diagnostics.
-/// @param capacity Maximum number of entries kept before eviction.
-/// @throws std::bad_alloc when allocating, formatting or logging.
 void session_loading::format_sync_stats(char *detail,
                                         std::size_t capacity) const {
     [[maybe_unused]] auto &session_ = *impl_->session_;
@@ -185,8 +171,8 @@ void session_loading::format_sync_stats(char *detail,
 
     const std::string label(engine::i18n::tr(session_.sync_asset_label()));
 
-    store_line(
-        detail, capacity,
+    voice_progress_writer::store_line(
+        std::span<char>{detail, capacity},
         engine::i18n::format(
             engine::i18n::key::netSyncStats, label,
             static_cast<double>(ctx.sync_speed),
@@ -194,10 +180,6 @@ void session_loading::format_sync_stats(char *detail,
             static_cast<double>(static_cast<float>(total) / 1048576.0F)));
 }
 
-/// The load-phase bar: near-done once textures still upload, else the share
-/// of the per-player load tasks this machine has run.
-/// @param pending Count or index used by pending.
-/// @return Computed value in the units of the surrounding layout.
 [[nodiscard]] float
 session_loading::load_phase_target(std::uint32_t pending) const {
     [[maybe_unused]] auto &session_ = *impl_->session_;
@@ -231,12 +213,6 @@ session_loading::load_phase_key(std::uint32_t pending) const {
     return engine::i18n::key::netReadingCharacters;
 }
 
-/// The held-before-the-door display: entering, or the reason the host keeps
-/// this machine waiting, plus live sync stats while bytes still move.
-/// @param title Borrowed UTF-8 text; must outlive the call.
-/// @param detail Additional context recorded for diagnostics.
-/// @param capacity Maximum number of entries kept before eviction.
-/// @throws std::exception when a called operation fails or allocates.
 void session_loading::wait_progress(std::string_view &title, char *detail,
                                     std::size_t capacity) {
     [[maybe_unused]] auto &session_ = *impl_->session_;
@@ -265,9 +241,6 @@ void session_loading::wait_progress(std::string_view &title, char *detail,
     ctx.loading_sync_detail = sync_detail.data();
 }
 
-/// Voice trouble never stops the loading bar, but the screen must say the
-/// room now runs without it.
-/// @throws std::bad_alloc when allocating state or buffers.
 void session_loading::note_voice_failure() {
     [[maybe_unused]] auto &session_ = *impl_->session_;
     [[maybe_unused]] auto &ctx = session_.context();
@@ -314,7 +287,7 @@ void session_loading::update_progress() {
 
         if (ctx.boot == boot_step::VoiceClone) {
             const voice_prep_state prep = session_.voice_prep_progress();
-            voice_progress_text(prep, title, detail.data(), detail.size());
+            voice_progress_writer::voice_progress_text(prep, title, detail);
             break;
         }
 
@@ -379,7 +352,7 @@ void session_loading::update_progress() {
 
         target = 0.97F + (0.02F * fraction);
 
-        voice_progress_text(prep, title, detail.data(), detail.size());
+        voice_progress_writer::voice_progress_text(prep, title, detail);
 
         break;
     }

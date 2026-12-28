@@ -24,6 +24,7 @@
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_context.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 struct session_resources::impl {
@@ -58,7 +59,7 @@ void session_resources::send_offer(const offer_job &job) {
     offer.size = job.size;
     offer.owner = job.owner;
     offer.kind = static_cast<std::uint8_t>(job.kind);
-    wire_copy(offer.rel, job.rel);
+    wire_writer{offer.rel}.copy(job.rel);
     session_.client_send(msg::UploadOffer, &offer, sizeof(offer));
     ++ctx.offers_sent;
 }
@@ -94,8 +95,6 @@ void session_resources::offer_character() {
     ctx.character_offered = true;
 }
 
-/// Publishes every character the room can play, not just this player's.
-/// @throws std::bad_alloc when allocating state or buffers.
 void session_resources::offer_prepared() {
     [[maybe_unused]] auto &session_ = *impl_->session_;
     [[maybe_unused]] auto &ctx = session_.context();
@@ -142,15 +141,7 @@ void session_resources::offer_map() {
     ctx.map_offered = true;
 }
 
-namespace {
-/// The queue admission both offer entry points share: a job is only worth
-/// hashing once this client has an id and the file has a path.
-/// @param rel Relative path inside the package tree.
-/// @param path Game-form path using forward slashes.
-/// @param kind Category discriminator selecting the handled case.
-/// @param owner Count or index used by owner.
-/// @throws std::bad_alloc when allocating state or buffers.
-} // namespace
+namespace {} // namespace
 
 void session_resources::enqueue_offer(std::string_view rel, std::string path,
                                       resource_kind kind, std::uint32_t owner) {
@@ -212,10 +203,7 @@ session_resources::resource_path(std::uint32_t owner,
                                                 : empty;
 }
 
-namespace {
-/// Pops one finished hashing job; empty when none is ready.
-/// @return The requested value, or nullopt when none is available.
-} // namespace
+namespace {} // namespace
 
 [[nodiscard]] std::optional<std::shared_ptr<offer_job>>
 session_resources::pop_done_job() {
@@ -374,13 +362,14 @@ void session_resources::send_upload_chunks() {
             break;
         }
 
-        const resource_part_span span = frame_resource_part(
-            buffer.data(), std::as_bytes(std::span(ctx.upload_hash)),
-            {
-                .chunk_index = ctx.upload_index,
-                .chunk_count = ctx.upload_chunk_count,
-                .total_size = upload_size,
-            });
+        const resource_part_span span =
+            wire_writer{buffer.data(), sizeof(message_resource_part)}
+                .frame_part(std::as_bytes(std::span(ctx.upload_hash)),
+                            {
+                                .chunk_index = ctx.upload_index,
+                                .chunk_count = ctx.upload_chunk_count,
+                                .total_size = upload_size,
+                            });
 
         const std::span<std::uint8_t> bytes{buffer};
         const std::span<const std::uint8_t> source{ctx.upload_data};

@@ -235,7 +235,7 @@ struct retained_voice {
     std::vector<float> samples;
 };
 
-/// The shared internal data block of a live network session, owned by
+/// The shared data block of a live network session, owned by
 /// session::impl and used by its composed subcomponents.
 struct session_context {
     /// The shared room model owned by session::room_view().

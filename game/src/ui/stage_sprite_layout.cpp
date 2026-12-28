@@ -29,21 +29,10 @@ bool stage_image_ready(const stage_image &image) {
            image.height > 0.0F;
 }
 
-/// The ratio a sprite box is sized by; a side with no size yet counts as
-/// square, since nothing of it reaches the screen.
-/// @param width Width in logical pixels.
-/// @param height Height in logical pixels.
-/// @return Computed value in the units of the surrounding layout.
 float face_aspect(float width, float height) {
     return height <= 0.0F ? 1.0F : width / height;
 }
 
-/// A sprite's box is already sized by its own texture, so the blend crops
-/// nothing inside it and passes no ratio to crop by.
-/// @param viewport Read-only engine::ui::rect borrowed for the call.
-/// @param fit Read-only sprite_fit borrowed for the call.
-/// @param humanoid True to enable humanoid; false to leave it off.
-/// @param texture Borrowed engine::gpu::texture_id supplied by the caller.
 engine::ui::image_face sprite_face(const engine::ui::rect &viewport,
                                    const sprite_fit &fit, bool humanoid,
                                    engine::gpu::texture_id texture) {

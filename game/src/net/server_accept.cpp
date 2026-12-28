@@ -16,8 +16,6 @@
 
 namespace manotete::game::net {
 namespace {
-/// The reason one peer's own loading progress holds it back.
-/// @param peer Read-only server_peer borrowed for the call.
 accept_wait progress_reason(const server_peer &peer) {
     return accept_wait_progress_of({
         .ready = peer.ready,
@@ -25,10 +23,6 @@ accept_wait progress_reason(const server_peer &peer) {
         .uploads_complete = peer.uploads_complete,
     });
 }
-
-/// What one client still waits for and which player blocks it.
-/// @param view Read-only view state consulted for this frame.
-/// @throws std::bad_alloc when logging allocates.
 
 void log_wait(const accept_view &view) {
     const auto id = static_cast<unsigned long long>(view.player);

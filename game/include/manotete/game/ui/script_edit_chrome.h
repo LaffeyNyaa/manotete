@@ -51,15 +51,15 @@ struct dropdown_clip {
     rect value_box{};
 };
 
-/// Closes a dropdown whose control a scroll region has clipped away. A clipped
-/// control already stops taking presses, but the option panel of a dropdown
-/// opened while the row was visible keeps painting from the popup layer,
-/// outside that clip, so it would go on floating above whatever the scroll
-/// moved into the row's place; closing it lets the panel fade out the way any
-/// other dropdown does.
-void close_scrolled_dropdown(const dropdown_clip &clip, bool &open);
-
 struct script_edit_chrome_helpers {
+    /// Closes a dropdown whose control a scroll region has clipped away. A
+    /// clipped control already stops taking presses, but the option panel of a
+    /// dropdown opened while the row was visible keeps painting from the popup
+    /// layer, outside that clip, so it would go on floating above whatever the
+    /// scroll moved into the row's place; closing it lets the panel fade out
+    /// the way any other dropdown does.
+    static void close_scrolled_dropdown(const dropdown_clip &clip, bool &open);
+
     static bool chrome_button(frame &frame, widget_id id, const rect &box,
                               std::string_view label, float alpha,
                               chrome_look look = {});

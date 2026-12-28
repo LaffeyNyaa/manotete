@@ -31,7 +31,7 @@ package_result script_package_io::stage_script_import(
 
     data::script_document imported;
 
-    if (!script_from_json(manifest.script, imported)) {
+    if (!package_json_codec::script_from_json(manifest.script, imported)) {
         return fail(engine::i18n::key::scriptErrorInvalidPackage);
     }
 

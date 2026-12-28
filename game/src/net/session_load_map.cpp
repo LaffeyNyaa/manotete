@@ -22,7 +22,9 @@
 #include "manotete/game/net/session_context.h"
 
 namespace manotete::game::net {
+namespace {
 using fields = data::json_field_reader;
+} // namespace
 
 struct session_load_map::impl {
     session *owner;
@@ -122,11 +124,6 @@ void session_load_map::load_map_scenes(const json &root) {
     }
 }
 
-/// One music document: only tracks carrying both an id and a path enter the
-/// table, and the gain is clamped on read exactly as the editor clamps it.
-/// @param item Single element of the caller's collection, borrowed for the
-/// call.
-/// @throws std::bad_alloc when allocating, formatting or logging.
 void session_load_map::load_map_music(const json &item) {
     auto &session_ = *impl_->owner;
     auto &ctx = session_.context();
@@ -174,10 +171,6 @@ void session_load_map::load_map_musics(const json &root) {
     }
 }
 
-/// Resolves tracks whose resource was not published when the map loaded. A
-/// host and a joining client both load the map before every catalog entry has
-/// arrived, so a one-shot resolution at load time leaves those tracks silent
-/// forever; re-resolving only empty paths is cheap and leaves live tracks be.
 void session_load_map::resolve_pending_music_paths() {
     auto &session_ = *impl_->owner;
     auto &ctx = session_.context();

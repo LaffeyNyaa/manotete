@@ -41,8 +41,6 @@
 namespace manotete::engine::platform {
 #ifdef _WIN32
 namespace {
-/// One icon resource size, bundled so the width and height cannot arrive
-/// swapped.
 struct icon_side {
     int width = 0;
     int height = 0;
@@ -68,54 +66,34 @@ struct app::impl {
     int pixel_height = 0;
     bool size_dirty = true;
 
-    /// Brings the cached sizes back in step with the window when an event
-    /// marked them dirty, so the frame getters answer off the cache.
     void cache_size();
 
 #ifdef _WIN32
-    /// Records one enumerated icon-group identifier; taskbar and title bar want
-    /// the same multi-size icon the executable's resource already carries, so
-    /// the window is built from it instead of a decoded PNG.
-    /// @throws std::bad_alloc when a container or string grows.
     static BOOL CALLBACK append_icon_group(HMODULE module, LPCWSTR type,
                                            LPWSTR name, LONG_PTR context);
 
-    /// The icon resource frame nearest `side` inside one icon group, baked at
-    /// exactly that size so the shell never resamples it.
     static HICON load_icon_from_group(HMODULE module, int group_id,
                                       icon_side side);
 
-    /// Picks the group whose best frame reaches closest to the wanted size.
-    /// @throws std::bad_alloc when a container or string grows.
     static HICON load_window_icon(icon_side side);
 
-    /// The window icon alone would vanish when the video driver recreates the
-    /// HWND, so the class icons keep it on every future window of this class.
     static void install_window_icon(SDL_Window *window, HICON &big,
                                     HICON &small);
 #endif
 
 #ifndef _WIN32
-    /// Asks SDL for the GL context version and buffers the one backend draws
-    /// through.
     static bool configure_gl_attributes();
 #endif
 
 #if !defined(_WIN32) && !defined(__ANDROID__)
-    /// @return The DRM vendor id one card reports, or zero when it cannot be
-    /// read.
     static unsigned int drm_vendor(std::string_view name);
 
-    /// Offloads rendering to the discrete card on a hybrid Linux machine, where
-    /// the default device is the integrated one.
     static void prefer_discrete_gpu();
 #endif
 };
 
 #ifdef _WIN32
 namespace {
-/// The RT_ macros route through the narrow mapping in a non-UNICODE
-/// translation unit, so the wide resource calls carry the wide ids.
 const wchar_t *const icon_group_type = MAKEINTRESOURCEW(14);
 
 const wchar_t *const icon_frame_type = MAKEINTRESOURCEW(3);

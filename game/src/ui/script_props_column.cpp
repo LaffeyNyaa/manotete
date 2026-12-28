@@ -41,7 +41,6 @@ using script_edit::actor_card_band_height;
 using script_edit::arrow_margin_tight;
 using script_edit::character_list_key;
 using script_edit::character_list_options;
-using script_edit::close_scrolled_dropdown;
 using script_edit::label_column;
 
 constexpr float prop_row_gap = 6.0F;
@@ -80,12 +79,6 @@ float script_props_column::left_content_height(core::game &game) {
            (static_cast<float>(actors) * actor_card_band_height());
 }
 
-/// The music labels of the script's bound map, shared with the popup and
-/// rebuilt only when the map or the language changes.
-/// @param view View state read and updated for this frame.
-/// @param game Game services supplying state, settings and engine handles.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::shared_ptr<const std::vector<std::string>>
 script_props_column::cached_music_options(script_state &view,
                                           core::game &game) {
@@ -147,12 +140,6 @@ int script_props_column::music_selected(core::game &game,
     return index.has_value() ? static_cast<int>(*index) + 1 : 0;
 }
 
-/// The scene labels of the script's bound map, shared with the popup and
-/// rebuilt only when the map or the language changes.
-/// @param view View state read and updated for this frame.
-/// @param game Game services supplying state, settings and engine handles.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::shared_ptr<const std::vector<std::string>>
 script_props_column::cached_scene_options(script_state &view,
                                           core::game &game) {
@@ -208,12 +195,6 @@ int script_props_column::scene_selected(core::game &game) {
     return *scene->map_scene;
 }
 
-/// The character labels of the speaker dropdown, shared with its popup and
-/// rebuilt only when the merged cast or the language changes.
-/// @param view View state read and updated for this frame.
-/// @param game Game services supplying state, settings and engine handles.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::shared_ptr<const std::vector<std::string>>
 script_props_column::cached_speaker_options(script_state &view,
                                             core::game &game) {
@@ -256,18 +237,6 @@ int script_props_column::speaker_selected(core::game &game,
     return static_cast<int>(found - choices.begin()) + 1;
 }
 
-/// The scene music row; picking a track also plays it so the editor previews
-/// the scene the way the stage would.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param view Read-only view state consulted for this frame.
-/// @param state Mutable state updated during the call.
-/// @param line Zero-based line index.
-/// @param content Inner content rectangle, excluding panel padding.
-/// @param y Vertical cursor in logical pixels, advanced by the call.
-/// @param label_style Read-only text_style borrowed for the call.
-/// @param alpha Clamped alpha in 0 to 1.
-/// @throws std::bad_alloc when allocating state or buffers.
 void script_props_column::draw_music_row(core::game &game, frame &frame,
                                          const rect &view, script_state &state,
                                          const data::script_line *line,
@@ -281,8 +250,8 @@ void script_props_column::draw_music_row(core::game &game, frame &frame,
         engine::i18n::tr(engine::i18n::key::scriptMusicLabel), row.label,
         label_style);
 
-    close_scrolled_dropdown({.view = view, .value_box = row.box},
-                            state.music_open);
+    script_edit::script_edit_chrome_helpers::close_scrolled_dropdown(
+        {.view = view, .value_box = row.box}, state.music_open);
 
     const bool was = state.music_open;
 
@@ -322,17 +291,6 @@ void script_props_column::draw_music_row(core::game &game, frame &frame,
     }
 }
 
-/// The map scene the line's scene entry points at; disabled while the bound map
-/// has no scenes.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param view Read-only view state consulted for this frame.
-/// @param state Mutable state updated during the call.
-/// @param content Inner content rectangle, excluding panel padding.
-/// @param y Vertical cursor in logical pixels, advanced by the call.
-/// @param label_style Read-only text_style borrowed for the call.
-/// @param alpha Clamped alpha in 0 to 1.
-/// @throws std::exception when a called operation fails or allocates.
 void script_props_column::draw_scene_row(core::game &game, frame &frame,
                                          const rect &view, script_state &state,
                                          const rect &content, float y,
@@ -345,8 +303,8 @@ void script_props_column::draw_scene_row(core::game &game, frame &frame,
         engine::i18n::tr(engine::i18n::key::scriptSceneLabel), row.label,
         label_style);
 
-    close_scrolled_dropdown({.view = view, .value_box = row.box},
-                            state.scene_open);
+    script_edit::script_edit_chrome_helpers::close_scrolled_dropdown(
+        {.view = view, .value_box = row.box}, state.scene_open);
 
     const bool was = state.scene_open;
 
@@ -396,8 +354,8 @@ void script_props_column::draw_speaker_row(
         engine::i18n::tr(engine::i18n::key::scriptSpeakerLabel), row.label,
         label_style);
 
-    close_scrolled_dropdown({.view = view, .value_box = row.box},
-                            state.speaker_open);
+    script_edit::script_edit_chrome_helpers::close_scrolled_dropdown(
+        {.view = view, .value_box = row.box}, state.speaker_open);
 
     const bool was = state.speaker_open;
 
@@ -437,16 +395,6 @@ void script_props_column::draw_speaker_row(
     }
 }
 
-/// The dialogue text caption and its editor, the last row of the props block;
-/// the editor is disabled while a preview owns the text.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param state Mutable state updated during the call.
-/// @param line Zero-based line index.
-/// @param alpha Clamped alpha in 0 to 1.
-/// @param content Inner content rectangle, excluding panel padding.
-/// @param y Vertical cursor in logical pixels, advanced by the call.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void script_props_column::draw_dialogue_text_row(
     core::game &game, frame &frame, script_state &state,
     data::script_line *line, float alpha, const rect &content, float &y) {

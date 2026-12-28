@@ -77,8 +77,8 @@ TEST_CASE("script scene echo is a stored snapshot", "[script][echo]") {
 
         data::script_document unpacked;
 
-        REQUIRE(
-            pkg::script_from_json(pkg::json::parse(encoded.dump()), unpacked));
+        REQUIRE(pkg::package_json_codec::script_from_json(
+            pkg::json::parse(encoded.dump()), unpacked));
 
         REQUIRE(unpacked.scenes.at(0).indoor_echo);
         REQUIRE_FALSE(unpacked.scenes.at(1).indoor_echo);

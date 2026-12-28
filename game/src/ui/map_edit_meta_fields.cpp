@@ -39,10 +39,6 @@ constexpr float meta_name_top = row_gap;
 constexpr float meta_thumb_row_top =
     meta_name_top + engine::ui::row_height + row_gap;
 
-/// The background block hangs a caption band and a fixed number of text lines
-/// at the end of the rows, under the spawn point row or the no-scenes hint; the
-/// box height only exists once the text engine has baked its line height, so
-/// the block's top is computed at draw time.
 constexpr int meta_background_lines = 7;
 
 constexpr float meta_thumb_top =

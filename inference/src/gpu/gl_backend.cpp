@@ -21,12 +21,12 @@ namespace manotete::inference::gpu {
 #define EGL_PLATFORM_SURFACELESS_MESA 0x31DD
 #endif
 
+namespace {
 #ifndef PFNEGLGETPLATFORMDISPLAYEXTPROC
 typedef EGLDisplay (*PFNEGLGETPLATFORMDISPLAYEXTPROC)(
     EGLenum platform, void *native_display, const EGLint *attrib_list);
 #endif
 
-namespace {
 constexpr std::uint32_t gl_compute_shader = 0x91B9u;
 constexpr std::uint32_t gl_compile_status = 0x8B81u;
 constexpr std::uint32_t gl_link_status = 0x8B82u;
@@ -48,7 +48,6 @@ constexpr std::uint32_t gl_no_error = 0u;
 } // namespace
 
 struct gl_backend::impl {
-    /// One allocated buffer: its GL object name.
     struct buffer_record {
         GLuint name;
     };
@@ -81,9 +80,6 @@ struct gl_backend::impl {
         return eglMakeCurrent(display, gl->surface, gl->surface, context);
     }
 
-    /// Releases the context, surface and display in reverse acquisition order
-    /// and forgets their handles, so a failed init and a normal teardown share
-    /// one path.
     static void release_display(impl *gl) {
         if (gl->display == EGL_NO_DISPLAY) {
             return;

@@ -21,14 +21,10 @@
 
 namespace manotete::engine::core {
 namespace {
-/// The marker that opens every memo file. A view because the bytes are only
-/// ever compared and copied, never owned.
 constexpr std::string_view memo_magic = "MANOTETEDMEM";
 
 constexpr std::uint32_t memo_revision = 1;
 
-/// The suffix of a memo file, derived from its digest. A view because it is
-/// only ever appended to the digest's hex form.
 constexpr std::string_view memo_extension = ".bin";
 
 constexpr std::size_t magic_size = memo_magic.size();

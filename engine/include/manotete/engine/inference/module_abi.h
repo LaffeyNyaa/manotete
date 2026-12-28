@@ -93,6 +93,10 @@ class module_abi {
     /// handed over through `cancel_userdata`.
     /// @throws std::bad_alloc when a container or string grows.
     static bool cancel_trampoline(void *userdata);
+
+    static void forward_log(manotete_log_level level, manotete_log_stage stage,
+                            std::int64_t first, std::int64_t second,
+                            std::int64_t third, std::string_view text);
 };
 } // namespace manotete::engine::inference
 

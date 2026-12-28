@@ -38,7 +38,6 @@ std::size_t count_kind_visible(const ui::play_view &state,
         }));
 }
 
-/// The rule registered for one open flag, however the table is ordered.
 const play::play_layer_rule &find_rule(bool (ui::play_view::*open)() const) {
     const auto found = std::ranges::find_if(
         play::play_layer_rules, [open](const play::play_layer_rule &rule) {

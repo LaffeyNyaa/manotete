@@ -44,8 +44,6 @@ fields::stage stage_of(online_config_dialog dialog) {
     return fields::stage::Bots;
 }
 
-/// @param dialog Borrowed online_config_dialog supplied by the caller.
-/// @return The paired values computed by the call.
 std::pair<engine::ui::widget_id, engine::ui::widget_id>
 footer_keys(online_config_dialog dialog) {
     if (dialog == online_config_dialog::Mt) {
@@ -141,15 +139,6 @@ void online_config_window::open_voices(core::game &game,
         online_dialog_shared_helpers::voices_of(state, screen), key);
 }
 
-/// The cloned voices button, active once the configured key resolves.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param state Mutable state updated during the call.
-/// @param modal Modal state whose fade and result are advanced.
-/// @param box Rectangle the widget occupies in logical pixels.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @param screen Borrowed UTF-8 text; must outlive the call.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void online_config_window::draw_voices_button(core::game &game, frame &frame,
                                               online_api_state &state,
                                               const online_config_modal &modal,
@@ -174,10 +163,6 @@ void online_config_window::draw_voices_button(core::game &game, frame &frame,
     }
 }
 
-/// Takes the key field's focus once the dialog settles without a held press.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param modal Modal state whose fade and result are advanced.
-/// @param which Discriminator selecting the measured variant.
 void online_config_window::take_key_focus(frame &frame,
                                           online_config_modal &modal,
                                           fields::stage which) {
@@ -187,15 +172,6 @@ void online_config_window::take_key_focus(frame &frame,
     }
 }
 
-/// Applies the dialog result: settings on confirm, then the fade close.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param state Mutable state updated during the call.
-/// @param modal Modal state whose fade and result are advanced.
-/// @param dialog Borrowed online_config_dialog supplied by the caller.
-/// @param action Dialog action returned by the modal for the caller to apply.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::bad_alloc when allocating state or buffers.
 bool online_config_window::finish_config(core::game &game, frame &frame,
                                          online_api_state &state,
                                          online_config_modal &modal,

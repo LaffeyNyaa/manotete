@@ -17,8 +17,6 @@
 
 namespace manotete::engine::ui {
 namespace {
-/// The font files tried for the body text, best first. Views because a file
-/// name is only ever joined onto a directory.
 constexpr std::array<std::string_view, 11> body_files = {
     "msyh.ttc",
     "msyhbd.ttc",
@@ -33,8 +31,6 @@ constexpr std::array<std::string_view, 11> body_files = {
     "DroidSansFallback.ttf",
 };
 
-/// The font files tried for the title text, best first. Views because a file
-/// name is only ever joined onto a directory.
 constexpr std::array<std::string_view, 11> title_files = {
     "msyhbd.ttc",
     "simhei.ttf",
@@ -51,9 +47,6 @@ constexpr std::array<std::string_view, 11> title_files = {
 } // namespace
 
 struct font_discovery::impl {
-    /// The font folder to try at `index`; empty past the last one. The result
-    /// may name the caller's `scratch`, so it lives only until `scratch` next
-    /// changes.
     static std::string_view
     font_directory(std::size_t index, [[maybe_unused]] std::string &scratch) {
 #ifdef __ANDROID__
@@ -109,8 +102,6 @@ struct font_discovery::impl {
 #endif
     }
 
-    /// The first known font that exists under a searched folder.
-    /// @throws std::bad_alloc when a container or string grows.
     static std::optional<std::string>
     pick_known_file(const std::span<const std::string_view> files) {
         std::string scratch;
@@ -265,8 +256,6 @@ struct font_discovery::impl {
     }
 };
 
-/// SDL enumerates through this C callback, so an exception must not unwind
-/// through the library; a failed entry just lets the search continue.
 SDL_EnumerationResult
 font_discovery::impl::visit_fallback(void *userdata, const char *directory,
                                      const char *name) {

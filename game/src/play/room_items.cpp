@@ -17,8 +17,6 @@
 
 namespace manotete::game::play {
 namespace {
-/// Whether an action outcome raises the temporary item card: only a Show the
-/// whole scene sees and a Give the receiver just got, never a personal line.
 bool drawn_as_card(const item::action_event &event) {
     if (event.kind == item::action_kind::Show &&
         event.view == item::action_view::Room) {

@@ -20,8 +20,6 @@ constexpr float panel_minimum_width = 240.0F;
 constexpr float panel_minimum_height = 120.0F;
 constexpr float dropdown_item_height = 38.0F;
 
-/// Rows a panel must still show below before flipping above the button is worth
-/// the change of side, so a panel that comfortably fits downward never jumps.
 constexpr float dropdown_flip_minimum_rows = 3.0F;
 } // namespace
 

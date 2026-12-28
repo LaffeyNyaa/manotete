@@ -17,14 +17,15 @@
 namespace manotete::game::ui {
 namespace {
 constexpr float return_confirmation_speed = 5.0F;
+} // namespace
 
-bool consume_enter(frame &frame) {
+bool play_navigation::consume_enter(frame &frame) {
     const bool enter = frame.consume_key(SDLK_RETURN);
     const bool keypad_enter = frame.consume_key(SDLK_KP_ENTER);
     return enter || keypad_enter;
 }
 
-void leave_play(core::game &game) {
+void play_navigation::leave_play(core::game &game) {
     if (game.active_play_driver() != nullptr) {
         game.active_play_driver()->stop_history_voice();
     }
@@ -37,7 +38,6 @@ void leave_play(core::game &game) {
 
     game.screens().set_screen(core::screen::Menu);
 }
-} // namespace
 
 void play_navigation::clear_text_focus(frame &frame) {
     frame.focus().set_focus_id(0);

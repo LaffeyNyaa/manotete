@@ -17,8 +17,6 @@
 
 namespace manotete::engine::platform {
 namespace {
-/// The asset folders relative to the executable, from the nearest one outwards.
-/// Views because the search only joins them onto a base path.
 constexpr std::array<std::string_view, 4> suffixes = {
     "assets",
     "../assets",
@@ -26,8 +24,6 @@ constexpr std::array<std::string_view, 4> suffixes = {
     "../../../assets",
 };
 
-/// The folders the game keeps under the user data directory. Views because
-/// they are only joined onto the user path.
 constexpr std::array<std::string_view, 6> directories = {
     "characters", "maps", "cache", "cache/blobs", "cache/digests", "session",
 };
@@ -36,8 +32,6 @@ constexpr std::array<std::string_view, 6> directories = {
 struct paths::impl {
     static bool directory_exists(const std::string &path);
 
-    /// The asset folder under `base`, or empty when none of the suffixes
-    /// exists.
     static std::string find_assets(std::string_view base);
 
     std::string user;

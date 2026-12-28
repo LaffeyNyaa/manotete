@@ -78,8 +78,6 @@ playback_audio::playback_audio(engine::core::task_pool &workers,
         workers, audio, std::move(directory), impl_->sink);
 }
 
-/// Stops only the voices this track started; those started by a replay or
-/// backdrop that took the audio over keep sounding.
 playback_audio::~playback_audio() {
     stop_history();
     playback_output::stop_owner_voices(impl_->audio, impl_.get());

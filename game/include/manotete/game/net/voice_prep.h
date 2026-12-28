@@ -27,7 +27,7 @@ enum class voice_gate_block : std::uint8_t { None = 0, RoleUnknown };
 
 voice_gate_block voice_gate_block_of(const voice_gate_inputs &inputs);
 
-/// Internal component of a live session, implemented in one translation unit.
+/// Single-TU component of a live session.
 class voice_prep {
   public:
     explicit voice_prep(session &owner);

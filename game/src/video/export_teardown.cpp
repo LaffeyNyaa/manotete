@@ -35,14 +35,6 @@ void export_job::release_capture(export_job_state &state) {
     state.capture_active = false;
 }
 
-/// Releases the capture, preview, audio thread, encoder and PCM file; false
-/// when `wait_audio` is set and the audio thread has not finished yet, which
-/// leaves the job to retry the cancel on a later frame.
-/// @param state Mutable state updated during the call.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param steps Read-only teardown_steps borrowed for the call.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 bool export_job::teardown(export_job_state &state, core::game *game,
                           const teardown_steps &steps) {
     release_capture(state);

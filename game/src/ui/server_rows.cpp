@@ -42,11 +42,6 @@ std::string latency_text(const net::server_probe_status &status) {
     }
 }
 
-/// The probe status is a plain aggregate without an equality of its own, so
-/// the cache compares the fields it reads.
-/// @param left Left edge in logical pixels.
-/// @param right Right edge in logical pixels.
-/// @return True when same probe holds; false otherwise.
 bool same_probe(const net::server_probe_status &left,
                 const net::server_probe_status &right) {
     return left.reach == right.reach && left.name == right.name &&

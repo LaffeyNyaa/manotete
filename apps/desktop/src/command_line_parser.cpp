@@ -11,8 +11,6 @@
 
 namespace manotete::apps {
 struct command_line_parser::impl {
-    /// The flag and its value of one headless mode; bundled so a call can never
-    /// swap the two adjacent texts.
     struct mode_option {
         std::string_view flag;
         std::string_view value;
@@ -20,12 +18,6 @@ struct command_line_parser::impl {
 
     command_line parsed;
 
-    /// Reports the missing value here so the caller can refuse the whole
-    /// launch.
-    /// @param argv Full argument vector including the program name.
-    /// @param index Index of the option expecting a value.
-    /// @return The following value, or nullopt after logging the refusal.
-    /// @throws std::bad_alloc when logging allocates.
     [[nodiscard]] static std::optional<std::string_view>
     option_value(std::span<char *> argv, std::size_t index) {
         if (index + 1 < argv.size()) {
@@ -47,9 +39,6 @@ struct command_line_parser::impl {
         return std::nullopt;
     }
 
-    /// A mistyped run also names the arguments that would have worked.
-    /// @param argument The argument that was refused.
-    /// @throws std::bad_alloc when logging allocates.
     static void report_unknown(std::string_view argument) {
         manotete::engine::core::log_error(
             manotete::engine::i18n::key::cliUnknownArgument, argument);
@@ -58,11 +47,6 @@ struct command_line_parser::impl {
             manotete::engine::i18n::key::cliSupportedArguments);
     }
 
-    /// One launch never mixes the two headless runs.
-    /// @param mode Mode selected by the current option.
-    /// @param option Flag and value to install, bundled against swapping.
-    /// @return False after logging a conflicting second mode.
-    /// @throws std::bad_alloc when storing the value or logging allocates.
     bool choose_mode(launch_mode mode, const mode_option &option) {
         if (parsed.mode != launch_mode::Windowed) {
             manotete::engine::core::log_error(
@@ -76,10 +60,6 @@ struct command_line_parser::impl {
         return true;
     }
 
-    /// @param argv Full argument vector including the program name.
-    /// @return The parsed launch request, or nullopt when refused.
-    /// @throws std::bad_alloc when storing an option value or logging
-    ///         allocates.
     [[nodiscard]] std::optional<command_line> parse(std::span<char *> argv) {
         parsed = command_line{};
 

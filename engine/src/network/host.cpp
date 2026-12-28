@@ -16,8 +16,6 @@
 
 namespace manotete::engine::network {
 namespace {
-/// The fixed prefix of every packet: the message type a receiver dispatches on
-/// and the payload length that follows it on the wire.
 struct message_header {
     std::uint32_t type = 0;
     std::uint32_t size = 0;
@@ -26,33 +24,18 @@ struct message_header {
 constexpr std::uint32_t max_packet_payload = 4U * 1024U * 1024U;
 constexpr std::size_t channel_count = 2;
 
-/// ENet derives its reliable window from the bandwidth given to
-/// enet_host_create and never allows more than 64 KiB, which is far below what
-/// a content sync needs. The window is therefore raised through the peer
-/// struct, ENet's only writable path for it.
 constexpr std::uint32_t reliable_window_bytes = 1024U * 1024U;
 
-/// ENet's own buffers hold 256 KiB, so a frame's worth of raised-window bulk
-/// data overflows them and is silently dropped until a retransmission timeout
-/// fires; the sockets must hold a whole frame burst.
 constexpr std::uint32_t socket_buffer_bytes = 4U * 1024U * 1024U;
 
-/// A frozen packet throttle keeps ENet's RTT-based congestion control from
-/// collapsing the window to a single fragment: the game services the hosts
-/// once per frame, so ACK timing looks uneven against the best round trip of
-/// the epoch and the throttle would otherwise reach zero within a second.
 constexpr std::uint32_t throttle_interval_ms = 5000;
 } // namespace
 
 struct host::impl {
-    /// @return The process-wide enet initialization, shared by every host.
     class enet_library {
       public:
         static enet_library &instance();
-
-        /// @throws std::runtime_error when enet cannot be initialized.
         void acquire();
-
         void release();
 
       private:
@@ -69,26 +52,15 @@ struct host::impl {
 
     static void enlarge_socket_buffers(ENetHost *host);
 
-    /// Applies the bulk-transfer tuning to one connected peer. ENet resets the
-    /// window on its 1 s bandwidth-limit epoch, so every poll repeats it
-    /// instead of configuring once.
     static void tune_peer(ENetPeer *peer);
 
     static void tune_peers(ENetHost *host);
 
-    /// Resolves a game peer id to its live ENet peer. Every send, queue probe
-    /// and disconnect pays for this walk, and a busy room calls it a hundred
-    /// times a frame, so the last answer is remembered per id; a recording only
-    /// counts while the peer still answers to that id, which is also what makes
-    /// a pointer to a peer that died fail the check instead of reaching a
-    /// stranger.
     static ENetPeer *
     find_peer(ENetHost *enet_host,
               std::unordered_map<std::uint32_t, ENetPeer *> &cache,
               std::uint32_t peer_id);
 
-    /// ENet's intrusive list keeps the command's list node as the first member,
-    /// so the walk recovers the owner from the node pointer through its C ABI.
     static ENetOutgoingCommand *command_at(ENetListIterator iterator);
 
     static std::size_t queued_command_bytes(ENetList &commands,
@@ -107,9 +79,6 @@ struct host::impl {
     ENetHost *host = nullptr;
     ENetPeer *client_peer = nullptr;
 
-    /// Last ENet peer found per game id; emptied whenever the host services or
-    /// flushes, when a disconnect is asked for, and when a fresh host takes
-    /// over, so a recording never outlives the peer it named.
     std::unordered_map<std::uint32_t, ENetPeer *> peer_cache;
 
     bool is_server = false;

@@ -27,7 +27,6 @@ using manotete::game::play::voice_floor_blocked;
 using manotete::tests::test_stream;
 using position = std::array<float, 3>;
 
-/// Equal-power panning splits the source across both channels.
 constexpr float centre = 0.70710678F;
 
 position make_position(float x, float y, float z) { return {x, y, z}; }

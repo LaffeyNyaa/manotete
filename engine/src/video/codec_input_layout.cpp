@@ -7,9 +7,12 @@
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaFormat.h>
 
+#include "manotete/engine/video/android_encoder.h"
+
 namespace manotete::engine::video {
-codec_input_layout query_codec_input_layout(AMediaCodec *codec,
-                                            const codec_frame_size &frame) {
+codec_input_layout
+android_encoder::query_codec_input_layout(AMediaCodec *codec,
+                                          const codec_frame_size &frame) {
     const int width = frame.width;
     const int height = frame.height;
 

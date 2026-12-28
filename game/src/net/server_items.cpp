@@ -45,13 +45,6 @@ bool contains_peer_id(const std::vector<std::uint32_t> &ids, std::uint32_t id) {
     return std::ranges::find(ids, id) != ids.end();
 }
 
-/// True when an admin-supplied player location names the person or computer
-/// player identified by these fields. Another peer's persistent UUID never
-/// reaches this client — the roster carries none — so a location built there
-/// leaves it empty and the nickname with the character name decide instead.
-/// @param where Location an admin asked for.
-/// @param who The candidate's identity key.
-/// @return True when the location names that candidate.
 bool item_identity_matches(const item::location &where,
                            const item::player_key &who) {
     if (!where.player_uuid.empty() && where.player_uuid != who.uuid) {
@@ -67,9 +60,6 @@ bool all_zero_hash(const std::array<std::uint8_t, item::hash_size> &hash) {
                                [](std::uint8_t byte) { return byte == 0U; });
 }
 
-/// True when the first twelve bytes the catalog holds open as a WebP image.
-/// @param header The bytes read from the start of the resource.
-/// @return True for a RIFF container carrying the WEBP form type.
 bool webp_header(const std::array<char, 12> &header) {
     const std::string_view bytes(header.data(), header.size());
     return bytes.starts_with("RIFF") && bytes.substr(8).starts_with("WEBP");

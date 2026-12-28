@@ -36,12 +36,6 @@ std::string sanitize_component(const std::string &value) {
 }
 } // namespace
 
-/// Builds a safe package file name from an entity name and id.
-/// @param name Display name of the entity.
-/// @param id Folder id of the entity.
-/// @param extension Package file extension.
-/// @return A sanitized file name.
-/// @throws std::bad_alloc when building the name allocates.
 std::string package_export_filename(const std::string &name,
                                     const std::string &id,
                                     std::string_view extension) {

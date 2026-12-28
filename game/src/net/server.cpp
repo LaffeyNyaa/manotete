@@ -27,6 +27,7 @@
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_standing.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 bool upload_budget_fits(std::size_t used, std::size_t bytes) {
@@ -440,7 +441,7 @@ void server_state::close_room(std::string_view reason_key) {
     // reason in its own language.
     message_room_closed closed{};
 
-    wire_copy(closed.reason, reason_key);
+    wire_writer{closed.reason}.copy(reason_key);
 
     broadcast(msg::RoomClosed, &closed, sizeof(closed), false);
 
@@ -494,9 +495,9 @@ const data::map *server_state::server_map() const {
 message_room_state
 server_state::room_snapshot(const session &session_data) const {
     message_room_state room{};
-    wire_copy(room.room_name, session_data.room().room_name);
-    wire_copy(room.map_id, session_data.room().map_id);
-    wire_copy(room.map_name, session_data.room().map_name);
+    wire_writer{room.room_name}.copy(session_data.room().room_name);
+    wire_writer{room.map_id}.copy(session_data.room().map_id);
+    wire_writer{room.map_name}.copy(session_data.room().map_name);
     room.capacity = session_data.room().capacity;
     room.global_music_index = session_data.room().global_music_index;
     room.voice_synthesis = session_data.room().voice_synthesis ? 1 : 0;

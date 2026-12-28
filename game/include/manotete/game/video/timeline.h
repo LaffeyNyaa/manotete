@@ -114,12 +114,6 @@ struct audio_result {
     /// number needs no ordering beyond a relaxed atomic.
     std::atomic<float> progress{0.0F};
 };
-
-/// Decodes every voice and music track, applies the scene indoor echo, and
-/// writes the whole soundtrack to `plan.pcm_path`. Runs on a worker thread,
-/// observes `cancel`, and fills `result.progress` as it goes.
-void render_export_audio(const export_plan &plan, audio_result &result,
-                         const std::atomic<bool> &cancel);
 } // namespace manotete::game::video
 
 #endif // MANOTETE_GAME_VIDEO_TIMELINE_H

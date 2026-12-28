@@ -141,9 +141,6 @@ struct export_timeline_walk::impl {
             typing_frames(engine::core::utf8_count(line.text), frame_rate);
     }
 
-    /// Scene fade bookkeeping; true when the fade still hides the line.
-    /// @param scene Scene identifier selecting the displayed scene.
-    /// @return True when the operation succeeded; false on refusal or failure.
     bool step_fade(std::optional<int> scene) {
         if (fade == fade_state::None && shown_scene && scene != *shown_scene) {
             fade = fade_state::In;
@@ -180,8 +177,6 @@ struct export_timeline_walk::impl {
         return false;
     }
 
-    /// The line's first visible frame: record it and arm its voice.
-    /// @throws std::bad_alloc when allocating state or buffers.
     void begin_line() {
         played = true;
         typer_frames = 0;
@@ -213,7 +208,6 @@ struct export_timeline_walk::impl {
         }
     }
 
-    /// Voice-driven hold: the line stays until its voice and typing finish.
     walk_step advance_voice_gate() {
         if (!voice_finished || !typer_complete) {
             return walk_step::Repeat;
@@ -227,7 +221,6 @@ struct export_timeline_walk::impl {
         return walk_step::Repeat;
     }
 
-    /// Delay hold: the line stays until the reader had its pause.
     walk_step advance_delay_gate() {
         ++delay_frame_count;
 

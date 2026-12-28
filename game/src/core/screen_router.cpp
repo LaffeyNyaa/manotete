@@ -50,8 +50,6 @@ struct screen_router::impl {
     bool transition_library_hold = false;
     bool assets_release_pending = false;
 
-    /// One draw entry per screen in enumerator order, so `update` reaches every
-    /// screen without its own branch.
     std::array<draw_screen_fn, 17> screen_drawers{
         &game::draw_menu,
         &game::draw_settings,

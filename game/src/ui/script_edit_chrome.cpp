@@ -29,9 +29,6 @@ bool script_edit_chrome_helpers::chrome_button(frame &frame, widget_id id,
     return frame.buttons().button(id, box, label, style);
 }
 
-/// The chrome's own dropdown skin: centered insets, a faded arrow and a
-/// reported panel area, wrapped around the shared animated panel so the option
-/// rows stay one implementation.
 void script_edit_chrome_helpers::chrome_dropdown(
     frame &frame, widget_id id, const rect &box,
     const std::vector<std::string> &options, int selected, bool &open,
@@ -91,7 +88,8 @@ float script_edit_chrome_helpers::chrome_section_title(frame &frame,
     return box.h;
 }
 
-void close_scrolled_dropdown(const dropdown_clip &clip, bool &open) {
+void script_edit_chrome_helpers::close_scrolled_dropdown(
+    const dropdown_clip &clip, bool &open) {
     if (open && clip.view.intersect(clip.value_box).empty()) {
         open = false;
     }

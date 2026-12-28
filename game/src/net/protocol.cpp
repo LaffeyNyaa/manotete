@@ -1,24 +1,16 @@
 #include "manotete/game/net/protocol.h"
 
-#include <algorithm>
 #include <array>
-#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <span>
 #include <string_view>
 
-#include "manotete/engine/core/bytes.h"
-#include "manotete/game/text/utf8.h"
-
 namespace manotete::game::net {
 namespace {
 constexpr std::size_t min_size_slots = 69;
 
-/// Payload floor per `msg` value, in enum order. Zero holds no message, and a
-/// slot stays zero where the receiver reads no field, so an unread message
-/// stays as permissive as the switch this table replaced.
 constexpr std::array<std::uint32_t, min_size_slots> message_min_sizes = {
     0U,
     static_cast<std::uint32_t>(sizeof(message_hello)),
@@ -103,28 +95,6 @@ std::uint32_t chunk_count_of(std::uint64_t total_size) {
                                       chunk_size);
 }
 
-resource_part_span frame_resource_part(std::uint8_t *buffer,
-                                       engine::core::const_byte_span hash,
-                                       const resource_chunk_header &part) {
-    const std::uint32_t offset =
-        part.chunk_index * static_cast<std::uint32_t>(chunk_size);
-
-    const std::uint32_t bytes = std::min<std::uint32_t>(
-        static_cast<std::uint32_t>(chunk_size), part.total_size - offset);
-
-    auto *header = std::bit_cast<message_resource_part *>(
-        std::bit_cast<std::uintptr_t>(buffer));
-
-    *header = message_resource_part{};
-    std::memcpy(header->hash.data(), hash.data(), hash_size);
-    header->chunk_index = part.chunk_index;
-    header->chunk_count = part.chunk_count;
-    header->total_size = part.total_size;
-    header->bytes = static_cast<std::uint16_t>(bytes);
-
-    return resource_part_span{.offset = offset, .bytes = bytes};
-}
-
 std::size_t message_min_size(msg type) {
     const auto index = static_cast<std::size_t>(type);
 
@@ -163,34 +133,5 @@ std::string_view wire_text(const char *field, std::size_t capacity) {
 bool game_version_matches(const message_hello &hello,
                           std::string_view expected) {
     return wire_text(hello.game_version) == expected;
-}
-
-void wire_copy(std::span<char> field, std::string_view text) {
-    wire_copy(field.data(), field.size(), text);
-}
-
-void wire_copy(char *field, std::size_t capacity, std::string_view text) {
-    if (field == nullptr || capacity == 0) {
-        return;
-    }
-
-    // Cutting a multi-byte sequence in half leaves a dangling lead byte in a
-    // field every receiver later counts code points in, bakes glyphs from and
-    // formats locale templates into, so a truncation keeps only the code
-    // points that fit whole.
-    const std::size_t length = text::utf8_prefix_length(text, capacity - 1);
-
-    const std::span<char> out{field, capacity};
-
-    if (length > 0) {
-        std::memcpy(out.data(), text.data(), length);
-    }
-
-    out.subspan(length, 1).front() = '\0';
-}
-
-void hash_store(engine::core::const_byte_span hash,
-                std::array<std::uint8_t, hash_size> &out) {
-    std::memcpy(out.data(), hash.data(), std::min(hash.size(), out.size()));
 }
 } // namespace manotete::game::net

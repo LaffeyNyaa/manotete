@@ -11,17 +11,13 @@
 #include <ranges>
 #include <span>
 
+#include "manotete/inference/ops/dequantizer.h"
 #include "manotete/inference/ops/quant.h"
 #include "manotete/inference/ops/tensor_state.h"
 
 namespace manotete::inference::ops {
 namespace {
-/// One Q8_K activation block the quantized dot products consume.
-struct q8_k_block {
-    float d;
-    std::array<std::int8_t, quant_group_size> qs;
-    std::array<std::int16_t, quant_group_size / 16> bsums;
-};
+using q8_k_block = gemm_kernel::q8_k_block;
 
 struct gemm_inputs {
     std::span<const float> x;
@@ -144,45 +140,6 @@ void dot_q4_k(std::span<const std::uint8_t> block, const q8_k_block &x,
     *target.acc_min += dmin * static_cast<float>(mins);
 }
 
-void dot_q6_k(std::span<const std::uint8_t> block, const q8_k_block &x,
-              float *acc) {
-    q6_k_block w{};
-    std::memcpy(&w, block.data(), sizeof(w));
-    std::int64_t isum = 0;
-    std::int64_t sclsum = 0;
-
-    for (int s = 0; s < quant_group_size / 16; ++s) {
-        const int chunk = s / 8;
-        const int base = (s * 16) - (chunk * 128);
-        int dot = 0;
-
-        for (int j = 0; j < 16; ++j) {
-            const int r = base + j;
-            const auto r32 = static_cast<std::uint32_t>(r);
-
-            const std::uint8_t ql =
-                w.ql.at((64 * chunk) + (r < 64 ? r : r - 64));
-
-            const std::uint8_t qh = w.qh.at((32 * chunk) + (r32 & 31U));
-            const auto lo6 = static_cast<std::uint32_t>(ql);
-            const auto hi6 = static_cast<std::uint32_t>(qh);
-
-            const std::uint32_t u6 = (r < 64 ? (lo6 & 0x0FU) : (lo6 >> 4U)) |
-                                     (((hi6 >> (2U * (r32 >> 5U))) & 3U) << 4U);
-
-            dot += static_cast<int>(u6) * x.qs.at((s * 16) + j);
-        }
-
-        const std::int8_t sc = w.scales.at(s);
-
-        isum += static_cast<std::int64_t>(sc) * dot;
-        sclsum += static_cast<std::int64_t>(sc) * x.bsums.at(s);
-    }
-
-    const float d = x.d * fp16_to_fp32(w.d);
-    *acc += d * static_cast<float>(isum - (32 * sclsum));
-}
-
 void matmul_rows(gemm_inputs src, gemm_shape shape, std::span<float> out,
                  int out_stride) {
     const auto in_dim = static_cast<std::size_t>(shape.in_dim);
@@ -263,6 +220,45 @@ std::span<const float> round_fp16(std::span<const float> source,
     return destination;
 }
 } // namespace
+
+void gemm_kernel::dot_q6_k(std::span<const std::uint8_t> block,
+                           const q8_k_block &x, float *acc) {
+    q6_k_block w{};
+    std::memcpy(&w, block.data(), sizeof(w));
+    std::int64_t isum = 0;
+    std::int64_t sclsum = 0;
+
+    for (int s = 0; s < quant_group_size / 16; ++s) {
+        const int chunk = s / 8;
+        const int base = (s * 16) - (chunk * 128);
+        int dot = 0;
+
+        for (int j = 0; j < 16; ++j) {
+            const int r = base + j;
+            const auto r32 = static_cast<std::uint32_t>(r);
+
+            const std::uint8_t ql =
+                w.ql.at((64 * chunk) + (r < 64 ? r : r - 64));
+
+            const std::uint8_t qh = w.qh.at((32 * chunk) + (r32 & 31U));
+            const auto lo6 = static_cast<std::uint32_t>(ql);
+            const auto hi6 = static_cast<std::uint32_t>(qh);
+
+            const std::uint32_t u6 = (r < 64 ? (lo6 & 0x0FU) : (lo6 >> 4U)) |
+                                     (((hi6 >> (2U * (r32 >> 5U))) & 3U) << 4U);
+
+            dot += static_cast<int>(u6) * x.qs.at((s * 16) + j);
+        }
+
+        const std::int8_t sc = w.scales.at(s);
+
+        isum += static_cast<std::int64_t>(sc) * dot;
+        sclsum += static_cast<std::int64_t>(sc) * x.bsums.at(s);
+    }
+
+    const float d = x.d * fp16_to_fp32(w.d);
+    *acc += d * static_cast<float>(isum - (32 * sclsum));
+}
 
 std::size_t gemm_kernel::block_bytes(weight_type type) {
     switch (type) {
@@ -391,13 +387,12 @@ int gemm_kernel::blocked(const float *x, const void *weights, weight_type type,
     for (int o0 = 0; o0 < shape.out_dim; o0 += rows) {
         const int rc = rows < shape.out_dim - o0 ? rows : shape.out_dim - o0;
 
-        if (weight_dequant_rows(weights, type,
-                                static_cast<std::uint64_t>(shape.in_dim),
-                                row_window{
-                                    .row_begin = static_cast<std::uint64_t>(o0),
-                                    .row_count = static_cast<std::uint64_t>(rc),
-                                },
-                                ws.data()) != 0) {
+        if (dequantizer{ws.data()}.rows(
+                weights, type, static_cast<std::uint64_t>(shape.in_dim),
+                row_window{
+                    .row_begin = static_cast<std::uint64_t>(o0),
+                    .row_count = static_cast<std::uint64_t>(rc),
+                }) != 0) {
             return -1;
         }
 

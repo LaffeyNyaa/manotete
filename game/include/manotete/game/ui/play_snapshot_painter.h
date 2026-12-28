@@ -9,7 +9,9 @@ class game;
 
 namespace manotete::game::ui {
 struct play_stage_snapshot;
-}
+struct sprite_paint;
+struct stage_image;
+} // namespace manotete::game::ui
 
 namespace manotete::game::ui {
 using engine::ui::frame;
@@ -26,6 +28,10 @@ class play_snapshot_painter {
     /// @param opacity Clamped fade opacity in 0 to 1.
     static void draw(core::game &game, frame &frame,
                      const play_stage_snapshot &snapshot, float opacity);
+
+  private:
+    static void draw_sprite(frame &frame, const stage_image &image,
+                            const sprite_paint &paint, bool humanoid);
 };
 } // namespace manotete::game::ui
 

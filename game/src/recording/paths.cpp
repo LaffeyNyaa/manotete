@@ -28,8 +28,6 @@ constexpr int year_width = 4;
 constexpr int component_width = 2;
 constexpr int millisecond_width = 3;
 
-/// A proposed path component and the stand-in when it sanitizes away; bundled
-/// so a swapped pair cannot compile.
 struct component_text {
     std::string_view value;
     std::string_view fallback;
@@ -89,15 +87,6 @@ template <int pad_width> std::string pad_number(std::int64_t value) {
     return text;
 }
 
-/// The lock files of one recording directory. Listed through the filesystem
-/// iterator instead of the shared glob because a sweep has to see a name that
-/// starts with a dot: trusting what a glob decides about hidden entries would
-/// silently unlock every recording the glob hides.
-/// @param directory Recording directory name, relative to the library root.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc or std::exception when allocating or when file, JSON
-/// or engine operations
-///         fail.
 std::vector<std::string> lock_names(const std::string &directory) {
     std::vector<std::string> found;
     std::error_code error;
@@ -330,9 +319,6 @@ bool activity_recent(const activity_clock &clock, std::int64_t written_ms) {
 }
 
 namespace {
-/// SDL reports path timestamps in nanoseconds since the epoch, while lock and
-/// journal freshness is weighed against the wall clock in milliseconds; reading
-/// through this keeps that unit choice in one place.
 constexpr std::int64_t time_ns_per_ms = 1'000'000;
 
 std::optional<std::int64_t> modified_ms(const std::string &path) {

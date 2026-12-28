@@ -14,8 +14,6 @@ namespace manotete::engine::core {
 namespace {
 constexpr std::string_view ascii_space_chars = " \t\n\r\v\f";
 
-/// Byte length promised by the lead byte alone; a sequence whose tail is
-/// missing or broken falls back to one byte so a caller still advances.
 std::size_t step_view(std::string_view stream) {
     if (stream.empty()) {
         return 1;

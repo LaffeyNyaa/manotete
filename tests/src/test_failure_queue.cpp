@@ -11,18 +11,19 @@ namespace file = manotete::engine::platform::file;
 using file::file_failure;
 using file::file_operation;
 
-/// The queue is one process-wide object the suite shares, so nothing here may
-/// assume it started empty.
-void drain() {
-    while (file::failure_queue::instance().take().has_value()) {
+class failure_queue_fixture {
+  public:
+    static void drain() {
+        while (file::failure_queue::instance().take().has_value()) {
+        }
     }
-}
+};
 } // namespace
 
 TEST_CASE("the failure queue holds the newest failures for the dialog",
           "[platform][failure]") {
     SECTION("the oldest failure is the next one the frame takes") {
-        drain();
+        failure_queue_fixture::drain();
         auto &queue = file::failure_queue::instance();
 
         REQUIRE_FALSE(queue.take().has_value());
@@ -54,7 +55,7 @@ TEST_CASE("the failure queue holds the newest failures for the dialog",
     }
 
     SECTION("only the newest eight wait while a writer keeps failing") {
-        drain();
+        failure_queue_fixture::drain();
         auto &queue = file::failure_queue::instance();
 
         REQUIRE_FALSE(queue.take().has_value());
@@ -96,7 +97,7 @@ TEST_CASE("the failure queue holds the newest failures for the dialog",
     }
 
     SECTION("a writer outside the file helpers joins the same queue") {
-        drain();
+        failure_queue_fixture::drain();
 
         REQUIRE_FALSE(file::failure_queue::take_failure().has_value());
 

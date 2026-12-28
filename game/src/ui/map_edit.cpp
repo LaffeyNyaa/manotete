@@ -50,9 +50,6 @@ constexpr float body_top_gap = 16.0F;
 constexpr float meta_share = 0.33F;
 constexpr float canvas_gap = 12.0F;
 
-/// The narrowest page that still fits the metadata column beside the canvas;
-/// below it the two stack, because a third-width column cannot hold its own
-/// buttons, thumbnail and text rows.
 constexpr float split_min_width = 560.0F;
 
 constexpr float meta_vertical_share = 0.46F;

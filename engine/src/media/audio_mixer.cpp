@@ -37,9 +37,6 @@ struct audio_mixer::impl {
     void on_device_callback(SDL_AudioStream *device, int additional_amount);
 };
 
-/// Reserves the callback's mix buffer once, before the device can call it, so
-/// the callback never allocates. The stream callback counts frames in the
-/// stream's own rate, so a device buffer at another rate is converted.
 void audio_mixer::impl::reserve_mix_buffer() {
     int frames = fallback_mix_frames;
 

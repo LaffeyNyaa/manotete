@@ -82,7 +82,21 @@ bool name_matches(std::string_view name, const stale_entry_rule &rule) {
     return middle.find(rule.marker) != std::string_view::npos;
 }
 
-bool old_enough(const fs::path &target, const stale_entry_rule &rule) {
+bool is_reparse_point(const fs::path &target) {
+#ifdef _WIN32
+    const DWORD attributes = GetFileAttributesW(target.c_str());
+
+    return attributes != INVALID_FILE_ATTRIBUTES &&
+           (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+#else
+    static_cast<void>(target);
+    return false;
+#endif
+}
+} // namespace
+
+bool stale_temp_sweep::old_enough(const fs::path &target,
+                                  const stale_entry_rule &rule) {
     if (rule.min_age_seconds <= 0) {
         return true;
     }
@@ -104,22 +118,8 @@ bool old_enough(const fs::path &target, const stale_entry_rule &rule) {
                .count() >= rule.min_age_seconds;
 }
 
-/// @return True when Windows marks the entry as a reparse point. A junction
-/// reports itself as a plain directory there, so `symlink_status` alone would
-/// let the sweep walk or delete through one.
-bool is_reparse_point(const fs::path &target) {
-#ifdef _WIN32
-    const DWORD attributes = GetFileAttributesW(target.c_str());
-
-    return attributes != INVALID_FILE_ATTRIBUTES &&
-           (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
-#else
-    static_cast<void>(target);
-    return false;
-#endif
-}
-
-bool removable(const fs::path &target, const stale_entry_rule &rule) {
+bool stale_temp_sweep::removable(const fs::path &target,
+                                 const stale_entry_rule &rule) {
     std::error_code error;
     const fs::file_status status = fs::symlink_status(target, error);
 
@@ -133,7 +133,6 @@ bool removable(const fs::path &target, const stale_entry_rule &rule) {
 
     return status.type() == fs::file_type::regular;
 }
-} // namespace
 
 std::size_t stale_temp_sweep::sweep(const std::string &directory,
                                     const stale_entry_rule &rule) {
@@ -157,8 +156,9 @@ std::size_t stale_temp_sweep::sweep(const std::string &directory,
     for (const fs::directory_entry &entry : walker) {
         const std::string name = file_io::utf8_path(entry.path().filename());
 
-        if (!name_matches(name, rule) || !removable(entry.path(), rule) ||
-            !old_enough(entry.path(), rule)) {
+        if (!name_matches(name, rule) ||
+            !stale_temp_sweep::removable(entry.path(), rule) ||
+            !stale_temp_sweep::old_enough(entry.path(), rule)) {
             continue;
         }
 

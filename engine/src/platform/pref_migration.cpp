@@ -13,8 +13,6 @@
 
 namespace manotete::engine::platform {
 namespace {
-/// The directory name every version before the single-level pref path kept its
-/// data under, inside the new base directory.
 constexpr std::string_view legacy_directory = "Manotete";
 
 // `file::rename` logs every failure, and the first log record opens the log
@@ -23,19 +21,15 @@ constexpr std::string_view legacy_directory = "Manotete";
 // Windows. The migration therefore renames through SDL directly and defers
 // every warning to the summary, which runs once the nested folder is gone.
 
-/// What the launch's migration did; a state class because the loading screen
-/// reads the outcome long after the migration object is gone.
 struct launch_record {
     bool needed = false;
 };
 
-/// One destination moved aside and the sibling it now lives under.
 struct moved_aside {
     std::string name;
     std::string backup;
 };
 
-/// The name after the last separator, for warning lines that stay short.
 std::string final_segment(const std::string &path) {
     const std::size_t separator = path.find_last_of("/\\");
     return separator == std::string::npos ? path : path.substr(separator + 1);
@@ -75,8 +69,6 @@ std::string migration_backup_name(std::string_view destination) {
 }
 
 struct pref_migration::impl {
-    /// @return The record of what this launch's migration did, kept for the
-    /// loading screen once the migration object is gone.
     static launch_record &launch_state();
 
     std::string base;

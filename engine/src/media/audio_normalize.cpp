@@ -11,8 +11,6 @@
 
 namespace manotete::engine::media {
 namespace {
-/// The int16 and float voice normalizers share this so their loudness rules
-/// cannot drift apart.
 float limit_voice_sample(float value) {
     constexpr float headroom = 1.0F - voice_clip_knee;
 
@@ -29,45 +27,42 @@ float limit_voice_sample(float value) {
     return std::clamp(value, -1.0F, 1.0F);
 }
 
-/// Samples of `milliseconds` at `sample_rate`, the shortest stretch whose
-/// RMS represents the utterance rather than one consonant blip.
 std::size_t measure_span_samples(std::uint32_t sample_rate,
                                  std::uint32_t milliseconds) {
     return static_cast<std::size_t>(sample_rate) * milliseconds / 1000U;
 }
+} // namespace
 
-/// Turns the accumulated measurement into the utterance's one gain: target
-/// over RMS, limited, then lowered so the measured peak stays under the
-/// ceiling, because a locked gain cannot react to a later louder onset by
-/// itself.
-double lock_measured_gain(const voice_loudness_lock &state) {
-    const double rms =
-        std::sqrt(state.sum_squares / static_cast<double>(state.measured));
+bool voice_loudness_lock::locked() const { return locked_; }
+
+float voice_loudness_lock::gain() const { return gain_; }
+
+float voice_loudness_lock::applied_gain() const { return applied_gain_; }
+
+std::size_t voice_loudness_lock::measured() const { return measured_; }
+
+void voice_loudness_lock::set_applied_gain(float value) {
+    applied_gain_ = value;
+}
+
+double voice_loudness_lock::measured_gain() const {
+    const double rms = std::sqrt(sum_squares_ / static_cast<double>(measured_));
 
     double gain = static_cast<double>(voice_target_rms) / rms;
 
     gain = std::clamp(gain, static_cast<double>(voice_lock_min_gain),
                       static_cast<double>(voice_lock_max_gain));
 
-    if (state.peak > 0.0 && gain * state.peak > voice_lock_peak_ceiling) {
-        gain = static_cast<double>(voice_lock_peak_ceiling) / state.peak;
+    if (peak_ > 0.0 && gain * peak_ > voice_lock_peak_ceiling) {
+        gain = static_cast<double>(voice_lock_peak_ceiling) / peak_;
     }
 
     return gain;
 }
 
-/// Adds one chunk's loudness to `lock`, ignoring its DC. A decoder that leaves
-/// a 0.03 offset on silent audio otherwise measured above voice_gate_rms and
-/// taught the lock a gain from no speech at all. Subtracting the square of the
-/// block mean is exactly the DC-free energy and needs no filter state to carry
-/// across chunks; a one-pole high-pass would instead ring a plosive onset past
-/// its own peak, and the peak ceiling would then under-drive the whole
-/// utterance. The stored peak stays the raw one, because that is what the
-/// output is clipped against.
-void accumulate_chunk(voice_loudness_lock &lock,
-                      std::span<const std::int16_t> pcm,
-                      const normalize_params &params) {
-    if (lock.locked) {
+void voice_loudness_lock::accumulate_chunk(std::span<const std::int16_t> pcm,
+                                           const normalize_params &params) {
+    if (locked_) {
         return;
     }
 
@@ -95,36 +90,28 @@ void accumulate_chunk(voice_loudness_lock &lock,
         return;
     }
 
-    lock.sum_squares += dc_free_sum;
-    lock.measured += pcm.size();
-    lock.peak = std::max(lock.peak, chunk_peak);
+    sum_squares_ += dc_free_sum;
+    measured_ += pcm.size();
+    peak_ = std::max(peak_, chunk_peak);
 
     const std::size_t needed =
         measure_span_samples(params.sample_rate, voice_lock_measure_ms);
 
-    if (!params.closing && lock.measured < needed) {
+    if (!params.closing && measured_ < needed) {
         return;
     }
 
-    lock.gain = static_cast<float>(lock_measured_gain(lock));
-    lock.locked = true;
+    gain_ = static_cast<float>(measured_gain());
+    locked_ = true;
 }
 
-/// Walks every sample's gain toward `lock.gain` by one ramp-length's worth of
-/// the remaining distance, so a chunk shorter than voice_gain_ramp_ms carries
-/// the walk on into the next chunk instead of finishing it early and stepping
-/// again. The applied gain lives in the lock, which is why consecutive chunks
-/// of one utterance sound as one glide. A closing chunk shortens its own ramp
-/// to its sample count: letting the tail keep gliding would leave the last
-/// block short of the locked gain, and a whole utterance that is one closing
-/// block would never smooth at all.
-void ramp_and_apply(voice_loudness_lock &lock, std::span<std::int16_t> pcm,
-                    const normalize_params &params) {
+void voice_loudness_lock::ramp_and_apply(std::span<std::int16_t> pcm,
+                                         const normalize_params &params) {
     constexpr float scale = 32767.0F;
 
-    const float target = lock.gain;
+    const float target = gain_;
 
-    if (lock.applied_gain == target) {
+    if (applied_gain_ == target) {
         voice_normalizer::apply_gain(pcm, target);
         return;
     }
@@ -135,10 +122,10 @@ void ramp_and_apply(voice_loudness_lock &lock, std::span<std::int16_t> pcm,
     const std::size_t ramp = params.closing ? std::min(span, pcm.size()) : span;
 
     const float step =
-        ramp == 0U ? target - lock.applied_gain
-                   : (target - lock.applied_gain) / static_cast<float>(ramp);
+        ramp == 0U ? target - applied_gain_
+                   : (target - applied_gain_) / static_cast<float>(ramp);
 
-    float gain = lock.applied_gain;
+    float gain = applied_gain_;
 
     for (std::int16_t &sample : pcm) {
         gain =
@@ -150,9 +137,8 @@ void ramp_and_apply(voice_loudness_lock &lock, std::span<std::int16_t> pcm,
         sample = static_cast<std::int16_t>(value * scale);
     }
 
-    lock.applied_gain = gain;
+    applied_gain_ = gain;
 }
-} // namespace
 
 float voice_loudness_gain(float rms) {
     const double mean = static_cast<double>(rms) * static_cast<double>(rms);
@@ -232,22 +218,21 @@ float voice_normalizer::normalize_chunk(voice_loudness_lock &lock,
                                         std::uint32_t sample_rate,
                                         bool closing) {
     if (pcm.empty() || sample_rate == 0U) {
-        return lock.gain;
+        return lock.gain();
     }
 
-    accumulate_chunk(
-        lock, pcm,
-        normalize_params{.sample_rate = sample_rate, .closing = closing});
+    lock.accumulate_chunk(
+        pcm, normalize_params{.sample_rate = sample_rate, .closing = closing});
 
-    if (!lock.locked) {
-        return lock.gain;
+    if (!lock.locked()) {
+        return lock.gain();
     }
 
-    lock.applied_gain = lock.gain;
+    lock.set_applied_gain(lock.gain());
 
-    voice_normalizer::apply_gain(pcm, lock.gain);
+    voice_normalizer::apply_gain(pcm, lock.gain());
 
-    return lock.gain;
+    return lock.gain();
 }
 
 void voice_normalizer::apply_chunk(voice_loudness_lock &lock,
@@ -257,13 +242,13 @@ void voice_normalizer::apply_chunk(voice_loudness_lock &lock,
         return;
     }
 
-    accumulate_chunk(lock, pcm, params);
+    lock.accumulate_chunk(pcm, params);
 
-    if (!lock.locked) {
+    if (!lock.locked()) {
         return;
     }
 
-    ramp_and_apply(lock, pcm, params);
+    lock.ramp_and_apply(pcm, params);
 }
 
 float voice_normalizer::clip_fn::operator()(std::int16_t *samples,

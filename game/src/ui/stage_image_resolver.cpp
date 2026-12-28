@@ -7,7 +7,6 @@
 
 namespace manotete::game::ui {
 namespace {
-/// Whether the image already carries everything a sprite box is sized by.
 bool stage_image_ready(const stage_image &image) {
     return image.texture != engine::gpu::texture_none && image.width > 0.0F &&
            image.height > 0.0F;

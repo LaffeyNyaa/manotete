@@ -81,9 +81,6 @@ bool rounded(const corners &radius) {
            radius.bottom_right >= 0.5F || radius.bottom_left >= 0.5F;
 }
 
-/// The rectangle of its texture an image covers when cropped into `area`: the
-/// whole texture unless the style fills the box and the texture's own ratio
-/// differs from it.
 uvs image_uvs(const rect &area, const image_style &style, float aspect) {
     uvs result{.u0 = 0.0F, .v0 = 0.0F, .u1 = 1.0F, .v1 = 1.0F};
 
@@ -104,8 +101,6 @@ uvs image_uvs(const rect &area, const image_style &style, float aspect) {
     return result;
 }
 
-/// The smallest box holding both sides of a cross-fade, so the single quad the
-/// blend draws reaches every pixel either image owns.
 rect union_area(const rect &earlier, const rect &later) {
     if (earlier.empty()) {
         return later;
@@ -211,9 +206,6 @@ void draw_list_state::push_quad(const rect &area, const color &tint,
     state.record_batch(texture, first, text);
 }
 
-/// Records the one quad a cross-fade paints. Its vertices carry no uv because
-/// the shader remaps each side from the pixel position, which also keeps the
-/// blend clear of the rounded-box fields the shape path fills.
 void draw_list_state::blend_quad(const crossfade_pair &pair,
                                  const color &tint) {
     auto &state = *this;

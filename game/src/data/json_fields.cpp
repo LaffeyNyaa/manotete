@@ -10,14 +10,9 @@
 #include <vector>
 
 namespace manotete::game::data {
+namespace {
 using json = json_field_reader::json;
 
-namespace {
-/// The integer as a wide signed value, saturating rather than folding an
-/// unsigned number past the sign bit into a negative one.
-/// @param value Value read from the parsed structure without taking ownership.
-/// @param fallback Value used when the stored key is missing or invalid.
-/// @return Computed count or index.
 std::int64_t signed_value(const json &value, std::int64_t fallback) {
     if (!value.is_number_integer()) {
         return fallback;

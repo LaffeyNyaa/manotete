@@ -24,6 +24,7 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bot_ops.h"
 #include "manotete/game/net/server_bots.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 bool server_state::catalog_rel_available(std::uint32_t owner,
@@ -78,15 +79,15 @@ std::string_view server_state::catalog_resource_path(std::uint32_t owner,
 }
 
 void server_bot_ops::bot_refresh_identity(server_bot &bot) {
-    wire_copy(bot.info.character_id, bot.character_id);
+    wire_writer{bot.info.character_id}.copy(bot.character_id);
 
-    wire_copy(bot.info.character_name, bot.character_name);
+    wire_writer{bot.info.character_name}.copy(bot.character_name);
 
     bot.info.color.at(0) = bot.color.at(0);
     bot.info.color.at(1) = bot.color.at(1);
     bot.info.color.at(2) = bot.color.at(2);
 
-    wire_copy(bot.info.nickname, bot_display_name(bot));
+    wire_writer{bot.info.nickname}.copy(bot_display_name(bot));
 }
 
 server_role *server_state::bot_held_role(const server_bot &bot) {

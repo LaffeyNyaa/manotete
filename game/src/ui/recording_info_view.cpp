@@ -1,4 +1,4 @@
-#include "manotete/game/ui/recording_details_view.h"
+#include "manotete/game/ui/recording_info_view.h"
 
 #include <algorithm>
 #include <array>
@@ -22,6 +22,7 @@
 #include "manotete/game/ui/card_surface.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/recording_manager_shared.h"
+#include "manotete/game/ui/recording_wall_clock.h"
 #include "manotete/game/ui/screen.h"
 
 namespace manotete::game::ui {
@@ -35,10 +36,10 @@ namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 } // namespace
 
-void recording_details_view::draw_thumbnail(core::game &game, frame &frame,
-                                            const rect &box,
-                                            const std::string &path,
-                                            float opacity) {
+void recording_info_view::draw_thumbnail(core::game &game, frame &frame,
+                                         const rect &box,
+                                         const std::string &path,
+                                         float opacity) {
     const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
     const engine::gpu::texture_id texture =
@@ -72,9 +73,9 @@ void recording_details_view::draw_thumbnail(core::game &game, frame &frame,
     }
 }
 
-void recording_details_view::draw_details(
-    frame &frame, const rect &area, const recording::recording_info &entry,
-    float opacity) {
+void recording_info_view::draw_details(frame &frame, const rect &area,
+                                       const recording::recording_info &entry,
+                                       float opacity) {
     const float alpha = std::clamp(opacity, 0.0F, 1.0F);
 
     const std::array<std::string_view, 5> labels{
@@ -90,8 +91,8 @@ void recording_details_view::draw_details(
     const std::array<std::string, 5> values{
         entry.meta.room_name,
         entry.meta.map_name,
-        wall_clock(entry.meta.start_ms),
-        wall_clock(entry.meta.end_ms),
+        recording_wall_clock::instance().text(entry.meta.start_ms),
+        recording_wall_clock::instance().text(entry.meta.end_ms),
         engine::i18n::format(key::recordingDurationValue,
                              static_cast<int>(total_seconds / 60),
                              static_cast<int>(total_seconds % 60)),

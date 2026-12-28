@@ -17,7 +17,7 @@ namespace manotete::game::net {
 using json = nlohmann::ordered_json;
 class session;
 
-/// Internal component of a live session, implemented in one translation unit.
+/// Single-TU component of a live session.
 class session_load {
   public:
     explicit session_load(session &owner);

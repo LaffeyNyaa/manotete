@@ -45,8 +45,6 @@ struct column_boxes {
 
 column_boxes column_layout(const engine::ui::frame &frame);
 
-std::string wall_clock(std::int64_t epoch_ms);
-
 std::string thumbnail_path(const recording::recording_info &entry);
 
 struct recording_manager_shared_helpers {

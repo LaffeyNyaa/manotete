@@ -8,8 +8,6 @@
 
 namespace manotete::engine::video {
 struct mf_foundation::impl {
-    /// Media Foundation needs COM on the calling thread, which is a worker
-    /// thread the game creates and the encoder does not own.
     struct com_apartment {
         static com_apartment &instance() {
             thread_local com_apartment apartment;
@@ -34,9 +32,6 @@ struct mf_foundation::impl {
             return SUCCEEDED(result) || result == RPC_E_CHANGED_MODE;
         }
 
-        /// result caches the CoInitializeEx outcome so the destructor runs
-        /// CoUninitialize exactly when init succeeded; nothing else may reseat
-        /// it.
         HRESULT result;
     };
 

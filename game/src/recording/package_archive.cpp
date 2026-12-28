@@ -321,7 +321,7 @@ bool package_archive::extract_file(const entry &item,
         return false;
     }
 
-    stream.write(core::as_chars(item.bytes.data()),
+    stream.write(core::byte_cast::as_chars(item.bytes.data()),
                  static_cast<std::streamsize>(item.bytes.size()));
 
     if (!stream) {

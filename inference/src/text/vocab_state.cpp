@@ -20,20 +20,16 @@
 
 namespace manotete::inference::text {
 namespace {
-/// Packed so a token's byte length can never be traded for its id.
 struct token_entry {
     std::string_view text;
     std::uint32_t id;
 };
 
-/// Packed so either half of a merge rule can never trade bytes with a rank.
 struct merge_pair {
     std::string_view left;
     std::string_view right;
 };
 
-/// One symbol of the working list: its byte bounds in the encoded buffer and
-/// the neighbours it merged from.
 struct symbol {
     std::uint64_t start;
     std::uint64_t end;
@@ -41,8 +37,6 @@ struct symbol {
     std::int64_t next;
 };
 
-/// One queued merge: the two symbols, the byte bounds they covered when it was
-/// queued, and the rank that orders it.
 struct bigram {
     std::uint32_t left;
     std::uint32_t right;
@@ -99,11 +93,7 @@ std::uint64_t vocab_hash_bytes(std::span<const char> bytes) {
 }
 
 struct vocab_state::impl {
-    /// Work space for one word, kept per thread across calls so merges stop
-    /// reallocating.
     struct encode_scratch {
-        /// Returns this thread's workspace so concurrent encodes never share
-        /// its buffers.
         static encode_scratch &instance() {
             thread_local encode_scratch scratch;
             return scratch;
@@ -187,7 +177,7 @@ struct vocab_state::impl {
             for (std::uint64_t i = 0; i < word.length; i++) {
                 symbol_offsets.at(i) = encoded_length;
 
-                encoded_length += unicode_cpt_to_utf8(
+                encoded_length += unicode_codec::cpt_to_utf8(
                     unicode_byte_to_cpt(
                         static_cast<std::uint8_t>(text.at(word.offset + i))),
                     std::next(encoded.data(),
@@ -209,8 +199,6 @@ struct vocab_state::impl {
         }
     };
 
-    /// Converts one token into output text, escaping code points outside one
-    /// byte.
     struct piece_decoder {
         const token_data *token;
 
@@ -253,10 +241,10 @@ struct vocab_state::impl {
 
             while (pos < text.size()) {
                 std::uint32_t cpt = 0xFFFDU;
-                unicode_cpt_from_utf8(text, &pos, &cpt);
+                unicode_codec::cpt_from_utf8(text, &pos, &cpt);
                 std::uint8_t byte = 0;
 
-                if (unicode_cpt_to_byte(cpt, &byte)) {
+                if (unicode_codec::cpt_to_byte(cpt, &byte)) {
                     out.push_back(static_cast<char>(byte));
                     continue;
                 }
@@ -264,15 +252,12 @@ struct vocab_state::impl {
                 std::array<char, 4> utf8{};
 
                 const std::uint64_t utf8_length =
-                    unicode_cpt_to_utf8(cpt, utf8.data());
+                    unicode_codec::cpt_to_utf8(cpt, utf8.data());
 
                 append_unknown_byte_escape(utf8, utf8_length, out);
             }
         }
 
-        /// Turns a `<0xNN>` byte token back into its byte; an undecodable one
-        /// is 0xFF.
-        /// @throws std::bad_alloc when a container or string grows.
         void append_byte(std::string &out) const {
             const std::string_view text = token->text;
 
@@ -547,7 +532,6 @@ struct vocab_state::impl {
         collect_specials();
     }
 
-    /// Queues the merge of two neighbouring symbols the model actually knows.
     void push_merge(encode_scratch &scratch, std::uint64_t left,
                     std::uint64_t right) const {
         const symbol &a = scratch.symbols.at(left);
@@ -575,8 +559,6 @@ struct vocab_state::impl {
         });
     }
 
-    /// Applies merges in rank order. A queued bigram can go stale while earlier
-    /// merges run, so its bounds are re-checked before the list is rewritten.
     void apply_merges(encode_scratch &scratch) const {
         while (!scratch.heap.empty()) {
             const bigram pair = scratch.pop();

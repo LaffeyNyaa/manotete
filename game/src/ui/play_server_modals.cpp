@@ -36,11 +36,6 @@ constexpr float broadcast_modal_width = 460.0F;
 constexpr float broadcast_modal_height = 184.0F;
 } // namespace
 
-/// Computes the kick dialog's height, listed player count, row extent and
-/// button width from the room and viewport.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param room Room state providing players, roles and history.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 kick_modal_layout play_view::layout_kick_modal(frame &frame,
                                                const play::room &room) {
     const auto listed = static_cast<std::size_t>(
@@ -231,11 +226,6 @@ void play_view::draw_broadcast_modal(core::game &game, frame &frame,
     }
 }
 
-/// The kick dialog's four passes: layout, shell, listed rows and footer.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param open True while the dialog or overlay is open.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void play_view::draw_kick_modal(core::game &game, frame &frame, bool open) {
     play_view &state = *this;
     const play::room *room_ptr = game.active_play_room();
@@ -354,7 +344,8 @@ void play_view::draw_kick_rows(core::game &game, frame &frame,
             {
                 .player = display_player_name(player),
                 .character = display_character_name(player),
-                .ping = ui::ping_text(player.info.ping, state.ping_text()),
+                .ping = ui::play_player_table_helpers::ping_text(
+                    player.info.ping, state.ping_text()),
             },
             opacity);
 

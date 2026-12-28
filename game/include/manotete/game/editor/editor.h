@@ -35,9 +35,6 @@ inline constexpr float card_yaw_right = 6.0F;
 inline constexpr float link_gap = 14.0F;
 inline constexpr std::uint64_t max_voice_bytes = 10ULL * 1024ULL * 1024ULL;
 
-/// Stores an editor status message into a fixed buffer.
-void set_message(char *message, std::string_view text);
-
 /// Parses a whole decimal number with no trailing text, rejecting values that
 /// overflow or are not finite, so a scene coordinate never saves `inf`.
 std::optional<float> parse_finite_float(std::string_view text);

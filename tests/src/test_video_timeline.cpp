@@ -11,6 +11,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/engine/platform/file.h"
+#include "manotete/game/video/soundtrack_renderer.h"
 #include "manotete/game/video/timeline.h"
 #include "manotete/tests/test_temp_dir.h"
 
@@ -92,7 +93,7 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
     SECTION("one pcm frame per video frame") {
         export_plan plan = make_plan(30, {make_line("")});
         plan.pcm_path = directory + "/soundtrack.pcm";
-        render_export_audio(plan, result, run);
+        soundtrack_renderer::render(plan, result, run);
         REQUIRE(result.ok);
         std::error_code error;
 
@@ -108,7 +109,7 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
     SECTION("a cancelled render writes nothing") {
         export_plan plan = make_plan(30, {});
         plan.pcm_path = directory + "/cancelled.pcm";
-        render_export_audio(plan, result, cancel);
+        soundtrack_renderer::render(plan, result, cancel);
         REQUIRE_FALSE(result.ok);
         REQUIRE(result.cancelled);
 
@@ -120,7 +121,7 @@ TEST_CASE("export timeline pacing and soundtrack rendering",
     SECTION("a frame rate dividing no whole frame is refused") {
         export_plan plan = make_plan(29, {});
         plan.pcm_path = directory + "/unsupported.pcm";
-        render_export_audio(plan, result, run);
+        soundtrack_renderer::render(plan, result, run);
         REQUIRE_FALSE(result.ok);
         REQUIRE_FALSE(result.cancelled);
         REQUIRE(result.error == "unsupported export frame rate: 29");

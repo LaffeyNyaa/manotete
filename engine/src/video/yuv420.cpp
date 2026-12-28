@@ -12,8 +12,6 @@
 
 namespace manotete::engine::video {
 namespace {
-/// A layout count measured in texels: a hostile negative reads as nothing,
-/// because the unsigned cast would otherwise turn it into an enormous size.
 std::size_t texel_count(int value) {
     return value > 0 ? static_cast<std::size_t>(value) : 0;
 }

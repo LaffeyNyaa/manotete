@@ -17,6 +17,7 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_bots.h"
 #include "manotete/game/net/server_standing.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 namespace {
@@ -50,7 +51,7 @@ chat_pipeline server_state::chat_publish(
         return chat_pipeline::Cooldown;
     }
 
-    const moderation_result review = review_chat(text);
+    const moderation_result review = moderation::review_chat(text);
 
     if (review.blocked) {
         if (server_peer *speaker = peer_find(speaker_id); speaker != nullptr) {
@@ -116,7 +117,7 @@ chat_pipeline server_state::chat_publish(
     message.tone = static_cast<std::uint8_t>(tone);
     message.preset = preset_field;
     message.preset_voiced = preset_voiced ? 1 : 0;
-    wire_copy(message.text, text);
+    wire_writer{message.text}.copy(text);
     broadcast(msg::Chat, &message, sizeof(message), true);
 
     message_cooldown cooldown{};

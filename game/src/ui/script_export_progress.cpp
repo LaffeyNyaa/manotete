@@ -9,9 +9,9 @@
 #include "manotete/game/ui/dialog_window.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/screen.h"
-#include "manotete/game/ui/script_export_detail_text.h"
 #include "manotete/game/ui/script_export_layout.h"
 #include "manotete/game/ui/script_export_progress_dialog.h"
+#include "manotete/game/ui/script_export_status_text.h"
 #include "manotete/game/ui/script_work_host.h"
 #include "manotete/game/ui/state.h"
 #include "manotete/game/video/export_job.h"
@@ -21,8 +21,6 @@ namespace {
 using engine::ui::frame;
 using engine::ui::rect;
 
-/// The detail line and the bar with one gap between them and above the
-/// footer.
 constexpr float progress_height = dialog_content_top + row_gap +
                                   engine::ui::row_height + row_gap +
                                   engine::ui::row_height + footer_gap +
@@ -85,7 +83,7 @@ void ui::script_work_host::draw_progress() const {
     };
 
     frame.surfaces().text().draw(frame.surfaces().draw(),
-                                 script_export_detail_text::text(chosen),
+                                 script_export_status_text::text(chosen),
                                  detail_box, style);
 
     const rect progress_box{

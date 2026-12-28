@@ -20,12 +20,6 @@ void script_asset_paths::append(core::game &game,
     }
 }
 
-/// Adds a sprite per actor, falling back to the character's first expression
-/// exactly like the stage, so the preview never stalls on a missing one.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param scene Scene identifier selecting the displayed scene.
-/// @param paths Borrowed std::vector<std::string> supplied by the caller.
-/// @throws std::bad_alloc when allocating state or buffers.
 void script_asset_paths::append_sprites(core::game &game,
                                         const data::script_scene_entry &scene,
                                         std::vector<std::string> &paths) {
@@ -72,10 +66,6 @@ void script_asset_paths::append_scene(core::game &game,
     script_asset_paths::append_sprites(game, scene, paths);
 }
 
-/// One actor repeats across the lines of a scene, so drop the repeats before a
-/// per-frame `ready` walks the list.
-/// @param paths Borrowed std::vector<std::string> supplied by the caller.
-/// @throws std::bad_alloc when allocating state or buffers.
 void script_asset_paths::dedupe(std::vector<std::string> &paths) {
     std::ranges::sort(paths);
     paths.erase(std::ranges::unique(paths).begin(), paths.end());

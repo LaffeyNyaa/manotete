@@ -22,11 +22,6 @@ namespace manotete::game::ui {
 namespace {
 using engine::ui::widget_key;
 
-/// The character name a stand option shows, copied because the cached row must
-/// stay valid after the session data behind it changes mid-fade.
-/// @param player Player whose identity and permissions are checked.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::string character_label(const play::player &player) {
     if (!player.character.name.empty()) {
         return player.character.name;

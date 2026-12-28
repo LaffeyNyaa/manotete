@@ -118,13 +118,6 @@ bool play_present_character(const play::room &room,
            !play_observer_role(player) && player.info.scene == scene;
 }
 
-/// Draws a panel's empty state; the history panel calls it from another
-/// translation unit.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param body Inner body rectangle in logical pixels.
-/// @param text Borrowed UTF-8 text; must outlive the call.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @return Computed value in the units of the surrounding layout.
 float play_shared_helpers::draw_empty(frame &frame, const rect &body,
                                       std::string_view text, float opacity) {
     screen_helpers::label(

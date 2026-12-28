@@ -36,15 +36,10 @@ namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 constexpr float bots_add_window_width = 520.0F;
 
-/// The add window grew past the unframed list's height so the framed role list
-/// keeps the old visible row count once the top gap and the frame's padding
-/// moved in.
 constexpr float bots_add_window_height = 456.0F;
 
 constexpr float bots_dot_size = 12.0F;
 
-/// The gap between the framed role list and the denial line below it in the
-/// add window.
 constexpr float bots_list_denial_gap = 12.0F;
 
 std::string_view bot_denial_label(net::bot_add_reason reason) {
@@ -65,9 +60,6 @@ std::string_view bot_denial_label(net::bot_add_reason reason) {
 }
 } // namespace
 
-/// The room's answer to the last add arrives here: an acceptance closes the
-/// window, a refusal shows its reason until the next attempt.
-/// @param session_data Session state being initialized or restored.
 void play_view::handle_add_result(net::session &session_data) {
     play_view &state = *this;
 
@@ -89,16 +81,6 @@ void play_view::handle_add_result(net::session &session_data) {
     state.bots_add_pending() = false;
 }
 
-/// Draws the framed role list; a row submits its role through the driver, which
-/// is why the list needs the driver as well as the roles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param roles Read-only std::vector<net::playable_role> borrowed for the
-/// call.
-/// @param driver Room driver submitting actions on the caller's behalf.
-/// @param list_box Bounding rectangle of the scrolling list.
-/// @param ready True when the action is enabled and acknowledged.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void play_view::draw_role_rows(frame &frame,
                                const std::vector<net::playable_role> &roles,
                                play::room_driver *driver, const rect &list_box,
@@ -193,12 +175,6 @@ void play_view::draw_role_rows(frame &frame,
         opacity);
 }
 
-/// The Close button of the add window, so its footer reads like the one the
-/// role list and the conversation window draw.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param footer Footer rectangle or button identifiers of the dialog.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @param ready True when the action is enabled and acknowledged.
 void play_view::draw_add_footer(frame &frame, const rect &footer, float opacity,
                                 bool ready) {
     play_view &state = *this;

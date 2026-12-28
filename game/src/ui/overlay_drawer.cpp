@@ -39,13 +39,6 @@ constexpr float track_height = 26.0F;
 constexpr float import_flow_speed = 0.65F;
 constexpr float import_flow_fraction = 0.3F;
 
-/// The panel height a dialog body of `body_height` asks for, so the busy and
-/// error dialogs share the title bar geometry every other dialog draws. The
-/// panel clamps to the frame, so a tall message scrolls instead of
-/// running off a short window.
-/// @param body_height Scalar value in body height, in the units of the
-/// surrounding layout.
-/// @return Computed value in the units of the surrounding layout.
 float modal_height(float body_height) {
     return dialog_content_top + body_height + dialog_padding +
            engine::ui::theme::stroke;

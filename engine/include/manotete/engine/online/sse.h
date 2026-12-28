@@ -28,6 +28,10 @@ class sse_decoder {
     /// is never accumulated.
     /// @throws std::bad_alloc when a container or string grows.
     void feed(std::string_view bytes, std::vector<sse_event> &out_events);
+
+  private:
+    void process_field(std::string_view field);
+    void finish_line(std::vector<sse_event> &out_events);
 };
 } // namespace manotete::engine::online
 

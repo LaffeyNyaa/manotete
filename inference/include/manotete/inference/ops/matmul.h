@@ -24,19 +24,6 @@ std::uint32_t matmul_seq_tile(weight_type type, std::uint32_t out_dim,
 
 std::uint32_t matmul_seq_groups(weight_type type, std::uint32_t out_dim,
                                 std::uint32_t rows);
-
-/// out = x * W^T for row major x of [seq, in_dim] and weights of [out_dim,
-/// in_dim] stored in the given packed format.
-int linear(const float *x, const void *weights, weight_type type, int seq,
-           int in_dim, int out_dim, float *out, arena &arena);
-
-/// Reproduces the fp16 cooperative GEMM of the reference GPU backend.
-int linear_f16(const float *x, const void *weights, weight_type type, int seq,
-               int in_dim, int out_dim, float *out, arena &arena);
-
-/// Matches the single token GPU path: fp32 math over dequantized weights.
-int linear_f32(const float *x, const void *weights, weight_type type, int seq,
-               int in_dim, int out_dim, float *out, arena &arena);
 } // namespace manotete::inference::ops
 
 #endif // MANOTETE_INFERENCE_OPS_MATMUL_H

@@ -34,18 +34,9 @@ session_downloads::session_downloads(session &owner)
 session_downloads::~session_downloads() = default;
 
 namespace {
-/// A need that received nothing for this long is reported once, so a transfer
-/// that never answers stays visible in the log without flooding it.
 constexpr std::uint64_t download_stall_warn_ms = 5000;
 
-/// A ResourceNeed is repeated this quickly while nothing comes back: the
-/// server drops one it cannot start yet, and a single long timeout per
-/// resource would stall the whole sync for seconds at a time.
 constexpr std::uint64_t download_retry_ms = 300;
-
-/// Whether a resource is needed before the player has picked a role.
-/// @param entry Single element of the caller's collection, read only.
-/// @return True when is preview resource holds; false otherwise.
 } // namespace
 
 [[nodiscard]] bool
@@ -95,12 +86,7 @@ session_downloads::active_download_index() const {
     return static_cast<int>(*index);
 }
 
-namespace {
-/// Whether this content already waits for an answer, so the start pass never
-/// asks for it twice.
-/// @param hash Borrowed non-owning view of the caller's elements.
-/// @return True when the operation succeeded; false on refusal or failure.
-} // namespace
+namespace {} // namespace
 
 [[nodiscard]] bool
 session_downloads::need_pending(engine::core::const_byte_span hash) const {
@@ -113,9 +99,6 @@ session_downloads::need_pending(engine::core::const_byte_span hash) const {
         });
 }
 
-/// Drops needs that can no longer be answered: the resource left the catalog,
-/// is already present, or its first chunk has arrived.
-/// @throws std::bad_alloc when allocating state or buffers.
 void session_downloads::prune_pending_downloads() {
     [[maybe_unused]] auto &session_ = *impl_->session_;
     [[maybe_unused]] auto &ctx = session_.context();
@@ -144,11 +127,6 @@ void session_downloads::prune_pending_downloads() {
     }
 }
 
-/// Repeats every need the server has not answered yet, and reports one that
-/// stays unanswered past the stall interval exactly once, so a broken transfer
-/// stays visible in the log without a line per retry.
-/// @param now Current timestamp or tick used as the baseline.
-/// @throws std::bad_alloc when logging allocates.
 void session_downloads::retry_pending_downloads(std::uint64_t now) {
     [[maybe_unused]] auto &session_ = *impl_->session_;
     [[maybe_unused]] auto &ctx = session_.context();

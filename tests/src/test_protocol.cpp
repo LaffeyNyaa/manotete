@@ -9,6 +9,7 @@
 
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/roles.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace {
 using namespace manotete::game::net;
@@ -147,9 +148,9 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
         REQUIRE(wire_text(field) == "12345678");
         REQUIRE(wire_text(std::span<char>(field.data(), 0)).empty());
         REQUIRE(wire_text(std::span<const char>{}).empty());
-        wire_copy(field, "hi");
+        wire_writer{field}.copy("hi");
         REQUIRE(wire_text(field) == "hi");
-        wire_copy(field, "1234567890");
+        wire_writer{field}.copy("1234567890");
         REQUIRE(wire_text(field) == "1234567");
 
         std::array<char, 8> wide{};
@@ -157,32 +158,32 @@ TEST_CASE("the wire format keeps its values, sizes and field lengths",
         // A field that cut a multi-byte sequence in half hands every receiver
         // a dangling lead byte to count and bake, so a truncation stops on the
         // boundary the split sequence started on.
-        wire_copy(wide, "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E");
+        wire_writer{wide}.copy("\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E");
 
         REQUIRE(wire_text(wide) == "\xE6\x97\xA5\xE6\x9C\xAC");
 
-        wire_copy(wide, "\xF0\x9F\x98\x80x\xF0\x9F\x98\x81");
+        wire_writer{wide}.copy("\xF0\x9F\x98\x80x\xF0\x9F\x98\x81");
         REQUIRE(wire_text(wide) == "\xF0\x9F\x98\x80x");
 
-        wire_copy(wide, "a\xC3\xA9"
-                        "b\xC3\xA8"
-                        "c\xE2\x80\x94");
+        wire_writer{wide}.copy("a\xC3\xA9"
+                               "b\xC3\xA8"
+                               "c\xE2\x80\x94");
 
         REQUIRE(wire_text(wide) == "a\xC3\xA9"
                                    "b\xC3\xA8"
                                    "c");
 
-        wire_copy(wide, "\xE6\x97\xA5\xE6\x9C\xAC");
+        wire_writer{wide}.copy("\xE6\x97\xA5\xE6\x9C\xAC");
         REQUIRE(wire_text(wide) == "\xE6\x97\xA5\xE6\x9C\xAC");
     }
 
     SECTION("version and field lengths are validated against capacity") {
         message_hello hello{};
-        wire_copy(hello.game_version, "0.1.0");
+        wire_writer{hello.game_version}.copy("0.1.0");
         REQUIRE(game_version_matches(hello, "0.1.0"));
         REQUIRE_FALSE(game_version_matches(hello, "0.1.0-rc1"));
         const std::string oversized(game_version_capacity + 8, '9');
-        wire_copy(hello.game_version, oversized);
+        wire_writer{hello.game_version}.copy(oversized);
         REQUIRE_FALSE(game_version_matches(hello, oversized));
         playable_role role;
         role.id = std::string(id_capacity + 8, 'a');

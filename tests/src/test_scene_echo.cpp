@@ -21,14 +21,21 @@ using manotete::game::data::store;
 using manotete::tests::temp_dir;
 using manotete::tests::write_file;
 
-/// A two-scene map whose first scene echoes and whose second stays dry.
-map &echo_map(store &user_store) {
-    map &created = user_store.map_create();
-    created.scene_add("quiet", {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
-    created.scene_add("hall", {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
-    created.scenes.at(0).indoor_echo = true;
-    return created;
-}
+class scene_echo_fixture {
+  public:
+    static map &echo_map(store &user_store) {
+        map &created = user_store.map_create();
+
+        created.scene_add("quiet",
+                          {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
+
+        created.scene_add("hall",
+                          {.position = {0.0F, 0.0F, 0.0F}, .yaw = 0.0F});
+
+        created.scenes.at(0).indoor_echo = true;
+        return created;
+    }
+};
 } // namespace
 
 TEST_CASE("indoor_echo survives storage, defaults and packaging",
@@ -38,7 +45,9 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
 
         {
             store user_store(temp.path());
-            std::ignore = user_store.map_save(echo_map(user_store));
+
+            std::ignore =
+                user_store.map_save(scene_echo_fixture::echo_map(user_store));
         }
 
         store user_store(temp.path());
@@ -72,7 +81,7 @@ TEST_CASE("indoor_echo survives storage, defaults and packaging",
 
         {
             store source(source_temp.path());
-            map &level = echo_map(source);
+            map &level = scene_echo_fixture::echo_map(source);
             std::ignore = source.map_save(level);
             REQUIRE(package_ops::export_map(source, level, package_path).ok);
         }

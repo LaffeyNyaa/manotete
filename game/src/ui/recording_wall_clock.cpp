@@ -9,11 +9,6 @@
 
 namespace manotete::game::ui {
 namespace {
-/// Formats one instant in the machine's local time, falling back to UTC when
-/// the local conversion is refused.
-/// @param epoch_ms Instant in milliseconds since the Unix epoch.
-/// @return The formatted stamp.
-/// @throws std::bad_alloc when formatting or allocating state.
 std::string format_wall_clock(std::int64_t epoch_ms) {
     const auto seconds = static_cast<std::time_t>(epoch_ms / 1000);
     std::tm broken{};

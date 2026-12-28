@@ -37,6 +37,7 @@
 #include "manotete/game/net/script_host.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/snapshot_job_runner.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 namespace {
@@ -154,7 +155,7 @@ message_script_list server_state::script_list_of() {
         const server_script &entry = scripts().at(index);
         message_script_entry &row = list.scripts.at(index);
 
-        wire_copy(row.name, entry.name);
+        wire_writer{row.name}.copy(entry.name);
         row.scenes = entry.scenes;
         row.lines = entry.lines;
         row.uploading = entry.published ? 0 : 1;
@@ -363,7 +364,7 @@ void server_state::send_script_result(std::uint32_t peer, script_action action,
     result.ok = reason == script_error::None ? 1 : 0;
     result.action = static_cast<std::uint8_t>(action);
     result.reason = static_cast<std::uint8_t>(reason);
-    wire_copy(result.name, name);
+    wire_writer{result.name}.copy(name);
 
     send(peer, msg::ScriptResult, &result, sizeof(result));
 }

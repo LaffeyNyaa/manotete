@@ -45,34 +45,18 @@ constexpr float tone_minimum = 96.0F;
 constexpr float tone_maximum = 200.0F;
 constexpr float send_minimum = 110.0F;
 
-/// The dialog now floats over the stage, so its input-row buttons keep a
-/// see-through face at a constant share while borders and labels stay solid.
 constexpr float chat_face_alpha = 0.5F;
 
-/// Measured chat row boxes and the label widths their elision needs.
-/// Which of the optional chat row buttons the room can show.
-/// A chat control's own room beyond its text: two strokes and the corner radius
-/// on each side.
 constexpr float chat_button_padding =
     (engine::ui::theme::stroke * 2.0F) + 24.0F;
 
-/// The share of the row Send may claim on its own line: past it the field the
-/// player aims at is too narrow to hit.
 constexpr float chat_send_share = 0.42F;
 
-/// How many gaps sit between the input and the controls on a single line.
-/// @param plan Precomputed measurements reused by layout.
-/// @return Computed value in the units of the surrounding layout.
 float chat_row_gaps(const chat_row_measure &plan) {
     return (plan.has_preset ? 1.0F : 0.0F) + (plan.has_tone ? 1.0F : 0.0F) +
            2.0F;
 }
 
-/// The dp the controls and their gaps take beside the input, either at the
-/// width they want or at the width they can be squeezed to.
-/// @param plan Precomputed measurements reused by layout.
-/// @param tight True to enable tight; false to leave it off.
-/// @return Computed value in the units of the surrounding layout.
 float chat_row_span(const chat_row_measure &plan, bool tight) {
     const float controls = (tight ? plan.preset_tight : plan.preset) +
                            (tight ? plan.tone_tight : plan.tone) +
@@ -82,11 +66,6 @@ float chat_row_span(const chat_row_measure &plan, bool tight) {
     return controls + (chat_gap * chat_row_gaps(plan));
 }
 
-/// The widths the controls keep while the input still reaches its minimum: the
-/// second line only arrives once even the squeezed buttons leave the field too
-/// narrow to aim at.
-/// @param content Inner content rectangle, excluding panel padding.
-/// @param plan Precomputed measurements reused by layout.
 chat_row_widths chat_row_widths_for(const rect &content,
                                     const chat_row_measure &plan) {
     const float room = content.w - chat_minimum_width;
@@ -112,8 +91,20 @@ chat_row_widths chat_row_widths_for(const rect &content,
     return {.wrapped = true};
 }
 
-/// @param row Row rectangle in logical pixels.
-void fill_chat_label_widths(chat_row &row) {
+class chat_row_layout_builder {
+  public:
+    static chat_row layout_wrapped_chat_row(const rect &content, float row_top,
+                                            const chat_row_measure &plan);
+
+    static chat_row layout_single_chat_row(const rect &content, float row_top,
+                                           const chat_row_measure &plan,
+                                           const chat_row_widths &widths);
+
+  private:
+    static void fill_chat_label_widths(chat_row &row);
+};
+
+void chat_row_layout_builder::fill_chat_label_widths(chat_row &row) {
     row.preset_label = std::max(1.0F, row.preset.w - chat_button_padding);
     row.tone_label = std::max(1.0F, row.tone.w - chat_button_padding);
 
@@ -123,13 +114,8 @@ void fill_chat_label_widths(chat_row &row) {
     row.send_label = std::max(1.0F, row.send.w - chat_button_padding);
 }
 
-/// Lays the chat row out on two lines: Send shares the first with the input,
-/// and the optional switches spread across the second.
-/// @param content Inner content rectangle, excluding panel padding.
-/// @param row_top Top edge of the row in logical pixels.
-/// @param plan Precomputed measurements reused by layout.
-chat_row layout_wrapped_chat_row(const rect &content, float row_top,
-                                 const chat_row_measure &plan) {
+chat_row chat_row_layout_builder::layout_wrapped_chat_row(
+    const rect &content, float row_top, const chat_row_measure &plan) {
     chat_row row{
         .preset_text = plan.preset_text,
         .tone_text = plan.tone_text,
@@ -199,13 +185,9 @@ chat_row layout_wrapped_chat_row(const rect &content, float row_top,
     return row;
 }
 
-/// @param content Inner content rectangle, excluding panel padding.
-/// @param row_top Top edge of the row in logical pixels.
-/// @param plan Precomputed measurements reused by layout.
-/// @param widths Read-only chat_row_widths borrowed for the call.
-chat_row layout_single_chat_row(const rect &content, float row_top,
-                                const chat_row_measure &plan,
-                                const chat_row_widths &widths) {
+chat_row chat_row_layout_builder::layout_single_chat_row(
+    const rect &content, float row_top, const chat_row_measure &plan,
+    const chat_row_widths &widths) {
     chat_row row{
         .preset_text = plan.preset_text,
         .tone_text = plan.tone_text,
@@ -252,27 +234,16 @@ chat_row layout_single_chat_row(const rect &content, float row_top,
     return row;
 }
 
-/// Lays the chat row out from the widths the viewport afforded: one line beside
-/// the input, or the input with Send and the switches below them, so no control
-/// is ever pushed past the panel's edge or buried under the keyboard.
-/// @param content Inner content rectangle, excluding panel padding.
-/// @param row_top Top edge of the row in logical pixels.
-/// @param plan Precomputed measurements reused by layout.
-/// @param widths Read-only chat_row_widths borrowed for the call.
 chat_row layout_chat_row(const rect &content, float row_top,
                          const chat_row_measure &plan,
                          const chat_row_widths &widths) {
-    return widths.wrapped
-               ? layout_wrapped_chat_row(content, row_top, plan)
-               : layout_single_chat_row(content, row_top, plan, widths);
+    return widths.wrapped ? chat_row_layout_builder::layout_wrapped_chat_row(
+                                content, row_top, plan)
+                          : chat_row_layout_builder::layout_single_chat_row(
+                                content, row_top, plan, widths);
 }
 } // namespace
 
-/// The expression switch label, built into the play state buffer so the
-/// dialog does not allocate a string for it every frame.
-/// @param game Game services supplying state, settings and engine handles.
-/// @return Borrowed UTF-8 text valid while the underlying state lives.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::string_view play_view::self_expression_label(core::game &game) {
     play_view &state = *this;
     std::string &label = state.expression_label();
@@ -304,10 +275,6 @@ std::string_view play_view::self_expression_label(core::game &game) {
     return label;
 }
 
-/// The tone switch label, the chosen tone's name, built into the play state
-/// buffer so the dialog does not allocate a string for it every frame.
-/// @return Borrowed UTF-8 text valid while the underlying state lives.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::string_view play_view::self_tone_label() {
     play_view &state = *this;
     std::string &label = state.tone_label();
@@ -315,11 +282,6 @@ std::string_view play_view::self_tone_label() {
     return label;
 }
 
-/// The speak button label, including the cooldown countdown, built into the
-/// play state buffer so it is not formatted into a new string every frame.
-/// @param game Game services supplying state, settings and engine handles.
-/// @return Borrowed UTF-8 text valid while the underlying state lives.
-/// @throws std::bad_alloc when allocating, formatting or logging.
 std::string_view play_view::send_label(core::game &game) {
     play_view &state = *this;
     std::string &label = state.send_label();
@@ -346,11 +308,6 @@ std::string_view play_view::send_label(core::game &game) {
     return label;
 }
 
-/// Reboots the typewriter on every new line and clears it with the dialog.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param room Room state providing players, roles and history.
-/// @param scroll_id Borrowed engine::ui::widget_id supplied by the caller.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void play_view::advance_dialog_type(frame &frame, const play::room &room,
                                     engine::ui::widget_id scroll_id) {
     play_view &state = *this;
@@ -375,15 +332,6 @@ void play_view::advance_dialog_type(frame &frame, const play::room &room,
     state.dialog_typer().advance(frame.metrics().dt());
 }
 
-/// The widths the controls keep on a single line, or the flag that says they
-/// need a line of their own under the input.
-/// Every chat control's text width, the width it wants and the width it can be
-/// squeezed to, so a narrow viewport trades them without measuring again.
-/// Measures the chat controls once for both the layout and their elision.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param controls Read-only chat_row_controls borrowed for the call.
-/// @throws std::exception when a called operation fails or allocates.
 chat_row_measure
 play_view::measure_chat_row(core::game &game, frame &frame,
                             const chat_row_controls &controls) {
@@ -439,10 +387,6 @@ play_view::measure_chat_row(core::game &game, frame &frame,
     return plan;
 }
 
-/// The Preset button opens the preset menu in place of the tone menu.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param driver Room driver submitting actions on the caller's behalf.
-/// @param row Row rectangle in logical pixels.
 void play_view::draw_preset_button(frame &frame, const play::driver *driver,
                                    const chat_row &row) {
     play_view &state = *this;
@@ -468,9 +412,6 @@ void play_view::draw_preset_button(frame &frame, const play::driver *driver,
     }
 }
 
-/// The tone switch opens the tone menu with an elided current tone.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param row Row rectangle in logical pixels.
 void play_view::draw_tone_button(frame &frame, const chat_row &row) {
     play_view &state = *this;
     button_style tone_style;
@@ -493,11 +434,6 @@ void play_view::draw_tone_button(frame &frame, const chat_row &row) {
     }
 }
 
-/// The expression switch opens the expression menu with an elided label.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param row Row rectangle in logical pixels.
-/// @throws std::exception when a called operation fails or allocates.
 void play_view::draw_expression_button(core::game &game, frame &frame,
                                        const chat_row &row) {
     play_view &state = *this;
@@ -521,12 +457,6 @@ void play_view::draw_expression_button(core::game &game, frame &frame,
     }
 }
 
-/// The send button stays disabled while the utterance cannot be spoken.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param driver Room driver submitting actions on the caller's behalf.
-/// @param row Row rectangle in logical pixels.
-/// @throws std::exception when a called operation fails or allocates.
 void play_view::draw_send_button(core::game &game, frame &frame,
                                  const play::driver *driver,
                                  const chat_row &row) {
@@ -555,8 +485,7 @@ void play_view::draw_send_button(core::game &game, frame &frame,
     }
 }
 
-/// The style of the play dialogue box, keyed to the room's dialog colour.
-/// @param room Room state providing players, roles and history.
+namespace {
 dialogue_style play_dialogue_style(const play::room &room) {
     dialogue_style style;
     style.radius = dialog_radius;
@@ -584,6 +513,7 @@ dialogue_style play_dialogue_style(const play::room &room) {
     style.text_shadow = true;
     return style;
 }
+} // namespace
 
 void play_view::draw_chat_controls(core::game &game, frame &frame,
                                    const rect &content, float row_top,

@@ -11,6 +11,7 @@
 #include "manotete/engine/core/bytes.h"
 #include "manotete/game/net/protocol.h"
 #include "manotete/game/net/protocol_wire.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace {
 using namespace manotete::game::net;
@@ -34,9 +35,9 @@ message_player sample_player(std::uint32_t id, std::string_view nickname) {
     player.observer = id / 2U;
     player.bot = id == 3U ? 1U : 0U;
     player.color = {10U, 20U, 30U};
-    wire_copy(player.nickname, nickname);
-    wire_copy(player.character_id, "chara");
-    wire_copy(player.character_name, "Chara Name");
+    wire_writer{player.nickname}.copy(nickname);
+    wire_writer{player.character_id}.copy("chara");
+    wire_writer{player.character_name}.copy("Chara Name");
 
     return player;
 }
@@ -48,25 +49,26 @@ message_catalog_entry sample_entry(std::uint8_t kind, std::string_view rel) {
     entry.owner = 7U;
     entry.kind = kind;
     entry.available = 1U;
-    wire_copy(entry.rel, rel);
+    wire_writer{entry.rel}.copy(rel);
 
     return entry;
 }
 
-/// Appends a field the decoder must skip: an unknown tag with a small body.
-/// @throws std::bad_alloc when allocating state or buffers.
-void append_unknown(std::vector<std::uint8_t> &packet) {
-    packet.insert(packet.end(), {99U, 3U, 0U, 'x', 'y', 'z'});
-}
+class packet_builder {
+  public:
+    static void append_unknown(std::vector<std::uint8_t> &packet) {
+        packet.insert(packet.end(), {99U, 3U, 0U, 'x', 'y', 'z'});
+    }
+};
 } // namespace
 
 TEST_CASE("bulk packets round-trip through the variable encoding",
           "[protocol]") {
     SECTION("a room snapshot keeps every field and shrinks sharply") {
         message_room_state room{};
-        wire_copy(room.room_name, "Test Room");
-        wire_copy(room.map_id, "map-7");
-        wire_copy(room.map_name, "Downtown");
+        wire_writer{room.room_name}.copy("Test Room");
+        wire_writer{room.map_id}.copy("map-7");
+        wire_writer{room.map_name}.copy("Downtown");
         room.capacity = 8U;
         room.voice_synthesis = 1U;
         room.voice_online = 1U;
@@ -116,7 +118,7 @@ TEST_CASE("bulk packets round-trip through the variable encoding",
 
         REQUIRE(wire_text(back.players.at(2).character_name) == "Chara Name");
 
-        append_unknown(packet);
+        packet_builder::append_unknown(packet);
 
         message_room_state later{};
 
@@ -194,7 +196,7 @@ TEST_CASE("bulk packets round-trip through the variable encoding",
         REQUIRE(wire_text(back.at(1).rel) == long_rel);
         REQUIRE(back.at(1).kind == 9U);
 
-        append_unknown(packet);
+        packet_builder::append_unknown(packet);
 
         REQUIRE(protocol_wire::decode_catalog_batch(view(packet), back));
         REQUIRE(back.size() == 2U);

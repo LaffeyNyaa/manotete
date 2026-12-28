@@ -32,9 +32,6 @@ using engine::online::tokenhub_provider_id;
 
 namespace i18n = engine::i18n;
 
-/// The chat model each provider falls back to while none is stored. The
-/// dropdown tables live in the game UI, so settings pin only each
-/// provider's first chat model.
 constexpr std::string_view dashscope_bots_model_id = "qwen3.8-flash";
 
 constexpr std::string_view tokenhub_bots_model_id = "hy4-flash";

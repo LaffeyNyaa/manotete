@@ -20,7 +20,6 @@
 
 #include <SDL3/SDL.h>
 #include <spdlog/common.h>
-#include <spdlog/details/log_msg.h>
 #include <spdlog/logger.h>
 #include <spdlog/pattern_formatter.h>
 #include <spdlog/sinks/callback_sink.h>
@@ -44,55 +43,13 @@ constexpr std::size_t max_log_files = 8;
 // on any disk a game ships onto.
 constexpr std::uint64_t max_log_file_bytes = std::uint64_t{16} * 1024 * 1024;
 
-/// Consecutive `SDL_WriteIO` failures before the file sink is abandoned; one
-/// failure can be a transient short write, a run means the device is gone.
 constexpr int max_consecutive_write_failures = 3;
 
-/// How long a non-error record may wait in the stream buffer before the file
-/// is forced to disk; errors always flush at once.
 constexpr std::uint64_t flush_interval_ms = 1000;
 
-/// The folder the log files live in, under the user data directory. A view
-/// because it is only ever joined onto that directory.
 constexpr std::string_view log_subdirectory = "logs";
 
-/// Environment variable that relocates the whole log folder. The test suite
-/// sets it so running the tests never writes to, or prunes, the player's own
-/// logs; a shipped game never sets it, so its logs stay where they were.
 constexpr std::string_view log_directory_env = "MANOTETE_LOG_DIR";
-
-/// Routes the messages other SDL users log into the same console and file, so
-/// nothing the engine libraries report can silently disappear.
-/// @throws std::bad_alloc when a container or string grows.
-void SDLCALL sdl_log_output(void *userdata, int category,
-                            SDL_LogPriority priority, const char *message) {
-    (void)userdata;
-
-    if (message == nullptr) {
-        return;
-    }
-
-    try {
-        log_level level = log_level::Info;
-
-        if (priority == SDL_LOG_PRIORITY_WARN) {
-            level = log_level::Warning;
-        } else if (priority == SDL_LOG_PRIORITY_ERROR ||
-                   priority == SDL_LOG_PRIORITY_CRITICAL) {
-            level = log_level::Error;
-        }
-
-        const std::string tagged =
-            std::format("[SDL:{}] {}", category, message);
-
-        log::write(level, tagged);
-    } catch (...) {
-        // A record must never escape through the logger, and the logger
-        // cannot report its own failure.
-        [[maybe_unused]] const std::exception_ptr ignored =
-            std::current_exception();
-    }
-}
 } // namespace
 
 struct log_state::impl {
@@ -125,8 +82,6 @@ struct log_state::impl {
                            platform::file::file_io::random_token(6));
     }
 
-    /// Removes every log file older than the newest `max_log_files` of them.
-    /// @throws std::bad_alloc when a container or string grows.
     static void prune_logs(const std::string &directory,
                            const std::string &current) {
         int count = 0;
@@ -188,8 +143,6 @@ struct log_state::impl {
         return spdlog::level::info;
     }
 
-    /// Builds a line logger that emits the composed record unchanged, so the
-    /// console and the log file carry the same bytes the formatter produced.
     static std::shared_ptr<spdlog::logger>
     make_logger(std::string name, std::shared_ptr<spdlog::sinks::sink> sink) {
         auto logger =
@@ -221,9 +174,6 @@ struct log_state::impl {
         return level == log_level::Info ? *console_info : *console_error;
     }
 
-    /// Writes one composed record straight to the console. The game's own
-    /// lines never pass through SDL's logger, so the console shows them exactly
-    /// as the log file does, without a duplicated priority prefix.
     void print_console(log_level level, const std::vector<std::string> &lines) {
         spdlog::logger &logger = console_logger(level);
         const spdlog::level::level_enum spdlog_lvl = spdlog_level(level);
@@ -303,9 +253,6 @@ struct log_state::impl {
         }
     }
 
-    /// An ERROR must survive an abrupt stop, so it flushes at once; the steady
-    /// stream of informational records instead flushes once per interval so a
-    /// busy frame pays no syscall.
     void maybe_flush(log_level level) {
         if (stream == nullptr) {
             return;
@@ -353,9 +300,7 @@ struct log_state::impl {
 
         try {
             auto sink = std::make_shared<spdlog::sinks::callback_sink_mt>(
-                [this](const spdlog::details::log_msg &message) {
-                    write_record(message.payload);
-                });
+                [this](const auto &message) { write_record(message.payload); });
 
             file_logger = make_logger("manotete-file", std::move(sink));
         } catch (...) {
@@ -367,10 +312,6 @@ struct log_state::impl {
         return true;
     }
 
-    /// Writes one composed record and its newline, rotating the file once it
-    /// reaches the size cap and abandoning the sink after repeated write
-    /// failures so a full disk falls back to the console instead of losing
-    /// every later record too.
     void write_record(std::string_view payload) {
         if (!open || stream == nullptr) {
             return;
@@ -403,8 +344,6 @@ struct log_state::impl {
         }
     }
 
-    /// Closes the full file and opens its successor under a fresh name, then
-    /// re-runs the prune so the oldest file drops as the new one joins.
     void rotate_file() {
         if (stream != nullptr) {
             SDL_FlushIO(stream);
@@ -435,7 +374,6 @@ struct log_state::impl {
         prune_logs(log_directory_path, name);
     }
 
-    /// Reports a failed open once, on the console only.
     void warn_open_failure() {
         if (warned) {
             return;
@@ -450,9 +388,6 @@ struct log_state::impl {
                       log::format_lines(log_level::Warning, text));
     }
 
-    /// Recursive because a failed log-directory creation is itself logged, so
-    /// that record re-enters `write` on the same thread while the first one
-    /// still holds the lock.
     std::recursive_mutex mutex;
 
     std::shared_ptr<spdlog::logger> console_info;
@@ -473,6 +408,37 @@ struct log_state::impl {
 log_state::log_state() : impl_(std::make_unique<impl>()) {}
 
 log_state::~log_state() = default;
+
+void SDLCALL log_state::sdl_log_output(void *userdata, int category,
+                                       SDL_LogPriority priority,
+                                       const char *message) {
+    (void)userdata;
+
+    if (message == nullptr) {
+        return;
+    }
+
+    try {
+        log_level level = log_level::Info;
+
+        if (priority == SDL_LOG_PRIORITY_WARN) {
+            level = log_level::Warning;
+        } else if (priority == SDL_LOG_PRIORITY_ERROR ||
+                   priority == SDL_LOG_PRIORITY_CRITICAL) {
+            level = log_level::Error;
+        }
+
+        const std::string tagged =
+            std::format("[SDL:{}] {}", category, message);
+
+        log::write(level, tagged);
+    } catch (...) {
+        // A record must never escape through the logger, and the logger
+        // cannot report its own failure.
+        [[maybe_unused]] const std::exception_ptr ignored =
+            std::current_exception();
+    }
+}
 
 log_state &log_state::instance() {
     static log_state sink;

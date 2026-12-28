@@ -18,10 +18,12 @@
 #include "manotete/game/assets/cache.h"
 #include "manotete/game/core/game.h"
 #include "manotete/game/editor/editor.h"
+#include "manotete/game/editor/editor_message_writer.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_address.h"
 #include "manotete/game/net/server_browser.h"
 #include "manotete/game/net/session.h"
+#include "manotete/game/net/wire_writer.h"
 #include "manotete/game/play/rules.h"
 
 namespace manotete::game::core {
@@ -61,11 +63,6 @@ std::vector<net::playable_role> game::playable_roles() const {
     return roles;
 }
 
-/// The local player reached the role cards: a host opens its room here, and a
-/// client tells the server it counts as a member from now on. Safe to repeat
-/// every frame.
-/// @throws std::bad_alloc or std::runtime_error when opening the room allocates
-///         or the host socket fails.
 void game::enter_room() const {
     net::session *active = session();
 
@@ -85,10 +82,6 @@ void game::enter_room() const {
     }
 }
 
-/// Switching screens is up to the caller.
-/// @param role Role the local player picked.
-/// @return Whether the session accepted the role request.
-/// @throws std::bad_alloc when queueing the request allocates.
 bool game::claim_role(const net::playable_role &role) const {
     if (session() == nullptr) {
         return false;
@@ -97,8 +90,6 @@ bool game::claim_role(const net::playable_role &role) const {
     return session()->request_role(role);
 }
 
-/// @return Whether the session accepted the observer request.
-/// @throws std::bad_alloc when queueing the request allocates.
 bool game::observe_room() const {
     if (session() == nullptr) {
         return false;
@@ -107,31 +98,25 @@ bool game::observe_room() const {
     return session()->request_observer();
 }
 
-/// Validates the lobby form, saves settings and opens the host session.
-/// @return Whether the host session started.
-/// @throws std::bad_alloc or std::runtime_error when saving settings or
-///         binding the host socket fails.
 bool game::start_host() {
     lobby_state &form = lobby().state();
 
     if (!form.map_selected || form.map_index >= data()->maps().size()) {
-        editor::set_message(form.message.data(),
-                            engine::i18n::tr(engine::i18n::key::hintSelectMap));
+        editor::editor_message_writer{form.message}.set(
+            engine::i18n::tr(engine::i18n::key::hintSelectMap));
 
         return false;
     }
 
     if (net::wire_text(form.room_name).empty()) {
-        editor::set_message(
-            form.message.data(),
+        editor::editor_message_writer{form.message}.set(
             engine::i18n::tr(engine::i18n::key::errRoomNameEmpty));
 
         return false;
     }
 
     if (form.port < 1 || form.port > 65535) {
-        editor::set_message(
-            form.message.data(),
+        editor::editor_message_writer{form.message}.set(
             engine::i18n::tr(engine::i18n::key::errPortInvalid));
 
         return false;
@@ -220,15 +205,14 @@ bool game::start_host() {
     try {
         set_session(std::make_unique<net::session>(*this, launch_config));
     } catch (const std::exception &) {
-        editor::set_message(
-            form.message.data(),
+        editor::editor_message_writer{form.message}.set(
             engine::i18n::tr(engine::i18n::key::netConnectServerFailed));
 
         set_session(nullptr);
         return false;
     }
 
-    net::wire_copy(form.message, {});
+    net::wire_writer{form.message}.copy({});
 
     if (active_play_driver() != nullptr) {
         active_play_driver()->stop_history_voice();
@@ -239,11 +223,6 @@ bool game::start_host() {
     return true;
 }
 
-/// Parses the join address, stops the saved-server browser and opens the client
-/// session.
-/// @return Whether the client session started.
-/// @throws std::bad_alloc or std::runtime_error when creating the session or
-///         its sockets fails.
 bool game::start_join() {
     lobby_state &form = lobby().state();
 
@@ -252,9 +231,8 @@ bool game::start_join() {
 
     const std::string_view address = net::wire_text(form.join_address);
 
-    if (!net::parse_server_address(address, host.data(), host.size(), port)) {
-        editor::set_message(
-            form.message.data(),
+    if (!net::server_address_parser::parse(address, host, port)) {
+        editor::editor_message_writer{form.message}.set(
             engine::i18n::tr(engine::i18n::key::netConnectServerFailed));
 
         return false;
@@ -270,22 +248,16 @@ bool game::start_join() {
     try {
         set_session(std::make_unique<net::session>(*this, launch_config));
     } catch (const std::exception &) {
-        editor::set_message(
-            form.message.data(),
+        editor::editor_message_writer{form.message}.set(
             engine::i18n::tr(engine::i18n::key::netConnectServerFailed));
 
         return false;
     }
 
-    net::wire_copy(form.message, {});
+    net::wire_writer{form.message}.copy({});
     return true;
 }
 
-/// Leaves the running session, if any. Without one the texture cache survives:
-/// the menu backdrop keeps playing behind the new-game and join screens, so
-/// dropping its images would make them reload when the menu returns.
-/// @throws std::bad_alloc or std::runtime_error when closing the room or
-///         releasing session resources fails.
 void game::lobby_leave() {
     stop_server_browser();
 
@@ -312,8 +284,6 @@ void game::lobby_leave() {
     set_play_view(nullptr);
 }
 
-/// @throws std::bad_alloc or std::runtime_error when leaving the session or
-///         switching screens fails.
 void game::lobby_enter_new() {
     if (session() != nullptr) {
         lobby_leave();
@@ -322,7 +292,7 @@ void game::lobby_enter_new() {
     lobby_state &form = lobby().state();
     form.map_selected = false;
     form.map_index = 0;
-    net::wire_copy(form.message, {});
+    net::wire_writer{form.message}.copy({});
 
     if (form.character_index >= data()->characters().size()) {
         form.character_index = 0;
@@ -331,15 +301,13 @@ void game::lobby_enter_new() {
     set_screen(screen::NewGame);
 }
 
-/// @throws std::bad_alloc or std::runtime_error when leaving the session or
-///         switching screens fails.
 void game::lobby_enter_join() {
     if (session() != nullptr) {
         lobby_leave();
     }
 
     stop_server_browser();
-    net::wire_copy(lobby().state().message, {});
+    net::wire_writer{lobby().state().message}.copy({});
 
     lobby_state &form = lobby().state();
 

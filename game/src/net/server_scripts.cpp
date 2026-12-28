@@ -2,43 +2,26 @@
 
 namespace manotete::game::net {
 struct server_scripts::impl {
-    /// The scripts this room holds and the one playback it can run; host
-    /// library scripts read from the host's library, while uploaded snapshots
-    /// resolve their files from their own extracted store.
     std::vector<server_script> scripts;
 
     struct server_script_playback script_playback;
 
-    /// The next id a script voice takes; scripts own their own range so a voice
-    /// never mixes with a preset or a synthesized utterance.
     std::uint32_t next_script_utterance = script_utterance_base;
 
-    /// Counts the script adds the room has seen, so a publish batch can tell
-    /// whether its entry is still the one it was hashed for.
     std::uint32_t script_generation = 0;
 
-    /// Script assets hashing on a worker; the main thread registers them in
-    /// batch order, which keeps a script's catalog entries ordered.
     std::mutex script_publish_mutex;
 
     std::deque<script_publish_batch> script_publish_done;
 
-    /// The per-room root uploaded snapshots extract under, removed with the
-    /// room; empty until the first snapshot is prepared.
     std::string script_room_dir;
 
-    /// Extracted snapshot libraries kept alive after their entries are
-    /// removed, because a playback or a download may still read them.
     std::vector<std::shared_ptr<data::store>> script_stores;
 
-    /// Snapshot archives extracting and hashing on a worker; the main thread
-    /// registers their catalog files in completion order.
     std::mutex script_snapshot_mutex;
 
     std::deque<script_snapshot_result> script_snapshot_done;
 
-    /// The last ScriptList broadcast, so the frame loop only sends a new list
-    /// when some row's uploaded, published or synced state changed.
     message_script_list script_list_sent{};
 
     bool script_list_valid = false;

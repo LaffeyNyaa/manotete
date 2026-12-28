@@ -17,8 +17,6 @@ constexpr std::uint64_t max_unsigned =
 
 constexpr std::uint64_t sign_bit = std::uint64_t{1} << 63U;
 
-/// One-key object, so each case names only the value it reads.
-/// @throws std::bad_alloc when allocating state or buffers.
 json keyed(std::string_view key, const json &value) {
     json object;
     // The key is absent by construction, which is exactly what inserts it; no

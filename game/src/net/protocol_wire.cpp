@@ -11,17 +11,11 @@
 
 #include "manotete/engine/core/bytes.h"
 #include "manotete/game/net/protocol.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 namespace {
-/// Every bulk packet is a run of tag-length-value fields: one tag byte, the
-/// value's byte count as a little-endian uint16, then the value. A reader that
-/// does not know a tag skips it whole, so fields may be added within one
-/// protocol version. The enumerators are exactly those wire tag bytes; a
-/// separate enum keeps a tag from ever being passed where a length or a value
-/// belongs.
 enum class wire_field_tag : std::uint8_t {
-    /// The seed for a cursor's tag: no field on the wire carries tag 0.
     none = 0,
     room_name = 1,
     map_id = 2,
@@ -87,21 +81,12 @@ struct protocol_wire::codec {
             packet->insert(packet->end(), value.begin(), value.end());
         }
 
-        /// A text inside a record: its length rides ahead of it, because the
-        /// record holds several texts back to back.
-        /// @param value Borrowed UTF-8 value text.
-        /// @throws std::length_error when the text does not fit the one-byte
-        /// prefix, since a truncated prefix would misalign the whole record.
         void prefixed(std::string_view value) const {
             require_fits(value.size(), prefix_limit_byte, "prefixed text");
             byte(static_cast<std::uint8_t>(value.size()));
             text(value);
         }
 
-        /// The same for a field too long for a one-byte prefix.
-        /// @param value Borrowed UTF-8 value text.
-        /// @throws std::length_error when the text does not fit the two-byte
-        /// prefix.
         void prefixed_wide(std::string_view value) const {
             require_fits(value.size(), prefix_limit_small, "wide text");
             small(static_cast<std::uint16_t>(value.size()));
@@ -118,22 +103,12 @@ struct protocol_wire::codec {
             number(value);
         }
 
-        /// A text field needs no separate prefix: the field length is the
-        /// string length.
-        /// @param tag Wire field tag identifying the decoded value.
-        /// @param value Borrowed UTF-8 value text.
-        /// @throws std::length_error when the text does not fit the field's
-        /// two-byte length.
         void field(wire_field_tag tag, std::string_view value) const {
             require_fits(value.size(), prefix_limit_small, "text field");
             push_head(tag, static_cast<std::uint16_t>(value.size()));
             text(value);
         }
 
-        /// A composite field's head; the caller writes the body itself between
-        /// `open_field` and `close_field`.
-        /// @param tag Wire field tag identifying the decoded value.
-        /// @return Computed count or index.
         [[nodiscard]] std::size_t open_field(wire_field_tag tag) const {
             const std::size_t length_at = packet->size() + 1U;
             push_head(tag, 0U);
@@ -145,9 +120,6 @@ struct protocol_wire::codec {
             std::size_t body_start;
         };
 
-        /// @throws std::length_error when the body does not fit the field's
-        /// two-byte length, which would otherwise truncate the prefix and
-        /// misalign every field after it.
         void close_field(const field_bounds &field) const {
             const std::size_t body = packet->size() - field.body_start;
 
@@ -178,8 +150,6 @@ struct protocol_wire::codec {
         std::vector<std::uint8_t> *packet;
     };
 
-    /// A cursor over one packet or one field value; a read that would run past
-    /// the buffer raises `failed`, and the message is dropped whole on it.
     struct value_reader {
         explicit value_reader(engine::core::const_byte_span bytes)
             : text(engine::core::bytes_text(bytes)) {}
@@ -239,11 +209,6 @@ struct protocol_wire::codec {
             return true;
         }
 
-        /// A record's text: a one-byte length, then exactly that many bytes,
-        /// then the fixed field's truncating copy.
-        /// @param field Field name or wire reader supplying the next value.
-        /// @return True when the operation succeeded; false on refusal or
-        /// failure.
         bool prefixed(std::span<char> field) {
             std::uint8_t length = 0U;
             std::string_view bytes{};
@@ -252,15 +217,11 @@ struct protocol_wire::codec {
                 return false;
             }
 
-            wire_copy(field, bytes);
+            wire_writer{field}.copy(bytes);
 
             return true;
         }
 
-        /// The same behind a two-byte length.
-        /// @param field Field name or wire reader supplying the next value.
-        /// @return True when the operation succeeded; false on refusal or
-        /// failure.
         bool prefixed_wide(std::span<char> field) {
             std::uint16_t length = 0U;
             std::string_view bytes{};
@@ -269,15 +230,11 @@ struct protocol_wire::codec {
                 return false;
             }
 
-            wire_copy(field, bytes);
+            wire_writer{field}.copy(bytes);
 
             return true;
         }
 
-        /// A field's whole value is one text.
-        /// @param field Field name or wire reader supplying the next value.
-        /// @return True when the operation succeeded; false on refusal or
-        /// failure.
         bool whole(std::span<char> field) {
             std::string_view bytes{};
 
@@ -285,7 +242,7 @@ struct protocol_wire::codec {
                 return false;
             }
 
-            wire_copy(field, bytes);
+            wire_writer{field}.copy(bytes);
 
             return true;
         }
@@ -297,21 +254,12 @@ struct protocol_wire::codec {
             return false;
         }
 
-        /// The next `count` bytes, moving the cursor past them. The caller has
-        /// already checked `remaining`, so a short buffer is a bug, not a case.
-        /// @param count Number of entries or repetitions requested; zero
-        /// produces none.
-        /// @return Borrowed UTF-8 text valid while the underlying state lives.
         std::string_view take(std::size_t count) {
             const std::string_view field = text.substr(0, count);
             text = text.substr(count);
             return field;
         }
 
-        /// A little-endian integer of `width` bytes off the cursor, so one tag
-        /// decodes the same whatever the reader's own word order is.
-        /// @param width Width in logical pixels.
-        /// @return Computed count or index.
         std::uint32_t take_le(std::size_t width) {
             std::uint32_t value = 0U;
             std::uint32_t shift = 0U;
@@ -363,12 +311,6 @@ struct protocol_wire::codec {
                  bool (*read_rows)(value_reader &, std::vector<entry> &));
 };
 
-/// Reads one TLV field; false means the packet ran out mid-field. Unknown tags
-/// are consumed here, so the caller's switch may skip them for free.
-/// @param scan Borrowed value_reader supplied by the caller.
-/// @param tag Wire field tag identifying the decoded value.
-/// @param value Value read from the parsed structure without taking ownership.
-/// @return True when the operation succeeded; false on refusal or failure.
 bool protocol_wire::codec::next_field(value_reader &scan, wire_field_tag &tag,
                                       value_reader &value) {
     std::uint8_t field_tag = 0U;
@@ -596,13 +538,6 @@ bool protocol_wire::codec::read_room_players(value_reader &value,
     return true;
 }
 
-/// Applies one decoded room field to the parsed state; false fails the whole
-/// packet, and an unknown tag is consumed and skipped for free.
-/// @param tag Wire field tag identifying the decoded value.
-/// @param value Value read from the parsed structure without taking ownership.
-/// @param parsed Decoded wire or JSON structure to apply.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 bool protocol_wire::codec::apply_room_field(wire_field_tag tag,
                                             value_reader &value,
                                             message_room_state &parsed) {
@@ -756,10 +691,6 @@ bool protocol_wire::codec::read_cooldown_rows(
     return true;
 }
 
-/// Walks the outer TLV fields of a batch packet and decodes the one batch
-/// field through `read_rows`, so both batch kinds share the skeleton. Rows
-/// land in `rows` directly and are left empty when the packet is refused.
-/// @throws std::bad_alloc when allocating state or buffers.
 template <typename entry>
 bool protocol_wire::codec::decode_batch(
     engine::core::const_byte_span packet, std::vector<entry> &rows,

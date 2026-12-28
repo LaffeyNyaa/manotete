@@ -19,16 +19,6 @@
 
 namespace manotete::engine::i18n {
 namespace {
-void append_codepoints(std::string_view text, std::vector<std::uint32_t> &out) {
-    std::size_t offset = 0;
-
-    while (offset < text.size()) {
-        const core::utf8_codepoint decoded = core::utf8_decode(text, offset);
-        out.push_back(decoded.code);
-        offset += decoded.length;
-    }
-}
-
 std::vector<std::uint32_t> normalize(std::vector<std::uint32_t> values) {
     std::ranges::sort(values);
     values.erase(std::ranges::unique(values).begin(), values.end());
@@ -109,7 +99,7 @@ std::vector<std::uint32_t> locale::codepoints() {
     auto texts = locale_state::instance().texts() | std::views::join;
 
     std::ranges::for_each(texts, [&result](std::string_view text) {
-        append_codepoints(text, result);
+        locale_state::append_codepoints(text, result);
     });
 
     return normalize(std::move(result));
@@ -117,7 +107,18 @@ std::vector<std::uint32_t> locale::codepoints() {
 
 std::vector<std::uint32_t> locale::codepoints_of(std::string_view text) {
     std::vector<std::uint32_t> result;
-    append_codepoints(text, result);
+    locale_state::append_codepoints(text, result);
     return normalize(std::move(result));
+}
+
+void locale_state::append_codepoints(std::string_view text,
+                                     std::vector<std::uint32_t> &out) {
+    std::size_t offset = 0;
+
+    while (offset < text.size()) {
+        const core::utf8_codepoint decoded = core::utf8_decode(text, offset);
+        out.push_back(decoded.code);
+        offset += decoded.length;
+    }
 }
 } // namespace manotete::engine::i18n

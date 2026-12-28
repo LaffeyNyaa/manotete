@@ -5,38 +5,18 @@ struct server_catalog::impl {
     std::vector<server_catalog_entry> catalog;
     std::vector<server_resource> resources;
 
-    /// The open read handles of the files the room is streaming, keyed by path:
-    /// reopening a cached file per chunk let the open cost dominate an
-    /// eight-megabyte resource, and two peers asking for the same file share
-    /// one handle because every read seeks before it reads.
     std::unordered_map<std::string,
                        std::unique_ptr<engine::platform::file::stream>>
         stream_handles;
 
-    /// Bytes the room reserves across every partial upload right now; a file
-    /// is reserved before its provider is asked, so a second provider cannot
-    /// claim the budget the first one's buffer needs.
     std::size_t upload_bytes = 0;
 
-    /// The last time the log reported an unavailable resource a peer asked for;
-    /// a client repeats its request until the transfer starts, so one line per
-    /// interval says the same thing without flooding the log.
     std::uint64_t need_warn_ticks = 0;
 
-    /// The last time the log reported a cached file that could not be read; a
-    /// client retries that transfer, so the warning follows the same interval
-    /// instead of repeating every retry.
     std::uint64_t read_warn_ticks = 0;
 
-    /// The last time the room pruned unreferenced resources.
     std::uint64_t reclaim_ticks = 0;
 
-    /// Catalog and resource rows remembered from the last lookup, the way the
-    /// client mirrors the room's catalog: re-scanning a table the size of a
-    /// whole library once per offered file made every catalog burst quadratic.
-    /// Rows shift when a peer's rows are pruned, so a recording only counts
-    /// while its row still matches the key, and those two bulk removals
-    /// rebuild the tables outright.
     mutable std::unordered_map<std::string, std::size_t> catalog_rows;
 
     mutable std::unordered_map<std::string, std::size_t> resource_rows;
@@ -44,8 +24,6 @@ struct server_catalog::impl {
     std::vector<std::shared_ptr<resource_read>> reads_done;
     std::vector<std::shared_ptr<resource_read>> reads_running;
 
-    /// Host files hashing on a worker for publish_local_file; the main thread
-    /// registers them in the room's catalog before the next update pass.
     std::mutex local_publish_mutex;
 
     std::deque<local_publish_result> local_publish_done;

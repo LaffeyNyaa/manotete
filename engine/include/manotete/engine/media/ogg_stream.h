@@ -1,9 +1,12 @@
 #ifndef MANOTETE_ENGINE_MEDIA_OGG_STREAM_H
 #define MANOTETE_ENGINE_MEDIA_OGG_STREAM_H
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
+
+#include <ogg/ogg.h>
 
 namespace manotete::engine::media {
 /// Owns one decoded OGG file so the open, format lookup and close cannot drift
@@ -48,6 +51,14 @@ class ogg_stream {
     bool rewind();
 
   private:
+    static std::size_t read_ogg_memory(void *destination, std::size_t size,
+                                       std::size_t count, void *source);
+
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
+    static int seek_ogg_memory(void *source, ogg_int64_t offset, int whence);
+
+    static int close_ogg_memory(void *source);
+    static long tell_ogg_memory(void *source);
     struct impl;
     std::unique_ptr<impl> impl_;
 };

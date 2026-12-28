@@ -38,16 +38,11 @@ namespace {
 using engine::ui::text_align;
 using engine::ui::text_style;
 
-/// One fade-driven overlay of the play screen: the fade that carries its
-/// opacity and the flag that keeps it open, so the frame pass sets one target
-/// and advances one fade per row instead of repeating each pair.
 struct overlay_entry {
     fade *value;
     const bool *open;
 };
 
-/// A play panel drawn through `draw_panel`; the rows keep the order the panels
-/// stack in, which decides which one covers the others.
 struct panel_entry {
     const fade *value;
     bool *open;
@@ -55,20 +50,12 @@ struct panel_entry {
     panel_body body;
 };
 
-/// A play modal queued into `frame.popups` while it fades; the flag is copied
-/// as the frame queues it, so a modal opened by a panel that closes on the same
-/// frame still draws with that frame's interactivity.
 struct modal_entry {
     const fade *value;
     const bool *open;
     void (play_view::*draw)(core::game &, frame &, bool);
 };
 
-/// One scrolling region of the play screen, the fade that carries it and the
-/// flag that keeps it open. The offset lives in the engine's widget state keyed
-/// by id, so a window that closed keeps the position its list was at and opens
-/// again somewhere in the middle of content whose order may no longer mean
-/// anything.
 struct scroll_region {
     const fade *value;
     const bool *open;
@@ -84,11 +71,6 @@ constexpr float character_fit_height = 238.0F;
 constexpr float character_bar_height = 28.0F;
 constexpr float character_nickname_height = 24.0F;
 
-/// How many cards of `character_column_width` fit across `available`, never
-/// fewer than one column.
-/// @param available Scalar value in available, in the units of the surrounding
-/// layout.
-/// @return Computed count or index.
 int character_columns(float available) {
     const float pitch_x = character_column_width + character_column_margin;
 
@@ -123,14 +105,6 @@ void play_view::draw_panel(core::game &game, frame &frame, float opacity,
     (state.*body)(game, frame, opacity);
 }
 
-/// Draws the character card image of a player, asking the GPU for its size only
-/// when the card texture changed.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param player Player whose identity and permissions are checked.
-/// @param content Inner content rectangle, excluding panel padding.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @throws std::bad_alloc when allocating, formatting or logging.
 void play_view::draw_portrait(core::game &game, frame &frame,
                               const play::player &player, const rect &content,
                               float opacity) {
@@ -339,11 +313,6 @@ void play_view::reset_hidden_modals(play::room &room) {
     }
 }
 
-/// The admin panel, guarded against the modals that stack above it.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param flags Panel visibility flags deciding which overlays are active.
-/// @throws std::bad_alloc when allocating state or buffers.
 void play_view::draw_admin_layer(core::game &game, frame &frame,
                                  const panel_flags &flags) {
     play_view &state = *this;
@@ -376,9 +345,6 @@ void play_view::draw_admin_layer(core::game &game, frame &frame,
     }
 }
 
-/// Forget the typed password the moment the login dialog is dismissed.
-/// @param flags Panel visibility flags deciding which overlays are active.
-/// @param login_was_open True to enable login was open; false to leave it off.
 void play_view::reset_login_state(const panel_flags &flags,
                                   bool login_was_open) {
     play_view &state = *this;
@@ -390,11 +356,6 @@ void play_view::reset_login_state(const panel_flags &flags,
     state.login_was_open() = flags.login;
 }
 
-/// Sends every region whose layer left the screen back to its top. They are
-/// listed in one place because the panels and the modals draw from different
-/// passes, and a region whose owner skipped its draw pass this frame still has
-/// to be cleared.
-/// @param frame Current UI frame whose surface draws the widgets.
 void play_view::reset_hidden_scrolls(frame &frame) {
     play_view &state = *this;
 

@@ -104,7 +104,8 @@ const data::map *find_map(const data::store &data, std::string_view id) {
     return found != data.maps().end() ? &*found : nullptr;
 }
 
-bool script_from_json(const json &root, data::script_document &out) {
+bool package_json_codec::script_from_json(const json &root,
+                                          data::script_document &out) {
     if (!root.is_object()) {
         return false;
     }

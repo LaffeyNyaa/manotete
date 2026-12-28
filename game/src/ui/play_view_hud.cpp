@@ -28,13 +28,11 @@ namespace manotete::game::ui {
 using engine::ui::button_style;
 
 namespace {
-/// Vertical placement and pause-button width of the replay timeline row.
 struct timeline_bounds {
     float actions_top = 0.0F;
     float pause_width = 0.0F;
 };
 
-/// What one HUD action button does when pressed.
 enum class hud_action_kind : std::uint8_t {
     Server,
     Characters,
@@ -46,8 +44,6 @@ enum class hud_action_kind : std::uint8_t {
     Move,
 };
 
-/// One HUD action button: what it does, the widget id it keeps and the label
-/// key it draws, plus whether this room shows it at all.
 struct hud_action {
     hud_action_kind kind;
     std::string_view id;
@@ -64,12 +60,8 @@ constexpr float hud_action_floor = 116.0F;
 constexpr float hud_top_minimum = 124.0F;
 constexpr float time_shadow_alpha = 0.55F;
 
-/// One Search holds its button disabled this long, so the local press cannot
-/// outrun the server's own answer; the server still enforces its own cooldown.
 constexpr float item_search_cooldown_seconds = 5.0F;
 
-/// The HUD sits over the played stage, so its buttons keep a see-through face
-/// at a constant share while the border and label stay solid.
 constexpr float hud_face_alpha = 0.5F;
 
 button_style hud_button_style() {
@@ -79,14 +71,10 @@ button_style hud_button_style() {
     return style;
 }
 
-/// Which action slots a room draws, in the fixed action order: the items pair
-/// is hidden in a replay and for an observer, and its slots then take no width.
 std::array<bool, 7> hud_action_visibility(bool items_shown) {
     return {true, true, true, items_shown, items_shown, true, true};
 }
 
-/// One HUD action button of this room: a replay never offers the items pair and
-/// an observer stands nowhere, so its slot leads to the teleport menu instead.
 std::array<hud_action, 7> hud_action_specs(bool observer, bool items_shown) {
     return {
         hud_action{.kind = hud_action_kind::Server,
@@ -118,11 +106,6 @@ std::array<hud_action, 7> hud_action_specs(bool observer, bool items_shown) {
 }
 } // namespace
 
-/// Measures the fixed HUD labels once per play session, so the frame pass does
-/// not measure seven unchanged labels every frame.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @throws std::exception when a called operation fails or allocates.
 void play_view::measure_hud(core::game &game, frame &frame) {
     play_view &state = *this;
 
@@ -198,14 +181,7 @@ void play_view::measure_hud(core::game &game, frame &frame) {
     state.hud_measured() = true;
 }
 
-/// Which row of the action stack each button sits in, and how many rows the
-/// stack needs: the row is right-aligned above the dialog box and can only grow
-/// left to the screen's own margin, so a button that would pass it starts a row
-/// of its own rather than sliding out of reach.
-/// @param state Read-only state consulted for this frame.
-/// @param shown Which slots are drawn; a hidden slot takes no width or gap.
-/// @param available Scalar value in available, in the units of the surrounding
-/// layout.
+namespace {
 hud_action_rows stack_hud_actions(const play_view &state,
                                   const std::array<bool, 7> &shown,
                                   float available) {
@@ -244,14 +220,6 @@ hud_action_rows stack_hud_actions(const play_view &state,
     return rows;
 }
 
-/// Where each action button starts: its row's widths summed and right-aligned
-/// to the dialog box, then walked off left to right.
-/// @param state Read-only state consulted for this frame.
-/// @param shown Which slots are drawn; a hidden slot is skipped like any other
-/// button, so the row closes up instead of leaving a gap.
-/// @param rows Row rectangles or documents laid out by the call.
-/// @param right Right edge in logical pixels.
-/// @return The resulting collection, empty when there is nothing to report.
 std::array<float, 7> hud_action_lefts(const play_view &state,
                                       const std::array<bool, 7> &shown,
                                       const hud_action_rows &rows,
@@ -292,7 +260,6 @@ std::array<float, 7> hud_action_lefts(const play_view &state,
     return lefts;
 }
 
-namespace {
 replay_timeline_layout layout_timeline(const rect &dialog_box,
                                        const timeline_bounds &bounds,
                                        double duration, float fraction) {
@@ -446,12 +413,6 @@ void play_view::draw_replay_clock(core::game &game, frame &frame,
                                  time_style);
 }
 
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param dialog_box Read-only rect borrowed for the call.
-/// @param actions_top Scalar value in actions top, in the units of the
-/// surrounding layout.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void play_view::draw_replay_timeline(core::game &game, frame &frame,
                                      const rect &dialog_box,
                                      float actions_top) {

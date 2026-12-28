@@ -27,9 +27,6 @@ using manotete::tests::localized;
 using manotete::tests::temp_dir;
 using manotete::tests::to_bytes;
 
-/// One character package whose document names the voice at `voice_path` and
-/// whose assets carry nothing else, so a refused import can only have come
-/// from the document's own field.
 struct character_package_request {
     std::string root;
     std::string voice_path;

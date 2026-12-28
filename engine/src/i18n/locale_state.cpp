@@ -30,7 +30,6 @@ bool same_ignore_case(std::string_view left, std::string_view right) {
            });
 }
 
-/// The primary subtag of a language code: `zh_CN` gives `zh`.
 std::string_view primary_subtag(std::string_view code) {
     const std::size_t separator = code.find_first_of("_-");
 
@@ -111,9 +110,6 @@ struct locale_state::impl {
         return result;
     }
 
-    /// The selectable languages in the embedded order, relabelled in the active
-    /// language; the cache refreshes only when that language changes.
-    /// @throws std::bad_alloc when a container or string grows.
     const std::vector<language_option> &available_languages() {
         if (!options.empty() && cached_language == language()) {
             return options;
@@ -139,17 +135,10 @@ struct locale_state::impl {
         return options;
     }
 
-    /// Every language's texts, indexed like `embedded::languages`; empty when
-    /// the embedded blob did not inflate.
     const std::vector<std::vector<std::string_view>> &texts() const {
         return language_texts;
     }
 
-    /// Splits the inflated arena into one text table per language; a block that
-    /// does not hold exactly `key_count` NUL-terminated values discards the
-    /// whole table, so a corrupt blob degrades to identifiers everywhere
-    /// instead of showing shifted texts.
-    /// @throws std::bad_alloc when a container or string grows.
     void build_texts() {
         const std::span data{arena};
         std::vector<std::vector<std::string_view>> tables;
@@ -196,7 +185,6 @@ struct locale_state::impl {
         language_texts = std::move(tables);
     }
 
-    /// The text index of `key`, or `embedded::key_count` when there is none.
     std::size_t locate(std::string_view key) const {
         const auto found = key_indices.find(key);
         return found == key_indices.end() ? embedded::key_count : found->second;
@@ -206,8 +194,6 @@ struct locale_state::impl {
         return embedded::languages[active_language.load()];
     }
 
-    /// The active language's text for a `locate` index, bounded. The key
-    /// identifier stands in when the blob never inflated.
     std::string_view current_text(std::size_t index) const {
         const std::size_t language = active_language.load();
 

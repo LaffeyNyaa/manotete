@@ -22,10 +22,6 @@ using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
-/// The dropdown index of `choice`, zero when the library is empty.
-/// @param state Read-only state consulted for this frame.
-/// @return Computed count or index.
-/// @throws std::bad_alloc when allocating state or buffers.
 int library_choice_index(const play_view &state) {
     const std::vector<std::string> &options = *state.script_library_options();
     const auto found = std::ranges::find(options, state.script_add_choice());

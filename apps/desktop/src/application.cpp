@@ -29,11 +29,6 @@ struct application::impl {
 
     impl() : run_modes(console) {}
 
-    /// Applies the platform setup, the selected language and the startup log
-    /// record every launch needs, before SDL creates a window or an event
-    /// queue.
-    /// @throws std::exception when asset extraction, preference migration or
-    ///         the startup log record fails.
     static void begin_startup() {
 #ifdef __ANDROID__
         SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
@@ -65,11 +60,6 @@ struct application::impl {
             platform, language_code);
     }
 
-    /// Ends the process the same way however it ran: the shutdown record, the
-    /// log file, then a terminal that is closing.
-    /// @param code Exit code computed by the run.
-    /// @return `code`.
-    /// @throws std::exception when logging the shutdown record fails.
     [[nodiscard]] int finish_process(int code) const {
         manotete::engine::core::log_info(
             manotete::engine::i18n::key::logShutdown);
@@ -81,9 +71,6 @@ struct application::impl {
         return code;
     }
 
-    /// @param argv Argument vector including the program name.
-    /// @return One of `exit_code`; launch exceptions are logged and converted.
-    /// @throws std::bad_alloc when logging allocates.
     int run(std::span<char *> argv) {
         console.attach();
         begin_startup();

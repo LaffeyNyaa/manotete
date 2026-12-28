@@ -6,16 +6,17 @@
 
 #include "manotete/engine/online/chat.h"
 #include "manotete/engine/online/chat_client.h"
+#include "manotete/engine/online/chat_parser.h"
 
 namespace {
 using manotete::engine::online::chat_client;
 using manotete::engine::online::chat_message;
 using manotete::engine::online::chat_options;
+using manotete::engine::online::chat_parser;
 using manotete::engine::online::chat_request_body;
 using manotete::engine::online::chat_result;
 using manotete::engine::online::chat_tool;
 using manotete::engine::online::chat_tool_call;
-using manotete::engine::online::parse_chat_completion;
 using nlohmann::json;
 } // namespace
 
@@ -70,7 +71,7 @@ TEST_CASE("chat request bodies, response parsing and provider validation",
     }
 
     SECTION("parse_chat_completion reads content, reasoning, tools and usage") {
-        const chat_result result = parse_chat_completion(R"({
+        const chat_result result = chat_parser::parse(R"({
             "choices": [{
                 "finish_reason": "tool_calls",
                 "message": {
@@ -105,14 +106,14 @@ TEST_CASE("chat request bodies, response parsing and provider validation",
     }
 
     SECTION("parse_chat_completion rejects empty, error and malformed bodies") {
-        REQUIRE_THROWS(parse_chat_completion(
+        REQUIRE_THROWS(chat_parser::parse(
             R"({"choices": [{"message": {"content": ""}}]})"));
 
         REQUIRE_THROWS(
-            parse_chat_completion(R"({"error": {"message": "bad key"}})"));
+            chat_parser::parse(R"({"error": {"message": "bad key"}})"));
 
-        REQUIRE_THROWS(parse_chat_completion("not-json"));
-        REQUIRE_THROWS(parse_chat_completion(R"({"choices": []})"));
+        REQUIRE_THROWS(chat_parser::parse("not-json"));
+        REQUIRE_THROWS(chat_parser::parse(R"({"choices": []})"));
     }
 
     SECTION("the chat client rejects an unknown provider") {

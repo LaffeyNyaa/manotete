@@ -52,7 +52,9 @@ TEST_CASE("script and map package documents round trip through JSON",
         REQUIRE(written.at("actors").at(0).at("position") == 1);
 
         script_document back;
-        REQUIRE(pkg::script_from_json(pkg::json::parse(encoded.dump()), back));
+
+        REQUIRE(pkg::package_json_codec::script_from_json(
+            pkg::json::parse(encoded.dump()), back));
 
         REQUIRE(back.id == "Story");
         REQUIRE(back.map_id == "Campus");
@@ -91,7 +93,7 @@ TEST_CASE("script and map package documents round trip through JSON",
         })");
 
         script_document back;
-        REQUIRE(pkg::script_from_json(root, back));
+        REQUIRE(pkg::package_json_codec::script_from_json(root, back));
 
         REQUIRE(back.name == localized(i18n::key::scriptNew));
         REQUIRE(back.id.empty());
@@ -112,7 +114,9 @@ TEST_CASE("script and map package documents round trip through JSON",
         REQUIRE(line.actors.at(2).character_id == "C");
 
         script_document rejected;
-        REQUIRE_FALSE(pkg::script_from_json(pkg::json("a string"), rejected));
+
+        REQUIRE_FALSE(pkg::package_json_codec::script_from_json(
+            pkg::json("a string"), rejected));
     }
 
     SECTION("the map object stops at what a package can place") {

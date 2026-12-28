@@ -117,11 +117,6 @@ std::string recorded_character_id(const play::player &member) {
     return std::string(net::wire_text(member.info.character_id));
 }
 
-/// Rebuilds the staged line the play screen draws from a recorded one, with
-/// every asset path resolved against the recording's own package.
-/// @param directory Recording directory name, relative to the library root.
-/// @param value Value read from the parsed structure without taking ownership.
-/// @throws std::bad_alloc when allocating state or buffers.
 play::script_line staged_script_line(const std::string &directory,
                                      const script_line_event &value) {
     play::script_line line;
@@ -150,14 +145,16 @@ play::script_line staged_script_line(const std::string &directory,
     return line;
 }
 
-/// Collects the package files the replay may resolve: the item images and the
-/// voices whose bytes the recording really carries, so the play screen never
-/// touches the disk on a frame.
-/// @param directory Recording directory name, relative to the library root.
-/// @param out Source whose events are read and whose availability lists grow.
-/// @throws std::bad_alloc when an availability list or a path string grows.
-void collect_available_assets(const std::string &directory,
-                              replay_source &out) {
+class replay_source_loader {
+  public:
+    static void collect_available_assets(const std::string &directory,
+                                         replay_source &out);
+
+    static void collect_voice_schedule(replay_source &out);
+};
+
+void replay_source_loader::collect_available_assets(
+    const std::string &directory, replay_source &out) {
     for (const event &value : out.events) {
         if (value.kind == event_kind::Item && value.item.has_image != 0) {
             const std::string rel = item::image_rel(value.item.image_hash);
@@ -194,11 +191,7 @@ void collect_available_assets(const std::string &directory,
         out.available_utterances.end());
 }
 
-/// Orders the recorded voice events by their start and indexes the utterance
-/// each one belongs to, both done once on the loading worker.
-/// @param out Source whose voice schedule and utterance map grow.
-/// @throws std::bad_alloc when the schedule or the utterance map grows.
-void collect_voice_schedule(replay_source &out) {
+void replay_source_loader::collect_voice_schedule(replay_source &out) {
     out.voice_schedule.reserve(out.events.size());
 
     for (std::size_t index = 0; index < out.events.size(); ++index) {
@@ -285,15 +278,12 @@ bool replay_state::load_replay_source(const std::string &directory,
         out.duration_ms = out.events.back().time_ms;
     }
 
-    collect_available_assets(directory, out);
-    collect_voice_schedule(out);
+    replay_source_loader::collect_available_assets(directory, out);
+    replay_source_loader::collect_voice_schedule(out);
     return true;
 }
 
 void replay_state::pair_legacy_voice_utterances(std::vector<event> &events) {
-    /// Voice events waiting to be claimed, keyed by speaker and ordered by
-    /// start time then event index, so each chat takes the earliest unclaimed
-    /// voice that starts at or after it without rescanning the journal.
     using voice_slot = std::pair<std::uint64_t, std::size_t>;
 
     std::unordered_map<std::uint32_t, std::set<voice_slot>> unclaimed;

@@ -30,9 +30,6 @@ std::string local_map_prefix(const map &entry) {
     return "maps/" + entry.id + "/";
 }
 
-/// @param local Library entity as currently stored, before capture.
-/// @param prefix Snapshot file prefix distinguishing captured copies.
-/// @throws std::bad_alloc when allocating state or buffers.
 character snapshot_character_from(const character &local,
                                   const std::string &prefix) {
     character captured = local;
@@ -44,9 +41,6 @@ character snapshot_character_from(const character &local,
     return captured;
 }
 
-/// @param local Library entity as currently stored, before capture.
-/// @param prefix Snapshot file prefix distinguishing captured copies.
-/// @throws std::bad_alloc when allocating state or buffers.
 map snapshot_map_from(const map &local, const std::string &prefix) {
     map captured = local;
 
@@ -57,10 +51,6 @@ map snapshot_map_from(const map &local, const std::string &prefix) {
     return captured;
 }
 
-/// @param local Library entity as currently stored, before capture.
-/// @param track Read-only music_track borrowed for the call.
-/// @param prefix Snapshot file prefix distinguishing captured copies.
-/// @throws std::bad_alloc when allocating state or buffers.
 music_track snapshot_track_from(const map &local, const music_track &track,
                                 const std::string &prefix) {
     music_track captured = track;
@@ -72,22 +62,11 @@ music_track snapshot_track_from(const map &local, const music_track &track,
     return captured;
 }
 
-/// A captured entry counts as unchanged only when its whole document matches,
-/// so the snapshot document json is the one comparison the merge trusts.
-/// @param left Captured entry held by the snapshot.
-/// @param right Freshly captured library entry.
-/// @return True when both serialize to the same document.
-/// @throws std::bad_alloc when a document or buffer grows.
 bool same_character(const character &left, const character &right) {
     return model_json::character_to_json(left) ==
            model_json::character_to_json(right);
 }
 
-/// The ids a script speaks with, in first-reference order: every staged
-/// character and every speaker, deduplicated.
-/// @param script Script document being edited or exported.
-/// @return UTF-8 text produced by the call.
-/// @throws std::bad_alloc when allocating state or buffers.
 std::vector<std::string> referenced_ids(const script_document &script) {
     std::vector<std::string> ids;
 
@@ -116,14 +95,6 @@ struct snapshot_files::impl {
                                    const std::string &from_rel,
                                    const std::string &to_rel);
 
-    /// Merges one captured character entry with its library copy, appending the
-    /// expressions the library no longer holds so a script still offers and
-    /// draws the ones it was written with; true when the entry changed.
-    /// @param captured Borrowed character supplied by the caller.
-    /// @param local Library entity as currently stored, before capture.
-    /// @param prefix Snapshot file prefix distinguishing captured copies.
-    /// @return True when the entry changed.
-    /// @throws std::bad_alloc when allocating state or buffers.
     static bool merge_character_entry(character &captured,
                                       const character &local,
                                       const std::string &prefix);
@@ -156,12 +127,6 @@ character *snapshot_files::find_character(std::vector<character> &items,
     return found != items.end() ? &*found : nullptr;
 }
 
-/// Writes one document file, creating its parent folders first; false when the
-/// write fails, which leaves the previous copy standing.
-/// @param path Game-form path using forward slashes.
-/// @param text Borrowed UTF-8 text; must outlive the call.
-/// @return True when the operation succeeded; false on refusal or failure.
-/// @throws std::bad_alloc when allocating a path or buffer.
 bool snapshot_files::write_document_file(const std::string &path,
                                          std::string_view text) {
     const std::string parent = file::file_io::parent_path(path);
@@ -179,15 +144,6 @@ bool snapshot_files::write_document_file(const std::string &path,
     return true;
 }
 
-/// Copies one snapshot file from its library source unless the copy already
-/// sits there with the same size, so an every-edit save pays only a stat plus
-/// the copy it skips for. A same-size redraw of one sprite is left uncopied:
-/// the old image stays until the file's size changes, which is the accepted
-/// price of never hashing on every save.
-/// @param data Store holding the in-memory library and its documents.
-/// @param from_rel Read-only std::string borrowed for the call.
-/// @param to_rel Read-only std::string borrowed for the call.
-/// @throws std::bad_alloc when allocating a path or buffer.
 void snapshot_files::impl::copy_snapshot_file(const store &data,
                                               const std::string &from_rel,
                                               const std::string &to_rel) {

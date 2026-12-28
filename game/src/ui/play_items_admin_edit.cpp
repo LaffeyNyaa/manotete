@@ -38,7 +38,6 @@ using engine::ui::widget_key;
 namespace key = engine::i18n::key;
 namespace theme = engine::ui::theme;
 
-/// The message line heights the editor adds below its fields.
 struct editor_notes {
     float error = 0.0F;
     float pending = 0.0F;
@@ -53,10 +52,6 @@ constexpr float editor_note_gap = 12.0F;
 constexpr float editor_row_gap = row_gap;
 constexpr float editor_control_gap = 8.0F;
 
-/// The scene's display name, empty when the item points outside the map.
-/// @param room Read-only room state consulted for this frame.
-/// @param index Zero-based index into the surrounding list.
-/// @return Borrowed text, valid while `room` is.
 std::string_view scene_label(const play::room &room, std::int32_t index) {
     if (index < 0 ||
         static_cast<std::size_t>(index) >= room.map.scenes.size()) {
@@ -66,9 +61,6 @@ std::string_view scene_label(const play::room &room, std::int32_t index) {
     return room.map.scenes.at(static_cast<std::size_t>(index)).name;
 }
 
-/// The selected location, or nullopt while the option list has no pick.
-/// @param state Read-only state consulted for this frame.
-/// @return The chosen location, or nullopt when none is selected.
 std::optional<item::location>
 selected_location(const items_admin_state &state) {
     if (!state.location_selected.has_value() ||
@@ -79,28 +71,6 @@ selected_location(const items_admin_state &state) {
     return state.location_values.at(*state.location_selected);
 }
 
-/// Marks the newest prepared image of the room as already seen, so opening the
-/// editor never folds an earlier upload into the draft.
-/// @param state Item window state the call reads and updates.
-/// @param game Game services supplying state, settings and engine handles.
-void snapshot_image_sequence(items_admin_state &state, core::game &game) {
-    play::driver *active = game.active_play_driver();
-
-    play::room_driver *driver =
-        active != nullptr ? active->as_room_driver() : nullptr;
-
-    if (driver != nullptr) {
-        state.image_sequence = driver->item_image_result().sequence;
-    }
-}
-
-/// True when an option row names the same holder as the item's stored location.
-/// A stored player location carries the persistent UUID the server assigned,
-/// while the option built from the roster cannot know it, so a player row is
-/// compared by nickname and character name instead.
-/// @param option Location the dropdown offers.
-/// @param stored Location the item already has.
-/// @return True when both name the same place or holder.
 bool location_names_option(const item::location &option,
                            const item::location &stored) {
     if (option.kind != stored.kind) {
@@ -122,15 +92,23 @@ bool location_names_option(const item::location &option,
 
     return false;
 }
+} // namespace
 
-/// Rebuilds the location options from the room and selects the item's own
-/// location, keeping an offline one as an extra row.
-/// @param state Item window state the call reads and updates.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param existing The item being edited, or nullptr when adding one.
-/// @throws std::bad_alloc when an option string or vector grows.
-void build_location_options(items_admin_state &state, core::game &game,
-                            const item::definition *existing) {
+void items_admin_helpers::snapshot_image_sequence(items_admin_state &state,
+                                                  core::game &game) {
+    play::driver *active = game.active_play_driver();
+
+    play::room_driver *driver =
+        active != nullptr ? active->as_room_driver() : nullptr;
+
+    if (driver != nullptr) {
+        state.image_sequence = driver->item_image_result().sequence;
+    }
+}
+
+void items_admin_helpers::build_location_options(
+    items_admin_state &state, core::game &game,
+    const item::definition *existing) {
     state.location_labels.clear();
     state.location_values.clear();
 
@@ -217,17 +195,11 @@ void build_location_options(items_admin_state &state, core::game &game,
     state.location_selected = selected;
 }
 
-/// Draws the image row: the read-only catalog file name and the Browse button.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param state Item window state the call reads and updates.
-/// @param row The row's label and control boxes.
-/// @param ready True when the action is enabled and acknowledged.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @throws std::bad_alloc when drawing or measuring allocates.
-void draw_image_row(core::game &game, frame &frame, items_admin_state &state,
-                    play::room_driver &driver, const row_boxes &row, bool ready,
-                    float opacity) {
+void items_admin_helpers::draw_image_row(core::game &game, frame &frame,
+                                         items_admin_state &state,
+                                         play::room_driver &driver,
+                                         const row_boxes &row, bool ready,
+                                         float opacity) {
     screen_helpers::field_label(
         frame, row.label, engine::i18n::tr(key::itemsAdminImage), opacity);
 
@@ -275,12 +247,8 @@ void draw_image_row(core::game &game, frame &frame, items_admin_state &state,
     }
 }
 
-/// Polls the newest prepared image and folds it into the draft, reporting a
-/// failure on the editor's message line.
-/// @param state Item window state the call reads and updates.
-/// @param driver Room driver submitting actions on the caller's behalf.
-/// @throws std::bad_alloc when storing the file name allocates.
-void poll_image_result(items_admin_state &state, play::room_driver &driver) {
+void items_admin_helpers::poll_image_result(items_admin_state &state,
+                                            play::room_driver &driver) {
     const item::image_upload upload = driver.item_image_result();
 
     if (upload.sequence == 0 || upload.sequence <= state.image_sequence) {
@@ -302,11 +270,8 @@ void poll_image_result(items_admin_state &state, play::room_driver &driver) {
         std::string(items_admin_helpers::image_file_name(upload.rel));
 }
 
-/// Polls the newest admin item outcome of the save this editor submitted.
-/// @param state Item window state the call reads and updates.
-/// @param driver Room driver submitting actions on the caller's behalf.
-/// @throws std::bad_alloc when storing the mapped reason allocates.
-void poll_save_result(items_admin_state &state, play::room_driver &driver) {
+void items_admin_helpers::poll_save_result(items_admin_state &state,
+                                           play::room_driver &driver) {
     if (!state.submitted) {
         return;
     }
@@ -338,11 +303,7 @@ void poll_save_result(items_admin_state &state, play::room_driver &driver) {
             : std::string(engine::i18n::tr(result.reason_key));
 }
 
-/// The state line the editor shows under its fields: the save in flight, the
-/// image upload in flight, or nothing.
-/// @param state Read-only state consulted for this frame.
-/// @param uploading True while the room still prepares the picked image.
-/// @return Borrowed localized text, empty when nothing is pending.
+namespace {
 std::string_view pending_label(const items_admin_state &state, bool uploading) {
     if (state.submitted) {
         return engine::i18n::tr(key::itemsAdminSaving);
@@ -355,13 +316,6 @@ std::string_view pending_label(const items_admin_state &state, bool uploading) {
     return {};
 }
 
-/// The height one message line takes at the row width, zero when it is empty.
-/// @param frame Current UI frame whose surface measures the text.
-/// @param text Localized line to measure.
-/// @param style Text style the line is drawn with.
-/// @param width Row width the line wraps to.
-/// @return The height the line needs in dp.
-/// @throws std::bad_alloc when measuring allocates.
 float message_height(const frame &frame, std::string_view text,
                      const text_style &style, float width) {
     if (text.empty()) {
@@ -371,10 +325,6 @@ float message_height(const frame &frame, std::string_view text,
     return frame.surfaces().text().measure_height(text, style, width);
 }
 
-/// The scrollable height of the editor body: its fixed rows plus the message
-/// lines this frame really shows.
-/// @param notes Heights measured for the two message lines.
-/// @return The body height in dp.
 float editor_content_height(const editor_notes &notes) {
     float height = engine::ui::row_height + editor_row_gap +
                    engine::ui::row_height + editor_row_gap + 20.0F +
@@ -391,13 +341,10 @@ float editor_content_height(const editor_notes &notes) {
 
     return height;
 }
+} // namespace
 
-/// Validates the fields and builds the definition the room receives.
-/// @param state Read-only state consulted for this frame.
-/// @return The validated definition, or nullopt with the reason stored in the
-/// state's message line.
-/// @throws std::bad_alloc when copying the strings allocates.
-std::optional<item::definition> build_definition(items_admin_state &state) {
+std::optional<item::definition>
+items_admin_helpers::build_definition(items_admin_state &state) {
     const std::string_view trimmed = engine::core::trim_ascii(state.name);
 
     if (trimmed.empty()) {
@@ -431,7 +378,6 @@ std::optional<item::definition> build_definition(items_admin_state &state) {
 
     return entry;
 }
-} // namespace
 
 void items_admin_helpers::reset_editor(items_admin_state &state) {
     state.editing = false;
@@ -451,9 +397,9 @@ void items_admin_helpers::reset_editor(items_admin_state &state) {
 
 void items_admin_helpers::open_add(items_admin_state &state, core::game &game) {
     reset_editor(state);
-    snapshot_image_sequence(state, game);
+    items_admin_helpers::snapshot_image_sequence(state, game);
 
-    build_location_options(state, game, nullptr);
+    items_admin_helpers::build_location_options(state, game, nullptr);
 
     state.editor_open = true;
 }
@@ -472,9 +418,9 @@ void items_admin_helpers::open_edit(items_admin_state &state, core::game &game,
             std::string(image_file_name(item::image_rel(entry.image_hash)));
     }
 
-    build_location_options(state, game, &entry);
+    items_admin_helpers::build_location_options(state, game, &entry);
 
-    snapshot_image_sequence(state, game);
+    items_admin_helpers::snapshot_image_sequence(state, game);
 
     state.editor_open = true;
 }
@@ -502,8 +448,8 @@ void play_view::draw_items_editor(core::game &game, frame &frame, bool open) {
 
     const bool ready = open && editor.editor.revealed() && !covered;
 
-    poll_image_result(editor, *driver);
-    poll_save_result(editor, *driver);
+    items_admin_helpers::poll_image_result(editor, *driver);
+    items_admin_helpers::poll_save_result(editor, *driver);
 
     const bool uploading = driver->item_image_pending();
 
@@ -563,9 +509,9 @@ void play_view::draw_items_editor(core::game &game, frame &frame, bool open) {
         .h = engine::ui::row_height,
     };
 
-    draw_image_row(game, frame, editor, *driver,
-                   split_row(image_row, y, row_share{editor_label_share}),
-                   ready, opacity);
+    items_admin_helpers::draw_image_row(
+        game, frame, editor, *driver,
+        split_row(image_row, y, row_share{editor_label_share}), ready, opacity);
 
     y += engine::ui::row_height + editor_row_gap;
 
@@ -675,7 +621,8 @@ void play_view::draw_items_editor(core::game &game, frame &frame, bool open) {
     }
 
     if (action == dialog_action::Confirm && ready && saveable) {
-        const std::optional<item::definition> entry = build_definition(editor);
+        const std::optional<item::definition> entry =
+            items_admin_helpers::build_definition(editor);
 
         if (entry.has_value()) {
             editor.editor_error.clear();

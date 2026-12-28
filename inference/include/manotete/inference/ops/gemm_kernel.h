@@ -1,9 +1,12 @@
 #ifndef MANOTETE_INFERENCE_OPS_GEMM_KERNEL_H
 #define MANOTETE_INFERENCE_OPS_GEMM_KERNEL_H
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 
+#include "manotete/inference/ops/quant.h"
 #include "manotete/inference/ops/tensor.h"
 #include "manotete/inference/ops/tensor_types.h"
 
@@ -23,6 +26,13 @@ class gemm_kernel {
     struct linear_options {
         bool round_input;
         bool round_weights;
+    };
+
+    /// Q8_K quantized activations shared by the K-quant dot kernels.
+    struct q8_k_block {
+        float d;
+        std::array<std::int8_t, quant_group_size> qs;
+        std::array<std::int16_t, quant_group_size / 16> bsums;
     };
 
     /// @param type Packed storage format of the weight buffer.
@@ -58,6 +68,10 @@ class gemm_kernel {
     static int blocked(const float *x, const void *weights, weight_type type,
                        const linear_shape &shape, float *out, arena &scratch,
                        const linear_options &options);
+
+  private:
+    static void dot_q6_k(std::span<const std::uint8_t> block,
+                         const q8_k_block &x, float *acc);
 };
 } // namespace manotete::inference::ops
 

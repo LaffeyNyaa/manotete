@@ -36,6 +36,7 @@ add_executable(
     src/test_font_bake_cache.cpp
     src/test_http.cpp
     src/test_i18n.cpp
+    src/test_image_scale.cpp
     src/test_inference_log.cpp
     src/test_item.cpp
     src/test_json_fields.cpp

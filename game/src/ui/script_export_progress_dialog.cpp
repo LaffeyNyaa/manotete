@@ -22,11 +22,6 @@ using engine::ui::widget_key;
 
 namespace key = engine::i18n::key;
 
-/// How much of the whole job each phase owns; preparation reports its own
-/// fraction, so the bar moves from the start and each phase hands over to the
-/// next without moving backwards.
-/// @param job In-flight job whose stage and error state are advanced.
-/// @return Computed value in the units of the surrounding layout.
 float overall_progress(const video::export_job &job) {
     switch (job.phase()) {
     case video::export_phase::Preparing:
@@ -73,11 +68,6 @@ void script_export_progress_dialog::draw_bar(
         frame.surfaces().draw(), frame.surfaces().text(), box, amount, style);
 }
 
-/// Advances the dialog's fade and the bar's monotonic fraction; the encoder
-/// reports completion before the finishing share advanced to its end, so a
-/// successful job still fills the bar completely.
-/// @param session Session owning the connection and its peer state.
-/// @param frame Current UI frame whose surface draws the widgets.
 script_export_progress_dialog::progress_state
 script_export_progress_dialog::sync(video_export_session &session,
                                     frame &frame) {
@@ -128,13 +118,6 @@ void script_export_progress_dialog::sync_title(video_export_session &session,
     }
 }
 
-/// The cancel button and the input gate: the editor stays blocked until the job
-/// ends, and the button only reacts on a settled frame.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param session Session owning the connection and its peer state.
-/// @param footer Footer rectangle or button identifiers of the dialog.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @param terminal True when the dialog is fading a finished job out.
 void script_export_progress_dialog::draw_cancel(frame &frame,
                                                 video_export_session &session,
                                                 const rect &footer,

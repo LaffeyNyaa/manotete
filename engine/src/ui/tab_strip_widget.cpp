@@ -69,9 +69,6 @@ struct tab_strip_widget::impl {
         return result;
     }
 
-    /// Eases the underline toward its goal, but a first frame adopts it
-    /// outright: a tab strip that slid in from zero would animate a bar nobody
-    /// has seen yet.
     void chase_indicator(widget_state &strip,
                          const tab_indicator_goal &goal) const {
         if (!strip.indicator_known) {

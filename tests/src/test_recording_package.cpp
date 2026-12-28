@@ -45,21 +45,24 @@ std::vector<std::uint8_t> manifest_entry(const std::string &name) {
     return to_bytes(meta.dump());
 }
 
-std::vector<std::string> tree_of(const std::string &root) {
-    std::vector<std::string> names;
-    const fs::path base = file::file_io::native_path(root);
+class package_tree_fixture {
+  public:
+    static std::vector<std::string> tree_of(const std::string &root) {
+        std::vector<std::string> names;
+        const fs::path base = file::file_io::native_path(root);
 
-    for (const fs::directory_entry &entry :
-         fs::recursive_directory_iterator(base)) {
-        if (entry.is_regular_file()) {
-            names.push_back(file::file_io::generic_utf8_path(
-                entry.path().lexically_relative(base)));
+        for (const fs::directory_entry &entry :
+             fs::recursive_directory_iterator(base)) {
+            if (entry.is_regular_file()) {
+                names.push_back(file::file_io::generic_utf8_path(
+                    entry.path().lexically_relative(base)));
+            }
         }
-    }
 
-    std::ranges::sort(names);
-    return names;
-}
+        std::ranges::sort(names);
+        return names;
+    }
+};
 } // namespace
 
 TEST_CASE("recording package round trips and rejects damage", "[recording]") {
@@ -89,7 +92,8 @@ TEST_CASE("recording package round trips and rejects damage", "[recording]") {
             join({.directory = directory, .name = "assets/image.webp"}),
             to_bytes("image"));
 
-        const std::vector<std::string> expected = tree_of(directory);
+        const std::vector<std::string> expected =
+            package_tree_fixture::tree_of(directory);
 
         REQUIRE(package_ops::export_archive(
             {.directory = directory, .output = package}, error));
@@ -99,7 +103,9 @@ TEST_CASE("recording package round trips and rejects damage", "[recording]") {
         REQUIRE(package_ops::import_archive(
             {.source = package, .root = target.path()}, outcome));
 
-        REQUIRE(tree_of(outcome.imported_directory) == expected);
+        REQUIRE(package_tree_fixture::tree_of(outcome.imported_directory) ==
+                expected);
+
         import_result second;
 
         REQUIRE(package_ops::import_archive(

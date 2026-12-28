@@ -2,6 +2,7 @@
 #define MANOTETE_ENGINE_I18N_LOCALE_STATE_H
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -20,6 +21,10 @@ class locale_state {
     /// The table index of a language code, or the language count when no
     /// embedded language matches it.
     static std::size_t locate_language(std::string_view code);
+
+    /// Appends every code point of UTF-8 `text` to `out`.
+    static void append_codepoints(std::string_view text,
+                                  std::vector<std::uint32_t> &out);
 
     locale_state(const locale_state &) = delete;
     locale_state &operator=(const locale_state &) = delete;

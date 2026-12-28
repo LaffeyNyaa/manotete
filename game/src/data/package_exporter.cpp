@@ -19,8 +19,6 @@
 
 namespace manotete::game::data {
 struct package_exporter::impl {
-    /// The manifest identity of the package being written; bundled so a kind,
-    /// an id and a name can never trade places.
     struct identity {
         std::string kind_text;
         std::string id;

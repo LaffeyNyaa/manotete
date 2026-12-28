@@ -25,7 +25,6 @@
 
 namespace manotete::game::core {
 namespace {
-/// The library pair one background prune reads, carried the same way.
 struct prune_job {
     std::string root;
     std::string keep_directory;

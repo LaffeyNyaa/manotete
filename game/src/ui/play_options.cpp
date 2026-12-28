@@ -38,9 +38,6 @@ constexpr float options_minimum_share = 0.32F;
 constexpr float options_maximum_share = 0.60F;
 constexpr float options_maximum_height_share = 0.68F;
 
-/// The menu rows sit over the dimmed stage, so their faces stay see-through at
-/// a constant share; `style.alpha` keeps the whole panel's fade and multiplies
-/// on top of this.
 constexpr float option_face_alpha = 0.5F;
 } // namespace
 
@@ -84,9 +81,7 @@ void play_view::activate_option(core::game &game, const menu_option_row &row) {
     state.close_menus();
 }
 
-/// What activating a row does; the close row and the empty placeholders carry
-/// `None`, so they only close the menu.
-/// @param state Read-only state consulted for this frame.
+namespace {
 menu_option_kind open_menu_kind(const play_view &state) {
     if (state.expression_menu_open()) {
         return menu_option_kind::Expression;
@@ -111,13 +106,8 @@ menu_option_kind open_menu_kind(const play_view &state) {
     return state.move_menu_open() ? menu_option_kind::Move
                                   : menu_option_kind::None;
 }
+} // namespace
 
-/// Captures the rows and the widest label once, so the option list keeps the
-/// options the player opened it with and never measures them again.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param kind Category discriminator selecting the handled case.
-/// @throws std::bad_alloc when allocating state or buffers.
 void play_view::capture_rows(core::game &game, frame &frame,
                              menu_option_kind kind) {
     play_view &state = *this;

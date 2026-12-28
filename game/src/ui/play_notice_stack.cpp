@@ -47,13 +47,6 @@ text_style notice_style(float alpha) {
     return style;
 }
 
-/// The oldest notice still inside the band, counted from the newest down: the
-/// newest one always keeps a place, or a single long line would say nothing.
-/// @param measures Read-only std::vector<play_notice_stack::notice_measure>
-/// borrowed for the call.
-/// @param budget Scalar value in budget, in the units of the surrounding
-/// layout.
-/// @return Computed count or index.
 std::size_t first_notice_kept(
     const std::vector<play_notice_stack::notice_measure> &measures,
     float budget) {

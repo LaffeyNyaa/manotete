@@ -31,25 +31,12 @@
 
 namespace manotete::game::data {
 namespace {
-/// The hidden holding folder under one library root, mirroring the recording
-/// library's trash: the scan's glob never reaches into it, so a folder parked
-/// there leaves the library at once whatever becomes of its bytes.
 constexpr std::string_view library_trash_name = ".trash";
 
-/// One hour: long past any live staging, since a save or import completes in
-/// seconds, so a leftover this old cannot belong to a running instance.
 constexpr std::int64_t stale_staging_age_seconds = 3600;
 
-/// How deep the startup sweep walks under the user directory: a staged save
-/// sits beside the file it replaces, which is at most a folder or two below the
-/// root.
 constexpr std::size_t library_sweep_depth = 3U;
 
-/// The throwaway names the game itself writes under the user directory: a
-/// staged save, a script import's staging folder, a package import's staging
-/// and backup folders, and a room's script snapshot folder. Each carries the
-/// 16-digit token `random_token` writes, so the match is exact and no library
-/// file can ever satisfy one.
 constexpr std::array staging_rules = std::to_array<stale_entry_rule>({
     {
         .prefix = ".",
@@ -100,16 +87,11 @@ constexpr std::array staging_rules = std::to_array<stale_entry_rule>({
 } // namespace
 
 struct store::impl {
-    /// A display name claimed for an entity and the id exempt from the clash
-    /// check; bundled so a swapped pair cannot compile.
     struct name_claim {
         std::string_view name;
         std::string_view except_id;
     };
 
-    /// One library folder to discard: its root, the folder name and the
-    /// resolved directory; bundled so a root and a folder can never trade
-    /// places.
     struct library_folder {
         std::string root;
         std::string name;
@@ -122,10 +104,6 @@ struct store::impl {
     std::vector<script_document> scripts;
     startup_renames load_renames;
 
-    /// @param items Read-only std::vector<entity> borrowed for the call.
-    /// @param claim Read-only name_claim borrowed for the call.
-    /// @return True when another entry already folds to the claimed name.
-    /// @throws std::bad_alloc when a folded name allocates.
     template <typename entity>
     static bool name_taken(const std::vector<entity> &items,
                            const name_claim &claim) {
@@ -141,12 +119,6 @@ struct store::impl {
         });
     }
 
-    /// The next free name for a new entity: `base`, then `base 2`, `base 3` and
-    /// so on, so repeated creation never writes a duplicate.
-    /// @param items Read-only std::vector<entity> borrowed for the call.
-    /// @param base Base progress or value before this stage is added.
-    /// @return UTF-8 text produced by the call.
-    /// @throws std::bad_alloc when allocating state or buffers.
     template <typename entity>
     static std::string free_name(const std::vector<entity> &items,
                                  const std::string &base) {
@@ -165,42 +137,13 @@ struct store::impl {
         }
     }
 
-    /// Replacing the document only after the new one hit the disk keeps an
-    /// interrupted save from truncating the previous copy.
-    /// @param path Game-form path using forward slashes.
-    /// @param root Root JSON object or directory the walk starts from.
-    /// @return True when the operation succeeded; false on refusal or failure.
-    /// @throws std::bad_alloc when a document or path allocates.
     static bool write_document(const std::string &path,
                                const nlohmann::ordered_json &root);
 
-    /// Takes a library folder out of the library, silently when another window
-    /// holds it: deleting under a second process is what used to raise a
-    /// file-error dialog while half-emptying the folder, so the folder is
-    /// renamed into the hidden trash first and the tree removed from there on a
-    /// best effort. A rename that fails — the folder itself is held, not just a
-    /// file inside — keeps the library entry untouched, because discarding it
-    /// would resurrect the folder on the next launch; the warning `rename` logs
-    /// is the only trace.
-    /// @param folder Read-only library_folder borrowed for the call.
-    /// @return True when the operation succeeded; false on refusal or failure.
-    /// @throws std::bad_alloc when a path or token allocates.
     static bool discard_library_folder(const library_folder &folder);
 
-    /// Empties a root's trash; an entry another process still holds is left for
-    /// the next launch, which is what keeps a second window's open files from
-    /// feeding an error dialog at every startup.
-    /// @param root Root JSON object or directory the walk starts from.
-    /// @throws std::bad_alloc when a path or entry name allocates.
     static void sweep_library_trash(const std::string &root);
 
-    /// Puts the scripts back to their pre-edit snapshot and rewrites every
-    /// affected one, so a failed map edit leaves no half-applied script state.
-    /// @param data Store holding the in-memory library and its documents.
-    /// @param scripts Pre-edit script snapshots used to restore state.
-    /// @param affected Read-only std::vector<std::size_t> borrowed for the
-    /// call.
-    /// @throws std::bad_alloc when allocating state or buffers.
     static void restore_scripts(store &data,
                                 const std::vector<script_document> &scripts,
                                 const std::vector<std::size_t> &affected);

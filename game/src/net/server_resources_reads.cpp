@@ -25,12 +25,10 @@
 #include "manotete/game/net/resource_store.h"
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/server_resource_read.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 namespace {
-/// How often one client's repeated request for a resource the room does not
-/// hold yet may reach the log; the request itself is repeated every frame until
-/// the transfer starts, so the warning must not follow that cadence.
 constexpr std::uint64_t need_warn_interval_ms = 5000;
 } // namespace
 
@@ -158,7 +156,7 @@ bool server_state::submit_resource_read(server_peer &peer,
                                         engine::core::const_byte_span hash) {
     auto job = std::make_shared<resource_read>();
     job->peer = peer.id;
-    hash_store(hash, job->hash);
+    wire_writer::store_hash(hash, job->hash);
     job->rel = resource.rel;
     job->path = resource.path;
 
@@ -231,7 +229,7 @@ bool server_state::submit_resource_read(server_peer &peer,
         return false;
     }
 
-    hash_store(hash, peer.pending_hash);
+    wire_writer::store_hash(hash, peer.pending_hash);
     reads_running().push_back(std::move(job));
 
     return true;

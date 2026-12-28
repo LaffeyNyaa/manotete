@@ -20,6 +20,7 @@
 #include "manotete/game/net/server.h"
 #include "manotete/game/net/session.h"
 #include "manotete/game/net/session_context.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::net {
 struct session_messages::impl {
@@ -32,13 +33,7 @@ session_messages::session_messages(session &owner)
 
 session_messages::~session_messages() = default;
 
-namespace {
-/// Turns a guest away while the host has not reached its role cards, so nobody
-/// can look into a room that is still being set up. The client turns the key
-/// into its own language, the way it does for every rejection.
-/// @param peer_id Count or index used by peer id.
-/// @throws std::bad_alloc when allocating, formatting or logging.
-} // namespace
+namespace {} // namespace
 
 void session_messages::reject_unopened_room(std::uint32_t peer_id) {
     [[maybe_unused]] auto &session_ = *impl_->session_;
@@ -55,7 +50,7 @@ void session_messages::reject_unopened_room(std::uint32_t peer_id) {
 
     message_reject reject{};
 
-    wire_copy(reject.reason, engine::i18n::key::netHostPreparing);
+    wire_writer{reject.reason}.copy(engine::i18n::key::netHostPreparing);
 
     ctx.server_state->send(peer_id, msg::Reject, &reject, sizeof(reject));
 
@@ -172,7 +167,7 @@ void session_messages::pump_upload_request() {
     offer.size = static_cast<std::uint32_t>(job->data.size());
     offer.owner = job->owner;
     offer.kind = job->kind;
-    wire_copy(offer.rel, job->rel);
+    wire_writer{offer.rel}.copy(job->rel);
 
     session_.client_send(msg::UploadOffer, &offer, sizeof(offer));
 }
@@ -221,17 +216,17 @@ void session_messages::handle_net_event(bool from_server,
         message_hello hello{};
         hello.version = protocol_version;
 
-        wire_copy(hello.nickname, ctx.game->settings().nickname);
+        wire_writer{hello.nickname}.copy(ctx.game->settings().nickname);
 
-        wire_copy(hello.game_version, MANOTETE_PROJECT_VERSION);
+        wire_writer{hello.game_version}.copy(MANOTETE_PROJECT_VERSION);
 
         // The item system keys every held item to this machine's persistent
         // UUID, so an unreadable identity file must not abort the handshake:
         // the room still works without one, and the UUID only decides which
         // items count as this player's.
         try {
-            wire_copy(hello.player_uuid,
-                      item::item_identity::instance().uuid());
+            wire_writer{hello.player_uuid}.copy(
+                item::item_identity::instance().uuid());
         } catch (const std::exception &) {
             hello.player_uuid.fill('\0');
         }

@@ -28,18 +28,9 @@ session_bots::session_bots(session &owner)
 session_bots::~session_bots() = default;
 
 namespace {
-/// Conversation lines the session keeps for the admin windows; once the list
-/// grows past it the oldest lines drop, so an overnight room cannot grow this
-/// machine's memory without bound.
 constexpr std::size_t bot_log_limit = 2000;
 
-/// Conversation lines one history answer carries; the admin window stacks
-/// pages of this size behind its "view more" control.
 constexpr std::uint16_t bot_history_page = 20;
-
-/// Publishes the files of the local character a bot was just added from, so
-/// the room catalogues them under this peer the way it does for a claim.
-/// @throws std::bad_alloc when allocating state or buffers.
 } // namespace
 
 void session_bots::offer_bot_character() {

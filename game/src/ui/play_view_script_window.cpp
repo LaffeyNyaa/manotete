@@ -45,9 +45,6 @@ constexpr float script_list_share = 0.4F;
 constexpr float script_footer_gap = 16.0F;
 constexpr float script_top_gap = 14.0F;
 
-/// The columns the window lays out inside its dialog area; they all follow from
-/// that area, so one place decides where the panes and the footer sit.
-/// @param area Screen rectangle in logical pixels.
 script_window_boxes script_boxes_for(const rect &area) {
     const float footer_y = area.y + area.h - theme::modal_footer_height;
 
@@ -94,10 +91,6 @@ script_window_boxes script_boxes_for(const rect &area) {
     };
 }
 
-/// The entry the left list marks as selected, or null while none is.
-/// @param entries Caller-owned list of entries to inspect or extend.
-/// @param name Borrowed display or entity name; caller keeps ownership.
-/// @return Borrowed result, or nullptr when none is available.
 const play::script_entry *
 selected_script(const std::vector<play::script_entry> &entries,
                 std::string_view name) {
@@ -114,14 +107,6 @@ selected_script(const std::vector<play::script_entry> &entries,
 }
 } // namespace
 
-/// The rows of the left list plus its empty hint, drawn at the scroll offset
-/// the region resolved this frame.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param list_rows Read-only rect borrowed for the call.
-/// @param geometry Read-only scroll_geometry borrowed for the call.
-/// @param ready True when the action is enabled and acknowledged.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void play_view::draw_script_entries(frame &frame, const rect &list_rows,
                                     const scroll_geometry &geometry, bool ready,
                                     float opacity) {
@@ -173,16 +158,6 @@ void play_view::draw_script_entries(frame &frame, const rect &list_rows,
     }
 }
 
-/// The add and delete buttons under the left list; both stay dead while a
-/// playback is running because the added set cannot change then.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param list_box Bounding rectangle of the scrolling list.
-/// @param buttons_y Scalar value in buttons y, in the units of the surrounding
-/// layout.
-/// @param selected True when the row or option currently has selection.
-/// @param playing True while playback or a recording is active.
-/// @param ready True when the action is enabled and acknowledged.
-/// @param opacity Clamped fade opacity in 0 to 1.
 void play_view::draw_script_list_buttons(frame &frame, const rect &list_box,
                                          float buttons_y,
                                          const play::script_entry *selected,
@@ -229,14 +204,6 @@ void play_view::draw_script_list_buttons(frame &frame, const rect &list_box,
     }
 }
 
-/// The left pane: the added scripts with their status, and the two buttons that
-/// change the added set.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param boxes Read-only script_window_boxes borrowed for the call.
-/// @param selected True when the row or option currently has selection.
-/// @param ready True when the action is enabled and acknowledged.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void play_view::draw_script_list_pane(frame &frame,
                                       const script_window_boxes &boxes,
                                       const play::script_entry *selected,
@@ -292,13 +259,6 @@ void play_view::draw_script_list_pane(frame &frame,
                                    opacity);
 }
 
-/// The footer's close control, which drops the window only once the outgoing
-/// fades settled.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param footer Footer rectangle or button identifiers of the dialog.
-/// @param ready True when the action is enabled and acknowledged.
-/// @param opacity Clamped fade opacity in 0 to 1.
-/// @throws std::bad_alloc when drawing, formatting or allocating state.
 void play_view::draw_script_close_button(frame &frame, const rect &footer,
                                          bool ready, float opacity) {
     play_view &state = *this;
@@ -346,10 +306,6 @@ void play_view::draw_script_close_button(frame &frame, const rect &footer,
     state.script_teleport_dropdown_open() = false;
 }
 
-/// The status one script row shows: whether every player already holds it.
-/// @param entry Single element of the caller's collection, read only.
-/// @param playing True while playback or a recording is active.
-/// @return Borrowed UTF-8 text valid while the underlying state lives.
 std::string_view
 play_script_panel::script_status(const play::script_entry &entry,
                                  std::string_view playing) {

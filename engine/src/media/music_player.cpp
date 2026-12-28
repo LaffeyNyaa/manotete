@@ -24,22 +24,17 @@
 
 namespace manotete::engine::media {
 namespace {
-/// One resampled stereo frame from the ring.
 struct ring_stereo_frame {
     float left = 0.0F;
     float right = 0.0F;
 };
 
-/// The start, the end and the seconds of one fade; bundled because three
-/// adjacent floats invite passing them in the wrong order.
 struct fade_request {
     float from_gain = 0.0F;
     float to_gain = 0.0F;
     float seconds = 0.0F;
 };
 
-/// What one `play` call settled on: keep the track that plays or waits, resume
-/// the interrupted one, or switch to a freshly decoded ring.
 enum class music_action : std::uint8_t { Keep, Resume, Switch };
 } // namespace
 
@@ -131,22 +126,14 @@ struct music_player::impl {
     std::atomic<bool> music_end_flag{false};
     std::atomic<bool> music_fail_flag{false};
 
-    /// The music decode threads; the device teardown joins them before it
-    /// frees the stream and the lock, so no decoder outlives what it reads.
     core::background_task_set music_decoders;
 
-    /// Linearly resamples one frame out of the ring at `fraction` between it
-    /// and the next frame.
     static ring_stereo_frame sample_ring(const music_ring &stream,
                                          std::uint64_t frame, double fraction,
                                          std::uint64_t available);
 
-    /// The envelope that moves across exactly `request.seconds`; a zero length
-    /// moves it in one step, so asking for a cut never divides by zero.
     static music_fade envelope_to(const fade_request &request);
 
-    /// True when `track_path` is the recording `path` in the requested looping
-    /// mode.
     static bool same_track(const std::string &track_path,
                            const music_ring &ring, const std::string &path,
                            bool loop);
@@ -245,8 +232,6 @@ void music_player::impl::fade_current_to(float to_gain, float seconds) {
     set_fade(music_envelope.gain, to_gain, seconds);
 }
 
-/// Advances the envelope by one output frame and returns the gain that frame
-/// plays at, so the ramp never steps at block boundaries.
 float music_player::impl::next_fade_gain() {
     const float gain = music_envelope.gain;
 
@@ -266,12 +251,6 @@ void music_player::impl::clear_flags() {
     music_fail_flag.store(false, std::memory_order_relaxed);
 }
 
-/// Starts the decoder for `stream`; when no thread can start, the stream
-/// latches the failure and the end, so the mixer reports a decode failure
-/// instead of waiting for samples that never arrive. The path travels behind a
-/// shared pointer because the queued job is moved while being stored, and a
-/// captured `std::string` makes that move allocate.
-/// @throws std::bad_alloc when a container or string grows.
 void music_player::impl::start_music_decoder(
     const std::shared_ptr<music_ring> &stream, const std::string &path) {
     const auto source = std::make_shared<const std::string>(path);
@@ -291,12 +270,10 @@ void music_player::impl::start_music_decoder(
     stream->ended.store(true, std::memory_order_release);
 }
 
-/// True while a switch or a stop waits for the outgoing track to fade out.
 bool music_player::impl::music_interrupted() const {
     return music_next.stream != nullptr || music_stopping;
 }
 
-/// Cancels and drops the waiting switch; the caller holds the lock.
 void music_player::impl::cancel_request() {
     if (music_next.stream != nullptr) {
         music_next.stream->cancel.store(true, std::memory_order_release);
@@ -305,7 +282,6 @@ void music_player::impl::cancel_request() {
     music_next = music_request{};
 }
 
-/// Cancels and drops the track that plays; the caller holds the lock.
 void music_player::impl::release_music() {
     if (music.stream != nullptr) {
         music.stream->cancel.store(true, std::memory_order_release);
@@ -314,8 +290,6 @@ void music_player::impl::release_music() {
     music = music_playback{};
 }
 
-/// Installs `request` as the track that plays, fading it in from silence; the
-/// caller holds the lock.
 void music_player::impl::start_music(music_request request) {
     music = music_playback{};
     music.stream = std::move(request.stream);
@@ -325,8 +299,6 @@ void music_player::impl::start_music(music_request request) {
     set_fade(0.0F, 1.0F, request.fade_seconds);
 }
 
-/// Starts the decoder for a fresh ring and bundles the request that plays it.
-/// @throws std::bad_alloc when a container or string grows.
 music_request music_player::impl::launch_music(const std::string &path,
                                                float gain, bool loop,
                                                float fade_seconds) {
@@ -343,10 +315,6 @@ music_request music_player::impl::launch_music(const std::string &path,
     return request;
 }
 
-/// True when the current track no longer produces sound, so a deferred switch
-/// or stop may run at once instead of waiting for the envelope. An envelope
-/// still heading up never counts, or the silence at the start of a fade-in
-/// would read as a finished fade.
 bool music_player::impl::music_silent() const {
     if (music.stream == nullptr || music.finished ||
         music.stream->failed.load(std::memory_order_acquire)) {
@@ -356,9 +324,6 @@ bool music_player::impl::music_silent() const {
     return music_envelope.target <= 0.0F && music_envelope.gain <= 0.0F;
 }
 
-/// Mixes at most one block of the current track into `block`; returns how
-/// many frames it produced, which is zero while the track has no decoded
-/// samples yet.
 std::size_t music_player::impl::mix_music_block(std::span<float> block) {
     const std::shared_ptr<music_ring> &ring = music.stream;
 
@@ -447,10 +412,6 @@ std::size_t music_player::impl::mix_music_block(std::span<float> block) {
     return frame;
 }
 
-/// Runs the switch or stop that waited for the outgoing fade; returns true when
-/// it changed what plays, which lets the mix fill the rest of the block with
-/// the new track instead of leaving a silent hole in it.
-/// @throws std::bad_alloc when a container or string grows.
 bool music_player::impl::advance_music_transition() {
     if (!music_interrupted() || !music_silent()) {
         return false;

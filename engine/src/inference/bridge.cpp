@@ -21,8 +21,6 @@
 
 namespace manotete::engine::inference {
 struct bridge::impl {
-    /// Resolves one export of the loaded module and reinterprets it as the
-    /// C ABI function type the caller asked for.
     template <typename function_type>
     static function_type load_function(SDL_SharedObject *module,
                                        std::string_view name) {
@@ -76,7 +74,6 @@ bridge::impl::~impl() {
     }
 }
 
-/// @throws std::runtime_error on failure.
 void bridge::impl::open_module() {
     module = SDL_LoadObject(module_path.c_str());
 

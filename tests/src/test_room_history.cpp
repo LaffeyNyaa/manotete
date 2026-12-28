@@ -8,19 +8,18 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "manotete/game/net/protocol.h"
+#include "manotete/game/net/wire_writer.h"
 #include "manotete/game/play/presentation.h"
 #include "manotete/game/play/room.h"
 
 namespace {
-/// Who spoke one wire history line and what they said. Bundled because a name
-/// and its text are both string_views a call could trade silently.
 struct line_words {
     std::string_view name;
     std::string_view text;
 };
 
 using manotete::game::net::message_history_line;
-using manotete::game::net::wire_copy;
+using manotete::game::net::wire_writer;
 using manotete::game::play::player;
 using manotete::game::play::room;
 
@@ -34,7 +33,7 @@ player make_player(std::uint32_t id, std::string_view character_name,
     member.info.in_game = 1;
     member.info.bot = bot ? 1 : 0;
 
-    wire_copy(member.info.character_name, character_name);
+    wire_writer{member.info.character_name}.copy(character_name);
 
     return member;
 }
@@ -42,8 +41,8 @@ player make_player(std::uint32_t id, std::string_view character_name,
 message_history_line make_line(const line_words &words, bool bot,
                                bool voiced = false) {
     message_history_line line{};
-    wire_copy(line.name, words.name);
-    wire_copy(line.text, words.text);
+    wire_writer{line.name}.copy(words.name);
+    wire_writer{line.text}.copy(words.text);
     line.bot = bot ? 1 : 0;
     line.voiced = voiced ? 1 : 0;
     return line;

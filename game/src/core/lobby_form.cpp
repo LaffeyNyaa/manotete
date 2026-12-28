@@ -12,6 +12,7 @@
 
 #include "manotete/game/core/game.h"
 #include "manotete/game/data/model.h"
+#include "manotete/game/net/wire_writer.h"
 
 namespace manotete::game::core {
 namespace {
@@ -60,7 +61,7 @@ struct lobby_form::impl {
             SDL_strlcpy(lobby.room_name.data(), saved.lobby_room_name.c_str(),
                         lobby.room_name.size());
         } else {
-            net::wire_copy(lobby.room_name, default_room_name);
+            net::wire_writer{lobby.room_name}.copy(default_room_name);
         }
 
         lobby.capacity = SDL_clamp(saved.lobby_capacity, 1,

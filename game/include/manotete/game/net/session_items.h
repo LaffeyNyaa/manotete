@@ -19,7 +19,7 @@
 namespace manotete::game::net {
 class session;
 
-/// Internal component of a live session, implemented in one translation unit.
+/// Single-TU component of a live session.
 /// It owns the client side of the room's item system: the committed list and
 /// the two-phase pending draft, the server's action outcomes and events, and
 /// the sync confirmation every joined client sends once a draft's images have

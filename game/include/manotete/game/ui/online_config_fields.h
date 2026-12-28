@@ -184,6 +184,13 @@ struct online_config_fields_helpers {
                                 voices value, voice_list_names names,
                                 const engine::ui::rect &box,
                                 float opacity = 1.0F);
+
+    /// Draws the visible voice rows of one list under `layout`; `names`
+    /// identifies the widget ids unique to the screen drawing it.
+    static void draw_voice_rows(engine::ui::frame &frame, core::game &game,
+                                voices value, voice_list_names names,
+                                const engine::ui::rect &box,
+                                const voice_row_layout &layout);
 };
 } // namespace manotete::game::ui::online_config_fields
 

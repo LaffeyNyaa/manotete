@@ -9,7 +9,6 @@
 #include "manotete/game/ui/error_report.h"
 #include "manotete/game/ui/lobby_host.h"
 #include "manotete/game/ui/screen_host.h"
-#include "manotete/game/ui/voice_completion_queue.h"
 #include "manotete/game/ui/voice_job_runner.h"
 
 namespace manotete::game::ui {
@@ -69,9 +68,3 @@ void lobby_host::show_error(std::string_view key) const {
         std::string(i18n::tr(key)));
 }
 } // namespace manotete::game::ui
-
-namespace manotete::game::ui::online_config_fields {
-std::vector<voice_completion> take_completions(std::string_view screen) {
-    return voice_completion_queue::instance().take(screen);
-}
-} // namespace manotete::game::ui::online_config_fields

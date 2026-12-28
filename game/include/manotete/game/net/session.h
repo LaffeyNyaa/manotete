@@ -44,7 +44,7 @@ class session_messages_voice;
 class session_items;
 
 /// One net session: a client socket, a host server when this machine hosts, and
-/// the room state both sides share. Behaviour is split among composed internal
+/// the room state both sides share. Behaviour is split among composed
 /// classes, each with its own single-TU Pimpl; the session owns the shared data
 /// block and forwards their public operations.
 class session {

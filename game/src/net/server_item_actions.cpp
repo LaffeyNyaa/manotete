@@ -20,12 +20,6 @@ namespace manotete::game::net {
 namespace {
 constexpr std::uint64_t item_search_cooldown_ms = 5000;
 
-/// The tick the player's next search waits for, read from the peer or the
-/// computer player that owns the id; an unknown id owes no cooldown.
-/// @param peers Borrowed peer list supplied by the caller.
-/// @param bots Borrowed computer player list supplied by the caller.
-/// @param player_id The peer or computer player that would search.
-/// @return The tick a search may run again from.
 std::uint64_t search_ready_ticks(const std::vector<server_peer> &peers,
                                  const std::vector<server_bot> &bots,
                                  std::uint32_t player_id) {

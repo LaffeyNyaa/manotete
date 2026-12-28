@@ -18,11 +18,6 @@
 
 namespace manotete::engine::media {
 namespace {
-/// What one utterance should sound like this mix frame. The rule answers with
-/// gains at unit volume, so the mixer applies its own Voice volume here and a
-/// volume change never reruns the rule. With no rule installed the mixer cannot
-/// know where anything is, so a voice still sounds centered at the listener and
-/// dry rather than falling silent.
 voice_acoustics acoustic_for(const voice_rule &rule, float volume,
                              const voice_pose &source,
                              const voice_listener &listener) {

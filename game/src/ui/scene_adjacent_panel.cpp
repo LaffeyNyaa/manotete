@@ -21,6 +21,7 @@
 #include "manotete/game/ui/editor_host.h"
 #include "manotete/game/ui/form.h"
 #include "manotete/game/ui/scene_adjacency.h"
+#include "manotete/game/ui/scene_adjacent_drag_slots.h"
 #include "manotete/game/ui/scene_edit_adjacent.h"
 #include "manotete/game/ui/scene_edit_form.h"
 #include "manotete/game/ui/screen.h"
@@ -40,9 +41,6 @@ constexpr float adjacent_padding = 12.0F;
 constexpr float remove_padding = 16.0F;
 constexpr float remove_gap = 8.0F;
 
-/// The delete button idles dark and brightens on hover, the inverse of the
-/// ordinary hover ladder, so the steps are named by role to keep the order
-/// unmistakable at the call site.
 const color remove_idle = engine::ui::theme::danger_press;
 
 const color remove_hover_face = engine::ui::theme::danger;
@@ -51,18 +49,13 @@ const color remove_press_face = engine::ui::theme::danger_deep;
 std::string_view adjacent_name(const data::map &map_data, int target) {
     return map_data.scenes.at(static_cast<std::size_t>(target)).name;
 }
+} // namespace
 
-/// One box per row slot, or empty when nothing is being dragged.
-/// @param view Read-only view state consulted for this frame.
-/// @param area Screen rectangle in logical pixels.
-/// @param rows_top Scalar value in rows top, in the units of the surrounding
-/// layout.
-/// @param adjacent_count Count or index used by adjacent count.
-/// @return The resulting collection, empty when there is nothing to report.
-/// @throws std::bad_alloc when allocating state or buffers.
-std::vector<rect> drag_slot_boxes(const scene_state &view, const rect &area,
-                                  float rows_top, std::size_t adjacent_count) {
-    if (!drag_list_active(view.adjacent)) {
+std::vector<rect> scene_adjacent_drag_slot_boxes(const reorder_list_view &drag,
+                                                 const rect &area,
+                                                 float rows_top,
+                                                 std::size_t adjacent_count) {
+    if (!drag_list_active(drag)) {
         return {};
     }
 
@@ -84,7 +77,6 @@ std::vector<rect> drag_slot_boxes(const scene_state &view, const rect &area,
 
     return cells;
 }
-} // namespace
 
 void scene_adjacent_panel::confirm_adjacent_dialog(core::game &game,
                                                    scene_state &view) {
@@ -229,11 +221,6 @@ float scene_adjacent_panel::empty_rows_height(frame &frame, float width) {
         tr(engine::i18n::key::sceneNoAdjacent), style, width);
 }
 
-/// Marks the slot the dragged row is hovering over.
-/// @param view View state read and updated for this frame.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param cells Read-only std::vector<rect> borrowed for the call.
-/// @throws std::bad_alloc when allocating state or buffers.
 void scene_adjacent_panel::hover_drag_slot(scene_state &view,
                                            const frame &frame,
                                            const std::vector<rect> &cells) {
@@ -256,15 +243,6 @@ void scene_adjacent_panel::hover_drag_slot(scene_state &view,
     }
 }
 
-/// Applies a delete or a finished reorder once the interaction settles.
-/// @param game Game services supplying state, settings and engine handles.
-/// @param frame Current UI frame whose surface draws the widgets.
-/// @param view View state read and updated for this frame.
-/// @param map_data Mutable map entity whose fields and files are updated.
-/// @param item Single element of the caller's collection, borrowed for the
-/// call.
-/// @param removed_index Borrowed std::optional<std::size_t> supplied by the
-/// caller.
 void scene_adjacent_panel::commit_adjacent_changes(
     core::game &game, frame &frame, scene_state &view, data::map &map_data,
     const data::scene &item, std::optional<std::size_t> removed_index) {
@@ -372,8 +350,8 @@ std::optional<std::size_t> scene_adjacent_panel::draw_rows(
         };
     };
 
-    const std::vector<rect> cells =
-        drag_slot_boxes(view, area, layout.rows_top, adjacent_count);
+    const std::vector<rect> cells = scene_adjacent_drag_slot_boxes(
+        view.adjacent, area, layout.rows_top, adjacent_count);
 
     if (!cells.empty()) {
         hover_drag_slot(view, frame, cells);

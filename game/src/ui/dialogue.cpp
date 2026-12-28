@@ -14,27 +14,16 @@
 
 namespace manotete::game::ui {
 namespace {
-/// The fade and caption band of the scrolling body, bundled so the two
-/// adjacent floats cannot trade places at a call site.
-struct text_body_layout {
-    float opacity;
-    float name_height;
-};
-
 float style_opacity(const dialogue_style &style) {
     return std::clamp(style.opacity, 0.0F, 1.0F);
 }
+} // namespace
 
-/// @param frame Current UI frame whose text surface draws the caption.
-/// @param content Inner dialogue box.
-/// @param speaker Localized speaker name, empty when no caption is shown.
-/// @param style Visual style of the dialogue panel.
-/// @param opacity Clamped opacity applied to the caption.
-/// @return Reserved vertical height of the caption row.
-/// @throws std::bad_alloc when measuring or drawing allocates text state.
-float draw_speaker(engine::ui::frame &frame, const engine::ui::rect &content,
-                   std::string_view speaker, const dialogue_style &style,
-                   float opacity) {
+float dialogue_helpers::draw_speaker(engine::ui::frame &frame,
+                                     const engine::ui::rect &content,
+                                     std::string_view speaker,
+                                     const dialogue_style &style,
+                                     float opacity) {
     engine::ui::text_style name_style;
     name_style.size = style.name_size;
     name_style.face = engine::ui::font_face::Title;
@@ -69,20 +58,13 @@ float draw_speaker(engine::ui::frame &frame, const engine::ui::rect &content,
     return std::max(name_height, style.name_height);
 }
 
-/// @param frame Current UI frame whose text surface draws the body.
-/// @param content Inner dialogue box.
-/// @param body_bottom Lower bound of the text area.
-/// @param text Dialogue text to render.
-/// @param typer Optional typewriter controlling how many codepoints appear.
-/// @param style Visual style of the dialogue panel.
-/// @param scroll_id Widget id keeping the body's scroll offset.
-/// @param layout Clamped opacity and vertical height reserved for the caption.
-/// @throws std::bad_alloc when measuring or drawing allocates text state.
-void draw_text_body(engine::ui::frame &frame, const engine::ui::rect &content,
-                    float body_bottom, std::string_view text,
-                    const typewriter *typer, const dialogue_style &style,
-                    engine::ui::widget_id scroll_id,
-                    const text_body_layout &layout) {
+void dialogue_helpers::draw_text_body(engine::ui::frame &frame,
+                                      const engine::ui::rect &content,
+                                      float body_bottom, std::string_view text,
+                                      const typewriter *typer,
+                                      const dialogue_style &style,
+                                      engine::ui::widget_id scroll_id,
+                                      const text_body_layout &layout) {
     const float opacity = layout.opacity;
     const float text_top = content.y + layout.name_height;
     engine::ui::text_style body_style;
@@ -139,7 +121,6 @@ void draw_text_body(engine::ui::frame &frame, const engine::ui::rect &content,
         scroll_id, body, {.content_height = text_height, .offset = offset},
         opacity);
 }
-} // namespace
 
 void typewriter::reset(std::size_t codepoints) {
     shown = 0.0F;

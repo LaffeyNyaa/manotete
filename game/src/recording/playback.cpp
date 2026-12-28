@@ -40,7 +40,6 @@
 
 namespace manotete::game::recording {
 namespace {
-/// Longest frame delta playback accepts; a stall resumes instead of skipping.
 constexpr double max_frame_delta_seconds = 0.25;
 } // namespace
 
@@ -51,8 +50,6 @@ struct playback::impl {
     std::string directory;
     std::string label;
 
-    /// Keeps the library from pruning or trashing what is being watched, on
-    /// this machine and on every other one that shares the folder.
     activity_claim claim;
 
     std::unique_ptr<engine::core::task_pool> workers;
@@ -72,8 +69,6 @@ struct playback::impl {
 
     double position = 0.0;
 
-    /// The playhead the current room still reflects, so a failed seek can fall
-    /// back to it instead of leaving the room and the position disagreeing.
     double consistent_position = 0.0;
 
     bool paused = false;
@@ -90,16 +85,11 @@ struct playback::impl {
     play::music_director music;
     bool legacy_music = false;
 
-    /// The music selection the director was last reconciled with, so the
-    /// per-frame update only reaches it when the recording's ordinal, the
-    /// watched scene or the audible track actually changed.
     std::uint32_t synced_music_index = net::no_music_index;
 
     std::optional<int> synced_music_scene;
     bool music_sync_valid = false;
 
-    /// A reconciliation the transition cover deferred; it runs as soon as the
-    /// cover lifts so a track stopped by the outgoing screen comes back.
     bool music_sync_deferred = false;
 
     bool music_playing_last = false;
@@ -194,10 +184,6 @@ void playback::impl::update() {
     play::room::update_animations(room, static_cast<float>(delta));
 }
 
-/// Adopts the recording that just finished loading: the playhead starts at the
-/// very beginning with the listener, the prefetch and the voices armed.
-/// @param result Result value propagated to the caller.
-/// @throws std::bad_alloc when allocating, formatting or logging.
 void playback::impl::accept_initial(replay_derive_result &result) {
     if (!result.ok) {
         state = status::Failed;
@@ -224,11 +210,6 @@ void playback::impl::accept_initial(replay_derive_result &result) {
     adopt_room(result, 0, true);
 }
 
-/// Adopts a room derived at `playhead_ms`: the moved playhead snaps every
-/// sprite to its target, so a jump never animates the crossing.
-/// @param result Result value propagated to the caller.
-/// @param playhead_ms Count or index used by playhead ms.
-/// @param initial True to enable initial; false to leave it off.
 void playback::impl::adopt_room(replay_derive_result &result,
                                 std::uint64_t playhead_ms, bool initial) {
     room = std::move(result.room);
@@ -377,11 +358,6 @@ void playback::impl::apply_listener() {
     game->audio()->set_listener(listener);
 }
 
-/// Reconciles the audible track with the recording. A `forced` call skips the
-/// change detection, which is what a seek, a camera switch or an adopted room
-/// needs; the per-frame call only reaches the director on a real change.
-/// @param index Zero-based index into the surrounding list.
-/// @param forced True to enable forced; false to leave it off.
 void playback::impl::sync_music(std::uint32_t index, bool forced) {
     if (game->audio() == nullptr) {
         return;
@@ -568,10 +544,6 @@ playback::playback(core::game &game, std::string directory)
     }
 }
 
-/// Releases only the audio this recording started: its voice track and its
-/// music director each skip the engine when a later recording already took the
-/// audio over.
-/// @throws std::bad_alloc when allocating state or buffers.
 playback::~playback() {
     try {
         if (impl_->game != nullptr && impl_->game->audio() != nullptr) {

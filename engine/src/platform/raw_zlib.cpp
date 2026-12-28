@@ -13,8 +13,6 @@ namespace manotete::engine::platform::archive {
 namespace {
 constexpr std::size_t raw_chunk = 16384;
 
-/// zlib takes its input pointer without const, and the borrowed span is only
-/// read, so the pointer crosses this seam as a cast rather than a copy.
 Bytef *writable_input(core::const_byte_span source) {
     return std::bit_cast<Bytef *>(std::bit_cast<std::uintptr_t>(source.data()));
 }

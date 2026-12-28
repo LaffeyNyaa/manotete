@@ -14,9 +14,11 @@ namespace manotete::game::ui {
 namespace {
 using engine::ui::image_style;
 constexpr color sprite_tint{.r = 255, .g = 255, .b = 255, .a = 255};
+} // namespace
 
-void draw_sprite(frame &frame, const stage_image &image,
-                 const sprite_paint &paint, bool humanoid) {
+void play_snapshot_painter::draw_sprite(frame &frame, const stage_image &image,
+                                        const sprite_paint &paint,
+                                        bool humanoid) {
     const rect box = stage_sprite_box(
         frame.metrics().viewport(),
         {.center_x = paint.center_x, .aspect = image.width / image.height},
@@ -28,7 +30,6 @@ void draw_sprite(frame &frame, const stage_image &image,
 
     frame.surfaces().draw().image(image.texture, box, style, 0.0F);
 }
-} // namespace
 
 void play_snapshot_painter::draw(core::game &game, frame &frame,
                                  const play_stage_snapshot &snapshot,

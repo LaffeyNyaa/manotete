@@ -18,6 +18,7 @@
 #include "manotete/game/core/screen_router.h"
 #include "manotete/game/data/package.h"
 #include "manotete/game/editor/editor.h"
+#include "manotete/game/editor/editor_message_writer.h"
 
 namespace manotete::game::core {
 package_worker::package_worker(package_flow *flow, game *owner)
@@ -36,9 +37,11 @@ void package_worker::show_message(std::string message,
 
 void package_worker::show_export_result(std::string message) const {
     if (owner_->screens().current_screen() == screen::MapEdit) {
-        editor::set_message(owner_->map_editor().message.data(), message);
+        editor::editor_message_writer{owner_->map_editor().message}.set(
+            message);
     } else if (owner_->screens().current_screen() == screen::CharacterEdit) {
-        editor::set_message(owner_->character_editor().message.data(), message);
+        editor::editor_message_writer{owner_->character_editor().message}.set(
+            message);
     }
 
     show_message(std::move(message), package_modal::Message);

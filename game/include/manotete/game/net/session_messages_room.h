@@ -18,7 +18,7 @@
 namespace manotete::game::net {
 class session;
 
-/// Internal component of a live session, implemented in one translation unit.
+/// Single-TU component of a live session.
 class session_messages_room {
   public:
     explicit session_messages_room(session &owner);

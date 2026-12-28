@@ -20,16 +20,17 @@ class temp_dir {
     /// The UTF-8 path of the created directory.
     [[nodiscard]] const std::string &path() const;
 
+    /// Creates a unique directory under the system temporary path.
+    /// @throws std::system_error or std::runtime_error when creation fails.
+    static std::string create_unique();
+
+    /// Removes a directory tree, ignoring errors.
+    static void remove(const std::string &path);
+
   private:
     struct impl;
     std::unique_ptr<impl> impl_;
 };
-
-/// Creates a unique directory under the system temporary path.
-std::string make_temp_dir();
-
-/// Removes a directory tree, ignoring errors.
-void remove_temp_dir(const std::string &path);
 } // namespace manotete::tests
 
 #endif // MANOTETE_TESTS_TEST_TEMP_DIR_H

@@ -11,8 +11,6 @@
 
 namespace manotete::game::data {
 namespace {
-/// The names one entity kind migrates to, together with the pairs whose id
-/// actually moves, so a later document only follows the references it must.
 struct rename_plan {
     std::vector<std::string> desired;
     std::vector<id_pair> changed;
