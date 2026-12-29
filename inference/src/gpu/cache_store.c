@@ -117,7 +117,7 @@ bool mano_infer_cache_store_make_directory(const char *path) {
         return false;
     }
 
-    strcpy(copy, path);
+    memcpy(copy, path, strlen(path) + 1U);
 
     for (size_t index = 1U; copy[index] != '\0'; ++index) {
         if (copy[index] != '/') {

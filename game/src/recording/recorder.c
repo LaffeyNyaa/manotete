@@ -340,7 +340,10 @@ static void recorder_claim_directory(mano_recorder_t *recorder,
             }
 
             token[8] = '\0';
-            sprintf(name, "%s.%s", base, token);
+            const size_t base_size = strlen(base);
+            memcpy(name, base, base_size);
+            name[base_size] = '.';
+            memcpy(name + base_size + 1U, token, 9U);
         }
 
         free(token);

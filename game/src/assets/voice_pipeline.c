@@ -133,7 +133,7 @@ void mano_asset_voice_pipeline_run_request(
             speech = malloc(strlen(request->text) + 1U);
 
             if (speech != NULL) {
-                strcpy(speech, request->text);
+                memcpy(speech, request->text, strlen(request->text) + 1U);
             } else {
                 translated = false;
             }

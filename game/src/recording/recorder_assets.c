@@ -408,7 +408,7 @@ bool mano_recorder_assets_build_character_assets(
                         memcpy(rel, "characters/", 11U);
                         memcpy(rel + 11U, id, strlen(id));
                         rel[11U + strlen(id)] = '/';
-                        strcpy(rel + prefix, file_name);
+                        memcpy(rel + prefix, file_name, strlen(file_name) + 1U);
                     }
 
                     free(file_name);
@@ -469,7 +469,7 @@ bool mano_recorder_assets_build_character_assets(
                 memcpy(rel, "characters/", 11U);
                 memcpy(rel + 11U, id, strlen(id));
                 rel[11U + strlen(id)] = '/';
-                strcpy(rel + prefix, name);
+                memcpy(rel + prefix, name, strlen(name) + 1U);
             }
 
             free(name);

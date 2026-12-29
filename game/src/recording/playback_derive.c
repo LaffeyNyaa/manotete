@@ -230,7 +230,7 @@ char *mano_playback_derive_compose_room_label(const mano_manifest_t *meta) {
         if (label != NULL) {
             memcpy(label, room, strlen(room));
             memcpy(label + strlen(room), " - ", 3U);
-            strcpy(label + strlen(room) + 3U, map);
+            memcpy(label + strlen(room) + 3U, map, strlen(map) + 1U);
         }
 
         return label;

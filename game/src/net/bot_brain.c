@@ -514,7 +514,9 @@ char *mano_bot_transcript_text(const mano_chat_message_t *messages,
         const mano_chat_message_t *msg = &messages[index];
         const char *role = msg->role != NULL ? msg->role : "";
         const char *content = msg->content != NULL ? msg->content : "";
-        const size_t parts = strlen(role) + 2U + strlen(content) + 1U;
+        const size_t role_size = strlen(role);
+        const size_t content_size = strlen(content);
+        const size_t parts = role_size + 2U + content_size + 2U;
         char *grown = realloc(out, used + parts);
 
         if (grown == NULL) {
@@ -522,7 +524,14 @@ char *mano_bot_transcript_text(const mano_chat_message_t *messages,
         }
 
         out = grown;
-        used += (size_t)sprintf(out + used, "%s: %s\n", role, content);
+        memcpy(out + used, role, role_size);
+        used += role_size;
+        memcpy(out + used, ": ", 2U);
+        used += 2U;
+        memcpy(out + used, content, content_size);
+        used += content_size;
+        out[used++] = '\n';
+        out[used] = '\0';
     }
 
     return out;

@@ -136,11 +136,12 @@ void mano_play_bots_view_merge_bot_lines(mano_play_bots_view_state_t *view,
         char *speaker = NULL;
         char *text = NULL;
 
-        speaker =
-            malloc(strlen(line->speaker != NULL ? line->speaker : "") + 1U);
+        const char *speaker_source = line->speaker != NULL ? line->speaker : "";
+
+        speaker = malloc(strlen(speaker_source) + 1U);
 
         if (speaker != NULL) {
-            strcpy(speaker, line->speaker != NULL ? line->speaker : "");
+            memcpy(speaker, speaker_source, strlen(speaker_source) + 1U);
         }
 
         if (line->kind == MANO_BOT_ENTRY_KIND_HEARD) {
@@ -159,7 +160,7 @@ void mano_play_bots_view_merge_bot_lines(mano_play_bots_view_state_t *view,
             text = malloc(strlen(source) + 1U);
 
             if (text != NULL) {
-                strcpy(text, source);
+                memcpy(text, source, strlen(source) + 1U);
             }
         }
 

@@ -123,7 +123,7 @@ mano_asset_copy_builder_add_map_asset(const struct mano_asset_index *index,
     memcpy(built, "maps/", 5U);
     memcpy(built + 5U, map_id, map_id_size);
     memcpy(built + 5U + map_id_size, "/", 1U);
-    strcpy(built + 6U + map_id_size, name);
+    memcpy(built + 6U + map_id_size, name, strlen(name) + 1U);
     free(name);
 
     if (!mano_asset_copy_builder_add_copy(copies, source, source_size, built,
